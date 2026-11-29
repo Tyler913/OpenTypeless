@@ -261,6 +261,11 @@ public sealed class HudWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.SetBorderAndTitleBar(false, false);
         var noBorder = Win32.DWMWA_COLOR_NONE;
         Win32.DwmSetWindowAttribute(Hwnd, Win32.DWMWA_BORDER_COLOR, ref noBorder, sizeof(uint)); // Windows 11 only
+        // Nor its drop shadow: Windows 11 draws that with its rounded corners, round the whole window (a rectangle with
+        // 8-pixel corners that the capsule cut out by the window region doesn't fill). Not rounding the window drops the
+        // shadow too; the region still cuts the capsule. The macOS capsule has no shadow either.
+        var noRounding = Win32.DWMWCP_DONOTROUND;
+        Win32.DwmSetWindowAttribute(Hwnd, Win32.DWMWA_WINDOW_CORNER_PREFERENCE, ref noRounding, sizeof(int)); // Windows 11 only
         WindowHelpers.AddExtendedStyle(Hwnd, Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_TOPMOST);
         _subclass = Subclass;
         Win32.SetWindowSubclass(Hwnd, _subclass, 1, 0);

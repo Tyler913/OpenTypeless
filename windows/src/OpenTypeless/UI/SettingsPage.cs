@@ -5,6 +5,8 @@ using OpenTypeless.Services;
 
 namespace OpenTypeless.UI;
 
+// design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
+
 public enum SettingsPage { Home, General, Shortcut, Providers, Models, Style, Apps, History }
 
 public static class SettingsPageInfo
@@ -77,8 +79,8 @@ public abstract class PageBase : UserControl
         var title = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6,
-            // Windows' TitleTextBlockStyle, as Settings' page titles.
-            Children = { Ui.Text(page.Title(), 28, FontWeights.SemiBold) },
+            // The Title role: Windows' TitleTextBlockStyle, as Settings' page titles.
+            Children = { Ui.Text(page.Title(), TextRole.Title) },
         };
         if (help != null) title.Children.Add(new HelpTip(help, page.Title()));
         var header = new Grid { ColumnSpacing = 12 };

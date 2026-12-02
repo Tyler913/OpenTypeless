@@ -241,6 +241,17 @@ public enum UsageFormat {
         return "$" + format(usd, digits: digits)
     }
 
+    /// An amount summed over many dictations (Home's spend, the month in the menu-bar panel, a limit's caption), in
+    /// cents: "$0", "<$0.01", "$0.18", "$1,234.50". `money` keeps the precision of a single dictation's cost.
+    public static func spend(_ usd: Double) -> String {
+        if !(usd > 0) { return "$0" }
+        if usd < 0.005 { return "<$0.01" }
+        // Rounded half away from zero; the nudge keeps 0.175 (stored as 0.17499…) from rounding down.
+        let cents = Int64((usd * 100 + 1e-7).rounded(.toNearestOrAwayFromZero))
+        let fraction = cents % 100
+        return "$" + format(Double(cents / 100), digits: 0) + "." + (fraction < 10 ? "0" : "") + String(fraction)
+    }
+
     /// A price per million tokens or per minute: "$0.75", "$0.006", "$15" (no rounding up to cents).
     public static func rate(_ usd: Double) -> String {
         "$" + (usd >= 1 ? format(usd, digits: 2, minimumDigits: 0) : format(usd, digits: 6, minimumDigits: 0, grouping: false))

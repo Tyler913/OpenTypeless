@@ -13,6 +13,196 @@ using Windows.UI.Text;
 
 namespace OpenTypeless.UI;
 
+// design-tokens: strict
+//
+// The design tokens ("Ink & Ember", docs/DESIGN.md §UI) and the building blocks made from them. Every surface takes its
+// colours, text roles, spacing and motion from here; macOS has the same tokens with the same values in
+// macos/Sources/OpenTypeless/DesignSystem.swift, and scripts/ci/test_design_tokens.py keeps the two equal:
+//   • a line defining a colour token ends in `// token: <name>` and writes its colours as 0xRRGGBB literals;
+//   • App.xaml's theme dictionaries hold the same Brand colours as brushes, and the accent ramp made from ink;
+//   • in a file marked `design-tokens: strict` (this one), a raw font size needs `token-exempt` on its line.
+
+/// <summary>
+/// The brand's colour roles, each a (Light, Dark) pair of 0xRRGGBB. Colour means state, and the brand owns two states:
+/// amber is the voice (recording), crimson is the caret (text landing). Ink is everything at rest, and is the app accent
+/// (App.xaml re-keys the system accent ramp to it). Errors stay SystemFillColorCriticalBrush, success the system green.
+/// </summary>
+public static class Brand
+{
+    /// <summary>The app accent: selection, switches, prominent buttons, focus, step dots, brand-neutral icons.</summary>
+    public static readonly (uint Light, uint Dark) Ink = (0x2C2C30, 0xE6E6EA); // token: ink
+    /// <summary>Text and glyphs on an ink fill.</summary>
+    public static readonly (uint Light, uint Dark) OnInk = (0xFFFFFF, 0x141416); // token: onInk
+    /// <summary>Amber text and icons on the page background (4.7:1 on white).</summary>
+    public static readonly (uint Light, uint Dark) Voice = (0xA86400, 0xFFB020); // token: voice
+    /// <summary>Amber fills: the heatmap, level bars, the recording state, the onboarding wash.</summary>
+    public static readonly (uint Light, uint Dark) VoiceFill = (0xFFA000, 0xFFB020); // token: voiceFill
+    /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
+    public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
+    /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
+    public static readonly (uint Light, uint Dark) Warning = (0xA87E00, 0xFFD60A); // token: warning
+
+    /// <summary>The role's colour in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
+    public static Color Of((uint Light, uint Dark) role, ElementTheme theme) => Rgb(theme == ElementTheme.Dark ? role.Dark : role.Light);
+
+    public static SolidColorBrush Brush((uint Light, uint Dark) role, ElementTheme theme, double opacity = 1) =>
+        new(Of(role, theme)) { Opacity = opacity };
+
+    /// <summary>An opaque colour from 0xRRGGBB, or with <paramref name="opacity"/>.</summary>
+    public static Color Rgb(uint rgb, double opacity = 1) =>
+        Color.FromArgb((byte)Math.Round(Math.Clamp(opacity, 0, 1) * 255), (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+    /// <summary>
+    /// A brush from App.xaml's theme dictionaries ("BrandInkBrush", "BrandVoiceBrush"…), which follows the app's theme.
+    /// High contrast keeps the system's colours, so there it's <paramref name="fallbackKey"/>.
+    /// </summary>
+    public static Brush Theme(string key, string fallbackKey = "TextFillColorPrimaryBrush") =>
+        Palette.Resource<Brush?>(key, null) ?? Palette.Theme(fallbackKey);
+
+    public static Brush InkBrush => Theme("BrandInkBrush");
+    public static Brush OnInkBrush => Theme("BrandOnInkBrush", "TextOnAccentFillColorPrimaryBrush");
+    public static Brush VoiceBrush => Theme("BrandVoiceBrush");
+    public static Brush VoiceFillBrush => Theme("BrandVoiceFillBrush");
+    public static Brush CaretBrush => Theme("BrandCaretBrush");
+    public static Brush WarningBrush => Theme("BrandWarningBrush", "SystemFillColorCautionBrush");
+
+    /// <summary>The theme an element is drawn in: its own once it's in a window, otherwise the app's.</summary>
+    public static ElementTheme ThemeOf(FrameworkElement element) =>
+        (element.ActualTheme is ElementTheme.Light or ElementTheme.Dark) ? element.ActualTheme
+        : (Application.Current?.RequestedTheme == ApplicationTheme.Dark ? ElementTheme.Dark : ElementTheme.Light);
+
+    /// <summary>Whether Windows' high-contrast mode is on, where the system's own colours replace the brand's.</summary>
+    public static bool HighContrast
+    {
+        get
+        {
+            try
+            {
+                return new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+}
+
+/// <summary>The capsule's colours, each 0xRRGGBB with an opacity: fixed, the same in Light and Dark mode.</summary>
+public static class HudColors
+{
+    /// <summary>Opaque on Windows (0.94 on macOS): a window cut to a region can't be translucent.</summary>
+    public static readonly (uint Rgb, double Opacity) Fill = (0x18181B, 1.0); // token: hud.fill
+    public static readonly (uint Rgb, double Opacity) Stroke = (0xFFFFFF, 0.10); // token: hud.stroke
+    public static readonly (uint Rgb, double Opacity) Text = (0xFFFFFF, 0.92); // token: hud.text
+    public static readonly (uint Rgb, double Opacity) TextSecondary = (0xFFFFFF, 0.60); // token: hud.textSecondary
+    public static readonly (uint Rgb, double Opacity) Control = (0xFFFFFF, 0.14); // token: hud.control
+    public static readonly (uint Rgb, double Opacity) Voice = (0xFFB020, 1.0); // token: hud.voice
+    public static readonly (uint Rgb, double Opacity) Caret = (0xFF3B5C, 1.0); // token: hud.caret
+    public static readonly (uint Rgb, double Opacity) Warning = (0xFFD60A, 1.0); // token: hud.warning
+    public static readonly (uint Rgb, double Opacity) Danger = (0xFF453A, 1.0); // token: hud.danger
+
+    public static Color Of((uint Rgb, double Opacity) token) => Brand.Rgb(token.Rgb, token.Opacity);
+
+    public static SolidColorBrush Brush((uint Rgb, double Opacity) token) => new(Of(token));
+}
+
+/// <summary>A solid keyboard key: a face, a hairline round it and a lip under it, each (Light, Dark).</summary>
+public static class KeyCapColors
+{
+    public static readonly (uint Light, uint Dark) Face = (0xFFFFFF, 0x3A3A3E); // token: keycap.face
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.12, 0xFFFFFF, 0.10); // token: keycap.border
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Lip = (0x000000, 0.18, 0x000000, 0.45); // token: keycap.lip
+
+    public static SolidColorBrush Brush((uint Light, double LightOpacity, uint Dark, double DarkOpacity) token, ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Brand.Rgb(token.Dark, token.DarkOpacity) : Brand.Rgb(token.Light, token.LightOpacity));
+}
+
+/// <summary>
+/// The six text roles, plus one size for reading; nothing else. Colour is separate (<see cref="Ui.Secondary"/>). Old sizes
+/// map as 9–11.5 → Caption; 12–12.5 → Caption if secondary, else Body; 13–14 → Body (Headline if bold); 15–16 → Body
+/// (Reading for editors); 17–22 → Title2; 24–32 → Title; 36–40 → Display. Segoe UI Variable's digits are tabular already.
+/// </summary>
+public enum TextRole
+{
+    /// <summary>40 px semibold Display: one hero figure per screen, the onboarding title.</summary>
+    Display,
+    /// <summary>28 px semibold Display: page titles, the Home headline, onboarding step titles.</summary>
+    Title,
+    /// <summary>20 px semibold: secondary figures, the History detail heading.</summary>
+    Title2,
+    /// <summary>14 px semibold: section titles, row titles that need weight, buttons in cards.</summary>
+    Headline,
+    /// <summary>14 px: rows, list text, flyout text.</summary>
+    Body,
+    /// <summary>12 px: sublines, timestamps, legends, footers.</summary>
+    Caption,
+    /// <summary>15 px on 22 px lines: long text people read (the History detail, the Scratchpad editor).</summary>
+    Reading,
+}
+
+/// <summary>Fluent icon sizes. An icon isn't text: size it with these, not a text role.</summary>
+public static class IconSize
+{
+    public const double Small = 11;
+    public const double Regular = 13;
+    public const double Medium = 16;
+    public const double Large = 20;
+    public const double Hero = 24;
+}
+
+/// <summary>Spacing on a 4 px grid.</summary>
+public static class Space
+{
+    public const double XS = 4;
+    public const double S = 8;
+    public const double M = 12;
+    public const double L = 16;
+    public const double XL = 24;
+    public const double XXL = 32;
+    public const double XXXL = 48;
+}
+
+/// <summary>Corner radii: Windows 11's control and overlay radii (see <see cref="Card"/>), and a key cap's.</summary>
+public static class Radius
+{
+    public const double Control = 4;
+    public const double Overlay = 8;
+    public const double Keycap = 5;
+}
+
+/// <summary>
+/// Animation timings, as Fluent's ControlFast / ControlNormal / emphasized durations. With <see cref="Reduced"/>, use no
+/// motion (an instant change or a <see cref="Quick"/> fade) and skip decorative motion.
+/// </summary>
+public static class Motion
+{
+    /// <summary>Hover, press, a "?" appearing.</summary>
+    public static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(83);
+    /// <summary>Page content, a card expanding, a list selection (decelerate).</summary>
+    public static readonly TimeSpan Standard = TimeSpan.FromMilliseconds(167);
+    /// <summary>The capsule appearing and going, an onboarding step changing (with <see cref="EmphasizedEasing"/>).</summary>
+    public static readonly TimeSpan Emphasized = TimeSpan.FromMilliseconds(333);
+    /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
+    public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
+
+    /// <summary>Settings → Accessibility → Visual effects → Animation effects turned off.</summary>
+    public static bool Reduced
+    {
+        get
+        {
+            try
+            {
+                return !new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+    }
+}
+
 /// <summary>The accent colours used for pills and banners (the macOS system palette).</summary>
 public enum Tint { Gray, Blue, Orange, Purple, Green, Indigo, Red, Teal, Brown, Pink, Secondary, Accent }
 
@@ -39,9 +229,26 @@ public static class Palette
 
     public static Brush Theme(string key) => (Brush)Application.Current.Resources[key];
 
-    public static T Resource<T>(string key, T fallback) =>
-        Application.Current?.Resources.TryGetValue(key, out var value) == true && value is T typed ? typed : fallback;
+    /// <summary>
+    /// An app resource, theme dictionaries included (App.xaml's Brand brushes, the accent ramp), or
+    /// <paramref name="fallback"/> where there's none (high contrast has no Brand brushes).
+    /// </summary>
+    public static T Resource<T>(string key, T fallback)
+    {
+        if (Application.Current?.Resources is not { } resources) return fallback;
+        if (resources.TryGetValue(key, out var value) && value is T typed) return typed;
+        try
+        {
+            // The indexer looks in the theme and merged dictionaries for the app's theme.
+            return resources[key] is T found ? found : fallback;
+        }
+        catch (Exception)
+        {
+            return fallback;
+        }
+    }
 
+    // Retired: deleted by WO-07 once the onboarding no longer uses it.
     public static readonly Color BrandStart = Color.FromArgb(255, 92, 77, 242);
     public static readonly Color BrandEnd = Color.FromArgb(255, 31, 158, 250);
 
@@ -84,6 +291,7 @@ public static class Ui
     public static void SetGlyph(FontIcon icon, string glyph, bool filled = false) =>
         icon.Glyph = Icons.Glyph(glyph, icon.FontSize, filled);
 
+    /// <summary>A text in a raw size: for files not moved to <see cref="TextRole"/> yet.</summary>
     public static TextBlock Text(string text, double size = 13, FontWeight? weight = null, Brush? foreground = null, bool wrap = false)
     {
         var block = new TextBlock { Text = text, FontSize = size };
@@ -91,6 +299,40 @@ public static class Ui
         if (foreground != null) block.Foreground = foreground;
         if (wrap) block.TextWrapping = TextWrapping.Wrap;
         return block;
+    }
+
+    /// <summary>A text in one of the text roles.</summary>
+    public static TextBlock Text(string text, TextRole role, Brush? foreground = null, bool wrap = false)
+    {
+        var block = new TextBlock { Text = text };
+        Style(block, role);
+        if (foreground != null) block.Foreground = foreground;
+        if (wrap) block.TextWrapping = TextWrapping.Wrap;
+        return block;
+    }
+
+    /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading, its line height).</summary>
+    public static void Style(TextBlock block, TextRole role)
+    {
+        block.FontSize = role switch // token-exempt: definition
+        {
+            TextRole.Display => 40,
+            TextRole.Title => 28,
+            TextRole.Title2 => 20,
+            TextRole.Headline or TextRole.Body => 14,
+            TextRole.Caption => 12,
+            _ => 15,
+        };
+        block.FontWeight = role is TextRole.Display or TextRole.Title or TextRole.Title2 or TextRole.Headline
+            ? FontWeights.SemiBold
+            : FontWeights.Normal;
+        // Windows 10 has no Segoe UI Variable and falls back to Segoe UI by itself.
+        if (role is TextRole.Display or TextRole.Title) block.FontFamily = new FontFamily("Segoe UI Variable Display");
+        if (role == TextRole.Reading)
+        {
+            block.LineHeight = 22;
+            block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        }
     }
 
     /// <summary>Tooltip plus accessible name, for buttons that show only an icon.</summary>
@@ -186,6 +428,96 @@ public sealed class AppTile : UserControl
     }
 }
 
+/// <summary>
+/// The brand mark on its own, without the tile: the three voice bars and the caret, in TileSize × TileSize. For empty
+/// states, the tray panel's status and the onboarding's finale. <see cref="Animated"/> plays it once as it loads: the
+/// bars rise one after another, then the caret blinks once. With <see cref="Motion.Reduced"/> it is drawn finished.
+/// </summary>
+public sealed class VoiceBars : UserControl
+{
+    private double _tileSize = 24;
+    private Brush? _barBrush;
+    private Brush? _caretBrush;
+    private readonly List<Rectangle> _bars = [];
+    private Rectangle? _caret;
+    private bool _played;
+
+    public VoiceBars()
+    {
+        IsTabStop = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        Render();
+        Loaded += (_, _) => Play();
+    }
+
+    public double TileSize { get => _tileSize; set { _tileSize = value; Render(); } }
+
+    /// <summary>The bars' brush; ink unless set.</summary>
+    public Brush BarBrush { get => _barBrush ?? Brand.InkBrush; set { _barBrush = value; Render(); } }
+
+    /// <summary>The caret's brush; ink unless set.</summary>
+    public Brush CaretBrush { get => _caretBrush ?? Brand.InkBrush; set { _caretBrush = value; Render(); } }
+
+    /// <summary>Whether it plays once as it loads.</summary>
+    public bool Animated { get; set; }
+
+    private void Render()
+    {
+        var size = _tileSize;
+        var canvas = new Canvas { Width = size, Height = size };
+        _bars.Clear();
+        foreach (var bar in Logo.Bars)
+        {
+            var rectangle = Capsule(bar, size, BarBrush);
+            _bars.Add(rectangle);
+            canvas.Children.Add(rectangle);
+        }
+        _caret = Capsule(Logo.Caret, size, CaretBrush);
+        canvas.Children.Add(_caret);
+        Content = canvas;
+    }
+
+    private static Rectangle Capsule((double X, double Height) item, double size, Brush fill)
+    {
+        var width = Logo.Stroke * size;
+        var capsule = new Rectangle { Width = width, Height = item.Height * size, RadiusX = width / 2, RadiusY = width / 2, Fill = fill };
+        Canvas.SetLeft(capsule, (item.X - Logo.Stroke / 2) * size);
+        Canvas.SetTop(capsule, (0.5 - item.Height / 2) * size);
+        return capsule;
+    }
+
+    /// <summary>The bars rise from 0.3 of their height, 60 ms apart, on the emphasized curve; then the caret blinks.</summary>
+    private void Play()
+    {
+        if (!Animated || _played || Motion.Reduced || _caret == null) return;
+        _played = true;
+        var compositor = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(this).Compositor;
+        var (x1, y1, x2, y2) = Motion.EmphasizedEasing;
+        var easing = compositor.CreateCubicBezierEasingFunction(new System.Numerics.Vector2(x1, y1), new System.Numerics.Vector2(x2, y2));
+        for (var i = 0; i < _bars.Count; i++)
+        {
+            var bar = _bars[i];
+            var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(bar);
+            visual.CenterPoint = new System.Numerics.Vector3((float)(bar.Width / 2), (float)(bar.Height / 2), 0);
+            var rise = compositor.CreateScalarKeyFrameAnimation();
+            rise.InsertKeyFrame(0f, 0.3f);
+            rise.InsertKeyFrame(1f, 1f, easing);
+            rise.Duration = Motion.Emphasized;
+            rise.DelayTime = TimeSpan.FromMilliseconds(60 * i);
+            rise.DelayBehavior = Microsoft.UI.Composition.AnimationDelayBehavior.SetInitialValueBeforeDelay;
+            visual.StartAnimation("Scale.Y", rise);
+        }
+        var caret = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_caret);
+        var blink = compositor.CreateScalarKeyFrameAnimation();
+        blink.InsertKeyFrame(0f, 1f);
+        blink.InsertKeyFrame(0.5f, 0.15f);
+        blink.InsertKeyFrame(1f, 1f);
+        blink.Duration = TimeSpan.FromMilliseconds(500);
+        blink.DelayTime = TimeSpan.FromMilliseconds(60 * (_bars.Count - 1)) + Motion.Emphasized;
+        caret.StartAnimation("Opacity", blink);
+    }
+}
+
 /// <summary>A grouped container with a hairline border (Windows 11 card).</summary>
 public static class Card
 {
@@ -211,7 +543,7 @@ public static class Card
 /// </summary>
 public sealed class HelpTip : UserControl
 {
-    private readonly TextBlock _body = Ui.Text("", 12.5, wrap: true);
+    private readonly TextBlock _body = Ui.Text("", TextRole.Body, wrap: true);
     private readonly Button _button;
     private string? _topic;
 
@@ -220,7 +552,7 @@ public sealed class HelpTip : UserControl
         _body.MaxWidth = 300;
         _button = new Button
         {
-            Content = Ui.Icon(Glyphs.Help, 13, Ui.Tertiary),
+            Content = Ui.Icon(Glyphs.Help, IconSize.Regular, Ui.Tertiary),
             Padding = new Thickness(3),
             MinWidth = 0,
             MinHeight = 0,
@@ -334,8 +666,8 @@ internal sealed class TitleLine : UserControl
 /// </summary>
 public sealed class CardSection : UserControl
 {
-    private readonly TitleLine _title = new(Ui.Text("", 14, FontWeights.SemiBold));
-    private readonly TextBlock _footer = Ui.Text("", 12, foreground: Ui.Secondary, wrap: true);
+    private readonly TitleLine _title = new(Ui.Text("", TextRole.Headline));
+    private readonly TextBlock _footer = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
     private readonly StackPanel _stack = new() { Spacing = 4 };
 
     public CardSection()
@@ -415,10 +747,10 @@ public sealed class SectionBody
 public sealed class CardRow : UserControl
 {
     /// <summary>20 px with 2 px either side, so rows line up with dividers inset by 50.</summary>
-    private readonly FontIcon _icon = Ui.Icon("", 20);
+    private readonly FontIcon _icon = Ui.Icon("", IconSize.Large);
     private string _glyph = "";
-    private readonly TitleLine _title = new(Ui.Text("", 14));
-    private readonly TextBlock _subtitle = Ui.Text("", 12, foreground: Ui.Secondary, wrap: true);
+    private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
+    private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
@@ -537,37 +869,59 @@ public sealed class CardDivider : UserControl
     }
 }
 
-/// <summary>Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space].</summary>
+/// <summary>
+/// Keyboard key caps, e.g. [Right Ctrl] or [Alt] [Space]: solid keys, a face with a hairline round it and a lip under
+/// it, the same as on macOS. High contrast keeps the system's colours.
+/// </summary>
 public sealed class KeyCaps : UserControl
 {
     private IReadOnlyList<string> _caps = [];
     private bool _large;
+    /// <summary>The theme the keys were last drawn in.</summary>
+    private ElementTheme _drawnIn;
+
+    public KeyCaps()
+    {
+        // The keys' colours are the theme's: drawn again once the control knows its theme, and when it changes.
+        Loaded += (_, _) => { if (Brand.ThemeOf(this) != _drawnIn) Render(); };
+        ActualThemeChanged += (_, _) => Render();
+    }
 
     public IReadOnlyList<string> Caps { get => _caps; set { _caps = value; Render(); } }
     public bool Large { get => _large; set { _large = value; Render(); } }
 
     private void Render()
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? 8 : 4, HorizontalAlignment = HorizontalAlignment.Center };
+        var theme = _drawnIn = Brand.ThemeOf(this);
+        var highContrast = Brand.HighContrast;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var cap in _caps)
         {
-            row.Children.Add(new Border
+            var face = new Border
             {
                 MinWidth = _large ? 44 : 24,
                 MinHeight = _large ? 38 : 24,
                 Padding = new Thickness(_large ? 14 : 7, 0, _large ? 14 : 7, 0),
-                CornerRadius = new CornerRadius(_large ? 8 : 5),
-                Background = Palette.Theme("ControlFillColorDefaultBrush"),
-                BorderBrush = Palette.Theme("ControlElevationBorderBrush"),
+                CornerRadius = new CornerRadius(Radius.Keycap),
+                Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
+                BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
                 Child = new TextBlock
                 {
                     Text = cap,
-                    FontSize = _large ? 17 : 12,
+                    FontSize = _large ? 17 : 12, // token-exempt: keycap glyph
                     FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     VerticalAlignment = VerticalAlignment.Center,
                 },
+            };
+            // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(Radius.Keycap),
+                Padding = new Thickness(0, 0, 0, 1.5),
+                Background = highContrast ? null : KeyCapColors.Brush(KeyCapColors.Lip, theme),
+                Child = face,
             });
         }
         Content = row;
@@ -577,12 +931,13 @@ public sealed class KeyCaps : UserControl
 public sealed class StatusPill : UserControl
 {
     private readonly Ellipse _dot = new() { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _text = Ui.Text("", 11.5, FontWeights.Medium);
+    private readonly TextBlock _text = Ui.Text("", TextRole.Caption);
     private readonly Border _border = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3) };
     private Tint _tint = Tint.Green;
 
     public StatusPill()
     {
+        _text.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
         _border.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { _dot, _text } };
         _border.VerticalAlignment = VerticalAlignment.Center;
         Content = _border;
@@ -613,15 +968,18 @@ public sealed class StatusPill : UserControl
     }
 }
 
-/// <summary>Tinted inline banner for warnings and hints, with the filled icon, like an InfoBar's (the tray panel's).</summary>
+/// <summary>
+/// An inline banner for warnings and hints: a neutral fill, with the filled icon carrying the state's colour (a warning in
+/// the Brand warning colour, not orange, so it can't be taken for the voice's amber).
+/// </summary>
 [ContentProperty(Name = nameof(Trailing))]
 public sealed class Banner : UserControl
 {
-    private readonly FontIcon _icon = Ui.Icon("", 16);
+    private readonly FontIcon _icon = Ui.Icon("", IconSize.Medium);
     private string _glyph = "";
-    private readonly TextBlock _text = Ui.Text("", 12.5, wrap: true);
+    private readonly TextBlock _text = Ui.Text("", TextRole.Body, wrap: true);
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _border = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 9), BorderThickness = new Thickness(1) };
+    private readonly Border _border = new() { CornerRadius = new CornerRadius(Radius.Overlay), Padding = new Thickness(12, 9, 12, 9), BorderThickness = new Thickness(1) };
     private Tint _tint = Tint.Orange;
 
     public Banner()
@@ -672,9 +1030,9 @@ public sealed class Banner : UserControl
 
     private void Update()
     {
-        _icon.Foreground = Palette.Brush(_tint);
-        _border.Background = Palette.Brush(_tint, 0.1);
-        _border.BorderBrush = Palette.Brush(_tint, 0.3);
+        _icon.Foreground = _tint == Tint.Orange ? Brand.WarningBrush : Palette.Brush(_tint);
+        _border.Background = Palette.Theme("ControlFillColorSecondaryBrush");
+        _border.BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush");
     }
 }
 
@@ -747,7 +1105,7 @@ public sealed class NoticeBar : UserControl
         var ownIcon = !string.IsNullOrEmpty(_glyph)
             && _glyph != Glyphs.Warning && _glyph != Glyphs.Info && _glyph != Glyphs.ErrorBadge && _glyph != Glyphs.Completed;
         _bar.IconSource = ownIcon
-            ? new FontIconSource { Glyph = Icons.Glyph(_glyph, 16, filled: true), FontFamily = Icons.Font, FontSize = 16 }
+            ? new FontIconSource { Glyph = Icons.Glyph(_glyph, IconSize.Medium, filled: true), FontFamily = Icons.Font, FontSize = IconSize.Medium }
             : null;
     }
 }

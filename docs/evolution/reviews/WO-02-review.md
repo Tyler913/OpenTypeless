@@ -177,3 +177,60 @@ either platform, so I accept them on reading. W7 would make them testable.
 
 On acceptance the overall goes from 5.825 to 5.875, which rounds from **5.8** to **5.9**. I will add the row to the
 scorecard's history when the verdict becomes ACCEPT.
+
+---
+
+## Revision 1 (commit `4143de4`, merged at `3728125`): ACCEPT-PENDING-CI
+
+I checked each of my three required fixes against the code, not the report.
+
+1. **Esc can't count a run twice: fixed on both platforms.**
+   - The clear at recording start is gone.
+   - Only three places now touch the set:
+     - `Account`'s `Add` / `insert` (`.cs:1835` / `.swift:1655`);
+     - the removal of the retried record's own ID at retry start (`.cs:2071` / `.swift:1862`);
+     - the declaration.
+   - The doc comments say why the set is never emptied.
+   - The race is closed. A late `Account` from a cancelled run now always finds its ID.
+2. **A retry no longer speculates: fixed on both platforms.**
+   - `MakePipeline` / `makePipeline` take `speculate = true`. Both constructions (on-device and provider) pass
+     `!forFile && speculate`.
+   - Only the retry passes `false` (`.cs:2131` / `.swift:1910`).
+   - The other callers are unchanged: recording (`.cs:645` / `.swift:591`) still speculates, and `FileTranscriber`
+     (`forFile: true`) still doesn't.
+   - **Bonus:** a core test in both suites, `WithoutSpeculationABlockEndingInAPauseSendsNothingAhead`.
+     - It mirrors `SpeakingAgainDropsTheSpeculation`, fed in two blocks the way a retry is.
+     - It checks that nothing is sent during the pause, then exactly one request carrying all the audio, no speculative
+       tail and no announcement.
+     - The Worker's mutation check (it fails with `speculate: true`) shows the test is meaningful.
+   - **Ruling on the files:** it lives in the `LatencyTests` files, outside the owned list. That is accepted: the change
+     is test-only, it sits next to the speculation tests whose mock it shares, and the Swift suite is
+     `@Suite(.serialized)` like its neighbours.
+3. **The updater starts the backup before a half-copied folder: fixed.**
+   - `InstallProgress.MovedAside` is set right after the move to `.old`, and `MovedBack` right after a successful move
+     back. The backup goes first only when `MovedAside && !MovedBack`.
+   - That covers the case I raised: the catch's `Directory.Delete(target)` throws, `MovedBack` stays false, and `.old`
+     is started first.
+   - It also covers a move back that failed after its retries.
+   - The Worker's narrowing is right and better than my wording. If `Install` throws before moving anything (a stale
+     `.old` that couldn't be deleted), `target` is the intact current app and `.old` is older. Starting `.old` first
+     there would be wrong.
+
+No regressions found. No strings or prompts changed. The parity is line for line: fixes 1 and 2 are mirrored, and fix 3
+is Windows only. Linux: `dotnet test` gives 535 passed, 6 skipped (534 after the WO-03 merge plus the new test).
+
+### What CI must confirm (head `3728125`)
+
+1. macOS builds the app, including the new `makePipeline(…, speculate:)` label and every item in the first round's
+   list.
+2. macOS `TypelessCoreTests`: **+3** over the last green run before WO-02, and WO-03's own additions come on top. These
+   three must appear as passed:
+   - `ShortcutsTests.lastDictationMatchesSharedCases`;
+   - `ShortcutsTests.aTranscribedFileIsNeverPastedOrRetried`;
+   - `PipelineTests.withoutSpeculationABlockEndingInAPauseSendsNothingAhead`.
+3. The WinUI app builds (`SessionController.cs`, `UpdateInstaller.cs`), and Windows `dotnet test` gives 535 passed,
+   6 skipped.
+4. The snapshot jobs are green. WO-02 changes no UI, so any picture change on this head is WO-03's.
+
+When those are green the verdict becomes **ACCEPT**: A1 8.5 → 9.0, and the overall goes from 5.825 to 5.875
+(about 5.9).

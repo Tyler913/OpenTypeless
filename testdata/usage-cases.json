@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps count words, price requests and work out time saved the same way.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps count words, price requests, work out time saved and write summed spend the same way.",
   "wordCounts": [
     { "text": "", "words": 0 },
     { "text": "   ... — !! ", "words": 0 },
@@ -32,5 +32,15 @@
     { "words": 50, "seconds": 60, "typingWPM": 100, "typingSeconds": 30, "savedSeconds": 0, "speakingWPM": 50 },
     { "words": 0, "seconds": 0, "typingWPM": 100, "typingSeconds": 0, "savedSeconds": 0, "speakingWPM": null },
     { "words": 450, "seconds": 90, "typingWPM": 60, "typingSeconds": 450, "savedSeconds": 360, "speakingWPM": 300 }
+  ],
+  "spend": [
+    { "usd": 0.175, "text": "$0.18" },
+    { "usd": 3.1, "text": "$3.10" },
+    { "usd": 1234.5, "text": "$1,234.50" },
+    { "usd": 0.004, "text": "<$0.01" },
+    { "usd": 0.005, "text": "$0.01" },
+    { "usd": 0, "text": "$0" },
+    { "usd": -1, "text": "$0" },
+    { "usd": 0.999, "text": "$1.00" }
   ]
 }

@@ -254,6 +254,19 @@ public static class UsageFormat
         return "$" + usd.ToString(format, CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// An amount summed over many dictations (Home's spend, the month in the tray panel, a limit's caption), in cents:
+    /// "$0", "&lt;$0.01", "$0.18", "$1,234.50". <see cref="Money"/> keeps the precision of a single dictation's cost.
+    /// </summary>
+    public static string Spend(double usd)
+    {
+        if (!(usd > 0)) return "$0";
+        if (usd < 0.005) return "<$0.01";
+        // Rounded half away from zero; the nudge keeps 0.175 (stored as 0.17499…) from rounding down.
+        var cents = (long)Math.Round(usd * 100 + 1e-7, MidpointRounding.AwayFromZero);
+        return "$" + (cents / 100).ToString("#,0", CultureInfo.InvariantCulture) + "." + (cents % 100).ToString("00", CultureInfo.InvariantCulture);
+    }
+
     /// <summary>A price per million tokens or per minute: "$0.75", "$0.006", "$0" (no rounding up to cents).</summary>
     public static string Rate(double usd) =>
         "$" + usd.ToString(usd >= 1 ? "#,0.##" : "0.######", CultureInfo.InvariantCulture);

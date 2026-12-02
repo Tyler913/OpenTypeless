@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
+// design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextStyle)
+
 enum SettingsPage: String, CaseIterable, Identifiable {
     case home, general, shortcut, providers, models, style, apps, history
 
@@ -91,11 +93,13 @@ struct SettingsSidebar: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var permissions = PermissionsMonitor.shared
 
-    private var ready: Bool {
-        settings.speechReady && permissions.microphoneGranted && permissions.accessibilityGranted
+    /// The pages that fix what still stands in the way of a dictation: the list Home and the menu-bar panel show.
+    private var attentionPages: Set<SettingsPage> {
+        Set(SetupIssue.current(settings: settings, permissions: permissions).map(\.page))
     }
 
     var body: some View {
+        let attention = attentionPages
         List(selection: Binding<SettingsPage?>(
             get: { navigation.page },
             set: { if let page = $0 { navigation.page = page } }
@@ -104,9 +108,20 @@ struct SettingsSidebar: View {
             ForEach(SettingsPage.groups, id: \.self) { group in
                 Section {
                     ForEach(group) { page in
-                        // Plain symbols in the sidebar's own tint, as in Mail or Finder: no colour per page.
-                        Label(page.title, systemImage: page.symbol)
-                            .tag(page)
+                        // Plain symbols in the sidebar's own tint, as in Mail or Finder: no colour per page. A page
+                        // that fixes a setup issue has a warning dot at its end.
+                        HStack(spacing: Space.s) {
+                            Label(page.title, systemImage: page.symbol)
+                            Spacer(minLength: 0)
+                            if attention.contains(page) {
+                                Circle()
+                                    .fill(Brand.warning)
+                                    .frame(width: 7, height: 7)
+                                    .accessibilityLabel(L("需要处理", "Needs attention"))
+                            }
+                        }
+                        .listItemTint(.monochrome)
+                        .tag(page)
                     }
                 }
             }
@@ -116,21 +131,12 @@ struct SettingsSidebar: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
                 AppTile(size: 28)
-                Text("OpenTypeless").font(.system(size: 14, weight: .semibold))
+                Text("OpenTypeless").textStyle(.headline)
                 Spacer()
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !ready {
-                HStack {
-                    StatusPill(text: L("需要完成设置", "Setup needed"), color: .orange)
-                    Spacer()
-                }
-                .padding(16)
-            }
+            .padding(.horizontal, Space.l)
+            .padding(.top, Space.s)
+            .padding(.bottom, Space.m)
         }
     }
 }
@@ -154,22 +160,23 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     private var header: some View {
         HStack(spacing: 6) {
             Text(page.title)
-                .font(.system(size: 20, weight: .bold))
+                .textStyle(.title)
                 .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
             if let help { HelpTip(text: help, topic: page.title) }
-            Spacer(minLength: 12)
+            Spacer(minLength: Space.m)
             accessory
         }
-        .frame(minHeight: 30)
+        .frame(minHeight: 34)
     }
 
     var body: some View {
         if scrolls, form, let maxWidth {
             VStack(spacing: 0) {
                 header
-                    .padding(.horizontal, 30)
-                    .padding(.top, 10)
-                    .frame(maxWidth: maxWidth + 60)
+                    .padding(.horizontal, Space.xxl)
+                    .padding(.top, Space.xl)
+                    .frame(maxWidth: maxWidth + 2 * Space.xxl)
                 Form { content }
                     .formStyle(.grouped)
                     // The window's own background behind the sections, as under the title.
@@ -179,14 +186,14 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
-            let stack = VStack(alignment: .leading, spacing: 20) {
+            let stack = VStack(alignment: .leading, spacing: Space.xl) {
                 if showsTitle { header }
                 content
             }
-            .padding(.horizontal, 30)
-            .padding(.top, showsTitle ? 10 : 14)
-            .padding(.bottom, 28)
-            .frame(maxWidth: maxWidth.map { $0 + 60 } ?? .infinity, alignment: .leading)
+            .padding(.horizontal, Space.xxl)
+            .padding(.top, Space.xl)
+            .padding(.bottom, Space.xxl)
+            .frame(maxWidth: maxWidth.map { $0 + 2 * Space.xxl } ?? .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
 
             if scrolls {

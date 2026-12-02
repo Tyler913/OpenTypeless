@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -52,7 +53,7 @@ public sealed partial class SettingsWindow : Window
         _settings.PropertyChanged += OnSettingsChanged;
         _refresh = DispatcherQueue.CreateTimer();
         _refresh.Interval = TimeSpan.FromSeconds(1.5);
-        _refresh.Tick += (_, _) => UpdateReadyPill();
+        _refresh.Tick += (_, _) => UpdateSetupBadges();
         BuildNavigation();
     }
 
@@ -69,7 +70,7 @@ public sealed partial class SettingsWindow : Window
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
             () => (Nav.SelectedItem as Control)?.Focus(FocusState.Programmatic));
         _refresh.Start();
-        UpdateReadyPill();
+        UpdateSetupBadges();
     }
 
     public void Hide()
@@ -82,7 +83,7 @@ public sealed partial class SettingsWindow : Window
 
     public void CloseForExit()
     {
-        // A tick after Close would set the pill's text on a torn-down window (E_UNEXPECTED, and the process ends).
+        // A tick after Close would change the sidebar of a torn-down window (E_UNEXPECTED, and the process ends).
         _refresh.Stop();
         _allowClose = true;
         _settings.PropertyChanged -= OnSettingsChanged;
@@ -169,13 +170,13 @@ public sealed partial class SettingsWindow : Window
                     Tag = page,
                     Content = page.Title(),
                     // The icon box is 16 px: the 16 px drawing, unscaled.
-                    Icon = Ui.Icon(page.Glyph(), 16),
+                    Icon = Ui.Icon(page.Glyph(), IconSize.Medium),
                 };
                 Nav.MenuItems.Add(item);
             }
         }
         UpdateNavigationIcons();
-        UpdateReadyPill();
+        UpdateSetupBadges();
     }
 
     /// <summary>The selected page's icon is filled and the others regular, as in Fluent apps.</summary>
@@ -188,13 +189,33 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    private void UpdateReadyPill()
+    /// <summary>
+    /// A warning dot at the end of each page that fixes what still stands in the way of a dictation (a missing key, or
+    /// with on-device recognition its model; microphone permission): the list Home and the tray panel show.
+    /// </summary>
+    private void UpdateSetupBadges()
     {
-        // On-device needs its model, not a key.
-        var ready = SpeechModel.SetupIssue(_settings) == null && Permissions.MicrophoneGranted;
-        ReadyPill.Text = L("需要完成设置", "Setup needed");
-        ReadyPill.Tint = Tint.Orange;
-        ReadyPill.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        var pages = SetupIssues.Current(_settings).Select(issue => issue.Page).ToHashSet();
+        var name = L("需要处理", "Needs attention");
+        foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
+        {
+            if (item.Tag is not SettingsPage page) continue;
+            var needed = pages.Contains(page);
+            if (needed && item.InfoBadge == null)
+            {
+                // An InfoBadge with neither a value nor an icon is a dot; the attention style sizes it as Fluent's.
+                var badge = new InfoBadge { Background = Brand.WarningBrush };
+                if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
+                AutomationProperties.SetName(badge, name);
+                item.InfoBadge = badge;
+                AutomationProperties.SetItemStatus(item, name);
+            }
+            else if (!needed && item.InfoBadge != null)
+            {
+                item.InfoBadge = null;
+                AutomationProperties.SetItemStatus(item, "");
+            }
+        }
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -210,7 +231,7 @@ public sealed partial class SettingsWindow : Window
                 PageHost.Content = null;
                 Navigate(page);
             }
-            UpdateReadyPill();
+            UpdateSetupBadges();
         });
     }
 

@@ -6025,6 +6025,15 @@ extension Translations {
     "ru": "Подходит для распознавания речи и обработки текста",
     "fr": "Prend en charge la transcription et le nettoyage",
     "de": "Kann Spracherkennung und Bereinigung"
+  },
+  "Needs attention": {
+    "ja": "対応が必要",
+    "ko": "확인 필요",
+    "es": "Requiere atención",
+    "pt": "Requer atenção",
+    "ru": "Требует внимания",
+    "fr": "Action requise",
+    "de": "Erfordert Aufmerksamkeit"
   }
 }
 

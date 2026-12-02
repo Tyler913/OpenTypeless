@@ -203,10 +203,20 @@ final class HistoryStore: ObservableObject {
         }
     }
 
-    func create() -> DictationRecord {
+    /// Record IDs (and their folders' names) are the local time in a fixed format: ASCII digits and the Gregorian calendar
+    /// whatever the user's region (a Buddhist or Japanese calendar, Arabic-Indic digits), as on Windows (QA1480).
+    private static let idFormatter: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        // The current zone, followed when it changes while the app runs (the formatter is made once).
+        formatter.timeZone = .autoupdatingCurrent
         formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let id = formatter.string(from: Date()) + "-" + UUID().uuidString.prefix(4)
+        return formatter
+    }()
+
+    func create() -> DictationRecord {
+        let id = Self.idFormatter.string(from: Date()) + "-" + UUID().uuidString.prefix(4)
         var record = DictationRecord(id: String(id), date: Date())
         record.chunkLayout = Chunker.layout
         try? FileManager.default.createDirectory(at: record.folder, withIntermediateDirectories: true)

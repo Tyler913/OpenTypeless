@@ -117,12 +117,16 @@ public enum LastDictation {
         /// An edit of a selection by voice (see `SelectionCommand`), not a dictation: its text replaced a selection, and
         /// without that selection (which isn't kept) it can't be run again.
         public var isCommand: Bool
+        /// A transcribed audio file, not a dictation: it's never pasted, and its retry belongs to the file transcriber
+        /// (`FileTranscriber`), not to the dictation pipeline.
+        public var isFile: Bool
 
-        public init(kind: HistoryPruning.Kind, hasText: Bool, hasAudio: Bool, isCommand: Bool = false) {
+        public init(kind: HistoryPruning.Kind, hasText: Bool, hasAudio: Bool, isCommand: Bool = false, isFile: Bool = false) {
             self.kind = kind
             self.hasText = hasText
             self.hasAudio = hasAudio
             self.isCommand = isCommand
+            self.isFile = isFile
         }
     }
 
@@ -136,10 +140,10 @@ public enum LastDictation {
     }
 
     /// `entries` are newest first, as History keeps them. Passed over: dictations still under way, cancelled ones (the
-    /// user threw them away with Esc), ones that heard no speech, failed ones whose recording is gone, and edits of a
-    /// selection by voice.
+    /// user threw them away with Esc), ones that heard no speech, failed ones whose recording is gone, edits of a
+    /// selection by voice, and transcribed files (`FileTranscriber` owns those), finished or failed.
     public static func choose(_ entries: [Entry]) -> Choice {
-        for (index, entry) in entries.enumerated() where !entry.isCommand {
+        for (index, entry) in entries.enumerated() where !entry.isCommand && !entry.isFile {
             switch entry.kind {
             case .finished where entry.hasText: return .paste(index)
             case .failed where entry.hasAudio: return .retry(index)

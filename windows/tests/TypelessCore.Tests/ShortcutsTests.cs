@@ -1,3 +1,6 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+
 namespace TypelessCore.Tests;
 
 /// <summary>Action shortcuts: which action a key fires, which shortcuts are refused, and what "Paste last dictation" pastes.</summary>
@@ -93,5 +96,57 @@ public class ShortcutsTests
         // An older failure doesn't stand in the way of a newer dictation that worked.
         Assert.Equal(new LastDictation.Choice.Paste(0),
                      LastDictation.Choose([Entry(HistoryPruning.Kind.Finished), Entry(HistoryPruning.Kind.Failed)]));
+    }
+
+    /// <summary>testdata/last-dictation-cases.json, shared with the macOS tests so both apps paste the same entry.</summary>
+    private static JsonObject LastDictationCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "last-dictation-cases.json")))!.AsObject();
+
+    private static HistoryPruning.Kind Kind(string raw) => raw switch
+    {
+        "inProgress" => HistoryPruning.Kind.InProgress,
+        "finished" => HistoryPruning.Kind.Finished,
+        "failed" => HistoryPruning.Kind.Failed,
+        "cancelled" => HistoryPruning.Kind.Cancelled,
+        _ => throw new ArgumentException("unknown kind " + raw),
+    };
+
+    private static LastDictation.Choice Expected(JsonNode expected)
+    {
+        if (expected is JsonValue value && (string)value! == "nothing") return new LastDictation.Choice.Nothing();
+        var choice = expected.AsObject();
+        if (choice["paste"] is { } paste) return new LastDictation.Choice.Paste((int)paste);
+        if (choice["retry"] is { } retry) return new LastDictation.Choice.Retry((int)retry);
+        throw new ArgumentException("unknown expectation " + expected.ToJsonString());
+    }
+
+    [Fact]
+    public void LastDictationMatchesSharedCases()
+    {
+        var cases = LastDictationCases()["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        foreach (var item in cases)
+        {
+            var entries = item!["entries"]!.AsArray()
+                .Select(e => new LastDictation.Entry(Kind((string)e!["kind"]!), (bool)e["hasText"]!, (bool)e["hasAudio"]!,
+                                                     IsCommand: (bool)e["isCommand"]!, IsFile: (bool)e["isFile"]!))
+                .ToList();
+            var expected = Expected(item["expected"]!);
+            var chosen = LastDictation.Choose(entries);
+            Assert.True(expected == chosen, $"{(string)item["name"]!}: expected {expected}, got {chosen}");
+        }
+    }
+
+    [Fact]
+    public void ATranscribedFileIsNeverPastedOrRetried()
+    {
+        LastDictation.Entry Transcribed(HistoryPruning.Kind kind) => new(kind, true, true, IsFile: true);
+        Assert.Equal(new LastDictation.Choice.Nothing(),
+                     LastDictation.Choose([Transcribed(HistoryPruning.Kind.Finished), Transcribed(HistoryPruning.Kind.Failed)]));
+        Assert.Equal(new LastDictation.Choice.Paste(2),
+                     LastDictation.Choose([Transcribed(HistoryPruning.Kind.Failed), Transcribed(HistoryPruning.Kind.Finished),
+                                           Entry(HistoryPruning.Kind.Finished)]));
+        // Files aren't dictations by default.
+        Assert.False(Entry(HistoryPruning.Kind.Finished).IsFile);
     }
 }

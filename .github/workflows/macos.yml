@@ -150,7 +150,8 @@ jobs:
               fi
             done
           fi
-          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots"
+          # On Apple silicon, also a best-effort capture through the window server (real Liquid Glass); never fatal.
+          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" ${{ matrix.arch == 'arm64' && '--live' || '' }}
 
       # A minute of synthetic speech through the packaged app's own pipeline (--transcribe-file --realtime) against a
       # local fake provider (scripts/ci/fake_provider.py): chunking at pauses, a retry after a 503, joining and the

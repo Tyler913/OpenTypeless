@@ -1149,7 +1149,8 @@ struct ModelsPage: View {
     }
 
     private func loadModels(_ id: ProviderID, speech: Bool) async -> [APIClient.ModelInfo] {
-        guard let endpoint = settings.endpoint(for: id) else { return [] }
+        // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
+        guard !UISnapshots.active, let endpoint = settings.endpoint(for: id) else { return [] }
         let client = APIClient(endpoint: endpoint)
         let models = (try? await client.listModels(outputModality: speech && id == .openrouter ? "transcription" : nil)) ?? []
         guard id != .openrouter else { return models.sorted { $0.id < $1.id } }

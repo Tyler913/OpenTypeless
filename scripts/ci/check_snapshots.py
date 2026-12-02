@@ -13,16 +13,24 @@ PAGES = ("home", "general", "shortcut", "providers", "models", "style", "apps", 
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top")
 
 
-def expected_files(language):
-    return ({f"settings-{language}-{page}.png" for page in PAGES}
-            | {f"onboarding-{language}-{step}.png" for step in range(1, 5)}
-            | {f"popover-{language}.png", f"scratchpad-{language}.png"}
-            | {f"hud-{state}.png" for state in HUD_STATES})
+def inventory(language, live=False):
+    """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it).
+
+    `live`: the macOS `--live` run, which also opens the real menu-bar panel from a status item (`popover-live.png`)."""
+    return ([f"settings-{language}-{page}.png" for page in PAGES]
+            + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
+            + [f"popover-{language}.png", f"scratchpad-{language}.png"]
+            + [f"hud-{state}.png" for state in HUD_STATES]
+            + (["popover-live.png"] if live else []))
 
 
-def check(directory, language):
+def expected_files(language, live=False):
+    return set(inventory(language, live))
+
+
+def check(directory, language, live=False):
     errors = []
-    expected = expected_files(language)
+    expected = expected_files(language, live)
     actual = {p.name for p in directory.glob("*.png")}
     for name in sorted(expected - actual):
         errors.append(f"missing {name}")
@@ -54,11 +62,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--lang", required=True)
+    parser.add_argument("--live", action="store_true", help="a macOS --live run: also popover-live.png")
     args = parser.parse_args()
-    errors = check(args.directory, args.lang)
+    errors = check(args.directory, args.lang, args.live)
     if errors:
         parser.exit(1, "UI smoke test failed:\n" + "\n".join(errors) + "\n")
-    print(f"Validated all {len(expected_files(args.lang))} UI images in {args.directory}")
+    print(f"Validated all {len(expected_files(args.lang, args.live))} UI images in {args.directory}")
 
 
 if __name__ == "__main__":

@@ -61,6 +61,7 @@ enum UISnapshots {
                         SettingsDetailView(navigation: navigation, controller: controller)
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
+                    .environment(\.controlActiveState, .key)
                     try save(NSHostingView(rootView: view), size: NSSize(width: 960, height: 660), to: url)
                 }
             }
@@ -72,25 +73,36 @@ enum UISnapshots {
                     window.center()
                     try showAndCapture(window, to: url)
                 } else {
-                    try save(NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor))), size: OnboardingView.size, to: url)
+                    let page = view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
+                    try save(NSHostingView(rootView: page), size: OnboardingView.size, to: url)
                 }
             }
             // The Scratchpad with sample notes (never saved), the newest selected.
             let store = ScratchpadStore.sample()
             let model = ScratchpadModel()
             model.selection = store.notes.notes.first?.id
-            let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
             let scratchpadURL = dir.appendingPathComponent("scratchpad-\(language.rawValue).png")
             if live {
+                let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
                 scratchpad.center()
                 try showAndCapture(scratchpad, to: scratchpadURL)
             } else {
-                try save(scratchpad.contentView!, size: NSSize(width: 780, height: 520), to: scratchpadURL)
+                // The window's two panes side by side, built like the settings pages above: the split view
+                // controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the
+                // width the window opens with (`makeWindow`'s minimumThickness).
+                let view = HStack(spacing: 0) {
+                    ScratchpadSidebar(store: store, model: model).frame(width: 220)
+                    Divider()
+                    ScratchpadDetail(store: store, model: model)
+                }
+                .background(Color(nsColor: .windowBackgroundColor))
+                .environment(\.controlActiveState, .key)
+                try save(NSHostingView(rootView: view), size: NSSize(width: 780, height: 520), to: scratchpadURL)
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
                 .background(Color(nsColor: .windowBackgroundColor))
-            let host = NSHostingView(rootView: popover)
+            let host = NSHostingView(rootView: activeLook(popover))
             try save(host, size: host.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue).png"))
         }
 
@@ -119,7 +131,8 @@ enum UISnapshots {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
-                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)))
+                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+                .environment(\.controlActiveState, .key))
             try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: 110), to: dir.appendingPathComponent("\(name).png"))
         }
         if live { try checkPopover(controller: controller, dir: dir) }
@@ -136,27 +149,38 @@ enum UISnapshots {
             throw failure("No status button for the live popover")
         }
         popover.show(from: button)
+        defer {
+            popover.close()
+            NSStatusBar.system.removeStatusItem(item)
+        }
         // The popover takes the menu bar's appearance, not the app's.
         if let forced = NSApp.appearance { popover.window?.appearance = forced }
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        // A live run promises popover-live.png: no window to capture is a failure here, not a picture found missing later.
+        guard let window = popover.window else { throw failure("The live popover has no window") }
         let icon = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        if let window = popover.window, let screen = buttonWindow.screen {
-            let frame = window.frame
+        let frame = window.frame
+        if let screen = buttonWindow.screen {
             print(String(format: "icon midX %.0f, bottom %.0f | popover x %.0f–%.0f, y %.0f–%.0f | screen top %.0f, menu bar bottom %.0f",
                          icon.midX, icon.minY, frame.minX, frame.maxX, frame.minY, frame.maxY,
                          screen.frame.maxY, screen.visibleFrame.maxY))
             print("popover under icon:", frame.minX <= icon.midX && icon.midX <= frame.maxX,
                   "| below menu bar:", frame.maxY <= icon.minY + 1,
                   "| fully on screen:", screen.frame.contains(frame))
-            try capture(window, to: dir.appendingPathComponent("popover-live.png"))
         }
-        popover.close()
-        NSStatusBar.system.removeStatusItem(item)
+        try capture(window, to: dir.appendingPathComponent("popover-live.png"))
     }
 
     /// `--live`: show windows on screen briefly and capture them with the window server, so Liquid
     /// Glass (which offscreen rendering can't draw) shows up as it really looks.
     static var live: Bool { CommandLine.arguments.contains("--live") }
+
+    /// Off screen no window is ever key, so controls draw as in a window in the background (grey switches, grey
+    /// prominent buttons). Tell SwiftUI the window is key, as it is while someone uses it. A `--live` capture is of a
+    /// real window, and is left as it is.
+    private static func activeLook<V: View>(_ view: V) -> AnyView {
+        live ? AnyView(view) : AnyView(view.environment(\.controlActiveState, .key))
+    }
 
     private static func failure(_ message: String) -> NSError {
         NSError(domain: "OpenTypeless.UISnapshots", code: 1, userInfo: [NSLocalizedDescriptionKey: message])

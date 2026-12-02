@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import copy
 import importlib.util
 import io
@@ -16,7 +17,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from check_gate import failures
-from check_snapshots import check, expected_files, PAGES
+from check_snapshots import check, expected_files, inventory, PAGES
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -60,6 +61,19 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_wrong_language_fails(self):
         self.assertTrue(check(self.directory, "zh"))
+
+    def test_live_inventory_is_the_off_screen_one_plus_the_real_panel(self):
+        self.assertEqual(len(expected_files("en")), 22)
+        self.assertEqual(expected_files("en", live=True), expected_files("en") | {"popover-live.png"})
+        self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
+        self.assertEqual(len(inventory("en", live=True)), 23)  # no name twice
+        # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
+        self.assertEqual(check(self.directory, "en", live=True), ["missing popover-live.png"])
+        image = Image.new("RGB", (32, 32), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(self.directory / "popover-live.png")
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        self.assertTrue(check(self.directory, "en"))
 
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
@@ -171,6 +185,147 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(error.exception.code, 1)
                 self.assertTrue((out / "summary.md").is_file())
 
+    def run_main(self, out, run, *flags, check_result=None, environ=None):
+        """run_snapshots.main() with the app replaced by `run` (subprocess.run's stand-in); returns the exit code."""
+        out.parent.mkdir(parents=True, exist_ok=True)
+        executable = out.parent / "app with spaces"
+        executable.touch()
+        patches = [patch.object(sys, "argv", ["run_snapshots.py", str(executable), str(out), *flags]),
+                   patch.object(run_snapshots.subprocess, "run", side_effect=run),
+                   patch("sys.stdout", new_callable=io.StringIO),
+                   patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": "", **(environ or {})})]
+        if check_result is not None:
+            patches.append(patch.object(run_snapshots, "check", side_effect=check_result))
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            try:
+                run_snapshots.main()
+            except SystemExit as error:
+                return error.code
+        return 0
+
+    @staticmethod
+    def render(command, **_):
+        """Stands in for the app: writes the scenario's whole inventory, each image with something visible in it."""
+        directory, language = Path(command[2]), command[4]
+        image = Image.new("RGB", (64, 40), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        for name in inventory(language, live="--live" in command):
+            image.save(directory / name)
+        return subprocess.CompletedProcess(command, 0)
+
+    def test_live_scenarios_run_only_when_asked_with_the_apps_live_flag(self):
+        for flags, live in (((), False), (("--live",), True)):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+                commands = []
+
+                def run(command, **kwargs):
+                    commands.append(command)
+                    return self.render(command, **kwargs)
+
+                self.assertEqual(self.run_main(out, run, *flags), 0)
+                live_runs = [c for c in commands if "--live" in c]
+                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 2 * live)
+                self.assertEqual(len(live_runs), 2 * live)
+                for command in live_runs:
+                    self.assertEqual(command[command.index("--lang") + 1], "en")
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 23)
+                self.assertEqual({Path(c[2]).name for c in live_runs}, {"en-light-live", "en-dark-live"} if live else set())
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertEqual("Live (best effort)" in summary, live)
+
+    def test_live_failures_are_reported_but_not_fatal(self):
+        for failure in (subprocess.CompletedProcess([], 1), subprocess.TimeoutExpired("app", 120)):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    if "--live" not in command:
+                        return self.render(command, **kwargs)
+                    if isinstance(failure, Exception):
+                        raise failure
+                    return failure
+
+                self.assertEqual(self.run_main(out, run, "--live"), 0)
+                off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
+                self.assertIn("en-light-live: missing popover-live.png", live)
+                self.assertNotIn("-live", off_screen)
+                if isinstance(failure, Exception):
+                    # One live hang skips the other live scenario, not the report.
+                    self.assertIn("en-light-live: app exceeded", live)
+                    self.assertIn("en-dark-live: not run after the hang above", live)
+                else:
+                    self.assertIn("en-dark-live: app exited with 1", live)
+
+    def test_off_screen_failures_stay_fatal_with_live(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            self.assertEqual(self.run_main(out, self.render, "--live",
+                                           check_result=lambda d, language, live=False: [] if live else ["missing x.png"]), 1)
+            off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
+            self.assertIn("en-light: missing x.png", off_screen)
+            self.assertNotIn("missing x.png", live)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+
+            def run(command, **kwargs):
+                return subprocess.CompletedProcess(command, 9) if command[4] == "de" else self.render(command, **kwargs)
+
+            self.assertEqual(self.run_main(out, run, "--live"), 1)
+            self.assertIn("de-dark: app exited with 9", (out / "summary.md").read_text(encoding="utf-8"))
+
+    def test_contact_sheets_are_written_beside_the_scenario_folders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            self.assertEqual(self.run_main(out, self.render, "--live"), 0)
+            for scenario, language, _, live in run_snapshots.scenarios(live=True):
+                sheet = out / f"contact-{scenario}.png"
+                self.assertTrue(sheet.is_file(), scenario)
+                with Image.open(sheet) as image:
+                    image.load()
+                    # Half-size 64×40 tiles, four to a row: wider than one tile, taller than one row.
+                    self.assertGreater(image.width, 4 * 32)
+                    self.assertGreater(image.height, 2 * 20)
+                # The scenario's folder holds exactly its inventory (and the log): the check never sees the sheet.
+                folder = out / scenario
+                self.assertEqual({p.name for p in folder.glob("*.png")}, expected_files(language, live))
+                self.assertEqual(check(folder, language, live), [])
+            self.assertFalse(list(out.glob("*/contact-*.png")))
+
+    def test_contact_sheet_follows_the_inventory_and_skips_what_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "en-dark"
+            folder.mkdir()
+            self.assertIsNone(run_snapshots.write_contact_sheet(folder, "en", False, Path(directory) / "none.png"))
+            Image.new("RGB", (420, 110), "blue").save(folder / "hud-top.png")
+            Image.new("RGB", (960, 660), "red").save(folder / "settings-en-home.png")
+            (folder / "hud-error.png").write_bytes(b"not an image")
+            sheet = run_snapshots.write_contact_sheet(folder, "en", False, Path(directory) / "contact-en-dark.png")
+            gap = run_snapshots.SHEET_GAP
+            with Image.open(sheet) as image:
+                image = image.convert("RGB")
+                self.assertEqual(image.getpixel((0, 0)), run_snapshots.SHEET_BACKGROUND)
+                self.assertEqual(image.getpixel((gap + 10, gap + 10)), (255, 0, 0))  # Home first, as in the inventory
+                self.assertEqual(image.getpixel((gap + 480 + gap + 10, gap + 10)), (0, 0, 255))
+                self.assertEqual(image.width, gap + 2 * (480 + gap))  # two tiles in the row, at half size
+
+    def test_only_the_dark_scenarios_get_the_placeholder_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            keys = {}
+
+            def run(command, env=None, **kwargs):
+                keys[Path(command[2]).name] = env.get("OPENROUTER_API_KEY")
+                return self.render(command, **kwargs)
+
+            # A developer's own key in the caller's environment reaches none of them.
+            self.assertEqual(self.run_main(out, run, "--live", environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
+            self.assertEqual(len(keys), 8)
+            for scenario, key in keys.items():
+                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if "-dark" in scenario else None, scenario)
+
     def test_sample_data_is_what_both_apps_read(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory) / "en-dark-data"
@@ -188,7 +343,18 @@ class SnapshotProcessChecks(unittest.TestCase):
                 record = json.loads((folder / "session.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["id"], folder.name)
                 self.assertRegex(record["date"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-                self.assertLessEqual({"duration", "status", "rawText", "chunkTexts"}, set(record))
+                self.assertLessEqual({"duration", "status", "rawText", "polishedText", "chunkTexts"}, set(record))
+            # Clean-up changed two of them, so History has a raw transcript that differs from the text (the newest,
+            # which History selects, among them); the rest went in as heard.
+            records = [json.loads((folder / "session.json").read_text(encoding="utf-8")) for folder in sessions]
+            changed = [r for r in records if r["rawText"] != r["polishedText"]]
+            self.assertEqual(len(changed), 2)
+            newest = max(records, key=lambda r: r["date"])
+            self.assertTrue(newest["rawText"].startswith("Um, let's move"))
+            self.assertEqual(newest["polishedText"], "Let's move the launch review to Friday at 3, and invite the design team.")
+            for _, _, text, raw in run_snapshots.SAMPLE_DICTATIONS:
+                match = next(r for r in records if r["polishedText"] == text)
+                self.assertEqual(match["rawText"], raw or text)
 
 
 class EvaluationFixtureChecks(unittest.TestCase):

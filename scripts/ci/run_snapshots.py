@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Run the packaged native app in isolated rendering scenarios (each language × light/dark), with a hard timeout."""
+"""Run the packaged native app in isolated rendering scenarios (each language × light/dark), with a hard timeout.
+
+`--live` (the macOS Apple silicon run) also renders en-light and en-dark through the window server (the app's own
+`--live`), which shows Liquid Glass and active windows as they really look. Those are best effort: their failures are
+reported under "Live (best effort)" but don't fail the run, since a runner that can't capture windows mustn't turn CI red.
+"""
 import argparse
 from datetime import datetime, timedelta, timezone
 import json
@@ -8,26 +13,47 @@ from pathlib import Path
 import random
 import subprocess
 
-from check_snapshots import check, expected_files
+from PIL import Image, ImageDraw, ImageFont
+
+from check_snapshots import check, expected_files, inventory
 
 # German too: its long words are the first to show text that is cut off or doesn't fit.
 LANGUAGES = {"en": "English", "zh": "Chinese", "de": "German"}
 THEMES = ("light", "dark")
-# A scenario takes about 10 s. Six hung ones at this limit still end before the workflow step's 15 minutes, so the report
-# says which scenario and page hung instead of the step being killed silently.
+# The language of the live scenarios: one is enough to see the glass and the active window.
+LIVE_LANGUAGE = "en"
+# A scenario takes about 10 s (a live one about 30 s). Six hung ones at this limit still end before the workflow step's
+# 15 minutes, so the report says which scenario and page hung instead of the step being killed silently.
 TIMEOUT = 120
+
+# The dark (in use) scenarios show the app set up: both apps use OPENROUTER_API_KEY in place of a saved OpenRouter key,
+# and never save it. A placeholder, never sent anywhere: nothing the snapshots draw makes a request with it.
+PLACEHOLDER_KEY = "sk-or-v1-snapshot-placeholder"
 
 # What the dark scenarios' Home, History and panel show: a few dictations (text, no recordings). The light scenarios
 # start from an empty folder, so both the first-run pages and the pages in use are drawn.
+# (hours ago, seconds, the text inserted, what was heard when clean-up changed it: None when it didn't)
 SAMPLE_DICTATIONS = (
-    (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team."),
-    (1.2, 14, "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。"),
-    (2.1, 38, "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel"),
+    (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team.",
+     "Um, let's move the launch review to Thursday, no, Friday at 3, and, uh, invite the design team."),
+    (1.2, 14, "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。",
+     "那个，我想在设置页加一个 toggle，嗯，用户可以在 light mode 和 dark mode 之间切换，默认就是跟随 system。"),
+    (2.1, 38, "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel",
+     None),
     (26.0, 95, "Weekly sync notes. The onboarding flow is done, the billing migration is on track, and the "
-               "search rewrite needs one more week."),
-    (28.5, 23, "Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?"),
-    (33.0, 41, "Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit."),
+               "search rewrite needs one more week.", None),
+    (28.5, 23, "Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?",
+     None),
+    (33.0, 41, "Thanks for the detailed review. I've addressed the comments on the retry logic and pushed a new commit.",
+     None),
 )
+
+# The contact sheets: every image of a scenario at half size, its name under it, a few to a row, on neutral grey.
+SHEET_COLUMNS = 4
+SHEET_SCALE = 0.5
+SHEET_BACKGROUND = (128, 128, 128)
+SHEET_GAP = 16
+SHEET_LABEL = 12
 
 
 def seed_sample_data(data, now=None):
@@ -49,69 +75,159 @@ def seed_sample_data(data, now=None):
             "sttCost": round(words * 0.000012, 6), "polishCost": round(words * 0.000007, 6), "unpriced": 0,
         }
     (data / "usage.json").write_text(json.dumps({"version": 1, "days": days}, indent=2), encoding="utf-8")
-    for hours, seconds, text in SAMPLE_DICTATIONS:
+    for hours, seconds, text, raw in SAMPLE_DICTATIONS:
         date = (now - timedelta(hours=hours)).astimezone(timezone.utc)
         record = date.strftime("%Y%m%d-%H%M%S") + "-demo"
         folder = data / "Sessions" / record
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "session.json").write_text(json.dumps({
             "id": record, "date": date.strftime("%Y-%m-%dT%H:%M:%SZ"), "duration": seconds, "status": "done",
-            "rawText": text, "polishedText": text, "chunkTexts": {}, "cost": round(seconds * 0.00005, 6), "counted": True,
+            "rawText": raw or text, "polishedText": text, "chunkTexts": {}, "cost": round(seconds * 0.00005, 6),
+            "counted": True,
         }, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def scenarios(live=False):
+    """(name, language, theme, live) for each run: every language × theme, then the live ones when asked for."""
+    runs = [(f"{language}-{theme}", language, theme, False) for language in LANGUAGES for theme in THEMES]
+    if live:
+        runs += [(f"{LIVE_LANGUAGE}-{theme}-live", LIVE_LANGUAGE, theme, True) for theme in THEMES]
+    return runs
+
+
+def scenario_env(data, theme):
+    """The app's environment: its own data folder, and the placeholder key only in the dark (set-up) scenarios. A key
+    in the caller's environment never reaches the light ones, which show the first run."""
+    env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data), OPENTYPELESS_DEBUG="1")
+    env.pop("OPENROUTER_API_KEY", None)
+    if theme == "dark":
+        env["OPENROUTER_API_KEY"] = PLACEHOLDER_KEY
+    return env
+
+
+def _label_font():
+    try:
+        return ImageFont.load_default(size=SHEET_LABEL)
+    except TypeError:  # Pillow before 10.1, or without FreeType: the bitmap font
+        return ImageFont.load_default()
+
+
+def write_contact_sheet(directory, language, live, path):
+    """Tiles the scenario's images at half size on grey, in inventory order (anything unexpected after), each with its
+    file name under it, at most four to a row. Only for reviewing; returns the path, or None when there's no image."""
+    order = inventory(language, live)
+    present = {p.name: p for p in directory.glob("*.png")}
+    names = [name for name in order if name in present] + sorted(set(present) - set(order))
+    tiles = []
+    for name in names:
+        try:
+            with Image.open(present[name]) as image:
+                image.load()
+                tile = image.convert("RGBA")
+        except (OSError, ValueError, SyntaxError):
+            continue  # the check reports it; the sheet shows the rest
+        size = (max(1, round(tile.width * SHEET_SCALE)), max(1, round(tile.height * SHEET_SCALE)))
+        tiles.append((name, tile.resize(size, Image.LANCZOS)))
+    if not tiles:
+        return None
+    font = _label_font()
+    label_height = SHEET_LABEL + 6
+    column = max(max(tile.width for _, tile in tiles), 120)
+    rows = [tiles[i:i + SHEET_COLUMNS] for i in range(0, len(tiles), SHEET_COLUMNS)]
+    heights = [max(tile.height for _, tile in row) + label_height for row in rows]
+    width = SHEET_GAP + min(len(tiles), SHEET_COLUMNS) * (column + SHEET_GAP)
+    height = SHEET_GAP + sum(h + SHEET_GAP for h in heights)
+    sheet = Image.new("RGB", (width, height), SHEET_BACKGROUND)
+    draw = ImageDraw.Draw(sheet)
+    top = SHEET_GAP
+    for row, row_height in zip(rows, heights):
+        for index, (name, tile) in enumerate(row):
+            left = SHEET_GAP + index * (column + SHEET_GAP)
+            sheet.paste(tile, (left, top), tile)
+            draw.text((left, top + tile.height + 3), name, fill=(255, 255, 255), font=font)
+        top += row_height + SHEET_GAP
+    sheet.save(path)
+    return path
+
+
+def report(errors, live_errors, live):
+    per_scenario = len(expected_files("en"))
+    normal = [name for name, *_, is_live in scenarios() if not is_live]
+    text = "### Native UI rendering smoke test\n\n"
+    text += (f"{' + '.join(LANGUAGES.values())} × light + dark; {per_scenario} images per scenario. "
+             "This does not test clicks or compare visual baselines. A contact sheet per scenario "
+             "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
+    text += ("\n".join(f"- {error}" for error in errors) if errors
+             else f"All {per_scenario * len(normal)} images decoded and contained visible content.\n")
+    if live:
+        live_runs = [name for name, *_, is_live in scenarios(True) if is_live]
+        per_live = len(expected_files(LIVE_LANGUAGE, live=True))
+        text += "\n\n#### Live (best effort)\n\n"
+        text += (f"{', '.join(live_runs)}: captured by the window server (Liquid Glass, active windows), "
+                 f"{per_live} images each. Reported, not required.\n\n")
+        text += ("\n".join(f"- {error}" for error in live_errors) if live_errors
+                 else f"All {per_live * len(live_runs)} images decoded and contained visible content.\n")
+    return text
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("executable", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--live", action="store_true",
+                        help=f"also render {LIVE_LANGUAGE}-light and {LIVE_LANGUAGE}-dark with the window server (macOS)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     errors = []
+    live_errors = []
     hung = False
-    for language in LANGUAGES:
-        for theme in THEMES:
-            scenario = f"{language}-{theme}"
-            if hung:
-                # One hang means the rest hang the same way; the report comes sooner without them.
-                errors.append(f"{scenario}: not run after the hang above")
-                continue
-            print(f"{scenario}: rendering…", flush=True)
-            directory = output / scenario
-            # Never accept screenshots from a previous process/run as evidence of success.
-            directory.mkdir()
-            data = output / f"{scenario}-data"
-            if theme == "dark":
-                seed_sample_data(data)
-            env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data), OPENTYPELESS_DEBUG="1")
-            with (directory / "process.log").open("w", encoding="utf-8") as log:
-                try:
-                    result = subprocess.run(
-                        [str(executable), "--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"],
-                        env=env, stdout=log, stderr=subprocess.STDOUT, timeout=TIMEOUT, check=False,
-                    )
-                    if result.returncode:
-                        errors.append(f"{scenario}: app exited with {result.returncode}")
-                except subprocess.TimeoutExpired:
-                    # The images written so far show which page it was on.
-                    done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
-                    errors.append(f"{scenario}: app exceeded {TIMEOUT} seconds after {len(done)} images "
-                                  f"(last written: {done[-1].name if done else 'none'})")
+    live_hung = False
+    for scenario, language, theme, live in scenarios(args.live):
+        found = live_errors if live else errors
+        if hung or (live and live_hung):
+            # One hang means the rest hang the same way; the report comes sooner without them.
+            found.append(f"{scenario}: not run after the hang above")
+            continue
+        print(f"{scenario}: rendering…", flush=True)
+        directory = output / scenario
+        # Never accept screenshots from a previous process/run as evidence of success.
+        directory.mkdir()
+        data = output / f"{scenario}-data"
+        if theme == "dark":
+            seed_sample_data(data)
+        command = [str(executable), "--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
+        if live:
+            command.append("--live")
+        with (directory / "process.log").open("w", encoding="utf-8") as log:
+            try:
+                result = subprocess.run(command, env=scenario_env(data, theme), stdout=log, stderr=subprocess.STDOUT,
+                                        timeout=TIMEOUT, check=False)
+                if result.returncode:
+                    found.append(f"{scenario}: app exited with {result.returncode}")
+            except subprocess.TimeoutExpired:
+                # The images written so far show which page it was on.
+                done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
+                found.append(f"{scenario}: app exceeded {TIMEOUT} seconds after {len(done)} images "
+                             f"(last written: {done[-1].name if done else 'none'})")
+                if live:
+                    live_hung = True
+                else:
                     hung = True
-            errors.extend(f"{scenario}: {error}" for error in check(directory, language))
-    per_scenario = len(expected_files("en"))
-    scenarios = len(LANGUAGES) * len(THEMES)
-    report = "### Native UI rendering smoke test\n\n"
-    report += (f"{' + '.join(LANGUAGES.values())} × light + dark; {per_scenario} images per scenario. "
-               "This does not test clicks or compare visual baselines.\n\n")
-    report += ("\n".join(f"- {error}" for error in errors) if errors
-               else f"All {per_scenario * scenarios} images decoded and contained visible content.\n")
-    (output / "summary.md").write_text(report, encoding="utf-8")
-    print(report)
+        found.extend(f"{scenario}: {error}" for error in check(directory, language, live))
+        # Outside the scenario's folder, so the inventory check never sees it.
+        try:
+            write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png")
+        except OSError as error:  # a review aid: never a reason to fail the run
+            print(f"{scenario}: no contact sheet ({error})", flush=True)
+    text = report(errors, live_errors, args.live)
+    (output / "summary.md").write_text(text, encoding="utf-8")
+    print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
-            file.write(report + "\n")
+            file.write(text + "\n")
+    # Only the off-screen scenarios decide: the live ones are best effort.
     if errors:
         raise SystemExit(1)
 

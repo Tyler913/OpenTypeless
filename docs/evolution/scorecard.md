@@ -1,0 +1,569 @@
+# Scorecard: OpenTypeless 2.7.1 (baseline, round 0)
+
+*Judge, 2026-12-02. Commit `bbad915` (`main` @ `a5a3a58` plus the evolution notes). Snapshots: the CI renders of
+`main` in `scratchpad/baseline/{mac,win}/<lang>-<theme>/` (paths below are relative to that folder).*
+
+**Scale.** 1–10, half points allowed, scored strictly: **5** means on par with the average competitor, **8** better
+than all but the best, **10** the best on the market. "Competitors" means the set in `research/competitors.md`: Wispr
+Flow, Typeless, Superwhisper, Aqua Voice, Willow, Monologue, Spokenly, VoiceInk, Handy, OpenWhispr, OpenLess and
+FluidVoice, plus the free OS dictation built into macOS 27, Windows 11 and Gemini for Mac.
+
+**What I verified myself, not taken from the scouts:**
+- `dotnet test windows/tests/TypelessCore.Tests`: 523 passed, 6 skipped (the performance budgets), 0 failed.
+- `python3 i18n/check.py`: 669 strings, 0 problems.
+- I looked at about 30 snapshots on both platforms (en/zh/de, light/dark).
+- I read both SessionControllers at the bug sites, both DesignSystems, HUD.swift and HudWindow.cs in full, Home on
+  both platforms, MenuPopover, the onboarding (outline and provider step), both UISnapshots, `run_snapshots.py` and
+  `check_snapshots.py`, HedgedPolish, the updater checks, UpdateInstaller and `LastDictation`.
+- I counted font sizes with grep: macOS has **161** `.system(size:)` calls in **40** distinct size/weight
+  combinations; Windows has **75** explicit sizes in **19** values, including 9.5, 10 and 10.5 px.
+
+---
+
+## Overall
+
+| Group | Dimension | Weight | Score |
+|---|---|---:|---:|
+| Core dictation | A1 Reliability on long dictation | 10 | **8.5** |
+| | A2 Transcription accuracy (names, jargon, languages) | 6 | **6.0** |
+| Latency | B1 Release-to-text latency | 7 | **7.0** |
+| Clean-up | C1 Clean-up quality | 7 | **7.0** |
+| Features | D1 Feature breadth | 7 | **6.5** |
+| Visual design | E1 Visual identity & design system | 3 | **3.0** |
+| | E2 Home | 2.5 | **4.5** |
+| | E3 Settings pages | 2 | **5.5** |
+| | E4 HUD / capsule | 2.5 | **4.0** |
+| | E5 Menu-bar panel / tray flyout | 1.5 | **4.5** |
+| | E6 Onboarding (visual) | 1.5 | **5.0** |
+| | E7 History & Scratchpad | 1 | **5.5** |
+| IA & a11y | F1 Information architecture & copy | 4 | **6.5** |
+| | F2 Accessibility | 4 | **3.5** |
+| First run & trust | G1 First-run friction | 5 | **4.5** |
+| | G2 Distribution, install & trust (signing, notarization, OS support) | 6 | **3.0** |
+| Privacy & security | H1 Privacy | 5 | **8.0** |
+| | H2 Security | 4 | **5.0** |
+| Engineering | I1 Architecture & maintainability | 4 | **6.5** |
+| | I2 Test coverage | 3 | **7.0** |
+| | I3 Cross-platform parity | 3 | **7.0** |
+| Docs & reach | J1 Docs | 2 | **7.0** |
+| | J2 Localization | 2 | **7.5** |
+| | J3 Observability & diagnostics | 3 | **4.5** |
+| | K1 Community & discoverability | 4 | **1.5** |
+| | **Weighted overall** | **100** | **5.8** |
+
+**Why these weights.** The product's promise is "hold a key, talk, get clean text, even for minutes", so the pipeline
+dimensions (A–D) carry 37 %. What a user sees and touches (visual design E, IA, a11y) carries 25 %: the owner's main
+complaint, and the capsule is seen dozens of times a day. Whether someone can install it and trust it (G, H) carries
+20 %. Engineering health (I) carries 10 %. Docs, languages, diagnostics and reach (J, K) carry 13 %. The overall
+score is Σ weight × score / 100 = 582.5 / 100 = **5.8**.
+
+**Five lowest:**
+1. K1 Community & discoverability: 1.5.
+2. E1 Visual identity: 3.0.
+3. G2 Distribution & trust: 3.0.
+4. F2 Accessibility: 3.5.
+5. E4 HUD: 4.0.
+
+The next tier (4.5) is Home, the menu-bar panel, first-run friction and observability.
+
+**One-line verdict.** The engine is among the best in the market: long dictation, hedging, offline fallback, cost
+transparency, BYOK breadth and native apps on both OSes. Everything wrapped around it is at or below average:
+
+- the look has no identity;
+- the capsule is generic;
+- it is unsigned and needs macOS 26;
+- screen readers get nothing;
+- nobody knows it exists.
+
+---
+
+## A. Core dictation quality & reliability
+
+### A1 Reliability on long dictation: **8.5**
+- **vs. competitors.** Better than everyone except possibly OpenLess (1 h recordings, queueing). Others cap sessions:
+  Wispr at 20 min on desktop and 5 min on Android, Typeless at a reported 6–9 min. Wispr's 2026 changelog is full of
+  outage and recovery work. No competitor documents per-chunk retries, a hedged backup STT route, a speculative tail
+  and every recording saved for retry all together.
+- **My judgement.** An excellent version would:
+  - never lose a dictation, even when the app crashes;
+  - never get stuck;
+  - never paste the wrong thing.
+
+  Three confirmed bugs stand in the way. Paste last dictation can paste a whole transcribed file (B1). Esc loses the
+  cost of requests already made (B3). A fault in a fire-and-forget task can leave Windows stuck in "processing" until
+  a restart (B4). There is no watchdog and no crash marker. Fixing B1–B4 makes this a 9.
+- **Evidence.**
+  - Pipeline design: `docs/DESIGN.md` §Pipeline, §Transcription, §Backup speech-to-text, §On-device when offline.
+  - Hedging: `HedgedPolish.swift:40-170`.
+  - Bugs: `Shortcuts.cs:117-151` (no file flag), `SessionController.cs:1841-1856` (uses `FinalText`),
+    `SessionController.cs:1974-2004` (`Cancel` never calls `Account`), `SessionController.cs:898` (`_ = Run()` with
+    no handler).
+  - CI dictates a minute of speech against a fault-injecting fake provider: `scripts/ci/run_dictation.py`.
+
+### A2 Transcription accuracy (names, jargon, languages): **6.0**
+- **vs. competitors.** Accuracy is whatever the user's BYOK model gives, plus good craft on top:
+  - vocabulary hints per provider, measured (`DESIGN.md` §Transcription "Vocabulary hints");
+  - learned corrections;
+  - CJK joining and pinyin sound keys.
+
+  Wispr (Canto-2), Aqua (Avalon 1.5) and Superwhisper (S1) train their own models on names and jargon. Aqua, Wispr and
+  Superwhisper use screen or window context; OpenTypeless reads only the text around the cursor, and that is off by
+  default. On-device it uses SpeechAnalyzer or SenseVoice, which is fine, but Parakeet and Whisper-turbo are more
+  accurate.
+- **My judgement.** An excellent version would:
+  - race local against cloud;
+  - use opt-in window text (AX) and OCR context with a visible "context captured" light;
+  - publish an open, reproducible accuracy benchmark.
+
+  None of this is round-1 work.
+- **Evidence.** `DESIGN.md:48` (vocabulary hints, measured 2/5 → 5/5); `research/competitors.md` §4 gaps 3, 4 and 6.
+
+## B. Latency
+
+### B1 Release-to-text latency: **7.0**
+- **vs. competitors.** The engineering is top tier:
+  - connections warmed on key-down;
+  - a speculative tail sent at the first 0.3 s pause;
+  - clean-up started ahead of time;
+  - a hedged clean-up after 0.55 s.
+
+  No competitor documents as much. But nothing is *published*. Aqua claims a median of 365 ms from release to text,
+  and Willow 200 ms. Users judge latency partly from real-time words on screen, and Aqua, Superwhisper, Spokenly and
+  VoiceInk stream words live. Live preview here is beta and uses a local recogniser. Small fixed costs remain on the
+  critical path: a 60 ms pre-paste pause (`TextInserter.swift:72`) and a 100 ms release tail.
+- **My judgement.** A 9 would:
+  - publish p50/p90 release-to-text from the timings already logged in `session.json`;
+  - cut the fixed sleeps by measurement;
+  - offer a streaming provider for real-time text.
+- **Evidence.** `DESIGN.md` §Latency after release; `TextInserter.swift:72`; `SessionController.swift:836-840`.
+
+## C. Clean-up quality
+
+### C1 Clean-up quality: **7.0**
+- **vs. competitors.**
+  - A minimal-edit prompt, tuned on dev and held-out sets in nine languages (`eval/`).
+  - Four strengths, like Wispr's Auto Cleanup levels.
+  - Layout chosen by app (chat, email, prompt).
+  - Guards against answers, summaries and translations.
+  - Long dictations split into parts that see their neighbours.
+
+  This is as careful as any competitor's, but the result depends on the user's chosen model, and Wispr and Typeless
+  tune their own end to end. Wispr's critics' top complaint is over-aggressive clean-up. **Nobody shows the user what
+  clean-up changed**, and that is an opening (WO-08).
+- **My judgement.** An excellent version would:
+  - show the edits (fillers struck through, rewrites marked) so users can trust them;
+  - learn from the user's undo of an edit;
+  - offer a zero-setup on-device clean-up (Apple Foundation Models on macOS 26).
+- **Evidence.** `DESIGN.md:58-65`; `testdata/polish-guard-cases.json`; `eval/polish-holdout.json`.
+
+## D. Features
+
+### D1 Feature breadth: **6.5**
+- **vs. competitors.** On the desktop it is broader than most:
+  - translation chord, voice-edit of a selection, snippets, Scratchpad, per-app profiles;
+  - file transcription, history with audio, stats with BYOK spend (unique);
+  - learned vocabulary and style;
+  - on-device STT.
+
+  Missing, where competitors now compete:
+  - mobile (all four funded players);
+  - meeting notes (Wispr, Superwhisper, Aqua, OpenWhispr);
+  - "help me write" / ask (Typeless, Willow, OpenWhispr);
+  - deeplinks, CLI and MCP (Superwhisper, Spokenly, Aqua);
+  - sync;
+  - real-time streaming;
+  - import from other apps.
+- **My judgement.** The best next additions here are cheap and match the trust story:
+  - a clean-up diff (WO-08);
+  - a "what left my machine" receipt;
+  - a no-input-sound warning;
+  - `opentypeless://` deeplinks.
+
+  Mobile and meetings are owner-level scope decisions.
+- **Evidence.** `README.md` §Features; feature matrix in `research/competitors.md` §2.
+
+## E. Visual design
+
+The CI pictures don't tell the whole truth (see "Snapshot fidelity" below). I scored what a user sees, and corrected
+for artefacts where I could tell them apart.
+
+### E1 Visual identity & design system: **3.0**
+- **vs. competitors.** Wispr (Figtree plus a serif, warm neutrals, green CTAs), Superwhisper (an early macOS 26
+  refresh), Raycast and Things all have one owned colour and a confident type ramp. OpenTypeless has neither:
+  - No type scale: 40 size/weight combinations on macOS, 19 sizes on Windows, half-point steps, text under Fluent's
+    12 px minimum.
+  - No colour roles. The brand amber and crimson appear only in the 28 pt logo tile. Everything else is system blue
+    or orange.
+  - The Windows onboarding still uses the retired violet-to-blue gradient (`DesignSystem.cs` `Palette.BrandStart`).
+  - Six redesigns in two months each changed decoration, not tokens.
+- **My judgement.** An excellent version has:
+  - one token file per platform with identical values (colour roles, six text styles, spacing, radii, motion);
+  - a lint that forbids raw sizes;
+  - a test that keeps the two platforms' token values equal;
+  - colour used for *state only*, but with the brand's two colours owning the voice and caret states.
+
+  That is WO-03.
+- **Evidence.**
+  - grep counts above;
+  - `DesignSystem.swift:6-26` (Theme has 3 tokens);
+  - `DesignSystem.cs:43-51` (old violet);
+  - `HUD.swift:406-408` (accent-tinted glass);
+  - `HomePage.swift:578-587` (heatmap in accent blue);
+  - snapshots `mac/en-dark/settings-en-home.png` (blue heatmap, orange pill) and `win/en-light/onboarding-en-1.png`
+    (violet wash and dots).
+
+### E2 Home: **4.5**
+- **vs. competitors.** In use (`*/en-dark/settings-en-home.png`) it is decent and on par with VoiceInk's dashboard:
+  the hero "Time saved", three stats, heatmap, spend and recent. Its problems:
+  - The hierarchy is flat (11.5/12/13 pt captions).
+  - The heatmap leaves about 30 % of its card empty.
+  - Money shows three decimals ("$0.175").
+  - The warning appears twice: a banner plus the orange sidebar pill.
+
+  The first run (`*/en-light/settings-en-home.png`) is weak: three tip rows, then about 55 % of the window empty.
+  Superwhisper 3.5 and the Wispr Hub do the same job with more confidence.
+- **My judgement.** An excellent first run gives the user something to do: a focused "try it" box. An excellent Home
+  in use has real typographic contrast and a single signature accent.
+- **Evidence.**
+  - `HomePage.swift:32-45` (the first-run branch);
+  - `HomePage.swift:482-485` (fixed 11 pt cells);
+  - `Usage.swift:237-242` (`money`: three decimals under $1);
+  - `SettingsWindow.swift:129` (the sidebar pill).
+
+### E3 Settings pages: **5.5**
+- **vs. competitors.** On Windows they follow Windows 11 Settings closely (`win/en-dark/settings-en-general.png`) and
+  are the most polished screens in the app, at about 6.5. On macOS they are a system grouped Form with a 20 pt title
+  and nothing of their own (`mac/en-dark/settings-en-general.png`), at about 5. Further problems:
+  - The Windows Shortcut presets are three equal buttons with a saturated blue slab for the selected one
+    (`win/en-light/settings-en-shortcut.png`).
+  - Vocabulary is a bare text area (`mac/zh-dark/settings-zh-style.png`).
+  - Providers is one card on an empty page.
+- **My judgement.** Native forms are right. They need the token title, a little more air, vocabulary as chips and
+  segmented presets. Round 1 only gets the tokens (WO-03); the page-by-page pass is round 2.
+- **Evidence.** The snapshots named above; `SettingsWindow.swift:154-164` (`PageScaffold` title 20 pt bold,
+  `.padding(.top, 10)`).
+
+### E4 HUD / capsule: **4.0**
+- **vs. competitors.** The capsule is the product's face and is seen dozens of times a day. Wispr's dark pill is
+  recognisable from across the room; Superwhisper spends its design effort on the recorder. Ours:
+  - is generic Liquid Glass tinted with the system accent;
+  - has a ↑ in a 30 % accent circle that comes out washed-out purple over colourful content;
+  - has a glow in cyan, teal and yellow-green, colours unrelated to the logo;
+  - changes look with the theme and with whatever is behind it.
+
+  The light-mode ✕ is drawn as `textBackgroundColor` on `Color.primary` (`HUD.swift:537-539`), and the light snapshot
+  shows a **blank white disc**. Whatever the cause in CI, pairing two independent semantic colours is fragile, so I
+  treat it as real. The Windows capsule has never been seen in CI: the snapshot shows only the glyphs
+  (`win/en-dark/hud-recording.png` is 144×26 px).
+- **My judgement.** An excellent capsule:
+  - is a fixed dark object that is the same in light and dark mode;
+  - is amber while you speak and crimson where text lands;
+  - has a 3:1-or-better contrast for every glyph;
+  - respects Reduce Motion;
+  - announces its state to VoiceOver and Narrator;
+  - looks the same on both OSes.
+
+  That is WO-04.
+- **Evidence.** `HUD.swift:403-457` (glass), `529-577` (✕ and ↑), `628-656` (glow colours); `HudWindow.cs:384-431`;
+  `UISnapshots.cs:110` (captures only the content); snapshots `mac/en-light/hud-recording.png`,
+  `mac/en-dark/hud-working.png`, `win/en-dark/hud-recording.png`.
+
+### E5 Menu-bar panel / tray flyout: **4.5**
+- **vs. competitors.** It is functional, on par with VoiceInk and Handy and below Superwhisper's. Its problems:
+  - Setup warnings appear twice (orange header pill plus orange banner).
+  - The status module is a blue gradient circle, the only gradient in the app.
+  - Filled and outline symbols are mixed (`gearshape.fill`, `clock.fill`, `square.and.pencil`, `power`).
+  - The Windows band mixes labelled and icon-only buttons.
+- **My judgement.** It should have one warning, a brand status mark (bars in ink, amber while recording, crimson ring
+  while processing), outline symbols and a consistent band. That is WO-06.
+- **Evidence.** `MenuPopover.swift:37-84`, `166-178`; `PopoverWindow.cs:211-296`, `470-560`; snapshots
+  `mac/en-dark/popover-en.png`, `win/en-dark/popover-en.png`.
+
+### E6 Onboarding (visual): **5.0**
+- **vs. competitors.** Step 1 is the best screen in the app. Wispr's onboarding is better: a practice sandbox and a
+  before/after demo.
+  - The macOS wash is system blue; the Windows wash and dots are the old violet.
+  - Provider tiles are grey slabs, and the selected one is a saturated slab on Windows.
+  - On-device is a tile on Windows but a separate button on macOS: parity drift.
+  - The finale is a generic green check.
+- **My judgement.** It needs a brand wash, ink dots, ring selection, On-device as a tile on both platforms, a "try it"
+  box as the hero of step 3, and the animated mark as the finale. That is WO-07.
+- **Evidence.** `Onboarding.swift:150-155`, `203-215`, `318-404`, `577-590`; `OnboardingWindow.cs:150-160`, `230`,
+  `729-750`; snapshots `*/onboarding-en-{1..4}.png`.
+
+### E7 History & Scratchpad: **5.5**
+- **vs. competitors.** History's two panes are good, close to Superwhisper's cards with replay. Its problems:
+  - The storage chip ("25 KB") is first in the toolbar.
+  - Selection is system blue.
+  - The detail title is weak.
+  - Windows' "Raw transcript" is a heavy Expander.
+
+  On Windows the Scratchpad is clean but runs body-size text at full width. The macOS Scratchpad cannot be judged: its
+  snapshot is broken.
+- **My judgement.** History should read like content: reading-size text, the date as a caption, and *what clean-up
+  changed* shown (WO-08). The toolbar and selection pass is round 2.
+- **Evidence.** `mac/en-dark/settings-en-history.png`, `win/en-dark/settings-en-history.png`,
+  `win/en-light/scratchpad-en.png`, `mac/en-dark/scratchpad-en.png` (broken).
+
+## F. Information architecture, copy & accessibility
+
+### F1 Information architecture & copy: **6.5**
+- **vs. competitors.** Better than most:
+  - Copy is short, plain and translated.
+  - The sidebar has three sensible groups.
+  - The "less on the page plus **?**" discipline is consistent (`DESIGN.md` §UI).
+  - Home opens on how to dictate.
+
+  Against it:
+  - warnings are repeated two or three times on one screen;
+  - "Click to copy" and a copy glyph sit on every popover row;
+  - storage leads the History toolbar;
+  - some 9.5–10.5 pt text.
+- **My judgement.** An excellent version says each thing once, in the place where it can be acted on.
+- **Evidence.** `mac/en-dark/popover-en.png` (pill plus banner), `mac/en-light/settings-en-home.png` (banner plus
+  sidebar pill).
+
+### F2 Accessibility: **3.5**
+- **vs. competitors.** Most competitors are mediocre here too, but native apps get a lot for free and this one only
+  partly uses it. What is missing (verified by grep):
+  - No VoiceOver or Narrator announcements: `NSAccessibility.post(...announcementRequested)` and
+    `RaiseNotificationEvent` appear nowhere. A screen-reader user never hears "Recording", "No speech detected" or an
+    error from the non-activating capsule.
+  - No `accessibilityIdentifier` or `AutomationId` at all.
+  - No Reduce Motion handling: `accessibilityDisplayShouldReduceMotion` and `UISettings.AnimationsEnabled` appear
+    nowhere, yet the glow blooms and the springs run on every recording.
+  - Text at 9–10.5 pt.
+  - The light-mode ✕ contrast bug.
+
+  What exists: 36 accessibility labels and names, labelled switches, and `?` tips that keyboard users can reach.
+- **My judgement.** Announcements, Reduce Motion, a 11 pt / 12 px minimum and 4.5:1 text contrast are the floor. WO-03
+  and WO-04 cover the first three.
+- **Evidence.** The greps above; `HUD.swift:530-545`; `HudWindow.cs:448`.
+
+## G. First run, distribution & trust
+
+### G1 First-run friction: **4.5**
+- **vs. competitors.** Wispr and Typeless take a sign-in and a microphone permission. Handy takes a model download. Here
+  the user must:
+  1. install an unsigned build (G2);
+  2. get an API key, or choose on-device;
+  3. grant Microphone and Accessibility;
+  4. change the 🌐 key setting on macOS.
+
+  The onboarding is good (try-it step, on-device with no key). The first-run Home is empty, and on Windows the first
+  on-device dictation fails until the model has downloaded (drift row 7 in `code-audit.md`).
+- **My judgement.** It should reach a working dictation in under 60 s with zero downloads: on-device STT plus
+  on-device clean-up, a try-it box on Home, signed builds.
+- **Evidence.** `README.md` §Install and §Get started; `OnboardingWindow.cs:589-660`; `SessionController.cs:585-593`.
+
+### G2 Distribution, install & trust: **3.0**
+- **vs. competitors.** Every commercial app is signed and notarized.
+  - macOS: not notarized, so the user runs `xattr -dr com.apple.quarantine`.
+  - Windows: not Authenticode-signed, so SmartScreen shows "Run anyway".
+  - The macOS minimum is **26.0** (`Package.swift:19`). Superwhisper supports 14+, VoiceInk and FluidVoice 15+.
+
+  On the plus side:
+  - Homebrew tap and WinGet;
+  - a per-user installer with no admin rights;
+  - in-app updates with a pinned certificate on macOS.
+
+  Windows updates are verified only against a SHA-256 from the same GitHub origin, with no signature
+  (`Updater.cs:239-249`).
+- **My judgement.** It should be notarized, Authenticode- or Trusted-Signing-signed, run on macOS 14+, and have
+  updates signed with an offline Ed25519 key. All of this needs the owner's paid accounts and secrets, so it is out of
+  scope for the agents (see the recommendations below).
+- **Evidence.** `README.md:63-85`; `Package.swift:19`; `UpdateInstaller.cs`; `Updater.swift:300-330`.
+
+## H. Privacy & security
+
+### H1 Privacy: **8.0**
+- **vs. competitors.**
+  - No telemetry.
+  - No account.
+  - No screenshots.
+  - Cursor context is off by default and password fields are never read.
+  - Audio retention is chosen by the user.
+  - The on-device route is offline.
+
+  This beats Aqua (Privacy Mode off by default), FluidVoice (analytics on by default), and Wispr and Typeless (their
+  context incidents). It is behind fully local apps such as Handy and Spokenly's "Local Only Mode", which blocks its
+  own network.
+- **My judgement.** A 9.5 would add a per-dictation "what left my machine" receipt (hosts, bytes, context
+  yes/no, model) and a one-switch local-only mode.
+- **Evidence.** `README.md` §Privacy; `DESIGN.md` §Text around the cursor; `SessionController.swift:187` (learned
+  word pairs logged `privacy: .public`, a minor finding, S4).
+
+### H2 Security: **5.0**
+- **vs. competitors.** About average.
+  - Strengths: Windows keys in Credential Manager (DPAPI); context and selection fenced against prompt injection; the
+    macOS updater pins the designated requirement.
+  - Weaknesses: macOS keys in a plaintext 0600 file (`Settings.swift:630-699`); the unsigned Windows update path (S1);
+    unsigned binaries.
+- **My judgement.** Keychain on macOS (now possible: the release certificate is stable), minisign-signed updates on
+  both platforms, signed builds.
+- **Evidence.** `Settings.swift:630-702`; `Updater.cs:19-20, 238-249`.
+
+## I. Engineering
+
+### I1 Architecture & maintainability: **6.5**
+- **vs. competitors.** It is better than most open-source peers: a pure `TypelessCore` ported line by line, 20 shared
+  JSON fixtures, prompts byte-identical and checked by SHA-256. But the post-recording orchestration is about 1,000
+  duplicated, untested lines per platform, in `SessionController.swift` (1,918 lines) and `SessionController.cs`
+  (2,116 lines). That is where every confirmed bug lives. There are also more god objects: `AppSettings.cs` (1,260
+  lines), `SettingsPages.swift` (2,038 lines).
+- **My judgement.** Move the run (`DictationRun` / `DictationOutcome`) into the core with a fixture. That is round 2+
+  (code-audit W7).
+- **Evidence.** Line counts above; `code-audit.md` A1/A2.
+
+### I2 Test coverage: **7.0**
+- **vs. competitors.** Strong for this category:
+  - 523 xUnit tests on Linux and about 490 swift-testing tests;
+  - core coverage of 87–90 %;
+  - a locale matrix;
+  - a fault-injecting end-to-end dictation in CI;
+  - a snapshot smoke test.
+
+  Gaps:
+  - no tests for the controllers, History, settings migrations or the updater install path;
+  - the snapshots don't show the truth (macOS draws off-screen, the Windows HUD lacks the capsule, the macOS
+    Scratchpad is broken);
+  - no visual baselines.
+- **My judgement.** An 8.5 would add processing-cases fixtures (W7), last-dictation, pruning and api-error fixtures,
+  and truthful snapshots (WO-01).
+- **Evidence.** The test run; `docs/DEVELOPMENT.md` §Continuous integration; `check_snapshots.py` (it checks that an
+  image exists, nothing more).
+
+### I3 Cross-platform parity: **7.0**
+- **vs. competitors.** Only Superwhisper and Wispr ship on both desktops, and Wispr's Windows build is Electron with
+  complaints. Here both apps are native and the cores agree constant for constant. Drift lives in the app layer:
+  - focus probes run off-thread on Windows and on the main thread on macOS;
+  - credentials;
+  - update verification;
+  - the onboarding's On-device tile versus button;
+  - "Add provider" placement;
+  - the HUD's Windows appearance, which CI has never seen.
+- **My judgement.** Token-value parity tests (WO-03) and shared fixtures for the remaining core logic.
+- **Evidence.** `code-audit.md` §3 (15-row drift table, spot-checked rows 1, 9, 10).
+
+## J. Docs, languages, diagnostics; K. Reach
+
+### J1 Docs: **7.0**
+- **vs. competitors.** `DESIGN.md` is exceptional: it explains nearly every constant with a measurement.
+  `DEVELOPMENT.md` and `WINDOWS-PORT.md` are complete, and the README is in nine languages. Against it:
+  - the README screenshots are stale (2026-11-07, before the 11-10 and 11-11 redesigns);
+  - `TESTING-AUDIT` exists only in Chinese;
+  - DESIGN has small drift (A3: the losing hedge "isn't counted", but it is counted).
+- **My judgement.** Screenshots generated by CI, a short user guide or FAQ, and a published latency and accuracy page.
+- **Evidence.** `git log -- docs/images` (last change 2026-11-07); `DESIGN.md:252`.
+
+### J2 Localization: **7.5**
+- **vs. competitors.**
+  - Nine UI languages, checked in CI.
+  - Prompt examples in the spoken language.
+  - Mixed-language craft.
+
+  That beats Wispr and Willow (users report non-English being forced into English) and matches
+  tover0314-w/opentypeless (10 UI languages). Typeless claims more than 100 *speech* languages, but that comes from
+  the model, not the UI.
+- **My judgement.** Right-to-left and Arabic, Hindi and Vietnamese UI languages would come later. Check that German's
+  long words fit after each redesign (the snapshots already include de).
+- **Evidence.** `i18n/check.py` (669 strings, 0 problems); `snapshots/*/de-*`.
+
+### J3 Observability & diagnostics: **4.5**
+- **vs. competitors.** Per-dictation timings in `session.json` (shown in History) are better than any competitor's.
+  But:
+  - Windows writes no log unless `OPENTYPELESS_DEBUG` is set;
+  - a `DispatcherQueue` exception kills the process with no trace (`Program.cs:68-90`);
+  - neither platform has a crash marker or a "Copy diagnostics" button;
+  - macOS notes are `.debug` in the unified log.
+- **My judgement.** A rotating `app.log` with no dictated text, a "quit unexpectedly" marker, and Copy diagnostics in
+  About. Round 2.
+- **Evidence.** `AppLog.cs:6-24`; `Program.cs:68-90`; `App.xaml.cs:38-53`.
+
+### K1 Community & discoverability: **1.5**
+- **vs. competitors.** **3 GitHub stars**, against Handy at 41.1k, Buzz at 23.2k, FluidVoice at 13.4k, OpenWhispr at
+  12.5k, VoiceInk at 7.3k and even tover0314-w/opentypeless (a different project with the same name) at 716. There is
+  no website, no demo video or GIF, and no Product Hunt or HN launch. The README shows old screenshots, and none of
+  them shows text landing in an app.
+- **My judgement.** This is the owner's job, not the agents', beyond giving the README a true and attractive set of
+  pictures. See the recommendations below.
+- **Evidence.** `research/competitors.md` §3 open-source table.
+
+---
+
+## Confirmed bugs: my own verification
+
+| ID | Verdict | Where I checked | Note |
+|---|---|---|---|
+| B1 Paste last dictation picks a transcribed file | **Confirmed** | `windows/src/TypelessCore/Shortcuts.cs:126,143-151`; `macos/Sources/TypelessCore/Shortcuts.swift:112-147`; `SessionController.cs:1841-1856`; `SessionController.swift:1688-1704`; `Retry` has no `IsFile` guard (`.cs:1902-1923`, `.swift:1751-1770`) | The popover excludes files (`PopoverWindow.cs:396`, `MenuPopover.swift:207`); `LastDictation` doesn't. |
+| B2 Paste last pastes `FinalText`, not `OutputText` | **Confirmed** | `.cs:1856`, `.swift:1705`; `History.cs:123` / `History.swift:128` define `OutputText = InsertedText ?? FinalText` | `hasText` is also computed from `FinalText`. |
+| B3 Esc while processing never accounts | **Confirmed** | `Cancel` at `.cs:1974-2004` has no `Account`; `Process` returns on `!IsCurrent` before accounting (`.cs:929`); `_discardedPolishes.Clear()` at the next start (`.cs:631`) | Same shape in Swift. |
+| B4 Windows session can stay in Processing | **Confirmed path** (not reproduced) | `_ = Run()` at `.cs:898`; `StopCapture()` and `PlaySound` run before `Process`'s try; the catch blocks call `Account` / `_history.Update` | An exception there faults an unobserved task, and `Reset()` never runs. |
+| B5 macOS AX probes on the main thread | **Confirmed path** | `FocusProbe.swift:29-58`: synchronous, a 0.3 s timeout per call and about 16 calls; called from `pasteLast` at `SessionController.swift:1706` | Deferred to round 2 (risky Swift concurrency, can't be compiled here). |
+| B6 EditWatcher polls AX on the main thread | Likely (spot-checked) | `EditWatcher.swift:146-148, 217-222` | Round 2. |
+| B7 Updater leaves the user with no app | **Confirmed** | `UpdateInstaller.cs:27` (returns 1 with no relaunch), `39-43` (`Process.Start` on a target that may be gone, outside any try) | |
+| B8 macOS History IDs are locale-dependent | **Confirmed** | `History.swift:207-209`: `DateFormatter` with no POSIX locale or Gregorian calendar | Windows uses `InvariantCulture` (`History.cs:281`). |
+| B9 Windows Retry reads on the UI thread and catches only `IOException` | **Confirmed** | `SessionController.cs:1917-1922`, `1969` | macOS also reads the file synchronously on the main actor (`.swift:1764`), which is not a crash but is a stall. |
+| U2 Blank ✕ in the light HUD | **Treated as real** | `HUD.swift:537-539` pairs `textBackgroundColor` with `Color.primary` | WO-04 removes the pairing by construction. |
+| A3 DESIGN says the losing hedge isn't counted | **Confirmed** (docs) | `DESIGN.md:252` vs `HedgedPolish.swift:100-117` (it is counted) | |
+
+## Snapshot fidelity (decided: fixing it is a prerequisite)
+
+Without true pictures I can't accept UI work. What is untrue today:
+
+1. **macOS draws off-screen.** Glass isn't drawn and the window is inactive (grey sidebar text and switches, grey
+   prominent buttons). The glass keycaps vanish: "Hold ␣ and speak" in `mac/*/settings-*-home.png`,
+   `onboarding-*-3.png` and `popover-*.png`.
+2. **The macOS Scratchpad snapshot is broken:** a black-to-white gradient (`mac/*/scratchpad-en.png`), because
+   `UISnapshots.swift:88` re-parents a split view's `contentView`.
+3. **The Windows HUD snapshots capture only the content** (`UISnapshots.cs:110`): the Mica capsule isn't in the XAML
+   tree. No backdrop, no capsule, no comparable size.
+4. **The dark "in use" scenario has no API key**, so every in-use page also shows the setup warnings. No snapshot shows
+   the app fully set up.
+
+WO-01 fixes 2–4 and adds a best-effort `--live` macOS scenario for 1. WO-03 (solid keycaps) and WO-04 (a solid dark
+capsule) make the remaining off-screen renders true by construction.
+
+## Recommendations for the owner (out of scope for the agents)
+
+1. **Notarize the macOS app** (Apple Developer Program, $99 a year): no more `xattr`, a Homebrew *cask* in the main
+   tap, no "is damaged". The biggest single trust fix. G2 +2.
+2. **Sign Windows builds** with Azure Trusted Signing (about $10 a month) or a code-signing certificate: no more
+   SmartScreen, and WinGet moderation goes smoother. G2 +1.
+3. **Signed updates.** Create a minisign / Ed25519 key kept offline or in a release-only secret. The agents can then
+   implement verification on both platforms (code-audit W6). H2 +1.5.
+4. **Support macOS 14 or 15.** It needs a product decision on Liquid Glass and SpeechAnalyzer fallbacks (WhisperKit or
+   Parakeet, or cloud only). G2 +1, reach ×2.
+5. **Launch.** A 30-second GIF of a two-minute ramble landing as clean text in Slack, a Show HN ("open-source,
+   BYOK, native, built for long dictation"), a Product Hunt launch, and a comparison page against Wispr and Typeless
+   on long dictation and cost. K1 is the lowest score, and the agents can't move it.
+6. **Scope decisions:** mobile (an iOS keyboard on TypelessCore, or a LAN "phone as mic" stopgap), meeting notes, and
+   on-device clean-up through Apple Foundation Models (no cost; it needs a product decision on Windows parity).
+
+## Score history
+
+| Round | Overall | Notes |
+|---|---:|---|
+| 0 (baseline) | 5.8 | This document. |
+
+Expected after round 1, if every work order is accepted:
+
+| Dimension | Before | After | Work order |
+|---|---:|---:|---|
+| A1 | 8.5 | 9.0 | WO-02 |
+| C1 | 7.0 | 7.5 | WO-08 |
+| D1 | 6.5 | 7.0 | WO-08 |
+| E1 | 3.0 | 5.5 | WO-03, then WO-04–07 |
+| E2 | 4.5 | 7.0 | WO-05 |
+| E3 | 5.5 | 6.0 | WO-03 |
+| E4 | 4.0 | 7.0 | WO-04 |
+| E5 | 4.5 | 6.5 | WO-06 |
+| E6 | 5.0 | 7.0 | WO-07 |
+| E7 | 5.5 | 6.0 | WO-08 |
+| F1 | 6.5 | 7.0 | WO-05, WO-06 |
+| F2 | 3.5 | 5.0 | WO-04, WO-03 |
+| G1 | 4.5 | 5.0 | WO-05, WO-07 |
+| I2 | 7.0 | 7.5 | WO-01, WO-02, WO-08 |
+| I3 | 7.0 | 7.5 | WO-03 |
+
+That works out to about **6.4** overall.

@@ -158,6 +158,12 @@ final class SessionController: ObservableObject {
     private var speculativePolish: SpeculativePolish?
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
     private var discardedPolishes: [SegmentedPolishResult] = []
+    /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see `PolishLedger`), so
+    /// that Esc (see `cancel`) counts them too; nil between runs.
+    private var polishLedger: PolishLedger?
+    /// The records whose run is accounted (see `account`): once per run, whichever way it ends first, Esc or the end of
+    /// its processing. Emptied when a new run starts (a recording, or a retry of the same record).
+    private var accountedRuns: Set<String> = []
     private var modelInfo: [String: APIClient.ModelInfo] = [:]
     /// Where `modelInfo` came from (address and key), when, and whether it's being fetched (see `refreshModelInfo`).
     private var modelInfoSource: String?
@@ -506,17 +512,22 @@ final class SessionController: ObservableObject {
                 raw = TranscriptJoiner.join(pipeline.completedTranscripts().sorted { $0.key < $1.key }.map(\.value))
             }
             guard let self else { return }
+            // Counted here, outside any run (see `charge`): a retry of this record may be the run under way by now.
             if self.keptInBackground.remove(record.id) == nil {
                 // Retried from History meanwhile: that run owns the record now. Only what this one spent is counted.
-                self.account(&record, pipeline: pipeline, polished: nil, discarded: discarded, context: sent)
+                self.charge(&record, pipeline: pipeline, polished: nil, discarded: discarded, context: sent)
                 return
             }
-            guard self.history.records.contains(where: { $0.id == record.id }) else { return }
+            guard self.history.records.contains(where: { $0.id == record.id }) else {
+                // Deleted meanwhile: the entry is gone, but what its requests cost was billed all the same.
+                self.charge(&record, pipeline: pipeline, polished: nil, discarded: discarded, context: sent)
+                return
+            }
             // Laid out like any dictation's text, for when it's copied from History.
             record.rawText = self.laidOutTranscript(raw).text
             record.chunkTexts = pipeline.completedTranscripts()
             self.noteOfflineChunks(&record, pipeline: pipeline)
-            self.account(&record, pipeline: pipeline, polished: nil, discarded: discarded, context: sent)
+            self.charge(&record, pipeline: pipeline, polished: nil, discarded: discarded, context: sent)
             self.history.update(record)
         }
     }
@@ -583,7 +594,9 @@ final class SessionController: ObservableObject {
                 }
             }
         })
+        // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
+        accountedRuns = []
         let counter = SampleCounter()
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if recorder.isRecording, openDeviceUID != chosenDeviceUID { recorder.stop() }
@@ -847,7 +860,34 @@ final class SessionController: ObservableObject {
             record.duration = self.counter.seconds
             self.record = record
             await self.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation)
+            self.failIfUnfinished(record.id, generation: generation)
         }
+    }
+
+    /// Every way through `process` ends the run (the text delivered, an error shown) or finds it cancelled. One still
+    /// current once it's back ended with no result (a "cancelled" error that wasn't Esc, say), and would otherwise hold the
+    /// session in processing, every hotkey press ignored, until the app restarted: what it was billed is counted, its
+    /// record marked failed (its recording stays, to retry), the capsule says so, and the session is back to idle. A run
+    /// that is no longer current is left alone: Esc (a cancel is not a failure), the screen locking or the run's own end
+    /// has dealt with it, and a newer dictation may be under way. (`process` can't throw, unlike its Windows counterpart,
+    /// so this is the only last resort it needs.)
+    private func failIfUnfinished(_ recordID: String, generation: Int) {
+        guard isCurrent(generation) else { return }
+        let message = L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")
+        note("run failed: it ended without a result")
+        let stored = history.records.first(where: { $0.id == recordID })
+        if var run = stored ?? record {
+            if let pipeline {
+                account(&run, pipeline: pipeline, polished: nil, discarded: takeBilledPolishes(), context: contextSent)
+            }
+            if stored != nil {
+                run.status = .failed
+                run.error = message
+                history.update(run)
+            }
+        }
+        lastError = message
+        finish(showing: .error(message), hideAfter: 4)
     }
 
     // MARK: - Processing
@@ -953,6 +993,7 @@ final class SessionController: ObservableObject {
         var setAside: SegmentedPolishResult?
         // The translation's (and clean-up's) answers as they come in, counted even if Esc then stops the clean-up.
         let ledger = PolishLedger()
+        polishLedger = ledger
         // The text going in is a translation: the user's edits to it say nothing about what speech recognition misheard.
         var translated = false
         let translation = record.translation
@@ -1043,6 +1084,7 @@ final class SessionController: ObservableObject {
                     } onCancel: {
                         polishing.cancel()
                     }
+                    ledger.add(outcome)
                     polished = outcome
                     noteTiming(of: outcome, ahead: ahead, in: &record, what: "polish")
                     let fallbacks = outcome.fallbacks
@@ -1124,6 +1166,9 @@ final class SessionController: ObservableObject {
     private func editSelection(record: inout DictationRecord, pipeline: TranscriptionPipeline, generation: Int,
                                dictation: DictationSettings) async {
         let begun = ProcessInfo.processInfo.systemUptime
+        // The edit's answer once it's in, counted even if Esc then stops it from going in.
+        let ledger = PolishLedger()
+        polishLedger = ledger
         // Read by ⌘C, the selection is only being read now that the keys are up.
         let reading = await selectionRead?.value
         // Esc (or a new dictation) meanwhile: `cancel` has dealt with this one.
@@ -1147,6 +1192,7 @@ final class SessionController: ObservableObject {
         do {
             polished = try await edit(selection, by: record.rawText, instructions: dictation.extraInstructions,
                                       onPartial: onPolishPartial(expected: selection))
+            ledger.add(polished)
         } catch {
             // Esc: `cancel` has kept the record as cancelled.
             if APIError.from(error) == .cancelled || !isCurrent(generation) { return }
@@ -1383,6 +1429,13 @@ final class SessionController: ObservableObject {
         return discardedPolishes
     }
 
+    /// Everything the run being processed was billed for clean-ups so far, for a run that ends before its processing does
+    /// (see `cancel`): the ones done ahead of time and dropped, and the answers its own clean-up, translation or edit
+    /// already got.
+    private func takeBilledPolishes() -> [SegmentedPolishResult] {
+        takeDiscardedPolishes() + (polishLedger?.all ?? [])
+    }
+
     /// Moves the bar as the clean-up streams in: its first token, then its length against the transcript's.
     private func onPolishPartial(expected transcript: String) -> @Sendable (String) -> Void {
         let expected = transcript.utf16.count
@@ -1593,6 +1646,22 @@ final class SessionController: ObservableObject {
     /// nil for a file's, which never send it.
     func account(_ record: inout DictationRecord, pipeline: TranscriptionPipeline, polished: SegmentedPolishResult?,
                  discarded: [SegmentedPolishResult], context: ContextSent? = nil) {
+        // Once per run: Esc while processing counts what was billed so far (see `cancel`), and the processing still winding
+        // down must not count it again. A transcribed file's runs are the file transcriber's, which counts each once.
+        guard record.isFile || accountedRuns.insert(record.id).inserted else {
+            if let context { noteContext(&record, context) }
+            // This copy of the record is saved after the one `cancel` saved, so it keeps the cost counted there.
+            if let stored = history.records.first(where: { $0.id == record.id }) { record.cost = stored.cost }
+            note("cost: already counted for this run")
+            return
+        }
+        charge(&record, pipeline: pipeline, polished: polished, discarded: discarded, context: context)
+    }
+
+    /// What `account` does, with no check that the run is counted once: for work outside the run under way, a cancelled
+    /// recording finishing its transcription in the background (see `keepCancelledRecording`).
+    private func charge(_ record: inout DictationRecord, pipeline: TranscriptionPipeline, polished: SegmentedPolishResult?,
+                        discarded: [SegmentedPolishResult], context: ContextSent? = nil) {
         if let context { noteContext(&record, context) }
         let prices = PriceStore.shared
         let transcription = pipeline.transcriptionCost(price: prices.price(settings.sttProvider, settings.sttModel),
@@ -1688,10 +1757,12 @@ final class SessionController: ObservableObject {
         let records = history.records
         let entries = records.map {
             LastDictation.Entry(kind: $0.status.pruningKind,
-                                hasText: !$0.finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                // What went in: with its snippets expanded, as Home, the menu-bar panel and History's Copy have it.
+                                hasText: !$0.outputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                 // Only a failed one is ever re-sent, so only its recording is looked for on disk.
                                 hasAudio: $0.status == .failed && $0.hasAudio,
-                                isCommand: $0.isCommand)
+                                isCommand: $0.isCommand,
+                                isFile: $0.isFile)
         }
         switch LastDictation.choose(entries) {
         case .nothing:
@@ -1702,7 +1773,7 @@ final class SessionController: ObservableObject {
             // Its text goes in like a dictation's: only into `target`, while it's still in front (see `focusMoved`).
             retry(records[index], paste: released && !isLocked, target: target)
         case let .paste(index):
-            let text = records[index].finalText
+            let text = records[index].outputText
             // The keys still held, another app in front, or focus on something that can't take text: the clipboard.
             guard released, isInFront(target), FocusProbe.focusedTarget() != .notEditable else {
                 note("paste last dictation → clipboard")
@@ -1750,10 +1821,20 @@ final class SessionController: ObservableObject {
 
     // MARK: - Retry / cancel
 
+    /// How much of a retried recording goes to the pipeline at a time, with the main thread free in between: an hour-long
+    /// recording handed over in one go would hold it for the whole of its cutting into chunks.
+    private static let retryBlockSamples = AudioFormat.sampleRate * 30
+
     /// Re-runs a saved dictation. Chunks that already succeeded are reused; only failed ones are re-sent. `target`: the
     /// app its text is pasted into, only while that app is in front (nil: whichever is in front then).
     func retry(_ saved: DictationRecord, paste: Bool, target: pid_t? = nil) {
         guard state == .idle else { return }
+        // A transcribed file is the file transcriber's to run again (History and the menu-bar panel never offer it here):
+        // run as a dictation, it would go out on the dictation's connections and be pasted.
+        guard !saved.isFile else {
+            note("retry → a transcribed file: left to FileTranscriber")
+            return
+        }
         // An edit of a selection can't run again without its selection, which isn't kept; run as a dictation, it would
         // paste the instruction.
         guard !saved.isCommand else {
@@ -1764,49 +1845,76 @@ final class SessionController: ObservableObject {
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
             return
         }
-        guard saved.hasAudio, let data = try? Data(contentsOf: saved.audioURL),
-              let samples = WAV.decodeSamples(data) else {
+        guard saved.hasAudio else {
             hud.show(.error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), autoHideAfter: 3)
             return
         }
-        // A cancelled recording still being transcribed in the background is this run's now.
-        keptInBackground.remove(saved.id)
         // The app profile it was made with, while that still exists; the global settings otherwise.
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
-        var record = saved
-        record.status = .processing
-        record.error = nil
-        record.profileID = dictation.profileID
-        record.profileName = dictation.profileName
-        record.recommendation = dictation.recommendation?.rawValue
-        // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again, and
-        // transcribed with the same language hint (a profile, or the global setting, may have changed it since).
-        let saves = dictation.reusesTranscripts(layout: saved.chunkLayout, language: saved.chunkLanguage)
-        // Chunks recognised on this Mac for want of a network go to the provider again, now that it may be reachable.
-        let (preset, offlineChunks) = OfflineFallback.reused(saves ? saved.chunkTexts : [:], onDevice: saved.onDeviceChunks,
-                                                             usesProvider: settings.speechEngine == .provider)
-        // Saved with the new layout and language, so only transcripts of the new chunks may stay (a quit mid-retry keeps them).
-        record.chunkTexts = preset
-        record.onDeviceChunks = offlineChunks
-        record.chunkLayout = Chunker.layout
-        record.chunkLanguage = dictation.language
-        history.update(record)
-        self.record = record
         dictationSettings = dictation
         pasteTarget = target
+        accountedRuns = []
         // A translation dictation is translated again, into the language it was translated into then.
-        session.retrying(paste: paste, mode: record.translation == nil ? .dictation : .translate)
-        hud.model.badge = record.translation?.badge
-        hud.showWorking(polishes: dictation.polishEnabled || record.translation != nil)
+        session.retrying(paste: paste, mode: saved.translation == nil ? .dictation : .translate)
+        hud.model.badge = saved.translation?.badge
+        hud.showWorking(polishes: dictation.polishEnabled || saved.translation != nil)
 
-        let pipeline = makePipeline(preset: preset, language: dictation.language)
-        self.pipeline = pipeline
         let generation = self.generation
+        let audioURL = saved.audioURL
         processingTask = Task { [weak self] in
             // Let the menu close and focus return to the previous app before pasting.
             try? await Task.sleep(nanoseconds: 300_000_000)
-            pipeline.append(samples)
-            await self?.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation)
+            // Esc meanwhile: `cancel` has reset the session, and History is as it was.
+            guard let self, self.isCurrent(generation) else { return }
+            // Read and decoded off the main thread: an hour's recording is over 100 MB. Whatever stops it (the file gone,
+            // unreadable, not a recording) means the same: there's nothing to re-send.
+            let samples = await Task.detached(priority: .userInitiated) { () -> [Int16]? in
+                guard let data = try? Data(contentsOf: audioURL) else { return nil }
+                return WAV.decodeSamples(data)
+            }.value
+            guard self.isCurrent(generation) else { return }
+            guard let samples, self.history.records.contains(where: { $0.id == saved.id }) else {
+                self.note("retry → couldn't read the recording")
+                self.finish(showing: .error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), hideAfter: 3)
+                return
+            }
+            // A cancelled recording still being transcribed in the background is this run's now.
+            self.keptInBackground.remove(saved.id)
+            var record = saved
+            record.status = .processing
+            record.error = nil
+            record.profileID = dictation.profileID
+            record.profileName = dictation.profileName
+            record.recommendation = dictation.recommendation?.rawValue
+            // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again,
+            // and transcribed with the same language hint (a profile, or the global setting, may have changed it since).
+            let saves = dictation.reusesTranscripts(layout: saved.chunkLayout, language: saved.chunkLanguage)
+            // Chunks recognised on this Mac for want of a network go to the provider again, now that it may be reachable.
+            let (preset, offlineChunks) = OfflineFallback.reused(saves ? saved.chunkTexts : [:], onDevice: saved.onDeviceChunks,
+                                                                 usesProvider: self.settings.speechEngine == .provider)
+            // Saved with the new layout and language, so only transcripts of the new chunks may stay (a quit mid-retry keeps them).
+            record.chunkTexts = preset
+            record.onDeviceChunks = offlineChunks
+            record.chunkLayout = Chunker.layout
+            record.chunkLanguage = dictation.language
+            self.history.update(record)
+            self.record = record
+
+            let pipeline = self.makePipeline(preset: preset, language: dictation.language)
+            self.pipeline = pipeline
+            var start = 0
+            while start < samples.count {
+                if start > 0 {
+                    await Task.yield()
+                    // Esc meanwhile: `cancel` has kept the record and counted what was sent.
+                    guard self.isCurrent(generation) else { return }
+                }
+                let end = min(start + SessionController.retryBlockSamples, samples.count)
+                pipeline.append(Array(samples[start..<end]))
+                start = end
+            }
+            await self.process(record: record, pipeline: pipeline, generation: generation, dictation: dictation)
+            self.failIfUnfinished(record.id, generation: generation)
         }
     }
 
@@ -1817,7 +1925,14 @@ final class SessionController: ObservableObject {
         // Also right after the key was released, while the last of the audio is still coming in: no waiting for it.
         if isCapturing { stopCapture() }
         if wasRecording {
-            if let record { history.delete(record) }
+            if var recording = record {
+                // The entry goes, but what its requests cost was billed all the same (segments transcribed while the
+                // speaker went on, a tail transcribed ahead of time, clean-ups started ahead of time): counted first.
+                if let pipeline {
+                    account(&recording, pipeline: pipeline, polished: nil, discarded: takeBilledPolishes(), context: contextSent)
+                }
+                history.delete(recording)
+            }
         } else if var record {
             // Cancelled while processing: keep what was transcribed; it can be re-transcribed for a day.
             if let pipeline {
@@ -1826,6 +1941,10 @@ final class SessionController: ObservableObject {
                 if record.rawText.isEmpty {
                     record.rawText = TranscriptJoiner.join(record.chunkTexts.sorted { $0.key < $1.key }.map(\.value))
                 }
+                // Counted before it's saved as cancelled, so the record keeps its cost: the speech-to-text answered, the
+                // clean-ups done ahead of time and dropped, and the clean-up, translation or edit answers already in. The
+                // processing still winding down then counts none of it again (see `account`).
+                account(&record, pipeline: pipeline, polished: nil, discarded: takeBilledPolishes(), context: contextSent)
             }
             record.status = .cancelled
             noteContext(&record, contextSent)
@@ -1881,6 +2000,7 @@ final class SessionController: ObservableObject {
         pasteTarget = nil
         dropSelection()
         processingTask = nil
+        polishLedger = nil
         stopCursorContextRead()
         cursorContext = nil
         contextSent = ContextSent()

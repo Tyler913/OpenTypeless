@@ -103,4 +103,57 @@ import Testing
         // An older failure doesn't stand in the way of a newer dictation that worked.
         #expect(LastDictation.choose([entry(.finished), entry(.failed)]) == .paste(0))
     }
+
+    /// testdata/last-dictation-cases.json, shared with the Windows tests so both apps paste the same entry.
+    static func lastDictationCases() throws -> [String: Any] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/last-dictation-cases.json"))
+        return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    }
+
+    private static func kind(_ raw: String) -> HistoryPruning.Kind? {
+        switch raw {
+        case "inProgress": return .inProgress
+        case "finished": return .finished
+        case "failed": return .failed
+        case "cancelled": return .cancelled
+        default: return nil
+        }
+    }
+
+    private static func expected(_ value: Any?) -> LastDictation.Choice? {
+        if let word = value as? String { return word == "nothing" ? .nothing : nil }
+        guard let choice = value as? [String: Any] else { return nil }
+        if let index = choice["paste"] as? Int { return .paste(index) }
+        if let index = choice["retry"] as? Int { return .retry(index) }
+        return nil
+    }
+
+    @Test func lastDictationMatchesSharedCases() throws {
+        let cases = try Self.lastDictationCases()["cases"] as! [[String: Any]]
+        #expect(cases.count >= 10)
+        for item in cases {
+            let name = item["name"] as! String
+            var entries: [LastDictation.Entry] = []
+            for entry in item["entries"] as! [[String: Any]] {
+                let kind = try #require(Self.kind(entry["kind"] as! String), "\(name)")
+                entries.append(LastDictation.Entry(kind: kind, hasText: entry["hasText"] as! Bool,
+                                                   hasAudio: entry["hasAudio"] as! Bool,
+                                                   isCommand: entry["isCommand"] as! Bool, isFile: entry["isFile"] as! Bool))
+            }
+            let want = try #require(Self.expected(item["expected"]), "\(name)")
+            #expect(LastDictation.choose(entries) == want, "\(name)")
+        }
+    }
+
+    @Test func aTranscribedFileIsNeverPastedOrRetried() {
+        func transcribed(_ kind: HistoryPruning.Kind) -> LastDictation.Entry {
+            LastDictation.Entry(kind: kind, hasText: true, hasAudio: true, isFile: true)
+        }
+        #expect(LastDictation.choose([transcribed(.finished), transcribed(.failed)]) == .nothing)
+        #expect(LastDictation.choose([transcribed(.failed), transcribed(.finished), entry(.finished)]) == .paste(2))
+        // Files aren't dictations by default.
+        #expect(!entry(.finished).isFile)
+    }
 }

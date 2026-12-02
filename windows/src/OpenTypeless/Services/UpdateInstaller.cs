@@ -6,7 +6,9 @@ namespace OpenTypeless.Services;
 /// <c>OpenTypeless.exe --apply-update &lt;pid&gt; &lt;install folder&gt;</c>, run by <see cref="Updater"/> from the unpacked new
 /// version. Waits for the running copy to exit, moves the install folder aside, copies the new files in its place
 /// (putting the old folder back if that fails) and starts the app from the install folder again, so the Start menu
-/// shortcut and the login entry keep working. Settings, keys and history live elsewhere and aren't touched.
+/// shortcut and the login entry keep working. Settings, keys and history live elsewhere and aren't touched. Whatever
+/// happens, the user is left with a running app: the old one when it can't be made to exit, otherwise whichever copy is
+/// on disk (see <see cref="Relaunch"/>).
 /// </summary>
 public static class UpdateInstaller
 {
@@ -24,6 +26,7 @@ public static class UpdateInstaller
         {
             return 2;
         }
+        // Still running: nothing is replaced, and nothing started, so the user keeps the copy they have.
         if (!WaitForExit(pid)) return 1;
 
         try
@@ -36,12 +39,39 @@ public static class UpdateInstaller
             // The app reports that the version didn't change once it's running again.
             AppLog.Debug("update", "install failed: " + error);
         }
-        Process.Start(new ProcessStartInfo(Path.Combine(target, "OpenTypeless.exe"))
+        return Relaunch(target) ? 0 : 3;
+    }
+
+    /// <summary>
+    /// Starts the app again: from the install folder when it holds the app (the new version, or the old one put back), or
+    /// else from the backup the old one was moved to and couldn't be put back from. Returns whether a copy started.
+    /// </summary>
+    private static bool Relaunch(string target)
+    {
+        foreach (var folder in new[] { target, target + ".old" })
         {
-            UseShellExecute = false,
-            WorkingDirectory = target,
-        })?.Dispose();
-        return 0;
+            var app = Path.Combine(folder, "OpenTypeless.exe");
+            if (!File.Exists(app)) continue;
+            try
+            {
+                using var started = Process.Start(new ProcessStartInfo(app)
+                {
+                    UseShellExecute = false,
+                    WorkingDirectory = folder,
+                });
+                if (started != null)
+                {
+                    AppLog.Debug("update", "relaunched " + app);
+                    return true;
+                }
+            }
+            catch (Exception error)
+            {
+                AppLog.Debug("update", $"couldn't start {app}: {error}");
+            }
+        }
+        AppLog.Debug("update", "no copy of the app could be started");
+        return false;
     }
 
     /// <summary>True if the two folders are the same or one is inside the other.</summary>
@@ -52,16 +82,40 @@ public static class UpdateInstaller
         return x.StartsWith(y, StringComparison.OrdinalIgnoreCase) || y.StartsWith(x, StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>
+    /// Waits for the copy being replaced to exit; one still running after 30 seconds is stopped, and given 10 more.
+    /// False when it's still running after all that.
+    /// </summary>
     private static bool WaitForExit(int pid)
     {
+        Process process;
         try
         {
-            using var process = Process.GetProcessById(pid);
-            return process.WaitForExit(TimeSpan.FromSeconds(30));
+            process = Process.GetProcessById(pid);
         }
         catch (ArgumentException)
         {
             return true; // already gone
+        }
+        using (process)
+        {
+            try
+            {
+                if (process.WaitForExit(TimeSpan.FromSeconds(30))) return true;
+                AppLog.Debug("update", $"process {pid} still running after 30 s: stopping it");
+                process.Kill();
+                if (process.WaitForExit(TimeSpan.FromSeconds(10))) return true;
+            }
+            catch (InvalidOperationException)
+            {
+                return true; // exited meanwhile
+            }
+            catch (Exception error)
+            {
+                AppLog.Debug("update", $"couldn't stop process {pid}: {error.Message}");
+            }
+            AppLog.Debug("update", $"process {pid} is still running: update not applied");
+            return false;
         }
     }
 

@@ -8,7 +8,8 @@ namespace OpenTypeless.Services;
 /// (putting the old folder back if that fails) and starts the app from the install folder again, so the Start menu
 /// shortcut and the login entry keep working. Settings, keys and history live elsewhere and aren't touched. Whatever
 /// happens, the user is left with a running app: the old one when it can't be made to exit, otherwise whichever copy is
-/// on disk (see <see cref="Relaunch"/>).
+/// on disk (see <see cref="Relaunch"/>). After an install that failed with the old folder moved aside and not put back,
+/// the backup is started first: the install folder may then hold a half-copied app, exe included.
 /// </summary>
 public static class UpdateInstaller
 {
@@ -29,26 +30,43 @@ public static class UpdateInstaller
         // Still running: nothing is replaced, and nothing started, so the user keeps the copy they have.
         if (!WaitForExit(pid)) return 1;
 
+        var progress = new InstallProgress();
+        var backupFirst = false;
         try
         {
-            Install(source, target);
+            Install(source, target, progress);
             AppLog.Debug("update", $"installed {source} -> {target}");
         }
         catch (Exception error)
         {
             // The app reports that the version didn't change once it's running again.
             AppLog.Debug("update", "install failed: " + error);
+            // The old copy is still in the backup: what's in the install folder may be half a copy, which starts but
+            // can't run. (Moved back, or never moved, the install folder holds the old copy, and a backup left from an
+            // earlier update is older still.)
+            backupFirst = progress.MovedAside && !progress.MovedBack;
         }
-        return Relaunch(target) ? 0 : 3;
+        return Relaunch(target, backupFirst) ? 0 : 3;
+    }
+
+    /// <summary>How far <see cref="Install"/> got with the old folder, for which copy to start once it failed.</summary>
+    private sealed class InstallProgress
+    {
+        /// <summary>The install folder was moved to <c>.old</c>.</summary>
+        public bool MovedAside;
+        /// <summary>The copy failed and the backup was moved back into the install folder.</summary>
+        public bool MovedBack;
     }
 
     /// <summary>
     /// Starts the app again: from the install folder when it holds the app (the new version, or the old one put back), or
-    /// else from the backup the old one was moved to and couldn't be put back from. Returns whether a copy started.
+    /// else from the backup the old one was moved to and couldn't be put back from; <paramref name="backupFirst"/> tries
+    /// the backup first. Returns whether a copy started.
     /// </summary>
-    private static bool Relaunch(string target)
+    private static bool Relaunch(string target, bool backupFirst)
     {
-        foreach (var folder in new[] { target, target + ".old" })
+        var backup = target + ".old";
+        foreach (var folder in backupFirst ? new[] { backup, target } : new[] { target, backup })
         {
             var app = Path.Combine(folder, "OpenTypeless.exe");
             if (!File.Exists(app)) continue;
@@ -119,12 +137,13 @@ public static class UpdateInstaller
         }
     }
 
-    private static void Install(string source, string target)
+    private static void Install(string source, string target, InstallProgress progress)
     {
         var backup = target + ".old";
         if (Directory.Exists(backup)) Directory.Delete(backup, recursive: true);
         // Antivirus scanners and Explorer windows can hold the folder for a moment after the app exits.
         Retry(() => Directory.Move(target, backup));
+        progress.MovedAside = true;
         try
         {
             CopyDirectory(source, target);
@@ -139,6 +158,7 @@ public static class UpdateInstaller
         {
             if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
             Retry(() => Directory.Move(backup, target));
+            progress.MovedBack = true;
             throw;
         }
         // The new copy deletes the backup once it runs (it can't be deleted while this installer is starting it).

@@ -162,7 +162,9 @@ final class SessionController: ObservableObject {
     /// that Esc (see `cancel`) counts them too; nil between runs.
     private var polishLedger: PolishLedger?
     /// The records whose run is accounted (see `account`): once per run, whichever way it ends first, Esc or the end of
-    /// its processing. Emptied when a new run starts (a recording, or a retry of the same record).
+    /// its processing. Never emptied: a recording's record ID is new, and a retry takes out only its own record's, so a
+    /// cancelled run still winding down while the next one starts is never counted twice. One short string per
+    /// dictation, for as long as the app runs.
     private var accountedRuns: Set<String> = []
     private var modelInfo: [String: APIClient.ModelInfo] = [:]
     /// Where `modelInfo` came from (address and key), when, and whether it's being fetched (see `refreshModelInfo`).
@@ -596,7 +598,6 @@ final class SessionController: ObservableObject {
         })
         // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
-        accountedRuns = []
         let counter = SampleCounter()
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if recorder.isRecording, openDeviceUID != chosenDeviceUID { recorder.stop() }
@@ -732,7 +733,10 @@ final class SessionController: ObservableObject {
     /// its own, has no speculative tail, and keeps its own idea of how long requests take (its chunks are mostly long).
     /// Speech-to-text runs on this Mac when the settings say so (see `OnDeviceRoute`), with no backup route: there's
     /// nothing to hedge against. Callers check `settings.speechReady` first.
-    func makePipeline(preset: [Int: String], language: String? = nil, forFile: Bool = false,
+    /// `speculate`: whether a pause starts transcribing the audio so far ahead of time (a speculative tail). Off for a
+    /// retry: its whole recording is fed at once, block after block, and its end follows straight away, so a tail started
+    /// at a block that happens to end in a pause would only be cancelled by the next block.
+    func makePipeline(preset: [Int: String], language: String? = nil, forFile: Bool = false, speculate: Bool = true,
                       onSpeculation: (@Sendable (String?) -> Void)? = nil) -> TranscriptionPipeline {
         let spoken = language ?? settings.sttLanguage
         let language = spoken.isEmpty ? nil : spoken
@@ -744,7 +748,7 @@ final class SessionController: ObservableObject {
                 preset: preset,
                 // The recognizer works one chunk at a time faster than it would two at once.
                 maxConcurrentRequests: 1,
-                speculate: !forFile,
+                speculate: !forFile && speculate,
                 onSpeculation: onSpeculation
             )
         }
@@ -766,7 +770,7 @@ final class SessionController: ObservableObject {
             latency: latency,
             offline: !forFile && settings.onDeviceWhenOffline ? offlineFallback(language: language, endpoint: endpoint) : nil,
             maxConcurrentRequests: forFile ? FileTranscription.maxConcurrentRequests : 3,
-            speculate: !forFile,
+            speculate: !forFile && speculate,
             onSpeculation: onSpeculation
         )
     }
@@ -1853,7 +1857,9 @@ final class SessionController: ObservableObject {
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
         dictationSettings = dictation
         pasteTarget = target
-        accountedRuns = []
+        // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after
+        // Esc must stay counted, or its late `account` would count it again.)
+        accountedRuns.remove(saved.id)
         // A translation dictation is translated again, into the language it was translated into then.
         session.retrying(paste: paste, mode: saved.translation == nil ? .dictation : .translate)
         hud.model.badge = saved.translation?.badge
@@ -1900,7 +1906,8 @@ final class SessionController: ObservableObject {
             self.history.update(record)
             self.record = record
 
-            let pipeline = self.makePipeline(preset: preset, language: dictation.language)
+            // No speculative tail: see `makePipeline`.
+            let pipeline = self.makePipeline(preset: preset, language: dictation.language, speculate: false)
             self.pipeline = pipeline
             var start = 0
             while start < samples.count {

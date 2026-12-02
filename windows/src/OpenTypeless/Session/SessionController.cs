@@ -165,7 +165,9 @@ public sealed class SessionController
     private PolishLedger? _polishLedger;
     /// <summary>
     /// The records whose run is accounted (see <see cref="Account"/>): once per run, whichever way it ends first, Esc or the
-    /// end of its processing. Emptied when a new run starts (a recording, or a retry of the same record).
+    /// end of its processing. Never emptied: a recording's record ID is new, and a retry takes out only its own record's,
+    /// so a cancelled run still winding down while the next one starts is never counted twice. One short string per
+    /// dictation, for as long as the app runs.
     /// </summary>
     private readonly HashSet<string> _accountedRuns = new();
     private Dictionary<string, ModelInfo> _modelInfo = new();
@@ -646,7 +648,6 @@ public sealed class SessionController
         }));
         // Safe to drop: a run that ended with Esc counted them first (see Cancel).
         _discardedPolishes.Clear();
-        _accountedRuns.Clear();
         var counter = new SampleCounter();
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if (_recorder.IsRecording && _openDeviceId != ChosenDeviceId) _recorder.Stop();
@@ -786,8 +787,13 @@ public sealed class SessionController
     /// For a file being transcribed (see <see cref="FileTranscriber"/>), which sends fewer requests at once on a client of
     /// its own, has no speculative tail, and keeps its own idea of how long requests take (its chunks are mostly long).
     /// </param>
+    /// <param name="speculate">
+    /// Whether a pause starts transcribing the audio so far ahead of time (a speculative tail). Off for a retry: its whole
+    /// recording is fed at once, block after block, and its end follows straight away, so a tail started at a block that
+    /// happens to end in a pause would only be cancelled by the next block.
+    /// </param>
     internal TranscriptionPipeline MakePipeline(IReadOnlyDictionary<int, string> preset, string? language = null,
-                                                Action<string?>? onSpeculation = null, bool forFile = false)
+                                                Action<string?>? onSpeculation = null, bool forFile = false, bool speculate = true)
     {
         var spoken = language ?? _settings.SttLanguage;
         var hint = spoken.Length == 0 ? null : spoken;
@@ -796,7 +802,7 @@ public sealed class SessionController
             // No backup, hedging or latency model: nothing on the network to be late. The transcriber runs one chunk at a
             // time on the thread pool, a dictation's and a file's alike.
             return new TranscriptionPipeline(SpeechModel.Shared.Transcriber, OnDeviceTranscriber.Options(hint), preset: preset,
-                                             speculate: !forFile, onSpeculation: onSpeculation,
+                                             speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                              maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3);
         }
         var endpoint = _settings.SttEndpoint ?? throw ApiException.MissingApiKey(_settings.SttProvider.DisplayName());
@@ -809,7 +815,7 @@ public sealed class SessionController
         // A dictation's chunks go to the model on this PC while the network is down (see OfflineFallback); a file's don't.
         var offline = !forFile && _settings.OnDeviceWhenOffline ? SpeechModel.OfflineRoute(hint, endpoint) : null;
         return new TranscriptionPipeline(Client(endpoint, forFile), new TranscriptionOptions(_settings.SttModel, hint, _settings.DictationVocabulary), preset: preset,
-                                         backup: backup, latency: latency, speculate: !forFile, onSpeculation: onSpeculation,
+                                         backup: backup, latency: latency, speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                          maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3,
                                          offline: offline);
     }
@@ -2060,7 +2066,9 @@ public sealed class SessionController
         var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
         _dictationSettings = dictation;
         _pasteTarget = target;
-        _accountedRuns.Clear();
+        // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after
+        // Esc must stay counted, or its late Account would count it again.)
+        _accountedRuns.Remove(saved.Id);
         // A translation dictation is translated again, into the language it was translated into then.
         _session.Retrying(paste, saved.Translation is null ? RecordingMode.Dictation : RecordingMode.Translate);
         Hud.Model.Badge = saved.Translation?.Badge;
@@ -2119,7 +2127,8 @@ public sealed class SessionController
                 _history.Update(record);
                 _record = record;
 
-                var pipeline = MakePipeline(preset, dictation.Language);
+                // No speculative tail: see MakePipeline.
+                var pipeline = MakePipeline(preset, dictation.Language, speculate: false);
                 _pipeline = pipeline;
                 for (var start = 0; start < samples.Length; start += RetryBlockSamples)
                 {

@@ -202,6 +202,30 @@ extension PipelineTests {
         #expect(text == "[\(sent.all.first ?? -1)]")
     }
 
+    /// A retry feeds its whole recording in large blocks, one after the other, and its pipeline doesn't speculate: a block
+    /// that happens to end in a pause sends nothing ahead of time (with speculation on, the same audio sends a tail that
+    /// the next block makes useless, see `speakingAgainDropsTheSpeculation`).
+    @Test func withoutSpeculationABlockEndingInAPauseSendsNothingAhead() async throws {
+        let sent = answerWithSampleCounts(delay: 0.2)
+        defer { MockOpenRouter.delay = nil }
+        let announcements = Recorded<String?>()
+        let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), speculate: false,
+                                             onSpeculation: { announcements.add($0) })
+        pipeline.append(LatencyAudio.tone(2) + LatencyAudio.silence(0.5))
+        // As long as `speakingAgainDropsTheSpeculation` gives its speculation to come back.
+        try await Task.sleep(nanoseconds: 700_000_000)
+        #expect(sent.all.isEmpty)
+        pipeline.append(LatencyAudio.tone(1))
+        let text = try await pipeline.finish()
+
+        let counts = sent.all
+        #expect(!pipeline.tailWasSpeculative)
+        #expect(counts.count == 1)
+        #expect((counts.first ?? 0) > AudioFormat.sampleCount(forSeconds: 2.9))
+        #expect(text == "[\(counts.first ?? -1)]")
+        #expect(announcements.all.isEmpty)
+    }
+
     @Test func speakingAgainDropsTheSpeculation() async throws {
         let sent = answerWithSampleCounts(delay: 0.2)
         defer { MockOpenRouter.delay = nil }

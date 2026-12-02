@@ -25,7 +25,7 @@ No prompt changed, no new user-facing string, no UI file touched, nothing outsid
 | `windows/src/OpenTypeless/Session/SessionController.cs` | B1, B2, B3, B4, B9 (details below). | |
 | `macos/Sources/OpenTypeless/SessionController.swift` | B1, B2, B3, B9, and the one B4 safeguard that applies on macOS (details below). | |
 | `macos/Sources/OpenTypeless/History.swift` | `private static let idFormatter` with `en_US_POSIX`, `.gregorian`, `.autoupdatingCurrent` (l.206–216); `create()` uses it (l.219). | B8 |
-| `windows/src/OpenTypeless/Services/UpdateInstaller.cs` | `WaitForExit` kills after 30 s and waits 10 s more (l.85–121); `Relaunch` (l.45–75) tries `target`, then `target.old`, each `Process.Start` in a try/catch with an `AppLog` line; `Run` returns 0 / 1 / 3. | B7 |
+| `windows/src/OpenTypeless/Services/UpdateInstaller.cs` | `WaitForExit` kills after 30 s and waits 10 s more (l.85–121); `Relaunch` tries `target`, then `target.old` (the backup first after an install that failed with the old folder moved aside and not put back, see Revision 1), each `Process.Start` in a try/catch with an `AppLog` line; `Run` returns 0 / 1 / 3. | B7 |
 | `docs/DESIGN.md` | One sentence in §Home page and usage accounting, Cost (l.252). | A3 |
 
 ## The bugs
@@ -67,7 +67,8 @@ No prompt changed, no new user-facing string, no UI file touched, nothing outsid
 - **Fix (both platforms, same order).**
   1. **Once per run.** `_accountedRuns: HashSet<string>` / `accountedRuns: Set<String>`.
      - Declared at `.cs:170` / `.swift:166`.
-     - Cleared at recording start (`.cs:649` / `.swift:599`) and at retry start (`.cs:2063` / `.swift:1856`).
+     - Never emptied (Revision 1): a recording's record ID is new, and retry start removes only the retried record's
+       ID (`_accountedRuns.Remove(saved.Id)` / `accountedRuns.remove(saved.id)`).
      - `Account` / `account` returns at once if the record's ID is already in the set (`.cs:1829` / `.swift:1651`),
        after noting the context.
      - Transcribed files are exempt: `FileTranscriber` (not owned by this order) calls `Account` once per file run, off
@@ -156,7 +157,8 @@ No prompt changed, no new user-facing string, no UI file touched, nothing outsid
   - `WaitForExit` waits 30 s, then `Kill()`s and waits 10 s more. If the process is still running, `Run` returns 1 and
     starts nothing, so the old app is still up.
   - `Relaunch` tries `target`, then `target + ".old"`, each only if its exe exists, with `Process.Start` in
-    `try/catch(Exception)` and an `AppLog.Debug("update", …)` line.
+    `try/catch(Exception)` and an `AppLog.Debug("update", …)` line. After an install that failed with the old folder
+    moved aside and never moved back, it tries `.old` first (Revision 1).
   - `Run` returns 0 when a copy started and 3 when none could. `Process.Start` now appears only inside that try
     (`UpdateInstaller.cs:57`).
 - **Proof.** Read checks only. WinUI app code, and it needs a real process to test.
@@ -259,13 +261,11 @@ Mutation check: removing "|| entry.IsFile" from Choose -> 2 ShortcutsTests fail;
   without it and the continuation's `Account` is then skipped. That one answer's cost is lost. Today the continuation
   would have counted it. It is a window of one UI-thread turn, and translations are not affected (they add to the
   ledger on completion).
-- **A second, rarer race.** A new recording or retry started between Esc and the old continuation reaching `Account`
-  (both on the UI thread, normally milliseconds apart) clears the set, so the old run could be counted twice.
 - **Retry timing.** Retry now marks the record "processing" in History about 300 ms later than before (after the
   read), and a retry whose recording can't be read shows the working capsule briefly before the error.
-- **Chunking assumption.** 30-second blocks assume `TranscriptionPipeline.Append` cuts chunks the same way however the
-  samples are fed. It is a streaming API fed in small blocks while recording, so this should hold, but no test pins it
-  for retry.
+- **Chunking assumption.** 30-second blocks rely on `TranscriptionPipeline.Append` cutting chunks the same way however
+  the samples are fed. The Judge confirmed this (`Chunker.cs:78–80`), and the existing block-size chunker test pins it.
+  Since Revision 1, a retry's pipeline doesn't speculate, so its blocks start no tail requests either.
 - **The kill in the updater.** `WaitForExit` kills a copy that hasn't exited within 30 s. That copy is hung by then,
   since it launched the installer and is quitting.
 
@@ -276,3 +276,80 @@ Mutation check: removing "|| entry.IsFile" from Choose -> 2 ShortcutsTests fail;
 - **I2 Tests:** 7.0 → 7.5, from a new shared fixture read by both suites. Most of this order is app-layer code that
   still has no harness (W7).
 - **H2:** unchanged (5.0).
+
+## Revision 1
+
+*After `reviews/WO-02-review.md` (REVISE). The branch is fast-forwarded to `claude/sleepy-hawking-y2phfy` at d1f849f,
+which includes WO-01, WO-03 and the review.*
+
+### 1. Esc could count the same run twice
+
+- **The defect.** The run set was emptied at every recording start. A run cancelled by Esc whose processing reached its
+  own `Account` only after the next recording had started was counted a second time.
+- **The fix, on both platforms.**
+  - The clear at recording start is gone (it was next to `_discardedPolishes.Clear()` / `discardedPolishes = []`).
+  - Retry start removes only the retried record's ID:
+    - `_accountedRuns.Remove(saved.Id)` (`SessionController.cs:2071`);
+    - `accountedRuns.remove(saved.id)` (`SessionController.swift:1862`).
+  - The field's doc comment now says the set is never emptied, and why.
+- **What's left.** `.Add` / `.insert` in `Account` (`.cs:1835`, `.swift:1655`) and these two removals are the only
+  places that touch the set. The set grows by one short ID per dictation for as long as the app runs.
+- **Tested.** Read check only. This is app-layer code with no harness. The "second, rarer race" is gone from Risks.
+
+### 2. A retry's pipeline no longer speculates
+
+- **The defect.** Feeding a retry in 30-second blocks ran `UpdateSpeculation()` after each block. Any block that ended
+  in a pause started a speculative tail request, which the next block then cancelled.
+- **The fix, on both platforms.**
+  - `MakePipeline` gets `bool speculate = true` (`SessionController.cs:796`), and `makePipeline` gets
+    `speculate: Bool = true` (`SessionController.swift:739`). Both pipeline constructions in each (on-device and
+    provider) now pass `speculate: !forFile && speculate`.
+  - The doc comments say why a retry turns it off.
+  - The retry passes `speculate: false` (`.cs:2131`, `.swift:1910`).
+  - Recording and file transcription keep their behaviour: recording still speculates, and a file still doesn't.
+- **Tested in the core, both suites.** The new test is `WithoutSpeculationABlockEndingInAPauseSendsNothingAhead`
+  (`windows/tests/TypelessCore.Tests/LatencyTests.cs:243`) / `withoutSpeculationABlockEndingInAPauseSendsNothingAhead`
+  (`macos/Tests/TypelessCoreTests/LatencyTests.swift:208`).
+  - It is the mirror of `SpeakingAgainDropsTheSpeculation` with `speculate: false`, fed like a retry: one block of 2 s
+    of speech and 0.5 s of pause, a 700 ms wait, then a block of 1 s of speech.
+  - It checks that no request was sent during the wait, and no speculation was announced.
+  - It also checks that exactly one request went out, carrying all the speech, and that `TailWasSpeculative` is false.
+  - **Mutation check.** With `speculate: true` in that test, it fails (`Assert.Empty() Failure: Collection was not
+    empty`). Restored, it passes.
+  - The test files are outside this order's file list. The review asked for a core test where feasible, and the speculation
+    tests live in `LatencyTests`, which shares `MockOpenRouter` with them.
+  - For CI: the macOS `TypelessCoreTests` count now rises by 3, not 2. They are the two `ShortcutsTests` plus this one.
+
+### 3. Updater: start the backup before a half-copied install folder
+
+- **The defect.** When the copy failed and `Install`'s clean-up (`Directory.Delete(target)`) threw, the move back never
+  ran. `target` could then be a partial copy that already has `OpenTypeless.exe`, and `Relaunch` started that copy
+  rather than the intact one in `target.old`.
+- **The fix, Windows only** (macOS has no installer). In `UpdateInstaller.cs`:
+  - `Install` records its progress in a small `InstallProgress` (`l.53–60`): `MovedAside` is set right after the move
+    to `.old` (`l.146`), and `MovedBack` right after a successful move back (`l.161`).
+  - When `Install` throws, `Run` sets `backupFirst = MovedAside && !MovedBack` (`l.47`).
+  - `Relaunch(target, backupFirst)` (`l.66–69`) then tries `target.old` first, if its exe exists.
+  - After a successful install, or a failed one that put the old folder back or never moved it, the order stays
+    `target`, then `.old`.
+  - The class summary has one more sentence.
+- **Why the condition is narrower than "`Install` threw".**
+  - If `Install` failed before moving anything (for example, deleting a stale `.old` left by an earlier update threw),
+    `target` holds the intact current app and `.old` holds an older one.
+  - Starting `.old` first there would launch the older version from the wrong folder.
+- **Tested.** A Roslyn syntax parse of `UpdateInstaller.cs` and `SessionController.cs` is clean. The paths need real
+  processes and folders, and this is WinUI app code, so there is no automated test.
+
+### Checks after the revision
+
+```
+dotnet test windows/tests/TypelessCore.Tests --nologo
+  Passed! - Failed: 0, Passed: 535, Skipped: 6, Total: 541   (534 after the merge + 1 new)
+python3 i18n/check.py                                 670 strings, 7 languages, 0 problems
+python3 -m unittest discover -s scripts/ci -p 'test_*.py'   OK
+python3 scripts/ci/test_design_tokens.py                    OK
+Prompts.swift / Prompts.cs                                  unchanged
+```
+
+No new user-facing strings. The changed files are the two `SessionController`s, `UpdateInstaller.cs` and the two
+`LatencyTests` files, plus this report.

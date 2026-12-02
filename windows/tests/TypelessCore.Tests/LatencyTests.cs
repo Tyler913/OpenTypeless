@@ -234,6 +234,39 @@ public class LatencyTests
         }
     }
 
+    /// <summary>
+    /// A retry feeds its whole recording in large blocks, one after the other, and its pipeline doesn't speculate: a block
+    /// that happens to end in a pause sends nothing ahead of time (with speculation on, the same audio sends a tail that the
+    /// next block makes useless, see <see cref="SpeakingAgainDropsTheSpeculation"/>).
+    /// </summary>
+    [Fact]
+    public async Task WithoutSpeculationABlockEndingInAPauseSendsNothingAhead()
+    {
+        var sent = AnswerWithSampleCounts(delay: 0.2);
+        try
+        {
+            var announcements = new List<string?>();
+            var pipeline = new TranscriptionPipeline(Client(), new TranscriptionOptions("m"), speculate: false,
+                                                     onSpeculation: text => { lock (announcements) announcements.Add(text); });
+            pipeline.Append(Concat(Tone(2), Silence(0.5)));
+            // As long as SpeakingAgainDropsTheSpeculation gives its speculation to come back.
+            await Task.Delay(700);
+            lock (MockOpenRouter.Lock) Assert.Empty(sent);
+            pipeline.Append(Tone(1));
+            var text = await pipeline.Finish();
+
+            Assert.False(pipeline.TailWasSpeculative);
+            Assert.Single(sent);
+            Assert.True(sent[0] > AudioFormat.SampleCount(2.9));
+            Assert.Equal($"[{sent[0]}]", text);
+            lock (announcements) Assert.Empty(announcements);
+        }
+        finally
+        {
+            MockOpenRouter.Delay = null;
+        }
+    }
+
     [Fact]
     public async Task SpeakingAgainDropsTheSpeculation()
     {

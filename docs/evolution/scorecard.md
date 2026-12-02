@@ -545,6 +545,7 @@ capsule) make the remaining off-screen renders true by construction.
 | Round | Overall | Notes |
 |---|---:|---|
 | 0 (baseline) | 5.8 | This document. |
+| 1 · WO-01 accepted | 5.8 | Truthful snapshots: no score moves; E1–E7 can now be judged (`reviews/WO-01-review.md`). WO-02 is in revision. |
 
 Expected after round 1, if every work order is accepted:
 

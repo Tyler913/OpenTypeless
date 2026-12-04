@@ -80,3 +80,15 @@ order covers only defects, announcements, Reduce Motion and truthful snapshots. 
 - **F2 4.0 → 4.75.** The announcements and Reduce Motion are both in code. The last +0.25 to 5.0 waits on the manual
   VoiceOver and Narrator check in finding 3.
 - E1: no change.
+
+## Final verdict: ACCEPT (CI `a868013`: macOS run 47271604027, Windows run 47271606614, both green)
+
+| Check | Result |
+|---|---|
+| P1 | ✔ The light ✕ disc is `#2C2C30` on arm64 and `#303033` on x64, with a light glyph, in `hud-recording`, `hud-preview`, `hud-top` and `hud-working`. It is no longer a blank white disc. |
+| P2 | ✔ The dark disc is `#E6E6EA` with a dark glyph. |
+| P3 | Not judged: this build predates WO-09, so the live captures are from inactive windows. It is not blocking; I'll look at it on the `2a41118` run. |
+| P4 | ✔ I pixel-diffed against phase A, counting a pixel as changed when the difference exceeds 24. On macOS, every changed pixel lies inside the ✕ (x 138–163), except in `hud-working`, where the moving dots also differ by animation phase. `copied`, `error`, `learned` and `spending` don't change at all. On Windows nothing changes, apart from the working dots' phase. The look the owner chose is kept. |
+
+Re-score: **E4 4.0 → 5.0, F2 4.0 → 4.75**, as stated above. The manual VoiceOver / Narrator check, including that the
+spoken "Recording" isn't transcribed, moves to round 2. **It doesn't block the release.**

@@ -76,3 +76,15 @@ Compare with `scratchpad/phaseA/`. x64 and arm64 must agree.
 - **F1 6.75 → 7.0.** This is the panel half; WO-05 gave the Home half.
 - **F2:** no change beyond what WO-04 and WO-05 give. The mark is decorative and hidden from VoiceOver and Narrator,
   and the module's text is combined into one element.
+
+## Final verdict: ACCEPT (CI `a868013`: macOS run 47271604027, Windows run 47271606614, both green)
+
+| Check | Result |
+|---|---|
+| N1 | ✔ In en-light on both platforms there is no header pill and exactly one warning: the banner or yellow InfoBar with **Fix**. The status disc holds the ink bars mark. |
+| N2 | ✔ In en-dark on both platforms, the faint disc holds near-white ink bars and caret. There is no white mic. The panel has **0** system-blue pixels (macOS arm64 and x64, Windows x64 and arm64). The recent rows have no copy glyphs: phase A had one on every row. |
+| N3 | ✔ On macOS the five row symbols are outlines (gear, clock, square-and-pencil, clipboard, power). |
+| N4 | ✔ The Windows band has five evenly spaced icons with no labels and no box. The disabled Paste in en-light is a faint glyph with no fill. |
+
+Re-score: **E5 4.5 → 6.0, F1 6.75 → 7.0.** The last 0.5 of E5 waits for the recording and processing states to be
+seen (round 2). Nothing here blocks the release.

@@ -548,6 +548,9 @@ capsule) make the remaining off-screen renders true by construction.
 | 1 · WO-01 accepted | 5.8 | Truthful snapshots: no score moves; E1–E7 can now be judged (`reviews/WO-01-review.md`). WO-02 is in revision. |
 | 1 · WO-02 accepted | 5.9 | Confirmed bugs fixed (rev 1, CI green at `3728125`): A1 8.5 → 9.0; 5.825 → 5.875 (`reviews/WO-02-review.md`). |
 | 1 · WO-03 accepted | 6.0 | Ink & Ember tokens, snapshot checks pass: E1 3.0 → 5.0, E3 5.5 → 6.0, I3 7.0 → 7.5, F2 3.5 → 4.0; 5.875 → 5.98 (`reviews/WO-03-review.md`). |
+| 1 · WO-04 accepted | 6.0 | Capsule defects, announcements, Reduce Motion, look kept (owner): E4 4.0 → 5.0, F2 4.0 → 4.75; 5.98 → 6.035 (`reviews/WO-04-review.md`, CI `a868013`). |
+| 1 · WO-05 accepted | 6.1 | Home first run and hierarchy (rev `1b0d6b4`): E2 4.5 → 7.0, G1 4.5 → 5.0, F1 6.5 → 6.75, E1 5.0 → 5.5; 6.035 → 6.15 (`reviews/WO-05-review.md`). |
+| 1 · WO-06 accepted | 6.2 | Menu-bar panel / tray flyout: E5 4.5 → 6.0, F1 6.75 → 7.0; 6.15 → 6.18 (`reviews/WO-06-review.md`). |
 
 Expected after round 1, if every work order is accepted:
 

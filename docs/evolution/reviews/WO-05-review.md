@@ -83,3 +83,26 @@ The comparison is against `scratchpad/phaseA/` (same paths). x64 and arm64 must 
 - G1 4.5 → 5.0.
 - F1 6.5 → 6.75, the Home half. The other half waits for WO-06.
 - E1 +0.5 → 5.5: crimson and amber on the main page.
+
+## Revision 1 (`1b0d6b4`): F1 fixed
+- The Try-it `TextBox` and its card are now created once for the page's life.
+- `Render` builds the list of elements and then reconciles `Body.Children` around the existing card. The card is
+  never removed and re-added, so a focused box keeps its focus, caret and text while history and usage change
+  mid-dictation.
+- Only a theme change makes a new card. The box is detached from the old card first, and its focus and selection are
+  restored.
+- This is the fix F1 asked for, and slightly better.
+
+## Final verdict: ACCEPT (CI `a868013`: macOS run 47271604027, Windows run 47271606614, both green)
+
+| Check | Result |
+|---|---|
+| H1 | ✔ Both platforms show a solid key in the headline, one banner, and "Try it here" with "Nothing here is saved". The box has the placeholder ("…hold Fn…" / "…hold Right Alt…"), then three tip columns with hairlines, then the caption note. Empty space below the content: macOS **24 %** (y 504 / 660), Windows **12 %** (575 / 651). Both are under 30 %. |
+| H2 | ✔ No banner. The 40 pt figure has a **crimson** rule (about 115 crimson pixels on every platform). The heatmap is **amber**, at 3,800–4,100 amber pixels. **No system-blue pixel**, on macOS arm64 and x64 and on Windows x64 and arm64. Titles are inside the cards. The last heatmap column sits at the card's inner padding. Spend reads **$0.01 / $0.03 / $3.21**, all with two decimals (the scenario's figures move with the date). "History ›" is grey. |
+| H3 | ✔ In de-light on both platforms, the tip columns wrap cleanly and "Hier ausprobieren" / "Hier wird nichts gespeichert" are on one line. |
+| H4 | ✔ In zh-dark and de-dark, the weekday labels (周一/周三/周五) fit their column, and the spend labels and amounts are on one line. |
+| H5 | Not judged (inactive live window, before WO-09). It doesn't block. |
+| H6 | ✔ `onboarding-en-4` still has three tip **rows**. |
+| H7 | ✔ The popover isn't regressed. No limit is set, so no `LimitBar` is shown. |
+
+Re-score: **E2 4.5 → 7.0, G1 4.5 → 5.0, F1 6.5 → 6.75, E1 5.0 → 5.5.** Nothing here blocks the release.

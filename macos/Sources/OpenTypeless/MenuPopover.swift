@@ -2,7 +2,10 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
-/// The panel shown when clicking the menu-bar icon.
+// design-tokens: strict
+
+/// The panel shown when clicking the menu-bar icon. It says each thing once: the header's pill only while recording or
+/// processing, what needs fixing only in its banner, and the app's own mark as its status.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -15,7 +18,7 @@ struct MenuPopoverView: View {
     @State private var copiedID: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.m) {
             header
             statusModule
             spendModule
@@ -27,7 +30,7 @@ struct MenuPopoverView: View {
             Divider()
             footer
         }
-        .padding(12)
+        .padding(Space.m)
         .frame(width: 340)
         .id(settings.appLanguage)
     }
@@ -35,33 +38,25 @@ struct MenuPopoverView: View {
     // MARK: Sections
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             AppTile(size: 30)
-            Text("OpenTypeless").font(.system(size: 14, weight: .bold))
+            Text("OpenTypeless").textStyle(.headline)
             Spacer()
-            // Idle shows nothing when everything is set up: the pill only speaks up when something needs attention.
+            // A pill only while something is under way; what needs setting up is said once, by its banner below.
             switch controller.state {
-            case .idle: if !setupIssues.isEmpty { StatusPill(text: L("需要完成设置", "Setup needed"), color: .orange) }
-            case .recording: StatusPill(text: L("录音中", "Recording"), color: .red)
-            case .processing: StatusPill(text: L("处理中", "Processing"), color: .blue)
+            case .idle: EmptyView()
+            case .recording: StatusPill(text: L("录音中", "Recording"), color: Brand.voice)
+            case .processing: StatusPill(text: L("处理中", "Processing"), color: Brand.caret)
             }
         }
     }
 
-    /// What the app is doing, as a Control Center module: a symbol in a circle coloured by the state, and how to dictate.
+    /// What the app is doing, as a Control Center module: the app's mark in a neutral circle, coloured by the state
+    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), and how to dictate.
     private var statusModule: some View {
-        let (symbol, color): (String, Color) = switch controller.state {
-        case .idle: ("mic.fill", .accentColor)
-        case .recording: ("waveform", .red)
-        case .processing: ("ellipsis", .blue)
-        }
-        return HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(Circle().fill(color.gradient))
-            VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: Space.m) {
+            StatusMark(state: controller.state)
+            VStack(alignment: .leading, spacing: Space.xs) {
                 switch controller.state {
                 case .idle:
                     HStack(spacing: 5) {
@@ -69,22 +64,23 @@ struct MenuPopoverView: View {
                         KeyCaps(caps: settings.hotkey.keyCaps)
                         Text(L("说话", "and speak"))
                     }
-                    .font(.system(size: 13, weight: .medium))
+                    .textStyle(.headline)
                 case .recording:
-                    Text(L("录音中", "Recording")).font(.system(size: 13, weight: .semibold))
+                    Text(L("录音中", "Recording")).textStyle(.headline)
                 case .processing:
-                    Text(L("处理中", "Processing")).font(.system(size: 13, weight: .semibold))
+                    Text(L("处理中", "Processing")).textStyle(.headline)
                 }
                 Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                    .font(.system(size: 11))
+                    .textStyle(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar
@@ -93,17 +89,15 @@ struct MenuPopoverView: View {
         if let month = usage.monthlySpend {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(L("本月花费", "Spent this month")).font(.system(size: 12, weight: .medium))
-                    Spacer(minLength: 8)
-                    Text(UsageFormat.money(month.spent))
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
+                    Text(L("本月花费", "Spent this month")).textStyle(.body)
+                    Spacer(minLength: Space.s)
+                    Text(UsageFormat.spend(month.spent)).textStyle(.headline, numeric: true)
                 }
                 LimitBar(spent: month.spent, limit: month.limit)
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Space.m)
             .padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.06)))
+            .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
         }
     }
 
@@ -112,9 +106,10 @@ struct MenuPopoverView: View {
     @ViewBuilder private var warnings: some View {
         let items = setupIssues
         if !items.isEmpty || failedRecord != nil || updater.update != nil {
-            VStack(spacing: 8) {
+            VStack(spacing: Space.s) {
                 ForEach(items, id: \.text) { item in
-                    Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: item.text) {
+                    // The triangle in the system's own yellow (multicolor, see `Banner`).
+                    Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
                         Button(L("设置", "Fix")) { close(); openSettings(item.page) }.controlSize(.small)
                     }
                 }
@@ -154,13 +149,15 @@ struct MenuPopoverView: View {
         let records = Array(history.records.filter { !$0.outputText.isEmpty }.prefix(5))
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(L("最近", "Recent")).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Text(L("最近", "Recent"))
+                    .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, never another size
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if !records.isEmpty {
-                    Text(L("点击复制", "Click to copy")).font(.system(size: 10.5)).foregroundStyle(.tertiary)
+                    Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(.tertiary)
                 }
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, Space.xs)
             VStack(spacing: 1) {
                 ForEach(records) { record in
                     Button { copy(record) } label: { RecentRow(record: record, copied: copiedID == record.id) }
@@ -170,18 +167,18 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// The panel's commands, as rows like a menu-bar extra's (Wi-Fi, Bluetooth): a symbol in a circle and a title.
+    /// The panel's commands, as rows like a menu-bar extra's (Wi-Fi, Bluetooth): an outline symbol and a title.
     private var footer: some View {
         VStack(spacing: 0) {
-            MenuRow(symbol: "gearshape.fill", title: L("设置", "Settings")) { close(); openSettings(nil) }
-            MenuRow(symbol: "clock.fill", title: L("历史", "History")) { close(); openSettings(.history) }
+            MenuRow(symbol: "gearshape", title: L("设置", "Settings")) { close(); openSettings(nil) }
+            MenuRow(symbol: "clock", title: L("历史", "History")) { close(); openSettings(.history) }
             MenuRow(symbol: ShortcutAction.openScratchpad.symbol, title: L("草稿本", "Scratchpad"),
                     shortcut: settings.shortcut(for: .openScratchpad)?.displayName) {
                 close()
                 ScratchpadWindowController.shared.show()
             }
             pasteLastButton
-            Divider().padding(.vertical, 4)
+            Divider().padding(.vertical, Space.xs)
             MenuRow(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
         }
     }
@@ -218,35 +215,92 @@ struct MenuPopoverView: View {
     }
 }
 
+/// The status module's mark: the brand's voice bars and caret (`VoiceBars`) in a neutral circle. At rest all ink; while
+/// recording the bars are amber and breathe; while processing the caret is crimson and a crimson arc turns round the
+/// circle once every 1.2 s. With Reduce Motion nothing moves: the bars stay still and the arc stands at 30 %.
+private struct StatusMark: View {
+    let state: SessionController.State
+
+    var body: some View {
+        // A fresh view per state, so each one starts its own motion as it appears.
+        Group {
+            switch state {
+            case .idle: Mark(bars: Brand.ink, caret: Brand.ink, pulsing: false, ring: false)
+            case .recording: Mark(bars: Brand.voiceFill, caret: Brand.ink, pulsing: true, ring: false)
+            case .processing: Mark(bars: Brand.ink, caret: Brand.caret, pulsing: false, ring: true)
+            }
+        }
+        .frame(width: 34, height: 34)
+        .accessibilityHidden(true)
+    }
+
+    private struct Mark: View {
+        let bars: Color
+        let caret: Color
+        let pulsing: Bool
+        let ring: Bool
+        @State private var moving = false
+
+        var body: some View {
+            let still = Motion.reduced
+            ZStack {
+                Circle().fill(Color.primary.opacity(0.07))
+                VoiceBars(size: 22, barColor: bars, caretColor: caret)
+                    .opacity(pulsing && moving ? 0.55 : 1)
+                if ring {
+                    Circle()
+                        .inset(by: 1)
+                        .trim(from: 0, to: 0.3)
+                        .stroke(Brand.caret, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(moving ? 270 : -90))
+                }
+            }
+            .onAppear {
+                guard !still else { return }
+                if pulsing {
+                    withAnimation(Motion.standard.repeatForever(autoreverses: true)) { moving = true }
+                } else if ring {
+                    withAnimation(.linear(duration: 1.2).repeatForever(autoreverses: false)) { moving = true }
+                }
+            }
+        }
+    }
+}
+
 private struct RecentRow: View {
     let record: DictationRecord
     let copied: Bool
+    @State private var hovering = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(record.outputText.onOneLine)
-                    .font(.system(size: 12.5))
+                    .textStyle(.body)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .foregroundStyle(.primary)
                 Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
-                    .font(.system(size: 10.5))
+                    .textStyle(.caption)
                     .foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: Space.xs)
+            // The copy glyph only under the pointer, and the check once copied: "Click to copy" says it for every row.
             Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                .font(.system(size: 11))
-                .foregroundStyle(copied ? Color.green : Color.secondary.opacity(0.6))
+                .font(.icon(IconSize.small))
+                .foregroundStyle(copied ? Color.green : Color.secondary)
+                .opacity(copied || hovering ? 1 : 0)
                 .padding(.top, 2)
         }
-        .padding(.horizontal, 8)
+        .padding(.horizontal, Space.s)
         .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onHover { hovering = $0 }
     }
 }
 
-/// A command in the panel, as in a menu: a plain symbol, its title, and its shortcut at the end, highlighted under the pointer.
+/// A command in the panel, as in a menu: an outline symbol, its title, and its shortcut at the end, highlighted under the
+/// pointer.
 private struct MenuRow: View {
     let symbol: String
     let title: String
@@ -258,18 +312,18 @@ private struct MenuRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13))
+                    .font(.icon(IconSize.regular))
                     .foregroundStyle(.secondary)
                     .frame(width: 20, height: 20)
-                Text(title).font(.system(size: 13))
-                Spacer(minLength: 8)
+                Text(title).textStyle(.body)
+                Spacer(minLength: Space.s)
                 if let shortcut {
-                    Text(shortcut).font(.system(size: 12)).foregroundStyle(.tertiary)
+                    Text(shortcut).textStyle(.caption).foregroundStyle(.tertiary)
                 }
             }
             .opacity(isEnabled ? 1 : 0.45)
             .padding(.horizontal, 6)
-            .padding(.vertical, 4)
+            .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(HoverButtonStyle(cornerRadius: 7))

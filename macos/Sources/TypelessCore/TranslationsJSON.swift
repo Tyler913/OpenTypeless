@@ -2174,15 +2174,6 @@ extension Translations {
     "fr": "Chaque dictée est enregistrée ; celles qui échouent peuvent être relancées",
     "de": "Jedes Diktat wird gespeichert; fehlgeschlagene lassen sich wiederholen"
   },
-  "Setup needed": {
-    "ja": "設定が必要です",
-    "ko": "설정 필요",
-    "es": "Falta configurar",
-    "pt": "Configuração necessária",
-    "ru": "Требуется настройка",
-    "fr": "Configuration requise",
-    "de": "Einrichtung nötig"
-  },
   "development build": {
     "ja": "開発版",
     "ko": "개발 빌드",

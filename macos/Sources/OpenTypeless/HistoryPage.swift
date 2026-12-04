@@ -66,10 +66,10 @@ struct HistoryPage: View {
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.06)))
+                    .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
                     .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Color.accentColor))
+                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)
             }
@@ -329,7 +329,7 @@ private struct HistoryRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.16) : .clear)
+                    .fill(selected ? Brand.ink.opacity(0.16) : .clear)
             )
             .contentShape(Rectangle())
         }

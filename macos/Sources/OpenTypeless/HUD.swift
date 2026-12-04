@@ -431,7 +431,7 @@ struct HUDView: View {
 
     /// The capsule's height; a notice that wraps grows it into a rounded rectangle with the same corners.
     static let height: CGFloat = 44
-    /// The glass is tinted with the accent colour, lightly, so the black ✕ and the waveform stay easy to see. The UI
+    /// The glass is tinted with ink, lightly, so the black ✕ and the waveform stay easy to see. The UI
     /// snapshots' offscreen rendering can't draw Liquid Glass at all, and tinted it leaves the whole view blank there,
     /// so they get the plain glass (`--live` snapshots, drawn by the window server, show the tint).
     static var glass: Glass {
@@ -508,11 +508,11 @@ struct HUDView: View {
             }
             .noticeStyle()
         case .learned:
-            NoticeRow(symbol: "character.book.closed.fill", tint: .tint, text: model.phase.message ?? "")
+            NoticeRow(symbol: "character.book.closed.fill", tint: Brand.ink, text: model.phase.message ?? "")
                 .noticeStyle()
         case .answer:
             // The start of it; the whole answer is on the clipboard.
-            NoticeRow(symbol: "text.bubble.fill", tint: .tint, text: model.phase.message ?? "")
+            NoticeRow(symbol: "text.bubble.fill", tint: Brand.ink, text: model.phase.message ?? "")
                 .noticeStyle()
         case let .spending(reminder):
             NoticeRow(symbol: "dollarsign.circle.fill", tint: reminder.level == .reached ? Color.red : Color.orange,
@@ -763,7 +763,7 @@ struct WaveDots: View {
     }
 }
 
-/// The dictation's mode in the capsule ("→ EN"): a small pill in the accent colour, like the status pills elsewhere.
+/// The dictation's mode in the capsule ("→ EN"): a small pill in ink, like the status pills elsewhere.
 private struct ModeBadge: View {
     let text: String
 

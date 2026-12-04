@@ -37,10 +37,11 @@ extension NSColor {
 }
 
 /// The brand's colour roles. Colour means state, and the brand owns two states: amber is the voice (recording), crimson
-/// is the caret (text landing). Ink is everything at rest, and is the app accent (the asset catalog's `AccentColor`
-/// holds the same value). Errors stay the system red, success the system green.
+/// is the caret (text landing). Ink is everything at rest. The macOS system accent is `systemAccent` (`accent.system`):
+/// ink in Light mode, a mid grey in Dark mode. Errors stay the system red, success the system green.
 enum Brand {
-    /// The app accent: selection, switches, prominent buttons, focus, step dots, brand-neutral icons.
+    /// Everything at rest: the app's own selection, fills, focus, step dots and brand-neutral icons. On Windows it is also
+    /// the system accent.
     static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
     /// The system accent (the asset catalog's `AccentColor`): the colour AppKit draws white on, in the selected sidebar
     /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on

@@ -655,7 +655,7 @@ private struct RecordingPlaceholder: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
             .frame(width: 96, height: 38)
             .overlay(Circle().fill(.red).frame(width: 10, height: 10).opacity(pulse ? 1 : 0.3))
             .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever()) { pulse = true } }

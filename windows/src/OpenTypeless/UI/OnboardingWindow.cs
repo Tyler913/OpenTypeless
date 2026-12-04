@@ -226,7 +226,7 @@ public sealed class OnboardingWindow : Window
         _stepHost.Content = _step switch
         {
             OnboardingStep.Welcome => WelcomeStep(),
-            OnboardingStep.Provider => ProviderStep(),
+            OnboardingStep.Provider => Scrolling(ProviderStep()),
             OnboardingStep.TryIt => TryStep(),
             _ => DoneStep(),
         };
@@ -366,6 +366,14 @@ public sealed class OnboardingWindow : Window
         return text;
     }
 
+    /// <summary>A step that scrolls rather than clipping when a language's text makes it taller than the window.</summary>
+    private static ScrollViewer Scrolling(FrameworkElement step) => new()
+    {
+        Content = step,
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+    };
+
     private static StackPanel StepPanel(double spacing) => new()
     {
         Spacing = spacing,
@@ -424,7 +432,7 @@ public sealed class OnboardingWindow : Window
     private FrameworkElement ProviderStep()
     {
         _key = _settings.SavedApiKey(_provider);
-        var panel = StepPanel(Space.XL);
+        var panel = StepPanel(Space.L);
         panel.Children.Add(Header(L("连接服务商", "Connect a provider"),
             L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
               "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));

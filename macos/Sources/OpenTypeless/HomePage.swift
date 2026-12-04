@@ -1,9 +1,11 @@
 import SwiftUI
 import TypelessCore
 
-/// The first page. It opens on how to dictate, then says what dictating has added up to: four figures side by side, a
-/// year of activity and the spend, and the last few dictations. Before the first dictation there's nothing to count,
-/// so it shows how the key works instead.
+// design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
+
+/// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved and three
+/// more figures on one card, a year of activity and the spend, and the last few dictations. Before the first dictation
+/// there's nothing to count, so it offers a box to try the key in, and how the key works.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -11,6 +13,9 @@ struct HomePage: View {
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
     @ObservedObject private var permissions = PermissionsMonitor.shared
+    /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
+    /// so the words of a first dictation into it stay in sight as the figures appear under it.
+    @State private var openedEmpty: Bool?
 
     var body: some View {
         let ledger = usage.ledger
@@ -25,26 +30,31 @@ struct HomePage: View {
             HomeHeadline(settings: settings)
             // What still stands in the way of a dictation, each with the page that fixes it.
             ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
-                Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: issue.text) {
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
                     Button(L("设置", "Fix")) { navigation.page = issue.page }.controlSize(.small)
                 }
             }
+            // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros and
+            // an empty grid.
+            if ledger.isEmpty || openedEmpty == true {
+                TryItCard(hotkey: settings.hotkey.displayName)
+            }
             if ledger.isEmpty {
-                // Before the first dictation: what the key does, instead of zeros and an empty grid.
-                VStack(alignment: .leading, spacing: 8) {
-                    DictationTips()
+                VStack(alignment: .leading, spacing: Space.s) {
+                    DictationTips(layout: .columns)
                     Text(L("按住 \(settings.hotkey.displayName) 说话，你的统计就会出现在这里。",
                            "Hold \(settings.hotkey.displayName) and talk. Your stats will show up here."))
-                        .font(.system(size: 11.5))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, Space.xs)
                 }
             } else {
                 figures(all: all, todayTotals: todayTotals, month: month, wpm: wpm, streaks: streaks, ledger: ledger, today: today)
             }
             RecentDictations(history: history, navigation: navigation)
         }
+        .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
@@ -77,23 +87,23 @@ struct HomePage: View {
                          : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")),
             ])
 
-        // The activity grid takes two thirds of the width, the spend the rest.
-        ProportionalRow(ratios: [2, 1], spacing: 12) {
-            TitledCard(title: L("活跃度", "Activity")) {
+        // The activity grid takes two thirds of the width, the spend the rest; each card opens on its own title.
+        ProportionalRow(ratios: [2, 1], spacing: Space.l) {
+            SectionCard(title: L("活跃度", "Activity")) {
                 ActivityHeatmap(ledger: ledger, today: today)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.l)
             }
-            TitledCard(title: L("花费", "Spend"), help: spendHelp) {
+            SectionCard(title: L("花费", "Spend"), help: spendHelp) {
                 SpendLine(title: L("今天", "Today"), totals: todayTotals)
-                CardDivider()
+                CardDivider(inset: Space.l)
                 SpendLine(title: L("本月", "This month"), totals: month, limit: settings.activeSpendLimit)
-                CardDivider()
+                CardDivider(inset: Space.l)
                 SpendLine(title: L("累计", "All time"), totals: all, showsSplit: true)
             }
         }
         if all.unpriced > 0 {
-            Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
+            Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
                    text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
                            "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
                 Button(L("设置价格", "Set prices")) { navigation.page = .models }.controlSize(.small)
@@ -139,44 +149,168 @@ private struct HomeHeadline: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 9) {
+        HStack(alignment: .center, spacing: Space.l) {
+            VStack(alignment: .leading, spacing: Space.s) {
+                HStack(spacing: Space.s) {
                     Text(L("按住", "Hold"))
                     KeyCaps(caps: settings.hotkey.keyCaps, large: true)
                     Text(L("说话", "and speak"))
                 }
-                .font(.system(size: 24, weight: .bold))
+                .textStyle(.title)
                 .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                    .font(.system(size: 13))
+                    .textStyle(.body)
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: Space.m)
             Button { ScratchpadWindowController.shared.show() } label: {
                 Label(L("打开草稿本", "Open Scratchpad"), systemImage: ShortcutAction.openScratchpad.symbol)
             }
             .controlSize(.large)
         }
-        .padding(.bottom, 4)
     }
 }
 
-/// What the dictation key does, in three rows: hold it, tap it, and Esc. The onboarding ends on the same card.
-struct DictationTips: View {
+/// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
+/// words land here. What's typed or said in it lives only as long as the page.
+private struct TryItCard: View {
+    /// The shortcut's name, for the hint inside the empty box.
+    let hotkey: String
+    @State private var text = ""
+    @State private var offeredFocus = false
+    @FocusState private var focused: Bool
+    @Environment(\.controlActiveState) private var activeState
+
     var body: some View {
+        let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         Card {
-            CardRow(icon: "mic.fill", title: L("按住说话", "Hold to talk"),
-                    subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
-                                "Hold the shortcut while you speak; release to clean up and insert")) { EmptyView() }
-            CardDivider(inset: 50)
-            CardRow(icon: "hand.tap.fill", title: L("轻点一下：免手持", "Tap once: hands-free"),
-                    subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) { EmptyView() }
-            CardDivider(inset: 50)
-            CardRow(icon: "escape", title: L("Esc 取消", "Esc to cancel"),
-                    subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) { EmptyView() }
+            VStack(alignment: .leading, spacing: Space.m) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    Text(L("在这里试试", "Try it here"))
+                        .textStyle(.headline)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: Space.s)
+                    Text(L("这里的内容不会保存", "Nothing here is saved"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                ZStack(alignment: .topLeading) {
+                    TextEditor(text: $text)
+                        .textStyle(.body)
+                        .scrollContentBackground(.hidden)
+                        .focused($focused)
+                        .padding(Space.s)
+                        .accessibilityLabel(L("在这里试试", "Try it here"))
+                    if text.isEmpty {
+                        // The text view sets its first character 5 pt in from its edge (the line fragment padding).
+                        Text(L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"))
+                            .textStyle(.body)
+                            .foregroundStyle(.tertiary)
+                            .padding(.leading, Space.s + 5)
+                            .padding(.top, Space.s)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .frame(height: 120)
+                .background(field.fill(Color(nsColor: .textBackgroundColor)))
+                .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.5) : Color.primary.opacity(0.12),
+                                            lineWidth: focused ? 2 : 1))
+                .animation(Motion.quick, value: focused)
+            }
+            .padding(Space.l)
+        }
+        // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
+        // from another app.
+        .onAppear(perform: focusIfKey)
+        .onChange(of: activeState) { focusIfKey() }
+    }
+
+    private func focusIfKey() {
+        guard !offeredFocus, activeState == .key else { return }
+        offeredFocus = true
+        focused = true
+    }
+}
+
+/// What the dictation key does: hold it, tap it, and Esc. As three rows (the onboarding ends on this card), or as three
+/// columns side by side (Home's first run).
+struct DictationTips: View {
+    enum Layout {
+        case rows
+        case columns
+    }
+
+    var layout: Layout = .rows
+
+    private struct Tip {
+        let symbol: String
+        /// The outline symbol, for the columns.
+        let outline: String
+        let title: String
+        let subtitle: String
+    }
+
+    private var tips: [Tip] {
+        [
+            Tip(symbol: "mic.fill", outline: "mic", title: L("按住说话", "Hold to talk"),
+                subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处",
+                            "Hold the shortcut while you speak; release to clean up and insert")),
+            Tip(symbol: "hand.tap.fill", outline: "hand.tap", title: L("轻点一下：免手持", "Tap once: hands-free"),
+                subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+            Tip(symbol: "escape", outline: "escape", title: L("Esc 取消", "Esc to cancel"),
+                subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+        ]
+    }
+
+    var body: some View {
+        switch layout {
+        case .rows:
+            Card {
+                ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
+                    if index > 0 { CardDivider(inset: 50) }
+                    CardRow(icon: tip.symbol, title: tip.title, subtitle: tip.subtitle) { EmptyView() }
+                }
+            }
+        case .columns:
+            Card {
+                HStack(alignment: .top, spacing: 0) {
+                    ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(Theme.hairline)
+                                .frame(width: 1)
+                                .frame(maxHeight: .infinity)
+                                .padding(.vertical, Space.l)
+                        }
+                        VStack(alignment: .leading, spacing: Space.s) {
+                            Image(systemName: tip.outline)
+                                .font(.icon(IconSize.large))
+                                .foregroundStyle(Brand.ink)
+                                .frame(height: IconSize.hero, alignment: .leading)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(tip.title)
+                                    .textStyle(.headline)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(tip.subtitle)
+                                    .textStyle(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                        .padding(Space.l)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -193,47 +327,52 @@ private struct Stat: Identifiable {
     var id: String { title }
 }
 
-/// What dictating has added up to, on one card: the time it saved in large figures, then the other three side by side
-/// under a hairline, read across like a line of a table rather than as four boxes.
+/// What dictating has added up to, on one card: the time it saved in large figures over a short crimson rule (the
+/// caret, the page's one brand moment), then the other three side by side under a hairline, read across like a line
+/// of a table rather than as four boxes.
 private struct FiguresCard: View {
     let hero: Stat
     let stats: [Stat]
+    /// The hero's padding: a step more than the columns', as the larger figure needs.
+    private let heroPadding = Space.l + Space.xs
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Space.xs) {
                     Text(hero.title)
-                        .font(.system(size: 12, weight: .medium))
+                        .textStyle(.headline)
                         .foregroundStyle(.secondary)
                     if let help = hero.help { HelpTip(text: help, topic: hero.title) }
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
                     Text(hero.value)
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .tracking(-0.5)
-                        .monospacedDigit()
+                        .textStyle(.display, numeric: true)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Text(hero.caption)
-                        .font(.system(size: 12))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                 }
                 .accessibilityElement(children: .combine)
+                // The caret rule, 24 × 3: the mark's caret laid on its side.
+                Capsule()
+                    .fill(Brand.caret)
+                    .frame(width: Space.xl, height: 3)
+                    .padding(.top, Space.s)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 14)
+            .padding(heroPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, 18)
+            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.horizontal, heroPadding)
 
             HStack(alignment: .top, spacing: 0) {
                 ForEach(stats) { stat in StatCell(stat: stat) }
             }
-            .padding(.horizontal, 2)
+            .padding(.horizontal, Space.xs)
         }
     }
 }
@@ -243,27 +382,25 @@ private struct StatCell: View {
     let stat: Stat
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             Text(stat.value)
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .monospacedDigit()
+                .textStyle(.title2, numeric: true)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
-            HStack(spacing: 5) {
+            HStack(spacing: Space.xs) {
                 Text(stat.title)
-                    .font(.system(size: 12, weight: .medium))
+                    .textStyle(.body)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 if let help = stat.help { HelpTip(text: help, topic: stat.title) }
             }
             Text(stat.caption)
-                .font(.system(size: 11.5))
+                .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(Space.l)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .combine)
         .help(stat.tooltip ?? "")
@@ -279,34 +416,28 @@ private struct RecentDictations: View {
     var body: some View {
         let records = Array(history.records.lazy.filter { !$0.outputText.isEmpty }.prefix(5))
         if !records.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline) {
-                    SectionTitle(title: L("最近", "Recent"))
-                    Spacer(minLength: 8)
-                    Button { navigation.page = .history } label: {
-                        HStack(spacing: 3) {
-                            Text(SettingsPage.history.title)
-                            Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
-                        }
-                        .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
-                        .contentShape(Rectangle())
+            SectionCard(title: L("最近", "Recent")) {
+                Button { navigation.page = .history } label: {
+                    HStack(spacing: Space.xs) {
+                        Text(SettingsPage.history.title).textStyle(.body)
+                        Image(systemName: "chevron.right").font(.icon(IconSize.small, weight: .semibold))
                     }
-                    .buttonStyle(.plain)
-                    .padding(.trailing, 4)
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
                 }
-                Card {
-                    ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
-                        if index > 0 { CardDivider() }
-                        Button { copy(record) } label: {
-                            RecentDictationRow(record: record, copied: copiedID == record.id)
-                        }
-                        .buttonStyle(HoverButtonStyle(cornerRadius: 0))
-                        .help(L("点击复制", "Click to copy"))
+                .buttonStyle(.plain)
+            } content: {
+                ForEach(Array(records.enumerated()), id: \.element.id) { index, record in
+                    if index > 0 { CardDivider(inset: Space.l) }
+                    Button { copy(record) } label: {
+                        RecentDictationRow(record: record, copied: copiedID == record.id)
                     }
+                    .buttonStyle(HoverButtonStyle(cornerRadius: 0))
+                    .help(L("点击复制", "Click to copy"))
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+                Color.clear.frame(height: Space.xs)
             }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
     }
 
@@ -325,29 +456,28 @@ private struct RecentDictationRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
             Text(record.outputText.onOneLine)
-                .font(.system(size: 13))
+                .textStyle(.body)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
-                .font(.system(size: 11.5))
-                .monospacedDigit()
+                .textStyle(.caption, numeric: true)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .fixedSize()
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .font(.system(size: 11))
+                .font(.icon(IconSize.small))
                 .foregroundStyle(copied ? Color.green : Color.secondary)
-                .frame(width: 14)
+                .frame(width: IconSize.regular)
                 .opacity(copied || hovering ? 1 : 0)
                 .accessibilityHidden(true)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s + 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onHover { hovering = $0 }
     }
@@ -362,38 +492,41 @@ private struct SpendLine: View {
     var limit: Double? = nil
 
     private var split: String {
-        L("转写 \(UsageFormat.money(totals.transcriptionCost)) · 整理 \(UsageFormat.money(totals.cleanupCost))",
-          "Speech \(UsageFormat.money(totals.transcriptionCost)) · Clean-up \(UsageFormat.money(totals.cleanupCost))")
+        L("转写 \(UsageFormat.spend(totals.transcriptionCost)) · 整理 \(UsageFormat.spend(totals.cleanupCost))",
+          "Speech \(UsageFormat.spend(totals.transcriptionCost)) · Clean-up \(UsageFormat.spend(totals.cleanupCost))")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.system(size: 12)).foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text(UsageFormat.money(totals.cost))
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Text(UsageFormat.spend(totals.cost))
+                    .textStyle(.title2, numeric: true)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
             if showsSplit, totals.cost > 0 {
                 Text(split)
-                    .font(.system(size: 10.5))
+                    .textStyle(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let limit { LimitBar(spent: totals.cost, limit: limit).padding(.top, 4) }
+            if let limit { LimitBar(spent: totals.cost, limit: limit).padding(.top, Space.xs) }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(totals.cost > 0 ? split : "")
     }
 }
 
-/// This month's spend against the monthly limit: a bar that turns orange at the reminder's share and red at the limit,
-/// and how much of the limit that is. The menu-bar panel shows the same.
+/// This month's spend against the monthly limit: a bar in ink that turns orange at the reminder's share and red at the
+/// limit (attention colours, not the brand's), and how much of the limit that is. The menu-bar panel shows the same.
 struct LimitBar: View {
     let spent: Double
     let limit: Double
@@ -406,9 +539,9 @@ struct LimitBar: View {
             ProgressView(value: SpendLimit.progress(spent: spent, limit: limit))
                 .progressViewStyle(.linear)
                 .controlSize(.small)
-                .tint(level == .reached ? Color.red : level == .warning ? Color.orange : Color.accentColor)
+                .tint(level == .reached ? Color.red : level == .warning ? Color.orange : Brand.ink)
             Text(L("上限 \(cap) 的 \(percent)%", "\(percent)% of your \(cap) limit"))
-                .font(.system(size: 10.5))
+                .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -417,20 +550,39 @@ struct LimitBar: View {
     }
 }
 
-/// A section title above a card that stretches to the height its row gives it (see `ProportionalRow`).
-private struct TitledCard<Content: View>: View {
+/// A card that opens on its own title (with a "?", and something at the trailing end such as a link), then its
+/// content, stretching to the height its row gives it (see `ProportionalRow`).
+private struct SectionCard<Trailing: View, Content: View>: View {
     let title: String
     var help: String? = nil
+    @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: title, help: help)
-            Card {
-                VStack(alignment: .leading, spacing: 0) { content }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        Card {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                    Text(title)
+                        .textStyle(.headline)
+                        .lineLimit(1)
+                        .accessibilityAddTraits(.isHeader)
+                    if let help { HelpTip(text: help, topic: title) }
+                    Spacer(minLength: Space.s)
+                    trailing
+                }
+                .padding(.horizontal, Space.l)
+                .padding(.top, Space.l)
+                .padding(.bottom, Space.s)
+                content
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+    }
+}
+
+extension SectionCard where Trailing == EmptyView {
+    init(title: String, help: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, help: help, trailing: { EmptyView() }, content: content)
     }
 }
 
@@ -465,61 +617,85 @@ struct ProportionalRow: Layout {
     }
 }
 
-/// GitHub-style grid of the last weeks: one column per week, one square per day, shaded by how much was dictated.
-/// As many weeks as fit the width are shown, up to a year.
+/// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
+/// how much was dictated. As many weeks as fit the width are shown, up to a year, and the squares grow to fill the card.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
     /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
     /// easy to miss on squares this small).
     @State private var hovered: Spot?
+    /// The width the grid has, weekday labels included.
+    @State private var width: CGFloat = 0
 
     private struct Spot: Equatable {
         let week: Int
         let day: Int
     }
 
-    private let cell: CGFloat = 11
-    private let gap: CGFloat = 3
-    private let labelWidth: CGFloat = 30
-    private let monthRow: CGFloat = 14
+    /// How many weeks, and how big a square, for the width after the weekday labels.
+    struct Metrics: Equatable {
+        let weeks: Int
+        let cell: CGFloat
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            GeometryReader { geometry in
-                let weeks = max(4, min(53, Int((geometry.size.width - labelWidth) / (cell + gap))))
-                let firstWeekday = Calendar.current.firstWeekday - 1
-                let columns = ledger.heatmap(today: today, weeks: weeks, firstWeekday: firstWeekday)
-                let labels = DayLabels(AppLanguage.resolved)
-                grid(columns, firstWeekday: firstWeekday, labels: labels)
-                    .overlay(alignment: .topLeading) {
-                        if let hovered, columns.indices.contains(hovered.week) {
-                            bubble(for: columns[hovered.week][hovered.day], at: hovered, width: geometry.size.width,
-                                   labels: labels)
-                        }
-                    }
-            }
-            .frame(height: monthRow + 7 * cell + 6 * gap)
-            HStack(spacing: 3) {
-                Spacer()
-                Text(L("少", "Less")).font(.system(size: 10)).foregroundStyle(.secondary).padding(.trailing, 3)
-                ForEach(0..<5) { level in
-                    RoundedRectangle(cornerRadius: 2.5).fill(Self.shade(level)).frame(width: cell, height: cell)
-                }
-                Text(L("多", "More")).font(.system(size: 10)).foregroundStyle(.secondary).padding(.leading, 3)
-            }
+        static let gap: CGFloat = 3
+        static let minCell: CGFloat = 11
+        static let maxCell: CGFloat = 14
+
+        /// weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53); cell = min(14, ⌊(W − gap·(weeks − 1)) / weeks⌋).
+        init(available: CGFloat) {
+            let w = max(0, available)
+            let count = max(4, min(53, Int(((w + Self.gap) / (Self.minCell + Self.gap)).rounded(.down))))
+            let fitting = ((w - Self.gap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
+            weeks = count
+            cell = max(Self.minCell, min(Self.maxCell, fitting))
         }
     }
 
-    private func grid(_ columns: [[HeatmapCell]], firstWeekday: Int, labels: DayLabels) -> some View {
+    private var gap: CGFloat { Metrics.gap }
+    /// The weekday labels' column, the gap after it included.
+    private let labelWidth: CGFloat = Space.xxl
+    private let monthRow: CGFloat = Space.l
+
+    var body: some View {
+        let metrics = Metrics(available: width - labelWidth)
+        let cell = metrics.cell
+        let firstWeekday = Calendar.current.firstWeekday - 1
+        let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
+        let labels = DayLabels(AppLanguage.resolved)
+        VStack(alignment: .leading, spacing: Space.s) {
+            grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+                .overlay(alignment: .topLeading) {
+                    if let hovered, columns.indices.contains(hovered.week) {
+                        bubble(for: columns[hovered.week][hovered.day], at: hovered, cell: cell, labels: labels)
+                    }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            HStack(spacing: gap) {
+                Spacer()
+                Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+                ForEach(0..<5) { level in
+                    RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                }
+                Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func grid(_ columns: [[HeatmapCell]], cell: CGFloat, firstWeekday: Int, labels: DayLabels) -> some View {
         let months = monthLabels(columns, labels: labels)
         return HStack(alignment: .top, spacing: gap) {
             VStack(alignment: .leading, spacing: gap) {
                 Color.clear.frame(height: monthRow - gap)
                 ForEach(0..<7) { row in
                     Text(row % 2 == 1 ? labels.weekday((firstWeekday + row) % 7) : "")
-                        .font(.system(size: 9.5))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
                         .frame(height: cell)
                 }
             }
@@ -527,13 +703,13 @@ struct ActivityHeatmap: View {
             ForEach(columns.indices, id: \.self) { week in
                 VStack(alignment: .leading, spacing: gap) {
                     Text(months[week] ?? "")
-                        .font(.system(size: 9.5))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize()
                         .frame(width: cell, height: monthRow - gap, alignment: .topLeading)
                     ForEach(0..<7) { day in
                         let item = columns[week][day]
-                        RoundedRectangle(cornerRadius: 2.5)
+                        RoundedRectangle(cornerRadius: cell / 4)
                             .fill(item.isFuture ? Color.clear : Self.shade(item.level))
                             .frame(width: cell, height: cell)
                             .onHover { inside in
@@ -547,15 +723,16 @@ struct ActivityHeatmap: View {
     }
 
     /// The hovered day's date, dictations and words, above the square (below it in the top rows).
-    private func bubble(for item: HeatmapCell, at spot: Spot, width: CGFloat, labels: DayLabels) -> some View {
+    private func bubble(for item: HeatmapCell, at spot: Spot, cell: CGFloat, labels: DayLabels) -> some View {
         let x = labelWidth + CGFloat(spot.week) * (cell + gap) + cell / 2
         let y = monthRow + CGFloat(spot.day) * (cell + gap) + cell / 2
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         return Text(Self.tooltip(item, labels: labels))
-            .font(.system(size: 11, weight: .medium))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(.regularMaterial))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+            .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .background(shape.fill(.regularMaterial))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.1)))
             .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
             .fixedSize()
             .position(x: min(max(x, 95), max(95, width - 95)), y: spot.day < 3 ? y + 22 : y - 22)
@@ -575,14 +752,14 @@ struct ActivityHeatmap: View {
         return labels
     }
 
-    /// Empty days in neutral grey, busier days in deeper shades of the accent colour.
+    /// Empty days a faint neutral, busier days deeper shades of amber, the voice colour.
     static func shade(_ level: Int) -> Color {
         switch level {
-        case 0: return Color.gray.opacity(0.18)
-        case 1: return Color.accentColor.opacity(0.3)
-        case 2: return Color.accentColor.opacity(0.5)
-        case 3: return Color.accentColor.opacity(0.75)
-        default: return Color.accentColor
+        case 0: return Color.primary.opacity(0.07)
+        case 1: return Brand.voiceFill.opacity(0.3)
+        case 2: return Brand.voiceFill.opacity(0.5)
+        case 3: return Brand.voiceFill.opacity(0.75)
+        default: return Brand.voiceFill
         }
     }
 

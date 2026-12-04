@@ -6028,5 +6028,32 @@
     "ru": "Требует внимания",
     "fr": "Action requise",
     "de": "Erfordert Aufmerksamkeit"
+  },
+  "Try it here": {
+    "ja": "ここで試す",
+    "ko": "여기서 해 보기",
+    "es": "Pruébalo aquí",
+    "pt": "Experimente aqui",
+    "ru": "Попробуйте здесь",
+    "fr": "Essayez ici",
+    "de": "Hier ausprobieren"
+  },
+  "Nothing here is saved": {
+    "ja": "ここの内容は保存されません",
+    "ko": "여기 내용은 저장되지 않습니다",
+    "es": "Nada de esto se guarda",
+    "pt": "Nada aqui é salvo",
+    "ru": "Здесь ничего не сохраняется",
+    "fr": "Rien n’est enregistré ici",
+    "de": "Hier wird nichts gespeichert"
+  },
+  "Click here, hold {0} and say something": {
+    "ja": "ここをクリックし、{0} を押したまま何か話してください",
+    "ko": "여기를 클릭하고 {0} 키를 누른 채 말해 보세요",
+    "es": "Haz clic aquí, mantén {0} y di algo",
+    "pt": "Clique aqui, segure {0} e diga algo",
+    "ru": "Нажмите сюда, удерживайте {0} и скажите что-нибудь",
+    "fr": "Cliquez ici, maintenez {0} et dites quelque chose",
+    "de": "Hier klicken, {0} gedrückt halten und etwas sagen"
   }
 }

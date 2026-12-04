@@ -8,7 +8,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The glow round the capsule as a recording starts, as on macOS: a halo of halftone dots over a soft wash of colour,
 /// cyan-blue above, teal at the sides and yellow-green below, the dots largest next to the capsule. It fades in and out
-/// within two seconds. Mica fills the capsule's whole window, so nothing can be drawn outside the capsule there: the
+/// within two seconds, and doesn't show at all with animations off. Mica fills the capsule's whole window, so nothing can be drawn outside the capsule there: the
 /// glow is a window of its own just behind it, layered (per-pixel alpha), click-through and never activated. It's drawn
 /// once for each size, then only faded, so the UI thread (which also runs the keyboard hook) has next to nothing to do.
 /// </summary>
@@ -54,7 +54,8 @@ internal sealed class HudGlow
     /// <summary>Starts the glow round <paramref name="capsule"/> (the capsule window's client area, physical pixels).</summary>
     public void Bloom(RectInt32 capsule, double scale, nint capsuleWindow)
     {
-        if (_hwnd == 0) return;
+        // Decorative motion: none with animations off (Settings → Accessibility → Visual effects), as on macOS.
+        if (_hwnd == 0 || Motion.Reduced) return;
         Draw(capsule, scale, alpha: 0);
         Win32.ShowWindow(_hwnd, Win32.SW_SHOWNOACTIVATE);
         // Just behind the capsule, and like it above everything else.

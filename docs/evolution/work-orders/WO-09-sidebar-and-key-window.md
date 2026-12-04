@@ -73,6 +73,22 @@ The steps:
 - `.github/workflows/macos.yml`: after packaging, check that the app's `Info.plist` has
   `NSAccentColorName = AccentColor` and that `Contents/Resources/Assets.car` exists. This is WO-03 follow-up 3.
 
+**App code that means ink must say ink.**
+- Before the accent changes, replace `Color.accentColor` with `Brand.ink` (keeping each opacity) wherever app code
+  meant ink. In light mode the pixels are identical, and in dark mode they stay what they are now.
+- Lines this order owns now, since WO-04 is merged:
+  - `HUD.swift`: the glass tint (≈438), the ↑ circle and ring (≈593, 597), and the mode badge (≈776–777). The owner
+    wants the capsule's look kept.
+- After WO-06, WO-07 and WO-08 merge, do the same for any `Color.accentColor` left in:
+  - `MenuPopover.swift`;
+  - `Onboarding.swift`;
+  - `HistoryPage.swift`;
+  - `SettingsPages.swift:658`.
+
+  Until then, those Workers should already write `Brand.ink` in their own files.
+- At the end, `grep -n "accentColor" macos/Sources/OpenTypeless` should list only deliberate system-accent uses, each
+  with a comment.
+
 **Parity.** Token values stay identical for every shared token. `accent.system` is the one declared macOS-only token.
 In dark mode, the "on" switches differ by platform: mid grey with a white knob on macOS, near-white with a dark knob
 on Windows. That is accepted as each platform's idiom. Light mode is the same on both.
@@ -93,7 +109,7 @@ on Windows. That is accepted as each platform's idiom. Light mode is the same on
   `scripts/ci/test_design_tokens.py`.
 - `.github/workflows/macos.yml`, `docs/DEVELOPMENT.md` (the CI section), and one sentence in `docs/DESIGN.md` §UI.
 
-Don't touch `HUD.swift`, `HomePage.*`, `MenuPopover.swift`, `Onboarding.swift`, `HistoryPage.*` or any Windows file.
+Apart from the `accentColor` → `Brand.ink` lines above, don't touch `HUD.swift`, `HomePage.*`, `MenuPopover.swift`, `Onboarding.swift`, `HistoryPage.*` or any Windows file.
 WO-04 to WO-08 own those.
 
 ## Acceptance (the Judge will check)

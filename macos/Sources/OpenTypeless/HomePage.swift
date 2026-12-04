@@ -13,6 +13,9 @@ struct HomePage: View {
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
     @ObservedObject private var permissions = PermissionsMonitor.shared
+    /// Whether the page opened before the first dictation. The box to try the key in then stays while the page is up,
+    /// so the words of a first dictation into it stay in sight as the figures appear under it.
+    @State private var openedEmpty: Bool?
 
     var body: some View {
         let ledger = usage.ledger
@@ -31,10 +34,12 @@ struct HomePage: View {
                     Button(L("设置", "Fix")) { navigation.page = issue.page }.controlSize(.small)
                 }
             }
-            if ledger.isEmpty {
-                // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros
-                // and an empty grid.
+            // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros and
+            // an empty grid.
+            if ledger.isEmpty || openedEmpty == true {
                 TryItCard(hotkey: settings.hotkey.displayName)
+            }
+            if ledger.isEmpty {
                 VStack(alignment: .leading, spacing: Space.s) {
                     DictationTips(layout: .columns)
                     Text(L("按住 \(settings.hotkey.displayName) 说话，你的统计就会出现在这里。",
@@ -49,6 +54,7 @@ struct HomePage: View {
             }
             RecentDictations(history: history, navigation: navigation)
         }
+        .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 

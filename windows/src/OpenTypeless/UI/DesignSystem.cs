@@ -247,17 +247,6 @@ public static class Palette
             return fallback;
         }
     }
-
-    // Retired: deleted by WO-07 once the onboarding no longer uses it.
-    public static readonly Color BrandStart = Color.FromArgb(255, 92, 77, 242);
-    public static readonly Color BrandEnd = Color.FromArgb(255, 31, 158, 250);
-
-    public static LinearGradientBrush Brand() => new()
-    {
-        StartPoint = new Windows.Foundation.Point(0, 0),
-        EndPoint = new Windows.Foundation.Point(1, 1),
-        GradientStops = { new GradientStop { Color = BrandStart, Offset = 0 }, new GradientStop { Color = BrandEnd, Offset = 1 } },
-    };
 }
 
 /// <summary>

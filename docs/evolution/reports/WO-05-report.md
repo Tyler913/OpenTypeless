@@ -267,3 +267,43 @@ The WO-01 run in `scratchpad/wo01/snapshots-*` against the new run, same paths.
 | G1 First-run friction | 4.5 | 5.0 |
 | F1 | 6.5 | 7.0, together with WO-06 (caption floor on Windows Home: 9.5 / 10 / 10.5 px gone; headings marked) |
 | E1 | | +0.5 (the caret rule and the amber heatmap: the brand's two colours appear on its main page) |
+
+## Revision 1 (review F1: the Windows Try-it box lost the focus mid-dictation)
+
+*Worker, after `reviews/WO-05-review.md`. Only `windows/src/OpenTypeless/UI/Pages/HomePage.cs` changed; macOS is untouched.*
+
+**Cause.** Every usage, price or history change re-ran `Render()`. It cleared the page and built a new `TextBox`, so the
+focused box left the tree before the dictation's text was pasted.
+
+**Fix.** This goes one step further than the review's detach-and-refocus. The focused box now never leaves the tree at
+all.
+- **One box for the page's life.** `_tryBox` is made once (`TryBox()`), and so is the card that holds it (`_tryCard`).
+  `_tryText` is gone: the box itself keeps the text, caret and selection.
+- **`Render()` no longer clears the page.**
+  - `Draw(items)` builds the page's elements into a list, with the same content as before.
+  - `Render` then removes every child of `Body` except the live Try-it card, and inserts the new elements around it in
+    order.
+  - The card is never removed and re-added, so a focused box keeps the focus, caret and text through a dictation's
+    history and usage updates. The paste finds it.
+  - `TryItCard()` returns the same card on every redraw. Only the placeholder is updated, to follow a new shortcut.
+- **Theme change.** Here the card's theme brushes have to be rebuilt.
+  - `ActualThemeChanged` drops `_tryCard`, and `TryItCard()` builds a new one.
+  - Before that, the box is detached from its old panel (`(box.Parent as Panel).Children.Remove(box)`), which avoids
+    WinUI's "already the child of another element".
+  - If the box was focused (`FocusState != Unfocused`), its `SelectionStart` and `SelectionLength` are saved.
+  - The box's `Loaded` handler, which fires again when it re-enters the tree, then focuses it with
+    `FocusState.Programmatic` and restores the selection, clamped to the text.
+- The first-appearance focus rule is unchanged: once, and only if the settings window is in front.
+
+**Checks.**
+- WinUI C# type-checked against the Windows App SDK 1.8 references: **0 errors**.
+- `dotnet test`: 535 passed, 6 skipped.
+- `i18n/check.py`: 673 strings, 0 problems.
+- `scripts/ci`: 53 OK.
+- `test_design_tokens.py`: OK.
+
+**To verify on Windows** (not possible here):
+1. Open Home on a first run and click into the box.
+2. Dictate: the words land in the box. The box stays, and the figures appear under it.
+3. Dictate again: the words are appended at the caret.
+4. Switch the theme while it's focused: the box keeps its text and the focus.

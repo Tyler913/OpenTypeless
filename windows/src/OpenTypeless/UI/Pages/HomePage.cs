@@ -34,8 +34,15 @@ public sealed class HomePage : PageBase
     /// so the words of a first dictation into it stay in sight as the figures appear under it.
     /// </summary>
     private readonly bool _openedEmpty;
-    /// <summary>What's in the box to try the key in, kept across redraws (each draws a new box) and nowhere else.</summary>
-    private string _tryText = "";
+    /// <summary>
+    /// The box to try the key in, one for the page's life, and the card holding it. A redraw (a dictation changes the
+    /// history and the usage before its text is pasted) keeps the card where it is in the page, so the box keeps its
+    /// text, caret and keyboard focus and the words land in it. What's in it is kept nowhere else.
+    /// </summary>
+    private TextBox? _tryBox;
+    private Border? _tryCard;
+    /// <summary>Where the caret was when the box had to leave the page while focused (a theme change), to give back.</summary>
+    private (int Start, int Length)? _restoreFocus;
     /// <summary>Whether the box has had its one chance to take the keyboard focus, as the page first appears.</summary>
     private bool _offeredFocus;
 
@@ -48,8 +55,12 @@ public sealed class HomePage : PageBase
         _prices.Changed += OnChanged;
         _history.Changed += OnChanged;
         _settings.PropertyChanged += OnSettingsChanged;
-        // The Brand brushes are the theme's: drawn again when it changes.
-        ActualThemeChanged += (_, _) => Render();
+        // The Brand brushes are the theme's: drawn again when it changes, the Try-it card too (its box moves across).
+        ActualThemeChanged += (_, _) =>
+        {
+            _tryCard = null;
+            Render();
+        };
         Render();
         _prices.RefreshIfStale(TimeSpan.FromHours(1));
     }
@@ -74,7 +85,24 @@ public sealed class HomePage : PageBase
 
     private void Render()
     {
-        Body.Children.Clear();
+        var items = new List<UIElement>();
+        Draw(items);
+        // Everything but the Try-it card is drawn anew. The card stays in the page (never removed and added back), so a
+        // focused box doesn't lose the focus mid-dictation; the rest goes in around it, in order.
+        for (var i = Body.Children.Count - 1; i >= 0; i--)
+        {
+            if (_tryCard is not { } card || Body.Children[i] != card || !items.Contains(card)) Body.Children.RemoveAt(i);
+        }
+        var at = 0;
+        foreach (var item in items)
+        {
+            if (at < Body.Children.Count && Body.Children[at] == item) at++;
+            else Body.Children.Insert(at++, item);
+        }
+    }
+
+    private void Draw(List<UIElement> body)
+    {
         var ledger = _usage.Ledger;
         var today = UsageStore.Today;
         var all = ledger.Totals();
@@ -83,31 +111,31 @@ public sealed class HomePage : PageBase
         var wpm = _settings.TypingWordsPerMinute;
         var (streak, longest) = ledger.Streaks(today);
 
-        Body.Children.Add(Headline());
+        body.Add(Headline());
         // What still stands in the way of a dictation, each with the page that fixes it: the InfoBar's Warning severity.
         _issuesShown = IssuesKey();
         foreach (var (text, page) in SetupIssues.Current(_settings))
         {
             var fix = new Button { Content = L("设置", "Fix") };
             fix.Click += (_, _) => _window.Navigate(page);
-            Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
+            body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
         }
 
         // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros and an
         // empty grid.
-        if (ledger.IsEmpty || _openedEmpty) Body.Children.Add(TryItCard());
+        if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
         if (ledger.IsEmpty)
         {
             var note = Ui.Text(L($"按住 {_settings.Hotkey.DisplayName} 说话，你的统计就会出现在这里。",
                                  $"Hold {_settings.Hotkey.DisplayName} and talk. Your stats will show up here."),
                                TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             note.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
-            Body.Children.Add(new StackPanel { Spacing = Space.S, Children = { DictationTips.Make(columns: true), note } });
+            body.Add(new StackPanel { Spacing = Space.S, Children = { DictationTips.Make(columns: true), note } });
         }
         else
         {
             var speed = all.SpeakingWordsPerMinute;
-            Body.Children.Add(FiguresCard(
+            body.Add(FiguresCard(
                 new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)), L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
                          Help: all.Words == 0 ? null : L(
                              $"说这 {UsageFormat.Count(all.Words)} 个字用了 {UsageFormat.Duration(all.SpeakingSeconds)}；按每分钟 {wpm} 字打出来要 {UsageFormat.Duration(all.TypingSeconds(wpm))}。打字速度可以在「通用」里修改。",
@@ -141,18 +169,18 @@ public sealed class HomePage : PageBase
             var spendCard = SectionCard(L("花费", "Spend"), SpendHelp(), spend);
             Grid.SetColumn(spendCard, 1);
             row.Children.Add(spendCard);
-            Body.Children.Add(row);
+            body.Add(row);
             if (all.Unpriced > 0)
             {
                 var button = new Button { Content = L("设置价格", "Set prices") };
                 button.Click += (_, _) => _window.Navigate(SettingsPage.Models);
-                Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
+                body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
                     L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                     button));
             }
         }
 
-        if (Recent() is { } recent) Body.Children.Add(recent);
+        if (Recent() is { } recent) body.Add(recent);
     }
 
     /// <summary>Home's title: how to dictate, with the shortcut's keys as they are on the keyboard, and the Scratchpad to try it in.</summary>
@@ -205,6 +233,13 @@ public sealed class HomePage : PageBase
     /// </summary>
     private Border TryItCard()
     {
+        var hotkey = _settings.Hotkey.DisplayName;
+        var hint = L($"点这里，按住 {hotkey} 说一句话", $"Click here, hold {hotkey} and say something");
+        var box = _tryBox ??= TryBox();
+        box.PlaceholderText = hint;
+        // The same card on every redraw, so the box keeps its focus; only the hint follows a new shortcut.
+        if (_tryCard != null) return _tryCard;
+
         var title = Ui.Text(L("在这里试试", "Try it here"), TextRole.Headline);
         title.VerticalAlignment = VerticalAlignment.Bottom;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
@@ -219,33 +254,45 @@ public sealed class HomePage : PageBase
         Grid.SetColumn(saved, 1);
         header.Children.Add(saved);
 
-        var hotkey = _settings.Hotkey.DisplayName;
-        var box = new TextBox
+        // A new card only after a theme change: the box moves into it, out of the old one first, as an element has one
+        // parent. A focus it had is given back once it's in the page again (see TryBox).
+        if (box.Parent is Panel old)
         {
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            Height = 120,
-            Text = _tryText,
-            PlaceholderText = L($"点这里，按住 {hotkey} 说一句话", $"Click here, hold {hotkey} and say something"),
-        };
-        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
-        AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
-        box.TextChanged += (_, _) => _tryText = box.Text;
-        // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
-        // never taken from another app. After the window has come forward (Show brings it to the front once it's built).
-        box.Loaded += (_, _) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-        {
-            if (_offeredFocus) return;
-            _offeredFocus = true;
-            if (Win32.GetForegroundWindow() == _window.Hwnd) box.Focus(FocusState.Programmatic);
-        });
+            if (box.FocusState != FocusState.Unfocused) _restoreFocus = (box.SelectionStart, box.SelectionLength);
+            old.Children.Remove(box);
+        }
 
-        return Card.Make(new StackPanel
+        return _tryCard = Card.Make(new StackPanel
         {
             Spacing = Space.M,
             Padding = new Thickness(Space.L),
             Children = { header, box },
         }, large: true);
+    }
+
+    /// <summary>The box itself, made once for the page's life.</summary>
+    private TextBox TryBox()
+    {
+        var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120 };
+        ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
+        AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
+        // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
+        // never taken from another app. After the window has come forward (Show brings it to the front once it's built).
+        // Loaded comes again when the box has moved into a new card: a focus it had then is given back, caret and all.
+        box.Loaded += (_, _) => DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (_restoreFocus is { } caret)
+            {
+                _restoreFocus = null;
+                var start = Math.Min(caret.Start, box.Text.Length);
+                if (box.Focus(FocusState.Programmatic)) box.Select(start, Math.Min(caret.Length, box.Text.Length - start));
+                return;
+            }
+            if (_offeredFocus) return;
+            _offeredFocus = true;
+            if (Win32.GetForegroundWindow() == _window.Hwnd) box.Focus(FocusState.Programmatic);
+        });
+        return box;
     }
 
     /// <summary>One headline figure: its label, the number, and a line of context; more of the same on a tooltip.</summary>

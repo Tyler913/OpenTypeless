@@ -1,5 +1,7 @@
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
@@ -107,7 +109,7 @@ public static class UISnapshots
                 hud.Model.Preview = preview;
                 hud.Show(phase);
                 await Task.Delay(600);
-                await Capture((FrameworkElement)hud.Window.Content, Path.Combine(directory, name + ".png"));
+                await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, name + ".png"), position == HudPosition.Top);
             }
             hud.Show(new HudPhase.Hidden());
             hud.Model.Preview = "";
@@ -140,11 +142,163 @@ public static class UISnapshots
             for (var c = 0; c < 3; c++) pixels[i + c] = (byte)(pixels[i + c] + background * (255 - alpha) / 255);
             pixels[i + 3] = 255;
         }
+        await SavePng(pixels, bitmap.PixelWidth, bitmap.PixelHeight, element.XamlRoot?.RasterizationScale ?? 1, path);
+    }
+
+    /// <summary>
+    /// The backdrop the macOS HUD snapshots are drawn on, so the two platforms' pictures compare: SwiftUI's orange, pink
+    /// and blue in light mode, left to right (UISnapshots.swift).
+    /// </summary>
+    private static readonly (double Offset, byte R, byte G, byte B)[] HudBackdrop =
+        [(0, 0xFF, 0x95, 0x00), (0.5, 0xFF, 0x2D, 0x55), (1, 0x00, 0x7A, 0xFF)];
+
+    /// <summary>The macOS snapshots' HUD canvas in DIPs, and the gap between the capsule and its anchored edge (HUDController.edge).</summary>
+    private const double HudCanvasWidth = 420, HudCanvasHeight = 110, HudEdge = 24;
+    /// <summary>The capsule's corners: half its usual height, kept when it grows (as HudWindow cuts its region).</summary>
+    private const double HudCornerDips = 22;
+
+    /// <summary>
+    /// The capsule as it sits on screen, on the canvas the macOS HUD snapshots use: 420 × 110 DIPs of gradient, the
+    /// capsule centred, its bottom edge 24 DIPs above the canvas's bottom (its top edge 24 below the top when it
+    /// <paramref name="growsDown"/>). Its backdrop (Mica, outside the XAML tree) is drawn as the theme's window colour,
+    /// as <see cref="Capture"/> assumes, in the capsule's rounded shape; content drawn opaque over it covers it.
+    /// </summary>
+    private static async Task CaptureHud(FrameworkElement content, string path, bool growsDown)
+    {
+        var scale = content.XamlRoot?.RasterizationScale ?? 1;
+        var shade = content.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
+        // RenderTargetBitmap draws only what has pixels: a root with no background comes out cropped to its glyphs
+        // (144 × 26 for a 162 × 44 capsule). Filled with the backdrop's colour while it's drawn, the picture is the
+        // whole capsule, with everything where it is on screen. A root with a background of its own keeps it.
+        var filled = SetEmptyBackground(content, new SolidColorBrush(Windows.UI.Color.FromArgb(255, shade, shade, shade)));
+        byte[] pixels;
+        int width, height;
+        try
+        {
+            if (filled) await Task.Delay(100);
+            var bitmap = new RenderTargetBitmap();
+            await bitmap.RenderAsync(content);
+            width = bitmap.PixelWidth;
+            height = bitmap.PixelHeight;
+            if (width == 0 || height == 0)
+                throw new InvalidOperationException($"The UI rendered no pixels: {path}");
+            pixels = (await bitmap.GetPixelsAsync()).ToArray();
+        }
+        finally
+        {
+            if (filled) SetEmptyBackground(content, null);
+        }
+
+        // The capsule: the window's client area, which the content fills.
+        var capsuleWidth = content.ActualWidth > 0 ? (int)Math.Round(content.ActualWidth * scale) : width;
+        var capsuleHeight = content.ActualHeight > 0 ? (int)Math.Round(content.ActualHeight * scale) : height;
+        var edge = (int)Math.Round(HudEdge * scale);
+        // The capsule is at most 420 × 80 DIPs, so it always fits; a larger one would still be shown whole.
+        var canvasWidth = Math.Max((int)Math.Round(HudCanvasWidth * scale), capsuleWidth);
+        var canvasHeight = Math.Max((int)Math.Round(HudCanvasHeight * scale), capsuleHeight + edge);
+        var left = (canvasWidth - capsuleWidth) / 2;
+        var top = growsDown ? edge : canvasHeight - edge - capsuleHeight;
+        // The rendered content centred in the capsule (it is the capsule's size once filled).
+        var contentLeft = left + (capsuleWidth - width) / 2;
+        var contentTop = top + (capsuleHeight - height) / 2;
+        var radius = Math.Min(capsuleHeight / 2.0, HudCornerDips * scale);
+
+        var canvas = new byte[canvasWidth * canvasHeight * 4];
+        for (var x = 0; x < canvasWidth; x++)
+        {
+            var (r, g, b) = Gradient((x + 0.5) / canvasWidth);
+            for (var y = 0; y < canvasHeight; y++)
+            {
+                var i = (y * canvasWidth + x) * 4;
+                canvas[i] = b;
+                canvas[i + 1] = g;
+                canvas[i + 2] = r;
+                canvas[i + 3] = 255;
+            }
+        }
+        for (var y = Math.Max(0, top); y < Math.Min(canvasHeight, top + capsuleHeight); y++)
+        {
+            for (var x = Math.Max(0, left); x < Math.Min(canvasWidth, left + capsuleWidth); x++)
+            {
+                // Anti-aliased: how much of this pixel the rounded rectangle covers.
+                var coverage = Coverage(x - left + 0.5, y - top + 0.5, capsuleWidth, capsuleHeight, radius);
+                if (coverage <= 0) continue;
+                var i = (y * canvasWidth + x) * 4;
+                for (var c = 0; c < 3; c++) canvas[i + c] = (byte)Math.Round(shade * coverage + canvas[i + c] * (1 - coverage));
+                // The content over the backdrop (premultiplied), cut to the same shape as the window's region cuts it.
+                var cx = x - contentLeft;
+                var cy = y - contentTop;
+                if (cx < 0 || cy < 0 || cx >= width || cy >= height) continue;
+                var j = (cy * width + cx) * 4;
+                var alpha = pixels[j + 3] / 255.0 * coverage;
+                for (var c = 0; c < 3; c++)
+                {
+                    var value = pixels[j + c] * coverage + canvas[i + c] * (1 - alpha);
+                    canvas[i + c] = (byte)Math.Clamp(Math.Round(value), 0, 255);
+                }
+            }
+        }
+        await SavePng(canvas, canvasWidth, canvasHeight, scale, path);
+    }
+
+    /// <summary>Gives a root panel, border or control with no background this one (null takes it away again); false when it has one.</summary>
+    private static bool SetEmptyBackground(FrameworkElement element, Brush? brush)
+    {
+        switch (element)
+        {
+            case Panel panel when brush == null || panel.Background == null:
+                panel.Background = brush;
+                return true;
+            case Border border when brush == null || border.Background == null:
+                border.Background = brush;
+                return true;
+            case Control control when brush == null || control.Background == null:
+                control.Background = brush;
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The colour of <see cref="HudBackdrop"/> at <paramref name="t"/> (0 at the left edge, 1 at the right).</summary>
+    private static (byte R, byte G, byte B) Gradient(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        for (var k = 1; k < HudBackdrop.Length; k++)
+        {
+            var (to, r1, g1, b1) = HudBackdrop[k];
+            if (t > to && k < HudBackdrop.Length - 1) continue;
+            var (from, r0, g0, b0) = HudBackdrop[k - 1];
+            var u = to > from ? (t - from) / (to - from) : 0;
+            return (Mix(r0, r1, u), Mix(g0, g1, u), Mix(b0, b1, u));
+        }
+        var last = HudBackdrop[^1];
+        return (last.R, last.G, last.B);
+
+        static byte Mix(byte a, byte b, double u) => (byte)Math.Round(a + (b - a) * u);
+    }
+
+    /// <summary>
+    /// How much of the pixel centred at (<paramref name="x"/>, <paramref name="y"/>) a <paramref name="width"/> ×
+    /// <paramref name="height"/> rectangle with corners of <paramref name="radius"/> covers, from 0 to 1: from the
+    /// signed distance to its edge, half a pixel either side.
+    /// </summary>
+    private static double Coverage(double x, double y, double width, double height, double radius)
+    {
+        var qx = Math.Abs(x - width / 2) - (width / 2 - radius);
+        var qy = Math.Abs(y - height / 2) - (height / 2 - radius);
+        var outside = Math.Sqrt(Math.Pow(Math.Max(qx, 0), 2) + Math.Pow(Math.Max(qy, 0), 2));
+        var distance = outside + Math.Min(Math.Max(qx, qy), 0) - radius;
+        return Math.Clamp(0.5 - distance, 0, 1);
+    }
+
+    /// <summary>Writes premultiplied BGRA pixels as a PNG at the screen's scale.</summary>
+    private static async Task SavePng(byte[] pixels, int width, int height, double scale, string path)
+    {
         using var stream = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
-        var dpi = element.XamlRoot?.RasterizationScale * 96 ?? 96;
-        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied,
-                             (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, dpi, dpi, pixels);
+        var dpi = scale * 96;
+        encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)width, (uint)height, dpi, dpi, pixels);
         await encoder.FlushAsync();
         var bytes = new byte[stream.Size];
         stream.Seek(0);

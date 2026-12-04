@@ -1,0 +1,99 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps choose the same History entry for \"Paste last dictation\" (LastDictation.choose / LastDictation.Choose). Entries are newest first, as History keeps them. kind is inProgress, finished, failed or cancelled; hasText is whether the text that was inserted (outputText) isn't empty; hasAudio is whether the recording is still saved; isCommand marks an edit of a selection by voice; isFile marks a transcribed audio file, which is never pasted and never retried here (FileTranscriber owns those). expected is {\"paste\": index}, {\"retry\": index} or \"nothing\".",
+  "cases": [
+    {
+      "name": "the newest finished with text is pasted",
+      "entries": [
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 0 }
+    },
+    {
+      "name": "a finished file is passed over for the dictation before it",
+      "entries": [
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": true },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 1 }
+    },
+    {
+      "name": "a failed file with its audio is never retried here",
+      "entries": [
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": true },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 1 }
+    },
+    {
+      "name": "the newest failed dictation with its audio is retried",
+      "entries": [
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "retry": 0 }
+    },
+    {
+      "name": "a failed dictation whose recording is gone gives way to the finished one before it",
+      "entries": [
+        { "kind": "failed", "hasText": false, "hasAudio": false, "isCommand": false, "isFile": false },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 1 }
+    },
+    {
+      "name": "an edit of a selection by voice is passed over",
+      "entries": [
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": true, "isFile": false },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 1 }
+    },
+    {
+      "name": "cancelled and still under way are passed over",
+      "entries": [
+        { "kind": "cancelled", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "inProgress", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 2 }
+    },
+    {
+      "name": "only files: nothing to paste",
+      "entries": [
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": true },
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": true }
+      ],
+      "expected": "nothing"
+    },
+    {
+      "name": "an empty History: nothing to paste",
+      "entries": [],
+      "expected": "nothing"
+    },
+    {
+      "name": "a finished dictation with no text gives way to the failed one before it",
+      "entries": [
+        { "kind": "finished", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "retry": 1 }
+    },
+    {
+      "name": "an older failure doesn't stand in the way of a newer dictation that worked",
+      "entries": [
+        { "kind": "finished", "hasText": true, "hasAudio": true, "isCommand": false, "isFile": false },
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": false, "isFile": false }
+      ],
+      "expected": { "paste": 0 }
+    },
+    {
+      "name": "a failed edit of a selection is never retried",
+      "entries": [
+        { "kind": "failed", "hasText": false, "hasAudio": true, "isCommand": true, "isFile": false },
+        { "kind": "cancelled", "hasText": false, "hasAudio": false, "isCommand": false, "isFile": false }
+      ],
+      "expected": "nothing"
+    }
+  ]
+}

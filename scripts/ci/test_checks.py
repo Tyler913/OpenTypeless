@@ -1,4 +1,5 @@
 import base64
+import contextlib
 import copy
 import importlib.util
 import io
@@ -16,7 +17,7 @@ from unittest.mock import patch
 from PIL import Image
 
 from check_gate import failures
-from check_snapshots import check, expected_files, PAGES
+from check_snapshots import CLOSE_BUTTON, NOT_KEY, check, expected_files, inventory, is_red, PAGES
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -26,6 +27,17 @@ import run_ondevice
 import run_snapshots
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def key_window(image, colour=(255, 95, 87), scale=1):
+    """The image with a close button drawn where a live Settings window has it, red as in the key window by default."""
+    image = image.convert("RGB")
+    x, y = (scale * c for c in CLOSE_BUTTON)
+    for i in range(x - 6 * scale, x + 6 * scale + 1):
+        for j in range(y - 6 * scale, y + 6 * scale + 1):
+            if 0 <= i < image.width and 0 <= j < image.height and (i - x) ** 2 + (j - y) ** 2 <= (6 * scale) ** 2:
+                image.putpixel((i, j), colour)
+    return image
 
 
 class SnapshotChecks(unittest.TestCase):
@@ -60,6 +72,56 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_wrong_language_fails(self):
         self.assertTrue(check(self.directory, "zh"))
+
+    def test_live_inventory_is_the_off_screen_one_plus_the_real_panel(self):
+        self.assertEqual(len(expected_files("en")), 22)
+        self.assertEqual(expected_files("en", live=True), expected_files("en") | {"popover-live.png"})
+        self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
+        self.assertEqual(len(inventory("en", live=True)), 23)  # no name twice
+        # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
+        # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
+        for page in PAGES:
+            key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
+        self.assertEqual(check(self.directory, "en", live=True), ["missing popover-live.png"])
+        image = Image.new("RGB", (32, 32), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(self.directory / "popover-live.png")
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        self.assertTrue(check(self.directory, "en"))
+
+    def test_live_settings_windows_must_be_key(self):
+        image = Image.new("RGB", (32, 32), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(self.directory / "popover-live.png")
+        home = self.directory / "settings-en-home.png"
+        for page in PAGES:
+            key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        # A window in the background: the traffic lights are grey (as sampled from the phase-A live pictures).
+        for grey in ((65, 65, 65), (220, 220, 220)):
+            key_window(Image.new("RGB", (960, 660), (30, 30, 30)), grey).save(home)
+            errors = check(self.directory, "en", live=True)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith(f"settings-en-home.png: {NOT_KEY}: "), errors)
+            # Only a live run asks: off screen no window is key (the only complaint is the live-only panel).
+            self.assertEqual(check(self.directory, "en"),
+                             ["unexpected popover-live.png; update the snapshot inventory if intentional"])
+        # The key window's red (#FF5F57), at 1x and in a 2x capture.
+        key_window(Image.new("RGB", (960, 660), (30, 30, 30))).save(home)
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        key_window(Image.new("RGB", (1920, 1320), (30, 30, 30)), scale=2).save(home)
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        key_window(Image.new("RGB", (1920, 1320), (30, 30, 30))).save(home)  # the red at 1x places is the wrong place
+        self.assertTrue(check(self.directory, "en", live=True))
+        # Too small to have a close button there.
+        image = Image.new("RGB", (20, 20), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(home)
+        self.assertIn("too small", " ".join(check(self.directory, "en", live=True)))
+        # The red the check wants, and colours it doesn't take for red.
+        self.assertTrue(is_red((255, 95, 87)))
+        for colour in ((65, 65, 65), (230, 230, 230), (255, 150, 87), (255, 95, 160), (180, 60, 60)):
+            self.assertFalse(is_red(colour), colour)
 
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
@@ -171,6 +233,291 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(error.exception.code, 1)
                 self.assertTrue((out / "summary.md").is_file())
 
+    def run_main(self, out, run, *flags, check_result=None, environ=None, executable=None):
+        """run_snapshots.main() with the app replaced by `run` (subprocess.run's stand-in); returns the exit code."""
+        out.parent.mkdir(parents=True, exist_ok=True)
+        executable = executable or out.parent / "app with spaces"
+        executable.parent.mkdir(parents=True, exist_ok=True)
+        executable.touch()
+        patches = [patch.object(sys, "argv", ["run_snapshots.py", str(executable), str(out), *flags]),
+                   patch.object(run_snapshots.subprocess, "run", side_effect=run),
+                   patch("sys.stdout", new_callable=io.StringIO),
+                   patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": "", **(environ or {})})]
+        if check_result is not None:
+            patches.append(patch.object(run_snapshots, "check", side_effect=check_result))
+        with contextlib.ExitStack() as stack:
+            for p in patches:
+                stack.enter_context(p)
+            try:
+                run_snapshots.main()
+            except SystemExit as error:
+                return error.code
+        return 0
+
+    @staticmethod
+    def render(command, **_):
+        """Stands in for the app: writes the scenario's whole inventory, each image with something visible in it, and a
+        live run's Settings windows key (a red close button)."""
+        directory, language = Path(command[2]), command[4]
+        SnapshotProcessChecks.write_inventory(directory, language, "--live" in command)
+        return subprocess.CompletedProcess(command, 0)
+
+    @staticmethod
+    def write_inventory(directory, language, live, key=True):
+        image = Image.new("RGB", (64, 40), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        for name in inventory(language, live=live):
+            settings = live and name.startswith("settings-")
+            (key_window(image, (255, 95, 87) if key else (65, 65, 65)) if settings else image).save(directory / name)
+
+    def test_live_scenarios_run_only_when_asked_with_the_apps_live_flag(self):
+        for flags, live in (((), False), (("--live",), True)):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+                commands = []
+
+                def run(command, **kwargs):
+                    commands.append(command)
+                    return self.render(command, **kwargs)
+
+                self.assertEqual(self.run_main(out, run, *flags), 0)
+                live_runs = [c for c in commands if "--live" in c]
+                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 2 * live)
+                self.assertEqual(len(live_runs), 2 * live)
+                for command in live_runs:
+                    self.assertEqual(command[command.index("--lang") + 1], "en")
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 23)
+                self.assertEqual({Path(c[2]).name for c in live_runs}, {"en-light-live", "en-dark-live"} if live else set())
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertEqual("Live (best effort)" in summary, live)
+
+    def test_live_failures_are_reported_but_not_fatal(self):
+        for failure in (subprocess.CompletedProcess([], 1), subprocess.TimeoutExpired("app", 120)):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    if "--live" not in command:
+                        return self.render(command, **kwargs)
+                    if isinstance(failure, Exception):
+                        raise failure
+                    return failure
+
+                self.assertEqual(self.run_main(out, run, "--live"), 0)
+                off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
+                self.assertIn("en-light-live: missing popover-live.png", live)
+                self.assertNotIn("-live", off_screen)
+                if isinstance(failure, Exception):
+                    # One live hang skips the other live scenario, not the report.
+                    self.assertIn("en-light-live: app exceeded", live)
+                    self.assertIn("en-dark-live: not run after the hang above", live)
+                else:
+                    self.assertIn("en-dark-live: app exited with 1", live)
+
+    @staticmethod
+    def sections(out):
+        """(the off-screen part of the summary, the live part's not-key list, the rest of the live part)."""
+        off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
+        if "**Not key (fails the run):**" not in live:
+            return off_screen, "", live
+        intro, rest = live.split("**Not key (fails the run):**")
+        not_key, _, best_effort = rest.strip().partition("\n\n")
+        return off_screen, not_key, intro + best_effort
+
+    def test_a_live_window_that_isnt_key_fails_the_run(self):
+        # The app says so (it stops at the first window that doesn't become key), or the pictures do (grey close buttons).
+        def says_so(command, stdout=None, **kwargs):
+            if "--live" not in command:
+                return self.render(command, **kwargs)
+            stdout.write("UI snapshot failed: [not-key] settings-en-home.png: the OpenTypeless window didn't become "
+                         "the key window of the active app within 3 s (app active: false, window key: false)\n")
+            return subprocess.CompletedProcess(command, 1)
+
+        def grey(command, **kwargs):
+            if "--live" not in command:
+                return self.render(command, **kwargs)
+            self.write_inventory(Path(command[2]), command[4], live=True, key=False)
+            return subprocess.CompletedProcess(command, 0)
+
+        for run, expected in ((says_so, "[not-key] settings-en-home.png: the OpenTypeless window"),
+                              (grey, f"settings-en-home.png: {NOT_KEY}: the close button")):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+                commands = []
+
+                def recorded(command, **kwargs):
+                    commands.append(command)
+                    return run(command, **kwargs)
+
+                self.assertEqual(self.run_main(out, recorded, "--live"), 1)
+                off_screen, not_key, best_effort = self.sections(out)
+                self.assertIn(f"en-light-live: {expected}", not_key)
+                self.assertIn(f"en-dark-live: {expected}", not_key)
+                # The off-screen scenarios aren't touched: all written, all passing, nothing about live among them.
+                self.assertNotIn("-live", off_screen)
+                self.assertIn("All 132 images decoded", off_screen)
+                for scenario, language, _, live in run_snapshots.scenarios():
+                    self.assertEqual(check(out / scenario, language, live), [], scenario)
+                # A bare binary (not in an .app) has no second try; the other live complaints stay best effort.
+                self.assertFalse([c for c in commands if c[0] == "open"])
+                self.assertNotIn("not key", best_effort.split("A window that isn't key fails the run")[1]
+                                 .replace("tried again", ""))
+                if run is says_so:
+                    self.assertIn("en-dark-live: app exited with 1", best_effort)
+                    self.assertIn("en-dark-live: missing settings-en-home.png", best_effort)
+
+    def bundled(self, directory):
+        return Path(directory) / "OpenTypeless.app" / "Contents" / "MacOS" / "OpenTypeless"
+
+    @staticmethod
+    def open_arguments(command):
+        """The app's own arguments in an `open … --args …` command."""
+        return command[command.index("--args") + 1:]
+
+    def test_a_packaged_app_whose_windows_arent_key_is_tried_again_through_launch_services(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            opened = []
+
+            def run(command, **kwargs):
+                if command[0] == "open":
+                    opened.append(command)
+                    arguments = self.open_arguments(command)
+                    self.write_inventory(Path(arguments[1]), arguments[3], live=True)  # key this time
+                    return subprocess.CompletedProcess(command, 0)
+                if "--live" in command:
+                    self.write_inventory(Path(command[2]), command[4], live=True, key=False)
+                    (Path(command[2]) / "stray.png").write_bytes(b"from the first attempt")
+                    return subprocess.CompletedProcess(command, 0)
+                return self.render(command, **kwargs)
+
+            self.assertEqual(self.run_main(out, run, "--live", executable=self.bundled(directory),
+                                           environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
+            self.assertEqual(len(opened), 2)
+            for command in opened:
+                arguments = self.open_arguments(command)
+                folder = Path(arguments[1])
+                self.assertEqual(command[:3], ["open", "-W", "-n"])
+                self.assertEqual(command[command.index("--args") - 1], str(Path(directory) / "OpenTypeless.app"))
+                self.assertEqual(arguments, ["--snapshot-ui", str(folder), "--lang", "en",
+                                             "--dark" if "dark" in folder.name else "--light", "--demo", "--live"])
+                env = {value.split("=", 1)[0]: value.split("=", 1)[1]
+                       for flag, value in zip(command, command[1:]) if flag == "--env"}
+                self.assertEqual(env["OPENTYPELESS_DATA_DIR"], str(out / f"{folder.name}-data"))
+                self.assertEqual(env.get("OPENROUTER_API_KEY"),
+                                 run_snapshots.PLACEHOLDER_KEY if "dark" in folder.name else None)
+                self.assertEqual(command[command.index("--stderr") + 1], str(folder / "launch.stderr.log"))
+                # Only the second attempt's pictures are left, and they pass.
+                self.assertEqual(check(folder, "en", live=True), [])
+            _, not_key, best_effort = self.sections(out)
+            self.assertEqual(not_key, "")
+            self.assertIn("en-light-live: tried again through LaunchServices (`open`) after: settings-en-", best_effort)
+
+    def test_launch_services_that_is_not_key_either_or_hangs_still_fails(self):
+        for outcome in ("not key", "hang"):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+                stopped = []
+
+                def run(command, **kwargs):
+                    if command[0] == "pkill":
+                        stopped.append(command)
+                        return subprocess.CompletedProcess(command, 0)
+                    if command[0] == "open":
+                        if outcome == "hang":
+                            raise subprocess.TimeoutExpired("open", 120)
+                        folder = Path(self.open_arguments(command)[1])
+                        (folder / "launch.stderr.log").write_text(
+                            "UI snapshot failed: [not-key] settings-en-home.png: still in the background\n")
+                        return subprocess.CompletedProcess(command, 0)
+                    if "--live" in command:
+                        self.write_inventory(Path(command[2]), command[4], live=True, key=False)
+                        return subprocess.CompletedProcess(command, 0)
+                    return self.render(command, **kwargs)
+
+                self.assertEqual(self.run_main(out, run, "--live", executable=self.bundled(directory)), 1)
+                off_screen, not_key, best_effort = self.sections(out)
+                self.assertNotIn("-live", off_screen)
+                if outcome == "hang":
+                    # The app `open` started is ended; the first attempt's verdict stands; the other live run is skipped.
+                    self.assertEqual(stopped, [["pkill", "-f", str(out / "en-light-live")]])
+                    self.assertIn(f"en-light-live: settings-en-home.png: {NOT_KEY}:", not_key)
+                    self.assertIn("en-dark-live: not run after the hang above", best_effort)
+                else:
+                    self.assertEqual(stopped, [])
+                    self.assertIn("en-light-live: [not-key] settings-en-home.png: still in the background", not_key)
+                    self.assertIn("en-dark-live: [not-key] settings-en-home.png: still in the background", not_key)
+                    # The first attempt's grey pictures are gone, not counted against the second.
+                    self.assertNotIn(f": {NOT_KEY}: ", not_key)
+                    self.assertIn("en-light-live: missing settings-en-home.png", best_effort)
+
+    def test_off_screen_failures_stay_fatal_with_live(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            self.assertEqual(self.run_main(out, self.render, "--live",
+                                           check_result=lambda d, language, live=False: [] if live else ["missing x.png"]), 1)
+            off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
+            self.assertIn("en-light: missing x.png", off_screen)
+            self.assertNotIn("missing x.png", live)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+
+            def run(command, **kwargs):
+                return subprocess.CompletedProcess(command, 9) if command[4] == "de" else self.render(command, **kwargs)
+
+            self.assertEqual(self.run_main(out, run, "--live"), 1)
+            self.assertIn("de-dark: app exited with 9", (out / "summary.md").read_text(encoding="utf-8"))
+
+    def test_contact_sheets_are_written_beside_the_scenario_folders(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            self.assertEqual(self.run_main(out, self.render, "--live"), 0)
+            for scenario, language, _, live in run_snapshots.scenarios(live=True):
+                sheet = out / f"contact-{scenario}.png"
+                self.assertTrue(sheet.is_file(), scenario)
+                with Image.open(sheet) as image:
+                    image.load()
+                    # Half-size 64×40 tiles, four to a row: wider than one tile, taller than one row.
+                    self.assertGreater(image.width, 4 * 32)
+                    self.assertGreater(image.height, 2 * 20)
+                # The scenario's folder holds exactly its inventory (and the log): the check never sees the sheet.
+                folder = out / scenario
+                self.assertEqual({p.name for p in folder.glob("*.png")}, expected_files(language, live))
+                self.assertEqual(check(folder, language, live), [])
+            self.assertFalse(list(out.glob("*/contact-*.png")))
+
+    def test_contact_sheet_follows_the_inventory_and_skips_what_is_missing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory) / "en-dark"
+            folder.mkdir()
+            self.assertIsNone(run_snapshots.write_contact_sheet(folder, "en", False, Path(directory) / "none.png"))
+            Image.new("RGB", (420, 110), "blue").save(folder / "hud-top.png")
+            Image.new("RGB", (960, 660), "red").save(folder / "settings-en-home.png")
+            (folder / "hud-error.png").write_bytes(b"not an image")
+            sheet = run_snapshots.write_contact_sheet(folder, "en", False, Path(directory) / "contact-en-dark.png")
+            gap = run_snapshots.SHEET_GAP
+            with Image.open(sheet) as image:
+                image = image.convert("RGB")
+                self.assertEqual(image.getpixel((0, 0)), run_snapshots.SHEET_BACKGROUND)
+                self.assertEqual(image.getpixel((gap + 10, gap + 10)), (255, 0, 0))  # Home first, as in the inventory
+                self.assertEqual(image.getpixel((gap + 480 + gap + 10, gap + 10)), (0, 0, 255))
+                self.assertEqual(image.width, gap + 2 * (480 + gap))  # two tiles in the row, at half size
+
+    def test_only_the_dark_scenarios_get_the_placeholder_key(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            keys = {}
+
+            def run(command, env=None, **kwargs):
+                keys[Path(command[2]).name] = env.get("OPENROUTER_API_KEY")
+                return self.render(command, **kwargs)
+
+            # A developer's own key in the caller's environment reaches none of them.
+            self.assertEqual(self.run_main(out, run, "--live", environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
+            self.assertEqual(len(keys), 8)
+            for scenario, key in keys.items():
+                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if "-dark" in scenario else None, scenario)
+
     def test_sample_data_is_what_both_apps_read(self):
         with tempfile.TemporaryDirectory() as directory:
             data = Path(directory) / "en-dark-data"
@@ -188,7 +535,18 @@ class SnapshotProcessChecks(unittest.TestCase):
                 record = json.loads((folder / "session.json").read_text(encoding="utf-8"))
                 self.assertEqual(record["id"], folder.name)
                 self.assertRegex(record["date"], r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
-                self.assertLessEqual({"duration", "status", "rawText", "chunkTexts"}, set(record))
+                self.assertLessEqual({"duration", "status", "rawText", "polishedText", "chunkTexts"}, set(record))
+            # Clean-up changed two of them, so History has a raw transcript that differs from the text (the newest,
+            # which History selects, among them); the rest went in as heard.
+            records = [json.loads((folder / "session.json").read_text(encoding="utf-8")) for folder in sessions]
+            changed = [r for r in records if r["rawText"] != r["polishedText"]]
+            self.assertEqual(len(changed), 2)
+            newest = max(records, key=lambda r: r["date"])
+            self.assertTrue(newest["rawText"].startswith("Um, let's move"))
+            self.assertEqual(newest["polishedText"], "Let's move the launch review to Friday at 3, and invite the design team.")
+            for _, _, text, raw in run_snapshots.SAMPLE_DICTATIONS:
+                match = next(r for r in records if r["polishedText"] == text)
+                self.assertEqual(match["rawText"], raw or text)
 
 
 class EvaluationFixtureChecks(unittest.TestCase):

@@ -38,13 +38,10 @@
             <NavigationView.PaneHeader>
                 <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,16,12">
                     <ui:AppTile TileSize="28" />
-                    <TextBlock Text="OpenTypeless" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <!-- The Headline role (14 px semibold), as BodyStrongTextBlockStyle. -->
+                    <TextBlock Text="OpenTypeless" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                 </StackPanel>
             </NavigationView.PaneHeader>
-
-            <NavigationView.PaneFooter>
-                <ui:StatusPill x:Name="ReadyPill" Margin="16" HorizontalAlignment="Left" />
-            </NavigationView.PaneFooter>
 
             <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->

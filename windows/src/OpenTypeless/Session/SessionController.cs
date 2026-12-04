@@ -158,6 +158,18 @@ public sealed class SessionController
     private SpeculativePolish? _speculativePolish;
     /// <summary>Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.</summary>
     private readonly List<SegmentedPolishResult> _discardedPolishes = new();
+    /// <summary>
+    /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see
+    /// <see cref="PolishLedger"/>), so that Esc (see <see cref="Cancel"/>) counts them too; null between runs.
+    /// </summary>
+    private PolishLedger? _polishLedger;
+    /// <summary>
+    /// The records whose run is accounted (see <see cref="Account"/>): once per run, whichever way it ends first, Esc or the
+    /// end of its processing. Never emptied: a recording's record ID is new, and a retry takes out only its own record's,
+    /// so a cancelled run still winding down while the next one starts is never counted twice. One short string per
+    /// dictation, for as long as the app runs.
+    /// </summary>
+    private readonly HashSet<string> _accountedRuns = new();
     private Dictionary<string, ModelInfo> _modelInfo = new();
     /// <summary>
     /// The text around the cursor in the field being dictated into, read as recording started, for the clean-up to spell
@@ -550,18 +562,24 @@ public sealed class SessionController
             {
                 raw = TranscriptJoiner.Join(pipeline.CompletedTranscripts().OrderBy(p => p.Key).Select(p => p.Value));
             }
+            // Counted here, outside any run (see Charge): a retry of this record may be the run under way by now.
             if (!_keptInBackground.Remove(record.Id))
             {
                 // Retried from History meanwhile: that run owns the record now. Only what this one spent is counted.
-                Account(record, pipeline, null, discarded, sent);
+                Charge(record, pipeline, null, discarded, sent);
                 return;
             }
-            if (_history.Records.All(r => r.Id != record.Id)) return; // deleted meanwhile
+            if (_history.Records.All(r => r.Id != record.Id))
+            {
+                // Deleted meanwhile: the entry is gone, but what its requests cost was billed all the same.
+                Charge(record, pipeline, null, discarded, sent);
+                return;
+            }
             // Laid out like any dictation's text, for when it's copied from History.
             record.RawText = LaidOutTranscript(raw).Text;
             record.ChunkTexts = pipeline.CompletedTranscripts();
             NoteOfflineChunks(record, pipeline);
-            Account(record, pipeline, null, discarded, sent);
+            Charge(record, pipeline, null, discarded, sent);
             _history.Update(record);
         }
     }
@@ -628,6 +646,7 @@ public sealed class SessionController
         {
             if (_pipeline == pipeline) SpeculationChanged(raw);
         }));
+        // Safe to drop: a run that ended with Esc counted them first (see Cancel).
         _discardedPolishes.Clear();
         var counter = new SampleCounter();
         // A warm recorder on another input (the choice changed) is reopened on the right one.
@@ -768,8 +787,13 @@ public sealed class SessionController
     /// For a file being transcribed (see <see cref="FileTranscriber"/>), which sends fewer requests at once on a client of
     /// its own, has no speculative tail, and keeps its own idea of how long requests take (its chunks are mostly long).
     /// </param>
+    /// <param name="speculate">
+    /// Whether a pause starts transcribing the audio so far ahead of time (a speculative tail). Off for a retry: its whole
+    /// recording is fed at once, block after block, and its end follows straight away, so a tail started at a block that
+    /// happens to end in a pause would only be cancelled by the next block.
+    /// </param>
     internal TranscriptionPipeline MakePipeline(IReadOnlyDictionary<int, string> preset, string? language = null,
-                                                Action<string?>? onSpeculation = null, bool forFile = false)
+                                                Action<string?>? onSpeculation = null, bool forFile = false, bool speculate = true)
     {
         var spoken = language ?? _settings.SttLanguage;
         var hint = spoken.Length == 0 ? null : spoken;
@@ -778,7 +802,7 @@ public sealed class SessionController
             // No backup, hedging or latency model: nothing on the network to be late. The transcriber runs one chunk at a
             // time on the thread pool, a dictation's and a file's alike.
             return new TranscriptionPipeline(SpeechModel.Shared.Transcriber, OnDeviceTranscriber.Options(hint), preset: preset,
-                                             speculate: !forFile, onSpeculation: onSpeculation,
+                                             speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                              maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3);
         }
         var endpoint = _settings.SttEndpoint ?? throw ApiException.MissingApiKey(_settings.SttProvider.DisplayName());
@@ -791,7 +815,7 @@ public sealed class SessionController
         // A dictation's chunks go to the model on this PC while the network is down (see OfflineFallback); a file's don't.
         var offline = !forFile && _settings.OnDeviceWhenOffline ? SpeechModel.OfflineRoute(hint, endpoint) : null;
         return new TranscriptionPipeline(Client(endpoint, forFile), new TranscriptionOptions(_settings.SttModel, hint, _settings.DictationVocabulary), preset: preset,
-                                         backup: backup, latency: latency, speculate: !forFile, onSpeculation: onSpeculation,
+                                         backup: backup, latency: latency, speculate: !forFile && speculate, onSpeculation: onSpeculation,
                                          maxConcurrentRequests: forFile ? FileTranscription.MaxConcurrentRequests : 3,
                                          offline: offline);
     }
@@ -899,17 +923,79 @@ public sealed class SessionController
 
         async Task Run()
         {
-            if (waitsForTail)
+            try
             {
-                // Cancelled meanwhile: Cancel stopped the capture itself.
-                try { await Task.Delay(ReleaseTail, processing.Token); } catch (OperationCanceledException) { return; }
+                if (waitsForTail)
+                {
+                    // Cancelled meanwhile: Cancel stopped the capture itself.
+                    try { await Task.Delay(ReleaseTail, processing.Token); } catch (OperationCanceledException) { return; }
+                }
+                // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
+                if (warm) StopCapture();
+                PlaySound(Sounds.Kind.Stop);
+                record.Duration = _counter.Seconds;
+                await Process(record, pipeline, generation, dictation, processing.Token);
+                FailIfUnfinished(record, generation, processing.Token);
             }
-            // Then the stop sound, which the microphone would have picked up (and muting would have cut off).
-            if (warm) StopCapture();
-            PlaySound(Sounds.Kind.Stop);
-            record.Duration = _counter.Seconds;
-            await Process(record, pipeline, generation, dictation, processing.Token);
+            catch (Exception error)
+            {
+                FailRun(record, error, generation, processing.Token);
+            }
         }
+    }
+
+    /// <summary>
+    /// Every way through <see cref="Process"/> ends the run (the text delivered, an error shown) or finds it cancelled. One
+    /// still current once it's back ended with no result (a "cancelled" error that wasn't Esc, say, such as a timeout), and
+    /// would otherwise hold the session in Processing, every hotkey press ignored, until the app restarted.
+    /// </summary>
+    private void FailIfUnfinished(DictationRecord? record, int generation, CancellationToken token)
+    {
+        if (!IsCurrent(generation, token)) return;
+        FailRun(record, new InvalidOperationException(L("转写失败，可在托盘菜单重试", "Failed — retry from the tray menu")), generation, token);
+    }
+
+    /// <summary>
+    /// The last resort for a run (<see cref="FinishRecording"/>'s or <see cref="Retry"/>'s) that threw what nothing else
+    /// caught: what it was billed is counted, its record marked failed (its recording stays, to retry), the capsule says
+    /// so, and the session is back to idle. A run that is no longer current is left alone: Esc (a cancel is not a
+    /// failure), the session locking or the run's own end has dealt with it, and a newer dictation may be under way.
+    /// </summary>
+    private void FailRun(DictationRecord? record, Exception error, int generation, CancellationToken token)
+    {
+        AppLog.Debug("session", "run failed: " + error);
+        // Esc cancels the run's token, so a cancel stops here. A "cancelled" error while the run is still current wasn't
+        // Esc (a timeout, say): it fails the run like any other error, rather than leaving the session in Processing.
+        if (!IsCurrent(generation, token)) return;
+        if (IsCapturing)
+        {
+            try { StopCapture(); }
+            catch (Exception stopError)
+            {
+                Note("couldn't stop capturing: " + stopError.Message);
+                _writer = null;
+            }
+        }
+        if (record != null && _pipeline is { } pipeline)
+        {
+            try { Account(record, pipeline, null, TakeBilledPolishes(), _contextSent); }
+            catch (Exception accountError) { Note("couldn't count the failed run's cost: " + accountError.Message); }
+        }
+        if (record != null)
+        {
+            try
+            {
+                if (_history.Records.Any(r => r.Id == record.Id))
+                {
+                    record.Status = DictationStatus.Failed;
+                    record.Error = error.Message;
+                    _history.Update(record);
+                }
+            }
+            catch (Exception saveError) { Note("couldn't save the failed run: " + saveError.Message); }
+        }
+        LastError = error.Message;
+        Finish(new HudPhase.Error(L("转写失败，可在托盘菜单重试", "Failed — retry from the tray menu")), 4);
     }
 
     // MARK: - Processing
@@ -1017,6 +1103,7 @@ public sealed class SessionController
         SegmentedPolishResult? setAside = null;
         // The translation's (and clean-up's) answers as they come in, counted even if Esc then stops the clean-up.
         var ledger = new PolishLedger();
+        _polishLedger = ledger;
         // The text going in is a translation: the user's edits to it say nothing about what speech recognition misheard.
         var translated = false;
         var translation = record.Translation;
@@ -1107,6 +1194,7 @@ public sealed class SessionController
                 else
                 {
                     var outcome = await polishing;
+                    ledger.Add(outcome);
                     polished = outcome;
                     NoteTiming(outcome, ahead, record, "polish");
                     var fallbacks = outcome.Fallbacks;
@@ -1199,6 +1287,9 @@ public sealed class SessionController
                                      CancellationToken token)
     {
         var begun = Stopwatch.StartNew();
+        // The edit's answer once it's in, counted even if Esc then stops it from going in.
+        var ledger = new PolishLedger();
+        _polishLedger = ledger;
         SelectedText.Place? place = null;
         SelectionRead read = new SelectionRead.Refused(new SelectionRefusal.NoSelection());
         long mark = 0;
@@ -1226,6 +1317,7 @@ public sealed class SessionController
         try
         {
             polished = await Edit(original, record.RawText, dictation.ExtraInstructions, OnPolishPartial(original), token);
+            ledger.Add(polished);
         }
         catch (Exception error)
         {
@@ -1466,6 +1558,18 @@ public sealed class SessionController
         var discarded = _discardedPolishes.ToList();
         _discardedPolishes.Clear();
         return discarded;
+    }
+
+    /// <summary>
+    /// Everything the run being processed was billed for clean-ups so far, for a run that ends before its processing does
+    /// (see <see cref="Cancel"/>): the ones done ahead of time and dropped, and the answers its own clean-up, translation
+    /// or edit already got.
+    /// </summary>
+    private List<SegmentedPolishResult> TakeBilledPolishes()
+    {
+        var billed = TakeDiscardedPolishes();
+        if (_polishLedger is { } ledger) billed.AddRange(ledger.All);
+        return billed;
     }
 
     /// <summary>Moves the bar as the clean-up streams in: its first token, then its length against the transcript's.</summary>
@@ -1726,6 +1830,24 @@ public sealed class SessionController
     internal void Account(DictationRecord record, TranscriptionPipeline pipeline, SegmentedPolishResult? polished,
                           IReadOnlyList<SegmentedPolishResult> discarded, ContextSent? sent = null)
     {
+        // Once per run: Esc while processing counts what was billed so far (see Cancel), and the processing still winding
+        // down must not count it again. A transcribed file's runs are the file transcriber's, which counts each once.
+        if (!record.IsFile && !_accountedRuns.Add(record.Id))
+        {
+            if (sent != null) NoteContext(record, sent);
+            Note("cost: already counted for this run");
+            return;
+        }
+        Charge(record, pipeline, polished, discarded, sent);
+    }
+
+    /// <summary>
+    /// What <see cref="Account"/> does, with no check that the run is counted once: for work outside the run under way, a
+    /// cancelled recording finishing its transcription in the background (see <see cref="KeepCancelledRecording"/>).
+    /// </summary>
+    private void Charge(DictationRecord record, TranscriptionPipeline pipeline, SegmentedPolishResult? polished,
+                        IReadOnlyList<SegmentedPolishResult> discarded, ContextSent? sent = null)
+    {
         if (sent != null) NoteContext(record, sent);
         var prices = PriceStore.Shared;
         var (transcription, unpriced) = CostEstimator.Transcriptions(
@@ -1826,6 +1948,12 @@ public sealed class SessionController
                 else await Task.Delay(300);
                 await PasteLast(id, target, released);
             }
+            catch (Exception error)
+            {
+                // Nothing is left to undo: no dictation run was started here (a retry has its own last resort, see FailRun),
+                // and the session may have moved on to a new dictation meanwhile, which a reset would break.
+                AppLog.Debug("session", "paste last dictation failed: " + error);
+            }
             finally
             {
                 _session.EndPasteLast(id);
@@ -1841,10 +1969,12 @@ public sealed class SessionController
         var records = _history.Records.ToList();
         var entries = records.Select(r => new LastDictation.Entry(
             r.Status.PruningKind(),
-            r.FinalText.Trim().Length > 0,
+            // What went in: with its snippets expanded, as Home, the tray panel and History's Copy have it.
+            r.OutputText.Trim().Length > 0,
             // Only a failed one is ever re-sent, so only its recording is looked for on disk.
             r.Status == DictationStatus.Failed && r.HasAudio,
-            r.IsCommand)).ToList();
+            r.IsCommand,
+            IsFile: r.IsFile)).ToList();
         switch (LastDictation.Choose(entries))
         {
             case LastDictation.Choice.Retry retry:
@@ -1853,7 +1983,7 @@ public sealed class SessionController
                 Retry(records[retry.Index], paste: released && !_session.IsLocked, target: target);
                 return;
             case LastDictation.Choice.Paste paste:
-                var text = records[paste.Index].FinalText;
+                var text = records[paste.Index].OutputText;
                 if (released) await TextInserter.LeaveMenuMode();
                 if (!PasteLastIsCurrent(id)) return;
                 // The keys still held, another window in front, or focus on something that can't take text: the clipboard.
@@ -1897,11 +2027,24 @@ public sealed class SessionController
 
     // MARK: - Retry / cancel
 
+    /// <summary>
+    /// How much of a retried recording goes to the pipeline at a time, with the UI thread free in between: an hour-long
+    /// recording handed over in one go would hold it for the whole of its cutting into chunks.
+    /// </summary>
+    private const int RetryBlockSamples = AudioFormat.SampleRate * 30;
+
     /// <summary>Re-runs a saved dictation. Chunks that already succeeded are reused; only failed ones are re-sent.</summary>
     /// <param name="target">The window its text is pasted into, only while that window is in front (0: whichever is in front then).</param>
     public void Retry(DictationRecord saved, bool paste, nint target = 0)
     {
         if (State != SessionPhase.Idle) return;
+        // A transcribed file is the file transcriber's to run again (History and the tray panel never offer it here): run
+        // as a dictation, it would go out on the dictation's connections and be pasted.
+        if (saved.IsFile)
+        {
+            Note("retry → a transcribed file: left to FileTranscriber");
+            return;
+        }
         // An edit of a selection can't run again without its selection, which isn't kept; run as a dictation, it would
         // paste the instruction.
         if (saved.IsCommand)
@@ -1914,49 +2057,22 @@ public sealed class SessionController
             Hud.Show(new HudPhase.Error(issue.Message), 3);
             return;
         }
-        short[]? samples = null;
-        try
-        {
-            if (saved.HasAudio) samples = Wav.DecodeSamples(File.ReadAllBytes(saved.AudioPath));
-        }
-        catch (IOException) { }
-        if (samples == null)
+        if (!saved.HasAudio)
         {
             Hud.Show(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
             return;
         }
-        // A cancelled recording still being transcribed in the background is this run's now.
-        _keptInBackground.Remove(saved.Id);
         // The app profile it was made with, while that still exists; the global settings otherwise.
         var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
-        var record = saved.Copy();
-        record.Status = DictationStatus.Processing;
-        record.Error = null;
-        record.ProfileId = dictation.ProfileId;
-        record.ProfileName = dictation.ProfileName;
-        record.Recommendation = dictation.Recommendation?.Id();
-        // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again, and
-        // transcribed with the same language hint (a profile, or the global setting, may have changed it since).
-        var saves = dictation.ReusesTranscripts(saved.ChunkLayout, saved.ChunkLanguage);
-        // Chunks recognised on this PC for want of a network go to the provider again, now that it may be reachable.
-        var (preset, offlineChunks) = OfflineFallback.Reused(saves ? saved.ChunkTexts : new Dictionary<int, string>(), saved.OnDeviceChunks,
-                                                             usesProvider: _settings.SpeechEngine == SpeechEngine.Provider);
-        // Saved with the new layout and language, so only transcripts of the new chunks may stay (a quit mid-retry keeps them).
-        record.ChunkTexts = new Dictionary<int, string>(preset);
-        record.OnDeviceChunks = offlineChunks;
-        record.ChunkLayout = Chunker.Layout;
-        record.ChunkLanguage = dictation.Language;
-        _history.Update(record);
-        _record = record;
         _dictationSettings = dictation;
         _pasteTarget = target;
+        // Its earlier runs were counted; this one is new. (Only its ID: a run of another record still winding down after
+        // Esc must stay counted, or its late Account would count it again.)
+        _accountedRuns.Remove(saved.Id);
         // A translation dictation is translated again, into the language it was translated into then.
-        _session.Retrying(paste, record.Translation is null ? RecordingMode.Dictation : RecordingMode.Translate);
-        Hud.Model.Badge = record.Translation?.Badge;
-        Hud.ShowWorking(dictation.PolishEnabled || record.Translation != null);
-
-        var pipeline = MakePipeline(preset, dictation.Language);
-        _pipeline = pipeline;
+        _session.Retrying(paste, saved.Translation is null ? RecordingMode.Dictation : RecordingMode.Translate);
+        Hud.Model.Badge = saved.Translation?.Badge;
+        Hud.ShowWorking(dictation.PolishEnabled || saved.Translation != null);
         var processing = new CancellationTokenSource();
         _processing = processing;
         var generation = _session.Generation;
@@ -1964,10 +2080,73 @@ public sealed class SessionController
 
         async Task RunRetry()
         {
-            // Let the menu close and focus return to the previous app before pasting.
-            try { await Task.Delay(300, processing.Token); } catch (OperationCanceledException) { return; }
-            pipeline.Append(samples);
-            await Process(record, pipeline, generation, dictation, processing.Token);
+            DictationRecord? record = null;
+            try
+            {
+                // Let the menu close and focus return to the previous app before pasting.
+                try { await Task.Delay(300, processing.Token); } catch (OperationCanceledException) { return; }
+                // Read and decoded off the UI thread: an hour's recording is over 100 MB. Whatever stops it (the file gone,
+                // locked by an antivirus, unreadable, not a recording) means the same: there's nothing to re-send.
+                var audioPath = saved.AudioPath;
+                short[]? samples;
+                try
+                {
+                    samples = await Task.Run(() => Wav.DecodeSamples(File.ReadAllBytes(audioPath)));
+                }
+                catch (Exception error)
+                {
+                    Note("retry → couldn't read the recording: " + error.Message);
+                    samples = null;
+                }
+                // Esc meanwhile: Cancel has reset the session, and History is as it was.
+                if (!IsCurrent(generation, processing.Token)) return;
+                if (samples == null || _history.Records.All(r => r.Id != saved.Id))
+                {
+                    Finish(new HudPhase.Error(L("找不到这条记录的录音文件", "The recording for this entry is gone")), 3);
+                    return;
+                }
+                // A cancelled recording still being transcribed in the background is this run's now.
+                _keptInBackground.Remove(saved.Id);
+                record = saved.Copy();
+                record.Status = DictationStatus.Processing;
+                record.Error = null;
+                record.ProfileId = dictation.ProfileId;
+                record.ProfileName = dictation.ProfileName;
+                record.Recommendation = dictation.Recommendation?.Id();
+                // Saved transcripts are reused by chunk index, so only when the recording is cut into the same chunks again,
+                // and transcribed with the same language hint (a profile, or the global setting, may have changed it since).
+                var saves = dictation.ReusesTranscripts(saved.ChunkLayout, saved.ChunkLanguage);
+                // Chunks recognised on this PC for want of a network go to the provider again, now that it may be reachable.
+                var (preset, offlineChunks) = OfflineFallback.Reused(saves ? saved.ChunkTexts : new Dictionary<int, string>(), saved.OnDeviceChunks,
+                                                                     usesProvider: _settings.SpeechEngine == SpeechEngine.Provider);
+                // Saved with the new layout and language, so only transcripts of the new chunks may stay (a quit mid-retry keeps them).
+                record.ChunkTexts = new Dictionary<int, string>(preset);
+                record.OnDeviceChunks = offlineChunks;
+                record.ChunkLayout = Chunker.Layout;
+                record.ChunkLanguage = dictation.Language;
+                _history.Update(record);
+                _record = record;
+
+                // No speculative tail: see MakePipeline.
+                var pipeline = MakePipeline(preset, dictation.Language, speculate: false);
+                _pipeline = pipeline;
+                for (var start = 0; start < samples.Length; start += RetryBlockSamples)
+                {
+                    if (start > 0)
+                    {
+                        await Task.Yield();
+                        // Esc meanwhile: Cancel has kept the record and counted what was sent.
+                        if (!IsCurrent(generation, processing.Token)) return;
+                    }
+                    pipeline.Append(samples.AsSpan(start, Math.Min(RetryBlockSamples, samples.Length - start)));
+                }
+                await Process(record, pipeline, generation, dictation, processing.Token);
+                FailIfUnfinished(record, generation, processing.Token);
+            }
+            catch (Exception error)
+            {
+                FailRun(record, error, generation, processing.Token);
+            }
         }
     }
 
@@ -1980,7 +2159,13 @@ public sealed class SessionController
         if (IsCapturing) StopCapture();
         if (wasRecording)
         {
-            if (_record != null) _history.Delete(_record);
+            if (_record is { } recording)
+            {
+                // The entry goes, but what its requests cost was billed all the same (segments transcribed while the speaker
+                // went on, a tail transcribed ahead of time, clean-ups started ahead of time): counted first.
+                if (_pipeline is { } recordingPipeline) Account(recording, recordingPipeline, null, TakeBilledPolishes(), _contextSent);
+                _history.Delete(recording);
+            }
         }
         else if (_record is { } record)
         {
@@ -1993,6 +2178,10 @@ public sealed class SessionController
                 {
                     record.RawText = TranscriptJoiner.Join(record.ChunkTexts.OrderBy(p => p.Key).Select(p => p.Value));
                 }
+                // Counted before it's saved as cancelled, so the record keeps its cost: the speech-to-text answered, the
+                // clean-ups done ahead of time and dropped, and the clean-up, translation or edit answers already in. The
+                // processing still winding down then counts none of it again (see Account).
+                Account(record, pipeline, null, TakeBilledPolishes(), _contextSent);
             }
             record.Status = DictationStatus.Cancelled;
             NoteContext(record, _contextSent);
@@ -2061,6 +2250,7 @@ public sealed class SessionController
         _pasteTarget = 0;
         DropSelection();
         _processing = null;
+        _polishLedger = null;
         StopCursorContextRead();
         _cursorContext = null;
         _contextSent = new ContextSent();

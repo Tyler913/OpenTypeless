@@ -57,6 +57,23 @@ public class UsageTests
         }
     }
 
+    /// <summary>The "spend" cases of testdata/usage-cases.json, one test each.</summary>
+    public static IEnumerable<object[]> SpendCases() =>
+        Cases()["spend"]!.AsArray().Select(node => new object[] { (double)node!["usd"]!, (string)node["text"]! });
+
+    [Theory]
+    [MemberData(nameof(SpendCases))]
+    public void SpendMatchesSharedCases(double usd, string text) => Assert.Equal(text, UsageFormat.Spend(usd));
+
+    [Fact]
+    public void SpendRoundsToCentsWhereMoneyKeepsPrecision()
+    {
+        Assert.True(Cases()["spend"]!.AsArray().Count >= 8);
+        Assert.Equal("$0.175", UsageFormat.Money(0.175));
+        Assert.Equal("$0.18", UsageFormat.Spend(0.175));
+        Assert.Equal("$0", UsageFormat.Spend(double.NaN));
+    }
+
     [Fact]
     public void ParsesUsageFromTranscriptionsAndChat()
     {

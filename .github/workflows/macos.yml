@@ -138,6 +138,11 @@ jobs:
           codesign --verify --deep --strict "$app"
           archs="$(lipo -archs "$app/Contents/MacOS/OpenTypeless")"
           [[ "$archs" == "$expected" ]] || { echo "::error::The app is built for $archs, not $expected"; exit 1; }
+          # The app's accent (Assets.xcassets' AccentColor), which build-app.sh compiles with actool: without it the
+          # app falls back to the system blue.
+          accent="$(plutil -extract NSAccentColorName raw -o - "$app/Contents/Info.plist" 2>/dev/null || true)"
+          [[ "$accent" == AccentColor ]] || { echo "::error::Info.plist has no NSAccentColorName = AccentColor (found: '$accent')"; exit 1; }
+          [[ -f "$app/Contents/Resources/Assets.car" ]] || { echo "::error::No compiled asset catalog (Contents/Resources/Assets.car)"; exit 1; }
           ditto -x -k "$zip" "$RUNNER_TEMP/zip"
           cmp "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/zip/OpenTypeless.app/Contents/MacOS/OpenTypeless"
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
@@ -150,7 +155,9 @@ jobs:
               fi
             done
           fi
-          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots"
+          # On Apple silicon, also a capture through the window server (real Liquid Glass, key windows). Best effort,
+          # except that a titled window captured while not key fails the step (run_snapshots.py).
+          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" ${{ matrix.arch == 'arm64' && '--live' || '' }}
 
       # A minute of synthetic speech through the packaged app's own pipeline (--transcribe-file --realtime) against a
       # local fake provider (scripts/ci/fake_provider.py): chunking at pauses, a retry after a 503, joining and the

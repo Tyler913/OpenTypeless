@@ -655,7 +655,7 @@ private struct RecordingPlaceholder: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+            .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
             .frame(width: 96, height: 38)
             .overlay(Circle().fill(.red).frame(width: 10, height: 10).opacity(pulse ? 1 : 0.3))
             .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever()) { pulse = true } }
@@ -1149,7 +1149,8 @@ struct ModelsPage: View {
     }
 
     private func loadModels(_ id: ProviderID, speech: Bool) async -> [APIClient.ModelInfo] {
-        guard let endpoint = settings.endpoint(for: id) else { return [] }
+        // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
+        guard !UISnapshots.active, let endpoint = settings.endpoint(for: id) else { return [] }
         let client = APIClient(endpoint: endpoint)
         let models = (try? await client.listModels(outputModality: speech && id == .openrouter ? "transcription" : nil)) ?? []
         guard id != .openrouter else { return models.sorted { $0.id < $1.id } }

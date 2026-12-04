@@ -1,0 +1,421 @@
+#!/usr/bin/env python3
+"""The design tokens ("Ink & Ember", docs/DESIGN.md §UI): the same values on both platforms, and no raw font sizes.
+
+1. Parity. Every line with `// token: <name>` in macos/Sources/OpenTypeless/DesignSystem.swift and
+   windows/src/OpenTypeless/UI/DesignSystem.cs defines a colour token. Its colours are the 0xRRGGBB literals in the code
+   before the comment, in order, and its opacities the decimal numbers (with a point) there, in order; no decimals
+   means fully opaque. Both platforms must define the same tokens with the same values (only `hud.fill`'s opacity may
+   differ: a region-cut window on Windows can't be translucent). Windows' App.xaml theme dictionaries must hold the
+   same Brand colours as brushes, and the accent ramp WinUI reads must be ink. The one platform-only token is macOS'
+   `accent.system` (PLATFORM_ONLY): the asset catalog's AccentColor, ink in Light mode and a mid grey that carries white
+   in Dark mode.
+2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
+   `design-tokens: strict`, a line without `token-exempt` may not set a raw font size: Swift `.system(size:`, C#
+   `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
+3. Floor. In those files a `token-exempt` line (other than `token-exempt: icon`) may not use a size below 11 pt (Swift)
+   or 12 px (C#).
+
+    python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
+"""
+
+import json
+import os
+import re
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SWIFT_TOKENS = os.path.join(ROOT, "macos", "Sources", "OpenTypeless", "DesignSystem.swift")
+CS_TOKENS = os.path.join(ROOT, "windows", "src", "OpenTypeless", "UI", "DesignSystem.cs")
+APP_XAML = os.path.join(ROOT, "windows", "src", "OpenTypeless", "App.xaml")
+ACCENT_COLORSET = os.path.join(ROOT, "macos", "Resources", "Assets.xcassets", "AccentColor.colorset", "Contents.json")
+SWIFT_SOURCES = os.path.join(ROOT, "macos", "Sources", "OpenTypeless")
+CS_SOURCES = os.path.join(ROOT, "windows", "src", "OpenTypeless")
+
+# Every token docs/evolution/work-orders/WO-03-design-tokens.md defines; later work may add more, never fewer.
+REQUIRED_TOKENS = {
+    "ink", "onInk", "voice", "voiceFill", "caret", "warning",
+    "hud.fill", "hud.stroke", "hud.text", "hud.textSecondary", "hud.control", "hud.voice", "hud.caret", "hud.warning",
+    "hud.danger",
+    "keycap.face", "keycap.border", "keycap.lip",
+}
+# Tokens whose opacity may differ between the platforms (their colours must still match).
+OPACITY_MAY_DIFFER = {"hud.fill"}
+# Tokens only one platform defines, and which. `accent.system` is the macOS system accent (the asset catalog's
+# AccentColor): AppKit draws white on it (the selected sidebar row, an "on" switch, a checkbox, the default button), so
+# in Dark mode it is a mid grey instead of near-white ink. WinUI takes the text colour on the accent from App.xaml, so
+# Windows keeps ink with onInk and needs no such token.
+PLATFORM_ONLY = {"accent.system": "macOS"}
+# The window and a grouped-form row in macOS Dark mode, which an "on" switch track in the dark accent must stand out from.
+MACOS_DARK_WINDOW = 0x1E1E1E
+MACOS_DARK_FORM_ROW = 0x2C2C2E
+# App.xaml's Brand brushes, by token.
+XAML_BRAND_BRUSHES = {
+    "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
+    "BrandVoiceFillBrush": "voiceFill", "BrandCaretBrush": "caret", "BrandWarningBrush": "warning",
+}
+
+TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")
+HEX = re.compile(r"0x([0-9A-Fa-f]{6})\b")
+DECIMAL = re.compile(r"(?<![\w.])(\d+\.\d+)(?![\w.])")
+
+
+class TokenError(ValueError):
+    pass
+
+
+def parse_tokens(text, where="<text>"):
+    """{name: (colours, opacities)} from the `// token: <name>` lines of a DesignSystem file.
+
+    colours is a tuple of 0xRRGGBB ints, opacities a tuple as long as colours (1.0 where none is written)."""
+    tokens = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        match = TOKEN_LINE.search(line)
+        if not match or line.lstrip().startswith("//"):
+            continue
+        name = match.group(1)
+        code = line[:match.start()]
+        colours = tuple(int(h, 16) for h in HEX.findall(code))
+        opacities = tuple(float(d) for d in DECIMAL.findall(code))
+        if not colours:
+            raise TokenError(f"{where}:{number}: token {name} has no 0xRRGGBB colour")
+        if not opacities:
+            opacities = (1.0,) * len(colours)
+        elif len(opacities) != len(colours):
+            raise TokenError(f"{where}:{number}: token {name} has {len(colours)} colours but {len(opacities)} opacities")
+        if name in tokens:
+            raise TokenError(f"{where}:{number}: token {name} is defined twice")
+        tokens[name] = (colours, opacities)
+    return tokens
+
+
+def compare_tokens(swift, cs):
+    """The differences between the two platforms' tokens, as messages (empty when they agree)."""
+    problems = []
+    for name in sorted(set(swift) | set(cs)):
+        if name in PLATFORM_ONLY:
+            other, tokens = ("Windows", cs) if PLATFORM_ONLY[name] == "macOS" else ("macOS", swift)
+            if name in tokens:
+                problems.append(f"token {name} is {PLATFORM_ONLY[name]}-only, but {other} defines it too")
+            continue
+        if name not in cs:
+            problems.append(f"token {name} is on macOS but not on Windows")
+            continue
+        if name not in swift:
+            problems.append(f"token {name} is on Windows but not on macOS")
+            continue
+        (sc, so), (cc, co) = swift[name], cs[name]
+        if sc != cc:
+            problems.append(f"token {name}: macOS {hexes(sc)} ≠ Windows {hexes(cc)}")
+        elif name not in OPACITY_MAY_DIFFER and so != co:
+            problems.append(f"token {name}: opacity macOS {so} ≠ Windows {co}")
+    return problems
+
+
+def hexes(colours):
+    return "/".join(f"#{c:06X}" for c in colours)
+
+
+def luminance(rgb):
+    """WCAG relative luminance of 0xRRGGBB."""
+    def channel(byte):
+        c = byte / 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(rgb >> shift & 0xFF) for shift in (16, 8, 0))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two 0xRRGGBB colours."""
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def parse_xaml_themes(text):
+    """{theme: {key: (rgb, opacity)}} for the Color and SolidColorBrush entries of App.xaml's ThemeDictionaries."""
+    x = "{http://schemas.microsoft.com/winfx/2006/xaml}Key"
+    root = ET.fromstring(text)
+    themes = {}
+    for element in root.iter():
+        if not element.tag.endswith("ResourceDictionary.ThemeDictionaries"):
+            continue
+        for dictionary in element:
+            entries = {}
+            for item in dictionary:
+                key = item.get(x)
+                tag = item.tag.rsplit("}", 1)[-1]
+                if tag == "Color":
+                    value, opacity = (item.text or "").strip(), 1.0
+                elif tag == "SolidColorBrush":
+                    value, opacity = item.get("Color", ""), float(item.get("Opacity", "1"))
+                else:
+                    continue
+                if key and re.fullmatch(r"#[0-9A-Fa-f]{6}", value):
+                    entries[key] = (int(value[1:], 16), opacity)
+            themes[dictionary.get(x)] = entries
+    return themes
+
+
+def colorset_colours(text):
+    """(light, dark) 0xRRGGBB of an asset catalog colour set."""
+    light = dark = None
+    for entry in json.loads(text)["colors"]:
+        components = entry["color"]["components"]
+        rgb = 0
+        for channel in ("red", "green", "blue"):
+            value = components[channel]
+            byte = int(value, 16) if value.lower().startswith("0x") else (
+                round(float(value) * 255) if "." in value else int(value))
+            rgb = rgb << 8 | byte
+        appearances = entry.get("appearances", [])
+        if any(a.get("appearance") == "luminosity" and a.get("value") == "dark" for a in appearances):
+            dark = rgb
+        elif not appearances:
+            light = rgb
+    return light, dark
+
+
+SWIFT_RAW = re.compile(r"\.system\(size:")
+CS_RAW = [re.compile(r"FontSize\s*=\s*\d"), re.compile(r"Ui\.Text\([^;]*?,\s*\d+(\.\d+)?\s*[,)]")]
+SWIFT_SIZES = re.compile(r"\.system\(size:\s*([^,)]*)")
+CS_SIZES = [re.compile(r"FontSize\s*=\s*([^,;}]*)"), re.compile(r"Ui\.Text\([^;]*?,\s*(\d+(?:\.\d+)?)\s*[,)]")]
+NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])")
+
+
+def lint(text, swift, where="<text>"):
+    """Raw font sizes in a strict file, and exempt sizes under the floor, as `file:line: …` messages."""
+    if "design-tokens: strict" not in text:
+        return []
+    raw = [SWIFT_RAW] if swift else CS_RAW
+    sizes = [SWIFT_SIZES] if swift else CS_SIZES
+    floor = 11 if swift else 12
+    problems = []
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.lstrip()
+        if stripped.startswith(("//", "*", "/*")):
+            continue
+        if "token-exempt" not in line:
+            if any(pattern.search(line) for pattern in raw):
+                problems.append(f"{where}:{number}: a raw font size; use a text style or IconSize "
+                                f"(or mark the line token-exempt): {stripped}")
+            continue
+        if re.search(r"token-exempt:\s*icon\b", line):
+            continue
+        code = line.split("//", 1)[0]
+        for pattern in sizes:
+            for match in pattern.finditer(code):
+                for value in NUMBER.findall(match.group(1)):
+                    if float(value) < floor:
+                        problems.append(f"{where}:{number}: size {value} is under the {floor} floor: {stripped}")
+    return problems
+
+
+def source_files(folder, extension):
+    for directory, _, files in os.walk(folder):
+        if os.sep + "obj" in directory or os.sep + "bin" in directory:
+            continue
+        for name in sorted(files):
+            if name.endswith(extension):
+                yield os.path.join(directory, name)
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def relative(path):
+    return os.path.relpath(path, ROOT)
+
+
+class RepositoryTokens(unittest.TestCase):
+    """The repository's own tokens and sources."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.swift = parse_tokens(read(SWIFT_TOKENS), relative(SWIFT_TOKENS))
+        cls.cs = parse_tokens(read(CS_TOKENS), relative(CS_TOKENS))
+
+    def test_every_token_is_defined_on_both_platforms(self):
+        for platform, tokens in (("macOS", self.swift), ("Windows", self.cs)):
+            missing = REQUIRED_TOKENS - set(tokens)
+            self.assertFalse(missing, f"{platform} lacks the tokens {sorted(missing)}")
+
+    def test_both_platforms_have_the_same_values(self):
+        problems = compare_tokens(self.swift, self.cs)
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_app_xaml_brand_brushes_and_accent_are_the_tokens(self):
+        themes = parse_xaml_themes(read(APP_XAML))
+        self.assertEqual({"Light", "Dark"}, set(themes), "App.xaml needs Light and Dark theme dictionaries (no HighContrast)")
+        problems = []
+        for theme, index in (("Light", 0), ("Dark", 1)):
+            entries = themes[theme]
+            for key, token in XAML_BRAND_BRUSHES.items():
+                expected = self.cs[token][0][index]
+                if entries.get(key, (None,))[0] != expected:
+                    problems.append(f"App.xaml {theme} {key} should be #{expected:06X} ({token})")
+            ink = self.cs["ink"][0][index]
+            # WinUI's AccentFillColorDefaultBrush reads Dark1 in Light and Light2 in Dark.
+            ramp = "SystemAccentColorDark1" if theme == "Light" else "SystemAccentColorLight2"
+            for key in (ramp, "SystemAccentColor", "AccentFillColorDefaultBrush"):
+                if entries.get(key, (None,))[0] != ink:
+                    problems.append(f"App.xaml {theme} {key} should be ink #{ink:06X}")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_macos_accent_colour_is_accent_system(self):
+        light, dark = colorset_colours(read(ACCENT_COLORSET))
+        self.assertEqual(self.swift["accent.system"][0], (light, dark),
+                         "AccentColor.colorset should be accent.system (light, dark)")
+        # Ink in Light mode, as on Windows; only the Dark value is the system accent's own.
+        self.assertEqual(self.swift["accent.system"][0][0], self.swift["ink"][0][0], "accent.system in Light should be ink")
+
+    def test_macos_accent_carries_white(self):
+        light, dark = self.swift["accent.system"][0]
+        white = 0xFFFFFF
+        # The selected sidebar row's label and symbol, and a default button's title, are white on the accent.
+        self.assertGreaterEqual(contrast(white, light), 4.5, f"white on #{light:06X}")
+        self.assertGreaterEqual(contrast(white, dark), 4.5, f"white on #{dark:06X}")
+        # An "on" switch track in Dark mode is a non-text control: 3:1 against what it sits on.
+        self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 3.0, f"#{dark:06X} on a form row")
+        self.assertGreaterEqual(contrast(dark, MACOS_DARK_WINDOW), 3.0, f"#{dark:06X} on the window")
+
+    def test_strict_files_have_no_raw_font_sizes(self):
+        problems, strict = [], 0
+        for folder, extension, swift in ((SWIFT_SOURCES, ".swift", True), (CS_SOURCES, ".cs", False)):
+            for path in source_files(folder, extension):
+                text = read(path)
+                strict += "design-tokens: strict" in text
+                problems += lint(text, swift, relative(path))
+        self.assertGreaterEqual(strict, 2, "both DesignSystem files should be marked design-tokens: strict")
+        self.assertFalse(problems, "\n".join(problems))
+
+
+class Parser(unittest.TestCase):
+    """The checks themselves, on small samples."""
+
+    def test_reads_swift_and_csharp_token_lines(self):
+        swift = parse_tokens("""
+    static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
+    static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill
+    static let voice = Color(hex: 0xFFB020) // token: hud.voice
+    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.12, darkOpacity: 0.10) // token: keycap.border
+    // A comment that mentions // token: nothing
+""")
+        self.assertEqual(((0x2C2C30, 0xE6E6EA), (1.0, 1.0)), swift["ink"])
+        self.assertEqual(((0x18181B,), (0.94,)), swift["hud.fill"])
+        self.assertEqual(((0xFFB020,), (1.0,)), swift["hud.voice"])
+        self.assertEqual(((0x000000, 0xFFFFFF), (0.12, 0.10)), swift["keycap.border"])
+        self.assertNotIn("nothing", swift)
+        cs = parse_tokens("""
+    public static readonly (uint Light, uint Dark) Ink = (0x2C2C30, 0xE6E6EA); // token: ink
+    public static readonly (uint Rgb, double Opacity) Fill = (0x18181B, 1.0); // token: hud.fill
+    public static readonly (uint Rgb, double Opacity) Voice = (0xFFB020, 1.0); // token: hud.voice
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Border = (0x000000, 0.12, 0xFFFFFF, 0.10); // token: keycap.border
+""")
+        self.assertEqual([], compare_tokens(swift, cs))
+
+    def test_finds_differences(self):
+        swift = parse_tokens("static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink\n"
+                             "static let caret = Color(hex: 0xFF3B5C, opacity: 0.5) // token: hud.caret\n"
+                             "static let extra = Color(hex: 0x000000) // token: extra\n")
+        cs = parse_tokens("Ink = (0x2C2C30, 0xE6E6EB); // token: ink\n"
+                          "Caret = (0xFF3B5C, 1.0); // token: hud.caret\n")
+        problems = compare_tokens(swift, cs)
+        self.assertEqual(3, len(problems), problems)
+        self.assertTrue(any("ink" in p and "#E6E6EB" in p for p in problems))
+        self.assertTrue(any("hud.caret" in p and "opacity" in p for p in problems))
+        self.assertTrue(any("extra" in p and "not on Windows" in p for p in problems))
+
+    def test_a_platform_only_token_is_on_its_platform_alone(self):
+        swift = parse_tokens("static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system\n")
+        self.assertEqual([], compare_tokens(swift, {}))
+        problems = compare_tokens(swift, parse_tokens("A = (0x2C2C30, 0x757579); // token: accent.system\n"))
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("macOS-only", problems[0])
+        # Any other token still has to be on both.
+        self.assertEqual(1, len(compare_tokens(parse_tokens("A = (0x000000); // token: other\n"), {})))
+
+    def test_contrast_ratios(self):
+        self.assertAlmostEqual(21.0, contrast(0xFFFFFF, 0x000000), places=2)
+        self.assertAlmostEqual(1.0, contrast(0x757579, 0x757579), places=6)
+        # The figures the work order gives for #757579, and the reason ink can't be the dark accent.
+        self.assertAlmostEqual(4.59, contrast(0xFFFFFF, 0x757579), places=2)
+        self.assertAlmostEqual(3.04, contrast(0x757579, 0x2C2C2E), delta=0.01)
+        self.assertLess(contrast(0xFFFFFF, 0xE6E6EA), 1.3)
+
+    def test_hud_fill_opacity_may_differ(self):
+        swift = parse_tokens("static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill\n")
+        self.assertEqual([], compare_tokens(swift, parse_tokens("Fill = (0x18181B, 1.0); // token: hud.fill\n")))
+        self.assertEqual(1, len(compare_tokens(swift, parse_tokens("Fill = (0x18181C, 0.94); // token: hud.fill\n"))))
+
+    def test_rejects_malformed_token_lines(self):
+        with self.assertRaises(TokenError):
+            parse_tokens("static let ink = Color.primary // token: ink\n")
+        with self.assertRaises(TokenError):
+            parse_tokens("Border = (0x000000, 0.12, 0xFFFFFF); // token: keycap.border\n")
+        with self.assertRaises(TokenError):
+            parse_tokens("A = (0x000000); // token: a\nB = (0x000000); // token: a\n")
+
+    def test_reads_app_xaml_theme_dictionaries(self):
+        themes = parse_xaml_themes("""<Application xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"><Application.Resources><ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+              <ResourceDictionary x:Key="Light">
+                <SolidColorBrush x:Key="BrandInkBrush" Color="#2C2C30" />
+                <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#2C2C30" Opacity="0.9" />
+                <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
+              </ResourceDictionary>
+              <ResourceDictionary x:Key="Dark"><Color x:Key="SystemAccentColorLight2">#E6E6EA</Color></ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries></ResourceDictionary></Application.Resources></Application>""")
+        self.assertEqual((0x2C2C30, 1.0), themes["Light"]["BrandInkBrush"])
+        self.assertEqual((0x2C2C30, 0.9), themes["Light"]["AccentFillColorSecondaryBrush"])
+        self.assertEqual((0x2C2C30, 1.0), themes["Light"]["SystemAccentColorDark1"])
+        self.assertEqual((0xE6E6EA, 1.0), themes["Dark"]["SystemAccentColorLight2"])
+
+    def test_reads_colour_sets_in_hex_or_fractions(self):
+        text = json.dumps({"colors": [
+            {"idiom": "universal", "color": {"color-space": "srgb", "components": {"red": "0x2C", "green": "0x2C", "blue": "0x30", "alpha": "1.000"}}},
+            {"idiom": "universal", "appearances": [{"appearance": "luminosity", "value": "dark"}],
+             "color": {"color-space": "srgb", "components": {"red": "0.902", "green": "0.902", "blue": "0.918", "alpha": "1.000"}}},
+        ]})
+        self.assertEqual((0x2C2C30, 0xE6E6EA), colorset_colours(text))
+
+    def test_lint_flags_raw_sizes_only_in_strict_files(self):
+        swift = "// design-tokens: strict\n" \
+                "Text(a).font(.system(size: 12))\n" \
+                "Text(b).textStyle(.body)\n" \
+                ".font(.system(size: large ? 17 : 12, weight: .semibold)) // token-exempt: keycap glyph\n" \
+                "/// Docs may say .system(size: 9) in a comment\n"
+        problems = lint(swift, True, "A.swift")
+        self.assertEqual(1, len(problems), problems)
+        self.assertTrue(problems[0].startswith("A.swift:2:"))
+        self.assertEqual([], lint(swift.replace("design-tokens: strict", ""), True))
+
+        cs = "// design-tokens: strict\n" \
+             "var a = Ui.Text(\"x\", 12.5, wrap: true);\n" \
+             "var b = new TextBlock { FontSize = 13 };\n" \
+             "var c = Ui.Text(\"x\", TextRole.Body);\n" \
+             "var d = Ui.Icon(Glyphs.Help, IconSize.Regular);\n" \
+             "var e = Ui.Text(L(\"一\", \"one\"), 14);\n"
+        problems = lint(cs, False, "B.cs")
+        self.assertEqual(["B.cs:2", "B.cs:3", "B.cs:6"], [p.split(": ", 1)[0] for p in problems])
+
+    def test_floor_applies_to_exempt_lines_except_icons(self):
+        swift = "// design-tokens: strict\n" \
+                ".font(.system(size: 10)) // token-exempt: legend\n" \
+                ".font(.system(size: 9)) // token-exempt: icon\n" \
+                ".font(.system(size: large ? 17 : 12)) // token-exempt: keycap glyph\n"
+        problems = lint(swift, True, "A.swift")
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("A.swift:2:", problems[0])
+        cs = "// design-tokens: strict\n" \
+             "FontSize = _large ? 17 : 11, // token-exempt: keycap glyph\n" \
+             "FontSize = 12, // token-exempt: keycap glyph\n"
+        problems = lint(cs, False, "B.cs")
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("B.cs:2:", problems[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,10 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Input;
 using OpenTypeless.Native;
@@ -9,6 +12,8 @@ using OpenTypeless.Services;
 using OpenTypeless.Session;
 using TypelessCore;
 using Windows.Graphics;
+
+// design-tokens: strict
 
 namespace OpenTypeless.UI;
 
@@ -66,6 +71,8 @@ public sealed class PopoverWindow : Window
             e.Cancel = true;
             Dismiss();
         };
+        // The Brand brushes are resolved as the content is built, so a theme switch while it's open builds it again.
+        _root.ActualThemeChanged += (_, _) => RefreshIfOpen();
         _controller.StateChanged += RefreshIfOpen;
         _history.Changed += RefreshIfOpen;
         // The on-device model's download: only its start and end change what's shown, not each percent.
@@ -181,7 +188,7 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement BuildContent()
     {
-        var stack = new StackPanel { Spacing = 14, Padding = new Thickness(16, 16, 16, 12), Width = WidthDips };
+        var stack = new StackPanel { Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips };
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
         if (SpendModule() is { } spend) stack.Children.Add(spend);
@@ -196,7 +203,7 @@ public sealed class PopoverWindow : Window
             Background = Palette.Theme("CardBackgroundFillColorSecondaryBrush"),
             BorderBrush = Palette.Theme("DividerStrokeColorDefaultBrush"),
             BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(10, 8, 10, 8),
+            Padding = new Thickness(Space.S),
             Child = Footer(),
         };
         var grid = new Grid { Width = WidthDips };
@@ -215,16 +222,17 @@ public sealed class PopoverWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(new AppTile { TileSize = 28 });
-        var name = Ui.Text("OpenTypeless", 14, FontWeights.SemiBold);
+        var name = Ui.Text("OpenTypeless", TextRole.Headline);
         name.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(name, 1);
         grid.Children.Add(name);
-        // Idle shows nothing when everything is set up: the pill only speaks up when something needs attention.
+        // A pill only while something is under way; what needs setting up is said once, by its notice below (as the
+        // settings sidebar marks it with a dot, not a pill).
         var pill = _controller.State switch
         {
-            SessionPhase.Recording => new StatusPill(L("录音中", "Recording"), Tint.Red),
-            SessionPhase.Processing => new StatusPill(L("处理中", "Processing"), Tint.Blue),
-            _ => NeedsSetup() ? new StatusPill(L("需要完成设置", "Setup needed"), Tint.Orange) : null,
+            SessionPhase.Recording => Pill(L("录音中", "Recording"), Brand.VoiceBrush),
+            SessionPhase.Processing => Pill(L("处理中", "Processing"), Brand.CaretBrush),
+            _ => null,
         };
         if (pill != null)
         {
@@ -234,61 +242,156 @@ public sealed class PopoverWindow : Window
         return grid;
     }
 
+    /// <summary>A <see cref="StatusPill"/> in a Brand colour: a dot and the text in it, on the colour at 13 %.</summary>
+    private static Border Pill(string text, Brush brush)
+    {
+        var label = Ui.Text(text, TextRole.Caption, brush);
+        label.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
+        var dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = 6, Height = 6, Fill = brush, VerticalAlignment = VerticalAlignment.Center };
+        return new Border
+        {
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(Space.S, 2, Space.S, 3),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = brush is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = 0.13 } : null,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { dot, label } },
+        };
+    }
+
     /// <summary>
-    /// What the app is doing, on a card like a Quick Settings tile: a glyph in a circle coloured by the state, and how to
-    /// dictate.
+    /// What the app is doing, on a tile like Quick Settings': the app's mark in a neutral circle, coloured by the state
+    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), and how to dictate.
     /// </summary>
     private FrameworkElement StatusModule()
     {
-        var (glyph, brush) = _controller.State switch
+        var title = _controller.State switch
         {
-            SessionPhase.Recording => (Glyphs.Speech, Palette.Brush(Tint.Red)),
-            SessionPhase.Processing => (Glyphs.Sync, Palette.Brush(Tint.Blue)),
-            _ => (Glyphs.Microphone, Palette.Brush(Tint.Accent)),
-        };
-        var circle = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(18),
-            Background = brush,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new FontIcon
-            {
-                Glyph = Icons.Glyph(glyph, 18, filled: true),
-                FontFamily = Icons.Font,
-                FontSize = 18,
-                Foreground = new SolidColorBrush(Microsoft.UI.Colors.White),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        FrameworkElement title = _controller.State switch
-        {
-            SessionPhase.Recording => Ui.Text(L("录音中", "Recording"), 14, FontWeights.SemiBold),
-            SessionPhase.Processing => Ui.Text(L("处理中", "Processing"), 14, FontWeights.SemiBold),
-            _ => new StackPanel
+            SessionPhase.Recording => Ui.Text(L("录音中", "Recording"), TextRole.Headline),
+            SessionPhase.Processing => Ui.Text(L("处理中", "Processing"), TextRole.Headline),
+            _ => (FrameworkElement)new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 6,
                 Children =
                 {
-                    Centered(Ui.Text(L("按住", "Hold"), 14, FontWeights.SemiBold)),
+                    Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
                     new KeyCaps { Caps = _settings.Hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
-                    Centered(Ui.Text(L("说话", "and speak"), 14, FontWeights.SemiBold)),
+                    Centered(Ui.Text(L("说话", "and speak"), TextRole.Headline)),
                 },
             },
         };
-        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), 12, foreground: Ui.Secondary);
+        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Caption, Ui.Secondary);
         tip.TextTrimming = TextTrimming.CharacterEllipsis;
-        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center, Children = { title, tip } };
-        var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(12) };
+        var text = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { title, tip } };
+        var grid = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.M) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(circle);
+        grid.Children.Add(StatusMark(_controller.State));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
-        return Card.Make(grid);
+        return Module(grid);
+    }
+
+    /// <summary>A block of the panel: the control fill, like the macOS panel's modules, in the overlay radius.</summary>
+    private static Border Module(UIElement child) => new()
+    {
+        Background = Palette.Theme("ControlFillColorSecondaryBrush"),
+        BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+        BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(Radius.Overlay),
+        Child = child,
+    };
+
+    /// <summary>
+    /// The status module's mark: the brand's voice bars and caret in a neutral 34 px circle. At rest all ink; while
+    /// recording the bars are amber and breathe; while processing the caret is crimson and a 2 px crimson arc turns
+    /// round the circle once every 1.2 s. With animations off nothing moves: the bars stay still and the arc stands at
+    /// 30 %.
+    /// </summary>
+    private static FrameworkElement StatusMark(SessionPhase state)
+    {
+        const double size = 34;
+        var mark = new VoiceBars
+        {
+            TileSize = 22,
+            BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
+            CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var circle = new Grid { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(circle, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        circle.Children.Add(new Border { CornerRadius = new CornerRadius(size / 2), Background = Palette.Theme("ControlFillColorSecondaryBrush") });
+        circle.Children.Add(mark);
+        if (state == SessionPhase.Recording)
+        {
+            mark.Loaded += (_, _) => Pulse(mark);
+        }
+        else if (state == SessionPhase.Processing)
+        {
+            var ring = Arc(size, Brand.CaretBrush);
+            circle.Children.Add(ring);
+            ring.Loaded += (_, _) => Spin(ring, size);
+        }
+        return circle;
+    }
+
+    /// <summary>An arc over 30 % of a circle of <paramref name="size"/>, 2 px wide, from the top clockwise.</summary>
+    private static Microsoft.UI.Xaml.Shapes.Path Arc(double size, Brush brush)
+    {
+        var centre = size / 2;
+        var radius = centre - 1;
+        var sweep = 0.3 * 2 * Math.PI;
+        var figure = new PathFigure { StartPoint = new Windows.Foundation.Point(centre, centre - radius), IsClosed = false, IsFilled = false };
+        figure.Segments.Add(new ArcSegment
+        {
+            Point = new Windows.Foundation.Point(centre + radius * Math.Sin(sweep), centre - radius * Math.Cos(sweep)),
+            Size = new Windows.Foundation.Size(radius, radius),
+            SweepDirection = SweepDirection.Clockwise,
+            IsLargeArc = false,
+        });
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        return new Microsoft.UI.Xaml.Shapes.Path
+        {
+            Data = geometry,
+            Width = size,
+            Height = size,
+            Stroke = brush,
+            StrokeThickness = 2,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+        };
+    }
+
+    /// <summary>Turns the arc round once every 1.2 s, for as long as it's shown; not with animations off.</summary>
+    private static void Spin(FrameworkElement ring, double size)
+    {
+        if (Motion.Reduced) return;
+        var visual = ElementCompositionPreview.GetElementVisual(ring);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = new Vector3((float)(size / 2), (float)(size / 2), 0);
+        var turn = compositor.CreateScalarKeyFrameAnimation();
+        turn.InsertKeyFrame(0f, 0f);
+        turn.InsertKeyFrame(1f, 360f, compositor.CreateLinearEasingFunction());
+        turn.Duration = TimeSpan.FromSeconds(1.2);
+        turn.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("RotationAngleInDegrees", turn);
+    }
+
+    /// <summary>The recording bars breathe (full, 55 %, full), at the standard pace; not with animations off.</summary>
+    private static void Pulse(FrameworkElement mark)
+    {
+        if (Motion.Reduced) return;
+        var visual = ElementCompositionPreview.GetElementVisual(mark);
+        var breathe = visual.Compositor.CreateScalarKeyFrameAnimation();
+        breathe.InsertKeyFrame(0f, 1f);
+        breathe.InsertKeyFrame(0.5f, 0.55f);
+        breathe.InsertKeyFrame(1f, 1f);
+        // Out and back, each way a few standard steps, about as fast as the macOS spring.
+        breathe.Duration = Motion.Standard * 4;
+        breathe.IterationBehavior = AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Opacity", breathe);
     }
 
     /// <summary>
@@ -298,20 +401,20 @@ public sealed class PopoverWindow : Window
     private static FrameworkElement? SpendModule()
     {
         if (UsageStore.Shared.MonthlySpend is not { } month) return null;
-        var title = Ui.Text(L("本月花费", "Spent this month"), 13, FontWeights.SemiBold);
+        var title = Ui.Text(L("本月花费", "Spent this month"), TextRole.Body);
         title.VerticalAlignment = VerticalAlignment.Center;
-        var amount = Ui.Text(UsageFormat.Money(month.Spent), 14, FontWeights.SemiBold);
+        var amount = Ui.Text(UsageFormat.Spend(month.Spent), TextRole.Headline);
         amount.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(amount, 1);
-        var figures = new Grid { ColumnSpacing = 8 };
+        var figures = new Grid { ColumnSpacing = Space.S };
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         figures.Children.Add(title);
         figures.Children.Add(amount);
-        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(12, 10, 12, 10) };
+        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(Space.M, 10, Space.M, 10) };
         panel.Children.Add(figures);
         panel.Children.Add(HomePage.LimitBar(month.Spent, month.Limit, new Thickness(0)));
-        return Card.Make(panel);
+        return Module(panel);
     }
 
     private static TextBlock Centered(TextBlock text)
@@ -320,12 +423,6 @@ public sealed class PopoverWindow : Window
         return text;
     }
 
-    /// <summary>
-    /// Whether a setup issue (a missing key, or the on-device model not downloaded, or microphone permission) is shown in
-    /// <see cref="Warnings"/>. With on-device recognition a missing key isn't one.
-    /// </summary>
-    private bool NeedsSetup() => SpeechModel.SetupIssue(_settings) != null || !Permissions.MicrophoneGranted;
-
     private FrameworkElement? Warnings()
     {
         var items = SetupIssues.Current(_settings);
@@ -333,7 +430,7 @@ public sealed class PopoverWindow : Window
         var update = UpdateBanner();
         if (items.Count == 0 && failed == null && update == null) return null;
 
-        var stack = new StackPanel { Spacing = 8 };
+        var stack = new StackPanel { Spacing = Space.S };
         foreach (var (text, page) in items)
         {
             var fix = new Button { Content = L("设置", "Fix") };
@@ -342,6 +439,7 @@ public sealed class PopoverWindow : Window
                 Dismiss();
                 _openSettings(page);
             };
+            // Warning severity: the system's own yellow, the panel's one word about it.
             stack.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
         }
         if (failed != null)
@@ -401,16 +499,15 @@ public sealed class PopoverWindow : Window
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(5).ToList();
         if (records.Count == 0) return null;
         var stack = new StackPanel { Spacing = 6 };
-        var header = new Grid { Padding = new Thickness(4, 0, 4, 0) };
+        var header = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(Ui.Text(L("最近", "Recent"), 11.5, FontWeights.SemiBold, Ui.Secondary));
-        if (records.Count > 0)
-        {
-            var hint = Ui.Text(L("点击复制", "Click to copy"), 11, foreground: Ui.Tertiary);
-            Grid.SetColumn(hint, 1);
-            header.Children.Add(hint);
-        }
+        var title = Ui.Text(L("最近", "Recent"), TextRole.Caption, Ui.Secondary);
+        title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
+        header.Children.Add(title);
+        var hint = Ui.Text(L("点击复制", "Click to copy"), TextRole.Caption, Ui.Tertiary);
+        Grid.SetColumn(hint, 1);
+        header.Children.Add(hint);
         stack.Children.Add(header);
 
         var list = new StackPanel { Spacing = 1 };
@@ -422,17 +519,20 @@ public sealed class PopoverWindow : Window
     private Button RecentRow(DictationRecord record)
     {
         var copied = _copiedId == record.Id;
-        var text = Ui.Text(Formatting.OneLine(record.OutputText), 13, wrap: true);
+        var text = Ui.Text(Formatting.OneLine(record.OutputText), TextRole.Body, wrap: true);
         text.MaxLines = 2;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
-        var meta = Ui.Text($"{Formatting.ShortStamp(record.Date)} · {Formatting.DurationLabel(record.Duration)}", 11, foreground: Ui.Tertiary);
+        var meta = Ui.Text($"{Formatting.ShortStamp(record.Date)} · {Formatting.DurationLabel(record.Duration)}", TextRole.Caption, Ui.Tertiary);
         var grid = new Grid { ColumnSpacing = 10 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(new StackPanel { Spacing = 3, Children = { text, meta } });
-        var icon = Ui.Icon(copied ? Glyphs.Completed : Glyphs.Copy, 12, copied ? Palette.Brush(Tint.Green) : Ui.Tertiary, filled: copied);
+        // The copy glyph only under the pointer (or with keyboard focus), and the check once copied: "Click to copy"
+        // says it for every row.
+        var icon = Ui.Icon(copied ? Glyphs.Completed : Glyphs.Copy, IconSize.Small, copied ? Palette.Brush(Tint.Green) : Ui.Secondary, filled: copied);
         icon.VerticalAlignment = VerticalAlignment.Top;
         icon.Margin = new Thickness(0, 3, 0, 0);
+        icon.Opacity = copied ? 1 : 0;
         Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
 
@@ -441,11 +541,20 @@ public sealed class PopoverWindow : Window
             Content = grid,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(8, 7, 8, 7),
+            Padding = new Thickness(Space.S, 7, Space.S, 7),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, record.OutputText);
+        if (!copied)
+        {
+            void Show(bool shown) => icon.Opacity = shown ? 1 : 0;
+            button.PointerEntered += (_, _) => Show(true);
+            button.PointerExited += (_, _) => Show(button.FocusState == FocusState.Keyboard);
+            button.PointerCanceled += (_, _) => Show(false);
+            button.GotFocus += (_, _) => Show(button.FocusState == FocusState.Keyboard);
+            button.LostFocus += (_, _) => Show(false);
+        }
         button.Click += (_, _) =>
         {
             TextInserter.CopyToClipboard(record.OutputText);
@@ -467,71 +576,82 @@ public sealed class PopoverWindow : Window
         return button;
     }
 
+    /// <summary>
+    /// The band's five commands, icon-only and evenly spread, each named by its tooltip (with the shortcut, when there
+    /// is one) and for Narrator: Settings, History, Scratchpad, Paste last dictation, Quit.
+    /// </summary>
     private FrameworkElement Footer()
     {
-        var grid = new Grid { ColumnSpacing = 4 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var grid = new Grid();
+        for (var i = 0; i < 5; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var settings = LabeledButton(Glyphs.Settings, L("设置", "Settings"));
+        var settings = Command(Glyphs.Settings, L("设置", "Settings"));
         settings.Click += (_, _) =>
         {
             Dismiss();
             _openSettings(null);
         };
-        grid.Children.Add(settings);
 
-        var history = LabeledButton(Glyphs.History, L("历史", "History"));
+        var history = Command(Glyphs.History, L("历史", "History"));
         history.Click += (_, _) =>
         {
             Dismiss();
             _openSettings(SettingsPage.History);
         };
-        Grid.SetColumn(history, 1);
-        grid.Children.Add(history);
 
-        // The Scratchpad, to dictate a note; its tooltip shows the shortcut, when there is one.
-        var scratchpad = new Button { Content = Ui.Icon(Glyphs.Page, 16), Style = Subtle };
-        Ui.Label(scratchpad, L("草稿本", "Scratchpad"));
-        ToolTipService.SetToolTip(scratchpad, L("草稿本", "Scratchpad")
-            + (_settings.Shortcut(ShortcutAction.OpenScratchpad) is { } scratchpadShortcut ? $" ({scratchpadShortcut.DisplayName})" : ""));
+        // The Scratchpad, to dictate a note.
+        var scratchpad = Command(Glyphs.Page, L("草稿本", "Scratchpad"), _settings.Shortcut(ShortcutAction.OpenScratchpad)?.DisplayName);
         scratchpad.Click += (_, _) =>
         {
             Dismiss();
             ScratchpadWindow.Open();
         };
-        Grid.SetColumn(scratchpad, 2);
-        grid.Children.Add(scratchpad);
 
-        // Puts the newest dictation at the cursor of the window that had focus before the panel opened; its tooltip shows
-        // the shortcut, when there is one.
+        // Puts the newest dictation at the cursor of the window that had focus before the panel opened.
         var action = ShortcutAction.PasteLastDictation;
-        var pasteLast = new Button
-        {
-            Content = Ui.Icon(Glyphs.Paste, 16),
-            Style = Subtle,
-            IsEnabled = _controller.State == SessionPhase.Idle && _history.Records.Count > 0,
-        };
-        Ui.Label(pasteLast, action.Title());
-        ToolTipService.SetToolTip(pasteLast, action.Title() + (_settings.Shortcut(action) is { } shortcut ? $" ({shortcut.DisplayName})" : ""));
+        var pasteLast = Command(Glyphs.Paste, action.Title(), _settings.Shortcut(action)?.DisplayName,
+                                enabled: _controller.State == SessionPhase.Idle && _history.Records.Count > 0);
         pasteLast.Click += (_, _) =>
         {
             Dismiss();
             _controller.PasteLastDictation(null, _windowBefore);
         };
-        Grid.SetColumn(pasteLast, 3);
-        grid.Children.Add(pasteLast);
 
-        var quit = new Button { Content = Ui.Icon(Glyphs.Power, 16), Style = Subtle };
-        Ui.Label(quit, L("退出 OpenTypeless", "Quit OpenTypeless"));
+        var quit = Command(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"));
         quit.Click += (_, _) => _quit();
-        Grid.SetColumn(quit, 5);
-        grid.Children.Add(quit);
+
+        Button[] commands = [settings, history, scratchpad, pasteLast, quit];
+        for (var i = 0; i < commands.Length; i++)
+        {
+            Grid.SetColumn(commands[i], i);
+            grid.Children.Add(commands[i]);
+        }
         return grid;
+    }
+
+    /// <summary>
+    /// An icon-only command of the band: a 16 px regular glyph in a <see cref="Subtle"/> button, named for its tooltip and
+    /// for Narrator. Disabled, it fades to 40 % and keeps no fill or border, so it never looks like a pressed box.
+    /// </summary>
+    private static Button Command(string glyph, string title, string? shortcut = null, bool enabled = true)
+    {
+        var button = new Button
+        {
+            Content = Ui.Icon(glyph, IconSize.Medium),
+            Style = Subtle,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            IsEnabled = enabled,
+        };
+        Ui.Label(button, title);
+        if (shortcut != null) ToolTipService.SetToolTip(button, $"{title} ({shortcut})");
+        var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        button.Resources["ButtonBackgroundDisabled"] = transparent;
+        button.Resources["ButtonBorderBrushDisabled"] = transparent;
+        // The fade alone says it's off: the glyph keeps the text colour rather than also turning the disabled grey.
+        button.Resources["ButtonForegroundDisabled"] = Ui.Primary;
+        button.Opacity = enabled ? 1 : 0.4;
+        button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : 0.4;
+        return button;
     }
 
     /// <summary>A button with no fill or border until the pointer is over it, like the ones in Windows' own flyouts.</summary>
@@ -545,20 +665,5 @@ public sealed class PopoverWindow : Window
             style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 7, 10, 7)));
             return style;
         }
-    }
-
-    private static Button LabeledButton(string glyph, string text)
-    {
-        var button = new Button
-        {
-            Style = Subtle,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { Ui.Icon(glyph, 16), new TextBlock { Text = text } },
-            },
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, text);
-        return button;
     }
 }

@@ -8,6 +8,64 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                The design tokens' Brand colours as brushes that follow the theme (UI/DesignSystem.cs `Brand` holds the
+                same values; scripts/ci/test_design_tokens.py keeps them equal), and the app accent: ink. WinUI's accent
+                brushes read the SystemAccentColor ramp (AccentFillColorDefaultBrush is Dark1 in Light, Light2 in Dark),
+                and the brushes are set too, so every control takes the ink accent. No HighContrast dictionary: high
+                contrast keeps the system's own colours.
+            -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BrandInkBrush" Color="#2C2C30" />
+                    <SolidColorBrush x:Key="BrandOnInkBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="BrandVoiceBrush" Color="#A86400" />
+                    <SolidColorBrush x:Key="BrandVoiceFillBrush" Color="#FFA000" />
+                    <SolidColorBrush x:Key="BrandCaretBrush" Color="#D41239" />
+                    <SolidColorBrush x:Key="BrandWarningBrush" Color="#A87E00" />
+
+                    <Color x:Key="SystemAccentColor">#2C2C30</Color>
+                    <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
+                    <Color x:Key="SystemAccentColorDark2">#232326</Color>
+                    <Color x:Key="SystemAccentColorDark3">#18181A</Color>
+                    <Color x:Key="SystemAccentColorLight1">#B8B8BF</Color>
+                    <Color x:Key="SystemAccentColorLight2">#E6E6EA</Color>
+                    <Color x:Key="SystemAccentColorLight3">#F4F4F6</Color>
+
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#2C2C30" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#2C2C30" Opacity="0.9" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#2C2C30" Opacity="0.8" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#232326" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#18181A" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#2C2C30" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BrandInkBrush" Color="#E6E6EA" />
+                    <SolidColorBrush x:Key="BrandOnInkBrush" Color="#141416" />
+                    <SolidColorBrush x:Key="BrandVoiceBrush" Color="#FFB020" />
+                    <SolidColorBrush x:Key="BrandVoiceFillBrush" Color="#FFB020" />
+                    <SolidColorBrush x:Key="BrandCaretBrush" Color="#FF4D6A" />
+                    <SolidColorBrush x:Key="BrandWarningBrush" Color="#FFD60A" />
+
+                    <Color x:Key="SystemAccentColor">#E6E6EA</Color>
+                    <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
+                    <Color x:Key="SystemAccentColorDark2">#232326</Color>
+                    <Color x:Key="SystemAccentColorDark3">#18181A</Color>
+                    <Color x:Key="SystemAccentColorLight1">#B8B8BF</Color>
+                    <Color x:Key="SystemAccentColorLight2">#E6E6EA</Color>
+                    <Color x:Key="SystemAccentColorLight3">#F4F4F6</Color>
+
+                    <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#E6E6EA" />
+                    <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E6E6EA" Opacity="0.9" />
+                    <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#E6E6EA" Opacity="0.8" />
+                    <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#F4F4F6" />
+                    <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#F4F4F6" />
+                    <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#E6E6EA" />
+                    <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#141416" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -52,6 +52,18 @@ import Testing
         }
     }
 
+    @Test func spendMatchesSharedCases() throws {
+        let cases = try Self.cases()["spend"] as! [[String: Any]]
+        #expect(cases.count >= 8)
+        for item in cases {
+            // Not RequestUsage.number, which refuses the negative case.
+            let usd = (item["usd"] as! NSNumber).doubleValue
+            #expect(UsageFormat.spend(usd) == item["text"] as! String, "\(usd)")
+        }
+        // A single dictation's cost keeps its precision.
+        #expect(UsageFormat.money(0.175) == "$0.175")
+    }
+
     private func json(_ text: String) -> Any { try! JSONSerialization.jsonObject(with: Data(text.utf8)) }
 
     @Test func parsesUsageFromTranscriptionsAndChat() {

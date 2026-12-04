@@ -26,6 +26,7 @@ enum UISnapshots {
         // `--dark`: dark appearance whatever the system uses, so README screenshots match each other.
         if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         else if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
+        if live { prepareLiveApp() }
         let dir = URL(fileURLWithPath: outputDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let controller = SessionController()
@@ -61,6 +62,7 @@ enum UISnapshots {
                         SettingsDetailView(navigation: navigation, controller: controller)
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
+                    .environment(\.controlActiveState, .key)
                     try save(NSHostingView(rootView: view), size: NSSize(width: 960, height: 660), to: url)
                 }
             }
@@ -72,25 +74,36 @@ enum UISnapshots {
                     window.center()
                     try showAndCapture(window, to: url)
                 } else {
-                    try save(NSHostingView(rootView: view.background(Color(nsColor: .windowBackgroundColor))), size: OnboardingView.size, to: url)
+                    let page = view.background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key)
+                    try save(NSHostingView(rootView: page), size: OnboardingView.size, to: url)
                 }
             }
             // The Scratchpad with sample notes (never saved), the newest selected.
             let store = ScratchpadStore.sample()
             let model = ScratchpadModel()
             model.selection = store.notes.notes.first?.id
-            let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
             let scratchpadURL = dir.appendingPathComponent("scratchpad-\(language.rawValue).png")
             if live {
+                let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
                 scratchpad.center()
                 try showAndCapture(scratchpad, to: scratchpadURL)
             } else {
-                try save(scratchpad.contentView!, size: NSSize(width: 780, height: 520), to: scratchpadURL)
+                // The window's two panes side by side, built like the settings pages above: the split view
+                // controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the
+                // width the window opens with (`makeWindow`'s minimumThickness).
+                let view = HStack(spacing: 0) {
+                    ScratchpadSidebar(store: store, model: model).frame(width: 220)
+                    Divider()
+                    ScratchpadDetail(store: store, model: model)
+                }
+                .background(Color(nsColor: .windowBackgroundColor))
+                .environment(\.controlActiveState, .key)
+                try save(NSHostingView(rootView: view), size: NSSize(width: 780, height: 520), to: scratchpadURL)
             }
 
             let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
                 .background(Color(nsColor: .windowBackgroundColor))
-            let host = NSHostingView(rootView: popover)
+            let host = NSHostingView(rootView: activeLook(popover))
             try save(host, size: host.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue).png"))
         }
 
@@ -119,7 +132,8 @@ enum UISnapshots {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
-                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)))
+                LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+                .environment(\.controlActiveState, .key))
             try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: 110), to: dir.appendingPathComponent("\(name).png"))
         }
         if live { try checkPopover(controller: controller, dir: dir) }
@@ -136,27 +150,38 @@ enum UISnapshots {
             throw failure("No status button for the live popover")
         }
         popover.show(from: button)
+        defer {
+            popover.close()
+            NSStatusBar.system.removeStatusItem(item)
+        }
         // The popover takes the menu bar's appearance, not the app's.
         if let forced = NSApp.appearance { popover.window?.appearance = forced }
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        // A live run promises popover-live.png: no window to capture is a failure here, not a picture found missing later.
+        guard let window = popover.window else { throw failure("The live popover has no window") }
         let icon = buttonWindow.convertToScreen(button.convert(button.bounds, to: nil))
-        if let window = popover.window, let screen = buttonWindow.screen {
-            let frame = window.frame
+        let frame = window.frame
+        if let screen = buttonWindow.screen {
             print(String(format: "icon midX %.0f, bottom %.0f | popover x %.0f–%.0f, y %.0f–%.0f | screen top %.0f, menu bar bottom %.0f",
                          icon.midX, icon.minY, frame.minX, frame.maxX, frame.minY, frame.maxY,
                          screen.frame.maxY, screen.visibleFrame.maxY))
             print("popover under icon:", frame.minX <= icon.midX && icon.midX <= frame.maxX,
                   "| below menu bar:", frame.maxY <= icon.minY + 1,
                   "| fully on screen:", screen.frame.contains(frame))
-            try capture(window, to: dir.appendingPathComponent("popover-live.png"))
         }
-        popover.close()
-        NSStatusBar.system.removeStatusItem(item)
+        try capture(window, to: dir.appendingPathComponent("popover-live.png"))
     }
 
     /// `--live`: show windows on screen briefly and capture them with the window server, so Liquid
     /// Glass (which offscreen rendering can't draw) shows up as it really looks.
     static var live: Bool { CommandLine.arguments.contains("--live") }
+
+    /// Off screen no window is ever key, so controls draw as in a window in the background (grey switches, grey
+    /// prominent buttons). Tell SwiftUI the window is key, as it is while someone uses it. A `--live` capture is of a
+    /// real window, and is left as it is.
+    private static func activeLook<V: View>(_ view: V) -> AnyView {
+        live ? AnyView(view) : AnyView(view.environment(\.controlActiveState, .key))
+    }
 
     private static func failure(_ message: String) -> NSError {
         NSError(domain: "OpenTypeless.UISnapshots", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
@@ -181,10 +206,60 @@ enum UISnapshots {
         try data.write(to: url)
     }
 
+    /// What a live run's error says when a window wasn't key: run_snapshots.py looks for it in the app's output, since
+    /// a capture of a window in the background must fail the run, unlike a runner that can't capture at all.
+    static let notKeyMarker = "[not-key]"
+
+    /// `--live`, before the first window: a regular app that has finished launching and asks to be active. The snapshots
+    /// run before (instead of) `app.run()`, so nothing else would finish launching, and an accessory app that never did
+    /// is left in the background: its windows are captured grey, as windows of an inactive app.
+    private static func prepareLiveApp() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.finishLaunching()
+        requestActivation()
+    }
+
+    /// Asks to be the active app: the cooperative `activate()` first (macOS 14+), the old forced request if that
+    /// isn't granted within a second.
+    private static func requestActivation() {
+        NSApp.activate()
+        if !pumpEvents(for: 1, until: { NSApp.isActive }) {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    /// Runs the event loop for up to `seconds`, or until `done` holds, dispatching events as `app.run()` does: the
+    /// window server reports activation and key-window changes as events, which a bare `RunLoop.run` leaves queued.
+    /// Returns whether `done` held in time.
+    @discardableResult
+    private static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !done() {
+            let now = Date()
+            guard now < deadline else { return false }
+            if let event = NSApp.nextEvent(matching: .any, until: min(deadline, now.addingTimeInterval(0.05)),
+                                           inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+        }
+        return true
+    }
+
+    /// A live capture of a window as someone using it sees it. A titled window (Settings, onboarding, the Scratchpad)
+    /// must be key in the active app within 3 s, or the run fails naming it: a picture of a window in the background
+    /// (grey traffic lights, dim sidebar, grey selection) isn't what it claims to be. Borderless windows (the HUD) never
+    /// become key, and are captured as they are.
     private static func showAndCapture(_ window: NSWindow, to url: URL) throws {
-        NSApp.activate(ignoringOtherApps: true)
+        let titled = window.styleMask.contains(.titled)
+        if titled && !NSApp.isActive { requestActivation() }
         window.makeKeyAndOrderFront(nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+        if titled && !pumpEvents(for: 3, until: { NSApp.isActive && window.isKeyWindow }) {
+            let state = "app active: \(NSApp.isActive), window key: \(window.isKeyWindow)"
+            window.orderOut(nil)
+            throw failure("\(notKeyMarker) \(url.lastPathComponent): the \(window.title) window didn't become the key "
+                          + "window of the active app within 3 s (\(state))")
+        }
+        pumpEvents(for: 0.9)
         try capture(window, to: url)
         window.orderOut(nil)
     }

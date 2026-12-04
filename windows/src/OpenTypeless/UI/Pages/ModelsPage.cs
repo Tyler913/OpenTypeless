@@ -575,7 +575,8 @@ public sealed class ModelsPage : PageBase
 
     private async Task<List<ModelInfo>> LoadModels(ProviderId id, bool speech)
     {
-        if (_settings.Endpoint(id) is not { } endpoint) return [];
+        // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
+        if (UISnapshots.Active || _settings.Endpoint(id) is not { } endpoint) return [];
         List<ModelInfo> models;
         try
         {

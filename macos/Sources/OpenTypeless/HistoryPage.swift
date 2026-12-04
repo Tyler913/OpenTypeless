@@ -19,6 +19,8 @@ struct HistoryPage: View {
     @State private var exportFailure: String?
     @State private var picking = false
     @State private var dropTargeted = false
+    /// What clean-up changed in each dictation shown, compared once while the page is open.
+    @StateObject private var comparisons = CleanupComparisons()
 
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
@@ -50,7 +52,8 @@ struct HistoryPage: View {
                         .frame(width: 270)
                         Rectangle().fill(Theme.hairline).frame(width: 1)
                         if let record = records.first(where: { $0.id == selected }) {
-                            HistoryDetail(record: record, controller: controller, history: history, files: files)
+                            HistoryDetail(record: record, controller: controller, history: history, files: files,
+                                          comparisons: comparisons)
                                 .id(record.id)
                         } else {
                             Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -63,10 +66,10 @@ struct HistoryPage: View {
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor.opacity(0.06)))
+                    .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
                     .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Color.accentColor))
+                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)
             }
@@ -326,7 +329,7 @@ private struct HistoryRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.16) : .clear)
+                    .fill(selected ? Brand.ink.opacity(0.16) : .clear)
             )
             .contentShape(Rectangle())
         }
@@ -344,14 +347,19 @@ private struct HistoryRow: View {
 }
 
 /// The selected dictation: when, how long, how many words and what it cost; the text that went in; what was said before
-/// snippets were expanded, and the raw transcript when it was cleaned up, behind disclosures; and the actions.
+/// snippets were expanded, and what clean-up changed (with the raw transcript a click away) when it was cleaned up,
+/// behind disclosures; and the actions.
 private struct HistoryDetail: View {
     let record: DictationRecord
     let controller: SessionController
     let history: HistoryStore
     @ObservedObject var files: FileTranscriber
+    @ObservedObject var comparisons: CleanupComparisons
     @State private var showSpoken = false
     @State private var showRaw = false
+    /// Open from the start in the snapshots, so they show what clean-up changed.
+    @State private var showChanges = UISnapshots.active
+    @State private var cleanupView = CleanupView.changes
     @State private var copied = false
     @State private var confirmingDelete = false
     @State private var savingRecording = false
@@ -414,8 +422,7 @@ private struct HistoryDetail: View {
                         .frame(maxWidth: .infinity, minHeight: 120)
                     } else {
                         Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
-                            .font(.system(size: 14))
-                            .lineSpacing(3)
+                            .textStyle(.reading)
                             .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -423,7 +430,9 @@ private struct HistoryDetail: View {
                         if record.insertedText != nil {
                             disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
                         }
-                        if record.polishedText != nil, !record.rawText.isEmpty {
+                        if CleanupComparisons.applies(to: record) {
+                            disclosure(L("整理改了什么", "What clean-up changed"), isExpanded: $showChanges) { cleanupChanges }
+                        } else if record.polishedText != nil, !record.rawText.isEmpty {
                             disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
                         }
                     }
@@ -503,6 +512,11 @@ private struct HistoryDetail: View {
             .padding(.vertical, 12)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Compared off the main thread as the dictation is shown (and again if a retry changed its text), so a long
+        // one doesn't hold up selecting it; kept by the page for the next time it's selected.
+        .task(id: record.polishedText) {
+            if CleanupComparisons.applies(to: record) { await comparisons.compare(record) }
+        }
         .alert(L("无法保存录音", "Couldn't save the recording"), isPresented: Binding(get: { saveFailure != nil }, set: { if !$0 { saveFailure = nil } })) {
             Button(L("好", "OK")) {}
         } message: {
@@ -535,19 +549,73 @@ private struct HistoryDetail: View {
 
     /// An earlier form of the text, folded away under `title`.
     private func disclosure(_ title: String, text: String, isExpanded: Binding<Bool>) -> some View {
-        DisclosureGroup(isExpanded: isExpanded) {
-            Text(text)
-                .font(.system(size: 12.5))
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
-                .padding(.top, 6)
+        disclosure(title, isExpanded: isExpanded) { earlierText(text) }
+    }
+
+    /// `content`, folded away under `title`.
+    private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
+                                           @ViewBuilder content: () -> Content) -> some View {
+        // Built here, not in DisclosureGroup's escaping closure, which can't capture the non-escaping `content`.
+        let inner = content()
+        return DisclosureGroup(isExpanded: isExpanded) {
+            inner.padding(.top, Space.s)
         } label: {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .textStyle(.body)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// A form of the text in a light box: selectable, and secondary to the text that went in.
+    private func earlierText(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.body)
+            .foregroundStyle(.secondary)
+            .textSelection(.enabled)
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.primary.opacity(0.04)))
+    }
+
+    /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones on a
+    /// light caret tint, everything else as it went in, and how many words changed under it.
+    @ViewBuilder private var cleanupChanges: some View {
+        let outcome = comparisons.outcome(for: record)
+        let tooLong = outcome?.isTooLong ?? false
+        VStack(alignment: .leading, spacing: Space.s) {
+            Picker(L("整理改了什么", "What clean-up changed"), selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 })) {
+                Text(L("改动", "Changes")).tag(CleanupView.changes)
+                Text(L("原始转写", "Raw transcript")).tag(CleanupView.raw)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            // Nothing to compare when it's too long: the raw transcript is all there is.
+            .disabled(tooLong)
+            if tooLong {
+                Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            if tooLong || cleanupView == .raw {
+                earlierText(record.rawText)
+            } else if case let .compared(segments)? = outcome {
+                Text(CleanupComparisons.attributed(segments))
+                    .textStyle(.reading)
+                    .foregroundStyle(.primary)
+                    .textSelection(.enabled)
+                    .padding(Space.m)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.primary.opacity(0.04)))
+                if let caption = CleanupComparisons.caption(segments) {
+                    Text(caption)
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            } else {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
+            }
         }
     }
 
@@ -574,6 +642,99 @@ private struct HistoryDetail: View {
         // Recognised on this Mac while the network was down: Re-transcribe asks the provider again.
         if record.onDeviceChunks?.isEmpty == false { parts.append(L("设备端识别（离线）", "On-device (offline)")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// The two views under "What clean-up changed".
+private enum CleanupView: Hashable {
+    case changes, raw
+}
+
+/// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
+/// it's shown and kept, by record, while the page is open.
+@MainActor private final class CleanupComparisons: ObservableObject {
+    enum Outcome: Sendable {
+        case compared([CleanupDiff.Segment])
+        /// Different over too long a stretch to compare (`CleanupDiff.maxCells`).
+        case tooLong
+
+        var isTooLong: Bool {
+            if case .tooLong = self { return true }
+            return false
+        }
+    }
+
+    /// The texts an outcome was found for: a retry can change a record's text and keep its ID.
+    private struct Entry {
+        let raw: String
+        let cleaned: String
+        let outcome: Outcome
+    }
+
+    @Published private var entries: [DictationRecord.ID: Entry] = [:]
+
+    /// A dictation or file that clean-up changed. A translation or an edit of a selection isn't the transcript tidied
+    /// up, so those keep the raw transcript alone.
+    static func applies(to record: DictationRecord) -> Bool {
+        guard let cleaned = record.polishedText else { return false }
+        return !record.rawText.isEmpty && cleaned != record.rawText && record.translation == nil && !record.isCommand
+    }
+
+    /// The outcome for the record's current texts, nil until it's been compared. The snapshots compare at once, so
+    /// the picture never catches it half-way.
+    func outcome(for record: DictationRecord) -> Outcome? {
+        guard let cleaned = record.polishedText else { return nil }
+        if let entry = entries[record.id], entry.raw == record.rawText, entry.cleaned == cleaned { return entry.outcome }
+        return UISnapshots.active ? Self.compare(record.rawText, cleaned) : nil
+    }
+
+    /// Compares the record's texts off the main thread, unless that's been done.
+    func compare(_ record: DictationRecord) async {
+        guard let cleaned = record.polishedText, outcome(for: record) == nil else { return }
+        let raw = record.rawText
+        let outcome = await Task.detached(priority: .userInitiated) { Self.compare(raw, cleaned) }.value
+        entries[record.id] = Entry(raw: raw, cleaned: cleaned, outcome: outcome)
+    }
+
+    nonisolated static func compare(_ raw: String, _ cleaned: String) -> Outcome {
+        guard let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) else { return .tooLong }
+        return .compared(segments)
+    }
+
+    /// The cleaned-up text with what clean-up removed struck through in grey and what it added on a light caret tint.
+    static func attributed(_ segments: [CleanupDiff.Segment]) -> AttributedString {
+        var text = AttributedString()
+        for segment in segments {
+            var run = AttributedString(segment.text)
+            switch segment.kind {
+            case .same:
+                break
+            case .removed:
+                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+            case .added:
+                run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.caret.opacity(0.14)
+            }
+            text.append(run)
+        }
+        return text
+    }
+
+    /// "Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); nil when only
+    /// whitespace changed.
+    static func caption(_ segments: [CleanupDiff.Segment]) -> String? {
+        guard CleanupDiff.hasChanges(segments) else { return nil }
+        let (removed, added) = CleanupDiff.summary(segments)
+        let r = UsageFormat.count(removed), a = UsageFormat.count(added)
+        switch (removed, added) {
+        case (0, 0): return L("字词没有改动，只改了标点和大小写", "No words changed, only punctuation and capitals")
+        case (0, 1): return L("新增 1 字", "Added 1 word")
+        case (0, _): return L("新增 \(a) 字", "Added \(a) words")
+        case (1, 0): return L("删去 1 字", "Removed 1 word")
+        case (_, 0): return L("删去 \(r) 字", "Removed \(r) words")
+        case (1, _): return L("删去 1 字 · 新增 \(a) 字", "Removed 1 word · added \(a)")
+        default: return L("删去 \(r) 字 · 新增 \(a) 字", "Removed \(r) words · added \(a)")
+        }
     }
 }
 

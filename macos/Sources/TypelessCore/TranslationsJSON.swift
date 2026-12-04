@@ -2174,15 +2174,6 @@ extension Translations {
     "fr": "Chaque dictée est enregistrée ; celles qui échouent peuvent être relancées",
     "de": "Jedes Diktat wird gespeichert; fehlgeschlagene lassen sich wiederholen"
   },
-  "Setup needed": {
-    "ja": "設定が必要です",
-    "ko": "설정 필요",
-    "es": "Falta configurar",
-    "pt": "Configuração necessária",
-    "ru": "Требуется настройка",
-    "fr": "Configuration requise",
-    "de": "Einrichtung nötig"
-  },
   "development build": {
     "ja": "開発版",
     "ko": "개발 빌드",
@@ -6025,6 +6016,150 @@ extension Translations {
     "ru": "Подходит для распознавания речи и обработки текста",
     "fr": "Prend en charge la transcription et le nettoyage",
     "de": "Kann Spracherkennung und Bereinigung"
+  },
+  "Needs attention": {
+    "ja": "対応が必要",
+    "ko": "확인 필요",
+    "es": "Requiere atención",
+    "pt": "Requer atenção",
+    "ru": "Требует внимания",
+    "fr": "Action requise",
+    "de": "Erfordert Aufmerksamkeit"
+  },
+  "Try it here": {
+    "ja": "ここで試す",
+    "ko": "여기서 해 보기",
+    "es": "Pruébalo aquí",
+    "pt": "Experimente aqui",
+    "ru": "Попробуйте здесь",
+    "fr": "Essayez ici",
+    "de": "Hier ausprobieren"
+  },
+  "Nothing here is saved": {
+    "ja": "ここの内容は保存されません",
+    "ko": "여기 내용은 저장되지 않습니다",
+    "es": "Nada de esto se guarda",
+    "pt": "Nada aqui é salvo",
+    "ru": "Здесь ничего не сохраняется",
+    "fr": "Rien n’est enregistré ici",
+    "de": "Hier wird nichts gespeichert"
+  },
+  "Click here, hold {0} and say something": {
+    "ja": "ここをクリックし、{0} を押したまま何か話してください",
+    "ko": "여기를 클릭하고 {0} 키를 누른 채 말해 보세요",
+    "es": "Haz clic aquí, mantén {0} y di algo",
+    "pt": "Clique aqui, segure {0} e diga algo",
+    "ru": "Нажмите сюда, удерживайте {0} и скажите что-нибудь",
+    "fr": "Cliquez ici, maintenez {0} et dites quelque chose",
+    "de": "Hier klicken, {0} gedrückt halten und etwas sagen"
+  },
+  "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.": {
+    "ja": "音声はこの Mac 上で認識され、録音が Mac の外に出ることはありません。整形にはプロバイダが必要です。なければ、話したとおりに入力されます。",
+    "ko": "음성은 이 Mac에서 인식되며 녹음이 Mac 밖으로 나가지 않습니다. 다듬기에는 여전히 제공업체가 필요하며, 없으면 말한 그대로 입력됩니다.",
+    "es": "La voz se reconoce en este Mac; tus grabaciones nunca salen de él. La limpieza sigue necesitando un proveedor; sin él, el texto entra tal como lo dijiste.",
+    "pt": "A voz é reconhecida neste Mac; suas gravações nunca saem dele. A limpeza ainda precisa de um provedor; sem ele, o texto entra como foi dito.",
+    "ru": "Речь распознаётся на этом Mac, и записи никогда его не покидают. Для очистки по-прежнему нужен провайдер; без него текст вставляется как сказан.",
+    "fr": "La parole est reconnue sur ce Mac ; vos enregistrements ne le quittent jamais. Le nettoyage a toujours besoin d’un fournisseur ; sans lui, vos mots sont insérés tels quels.",
+    "de": "Die Sprache wird auf diesem Mac erkannt; deine Aufnahmen verlassen ihn nie. Die Bereinigung braucht weiterhin einen Anbieter; ohne ihn wird der Text so eingefügt, wie er gesprochen wurde."
+  },
+  "Built into macOS; downloaded the first time you use it.": {
+    "ja": "macOS に内蔵。初めて使うときにダウンロードされます。",
+    "ko": "macOS에 내장되어 있으며, 처음 사용할 때 다운로드됩니다.",
+    "es": "Integrado en macOS; se descarga la primera vez que lo usas.",
+    "pt": "Integrado ao macOS; baixado na primeira vez que você o usa.",
+    "ru": "Встроена в macOS; загружается при первом использовании.",
+    "fr": "Intégré à macOS ; téléchargé la première fois que vous l’utilisez.",
+    "de": "In macOS integriert; wird beim ersten Gebrauch geladen."
+  },
+  "What clean-up changed": {
+    "ja": "整形で変わった箇所",
+    "ko": "정리로 바뀐 부분",
+    "es": "Qué cambió la limpieza",
+    "pt": "O que a limpeza mudou",
+    "ru": "Что изменила обработка",
+    "fr": "Ce que le nettoyage a changé",
+    "de": "Was die Bereinigung geändert hat"
+  },
+  "Changes": {
+    "ja": "変更点",
+    "ko": "변경 사항",
+    "es": "Cambios",
+    "pt": "Alterações",
+    "ru": "Изменения",
+    "fr": "Modifications",
+    "de": "Änderungen"
+  },
+  "Removed {0} words · added {1}": {
+    "ja": "{0} 語を削除 · {1} 語を追加",
+    "ko": "{0}단어 삭제 · {1}단어 추가",
+    "es": "Palabras eliminadas: {0} · añadidas: {1}",
+    "pt": "Palavras removidas: {0} · adicionadas: {1}",
+    "ru": "Удалено слов: {0} · добавлено: {1}",
+    "fr": "Mots supprimés : {0} · ajoutés : {1}",
+    "de": "Wörter entfernt: {0} · hinzugefügt: {1}"
+  },
+  "Removed {0} words": {
+    "ja": "{0} 語を削除",
+    "ko": "{0}단어 삭제",
+    "es": "Palabras eliminadas: {0}",
+    "pt": "Palavras removidas: {0}",
+    "ru": "Удалено слов: {0}",
+    "fr": "Mots supprimés : {0}",
+    "de": "Wörter entfernt: {0}"
+  },
+  "No words changed, only punctuation and capitals": {
+    "ja": "語句の変更はなく、句読点と大文字・小文字のみ",
+    "ko": "단어 변경 없이 문장 부호와 대소문자만 수정",
+    "es": "Ninguna palabra cambió, solo la puntuación y las mayúsculas",
+    "pt": "Nenhuma palavra mudou, só a pontuação e as maiúsculas",
+    "ru": "Слова не изменились, только пунктуация и регистр",
+    "fr": "Aucun mot modifié, seulement la ponctuation et les majuscules",
+    "de": "Keine Wörter geändert, nur Satzzeichen und Großschreibung"
+  },
+  "Too long to compare. See the raw transcript.": {
+    "ja": "長すぎて比較できません。元の文字起こしを見てください。",
+    "ko": "너무 길어서 비교할 수 없습니다. 원본 변환 결과를 확인하세요.",
+    "es": "Demasiado largo para comparar. Consulta la transcripción original.",
+    "pt": "Longo demais para comparar. Veja a transcrição bruta.",
+    "ru": "Слишком длинный текст для сравнения. Смотрите исходную расшифровку.",
+    "fr": "Trop long pour être comparé. Consultez la transcription brute.",
+    "de": "Zu lang zum Vergleichen. Siehe Rohtranskript."
+  },
+  "Removed 1 word · added {0}": {
+    "ja": "1 語を削除 · {0} 語を追加",
+    "ko": "1단어 삭제 · {0}단어 추가",
+    "es": "1 palabra eliminada · añadidas: {0}",
+    "pt": "1 palavra removida · adicionadas: {0}",
+    "ru": "Удалено 1 слово · добавлено: {0}",
+    "fr": "1 mot supprimé · ajoutés : {0}",
+    "de": "1 Wort entfernt · hinzugefügt: {0}"
+  },
+  "Removed 1 word": {
+    "ja": "1 語を削除",
+    "ko": "1단어 삭제",
+    "es": "1 palabra eliminada",
+    "pt": "1 palavra removida",
+    "ru": "Удалено 1 слово",
+    "fr": "1 mot supprimé",
+    "de": "1 Wort entfernt"
+  },
+  "Added {0} words": {
+    "ja": "{0} 語を追加",
+    "ko": "{0}단어 추가",
+    "es": "Palabras añadidas: {0}",
+    "pt": "Palavras adicionadas: {0}",
+    "ru": "Добавлено слов: {0}",
+    "fr": "Mots ajoutés : {0}",
+    "de": "Wörter hinzugefügt: {0}"
+  },
+  "Added 1 word": {
+    "ja": "1 語を追加",
+    "ko": "1단어 추가",
+    "es": "1 palabra añadida",
+    "pt": "1 palavra adicionada",
+    "ru": "Добавлено 1 слово",
+    "fr": "1 mot ajouté",
+    "de": "1 Wort hinzugefügt"
   }
 }
 

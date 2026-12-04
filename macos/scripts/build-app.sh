@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-VERSION="2.7.1"
+VERSION="2.8.0"
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"
@@ -52,6 +52,28 @@ touch "$STAGING_DIR/.metadata_never_index"
 cp "$BIN" "$STAGED/Contents/MacOS/$APP_NAME"
 cp Resources/AppIcon.icns "$STAGED/Contents/Resources/"
 
+# The app accent, ink (docs/DESIGN.md §UI, the design tokens): the asset catalog's AccentColor, which AppKit uses while
+# the user's accent is Multicolor (a user who picked a colour keeps theirs). SwiftPM doesn't compile asset catalogs, so
+# actool does. With only the Command Line Tools there's no actool, and the app keeps the system accent, as before.
+ACCENT_PLIST_ENTRY=""
+if xcrun --find actool >/dev/null 2>&1; then
+    if xcrun actool --output-format human-readable-text --notices --warnings \
+            --compile "$STAGED/Contents/Resources" --platform macosx --minimum-deployment-target 26.0 \
+            --output-partial-info-plist "$STAGING_DIR/asset-catalog-info.plist" --accent-color AccentColor \
+            Resources/Assets.xcassets \
+        && [[ -f "$STAGED/Contents/Resources/Assets.car" ]]; then
+        ACCENT_PLIST_ENTRY="<key>NSAccentColorName</key><string>AccentColor</string>"
+        echo "▸ Compiled the asset catalog: Contents/Resources/Assets.car, accent colour AccentColor"
+    else
+        if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            echo "::warning::actool couldn't compile macos/Resources/Assets.xcassets: the app keeps the system accent"
+        fi
+        echo "⚠ actool couldn't compile Resources/Assets.xcassets: the app keeps the system accent" >&2
+    fi
+else
+    echo "⚠ No actool (Xcode isn't selected, only the Command Line Tools): no asset catalog, the app keeps the system accent" >&2
+fi
+
 cat > "$STAGED/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -65,6 +87,7 @@ cat > "$STAGED/Contents/Info.plist" <<PLIST
     <key>CFBundleShortVersionString</key><string>$VERSION</string>
     <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
+    $ACCENT_PLIST_ENTRY
     <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleLocalizations</key><array><string>en</string><string>zh-Hans</string><string>ja</string><string>ko</string><string>es</string><string>pt-BR</string><string>fr</string><string>de</string><string>ru</string></array>
     <key>LSMinimumSystemVersion</key><string>26.0</string>

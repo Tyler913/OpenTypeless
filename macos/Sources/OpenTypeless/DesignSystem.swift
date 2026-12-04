@@ -2,6 +2,204 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
+// design-tokens: strict
+//
+// The design tokens ("Ink & Ember", docs/DESIGN.md §UI) and the building blocks made from them. Every surface takes its
+// colours, text styles, spacing, radii and motion from here; Windows has the same tokens with the same values in
+// windows/src/OpenTypeless/UI/DesignSystem.cs, and scripts/ci/test_design_tokens.py keeps the two equal:
+//   • a line defining a colour token ends in `// token: <name>` and writes its colours as 0xRRGGBB literals;
+//   • in a file marked `design-tokens: strict` (this one), a raw `.system(size:` needs `token-exempt` on its line.
+
+// MARK: - Colour
+
+extension Color {
+    /// An sRGB colour from 0xRRGGBB.
+    init(hex: UInt32, opacity: Double = 1) {
+        self.init(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255,
+                  blue: Double(hex & 0xFF) / 255, opacity: opacity)
+    }
+
+    /// A colour that follows the appearance: `light` in Light mode, `dark` in Dark mode (each 0xRRGGBB).
+    static func dynamic(light: UInt32, dark: UInt32, lightOpacity: Double = 1, darkOpacity: Double = 1) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return NSColor.fromHex(isDark ? dark : light, alpha: isDark ? darkOpacity : lightOpacity)
+        })
+    }
+}
+
+extension NSColor {
+    /// An sRGB colour from 0xRRGGBB.
+    static func fromHex(_ hex: UInt32, alpha: Double = 1) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                blue: CGFloat(hex & 0xFF) / 255, alpha: CGFloat(alpha))
+    }
+}
+
+/// The brand's colour roles. Colour means state, and the brand owns two states: amber is the voice (recording), crimson
+/// is the caret (text landing). Ink is everything at rest. The macOS system accent is `systemAccent` (`accent.system`):
+/// ink in Light mode, a mid grey in Dark mode. Errors stay the system red, success the system green.
+enum Brand {
+    /// Everything at rest: the app's own selection, fills, focus, step dots and brand-neutral icons. On Windows it is also
+    /// the system accent.
+    static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
+    /// The system accent (the asset catalog's `AccentColor`): the colour AppKit draws white on, in the selected sidebar
+    /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
+    /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
+    static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
+    /// Text and glyphs on an `ink` fill.
+    static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
+    /// Amber text and icons on the page background (4.7:1 on white).
+    static let voice = Color.dynamic(light: 0xA86400, dark: 0xFFB020) // token: voice
+    /// Amber fills: the heatmap, level bars, the recording state, the onboarding wash.
+    static let voiceFill = Color.dynamic(light: 0xFFA000, dark: 0xFFB020) // token: voiceFill
+    /// Crimson: "text lands here", the processing ring, the Home hero rule.
+    static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
+    /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
+    static let warning = Color.dynamic(light: 0xA87E00, dark: 0xFFD60A) // token: warning
+}
+
+/// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
+enum HUDColors {
+    static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill
+    static let stroke = Color(hex: 0xFFFFFF, opacity: 0.10) // token: hud.stroke
+    static let text = Color(hex: 0xFFFFFF, opacity: 0.92) // token: hud.text
+    static let textSecondary = Color(hex: 0xFFFFFF, opacity: 0.60) // token: hud.textSecondary
+    static let control = Color(hex: 0xFFFFFF, opacity: 0.14) // token: hud.control
+    static let voice = Color(hex: 0xFFB020) // token: hud.voice
+    static let caret = Color(hex: 0xFF3B5C) // token: hud.caret
+    static let warning = Color(hex: 0xFFD60A) // token: hud.warning
+    static let danger = Color(hex: 0xFF453A) // token: hud.danger
+}
+
+/// A solid keyboard key: a face, a hairline round it and a lip under it.
+enum KeyCapColors {
+    static let face = Color.dynamic(light: 0xFFFFFF, dark: 0x3A3A3E) // token: keycap.face
+    static let border = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.12, darkOpacity: 0.10) // token: keycap.border
+    static let lip = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.18, darkOpacity: 0.45) // token: keycap.lip
+}
+
+// MARK: - Type
+
+/// The six text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(.secondary)`.
+/// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
+/// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
+enum TextStyle {
+    /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
+    case display
+    /// 26 pt bold: page titles, the Home headline, onboarding step titles.
+    case title
+    /// 20 pt semibold: secondary figures, the History detail heading.
+    case title2
+    /// 13 pt semibold: section titles, row titles that need weight, buttons in cards.
+    case headline
+    /// 13 pt: rows, list text, popover text.
+    case body
+    /// 11 pt: sublines, timestamps, legends, footers.
+    case caption
+    /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
+    case reading
+
+    var size: CGFloat {
+        switch self {
+        case .display: return 40
+        case .title: return 26
+        case .title2: return 20
+        case .headline, .body: return 13
+        case .caption: return 11
+        case .reading: return 15
+        }
+    }
+
+    var weight: Font.Weight {
+        switch self {
+        case .display, .title2, .headline: return .semibold
+        case .title: return .bold
+        case .body, .caption, .reading: return .regular
+        }
+    }
+
+    /// The font. `numeric` gives tabular digits, and for `title2` the Rounded design (`display` is always Rounded).
+    func font(numeric: Bool = false) -> Font {
+        let rounded = self == .display || (numeric && self == .title2)
+        let font = Font.system(size: size, weight: weight, design: rounded ? .rounded : .default) // token-exempt: definition
+        return numeric ? font.monospacedDigit() : font
+    }
+}
+
+extension View {
+    /// Sets the text style: its font, and for `reading` its line spacing, for `display` its tracking.
+    func textStyle(_ style: TextStyle, numeric: Bool = false) -> some View {
+        modifier(TextStyleModifier(style: style, numeric: numeric))
+    }
+}
+
+private struct TextStyleModifier: ViewModifier {
+    let style: TextStyle
+    let numeric: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        switch style {
+        case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
+        case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
+        default: content.font(style.font(numeric: numeric))
+        }
+    }
+}
+
+/// SF Symbol sizes. A symbol isn't text: size it with these and `Font.icon`, not a text style.
+enum IconSize {
+    static let small: CGFloat = 11
+    static let regular: CGFloat = 13
+    static let medium: CGFloat = 16
+    static let large: CGFloat = 20
+    static let hero: CGFloat = 24
+}
+
+extension Font {
+    /// The font for an SF Symbol of `size` (an `IconSize`).
+    static func icon(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight) // token-exempt: definition
+    }
+}
+
+// MARK: - Space, radii, motion
+
+/// Spacing on a 4 pt grid.
+enum Space {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 12
+    static let l: CGFloat = 16
+    static let xl: CGFloat = 24
+    static let xxl: CGFloat = 32
+    static let xxxl: CGFloat = 48
+}
+
+/// Corner radii. Nested shapes are concentric: inner radius = outer radius − padding.
+enum Radius {
+    static let control: CGFloat = 6
+    static let keycap: CGFloat = 7
+    static let banner: CGFloat = 12
+    /// The macOS 26 grouped-content radius, the same as `Theme.cardRadius`.
+    static let card: CGFloat = 14
+}
+
+/// Animation curves. With `reduced`, use no spring (an instant change or a `quick` fade) and skip decorative motion.
+enum Motion {
+    /// Hover, press, a "?" appearing.
+    static let quick = Animation.easeOut(duration: 0.12)
+    /// Page content, a card expanding, a list selection.
+    static let standard = Animation.spring(response: 0.3, dampingFraction: 0.86)
+    /// The capsule appearing and going, an onboarding step changing.
+    static let emphasized = Animation.spring(response: 0.42, dampingFraction: 0.72)
+
+    /// System Settings → Accessibility → Display → Reduce motion.
+    static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+}
+
+// MARK: - Building blocks
+
 /// Shared visual building blocks for the settings window and the menu-bar popover.
 enum Theme {
     /// macOS 26 grouped-content radius.
@@ -119,6 +317,54 @@ struct AppTile: View {
     }
 }
 
+/// The brand mark on its own, without the tile: the three voice bars and the caret, in `size × size`. For empty states,
+/// the menu-bar panel's status and the onboarding's finale. `animated` plays it once as it appears: the bars rise one
+/// after another, then the caret blinks once. With Reduce Motion it is drawn finished at once.
+struct VoiceBars: View {
+    var size: CGFloat
+    var barColor: Color = Brand.ink
+    var caretColor: Color = Brand.ink
+    var animated = false
+    /// Which bars have risen to full height; all of them unless the mark is still to play.
+    @State private var risen: [Bool] = Array(repeating: false, count: Logo.bars.count)
+    @State private var played = false
+    @State private var caretDimmed = false
+
+    var body: some View {
+        ZStack {
+            ForEach(Logo.bars.indices, id: \.self) { i in
+                LogoStroke(item: Logo.bars[i])
+                    .fill(barColor)
+                    .scaleEffect(x: 1, y: !animated || played || risen[i] ? 1 : 0.3, anchor: .center)
+            }
+            LogoStroke(item: Logo.caret)
+                .fill(caretColor)
+                .opacity(caretDimmed ? 0.15 : 1)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+        .onAppear(perform: play)
+    }
+
+    private func play() {
+        guard animated, !played else { return }
+        if Motion.reduced {
+            played = true
+            return
+        }
+        for i in Logo.bars.indices {
+            withAnimation(Motion.emphasized.delay(0.06 * Double(i))) { risen[i] = true }
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            withAnimation(.easeInOut(duration: 0.25)) { caretDimmed = true }
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            withAnimation(.easeInOut(duration: 0.25)) { caretDimmed = false }
+            played = true
+        }
+    }
+}
+
 /// An SF Symbol in the secondary colour, centred in a square of `size`: one colour for every icon, so colour is left
 /// to mean state (a warning, a recording, a selection).
 struct IconBadge: View {
@@ -127,7 +373,7 @@ struct IconBadge: View {
 
     var body: some View {
         Image(systemName: symbol)
-            .font(.system(size: size * 0.62))
+            .font(.icon(size >= 24 ? IconSize.medium : IconSize.regular))
             .foregroundStyle(.secondary)
             .frame(width: size, height: size)
     }
@@ -202,19 +448,19 @@ struct HelpTip: View {
     var body: some View {
         Button(action: click) {
             Image(systemName: "questionmark.circle")
-                .font(.system(size: 12))
+                .font(.icon(IconSize.small))
                 .foregroundStyle(hovering || pinned ? .secondary : .tertiary)
                 .contentShape(Rectangle().inset(by: -3))
         }
         .buttonStyle(.plain)
         .opacity(revealed || hovering || pinned ? 1 : 0)
-        .animation(.easeOut(duration: 0.12), value: revealed)
+        .animation(Motion.quick, value: revealed)
         .accessibilityLabel(topic.map { L("关于「\($0)」", "About \($0)") } ?? L("说明", "More information"))
         .accessibilityHint(text)
         .onHover(perform: setHovering)
         .popover(isPresented: Binding(get: { hovering || pinned }, set: { if !$0 { dismiss() } }), arrowEdge: .top) {
             Text(text)
-                .font(.system(size: 12))
+                .textStyle(.body)
                 .lineSpacing(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(width: 280, alignment: .leading)
@@ -260,7 +506,7 @@ struct SectionTitle: View {
                 Text(title)
             } else {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .textStyle(.headline)
                     .foregroundStyle(.secondary)
             }
             if let help { HelpTip(text: help, topic: title) }
@@ -291,12 +537,12 @@ struct CardSection<Content: View>: View {
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 SectionTitle(title: title, help: help)
                 Card { content }
                 if let footer {
                     Text(footer)
-                        .font(.system(size: 11.5))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 4)
@@ -320,12 +566,12 @@ struct CardRow<Trailing: View>: View {
             if let icon { IconBadge(symbol: icon, size: 24) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(title).font(.system(size: 13))
+                    Text(title).textStyle(.body)
                     if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                 }
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11))
+                        .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -371,17 +617,26 @@ struct CardDivider: View {
     }
 }
 
-/// A keyboard key cap, drawn as a small piece of Liquid Glass.
+/// A keyboard key cap: a solid key with a hairline round it and a lip under it. Not glass: glass needs something behind
+/// it to refract, and on a flat page it reads as a smudge.
 struct KeyCap: View {
     let text: String
     var large = false
 
     var body: some View {
+        let key = RoundedRectangle(cornerRadius: Radius.keycap, style: .continuous)
         Text(text)
-            .font(.system(size: large ? 17 : 12, weight: .semibold, design: .rounded))
+            .font(.system(size: large ? 17 : 12, weight: .semibold, design: .rounded)) // token-exempt: keycap glyph
+            .foregroundStyle(.primary)
             .padding(.horizontal, large ? 14 : 7)
             .frame(minWidth: large ? 44 : 22, minHeight: large ? 38 : 22)
-            .glassEffect(.regular, in: .rect(cornerRadius: large ? 11 : 6))
+            .background {
+                ZStack {
+                    key.fill(KeyCapColors.lip).offset(y: 1.5)
+                    key.fill(KeyCapColors.face)
+                    key.strokeBorder(KeyCapColors.border, lineWidth: 1)
+                }
+            }
     }
 }
 
@@ -390,10 +645,8 @@ struct KeyCaps: View {
     var large = false
 
     var body: some View {
-        GlassEffectContainer(spacing: large ? 8 : 4) {
-            HStack(spacing: large ? 8 : 4) {
-                ForEach(Array(caps.enumerated()), id: \.offset) { _, cap in KeyCap(text: cap, large: large) }
-            }
+        HStack(spacing: large ? Space.s : Space.xs) {
+            ForEach(Array(caps.enumerated()), id: \.offset) { _, cap in KeyCap(text: cap, large: large) }
         }
     }
 }
@@ -406,7 +659,7 @@ struct StatusPill: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 6, height: 6)
-            Text(text).font(.system(size: 11, weight: .medium))
+            Text(text).font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 3)
@@ -415,7 +668,8 @@ struct StatusPill: View {
     }
 }
 
-/// Tinted inline banner for warnings and hints; in a settings form, a row of its own with the symbol in colour.
+/// An inline banner for warnings and hints: a neutral fill, with the symbol carrying the state's colour (the warning
+/// triangle in the system's own yellow); in a settings form, a row of its own with the symbol in colour.
 struct Banner<Trailing: View>: View {
     let symbol: String
     let color: Color
@@ -430,7 +684,7 @@ struct Banner<Trailing: View>: View {
                     Image(systemName: symbol)
                         .symbolRenderingMode(.multicolor)
                         .foregroundStyle(color)
-                        .font(.system(size: 16))
+                        .font(.icon(IconSize.medium))
                         .frame(width: 22)
                     Text(text).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 8)
@@ -438,16 +692,20 @@ struct Banner<Trailing: View>: View {
                 }
             }
         } else {
+            let shape = RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
             HStack(alignment: .center, spacing: 10) {
-                Image(systemName: symbol).foregroundStyle(color).font(.system(size: 13, weight: .semibold))
-                Text(text).font(.system(size: 12)).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 8)
+                Image(systemName: symbol)
+                    .symbolRenderingMode(symbol == "exclamationmark.triangle.fill" ? SymbolRenderingMode.multicolor : SymbolRenderingMode.monochrome)
+                    .foregroundStyle(color)
+                    .font(.icon(IconSize.regular, weight: .semibold))
+                Text(text).textStyle(.body).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.s)
                 trailing
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, Space.m)
             .padding(.vertical, 9)
-            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(color.opacity(0.1)))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(color.opacity(0.22)))
+            .background(shape.fill(Color.primary.opacity(0.05)))
+            .overlay(shape.strokeBorder(Color.primary.opacity(0.08)))
         }
     }
 }

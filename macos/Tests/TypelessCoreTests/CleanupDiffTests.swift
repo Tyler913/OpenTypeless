@@ -80,7 +80,8 @@ import Testing
             #expect(!segment.text.unicodeScalars.isEmpty, "\(name): an empty segment")
             if i > 0 { #expect(segments[i - 1].kind != segment.kind, "\(name): two segments of one kind in a row") }
             if segment.kind != .same {
-                #expect(!segment.text.unicodeScalars.allSatisfy(\.properties.isWhitespace), "\(name): a change of whitespace alone")
+                let onlyWhitespace = segment.text.unicodeScalars.allSatisfy { $0.properties.isWhitespace }
+                #expect(!onlyWhitespace, "\(name): a change of whitespace alone")
             }
         }
     }

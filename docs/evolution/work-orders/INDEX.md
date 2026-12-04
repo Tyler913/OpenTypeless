@@ -31,6 +31,12 @@ WO-02 doesn't block anything and can merge whenever it's accepted.
 | [WO-06](WO-06-menu-bar-panel.md) | Menu-bar panel / tray flyout | E5 Panel (4.5), F1 (6.5) | WO-03 | WO-04, WO-05, WO-07, WO-08 | `macos/…/MenuPopover.swift`, `windows/…/UI/PopoverWindow.cs`, `DESIGN.md` menu-bar bullet + one clause, `strings.json` (delete "Setup needed") |
 | [WO-07](WO-07-onboarding.md) | Onboarding brand pass, parity | E6 Onboarding (5.0), G1 | WO-03 | WO-04–WO-06, WO-08 | `macos/…/Onboarding.swift`, `windows/…/UI/OnboardingWindow.cs`, the `Palette.Brand*` deletion in `DesignSystem.cs`, `DESIGN.md` onboarding bullet, `strings.json` (append) |
 | [WO-08](WO-08-cleanup-diff.md) | "What clean-up changed" in History | C1 (7.0), D1 (6.5), E7 (5.5) | WO-01, WO-03 | WO-04–WO-07 | `TypelessCore/CleanupDiff.{swift,cs}` (new), `testdata/cleanup-diff-cases.json` (new), the `CleanupDiffTests` files (new), `macos/…/HistoryPage.swift`, `windows/…/UI/Pages/HistoryPage.cs`, `DESIGN.md` new Clean-up subsection, `strings.json` (append) |
+| [WO-09](WO-09-sidebar-and-key-window.md) | macOS sidebar in an active window; live captures really key (follow-up, added after phase A) | E3 (6.0) and F2 (4.0) protected; I2 (7.0) | WO-01, WO-03 | WO-04–WO-08 | `macos/…/SettingsWindow.swift` (`SettingsSidebar`), `AccentColor.colorset`, one `accent.system` line in `DesignSystem.swift`, `macos/…/UISnapshots.swift` (`--live` only), `scripts/ci/{run_snapshots,check_snapshots,test_checks,test_design_tokens}.py`, `.github/workflows/macos.yml`, `docs/DEVELOPMENT.md` (CI section), one sentence in `DESIGN.md` §UI |
+
+**Owner decision (round 1):** the capsule's current look stays on both platforms. WO-04 is rescoped to the real
+defects (the blank ✕ in light mode, its binding-note rows), VoiceOver and Narrator announcements, Reduce Motion, and
+truthful snapshots. **The always-dark "signature" restyle is dropped; don't propose it again.** PR #79 (`d448479`,
+Windows 11 square shadow around the capsule, `DWMWCP_DONOTROUND`) was merged at the owner's request and counts under E4.
 
 ## Where files are shared, and the merge rules
 

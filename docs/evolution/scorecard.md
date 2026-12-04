@@ -559,7 +559,7 @@ Expected after round 1, if every work order is accepted:
 | E1 | 3.0 | 5.5 | WO-03, then WO-04–07 |
 | E2 | 4.5 | 7.0 | WO-05 |
 | E3 | 5.5 | 6.0 | WO-03 |
-| E4 | 4.0 | 7.0 | WO-04 |
+| E4 | 4.0 | 5.5 | WO-04 (rescoped by the owner: defects, announcements, Reduce Motion, snapshots; no restyle), PR #79 |
 | E5 | 4.5 | 6.5 | WO-06 |
 | E6 | 5.0 | 7.0 | WO-07 |
 | E7 | 5.5 | 6.0 | WO-08 |
@@ -569,4 +569,13 @@ Expected after round 1, if every work order is accepted:
 | I2 | 7.0 | 7.5 | WO-01, WO-02, WO-08 |
 | I3 | 7.0 | 7.5 | WO-03 |
 
-That works out to about **6.4** overall.
+That works out to about **6.4** overall. With E4 capped at 5.5 by the owner's decision below, it is about **6.36**,
+which still rounds to 6.4. WO-09 adds I2 7.0 → 7.5, already counted in the I2 row above.
+
+**Owner decision (round 1): the capsule keeps its look.** The owner likes the current capsule. The always-dark
+"signature" restyle in E4's judgement above is withdrawn, and later rounds must not propose it again. E4 is judged on:
+- defects (the blank light-mode ✕, and the Windows 11 square shadow fixed by PR #79 at `d448479`);
+- contrast of its glyphs;
+- Reduce Motion;
+- VoiceOver and Narrator announcements;
+- truthful snapshots.

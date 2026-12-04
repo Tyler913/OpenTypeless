@@ -126,6 +126,12 @@ element:
 | `HudWindow.cs:415–427, 479–484, 590–594`: the ring, ↑/■ circles and notices in `Tint.Accent` / `AccentTextFill…` | WO-04 | Replaced wholesale by the HUD tokens |
 | `HomePage.swift:582–585` / `HomePage.cs:622–625`: the heatmap in the accent | WO-05 | The heatmap turns ink, near-white in dark; WO-05 makes it `voiceFill` |
 
+**Amended by WO-09.** On macOS the system accent is to become `accent.system`: ink in light mode and `#757579` in
+dark, which carries white at 4.59:1, because AppKit draws white on it in the sidebar, switches and checkboxes.
+`Brand.ink` / `onInk` don't change. The rule for app code is therefore: **custom ink fills use `Brand.ink` with
+`Brand.onInk`, never `Color.accentColor` / `Tint.Accent` with white**. The rows above still stand, because the same
+code has to be right on Windows, where the accent stays ink.
+
 I will reject any phase-B order that leaves one of its own rows here unfixed. The coordinator should forward this table
 to the WO-04, WO-05, WO-06 and WO-07 Workers.
 

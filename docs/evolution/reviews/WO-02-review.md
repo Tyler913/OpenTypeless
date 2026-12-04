@@ -234,3 +234,15 @@ is Windows only. Linux: `dotnet test` gives 535 passed, 6 skipped (534 after the
 
 When those are green the verdict becomes **ACCEPT**: A1 8.5 → 9.0, and the overall goes from 5.825 to 5.875
 (about 5.9).
+
+## Final verdict: ACCEPT (CI for head `3728125`, WO-01 + WO-02 rev1 + WO-03)
+
+Every condition above is met:
+
+1. The macOS build is green on arm64 and x64.
+2. The core tests pass on both: "Test run with 490 tests in 55 suites passed". The new tests pass, among them the
+   three this review named.
+3. The WinUI build and the Windows tests are green on x64 and arm64.
+4. The snapshot jobs are green. Every picture change on this head is WO-03's, and `WO-03-review.md` judges those.
+
+Re-score: **A1 8.5 → 9.0**. The weighted overall goes from 5.825 to 5.875, which rounds to 5.9.

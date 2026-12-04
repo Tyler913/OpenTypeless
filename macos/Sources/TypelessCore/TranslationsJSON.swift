@@ -6070,6 +6070,96 @@ extension Translations {
     "ru": "Встроена в macOS; загружается при первом использовании.",
     "fr": "Intégré à macOS ; téléchargé la première fois que vous l’utilisez.",
     "de": "In macOS integriert; wird beim ersten Gebrauch geladen."
+  },
+  "What clean-up changed": {
+    "ja": "整形で変わった箇所",
+    "ko": "정리로 바뀐 부분",
+    "es": "Qué cambió la limpieza",
+    "pt": "O que a limpeza mudou",
+    "ru": "Что изменила обработка",
+    "fr": "Ce que le nettoyage a changé",
+    "de": "Was die Bereinigung geändert hat"
+  },
+  "Changes": {
+    "ja": "変更点",
+    "ko": "변경 사항",
+    "es": "Cambios",
+    "pt": "Alterações",
+    "ru": "Изменения",
+    "fr": "Modifications",
+    "de": "Änderungen"
+  },
+  "Removed {0} words · added {1}": {
+    "ja": "{0} 語を削除 · {1} 語を追加",
+    "ko": "{0}단어 삭제 · {1}단어 추가",
+    "es": "Palabras eliminadas: {0} · añadidas: {1}",
+    "pt": "Palavras removidas: {0} · adicionadas: {1}",
+    "ru": "Удалено слов: {0} · добавлено: {1}",
+    "fr": "Mots supprimés : {0} · ajoutés : {1}",
+    "de": "Wörter entfernt: {0} · hinzugefügt: {1}"
+  },
+  "Removed {0} words": {
+    "ja": "{0} 語を削除",
+    "ko": "{0}단어 삭제",
+    "es": "Palabras eliminadas: {0}",
+    "pt": "Palavras removidas: {0}",
+    "ru": "Удалено слов: {0}",
+    "fr": "Mots supprimés : {0}",
+    "de": "Wörter entfernt: {0}"
+  },
+  "No words changed, only punctuation and capitals": {
+    "ja": "語句の変更はなく、句読点と大文字・小文字のみ",
+    "ko": "단어 변경 없이 문장 부호와 대소문자만 수정",
+    "es": "Ninguna palabra cambió, solo la puntuación y las mayúsculas",
+    "pt": "Nenhuma palavra mudou, só a pontuação e as maiúsculas",
+    "ru": "Слова не изменились, только пунктуация и регистр",
+    "fr": "Aucun mot modifié, seulement la ponctuation et les majuscules",
+    "de": "Keine Wörter geändert, nur Satzzeichen und Großschreibung"
+  },
+  "Too long to compare. See the raw transcript.": {
+    "ja": "長すぎて比較できません。元の文字起こしを見てください。",
+    "ko": "너무 길어서 비교할 수 없습니다. 원본 변환 결과를 확인하세요.",
+    "es": "Demasiado largo para comparar. Consulta la transcripción original.",
+    "pt": "Longo demais para comparar. Veja a transcrição bruta.",
+    "ru": "Слишком длинный текст для сравнения. Смотрите исходную расшифровку.",
+    "fr": "Trop long pour être comparé. Consultez la transcription brute.",
+    "de": "Zu lang zum Vergleichen. Siehe Rohtranskript."
+  },
+  "Removed 1 word · added {0}": {
+    "ja": "1 語を削除 · {0} 語を追加",
+    "ko": "1단어 삭제 · {0}단어 추가",
+    "es": "1 palabra eliminada · añadidas: {0}",
+    "pt": "1 palavra removida · adicionadas: {0}",
+    "ru": "Удалено 1 слово · добавлено: {0}",
+    "fr": "1 mot supprimé · ajoutés : {0}",
+    "de": "1 Wort entfernt · hinzugefügt: {0}"
+  },
+  "Removed 1 word": {
+    "ja": "1 語を削除",
+    "ko": "1단어 삭제",
+    "es": "1 palabra eliminada",
+    "pt": "1 palavra removida",
+    "ru": "Удалено 1 слово",
+    "fr": "1 mot supprimé",
+    "de": "1 Wort entfernt"
+  },
+  "Added {0} words": {
+    "ja": "{0} 語を追加",
+    "ko": "{0}단어 추가",
+    "es": "Palabras añadidas: {0}",
+    "pt": "Palavras adicionadas: {0}",
+    "ru": "Добавлено слов: {0}",
+    "fr": "Mots ajoutés : {0}",
+    "de": "Wörter hinzugefügt: {0}"
+  },
+  "Added 1 word": {
+    "ja": "1 語を追加",
+    "ko": "1단어 추가",
+    "es": "1 palabra añadida",
+    "pt": "1 palavra adicionada",
+    "ru": "Добавлено 1 слово",
+    "fr": "1 mot ajouté",
+    "de": "1 Wort hinzugefügt"
   }
 }
 

@@ -7,6 +7,7 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -37,6 +38,8 @@ public sealed class HudController
     private DispatcherQueueTimer? _hideTimer;
     /// <summary>A notice waiting for the capsule to be free (see <see cref="ShowWhenFree"/>).</summary>
     private (HudPhase Phase, double HideAfter)? _waiting;
+    /// <summary>The phase Narrator was last told about (see <see cref="Announce"/>); null once the capsule has gone.</summary>
+    private HudPhase? _announced;
 
     /// <summary>A recording's capsule waiting to be told where the text cursor is (see <see cref="Locate"/>).</summary>
     private HudLocation? _pending;
@@ -52,6 +55,8 @@ public sealed class HudController
         {
             _waiting = null;
             _pending = null;
+            // What comes up next is announced, as it would be after the capsule had gone (and as on macOS).
+            _announced = null;
             Show(next.Phase, next.HideAfter);
             return;
         }
@@ -60,6 +65,7 @@ public sealed class HudController
         if (phase is HudPhase.Hidden)
         {
             _pending = null;
+            _announced = null;
             _window?.HideHud();
             return;
         }
@@ -68,6 +74,7 @@ public sealed class HudController
         // On to the next phase (the key let go, an error) before UI Automation answered: shown now, where it goes without it.
         else if (_pending is { } pending) Reveal(_window, pending);
         else _window.ShowHud(_window.IsShown ? null : new HudLocation(Position(), null, Win32.GetForegroundWindow()));
+        Announce();
 
         if (autoHideAfter is { } seconds) HideAfter(Message(phase) is { } message ? DisplayTime(message, seconds) : seconds);
     }
@@ -122,7 +129,33 @@ public sealed class HudController
         _pending = null;
         if (Model.Phase is HudPhase.Hidden) return;
         window.ShowHud(location);
+        Announce();
     }
+
+    /// <summary>
+    /// Tells Narrator what the capsule now shows, once per phase it starts showing, and once it's on screen (a recording
+    /// whose capsule waits to be placed is announced as it appears). Showing the same phase again says nothing; after the
+    /// capsule has gone the same notice is announced again. The same rule as the macOS capsule's VoiceOver announcements.
+    /// </summary>
+    private void Announce()
+    {
+        if (_window is not { IsShown: true } window) return;
+        var phase = Model.Phase;
+        if (phase is HudPhase.Hidden || Equals(phase, _announced) || Announcement(phase) is not { } text) return;
+        _announced = phase;
+        window.Announce(text);
+    }
+
+    /// <summary>What Narrator says when the capsule starts showing <paramref name="phase"/> (the same texts as macOS).</summary>
+    internal static string? Announcement(HudPhase phase) => phase switch
+    {
+        HudPhase.Hidden => null,
+        HudPhase.Recording => L("录音中", "Recording"),
+        HudPhase.Working => L("处理中", "Processing"),
+        HudPhase.Copied { SavedToScratchpad: true } => L("已复制，并存进草稿本", "Copied, and saved to Scratchpad"),
+        HudPhase.Copied => L("已复制到剪贴板", "Copied to clipboard"),
+        _ => Message(phase),
+    };
 
     /// <summary>The text a notice shows (its length decides how long it stays up).</summary>
     internal static string? Message(HudPhase phase) => phase switch
@@ -234,6 +267,8 @@ public sealed class HudWindow : Window
     private ProgressArc? _ring;
     /// <summary>The phase drawn last, to see a recording start (and let the glow bloom).</summary>
     private HudPhase? _rendered;
+    /// <summary>Animations are off (Settings → Accessibility → Visual effects), read as the capsule is drawn.</summary>
+    private bool _reduced;
     private readonly TextBlock _preview = new()
     {
         FontSize = 13, MaxWidth = 380, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
@@ -274,6 +309,8 @@ public sealed class HudWindow : Window
         _bars = new LevelBars();
         _root.VerticalAlignment = VerticalAlignment.Stretch;
         _frame.Children.Add(_root);
+        // Its name in UI Automation, which also gives the frame the automation peer the announcements are raised from.
+        AutomationProperties.SetName(_frame, "OpenTypeless");
         Content = _frame;
 
         _model.PhaseChanged += Render;
@@ -294,6 +331,26 @@ public sealed class HudWindow : Window
         _backdrop.SetTheme(_frame.ActualTheme);
         _preview.Foreground = Ui.Secondary;
         Render();
+    }
+
+    /// <summary>
+    /// Has Narrator say <paramref name="text"/> now: a UI Automation notification from the capsule, heard whatever has
+    /// focus. Never worth breaking the capsule over.
+    /// </summary>
+    public void Announce(string text)
+    {
+        try
+        {
+            var peer = FrameworkElementAutomationPeer.FromElement(_frame)
+                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(_frame)
+                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(_preview);
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent,
+                                         text, "OpenTypeless.HUD");
+        }
+        catch (Exception e)
+        {
+            Services.AppLog.Debug("hud", $"no announcement: {e.Message}");
+        }
     }
 
     /// <param name="location">Where to put it (a recording starting, or the capsule shown again); null keeps it where it is.</param>
@@ -337,6 +394,7 @@ public sealed class HudWindow : Window
         var phase = _model.Phase;
         var bloom = phase is HudPhase.Recording && _rendered is not HudPhase.Recording;
         _rendered = phase;
+        _reduced = Motion.Reduced;
         var working = phase is HudPhase.Working;
         _ring = null;
         FrameworkElement row;
@@ -393,7 +451,7 @@ public sealed class HudWindow : Window
         var wave = new Grid { Width = WaveDips, Height = 20, VerticalAlignment = VerticalAlignment.Center };
         if (working)
         {
-            wave.Children.Add(WaveDots());
+            wave.Children.Add(WaveDots(_reduced));
         }
         else
         {
@@ -547,7 +605,7 @@ public sealed class HudWindow : Window
     /// Three dots riding a wave from left to right while the text is on its way. The compositor runs the
     /// wave, the same as the macOS dots: 1.15 s long, each dot a fifth of it behind the one before.
     /// </summary>
-    private static StackPanel WaveDots()
+    private static StackPanel WaveDots(bool reduced)
     {
         var dots = new StackPanel
         {
@@ -558,13 +616,16 @@ public sealed class HudWindow : Window
         {
             var dot = new Ellipse { Width = 4, Height = 4, Fill = Ui.Primary, Opacity = 0.9, VerticalAlignment = VerticalAlignment.Center };
             var index = i;
-            dot.Loaded += (_, _) => Wave(dot, index);
+            dot.Loaded += (_, _) => Wave(dot, index, reduced);
             dots.Children.Add(dot);
         }
         return dots;
     }
 
-    private static void Wave(UIElement dot, int index)
+    /// <param name="reduced">
+    /// Animations are off: the dots stay on the line and the same wave runs through their opacity instead, as on macOS.
+    /// </param>
+    private static void Wave(UIElement dot, int index, bool reduced)
     {
         const float period = 1.15f, lag = 0.2f, amplitude = 4.5f;
         const int samples = 24;
@@ -577,11 +638,13 @@ public sealed class HudWindow : Window
         for (var k = 0; k <= samples; k++)
         {
             var t = (float)k / samples;
-            animation.InsertKeyFrame(t, -amplitude * MathF.Sin(2 * MathF.PI * (t - index * lag)), linear);
+            var wave = MathF.Sin(2 * MathF.PI * (t - index * lag));
+            // The dot's own opacity (0.9) times 0.65…1 of it.
+            animation.InsertKeyFrame(t, reduced ? 0.9f * (0.65f + 0.35f * wave) : -amplitude * wave, linear);
         }
         animation.Duration = TimeSpan.FromSeconds(period);
         animation.IterationBehavior = AnimationIterationBehavior.Forever;
-        visual.StartAnimation("Translation.Y", animation);
+        visual.StartAnimation(reduced ? "Opacity" : "Translation.Y", animation);
     }
 
     private static TextBlock Label(string text) => new() { Text = text, FontSize = 13, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
@@ -611,7 +674,8 @@ public sealed class HudWindow : Window
         return block;
     }
 
-    private void UpdateLevels() => _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: true);
+    /// <summary>A new level: the bars glide to it, or with animations off jump to it (as the macOS bars do).</summary>
+    private void UpdateLevels() => _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: !_reduced);
 
     /// <summary>
     /// Picks the screen and the anchor for <paramref name="location"/> (see <see cref="HudPlacement"/>): the screen with

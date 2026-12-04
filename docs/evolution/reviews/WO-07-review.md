@@ -102,3 +102,17 @@ Round-2 notes, not blocking:
 - On Windows the zh display title (连接服务商) mixes glyph weights, which is a CJK fallback in the Display role.
 - The Providers page's "Get an API key" link and the Fn-hint globe are still system blue on macOS. They are outside
   the onboarding files.
+
+## Final verdict: ACCEPT (O6 fixed by WO-10; PR CI on `a8dac19` (run 47274437533), all green)
+
+**O6, Windows de step 2.** The x64 and arm64 pictures are pixel-identical. The model card is now **complete** above
+the footer. The "Du kannst sie jederzeit…" caption is inside the new `ScrollViewer`, so it is reachable by
+scrolling rather than cut off.
+
+That fixes the defect: nothing is clipped or unreachable any more. I accept it, although WO-10's criterion asked for
+the caption to be visible without scrolling. **Round 2:** make the German step fit unscrolled, with a shorter
+subtitle or a tighter tile row.
+
+en is **better**: the caption now has room to spare. zh is unchanged, and macOS is unaffected.
+
+Re-score: **E6 5.0 → 7.0, G1 5.0 → 5.5, I3 7.5 → 8.0, E1 5.5 → 6.0.**

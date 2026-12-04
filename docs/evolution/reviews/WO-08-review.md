@@ -75,3 +75,15 @@ Criterion 4 (code) is met on both platforms:
 - I2 7.5 → 8.0: a new shared fixture, with the Swift side actually run.
 
 That is +0.09 overall.
+
+## Final verdict: ACCEPT (PR CI on `a8dac19` (run 47274437533), all green)
+
+| Check | Result |
+|---|---|
+| HD1 | ✔ On macOS (arm64 and x64) and Windows (x64 and arm64), `en-dark/settings-en-history.png` shows "What clean-up changed" open on **Changes**, with the Changes / Raw transcript control (the segmented picker, or the `SelectorBar`). "Um, let's", "Thursday, no," and ", uh," are struck through in grey. **"Let's" has the caret tint, and on Windows it covers exactly that word**, so the `TextHighlighter` offsets are right. The caption reads "Removed 4 words". |
+| HD2 | ✔ `zh-dark`: 整理改了什么, 改动 / 原始转写, the same strikes and tint, and **删去 4 字**. Nothing clipped. |
+
+The struck "let's" sits flush against the tinted "Let's". That follows from ruling (a): removed whitespace is dropped
+so that Changes stays the exact cleaned text. It reads fine.
+
+Re-score: **C1 7.0 → 7.5, D1 6.5 → 7.0, E7 5.5 → 6.0, I2 7.5 → 8.0.**

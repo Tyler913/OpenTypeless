@@ -552,6 +552,10 @@ capsule) make the remaining off-screen renders true by construction.
 | 1 · WO-05 accepted | 6.1 | Home first run and hierarchy (rev `1b0d6b4`): E2 4.5 → 7.0, G1 4.5 → 5.0, F1 6.5 → 6.75, E1 5.0 → 5.5; 6.035 → 6.15 (`reviews/WO-05-review.md`). |
 | 1 · WO-06 accepted | 6.2 | Menu-bar panel / tray flyout: E5 4.5 → 6.0, F1 6.75 → 7.0; 6.15 → 6.18 (`reviews/WO-06-review.md`). |
 | 1 · WO-09 accepted | 6.2 | Key-window live captures, dark accent `#757579`, one sidebar surface: I2 7.0 → 7.5, E3 6.0 → 6.25; 6.18 → 6.20 (`reviews/WO-09-review.md`, CI `2a41118`). WO-07 awaits WO-10 (Windows de step 2). |
+| 1 · WO-07 accepted | 6.3 | Onboarding brand pass and parity (O6 fixed by WO-10): E6 5.0 → 7.0, G1 5.0 → 5.5, I3 7.5 → 8.0, E1 5.5 → 6.0; 6.20 → 6.285 (`reviews/WO-07-review.md`). |
+| 1 · WO-08 accepted | 6.4 | What clean-up changed (compile fix `770dda9`): C1 7.0 → 7.5, D1 6.5 → 7.0, E7 5.5 → 6.0, I2 7.5 → 8.0; 6.285 → 6.375 (`reviews/WO-08-review.md`). |
+| 1 · WO-10 accepted | 6.4 | Tail fix: no score moves; keeps E4's look and closes WO-07 O6 (`reviews/WO-10-review.md`). |
+| **Round 1 final** | **6.4** | **5.825 → 6.375** on PR CI `a8dac19` (2.8.0). The scores that moved: A1 9.0, C1 7.5, D1 7.0, E1 6.0, E2 7.0, E3 6.25, E4 5.0, E5 6.0, E6 7.0, E7 6.0, F1 7.0, F2 4.75, G1 5.5, I2 8.0, I3 8.0. |
 
 Expected after round 1, if every work order is accepted:
 

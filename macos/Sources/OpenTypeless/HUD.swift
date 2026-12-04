@@ -2,6 +2,10 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
+// design-tokens: strict
+//
+// The capsule's colours are the `HUDColors` tokens (DesignSystem.swift); text takes a `TextStyle`, glyphs an `IconSize`.
+
 @MainActor
 final class HUDModel: ObservableObject {
     enum Phase: Equatable {
@@ -30,6 +34,19 @@ final class HUDModel: ObservableObject {
             case let .spending(reminder): return reminder.message
             case let .error(message): return message
             default: return nil
+            }
+        }
+
+        /// What VoiceOver says when the capsule starts showing this phase (nothing when it goes). The same texts as the
+        /// Windows capsule's Narrator notifications (`HudController.Announcement`).
+        var announcement: String? {
+            switch self {
+            case .hidden: return nil
+            case .recording: return L("录音中", "Recording")
+            case .working: return L("处理中", "Processing")
+            case .copied: return L("已复制到剪贴板", "Copied to clipboard")
+            case .savedToScratchpad: return L("已复制，并存进草稿本", "Copied, and saved to Scratchpad")
+            default: return message
             }
         }
 
@@ -153,7 +170,7 @@ final class ProcessingBar: ObservableObject {
     }
 }
 
-/// Small tinted Liquid Glass capsule, at the bottom of the screen unless the user picked the top or the text cursor
+/// The capsule: a small dark object, the same in Light and Dark mode, at the bottom of the screen unless the user picked the top or the text cursor
 /// (General → Capsule position): ✕, a waveform and ↑. Never takes focus, so the target text field stays focused for the
 /// paste. Clicks go through to what's below, except on the capsule itself while it shows its ✕ and ↑ / ■ buttons.
 @MainActor
@@ -164,6 +181,8 @@ final class HUDController {
     private var mouseMonitors: [Any] = []
     /// A notice waiting for the capsule to be free (see `showWhenFree`).
     private var waiting: (phase: HUDModel.Phase, hideAfter: Double)?
+    /// The phase VoiceOver was last told about (see `announce`); nil once the capsule has gone.
+    private var announced: HUDModel.Phase?
     /// Room for the capsule with its glow and the live preview line, above it or below it.
     private static let size = NSSize(width: 460, height: 124)
     /// The panel reaches this far past the capsule's anchored edge, for the glow (`HUDView` keeps it clear).
@@ -190,7 +209,8 @@ final class HUDController {
         hideWork?.cancel()
         if phase != .working { model.bar.stop() }
         let starts = phase == .recording && model.phase != .recording
-        withAnimation(.spring(duration: 0.32, bounce: 0.18)) { model.phase = phase }
+        withAnimation(Motion.reduced ? nil : Motion.emphasized) { model.phase = phase }
+        announce(phase)
         if phase == .hidden {
             locating = false
             // What was waiting for the capsule to be free goes up instead.
@@ -221,6 +241,19 @@ final class HUDController {
             let delay = phase.message.map { Self.displayTime(for: $0, requested: autoHideAfter) } ?? autoHideAfter
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
         }
+    }
+
+    /// Tells VoiceOver what the capsule now shows, once per phase it starts showing: `finishWorking` showing `.working`
+    /// again says nothing, and after the capsule has gone the same notice is announced again.
+    private func announce(_ phase: HUDModel.Phase) {
+        guard phase != .hidden else {
+            announced = nil
+            return
+        }
+        guard phase != announced, let text = phase.announcement else { return }
+        announced = phase
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     /// A notice that waits its turn: shown now when the capsule is empty, otherwise once what it shows has gone (the
@@ -394,48 +427,47 @@ private final class FirstClickHostingView<Content: View>: NSHostingView<Content>
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// The capsule is a fixed dark object, the same in Light and Dark mode and on both platforms (the `HUDColors` tokens):
+/// a near-black fill with a hairline and a soft shadow, amber level bars, a crimson ↑ where the text will land and a
+/// crimson ring while it's on its way, white notices with a coloured glyph.
 struct HUDView: View {
     @ObservedObject var model: HUDModel
-    @Namespace private var glass
 
     /// The capsule's height; a notice that wraps grows it into a rounded rectangle with the same corners.
     static let height: CGFloat = 44
-    /// The glass is tinted with the accent colour, lightly, so the black ✕ and the waveform stay easy to see. The UI
-    /// snapshots' offscreen rendering can't draw Liquid Glass at all, and tinted it leaves the whole view blank there,
-    /// so they get the plain glass (`--live` snapshots, drawn by the window server, show the tint).
-    static var glass: Glass {
-        UISnapshots.active && !UISnapshots.live ? .regular : .regular.tint(Color.accentColor.opacity(0.3))
-    }
+    /// The live preview pill's height.
+    static let previewHeight: CGFloat = 30
 
     var body: some View {
-        GlassEffectContainer {
-            // The capsule is always the middle child, so it stays the same view (and its glow doesn't bloom again) when
-            // the preview moves to its other side.
-            VStack(spacing: 8) {
-                if !model.growsDown { preview }
-                capsule
-                if model.growsDown { preview }
-            }
-            .animation(.easeOut(duration: 0.15), value: model.preview.isEmpty)
+        // The capsule is always the middle child, so it stays the same view (and its glow doesn't bloom again) when
+        // the preview moves to its other side.
+        VStack(spacing: 8) {
+            if !model.growsDown { preview }
+            capsule
+            if model.growsDown { preview }
         }
+        .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.preview.isEmpty)
         // The capsule's anchored edge stays where it was put (see `HUDController.place`); the preview, and a notice that
         // wraps, grow away from it: upwards at the bottom of the screen, downwards at the top.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: model.growsDown ? .top : .bottom)
         .padding(model.growsDown ? Edge.Set.top : Edge.Set.bottom, HUDController.edge)
         .opacity(model.phase == .hidden ? 0 : 1)
+        // Always dark: any system style used inside (symbol rendering, `.secondary`) resolves to its dark variant.
+        .environment(\.colorScheme, .dark)
     }
 
     /// What's being said so far, while recording with the live preview on.
     @ViewBuilder private var preview: some View {
         if model.phase == .recording, !model.preview.isEmpty {
             Text(model.preview)
-                .font(.system(size: 13))
+                .textStyle(.body)
+                .foregroundStyle(HUDColors.text)
                 .lineLimit(1)
                 .truncationMode(.head)
                 .frame(maxWidth: 420)
                 .padding(.horizontal, 14)
-                .frame(height: 30)
-                .glassEffect(Self.glass, in: .capsule)
+                .frame(height: Self.previewHeight)
+                .hudSurface(cornerRadius: Self.previewHeight / 2)
                 .transition(.opacity)
         }
     }
@@ -446,8 +478,9 @@ struct HUDView: View {
         // bloomed again for the last recording, and the outgoing hidden branch bloomed round its 1 pt sliver.
         ZStack { content }
             .frame(minHeight: Self.height)
-            .glassEffect(Self.glass, in: .rect(cornerRadius: Self.height / 2))
-            .glassEffectID("hud", in: glass)
+            .hudSurface(cornerRadius: Self.height / 2)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("OpenTypeless")
             .background { RecordingGlow(trigger: model.recordingStarts) }
             .onGeometryChange(for: CGRect.self) { proxy in
                 proxy.frame(in: .global)
@@ -463,31 +496,26 @@ struct HUDView: View {
         case .recording, .working:
             controls(working: model.phase == .working)
         case .copied:
-            HStack(spacing: 7) {
-                Image(systemName: "doc.on.clipboard").foregroundStyle(.secondary)
-                Text(L("已复制到剪贴板", "Copied to clipboard"))
-            }
-            .noticeStyle()
+            NoticeRow(symbol: "doc.on.clipboard", tint: HUDColors.textSecondary, text: L("已复制到剪贴板", "Copied to clipboard"))
+                .noticeStyle()
         case .savedToScratchpad:
-            HStack(spacing: 7) {
-                Image(systemName: "note.text").foregroundStyle(.secondary)
-                Text(L("已复制，并存进草稿本", "Copied, and saved to Scratchpad"))
-            }
-            .noticeStyle()
+            NoticeRow(symbol: "note.text", tint: HUDColors.textSecondary,
+                      text: L("已复制，并存进草稿本", "Copied, and saved to Scratchpad"))
+                .noticeStyle()
         case .learned:
-            NoticeRow(symbol: "character.book.closed.fill", tint: .tint, text: model.phase.message ?? "")
+            NoticeRow(symbol: "character.book.closed.fill", tint: HUDColors.voice, text: model.phase.message ?? "")
                 .noticeStyle()
         case .answer:
             // The start of it; the whole answer is on the clipboard.
-            NoticeRow(symbol: "text.bubble.fill", tint: .tint, text: model.phase.message ?? "")
+            NoticeRow(symbol: "text.bubble.fill", tint: HUDColors.textSecondary, text: model.phase.message ?? "")
                 .noticeStyle()
         case let .spending(reminder):
-            NoticeRow(symbol: "dollarsign.circle.fill", tint: reminder.level == .reached ? Color.red : Color.orange,
+            NoticeRow(symbol: "dollarsign.circle.fill", tint: reminder.level == .reached ? HUDColors.danger : HUDColors.warning,
                       text: reminder.message)
                 .noticeStyle()
         case let .error(message):
             // Up to three lines: the end of an error is often what to do about it ("… → Privacy & Security → Microphone").
-            NoticeRow(symbol: "exclamationmark.triangle.fill", tint: .orange, text: message)
+            NoticeRow(symbol: "exclamationmark.triangle.fill", tint: HUDColors.warning, text: message)
                 .noticeStyle()
         }
     }
@@ -520,23 +548,36 @@ struct HUDView: View {
 
 private extension View {
     func noticeStyle() -> some View {
-        font(.system(size: 13, weight: .medium))
+        textStyle(.body)
+            .fontWeight(.medium)
+            .foregroundStyle(HUDColors.text)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
     }
+
+    /// The capsule's surface (and the preview pill's): the dark fill, a hairline inside its edge and a soft shadow. The
+    /// shadow is the fill's, so the text and glyphs on it cast none.
+    func hudSurface(cornerRadius: CGFloat) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                .fill(HUDColors.fill)
+                .shadow(color: .black.opacity(0.35), radius: 10, y: 3)
+        )
+        .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).strokeBorder(HUDColors.stroke, lineWidth: 1))
+    }
 }
 
-/// The ✕ on the left: a solid black circle (white in dark mode).
+/// The ✕ on the left: a light grey circle on the dark capsule, with a white glyph.
 private struct CancelButton: View {
     let action: @MainActor () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: "xmark")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(Color(nsColor: .textBackgroundColor))
+                .font(.icon(IconSize.small, weight: .bold))
+                .foregroundStyle(HUDColors.text)
                 .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.primary))
+                .background(Circle().fill(HUDColors.control))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -544,8 +585,8 @@ private struct CancelButton: View {
     }
 }
 
-/// The button on the right: ↑ while recording; ■ once the key is let go, with a ring filling round it as the text
-/// comes back (see `ProcessingBar`).
+/// The button on the right: ↑ in a crimson circle (where the text will land) while recording; ■ once the key is let go,
+/// with a crimson ring filling round it as the text comes back (see `ProcessingBar`).
 private struct SendButton: View {
     let working: Bool
     @ObservedObject var bar: ProcessingBar
@@ -554,18 +595,18 @@ private struct SendButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Color.accentColor.opacity(0.3))
+                Circle().fill(working ? HUDColors.control : HUDColors.caret)
                 if working {
                     Circle()
                         .trim(from: 0, to: bar.shown)
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(HUDColors.caret, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(1)
                         .opacity(bar.shown > 0 ? 1 : 0)
                 }
                 Image(systemName: working ? "stop" : "arrow.up")
-                    .font(.system(size: working ? 10 : 12, weight: .bold))
-                    .foregroundStyle(Color.primary)
+                    .font(.icon(working ? 10 : 12, weight: .bold)) // token-exempt: icon (the ■ and ↑ glyphs, as before)
+                    .foregroundStyle(working ? HUDColors.text : Color.white)
                     .contentTransition(.symbolEffect(.replace))
             }
             .frame(width: 26, height: 26)
@@ -576,9 +617,10 @@ private struct SendButton: View {
     }
 }
 
-/// The glow round the capsule as a recording starts: a halo of halftone dots over a soft wash of colour, cyan-blue above,
-/// teal at the sides and yellow-green below, seen through the glass too; it fades within two seconds. It's only in the
-/// view while it shows: blurred, it's work to draw, and the snapshots' offscreen rendering can't draw it at all.
+/// The glow round the capsule as a recording starts: a halo of halftone dots over a soft wash of colour, amber (the
+/// voice) above, ember at the sides and crimson (the caret) below; it fades within two seconds. It's only in the view
+/// while it shows: blurred, it's work to draw, and the snapshots' offscreen rendering can't draw it at all. With Reduce
+/// Motion it doesn't show.
 private struct RecordingGlow: View {
     /// `HUDModel.recordingStarts`: each new value blooms once.
     let trigger: Int
@@ -611,6 +653,7 @@ private struct RecordingGlow: View {
     }
 
     private func start() {
+        guard !Motion.reduced else { return }
         let current = bloom + 1
         bloom = current
         // Shown in the same animation, so it fades in (a view only just added has no earlier opacity to animate from).
@@ -630,10 +673,15 @@ private enum Halftone {
     /// How far the dots reach beyond the capsule, and how far apart they are.
     static let margin: CGFloat = 22
     static let spacing: CGFloat = 3.4
-    /// Top to bottom: cyan-blue, teal, green, yellow-green.
+    /// Top to bottom: amber, ember, crimson (the `hud.glow.*` tokens).
     static let stops: [(location: CGFloat, red: CGFloat, green: CGFloat, blue: CGFloat)] = [
-        (0, 70, 170, 245), (0.4, 40, 200, 210), (0.7, 90, 215, 130), (1, 195, 238, 85),
+        stop(0, HUDColors.glowTop), stop(0.5, HUDColors.glowMid), stop(1, HUDColors.glowBottom),
     ]
+
+    private static func stop(_ location: CGFloat, _ hex: UInt32)
+        -> (location: CGFloat, red: CGFloat, green: CGFloat, blue: CGFloat) {
+        (location, CGFloat(hex >> 16 & 0xFF), CGFloat(hex >> 8 & 0xFF), CGFloat(hex & 0xFF))
+    }
 
     static var gradient: Gradient {
         Gradient(stops: stops.map { .init(color: color($0.red, $0.green, $0.blue), location: $0.location) })
@@ -651,7 +699,7 @@ private enum Halftone {
     }
 
     private static func color(_ red: CGFloat, _ green: CGFloat, _ blue: CGFloat) -> Color {
-        Color(red: red / 255, green: green / 255, blue: blue / 255)
+        Color(.sRGB, red: red / 255, green: green / 255, blue: blue / 255)
     }
 }
 
@@ -674,7 +722,7 @@ private struct HalftoneHalo: View {
                 var dots = Path()
                 var x = row % 2 == 0 ? 0 : step
                 while x <= size.width {
-                    // How far outside the capsule; under it the glass would only blur the dots.
+                    // How far outside the capsule; under it the capsule would only cover the dots.
                     let qx = abs(x - size.width / 2) - (halfWidth - radius)
                     let qy = abs(y - size.height / 2) - (halfHeight - radius)
                     let outside = hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - radius
@@ -707,7 +755,7 @@ struct WaveDots: View {
             HStack(spacing: 3.5) {
                 ForEach(0..<3, id: \.self) { index in
                     Circle()
-                        .fill(Color.primary.opacity(0.9))
+                        .fill(HUDColors.text)
                         .frame(width: 4, height: 4)
                         .offset(y: Self.offset(time, index: index))
                 }
@@ -722,18 +770,19 @@ struct WaveDots: View {
     }
 }
 
-/// The dictation's mode in the capsule ("→ EN"): a small pill in the accent colour, like the status pills elsewhere.
+/// The dictation's mode in the capsule ("→ EN"): a small light pill on the dark capsule.
 private struct ModeBadge: View {
     let text: String
 
     var body: some View {
         Text(text)
-            .font(.system(size: 11, weight: .semibold))
+            .textStyle(.caption)
+            .fontWeight(.semibold)
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-            .foregroundStyle(Color.accentColor)
+            .background(Capsule().fill(HUDColors.control))
+            .foregroundStyle(HUDColors.text)
     }
 }
 
@@ -771,11 +820,12 @@ struct Waveform: View {
         HStack(alignment: .center, spacing: 4) {
             ForEach(levels.indices, id: \.self) { index in
                 Capsule()
-                    .fill(Color.primary.opacity(0.9))
+                    .fill(HUDColors.voice)
                     .frame(width: Self.barWidth, height: max(Self.barWidth, CGFloat(levels[index]) * Self.maxHeight))
             }
         }
         .frame(height: Self.maxHeight)
-        .animation(.easeOut(duration: 0.1), value: levels)
+        // With Reduce Motion the bars change without easing.
+        .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.1), value: levels)
     }
 }

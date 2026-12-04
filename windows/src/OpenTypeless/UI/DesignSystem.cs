@@ -101,6 +101,10 @@ public static class HudColors
     public static readonly (uint Rgb, double Opacity) Caret = (0xFF3B5C, 1.0); // token: hud.caret
     public static readonly (uint Rgb, double Opacity) Warning = (0xFFD60A, 1.0); // token: hud.warning
     public static readonly (uint Rgb, double Opacity) Danger = (0xFF453A, 1.0); // token: hud.danger
+    /// <summary>The glow as a recording starts, top to bottom: amber (the voice), ember, crimson (the caret).</summary>
+    public static readonly (uint Rgb, double Opacity) GlowTop = (0xFFB020, 1.0); // token: hud.glow.top
+    public static readonly (uint Rgb, double Opacity) GlowMid = (0xFF7A40, 1.0); // token: hud.glow.mid
+    public static readonly (uint Rgb, double Opacity) GlowBottom = (0xFF3B5C, 1.0); // token: hud.glow.bottom
 
     public static Color Of((uint Rgb, double Opacity) token) => Brand.Rgb(token.Rgb, token.Opacity);
 

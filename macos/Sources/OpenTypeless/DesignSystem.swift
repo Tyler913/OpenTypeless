@@ -65,6 +65,11 @@ enum HUDColors {
     static let caret = Color(hex: 0xFF3B5C) // token: hud.caret
     static let warning = Color(hex: 0xFFD60A) // token: hud.warning
     static let danger = Color(hex: 0xFF453A) // token: hud.danger
+    /// The glow as a recording starts, top to bottom: amber (the voice), ember, crimson (the caret). As 0xRRGGBB, since
+    /// the halftone dots blend between them.
+    static let glowTop: UInt32 = 0xFFB020 // token: hud.glow.top
+    static let glowMid: UInt32 = 0xFF7A40 // token: hud.glow.mid
+    static let glowBottom: UInt32 = 0xFF3B5C // token: hud.glow.bottom
 }
 
 /// A solid keyboard key: a face, a hairline round it and a lip under it.

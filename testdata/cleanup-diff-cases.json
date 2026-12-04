@@ -1,0 +1,310 @@
+{
+  "_comment": "What clean-up changed (CleanupDiff): the transcript as spoken (raw) against the cleaned-up text, as segments [kind, text] with kind same, removed or added, or null when the texts differ over more than 2,000,000 table cells. Whitespace alone is never a change: removed whitespace is left out and added whitespace is same, so the non-removed texts joined are cleaned exactly, and the non-added ones are raw but for whitespace. removedWords and addedWords count as WordCount does (a Chinese character or kana is a word), leaving out a word that only changed its capitals or accent encoding within one change. 'repeat' repeats raw and cleaned that many times before comparing. Read by windows/tests/TypelessCore.Tests/CleanupDiffTests.cs and macos/Tests/TypelessCoreTests/CleanupDiffTests.swift; strings are compared scalar by scalar.",
+  "cases": [
+    {
+      "name": "identical",
+      "raw": "Send the report by Friday.",
+      "cleaned": "Send the report by Friday.",
+      "segments": [
+        ["same", "Send the report by Friday."]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "empty raw",
+      "raw": "",
+      "cleaned": "Hello there.",
+      "segments": [
+        ["added", "Hello there."]
+      ],
+      "removedWords": 0,
+      "addedWords": 2
+    },
+    {
+      "name": "empty cleaned",
+      "raw": "Um, uh.",
+      "cleaned": "",
+      "segments": [
+        ["removed", "Um, uh."]
+      ],
+      "removedWords": 2,
+      "addedWords": 0
+    },
+    {
+      "name": "both empty",
+      "raw": "",
+      "cleaned": "",
+      "segments": [],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "fillers removed",
+      "raw": "Um, so I think, uh, we should go.",
+      "cleaned": "I think we should go.",
+      "segments": [
+        ["removed", "Um, so "],
+        ["same", "I think"],
+        ["removed", ", uh,"],
+        ["same", " we should go."]
+      ],
+      "removedWords": 3,
+      "addedWords": 0
+    },
+    {
+      "name": "self-correction",
+      "raw": "Let's meet on Thursday, no, Friday at 3.",
+      "cleaned": "Let's meet on Friday at 3.",
+      "segments": [
+        ["same", "Let's meet on "],
+        ["removed", "Thursday, no, "],
+        ["same", "Friday at 3."]
+      ],
+      "removedWords": 2,
+      "addedWords": 0
+    },
+    {
+      "name": "the snapshot sample",
+      "raw": "Um, let's move the launch review to Thursday, no, Friday at 3, and, uh, invite the design team.",
+      "cleaned": "Let's move the launch review to Friday at 3, and invite the design team.",
+      "segments": [
+        ["removed", "Um, let's"],
+        ["added", "Let's"],
+        ["same", " move the launch review to "],
+        ["removed", "Thursday, no, "],
+        ["same", "Friday at 3, and"],
+        ["removed", ", uh,"],
+        ["same", " invite the design team."]
+      ],
+      "removedWords": 4,
+      "addedWords": 0
+    },
+    {
+      "name": "punctuation and capitals only",
+      "raw": "hello world how are you",
+      "cleaned": "Hello world, how are you?",
+      "segments": [
+        ["removed", "hello"],
+        ["added", "Hello"],
+        ["same", " world"],
+        ["added", ","],
+        ["same", " how are you"],
+        ["added", "?"]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "Chinese fillers removed",
+      "raw": "那个，我觉得嗯这个方案可以。",
+      "cleaned": "我觉得这个方案可以。",
+      "segments": [
+        ["removed", "那个，"],
+        ["same", "我觉得"],
+        ["removed", "嗯"],
+        ["same", "这个方案可以。"]
+      ],
+      "removedWords": 3,
+      "addedWords": 0
+    },
+    {
+      "name": "mixed Chinese and English, the English kept",
+      "raw": "那个，我想在设置页加一个 toggle，嗯，用户可以在 light mode 和 dark mode 之间切换，默认就是跟随 system。",
+      "cleaned": "我想在设置页加一个 toggle，用户可以在 light mode 和 dark mode 之间切换，默认跟随 system。",
+      "segments": [
+        ["removed", "那个，"],
+        ["same", "我想在设置页加一个 toggle，"],
+        ["removed", "嗯，"],
+        ["same", "用户可以在 light mode 和 dark mode 之间切换，默认"],
+        ["removed", "就是"],
+        ["same", "跟随 system。"]
+      ],
+      "removedWords": 5,
+      "addedWords": 0
+    },
+    {
+      "name": "Japanese with kana",
+      "raw": "えーと、明日の会議は、あの、十時からです。",
+      "cleaned": "明日の会議は十時からです。",
+      "segments": [
+        ["removed", "えーと、"],
+        ["same", "明日の会議は"],
+        ["removed", "、あの、"],
+        ["same", "十時からです。"]
+      ],
+      "removedWords": 5,
+      "addedWords": 0
+    },
+    {
+      "name": "a word changed",
+      "raw": "I pushed it to get hub this morning.",
+      "cleaned": "I pushed it to GitHub this morning.",
+      "segments": [
+        ["same", "I pushed it to "],
+        ["removed", "get hub"],
+        ["added", "GitHub"],
+        ["same", " this morning."]
+      ],
+      "removedWords": 2,
+      "addedWords": 1
+    },
+    {
+      "name": "a list created",
+      "raw": "A few things first update the changelog second tag the build",
+      "cleaned": "A few things:\n\n1. Update the changelog\n2. Tag the build",
+      "segments": [
+        ["same", "A few things"],
+        ["added", ":"],
+        ["same", "\n\n"],
+        ["removed", "first"],
+        ["added", "1."],
+        ["same", " "],
+        ["removed", "update"],
+        ["added", "Update"],
+        ["same", " the changelog\n"],
+        ["removed", "second"],
+        ["added", "2."],
+        ["same", " "],
+        ["removed", "tag"],
+        ["added", "Tag"],
+        ["same", " the build"]
+      ],
+      "removedWords": 2,
+      "addedWords": 2
+    },
+    {
+      "name": "apostrophe words",
+      "raw": "um I don't think it's ready",
+      "cleaned": "I don’t think it's ready.",
+      "segments": [
+        ["removed", "um "],
+        ["same", "I "],
+        ["removed", "don't"],
+        ["added", "don’t"],
+        ["same", " think it's ready"],
+        ["added", "."]
+      ],
+      "removedWords": 2,
+      "addedWords": 1
+    },
+    {
+      "name": "emoji",
+      "raw": "Great job 👍 um see you 🎉",
+      "cleaned": "Great job 👍 See you 🎉",
+      "segments": [
+        ["same", "Great job 👍 "],
+        ["removed", "um see"],
+        ["added", "See"],
+        ["same", " you 🎉"]
+      ],
+      "removedWords": 1,
+      "addedWords": 0
+    },
+    {
+      "name": "emoji sequence removed",
+      "raw": "Thanks 👨\u200d👩\u200d👧 team",
+      "cleaned": "Thanks team",
+      "segments": [
+        ["same", "Thanks "],
+        ["removed", "👨\u200d👩\u200d👧 "],
+        ["same", "team"]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "decomposed accent becomes composed",
+      "raw": "the cafe\u0301 is open",
+      "cleaned": "The café is open.",
+      "segments": [
+        ["removed", "the"],
+        ["added", "The"],
+        ["same", " "],
+        ["removed", "cafe\u0301"],
+        ["added", "café"],
+        ["same", " is open"],
+        ["added", "."]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "decomposed accent kept",
+      "raw": "uh re\u0301sume\u0301 attached",
+      "cleaned": "Re\u0301sume\u0301 attached.",
+      "segments": [
+        ["removed", "uh re\u0301sume\u0301"],
+        ["added", "Re\u0301sume\u0301"],
+        ["same", " attached"],
+        ["added", "."]
+      ],
+      "removedWords": 1,
+      "addedWords": 0
+    },
+    {
+      "name": "deletions only",
+      "raw": "We should, you know, ship it today.",
+      "cleaned": "We should ship it today.",
+      "segments": [
+        ["same", "We should"],
+        ["removed", ", you know,"],
+        ["same", " ship it today."]
+      ],
+      "removedWords": 2,
+      "addedWords": 0
+    },
+    {
+      "name": "whitespace only",
+      "raw": "Line one.  Line two.",
+      "cleaned": "Line one.\nLine two.",
+      "segments": [
+        ["same", "Line one.\nLine two."]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "removed space before a comma",
+      "raw": "red , green and blue",
+      "cleaned": "red, green and blue",
+      "segments": [
+        ["same", "red, green and blue"]
+      ],
+      "removedWords": 0,
+      "addedWords": 0
+    },
+    {
+      "name": "Korean with spaces",
+      "raw": "음 내일 회의는 열 시에 시작해요",
+      "cleaned": "내일 회의는 열 시에 시작해요.",
+      "segments": [
+        ["removed", "음 "],
+        ["same", "내일 회의는 열 시에 시작해요"],
+        ["added", "."]
+      ],
+      "removedWords": 1,
+      "addedWords": 0
+    },
+    {
+      "name": "translation-like rewrite",
+      "raw": "Let's move the meeting to Friday.",
+      "cleaned": "我们把会议改到周五吧。",
+      "segments": [
+        ["removed", "Let's move the meeting to Friday."],
+        ["added", "我们把会议改到周五吧。"]
+      ],
+      "removedWords": 6,
+      "addedWords": 10
+    },
+    {
+      "name": "long dictation over the cap",
+      "raw": "one two ",
+      "cleaned": "uno dos ",
+      "repeat": 400,
+      "segments": null,
+      "removedWords": 0,
+      "addedWords": 0
+    }
+  ]
+}

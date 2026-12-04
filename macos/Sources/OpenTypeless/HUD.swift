@@ -252,7 +252,7 @@ final class HUDController {
         }
         guard phase != announced, let text = phase.announcement else { return }
         announced = phase
-        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
                              userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
@@ -548,8 +548,8 @@ struct HUDView: View {
 
 private extension View {
     func noticeStyle() -> some View {
-        textStyle(.body)
-            .fontWeight(.medium)
+        // A weight variant of body, never another size (as `StatusPill` does with caption).
+        font(TextStyle.body.font().weight(.medium))
             .foregroundStyle(HUDColors.text)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -776,8 +776,7 @@ private struct ModeBadge: View {
 
     var body: some View {
         Text(text)
-            .textStyle(.caption)
-            .fontWeight(.semibold)
+            .font(TextStyle.caption.font().weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)

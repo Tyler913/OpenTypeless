@@ -555,8 +555,10 @@ private struct HistoryDetail: View {
     /// `content`, folded away under `title`.
     private func disclosure<Content: View>(_ title: String, isExpanded: Binding<Bool>,
                                            @ViewBuilder content: () -> Content) -> some View {
-        DisclosureGroup(isExpanded: isExpanded) {
-            content().padding(.top, Space.s)
+        // Built here, not in DisclosureGroup's escaping closure, which can't capture the non-escaping `content`.
+        let inner = content()
+        return DisclosureGroup(isExpanded: isExpanded) {
+            inner.padding(.top, Space.s)
         } label: {
             Text(title)
                 .textStyle(.body)

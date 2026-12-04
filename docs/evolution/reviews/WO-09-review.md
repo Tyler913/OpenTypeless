@@ -102,3 +102,17 @@ Checked on Linux (`9114e44`):
 - **E3 6.0 and F2 are protected, not raised.** Without this order, the default dark setup's sidebar selection would
   have been white on near-white.
 - If K2 shows a readable, filled selection and no seam, **E3 6.0 → 6.25**: one sidebar surface in the live window.
+
+## Final verdict: ACCEPT (CI `2a41118`: macOS run 47272413284, Windows run 47272417414, both green)
+
+| Check | Result |
+|---|---|
+| K1 | ✔ `summary.md` says "every titled window key". It has no "Not key" section and no LaunchServices retry: the **first path works**. The package step passed, so the plist and `Assets.car` check passed too. |
+| K2 | ✔ In `en-{light,dark}-live` the close button is red (`#FF5C5F`) and the sidebar labels are full strength. The **logo sits inside the sidebar panel with no seam**. **Selection:** with the list focused (General; dark Home), the row is filled ink in light (`#1A1A1E`, white label) and `#545459` in dark. The dark fill is `#757579` under the sidebar's vibrancy, with a white label at about 7:1. With the focus in Home's Try-it box (light Home), the row is the system's unemphasized grey (`#DCDCDC`) with a dark label, which is correct macOS behaviour. **Switches:** light "on" tracks are ink (`#2B2B2F`) and dark ones `#78787C`, both with a white knob. |
+| K3 | ✔ The off-screen rows are at the same y as phase A (Home 77, General 154 pt). **Cosmetic, round 2 / WO-10:** the logo tile moved about 16 pt right and 13 pt down, because `listRowInsets(EdgeInsets())` is only partly honoured. Its left edge is now about 10 pt right of the row icons, off screen and live. |
+| K4 | ✔ In dark mode, "Continue" and "Start dictating" are mid grey with a white label (the amended criterion 2). |
+| K5 | ✔ The HUD is unchanged from the `a868013` run, apart from the working dots' phase, **with one exception**. In dark mode, the "learned" and "answer" notice glyphs went from `#E6E6EA` to `#757579`. `HUD.swift:511, 515` pass `tint: .tint`, which is the system accent, and the amendment's grep for `accentColor` missed it. The owner's look isn't kept there. The fix is in WO-10. It doesn't block the release: the glyph still reads at more than 3:1 on the dark capsule. |
+| P3 (WO-04) | ✔ The live `hud-recording` shows a solid ink ✕ disc with a white glyph in light, and a near-white disc with a dark glyph in dark. |
+| H5 (WO-05) | ✔ The live light Home shows the Try-it box with the caret in it (focused in a key window). The layout is the same as H1. |
+
+Re-score: **I2 7.0 → 7.5, E3 6.0 → 6.25.** Nothing here blocks the release.

@@ -80,3 +80,25 @@ Checked on Linux (`2a41118`):
 - E1 +0.5: the retired violet is gone.
 - If the Windows tiles stay `ToggleButton`s, F2 gets nothing from this order. The round-2 selection control would
   count there.
+
+## Snapshot verdict: REVISE, one Windows layout defect (fix scheduled in WO-10, item 6) (CI `2a41118`: macOS run 47272413284, Windows run 47272417414, both green)
+
+The Swift compiles, and the macOS build is green.
+
+| Check | Result |
+|---|---|
+| O1 | ✔ There are **0** blue or violet pixels in every `onboarding-*` picture: macOS arm64 and x64, Windows x64 and arm64, all six scenarios. The wash at the top centre is warm: light `#FFF8ED` (Windows `#F3ECE1`), dark `#322B1E`. |
+| O2 | ✔ Five equal tiles on both platforms. OpenRouter has the ink ring on the card fill, with an ink "Recommended" / "Empfohlen". macOS has no on-device button row. |
+| O3 | ✔ The keycap, then the box, then the API-key notice, then the Fn hint. |
+| O4 | ✔ The mark is drawn complete: about 1,700 amber and 980 crimson pixels on every platform, and **0** green. |
+| O5 | ✔ The dark macOS buttons are mid grey with a white label. Windows has the ink AccentButton. |
+| O6 | ✗ **Windows, de: step 2 overflows.** In `snapshots-windows-{x64,arm64}/de-light/onboarding-de-2.png` the subtitle takes three lines and "Auf dem Gerät" wraps to two. The model card's bottom is then cut off by the footer, and the "Du kannst sie jederzeit…" caption is gone. This is a regression from phase A, which showed the whole card and its caption. en and zh fit, en with about 8 px to spare. macOS de fits. |
+
+**Is it release-blocking?** No: nothing is lost that the user needs, and **Weiter** works. But every German Windows
+user sees it on first run, so I recommend landing WO-10 before 2.8.0. I'll accept WO-07 once WO-10's
+`onboarding-de-2.png` shows the caption. The scores on acceptance stay as stated above.
+
+Round-2 notes, not blocking:
+- On Windows the zh display title (连接服务商) mixes glyph weights, which is a CJK fallback in the Display role.
+- The Providers page's "Get an API key" link and the Fn-hint globe are still system blue on macOS. They are outside
+  the onboarding files.

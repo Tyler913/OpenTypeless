@@ -551,6 +551,7 @@ capsule) make the remaining off-screen renders true by construction.
 | 1 · WO-04 accepted | 6.0 | Capsule defects, announcements, Reduce Motion, look kept (owner): E4 4.0 → 5.0, F2 4.0 → 4.75; 5.98 → 6.035 (`reviews/WO-04-review.md`, CI `a868013`). |
 | 1 · WO-05 accepted | 6.1 | Home first run and hierarchy (rev `1b0d6b4`): E2 4.5 → 7.0, G1 4.5 → 5.0, F1 6.5 → 6.75, E1 5.0 → 5.5; 6.035 → 6.15 (`reviews/WO-05-review.md`). |
 | 1 · WO-06 accepted | 6.2 | Menu-bar panel / tray flyout: E5 4.5 → 6.0, F1 6.75 → 7.0; 6.15 → 6.18 (`reviews/WO-06-review.md`). |
+| 1 · WO-09 accepted | 6.2 | Key-window live captures, dark accent `#757579`, one sidebar surface: I2 7.0 → 7.5, E3 6.0 → 6.25; 6.18 → 6.20 (`reviews/WO-09-review.md`, CI `2a41118`). WO-07 awaits WO-10 (Windows de step 2). |
 
 Expected after round 1, if every work order is accepted:
 

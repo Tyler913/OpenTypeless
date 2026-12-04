@@ -72,6 +72,12 @@ public sealed class HistoryPage : PageBase
     private (DictationRecord? Record, bool HasAudio, bool Idle, FileTranscription.Progress? Progress)? _shownDetail;
     /// <summary>The detail's progress line and bar while its file is under way, moved on in place as the file gets further.</summary>
     private (TextBlock Label, ProgressBar Bar)? _detailProgress;
+    /// <summary>
+    /// What clean-up changed in each dictation shown, by record: compared off the UI thread the first time it's shown and
+    /// kept while the page is open, with the texts it was compared for (a retry can change them and keep the ID). Null
+    /// segments: too long to compare.
+    /// </summary>
+    private readonly Dictionary<string, (string Raw, string Cleaned, Task<List<CleanupDiff.Segment>?> Result)> _comparisons = [];
 
     public HistoryPage(SettingsWindow window, SessionController controller)
         : base(SettingsPage.History, help: L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried"), scrolls: false, formWidth: false)
@@ -519,17 +525,202 @@ public sealed class HistoryPage : PageBase
         args.Handled = true;
     }
 
-    /// <summary>An earlier form of the text, folded away under <paramref name="title"/>.</summary>
-    private static Expander Disclosure(string title, string text)
+    /// <summary>
+    /// <paramref name="content"/>, folded away under <paramref name="title"/>: a light toggle (a chevron and the title)
+    /// rather than a bordered expander, which weighed more than the text it hid.
+    /// </summary>
+    private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false)
     {
-        var content = Ui.Text(text, 12.5, foreground: Ui.Secondary, wrap: true);
-        content.IsTextSelectionEnabled = true;
-        return new Expander
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
+        chevron.RenderTransform = turn;
+        chevron.RenderTransformOrigin = new global::Windows.Foundation.Point(0.5, 0.5);
+        var toggle = new HyperlinkButton
         {
-            Header = title,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = content,
+            Padding = new Thickness(Space.XS),
+            Margin = new Thickness(-Space.XS, 0, 0, 0),
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.S,
+                Children = { chevron, Ui.Text(title, TextRole.Body, Ui.Secondary) },
+            },
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, title);
+        content.Margin = new Thickness(0, Space.XS, 0, 0);
+        void Show(bool open)
+        {
+            content.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            turn.Angle = open ? 90 : 0;
+        }
+        Show(expanded);
+        toggle.Click += (_, _) => Show(content.Visibility != Visibility.Visible);
+        return new StackPanel { Children = { toggle, content } };
+    }
+
+    /// <summary>A form of the text in a light box: selectable, and secondary to the text that went in.</summary>
+    private static Border EarlierText(string text)
+    {
+        var content = Ui.Text(text, TextRole.Body, Ui.Secondary, wrap: true);
+        content.IsTextSelectionEnabled = true;
+        return Box(content);
+    }
+
+    private static Border Box(FrameworkElement content) => new()
+    {
+        Child = content,
+        Padding = new Thickness(Space.M),
+        CornerRadius = new CornerRadius(Radius.Control),
+        Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
+    };
+
+    /// <summary>
+    /// A dictation or file that clean-up changed. A translation or an edit of a selection isn't the transcript tidied up,
+    /// so those keep the raw transcript alone.
+    /// </summary>
+    private static bool ShowsCleanupChanges(DictationRecord record) =>
+        record.PolishedText is { } cleaned && record.RawText.Length > 0 && !string.Equals(cleaned, record.RawText, StringComparison.Ordinal)
+        && record.Translation == null && !record.IsCommand;
+
+    /// <summary>The comparison for the record's current texts, started off the UI thread unless it's been done.</summary>
+    private Task<List<CleanupDiff.Segment>?> Comparison(DictationRecord record)
+    {
+        var raw = record.RawText;
+        var cleaned = record.PolishedText ?? "";
+        if (_comparisons.TryGetValue(record.Id, out var known) && known.Raw == raw && known.Cleaned == cleaned) return known.Result;
+        // The snapshots compare at once, so the picture never catches it half-way.
+        var result = UISnapshots.Active ? Task.FromResult(CleanupDiff.Diff(raw, cleaned)) : Task.Run(() => CleanupDiff.Diff(raw, cleaned));
+        _comparisons[record.Id] = (raw, cleaned, result);
+        return result;
+    }
+
+    /// <summary>
+    /// What clean-up changed, or the raw transcript, under a two-way selector: removed words struck through in grey,
+    /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it.
+    /// </summary>
+    private FrameworkElement CleanupChanges(DictationRecord record)
+    {
+        var changesItem = new SelectorBarItem { Text = L("改动", "Changes") };
+        var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
+        var selector = new SelectorBar { Items = { changesItem, rawItem }, Margin = new Thickness(-Space.XS, 0, 0, 0) };
+        selector.SelectedItem = changesItem;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, L("整理改了什么", "What clean-up changed"));
+        var shown = new Border();
+        var comparison = Comparison(record);
+        var rendering = false;
+        void Render()
+        {
+            if (rendering) return;
+            rendering = true;
+            try
+            {
+                if (!comparison.IsCompleted)
+                {
+                    shown.Child = new ProgressRing { IsActive = true, Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left };
+                }
+                else if (!comparison.IsCompletedSuccessfully || comparison.Result is not { } segments)
+                {
+                    // Nothing to compare when it's too long: the raw transcript is all there is.
+                    selector.SelectedItem = rawItem;
+                    selector.IsEnabled = false;
+                    shown.Child = new StackPanel
+                    {
+                        Spacing = Space.S,
+                        Children =
+                        {
+                            Ui.Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."),
+                                    TextRole.Caption, Ui.Secondary, wrap: true),
+                            EarlierText(record.RawText),
+                        },
+                    };
+                }
+                else
+                {
+                    shown.Child = ReferenceEquals(selector.SelectedItem, rawItem) ? EarlierText(record.RawText) : ChangesView(segments);
+                }
+            }
+            finally
+            {
+                rendering = false;
+            }
+        }
+        selector.SelectionChanged += (_, _) => Render();
+        Render();
+        if (!comparison.IsCompleted) _ = RenderWhenCompared();
+        return new StackPanel { Spacing = Space.S, Children = { selector, shown } };
+
+        async Task RenderWhenCompared()
+        {
+            try
+            {
+                await comparison;
+            }
+            catch (Exception error)
+            {
+                AppLog.Debug("history", "couldn't compare the transcript with the cleaned-up text: " + error.Message);
+            }
+            Render();
+        }
+    }
+
+    /// <summary>The segments in the reading style, selectable, with "Removed 4 words · added 1" under them.</summary>
+    private static FrameworkElement ChangesView(List<CleanupDiff.Segment> segments)
+    {
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+        Ui.Style(text, TextRole.Reading);
+        var added = new List<(int Start, int Length)>();
+        var offset = 0;
+        foreach (var segment in segments)
+        {
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
+            if (segment.Kind == CleanupDiff.Kind.Removed)
+            {
+                run.Foreground = Ui.Secondary;
+                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+            }
+            else if (segment.Kind == CleanupDiff.Kind.Added)
+            {
+                added.Add((offset, segment.Text.Length));
+            }
+            text.Inlines.Add(run);
+            offset += segment.Text.Length;
+        }
+        if (added.Count > 0)
+        {
+            // A Run has no background, so the added text is marked by a highlighter over its character ranges.
+            var highlighter = new Microsoft.UI.Xaml.Documents.TextHighlighter { Background = AddedTint(Brand.ThemeOf(text)) };
+            foreach (var (start, length) in added)
+            {
+                highlighter.Ranges.Add(new Microsoft.UI.Xaml.Documents.TextRange { StartIndex = start, Length = length });
+            }
+            text.TextHighlighters.Add(highlighter);
+            // The tint is a fixed colour, so it's swapped when the theme changes while the page is open.
+            text.ActualThemeChanged += (_, _) => highlighter.Background = AddedTint(Brand.ThemeOf(text));
+        }
+        var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
+        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true));
+        return view;
+    }
+
+    /// <summary>The caret colour at 14 %: what clean-up added or changed.</summary>
+    private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>
+        new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Caret.Dark : Brand.Caret.Light, 0.14));
+
+    /// <summary>"Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); null when only whitespace changed.</summary>
+    private static string? CleanupCaption(List<CleanupDiff.Segment> segments)
+    {
+        if (!CleanupDiff.HasChanges(segments)) return null;
+        var (removed, added) = CleanupDiff.Summary(segments);
+        var r = UsageFormat.Count(removed);
+        var a = UsageFormat.Count(added);
+        return (removed, added) switch
+        {
+            (0, 0) => L("字词没有改动，只改了标点和大小写", "No words changed, only punctuation and capitals"),
+            (0, 1) => L("新增 1 字", "Added 1 word"),
+            (0, _) => L($"新增 {a} 字", $"Added {a} words"),
+            (1, 0) => L("删去 1 字", "Removed 1 word"),
+            (_, 0) => L($"删去 {r} 字", $"Removed {r} words"),
+            (1, _) => L($"删去 1 字 · 新增 {a} 字", $"Removed 1 word · added {a}"),
+            _ => L($"删去 {r} 字 · 新增 {a} 字", $"Removed {r} words · added {a}"),
         };
     }
 
@@ -605,7 +796,8 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// The selected dictation: when, how long, how many words and what it cost; the text that went in; what was said before
-    /// snippets were expanded, and the raw transcript when it was cleaned up, behind expanders; and the actions.
+    /// snippets were expanded, and what clean-up changed (with the raw transcript a click away) when it was cleaned up,
+    /// behind disclosures; and the actions.
     /// </summary>
     private FrameworkElement Detail(DictationRecord record)
     {
@@ -683,14 +875,21 @@ public sealed class HistoryPage : PageBase
         }
         else
         {
-            var text = Ui.Text(record.OutputText.Length == 0 ? L("（没有文字）", "(no text)") : record.OutputText, 14,
-                               foreground: record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
+            var text = Ui.Text(record.OutputText.Length == 0 ? L("（没有文字）", "(no text)") : record.OutputText, TextRole.Reading,
+                               record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
             text.IsTextSelectionEnabled = true;
-            text.LineHeight = 22;
             body.Children.Add(text);
             // What was said, before snippets replaced their triggers.
-            if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), record.FinalText));
-            if (record.PolishedText != null && record.RawText.Length > 0) body.Children.Add(Disclosure(L("原始转写", "Raw transcript"), record.RawText));
+            if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
+            if (ShowsCleanupChanges(record))
+            {
+                // Open from the start in the snapshots, so they show what clean-up changed.
+                body.Children.Add(Disclosure(L("整理改了什么", "What clean-up changed"), CleanupChanges(record), expanded: UISnapshots.Active));
+            }
+            else if (record.PolishedText != null && record.RawText.Length > 0)
+            {
+                body.Children.Add(Disclosure(L("原始转写", "Raw transcript"), EarlierText(record.RawText)));
+            }
         }
 
         var buttons = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 12, 16, 12) };

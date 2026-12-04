@@ -645,8 +645,9 @@ struct ActivityHeatmap: View {
         /// weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53); cell = min(14, ⌊(W − gap·(weeks − 1)) / weeks⌋).
         init(available: CGFloat) {
             let w = max(0, available)
-            weeks = max(4, min(53, Int(((w + Self.gap) / (Self.minCell + Self.gap)).rounded(.down))))
-            let fitting = ((w - Self.gap * CGFloat(weeks - 1)) / CGFloat(weeks)).rounded(.down)
+            let count = max(4, min(53, Int(((w + Self.gap) / (Self.minCell + Self.gap)).rounded(.down))))
+            let fitting = ((w - Self.gap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
+            weeks = count
             cell = max(Self.minCell, min(Self.maxCell, fitting))
         }
     }

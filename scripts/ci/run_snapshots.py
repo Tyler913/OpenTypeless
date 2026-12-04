@@ -2,8 +2,12 @@
 """Run the packaged native app in isolated rendering scenarios (each language × light/dark), with a hard timeout.
 
 `--live` (the macOS Apple silicon run) also renders en-light and en-dark through the window server (the app's own
-`--live`), which shows Liquid Glass and active windows as they really look. Those are best effort: their failures are
-reported under "Live (best effort)" but don't fail the run, since a runner that can't capture windows mustn't turn CI red.
+`--live`), which shows Liquid Glass as it really looks. Every titled window (Settings, onboarding, the Scratchpad) must be
+the key window of the active app when it is captured: the app waits for that and stops, naming the window, if it doesn't
+happen, and the check wants a red close button in every Settings picture. A window that isn't key fails the run (when
+the bare binary's aren't, the scenario is first tried again through LaunchServices, `open`). Every other live failure (no
+window server, a capture that fails, a hang) is reported under "Live (best effort)" and doesn't fail the run, since a
+runner that can't capture windows mustn't turn CI red.
 """
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -15,7 +19,7 @@ import subprocess
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import check, expected_files, inventory
+from check_snapshots import NOT_KEY, check, expected_files, inventory
 
 # German too: its long words are the first to show text that is cut off or doesn't fit.
 LANGUAGES = {"en": "English", "zh": "Chinese", "de": "German"}
@@ -25,6 +29,10 @@ LIVE_LANGUAGE = "en"
 # A scenario takes about 10 s (a live one about 30 s). Six hung ones at this limit still end before the workflow step's
 # 15 minutes, so the report says which scenario and page hung instead of the step being killed silently.
 TIMEOUT = 120
+# What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
+APP_NOT_KEY = "[not-key]"
+# The scenario's environment, which `open` has to be given (LaunchServices starts the app with its own).
+SCENARIO_VARIABLES = ("OPENTYPELESS_DATA_DIR", "OPENTYPELESS_SUPPORT_DIR", "OPENTYPELESS_DEBUG", "OPENROUTER_API_KEY")
 
 # The dark (in use) scenarios show the app set up: both apps use OPENROUTER_API_KEY in place of a saved OpenRouter key,
 # and never save it. A placeholder, never sent anywhere: nothing the snapshots draw makes a request with it.
@@ -105,6 +113,60 @@ def scenario_env(data, theme):
     return env
 
 
+def app_bundle(executable):
+    """The .app an executable is in (`X.app/Contents/MacOS/X`), or None for a bare binary."""
+    macos = executable.parent
+    contents = macos.parent
+    if macos.name == "MacOS" and contents.name == "Contents" and contents.parent.suffix == ".app":
+        return contents.parent
+    return None
+
+
+def launch_services_command(bundle, arguments, env, directory):
+    """Starts the .app through LaunchServices, as the Finder or the Dock would, and waits for it to quit (`open -W`, a
+    new instance with `-n`). `open` passes on none of its own environment, so the scenario's variables go with `--env`;
+    the app's output goes to two files in the scenario's folder."""
+    command = ["open", "-W", "-n",
+               "--stdout", str(directory / "launch.stdout.log"), "--stderr", str(directory / "launch.stderr.log")]
+    for name in SCENARIO_VARIABLES:
+        if name in env:
+            command += ["--env", f"{name}={env[name]}"]
+    return command + [str(bundle), "--args", *arguments]
+
+
+def run_app(command, env, directory, log_name, stop=None):
+    """Runs one attempt at a scenario, its output in `log_name`. Returns (errors, hung). `stop` ends an app that a
+    timed-out command leaves running (one started through `open`)."""
+    with (directory / log_name).open("w", encoding="utf-8") as log:
+        try:
+            result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=TIMEOUT, check=False)
+            return ([f"app exited with {result.returncode}"] if result.returncode else []), False
+        except subprocess.TimeoutExpired:
+            if stop:
+                stop()
+            # The images written so far show which page it was on.
+            done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
+            return [f"app exceeded {TIMEOUT} seconds after {len(done)} images "
+                    f"(last written: {done[-1].name if done else 'none'})"], True
+
+
+def app_not_key(directory, *logs):
+    """The lines of the app's output (in the given logs) that say a live window didn't become key."""
+    lines = []
+    for name in logs:
+        path = directory / name
+        if path.is_file():
+            text = path.read_text(encoding="utf-8", errors="replace")
+            lines += [line.strip() for line in text.splitlines() if APP_NOT_KEY in line]
+    return lines
+
+
+def split_not_key(check_errors):
+    """(the check's errors that say a Settings window wasn't key, the others)."""
+    key = [error for error in check_errors if f": {NOT_KEY}: " in error]
+    return key, [error for error in check_errors if error not in key]
+
+
 def _label_font():
     try:
         return ImageFont.load_default(size=SHEET_LABEL)
@@ -150,7 +212,7 @@ def write_contact_sheet(directory, language, live, path):
     return path
 
 
-def report(errors, live_errors, live):
+def report(errors, live_errors, live, not_key=()):
     per_scenario = len(expected_files("en"))
     normal = [name for name, *_, is_live in scenarios() if not is_live]
     text = "### Native UI rendering smoke test\n\n"
@@ -163,10 +225,18 @@ def report(errors, live_errors, live):
         live_runs = [name for name, *_, is_live in scenarios(True) if is_live]
         per_live = len(expected_files(LIVE_LANGUAGE, live=True))
         text += "\n\n#### Live (best effort)\n\n"
-        text += (f"{', '.join(live_runs)}: captured by the window server (Liquid Glass, active windows), "
-                 f"{per_live} images each. Reported, not required.\n\n")
-        text += ("\n".join(f"- {error}" for error in live_errors) if live_errors
-                 else f"All {per_live * len(live_runs)} images decoded and contained visible content.\n")
+        text += (f"{', '.join(live_runs)}: captured by the window server, {per_live} images each: real Liquid Glass, and "
+                 "every titled window (Settings, onboarding, the Scratchpad) as the key window of the active app. The app "
+                 "waits for that before each capture, and every Settings picture must have a red close button. The HUD "
+                 "is borderless and never key; `popover-live.png` is the real panel under a status item. A window that "
+                 "isn't key fails the run; anything else here is reported, not required.\n\n")
+        if not_key:
+            text += "**Not key (fails the run):**\n\n" + "\n".join(f"- {error}" for error in not_key) + "\n\n"
+        if live_errors:
+            text += "\n".join(f"- {error}" for error in live_errors)
+        elif not not_key:
+            text += (f"All {per_live * len(live_runs)} images decoded and contained visible content, every titled "
+                     "window key.\n")
     return text
 
 
@@ -182,6 +252,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     errors = []
     live_errors = []
+    not_key = []  # live windows that weren't key: unlike the rest of live_errors, these fail the run
     hung = False
     live_hung = False
     for scenario, language, theme, live in scenarios(args.live):
@@ -197,38 +268,51 @@ def main():
         data = output / f"{scenario}-data"
         if theme == "dark":
             seed_sample_data(data)
-        command = [str(executable), "--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
+        arguments = ["--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
         if live:
-            command.append("--live")
-        with (directory / "process.log").open("w", encoding="utf-8") as log:
-            try:
-                result = subprocess.run(command, env=scenario_env(data, theme), stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=TIMEOUT, check=False)
-                if result.returncode:
-                    found.append(f"{scenario}: app exited with {result.returncode}")
-            except subprocess.TimeoutExpired:
-                # The images written so far show which page it was on.
-                done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
-                found.append(f"{scenario}: app exceeded {TIMEOUT} seconds after {len(done)} images "
-                             f"(last written: {done[-1].name if done else 'none'})")
-                if live:
-                    live_hung = True
-                else:
-                    hung = True
-        found.extend(f"{scenario}: {error}" for error in check(directory, language, live))
+            arguments.append("--live")
+        env = scenario_env(data, theme)
+        process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
+        check_errors = check(directory, language, live)
+        if live:
+            key_errors, check_errors = split_not_key(check_errors)
+            key_errors = app_not_key(directory, "process.log") + key_errors
+            bundle = app_bundle(executable)
+            if key_errors and not timed_out and bundle:
+                # A bare binary started from a script may be left in the background; LaunchServices activates the app
+                # it starts. A fresh attempt: nothing from the first one counts but this note.
+                print(f"{scenario}: a window wasn't key; trying again through LaunchServices", flush=True)
+                found.append(f"{scenario}: tried again through LaunchServices (`open`) after: {key_errors[0]}")
+                for stale in [*directory.glob("*.png"), directory / "error.txt"]:
+                    stale.unlink(missing_ok=True)
+
+                def stop():
+                    subprocess.run(["pkill", "-f", str(directory)], check=False)
+
+                process_errors, timed_out = run_app(launch_services_command(bundle, arguments, env, directory),
+                                                    env, directory, "launch.log", stop)
+                key_errors, check_errors = split_not_key(check(directory, language, live))
+                key_errors = app_not_key(directory, "launch.stdout.log", "launch.stderr.log") + key_errors
+            not_key.extend(f"{scenario}: {error}" for error in key_errors)
+        if timed_out:
+            if live:
+                live_hung = True
+            else:
+                hung = True
+        found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
         # Outside the scenario's folder, so the inventory check never sees it.
         try:
             write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png")
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
-    text = report(errors, live_errors, args.live)
+    text = report(errors, live_errors, args.live, not_key)
     (output / "summary.md").write_text(text, encoding="utf-8")
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write(text + "\n")
-    # Only the off-screen scenarios decide: the live ones are best effort.
-    if errors:
+    # The off-screen scenarios decide, and a live window that wasn't key; the rest of the live runs are best effort.
+    if errors or not_key:
         raise SystemExit(1)
 
 

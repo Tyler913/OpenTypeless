@@ -6061,6 +6061,24 @@ extension Translations {
     "ru": "Нажмите сюда, удерживайте {0} и скажите что-нибудь",
     "fr": "Cliquez ici, maintenez {0} et dites quelque chose",
     "de": "Hier klicken, {0} gedrückt halten und etwas sagen"
+  },
+  "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.": {
+    "ja": "音声はこの Mac 上で認識され、録音が Mac の外に出ることはありません。整形にはプロバイダが必要です。なければ、話したとおりに入力されます。",
+    "ko": "음성은 이 Mac에서 인식되며 녹음이 Mac 밖으로 나가지 않습니다. 다듬기에는 여전히 제공업체가 필요하며, 없으면 말한 그대로 입력됩니다.",
+    "es": "La voz se reconoce en este Mac; tus grabaciones nunca salen de él. La limpieza sigue necesitando un proveedor; sin él, el texto entra tal como lo dijiste.",
+    "pt": "A voz é reconhecida neste Mac; suas gravações nunca saem dele. A limpeza ainda precisa de um provedor; sem ele, o texto entra como foi dito.",
+    "ru": "Речь распознаётся на этом Mac, и записи никогда его не покидают. Для очистки по-прежнему нужен провайдер; без него текст вставляется как сказан.",
+    "fr": "La parole est reconnue sur ce Mac ; vos enregistrements ne le quittent jamais. Le nettoyage a toujours besoin d’un fournisseur ; sans lui, vos mots sont insérés tels quels.",
+    "de": "Die Sprache wird auf diesem Mac erkannt; deine Aufnahmen verlassen ihn nie. Die Bereinigung braucht weiterhin einen Anbieter; ohne ihn wird der Text so eingefügt, wie er gesprochen wurde."
+  },
+  "Built into macOS; downloaded the first time you use it.": {
+    "ja": "macOS に内蔵。初めて使うときにダウンロードされます。",
+    "ko": "macOS에 내장되어 있으며, 처음 사용할 때 다운로드됩니다.",
+    "es": "Integrado en macOS; se descarga la primera vez que lo usas.",
+    "pt": "Integrado ao macOS; baixado na primeira vez que você o usa.",
+    "ru": "Встроена в macOS; загружается при первом использовании.",
+    "fr": "Intégré à macOS ; téléchargé la première fois que vous l’utilisez.",
+    "de": "In macOS integriert; wird beim ersten Gebrauch geladen."
   }
 }
 

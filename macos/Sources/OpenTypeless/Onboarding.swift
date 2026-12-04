@@ -3,6 +3,8 @@ import Combine
 import SwiftUI
 import TypelessCore
 
+// design-tokens: strict
+
 /// The guide on the very first launch: welcome, an API key, a first dictation, done. It is shown once; whether it
 /// was finished, skipped or closed, later launches start as usual.
 enum Onboarding {
@@ -117,7 +119,10 @@ struct OnboardingView: View {
     private let controller: SessionController
     @State private var step: OnboardingStep
     @State private var provider: ProviderID = .openrouter
+    /// The On-device tile is chosen instead of a provider: no key, the recognizer on this Mac.
+    @State private var onDevice = false
     @State private var key = ""
+    @Environment(\.colorScheme) private var colorScheme
     private let finish: () -> Void
 
     init(controller: SessionController, step: OnboardingStep = .welcome, finish: @escaping () -> Void) {
@@ -134,8 +139,7 @@ struct OnboardingView: View {
             Group {
                 switch step {
                 case .welcome: WelcomeStep(next: { go(.provider) })
-                case .provider: ProviderStep(settings: settings, provider: $provider, key: $key, save: saveKey,
-                                             useOnDevice: { Onboarding.useOnDevice(settings); go(.tryIt) })
+                case .provider: ProviderStep(settings: settings, provider: $provider, onDevice: $onDevice, key: $key, save: saveKey)
                 case .tryIt: TryStep(settings: settings, controller: controller, addKey: { go(.provider) }, next: { go(.done) })
                 case .done: DoneStep(settings: settings)
                 }
@@ -148,8 +152,8 @@ struct OnboardingView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(alignment: .top) {
-            // A faint wash of the accent colour behind the top of every step, fading into the window.
-            LinearGradient(colors: [Color.accentColor.opacity(0.10), Color.accentColor.opacity(0)],
+            // A faint amber wash (the voice colour) behind the top of every step, fading into the window.
+            LinearGradient(colors: [Brand.voiceFill.opacity(colorScheme == .dark ? 0.09 : 0.07), Brand.voiceFill.opacity(0)],
                            startPoint: .top, endPoint: .bottom)
                 .frame(height: 220)
         }
@@ -169,11 +173,12 @@ struct OnboardingView: View {
             case .provider:
                 SkipButton(title: L("稍后设置", "Set up later"), action: { go(.tryIt) })
                 Spacer()
-                Button(L("继续", "Continue"), action: saveKey)
+                // As on Windows: with the On-device tile chosen, the button says what it does.
+                Button(onDevice ? L("使用设备端识别", "Use on-device recognition") : L("继续", "Continue"), action: proceed)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
-                    .disabled(trimmedKey.isEmpty)
+                    .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
                 SkipButton(title: L("跳过", "Skip"), action: { go(.done) })
                 Spacer()
@@ -184,8 +189,18 @@ struct OnboardingView: View {
             }
         }
         .padding(.horizontal, 28)
-        .padding(.bottom, 24)
+        .padding(.bottom, Space.xl)
         .frame(height: 76)
+    }
+
+    /// The provider step's Continue: the key for the chosen provider, or recognition on this Mac.
+    private func proceed() {
+        if onDevice {
+            Onboarding.useOnDevice(settings)
+            go(.tryIt)
+        } else {
+            saveKey()
+        }
     }
 
     private func saveKey() {
@@ -196,22 +211,23 @@ struct OnboardingView: View {
     }
 
     private func go(_ next: OnboardingStep) {
-        withAnimation(.smooth(duration: 0.35)) { step = next }
+        withAnimation(Motion.reduced ? nil : Motion.emphasized) { step = next }
     }
 }
 
+/// Where the guide is: the current step an ink capsule, the others small dots.
 private struct StepDots: View {
     let current: OnboardingStep
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             ForEach(OnboardingStep.allCases, id: \.self) { step in
                 Capsule()
-                    .fill(step == current ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.15)))
-                    .frame(width: step == current ? 22 : 7, height: 7)
+                    .fill(step == current ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(Color.primary.opacity(0.15)))
+                    .frame(width: step == current ? 18 : 6, height: 6)
             }
         }
-        .animation(.smooth(duration: 0.35), value: current)
+        .animation(Motion.reduced ? nil : Motion.standard, value: current)
         .accessibilityElement()
         .accessibilityLabel(L("第 \(current.rawValue + 1) 步，共 \(OnboardingStep.allCases.count) 步",
                               "Step \(current.rawValue + 1) of \(OnboardingStep.allCases.count)"))
@@ -225,7 +241,7 @@ private struct SkipButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 13))
+                .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
@@ -240,10 +256,10 @@ private struct StepHeader: View {
     let subtitle: String
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(title).font(.system(size: 26, weight: .bold))
+        VStack(spacing: Space.s) {
+            Text(title).textStyle(.title).accessibilityAddTraits(.isHeader)
             Text(subtitle)
-                .font(.system(size: 13))
+                .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -260,19 +276,20 @@ private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
             AppTile(size: 88)
-                .padding(.top, 34)
+                .padding(.top, 30)
             Text("OpenTypeless")
-                .font(.system(size: 32, weight: .bold))
-                .padding(.top, 18)
+                .textStyle(.display)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, Space.l)
             Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."))
-                .font(.system(size: 14))
+                .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 8)
-            // What it does, as Apple's own welcome screens list it: a coloured symbol, a title and a line under it.
+                .padding(.top, Space.s)
+            // What it does, as Apple's own welcome screens list it: a symbol, a title and a line under it.
             VStack(alignment: .leading, spacing: 18) {
-                Feature(symbol: "mic.fill", title: L("按住说话", "Hold to talk"),
+                Feature(symbol: "mic", title: L("按住说话", "Hold to talk"),
                         detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
                                   "Hold the shortcut while you speak; release to clean up and insert"))
                 Feature(symbol: "text.badge.checkmark", title: L("用 AI 整理文字", "Clean up with AI"),
@@ -283,14 +300,14 @@ private struct WelcomeStep: View {
                                   "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
             }
             .frame(maxWidth: 440, alignment: .leading)
-            .padding(.top, 32)
+            .padding(.top, 28)
             Spacer()
         }
-        .padding(.horizontal, 48)
+        .padding(.horizontal, Space.xxxl)
     }
 }
 
-/// One thing the app does, on the welcome step.
+/// One thing the app does, on the welcome step: an outline symbol in ink, a title and a line under it.
 private struct Feature: View {
     let symbol: String
     let title: String
@@ -299,13 +316,14 @@ private struct Feature: View {
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             Image(systemName: symbol)
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 32)
+                .font(.icon(IconSize.large))
+                .foregroundStyle(Brand.ink)
+                .frame(width: Space.xxl)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(title).textStyle(.headline)
                 Text(detail)
-                    .font(.system(size: 12))
+                    .textStyle(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -318,58 +336,66 @@ private struct Feature: View {
 private struct ProviderStep: View {
     @ObservedObject var settings: AppSettings
     @Binding var provider: ProviderID
+    @Binding var onDevice: Bool
     @Binding var key: String
     let save: () -> Void
-    let useOnDevice: () -> Void
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: Space.xl) {
             StepHeader(title: L("连接服务商", "Connect a provider"),
                        subtitle: L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
                                    "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
                 .padding(.top, 22)
 
-            HStack(spacing: 8) {
+            // The providers, recommended first, and last the recognizer on this Mac: no key at all.
+            HStack(spacing: Space.s) {
                 ForEach(Onboarding.providers) { id in
-                    ProviderChip(id: id, selected: provider == id) { provider = id }
-                }
-            }
-
-            Card {
-                HStack(spacing: 8) {
-                    SecureField(provider.keyPlaceholder, text: $key)
-                        .textFieldStyle(.roundedBorder)
-                        .onSubmit(save)
-                    Button(L("粘贴", "Paste")) {
-                        if let text = NSPasteboard.general.string(forType: .string) { key = text }
+                    ProviderTile(name: id == .siliconflow ? L("硅基流动", "SiliconFlow") : id.displayName,
+                                 caption: id == .openrouter ? L("推荐", "Recommended") : nil,
+                                 selected: !onDevice && provider == id) {
+                        provider = id
+                        onDevice = false
                     }
                 }
-                .padding(14)
-                if let url = provider.keysURL {
-                    CardDivider(inset: 0)
-                    HStack(spacing: 6) {
-                        Text(L("还没有 Key？", "No key yet?")).foregroundStyle(.secondary)
-                        Link(destination: url) {
-                            Label(L("去 \(provider.displayName) 创建一个", "Create one at \(provider.displayName)"), systemImage: "arrow.up.right.square")
+                ProviderTile(name: L("设备端", "On-device"), caption: L("不用 Key", "No key"), selected: onDevice) {
+                    onDevice = true
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+
+            if onDevice {
+                OnDeviceCard(settings: settings)
+            } else {
+                Card {
+                    HStack(spacing: Space.s) {
+                        SecureField(provider.keyPlaceholder, text: $key)
+                            .textFieldStyle(.roundedBorder)
+                            .onSubmit(save)
+                        Button(L("粘贴", "Paste")) {
+                            if let text = NSPasteboard.general.string(forType: .string) { key = text }
                         }
-                        Spacer()
                     }
-                    .font(.system(size: 12))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
+                    .padding(14)
+                    if let url = provider.keysURL {
+                        CardDivider(inset: 0)
+                        HStack(spacing: 6) {
+                            Text(L("还没有 Key？", "No key yet?")).foregroundStyle(.secondary)
+                            Link(destination: url) {
+                                Label(L("去 \(provider.displayName) 创建一个", "Create one at \(provider.displayName)"), systemImage: "arrow.up.right.square")
+                                    .foregroundStyle(Brand.ink)
+                            }
+                            // An ink link (not the system accent), recognisable by its ↗ glyph.
+                            .tint(Brand.ink)
+                            Spacer()
+                        }
+                        .textStyle(.caption)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                    }
                 }
-            }
 
-            // Starting with no key at all: the recognizer on this Mac.
-            HStack(spacing: 10) {
-                Button(L("使用设备端识别", "Use on-device recognition"), action: useOnDevice)
-                Text(L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                Spacer()
+                ModelSummary(provider: provider)
             }
-
-            ModelSummary(provider: provider)
         }
         .padding(.horizontal, 44)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -378,27 +404,69 @@ private struct ProviderStep: View {
     }
 }
 
-private struct ProviderChip: View {
-    let id: ProviderID
+/// A choice on the provider step: the card's fill, the name and a line under it (a non-breaking space keeps the height
+/// when there's none). Chosen, it gets a 2 pt ink ring and its line turns ink; the fill stays.
+private struct ProviderTile: View {
+    let name: String
+    let caption: String?
     let selected: Bool
     let action: () -> Void
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         Button(action: action) {
-            VStack(spacing: 4) {
-                Text(id == .siliconflow ? L("硅基流动", "SiliconFlow") : id.displayName)
-                    .font(.system(size: 13, weight: .semibold))
+            VStack(spacing: 2) {
+                Text(name)
+                    .textStyle(.headline)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(caption ?? "\u{00A0}")
+                    .textStyle(.caption)
+                    .foregroundStyle(selected ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(HierarchicalShapeStyle.secondary))
                     .lineLimit(1)
-                Text(id == .openrouter ? L("推荐", "Recommended") : " ")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(selected ? .white.opacity(0.85) : .secondary)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.horizontal, Space.xs)
+            .padding(.vertical, Space.m)
+            .background(shape.fill(Theme.cardFill))
+            .overlay(shape.strokeBorder(selected ? Brand.ink : Theme.hairline, lineWidth: selected ? 2 : 1))
+            .contentShape(shape)
         }
-        .buttonStyle(selected ? AnyPrimitiveButtonStyle(.borderedProminent) : AnyPrimitiveButtonStyle(.bordered))
-        .buttonBorderShape(.roundedRectangle(radius: 10))
-        .controlSize(.large)
+        .buttonStyle(.plain)
+        .accessibilityLabel(caption.map { "\(name), \($0)" } ?? name)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+/// In place of the key and the models while the On-device tile is chosen: what it is, and its speech model. As on
+/// Windows, there's no clean-up row: clean-up stays as it is, and runs once its provider has a key.
+private struct OnDeviceCard: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        Card {
+            CardRow(icon: "lock.shield", title: L("设备端", "On-device"),
+                    subtitle: L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."),
+                    help: L("语音在这台 Mac 上识别，录音不会离开电脑。文字整理仍然需要一个服务商；没有的话，文字会按原话插入。",
+                            "Speech is recognised on this Mac; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken.")) {
+                EmptyView()
+            }
+            CardDivider(inset: 50)
+            CardRow(icon: "arrow.down.circle", title: L("语音模型", "Speech model"),
+                    subtitle: L("macOS 自带，第一次使用时下载。", "Built into macOS; downloaded the first time you use it.")) {
+                Text(languageName).textStyle(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// The spoken language, whose model is fetched.
+    private var languageName: String {
+        guard let language = AppLanguage.supported.first(where: { $0.rawValue == settings.sttLanguage }) else {
+            return L("自动检测", "Auto-detect")
+        }
+        return language == .zh ? "中文" : language.nativeName
     }
 }
 
@@ -408,25 +476,25 @@ private struct ModelSummary: View {
 
     var body: some View {
         let models = Onboarding.models(for: provider)
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             Card {
                 row(icon: "waveform", title: L("语音转文字", "Speech-to-text"), model: models.stt)
                 CardDivider(inset: 50)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }
             Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."))
-                .font(.system(size: 11.5))
+                .textStyle(.caption)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
+                .padding(.horizontal, Space.xs)
         }
     }
 
     private func row(icon: String, title: String, model: String) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: Space.m) {
             IconBadge(symbol: icon, size: 24)
-            Text(title).font(.system(size: 13))
+            Text(title).textStyle(.body)
             Spacer()
-            Text(model).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(model).textStyle(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
@@ -450,7 +518,7 @@ private struct TryStep: View {
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: Space.l) {
             StepHeader(title: L("试一试", "Try it out"),
                        subtitle: L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
                                    "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here."))
@@ -458,10 +526,33 @@ private struct TryStep: View {
 
             KeyCaps(caps: settings.hotkey.keyCaps, large: true)
 
+            // The box first: this is where the first dictation lands.
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $text)
+                    .textStyle(.body)
+                    .scrollContentBackground(.hidden)
+                    .scrollIndicators(.never)
+                    .focused($focused)
+                    .padding(10)
+                if text.isEmpty {
+                    Text(L("你说的话会出现在这里…", "Your words will appear here…"))
+                        .textStyle(.body)
+                        .foregroundStyle(.tertiary)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 10)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(height: 140)
+            .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
+            .overlay(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
+                .strokeBorder(focused ? Brand.ink.opacity(0.6) : Color.primary.opacity(0.12), lineWidth: focused ? 2 : 1))
+
+            // Then what still stands in its way, if anything.
             if !micGranted || !axGranted {
                 Card {
                     if !micGranted {
-                        CardRow(icon: "mic.fill", title: L("麦克风", "Microphone"),
+                        CardRow(icon: "mic", title: L("麦克风", "Microphone"),
                                 subtitle: L("用来录下你的语音", "To record your voice")) {
                             Button(L("授权…", "Grant…")) {
                                 if Permissions.microphoneAsked { Permissions.openMicrophoneSettings() }
@@ -483,43 +574,22 @@ private struct TryStep: View {
                     }
                 }
             } else if !settings.speechReady {
-                Banner(symbol: "key.fill", color: .orange,
+                Banner(symbol: "key.fill", color: Brand.warning,
                        text: L("还没有填写 API Key，听写暂时用不了。", "There's no API key yet, so dictation can't work.")) {
                     Button(L("填写 API Key", "Add a key"), action: addKey).controlSize(.small)
                 }
             }
 
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(.system(size: 14))
-                    .scrollContentBackground(.hidden)
-                    .scrollIndicators(.never)
-                    .focused($focused)
-                    .padding(10)
-                if text.isEmpty {
-                    Text(L("你说的话会出现在这里…", "Your words will appear here…"))
-                        .font(.system(size: 14))
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 10)
-                        .allowsHitTesting(false)
-                }
-            }
-            .frame(height: 104)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(focused ? Color.accentColor.opacity(0.6) : Color.primary.opacity(0.12), lineWidth: focused ? 2 : 1))
-
             status.frame(height: 18)
 
             if settings.hotkey == .fn {
                 Text(L("轻点 Fn 会弹出表情面板？", "Tapping Fn opens the emoji picker?"))
-                    .font(.system(size: 11.5))
+                    .font(TextStyle.caption.font())
                     .foregroundStyle(.secondary)
                 + Text(" ")
                 + Text(L("在「键盘设置」里把「按下 🌐 键时」设为「不执行任何操作」。",
                          "In Keyboard Settings, set “Press 🌐 key to” to “Do Nothing”."))
-                    .font(.system(size: 11.5))
+                    .font(TextStyle.caption.font())
                     .foregroundStyle(.tertiary)
             }
         }
@@ -537,22 +607,23 @@ private struct TryStep: View {
         .onChange(of: history.changeCount) { checkLatest() }
     }
 
+    /// The status line, in caption; medium weight is a weight variant of caption, never another size.
     @ViewBuilder private var status: some View {
         switch controller.state {
         case .recording:
             Label(L("正在听…", "Listening…"), systemImage: "waveform").foregroundStyle(.red)
-                .font(.system(size: 12, weight: .medium))
+                .font(TextStyle.caption.font().weight(.medium))
         case .processing:
             Label(L("正在整理…", "Writing…"), systemImage: "ellipsis").foregroundStyle(.secondary)
-                .font(.system(size: 12, weight: .medium))
+                .font(TextStyle.caption.font().weight(.medium))
         case .idle:
             if let error {
                 Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                    .font(.system(size: 12)).lineLimit(1).help(error)
+                    .font(TextStyle.caption.font()).lineLimit(1).help(error)
             } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Label(L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(TextStyle.caption.font().weight(.medium))
             }
         }
     }
@@ -578,14 +649,9 @@ private struct DoneStep: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 36, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 84, height: 84)
-                .background(Circle().fill(LinearGradient(colors: [.green.opacity(0.8), .green], startPoint: .top, endPoint: .bottom)))
-                .shadow(color: .green.opacity(0.35), radius: 12, y: 4)
-                .padding(.top, 34)
+        VStack(spacing: Space.l) {
+            MarkTile(size: 128)
+                .padding(.top, Space.xl)
             StepHeader(title: L("一切就绪", "You're all set"),
                        subtitle: L("OpenTypeless 在菜单栏里待命。在任何应用里按住 \(settings.hotkey.displayName) 就能听写。",
                                    "OpenTypeless waits in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
@@ -593,5 +659,24 @@ private struct DoneStep: View {
         }
         .padding(.horizontal, 44)
         .frame(maxHeight: .infinity, alignment: .top)
+    }
+}
+
+/// The finale: the app's tile (as `AppTile` draws it: white, 26 % corners, a hairline and a shadow) with the mark
+/// playing once on it, the amber bars rising and then the crimson caret blinking. With Reduce Motion, and in the
+/// snapshots, it is drawn finished.
+private struct MarkTile: View {
+    let size: CGFloat
+
+    var body: some View {
+        let tile = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+        ZStack {
+            tile.fill(Logo.tile)
+            tile.strokeBorder(Color.black.opacity(0.07), lineWidth: max(0.5, size * 0.006))
+            VoiceBars(size: size, barColor: Brand.voiceFill, caretColor: Brand.caret, animated: !UISnapshots.active)
+        }
+        .frame(width: size, height: size)
+        .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.04)
+        .accessibilityHidden(true)
     }
 }

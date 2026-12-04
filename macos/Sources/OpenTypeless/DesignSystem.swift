@@ -42,6 +42,10 @@ extension NSColor {
 enum Brand {
     /// The app accent: selection, switches, prominent buttons, focus, step dots, brand-neutral icons.
     static let ink = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: ink
+    /// The system accent (the asset catalog's `AccentColor`): the colour AppKit draws white on, in the selected sidebar
+    /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
+    /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
+    static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
     /// Text and glyphs on an `ink` fill.
     static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
     /// Amber text and icons on the page background (4.7:1 on white).

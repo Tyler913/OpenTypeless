@@ -107,6 +107,9 @@ struct SettingsSidebar: View {
             // In groups a gap apart, without headings: eight pages don't need naming twice.
             ForEach(SettingsPage.groups, id: \.self) { group in
                 Section {
+                    // The name heads the first group, so it sits inside the sidebar's own panel (macOS 26 floats the
+                    // sidebar; a safe-area inset sat outside it, on the window, with the panel's edge as a seam under it).
+                    if group == SettingsPage.groups.first { header }
                     ForEach(group) { page in
                         // Plain symbols in the sidebar's own tint, as in Mail or Finder: no colour per page. A page
                         // that fixes a setup issue has a warning dot at its end.
@@ -128,16 +131,23 @@ struct SettingsSidebar: View {
         }
         .listStyle(.sidebar)
         .id(settings.appLanguage)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 10) {
-                AppTile(size: 28)
-                Text("OpenTypeless").textStyle(.headline)
-                Spacer()
-            }
-            .padding(.horizontal, Space.l)
-            .padding(.top, Space.s)
-            .padding(.bottom, Space.m)
+    }
+
+    /// The app's name above the pages: a row without a tag, so it is never selected or highlighted. Its own padding,
+    /// as when it sat above the list, in place of the row's insets, so the pages below keep their place.
+    private var header: some View {
+        HStack(spacing: 10) {
+            AppTile(size: 28)
+            Text("OpenTypeless").textStyle(.headline)
+            Spacer()
         }
+        .padding(.horizontal, Space.l)
+        .padding(.top, Space.s)
+        .padding(.bottom, Space.m)
+        .listRowInsets(EdgeInsets())
+        .selectionDisabled()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

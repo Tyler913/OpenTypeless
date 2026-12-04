@@ -26,6 +26,7 @@ enum UISnapshots {
         // `--dark`: dark appearance whatever the system uses, so README screenshots match each other.
         if CommandLine.arguments.contains("--dark") { NSApp.appearance = NSAppearance(named: .darkAqua) }
         else if CommandLine.arguments.contains("--light") { NSApp.appearance = NSAppearance(named: .aqua) }
+        if live { prepareLiveApp() }
         let dir = URL(fileURLWithPath: outputDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let controller = SessionController()
@@ -205,10 +206,60 @@ enum UISnapshots {
         try data.write(to: url)
     }
 
+    /// What a live run's error says when a window wasn't key: run_snapshots.py looks for it in the app's output, since
+    /// a capture of a window in the background must fail the run, unlike a runner that can't capture at all.
+    static let notKeyMarker = "[not-key]"
+
+    /// `--live`, before the first window: a regular app that has finished launching and asks to be active. The snapshots
+    /// run before (instead of) `app.run()`, so nothing else would finish launching, and an accessory app that never did
+    /// is left in the background: its windows are captured grey, as windows of an inactive app.
+    private static func prepareLiveApp() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.finishLaunching()
+        requestActivation()
+    }
+
+    /// Asks to be the active app: the cooperative `activate()` first (macOS 14+), the old forced request if that
+    /// isn't granted within a second.
+    private static func requestActivation() {
+        NSApp.activate()
+        if !pumpEvents(for: 1, until: { NSApp.isActive }) {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+    }
+
+    /// Runs the event loop for up to `seconds`, or until `done` holds, dispatching events as `app.run()` does: the
+    /// window server reports activation and key-window changes as events, which a bare `RunLoop.run` leaves queued.
+    /// Returns whether `done` held in time.
+    @discardableResult
+    private static func pumpEvents(for seconds: TimeInterval, until done: () -> Bool = { false }) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds)
+        while !done() {
+            let now = Date()
+            guard now < deadline else { return false }
+            if let event = NSApp.nextEvent(matching: .any, until: min(deadline, now.addingTimeInterval(0.05)),
+                                           inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+        }
+        return true
+    }
+
+    /// A live capture of a window as someone using it sees it. A titled window (Settings, onboarding, the Scratchpad)
+    /// must be key in the active app within 3 s, or the run fails naming it: a picture of a window in the background
+    /// (grey traffic lights, dim sidebar, grey selection) isn't what it claims to be. Borderless windows (the HUD) never
+    /// become key, and are captured as they are.
     private static func showAndCapture(_ window: NSWindow, to url: URL) throws {
-        NSApp.activate(ignoringOtherApps: true)
+        let titled = window.styleMask.contains(.titled)
+        if titled && !NSApp.isActive { requestActivation() }
         window.makeKeyAndOrderFront(nil)
-        RunLoop.main.run(until: Date().addingTimeInterval(0.9))
+        if titled && !pumpEvents(for: 3, until: { NSApp.isActive && window.isKeyWindow }) {
+            let state = "app active: \(NSApp.isActive), window key: \(window.isKeyWindow)"
+            window.orderOut(nil)
+            throw failure("\(notKeyMarker) \(url.lastPathComponent): the \(window.title) window didn't become the key "
+                          + "window of the active app within 3 s (\(state))")
+        }
+        pumpEvents(for: 0.9)
         try capture(window, to: url)
         window.orderOut(nil)
     }

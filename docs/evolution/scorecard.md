@@ -546,6 +546,8 @@ capsule) make the remaining off-screen renders true by construction.
 |---|---:|---|
 | 0 (baseline) | 5.8 | This document. |
 | 1 · WO-01 accepted | 5.8 | Truthful snapshots: no score moves; E1–E7 can now be judged (`reviews/WO-01-review.md`). WO-02 is in revision. |
+| 1 · WO-02 accepted | 5.9 | Confirmed bugs fixed (rev 1, CI green at `3728125`): A1 8.5 → 9.0; 5.825 → 5.875 (`reviews/WO-02-review.md`). |
+| 1 · WO-03 accepted | 6.0 | Ink & Ember tokens, snapshot checks pass: E1 3.0 → 5.0, E3 5.5 → 6.0, I3 7.0 → 7.5, F2 3.5 → 4.0; 5.875 → 5.98 (`reviews/WO-03-review.md`). |
 
 Expected after round 1, if every work order is accepted:
 

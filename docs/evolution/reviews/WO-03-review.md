@@ -185,3 +185,37 @@ If M1–M4 and W1–W4 pass, the verdict becomes **ACCEPT**. Expected re-score a
 | I3 | 7.0 → 7.5 |
 | F2 | 3.5 → 4.0 (the 11 / 12 floor in shared components, `Motion.reduced`, and the announced dot) |
 | F1 | 6.5, unchanged |
+
+## Final verdict: ACCEPT (snapshots from CI for head `3728125`)
+
+All the blocking checks pass on both platforms. The non-blocking checks show only the transitional cases listed
+above, and the binding note assigns each of them to a phase-B order.
+
+| Check | Result |
+|---|---|
+| M1 keycaps | ✔ Solid in both themes: a dark face with a readable "Fn" in dark, and a white face with a lip in light. |
+| M2 | ✔ The keycaps in onboarding-3 and the popover are solid. |
+| M3 | ✔ The sidebar has no "Setup needed" pill. The dot shows on Providers / Anbieter in en-light and de-light only, and not in dark (the dark runs carry the placeholder key). |
+| M4 | ✔ The dark-mode "Continue" / "Start dictating" buttons are near-white ink with a dark, readable label. |
+| M5, M7, M8 | ✔ The light buttons are black ink. The German titles are not clipped. The neutral banner keeps its yellow triangle. |
+| W1 switches | ✔ The pixel samples are exactly ink: `#2C2C30` in light and `#E6E6EA` in dark (settings-en-general). |
+| W2 Shortcut preset | ✔ The selected "Right Alt" preset is exactly ink in both themes, with a readable label. |
+| W3 keycaps | ✔ The "Right Alt" keycap is solid, with a lip in light and a filled face in dark. |
+| W4 | ✔ The Providers InfoBadge shows in en-light only, and the page has no footer pill. |
+| W8 HUD | ✔ The ring and the stop and cancel circles read on the 420×110 gradient in both themes. |
+
+Transitional regressions that belong to phase B (already in the binding note):
+- The dark popover's idle mic circle is white on near-white (WO-06).
+- The dark onboarding-2 selected tile is white (WO-07).
+- The ink heatmap in dark mode (WO-05).
+
+Separately, the Windows popover still shows a "Setup needed" pill in its header. This review did not forbid that
+pill, but WO-06 should make it match the sidebar's dot treatment.
+
+**`NSAccentColorName`:** the CI log has no line with this name. The log does show "Compiled the asset catalog:
+Contents/Resources/Assets.car, accent colour AccentColor", and `build-app.sh` sets the key on that same branch, so
+the key is implied. The snapshots back this up: native controls in the M-checks render in ink. The follow-up
+stands: `macos.yml` should check the packaged `Info.plist` and `Assets.car` directly.
+
+Re-score: **E1 3.0 → 5.0, E3 5.5 → 6.0, I3 7.0 → 7.5, F2 3.5 → 4.0**. F1 stays at 6.5. Together with WO-02, the
+weighted overall goes from 5.825 to 5.98, which rounds to 6.0.

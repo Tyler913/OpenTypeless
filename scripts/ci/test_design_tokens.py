@@ -6,8 +6,9 @@
    before the comment, in order, and its opacities the decimal numbers (with a point) there, in order; no decimals
    means fully opaque. Both platforms must define the same tokens with the same values (only `hud.fill`'s opacity may
    differ: a region-cut window on Windows can't be translucent). Windows' App.xaml theme dictionaries must hold the
-   same Brand colours as brushes, and the accent ramp WinUI reads must be ink, as must the macOS asset catalog's
-   AccentColor.
+   same Brand colours as brushes, and the accent ramp WinUI reads must be ink. The one platform-only token is macOS'
+   `accent.system` (PLATFORM_ONLY): the asset catalog's AccentColor, ink in Light mode and a mid grey that carries white
+   in Dark mode.
 2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
    `design-tokens: strict`, a line without `token-exempt` may not set a raw font size: Swift `.system(size:`, C#
    `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
@@ -40,6 +41,14 @@ REQUIRED_TOKENS = {
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}
+# Tokens only one platform defines, and which. `accent.system` is the macOS system accent (the asset catalog's
+# AccentColor): AppKit draws white on it (the selected sidebar row, an "on" switch, a checkbox, the default button), so
+# in Dark mode it is a mid grey instead of near-white ink. WinUI takes the text colour on the accent from App.xaml, so
+# Windows keeps ink with onInk and needs no such token.
+PLATFORM_ONLY = {"accent.system": "macOS"}
+# The window and a grouped-form row in macOS Dark mode, which an "on" switch track in the dark accent must stand out from.
+MACOS_DARK_WINDOW = 0x1E1E1E
+MACOS_DARK_FORM_ROW = 0x2C2C2E
 # App.xaml's Brand brushes, by token.
 XAML_BRAND_BRUSHES = {
     "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
@@ -84,6 +93,11 @@ def compare_tokens(swift, cs):
     """The differences between the two platforms' tokens, as messages (empty when they agree)."""
     problems = []
     for name in sorted(set(swift) | set(cs)):
+        if name in PLATFORM_ONLY:
+            other, tokens = ("Windows", cs) if PLATFORM_ONLY[name] == "macOS" else ("macOS", swift)
+            if name in tokens:
+                problems.append(f"token {name} is {PLATFORM_ONLY[name]}-only, but {other} defines it too")
+            continue
         if name not in cs:
             problems.append(f"token {name} is on macOS but not on Windows")
             continue
@@ -100,6 +114,21 @@ def compare_tokens(swift, cs):
 
 def hexes(colours):
     return "/".join(f"#{c:06X}" for c in colours)
+
+
+def luminance(rgb):
+    """WCAG relative luminance of 0xRRGGBB."""
+    def channel(byte):
+        c = byte / 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(rgb >> shift & 0xFF) for shift in (16, 8, 0))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast(a, b):
+    """WCAG contrast ratio of two 0xRRGGBB colours."""
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
 
 
 def parse_xaml_themes(text):
@@ -234,9 +263,22 @@ class RepositoryTokens(unittest.TestCase):
                     problems.append(f"App.xaml {theme} {key} should be ink #{ink:06X}")
         self.assertFalse(problems, "\n".join(problems))
 
-    def test_macos_accent_colour_is_ink(self):
+    def test_macos_accent_colour_is_accent_system(self):
         light, dark = colorset_colours(read(ACCENT_COLORSET))
-        self.assertEqual(self.swift["ink"][0], (light, dark), "AccentColor.colorset should be ink (light, dark)")
+        self.assertEqual(self.swift["accent.system"][0], (light, dark),
+                         "AccentColor.colorset should be accent.system (light, dark)")
+        # Ink in Light mode, as on Windows; only the Dark value is the system accent's own.
+        self.assertEqual(self.swift["accent.system"][0][0], self.swift["ink"][0][0], "accent.system in Light should be ink")
+
+    def test_macos_accent_carries_white(self):
+        light, dark = self.swift["accent.system"][0]
+        white = 0xFFFFFF
+        # The selected sidebar row's label and symbol, and a default button's title, are white on the accent.
+        self.assertGreaterEqual(contrast(white, light), 4.5, f"white on #{light:06X}")
+        self.assertGreaterEqual(contrast(white, dark), 4.5, f"white on #{dark:06X}")
+        # An "on" switch track in Dark mode is a non-text control: 3:1 against what it sits on.
+        self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 3.0, f"#{dark:06X} on a form row")
+        self.assertGreaterEqual(contrast(dark, MACOS_DARK_WINDOW), 3.0, f"#{dark:06X} on the window")
 
     def test_strict_files_have_no_raw_font_sizes(self):
         problems, strict = [], 0
@@ -284,6 +326,23 @@ class Parser(unittest.TestCase):
         self.assertTrue(any("ink" in p and "#E6E6EB" in p for p in problems))
         self.assertTrue(any("hud.caret" in p and "opacity" in p for p in problems))
         self.assertTrue(any("extra" in p and "not on Windows" in p for p in problems))
+
+    def test_a_platform_only_token_is_on_its_platform_alone(self):
+        swift = parse_tokens("static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system\n")
+        self.assertEqual([], compare_tokens(swift, {}))
+        problems = compare_tokens(swift, parse_tokens("A = (0x2C2C30, 0x757579); // token: accent.system\n"))
+        self.assertEqual(1, len(problems), problems)
+        self.assertIn("macOS-only", problems[0])
+        # Any other token still has to be on both.
+        self.assertEqual(1, len(compare_tokens(parse_tokens("A = (0x000000); // token: other\n"), {})))
+
+    def test_contrast_ratios(self):
+        self.assertAlmostEqual(21.0, contrast(0xFFFFFF, 0x000000), places=2)
+        self.assertAlmostEqual(1.0, contrast(0x757579, 0x757579), places=6)
+        # The figures the work order gives for #757579, and the reason ink can't be the dark accent.
+        self.assertAlmostEqual(4.59, contrast(0xFFFFFF, 0x757579), places=2)
+        self.assertAlmostEqual(3.04, contrast(0x757579, 0x2C2C2E), delta=0.01)
+        self.assertLess(contrast(0xFFFFFF, 0xE6E6EA), 1.3)
 
     def test_hud_fill_opacity_may_differ(self):
         swift = parse_tokens("static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill\n")

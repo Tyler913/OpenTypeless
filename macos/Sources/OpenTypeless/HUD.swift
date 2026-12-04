@@ -435,7 +435,7 @@ struct HUDView: View {
     /// snapshots' offscreen rendering can't draw Liquid Glass at all, and tinted it leaves the whole view blank there,
     /// so they get the plain glass (`--live` snapshots, drawn by the window server, show the tint).
     static var glass: Glass {
-        UISnapshots.active && !UISnapshots.live ? .regular : .regular.tint(Color.accentColor.opacity(0.3))
+        UISnapshots.active && !UISnapshots.live ? .regular : .regular.tint(Brand.ink.opacity(0.3))
     }
 
     var body: some View {
@@ -590,11 +590,11 @@ private struct SendButton: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Color.accentColor.opacity(0.3))
+                Circle().fill(Brand.ink.opacity(0.3))
                 if working {
                     Circle()
                         .trim(from: 0, to: bar.shown)
-                        .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(1)
                         .opacity(bar.shown > 0 ? 1 : 0)
@@ -773,8 +773,8 @@ private struct ModeBadge: View {
             .lineLimit(1)
             .padding(.horizontal, 7)
             .padding(.vertical, 2)
-            .background(Capsule().fill(Color.accentColor.opacity(0.18)))
-            .foregroundStyle(Color.accentColor)
+            .background(Capsule().fill(Brand.ink.opacity(0.18)))
+            .foregroundStyle(Brand.ink)
     }
 }
 

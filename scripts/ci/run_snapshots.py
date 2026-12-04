@@ -157,7 +157,7 @@ def app_not_key(directory, *logs):
         path = directory / name
         if path.is_file():
             text = path.read_text(encoding="utf-8", errors="replace")
-            lines += [line.strip() for line in text.splitlines() if APP_NOT_KEY in line]
+            lines += [line[line.index(APP_NOT_KEY):].strip() for line in text.splitlines() if APP_NOT_KEY in line]
     return lines
 
 
@@ -280,19 +280,23 @@ def main():
             bundle = app_bundle(executable)
             if key_errors and not timed_out and bundle:
                 # A bare binary started from a script may be left in the background; LaunchServices activates the app
-                # it starts. A fresh attempt: nothing from the first one counts but this note.
+                # it starts. A fresh attempt, whose pictures alone count. One that hangs proves nothing, so the first
+                # attempt's verdict stands then.
                 print(f"{scenario}: a window wasn't key; trying again through LaunchServices", flush=True)
                 found.append(f"{scenario}: tried again through LaunchServices (`open`) after: {key_errors[0]}")
                 for stale in [*directory.glob("*.png"), directory / "error.txt"]:
                     stale.unlink(missing_ok=True)
 
-                def stop():
+                def stop():  # `open -W` timed out: end the app it started, which is still running
                     subprocess.run(["pkill", "-f", str(directory)], check=False)
 
+                first = key_errors
                 process_errors, timed_out = run_app(launch_services_command(bundle, arguments, env, directory),
                                                     env, directory, "launch.log", stop)
                 key_errors, check_errors = split_not_key(check(directory, language, live))
                 key_errors = app_not_key(directory, "launch.stdout.log", "launch.stderr.log") + key_errors
+                if timed_out:
+                    key_errors = first + key_errors
             not_key.extend(f"{scenario}: {error}" for error in key_errors)
         if timed_out:
             if live:

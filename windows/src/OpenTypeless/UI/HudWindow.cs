@@ -7,7 +7,6 @@ using Microsoft.UI.Windowing;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
-using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
@@ -20,10 +19,6 @@ using Windows.Graphics;
 using Windows.UI;
 
 namespace OpenTypeless.UI;
-
-// design-tokens: strict
-//
-// The capsule's colours are the HudColors tokens (DesignSystem.cs); text takes a TextRole, glyphs an IconSize.
 
 /// <summary>
 /// Where a capsule goes: the chosen position (General → Capsule position), the line being typed into when it's near the
@@ -42,8 +37,6 @@ public sealed class HudController
     private DispatcherQueueTimer? _hideTimer;
     /// <summary>A notice waiting for the capsule to be free (see <see cref="ShowWhenFree"/>).</summary>
     private (HudPhase Phase, double HideAfter)? _waiting;
-    /// <summary>The phase Narrator was last told about (see <see cref="Announce"/>); null once the capsule has gone.</summary>
-    private HudPhase? _announced;
 
     /// <summary>A recording's capsule waiting to be told where the text cursor is (see <see cref="Locate"/>).</summary>
     private HudLocation? _pending;
@@ -59,8 +52,6 @@ public sealed class HudController
         {
             _waiting = null;
             _pending = null;
-            // The capsule went (if only for a moment): what comes up next is announced, as on macOS.
-            _announced = null;
             Show(next.Phase, next.HideAfter);
             return;
         }
@@ -69,7 +60,6 @@ public sealed class HudController
         if (phase is HudPhase.Hidden)
         {
             _pending = null;
-            _announced = null;
             _window?.HideHud();
             return;
         }
@@ -78,7 +68,6 @@ public sealed class HudController
         // On to the next phase (the key let go, an error) before UI Automation answered: shown now, where it goes without it.
         else if (_pending is { } pending) Reveal(_window, pending);
         else _window.ShowHud(_window.IsShown ? null : new HudLocation(Position(), null, Win32.GetForegroundWindow()));
-        Announce();
 
         if (autoHideAfter is { } seconds) HideAfter(Message(phase) is { } message ? DisplayTime(message, seconds) : seconds);
     }
@@ -133,21 +122,6 @@ public sealed class HudController
         _pending = null;
         if (Model.Phase is HudPhase.Hidden) return;
         window.ShowHud(location);
-        Announce();
-    }
-
-    /// <summary>
-    /// Tells Narrator what the capsule now shows, once per phase it starts showing and once it's on screen (a recording
-    /// waiting to be placed is announced as it appears). Showing the same phase again says nothing; after the capsule has
-    /// gone the same notice is announced again. The same rule as the macOS capsule's VoiceOver announcements.
-    /// </summary>
-    private void Announce()
-    {
-        if (_window is not { IsShown: true } window) return;
-        var phase = Model.Phase;
-        if (phase is HudPhase.Hidden || Equals(phase, _announced) || Announcement(phase) is not { } text) return;
-        _announced = phase;
-        window.Announce(text);
     }
 
     /// <summary>The text a notice shows (its length decides how long it stays up).</summary>
@@ -158,17 +132,6 @@ public sealed class HudController
         HudPhase.Spending spending => spending.Reminder.Message,
         HudPhase.Error error => error.Message,
         _ => null,
-    };
-
-    /// <summary>What Narrator says when the capsule starts showing <paramref name="phase"/> (the same texts as macOS).</summary>
-    internal static string? Announcement(HudPhase phase) => phase switch
-    {
-        HudPhase.Hidden => null,
-        HudPhase.Recording => L("录音中", "Recording"),
-        HudPhase.Working => L("处理中", "Processing"),
-        HudPhase.Copied { SavedToScratchpad: true } => L("已复制，并存进草稿本", "Copied, and saved to Scratchpad"),
-        HudPhase.Copied => L("已复制到剪贴板", "Copied to clipboard"),
-        _ => Message(phase),
     };
 
     /// <summary>
@@ -225,11 +188,9 @@ public sealed class HudController
 }
 
 /// <summary>
-/// The capsule: a small dark object, the same in light and dark mode and as on macOS (the <see cref="HudColors"/>
-/// tokens): an opaque near-black fill, amber level bars, a crimson ↑ where the text will land and a crimson ring while
-/// it's on its way, white notices with a coloured glyph. At the bottom of the screen unless the user picked the top or
-/// the text cursor (General → Capsule position). Never takes focus, so the target text field stays focused for the
-/// paste. Clicks go through to what's below, except on the capsule while it shows its ✕ and ↑ / ■ buttons.
+/// Small Mica capsule, at the bottom of the screen unless the user picked the top or the text cursor (General → Capsule
+/// position): ✕, a waveform and ↑. Never takes focus, so the target text field stays focused for the paste. Clicks go
+/// through to what's below, except on the capsule while it shows its ✕ and ↑ / ■ buttons.
 /// </summary>
 public sealed class HudWindow : Window
 {
@@ -257,6 +218,7 @@ public sealed class HudWindow : Window
     private const double ButtonDips = 26, ButtonInsetDips = 9, GapDips = 14, WaveDips = 64;
 
     private readonly HudModel _model;
+    private readonly ActiveMicaBackdrop _backdrop = new();
     /// <summary>Holds <see cref="_root"/>, the capsule's content.</summary>
     private readonly Grid _frame = new();
     private readonly Grid _root = new();
@@ -272,11 +234,9 @@ public sealed class HudWindow : Window
     private ProgressArc? _ring;
     /// <summary>The phase drawn last, to see a recording start (and let the glow bloom).</summary>
     private HudPhase? _rendered;
-    /// <summary>Animations are off (Settings → Accessibility → Visual effects), read as the capsule is drawn.</summary>
-    private bool _reduced;
     private readonly TextBlock _preview = new()
     {
-        MaxWidth = 380, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
+        FontSize = 13, MaxWidth = 380, TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis,
         HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(8, 0, 8, 0),
     };
     private readonly Win32.SUBCLASSPROC _subclass; // kept alive for the window's lifetime
@@ -304,18 +264,10 @@ public sealed class HudWindow : Window
         WindowHelpers.AddExtendedStyle(Hwnd, Win32.WS_EX_NOACTIVATE | Win32.WS_EX_TOOLWINDOW | Win32.WS_EX_TOPMOST);
         _subclass = Subclass;
         Win32.SetWindowSubclass(Hwnd, _subclass, 1, 0);
-        // No backdrop: the frame's opaque fill covers the whole client area, and the window region cuts it to the
-        // capsule. (Mica showed the wallpaper, not the app behind the capsule.)
-        SystemBackdrop = null;
+        SystemBackdrop = _backdrop;
 
         _bars = new LevelBars();
         _root.VerticalAlignment = VerticalAlignment.Stretch;
-        // Always dark, whatever the app's theme; every colour in it is a fixed HudColors token. No hairline on Windows:
-        // the window region would cut it unevenly.
-        _frame.RequestedTheme = ElementTheme.Dark;
-        _frame.Background = HudColors.Brush(HudColors.Fill);
-        _frame.CornerRadius = new CornerRadius(CornerDips);
-        AutomationProperties.SetName(_frame, "OpenTypeless");
         _frame.Children.Add(_root);
         Content = _frame;
 
@@ -323,36 +275,20 @@ public sealed class HudWindow : Window
         _model.LevelsChanged += UpdateLevels;
         _model.PreviewChanged += OnPreviewChanged;
         _model.BadgeChanged += Render;
-        Ui.Style(_preview, TextRole.Body);
-        _preview.Foreground = HudColors.Brush(HudColors.Text);
+        _preview.Foreground = Ui.Secondary;
         _frame.ActualThemeChanged += (_, _) => OnThemeChanged();
         Render();
     }
 
     /// <summary>
-    /// The theme changed while the capsule exists. Its colours are fixed tokens, but it is drawn again anyway, so
-    /// anything fetched in code picks up the change.
+    /// Windows switched between light and dark while the capsule exists: the Mica follows, and the brushes picked up
+    /// in code (which don't change by themselves) are fetched again by redrawing.
     /// </summary>
-    private void OnThemeChanged() => Render();
-
-    /// <summary>
-    /// Has Narrator say <paramref name="text"/> now (a UI Automation notification from the capsule), whatever has focus.
-    /// </summary>
-    public void Announce(string text)
+    private void OnThemeChanged()
     {
-        try
-        {
-            var peer = FrameworkElementAutomationPeer.FromElement(_frame)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(_frame)
-                       ?? FrameworkElementAutomationPeer.CreatePeerForElement(_preview);
-            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent,
-                                         text, "OpenTypeless.HUD");
-        }
-        catch (Exception e)
-        {
-            // Never worth breaking the capsule over.
-            Services.AppLog.Debug("hud", $"no announcement: {e.Message}");
-        }
+        _backdrop.SetTheme(_frame.ActualTheme);
+        _preview.Foreground = Ui.Secondary;
+        Render();
     }
 
     /// <param name="location">Where to put it (a recording starting, or the capsule shown again); null keeps it where it is.</param>
@@ -396,7 +332,6 @@ public sealed class HudWindow : Window
         var phase = _model.Phase;
         var bloom = phase is HudPhase.Recording && _rendered is not HudPhase.Recording;
         _rendered = phase;
-        _reduced = Motion.Reduced;
         var working = phase is HudPhase.Working;
         _ring = null;
         FrameworkElement row;
@@ -446,9 +381,9 @@ public sealed class HudWindow : Window
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        // A light grey circle on the dark capsule, with a white glyph.
-        row.Children.Add(CircleButton(L("取消", "Cancel"), HudColors.Brush(HudColors.Control),
-                                      Ui.Icon(Glyphs.Cancel, 10, HudColors.Brush(HudColors.Text)), _model.RequestCancel)); // token-exempt: icon
+        // A solid black circle (white in dark mode).
+        row.Children.Add(CircleButton(L("取消", "Cancel"), Ui.Primary,
+                                      Ui.Icon(Glyphs.Cancel, 10, Palette.Theme("TextOnAccentFillColorPrimaryBrush")), _model.RequestCancel));
 
         var wave = new Grid { Width = WaveDips, Height = 20, VerticalAlignment = VerticalAlignment.Center };
         if (working)
@@ -457,7 +392,7 @@ public sealed class HudWindow : Window
         }
         else
         {
-            _bars.SetColor(HudColors.Of(HudColors.Voice));
+            _bars.SetColor(Ui.Primary is SolidColorBrush primary ? primary.Color : _root.ActualTheme == ElementTheme.Light ? Colors.Black : Colors.White);
             _bars.SetScale(WindowHelpers.Scale(Hwnd));
             // A new recording starts from its own levels, not from the end of the previous one.
             _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: false);
@@ -476,22 +411,20 @@ public sealed class HudWindow : Window
         Grid send;
         if (working)
         {
-            // ■ in a grey circle, with a crimson ring filling round it as the text comes back.
-            _ring = new ProgressArc(ButtonDips, HudColors.Of(HudColors.Caret));
+            // ■, with a ring filling round it as the text comes back.
+            _ring = new ProgressArc(ButtonDips, Palette.Of(Tint.Accent));
             var stop = new Grid { Width = ButtonDips, Height = ButtonDips };
             stop.Children.Add(_ring.Element);
             stop.Children.Add(new Rectangle
             {
-                Width = 9, Height = 9, RadiusX = 2, RadiusY = 2, Stroke = HudColors.Brush(HudColors.Text), StrokeThickness = 1.5,
+                Width = 9, Height = 9, RadiusX = 2, RadiusY = 2, Stroke = Ui.Primary, StrokeThickness = 1.5,
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             });
-            send = CircleButton(L("停止", "Stop"), HudColors.Brush(HudColors.Control), stop, _model.RequestCancel);
+            send = CircleButton(L("停止", "Stop"), Palette.Brush(Tint.Accent, 0.3), stop, _model.RequestCancel);
         }
         else
         {
-            // A white ↑ in a crimson circle: where the text will land.
-            send = CircleButton(L("完成", "Done"), HudColors.Brush(HudColors.Caret),
-                                Ui.Icon(Glyphs.ArrowUp, 12, new SolidColorBrush(Colors.White)), _model.RequestFinish); // token-exempt: icon
+            send = CircleButton(L("完成", "Done"), Palette.Brush(Tint.Accent, 0.3), Ui.Icon(Glyphs.ArrowUp, 12, Ui.Primary), _model.RequestFinish);
         }
         Grid.SetColumn(send, 2);
         row.Children.Add(send);
@@ -535,41 +468,33 @@ public sealed class HudWindow : Window
         switch (phase)
         {
             case HudPhase.Copied { SavedToScratchpad: true }:
-                row.Children.Add(Glyph(Glyphs.Page, HudColors.TextSecondary));
+                row.Children.Add(Ui.Icon(Glyphs.Page, 14, Ui.Secondary));
                 row.Children.Add(Label(L("已复制，并存进草稿本", "Copied, and saved to Scratchpad")));
                 break;
             case HudPhase.Copied:
-                row.Children.Add(Glyph(Glyphs.Paste, HudColors.TextSecondary));
+                row.Children.Add(Ui.Icon(Glyphs.Paste, 14, Ui.Secondary));
                 row.Children.Add(Label(L("已复制到剪贴板", "Copied to clipboard")));
                 break;
             case HudPhase.Learned:
-                row.Children.Add(Glyph(Glyphs.Dictionary, HudColors.Voice, filled: true));
+                row.Children.Add(Ui.Icon(Glyphs.Dictionary, 14, Palette.Theme("AccentTextFillColorPrimaryBrush"), filled: true));
                 row.Children.Add(Notice(HudController.Message(phase) ?? ""));
                 break;
             case HudPhase.Answer:
                 // The start of it; the whole answer is on the clipboard.
-                row.Children.Add(Glyph(Glyphs.Message, HudColors.TextSecondary, filled: true));
+                row.Children.Add(Ui.Icon(Glyphs.Message, 14, Palette.Theme("AccentTextFillColorPrimaryBrush"), filled: true));
                 row.Children.Add(Notice(HudController.Message(phase) ?? ""));
                 break;
             case HudPhase.Spending spending:
-                var tint = spending.Reminder.Level == SpendLimit.Level.Reached ? HudColors.Danger : HudColors.Warning;
-                row.Children.Add(Glyph(Glyphs.Money, tint, filled: true));
+                var tint = spending.Reminder.Level == SpendLimit.Level.Reached ? Tint.Red : Tint.Orange;
+                row.Children.Add(Ui.Icon(Glyphs.Money, 14, Palette.Brush(tint), filled: true));
                 row.Children.Add(Notice(spending.Reminder.Message));
                 break;
             case HudPhase.Error error:
-                row.Children.Add(Glyph(Glyphs.Warning, HudColors.Warning, filled: true));
+                row.Children.Add(Ui.Icon(Glyphs.Warning, 14, Palette.Brush(Tint.Orange), filled: true));
                 row.Children.Add(Notice(error.Message));
                 break;
         }
         return row;
-    }
-
-    /// <summary>A notice's glyph, in one of the capsule's colours.</summary>
-    private static FontIcon Glyph(string glyph, (uint Rgb, double Opacity) color, bool filled = false)
-    {
-        var icon = Ui.Icon(glyph, IconSize.Regular, HudColors.Brush(color), filled);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        return icon;
     }
 
     private bool ShowsPreview => _model.Phase is HudPhase.Recording && _model.Preview.Length > 0;
@@ -626,7 +551,7 @@ public sealed class HudWindow : Window
         };
         for (var i = 0; i < 3; i++)
         {
-            var dot = new Ellipse { Width = 4, Height = 4, Fill = HudColors.Brush(HudColors.Text), VerticalAlignment = VerticalAlignment.Center };
+            var dot = new Ellipse { Width = 4, Height = 4, Fill = Ui.Primary, Opacity = 0.9, VerticalAlignment = VerticalAlignment.Center };
             var index = i;
             dot.Loaded += (_, _) => Wave(dot, index);
             dots.Children.Add(dot);
@@ -654,30 +579,21 @@ public sealed class HudWindow : Window
         visual.StartAnimation("Translation.Y", animation);
     }
 
-    /// <summary>A notice's text: white on the capsule, in the body role with medium weight.</summary>
-    private static TextBlock Label(string text)
-    {
-        var block = Ui.Text(text, TextRole.Body, HudColors.Brush(HudColors.Text));
-        block.FontWeight = FontWeights.Medium;
-        block.VerticalAlignment = VerticalAlignment.Center;
-        return block;
-    }
+    private static TextBlock Label(string text) => new() { Text = text, FontSize = 13, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
 
-    /// <summary>The dictation's mode in the capsule ("→ EN"): a small light pill on the dark capsule.</summary>
-    private static Border ModeBadge(string text)
+    /// <summary>The dictation's mode in the capsule ("→ EN"): a small pill in the accent colour, like the status pills elsewhere.</summary>
+    private static Border ModeBadge(string text) => new()
     {
-        var label = Ui.Text(text, TextRole.Caption, HudColors.Brush(HudColors.Text));
-        label.FontWeight = FontWeights.SemiBold;
-        label.VerticalAlignment = VerticalAlignment.Center;
-        return new Border
+        CornerRadius = new CornerRadius(9),
+        Padding = new Thickness(7, 1, 7, 2),
+        VerticalAlignment = VerticalAlignment.Center,
+        Background = Palette.Brush(Tint.Accent, 0.18),
+        Child = new TextBlock
         {
-            CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(7, 1, 7, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = HudColors.Brush(HudColors.Control),
-            Child = label,
-        };
-    }
+            Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Palette.Theme("AccentTextFillColorPrimaryBrush"),
+        },
+    };
 
     /// <summary>A notice's text, wrapping onto up to three lines (the capsule grows to fit, see <see cref="Resize"/>).</summary>
     private static TextBlock Notice(string text)
@@ -690,8 +606,7 @@ public sealed class HudWindow : Window
         return block;
     }
 
-    /// <summary>A new level: the bars glide to it, or with animations off jump to it (as the macOS bars do).</summary>
-    private void UpdateLevels() => _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: !_reduced);
+    private void UpdateLevels() => _bars.SetLevels(HudModel.Waveform(_model.Levels), animated: true);
 
     /// <summary>
     /// Picks the screen and the anchor for <paramref name="location"/> (see <see cref="HudPlacement"/>): the screen with
@@ -810,8 +725,8 @@ public sealed class HudWindow : Window
 }
 
 /// <summary>
-/// The ring round the capsule's ■ button, drawn by the compositor: a crimson arc (<see cref="HudColors.Caret"/>) from the
-/// top, as far as the work has got (see <see cref="ProcessingProgress"/>).
+/// The ring round the capsule's ■ button, drawn by the compositor: an arc in the accent colour from the top, as far as
+/// the work has got (see <see cref="ProcessingProgress"/>).
 /// </summary>
 internal sealed class ProgressArc
 {
@@ -890,7 +805,7 @@ internal sealed class LevelBars
         var host = new Border { Width = width, Height = MaxHeight, VerticalAlignment = VerticalAlignment.Center };
         Element = host;
         var compositor = ElementCompositionPreview.GetElementVisual(host).Compositor;
-        _fill = compositor.CreateColorBrush(HudColors.Of(HudColors.Voice));
+        _fill = compositor.CreateColorBrush(Colors.White);
         var visual = compositor.CreateShapeVisual();
         // A little wider than the placeholder so pixel snapping can never clip the last bar.
         visual.Size = new Vector2((float)width + 2, (float)MaxHeight + 2);

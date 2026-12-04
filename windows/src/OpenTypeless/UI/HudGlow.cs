@@ -5,17 +5,12 @@ using Windows.Graphics;
 
 namespace OpenTypeless.UI;
 
-// design-tokens: strict
-//
-// The glow's colours are the hud.glow.* tokens (HudColors in DesignSystem.cs).
-
 /// <summary>
 /// The glow round the capsule as a recording starts, as on macOS: a halo of halftone dots over a soft wash of colour,
-/// amber (the voice) above, ember at the sides and crimson (the caret) below, the dots largest next to the capsule. It
-/// fades in and out within two seconds, and doesn't show at all with animations off. The capsule's window is cut to the
-/// capsule, so nothing can be drawn outside it there: the glow is a window of its own just behind it, layered (per-pixel
-/// alpha), click-through and never activated. It's drawn once for each size, then only faded, so the UI thread (which
-/// also runs the keyboard hook) has next to nothing to do.
+/// cyan-blue above, teal at the sides and yellow-green below, the dots largest next to the capsule. It fades in and out
+/// within two seconds. Mica fills the capsule's whole window, so nothing can be drawn outside the capsule there: the
+/// glow is a window of its own just behind it, layered (per-pixel alpha), click-through and never activated. It's drawn
+/// once for each size, then only faded, so the UI thread (which also runs the keyboard hook) has next to nothing to do.
 /// </summary>
 internal sealed class HudGlow
 {
@@ -59,8 +54,7 @@ internal sealed class HudGlow
     /// <summary>Starts the glow round <paramref name="capsule"/> (the capsule window's client area, physical pixels).</summary>
     public void Bloom(RectInt32 capsule, double scale, nint capsuleWindow)
     {
-        // Decorative motion: none with animations off (Settings → Accessibility → Visual effects).
-        if (_hwnd == 0 || Motion.Reduced) return;
+        if (_hwnd == 0) return;
         Draw(capsule, scale, alpha: 0);
         Win32.ShowWindow(_hwnd, Win32.SW_SHOWNOACTIVATE);
         // Just behind the capsule, and like it above everything else.
@@ -206,22 +200,21 @@ internal sealed class HudGlow
         }
     }
 
-    /// <summary>The glow's stops, top to bottom: amber, ember, crimson (the same as the macOS glow's).</summary>
-    private static readonly (double Location, uint Rgb)[] Stops =
-        [(0, HudColors.GlowTop.Rgb), (0.5, HudColors.GlowMid.Rgb), (1, HudColors.GlowBottom.Rgb)];
-
-    /// <summary>The glow's colour from top (0) to bottom (1), blended between <see cref="Stops"/>.</summary>
+    /// <summary>The glow's colour from top (0) to bottom (1): cyan-blue, teal, green, yellow-green.</summary>
     private static (double Red, double Green, double Blue) Shade(double t)
     {
-        static (double, double, double) Channels(uint rgb) => (rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
-        for (var i = 1; i < Stops.Length; i++)
+        ReadOnlySpan<double> stops = [0, 0.4, 0.7, 1];
+        ReadOnlySpan<double> colors = [70, 170, 245, 40, 200, 210, 90, 215, 130, 195, 238, 85];
+        for (var i = 1; i < stops.Length; i++)
         {
-            if (t > Stops[i].Location && i < Stops.Length - 1) continue;
-            var f = Math.Clamp((t - Stops[i - 1].Location) / (Stops[i].Location - Stops[i - 1].Location), 0, 1);
-            var (r0, g0, b0) = Channels(Stops[i - 1].Rgb);
-            var (r1, g1, b1) = Channels(Stops[i].Rgb);
-            return (r0 + (r1 - r0) * f, g0 + (g1 - g0) * f, b0 + (b1 - b0) * f);
+            if (t > stops[i] && i < stops.Length - 1) continue;
+            var f = Math.Clamp((t - stops[i - 1]) / (stops[i] - stops[i - 1]), 0, 1);
+            var from = (i - 1) * 3;
+            var to = i * 3;
+            return (colors[from] + (colors[to] - colors[from]) * f,
+                    colors[from + 1] + (colors[to + 1] - colors[from + 1]) * f,
+                    colors[from + 2] + (colors[to + 2] - colors[from + 2]) * f);
         }
-        return Channels(Stops[^1].Rgb);
+        return (colors[^3], colors[^2], colors[^1]);
     }
 }

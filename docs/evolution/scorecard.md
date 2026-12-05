@@ -557,6 +557,8 @@ capsule) make the remaining off-screen renders true by construction.
 | 1 · WO-10 accepted | 6.4 | Tail fix: no score moves; keeps E4's look and closes WO-07 O6 (`reviews/WO-10-review.md`). |
 | **Round 1 final** | **6.4** | **5.825 → 6.375** on PR CI `a8dac19` (2.8.0). The scores that moved: A1 9.0, C1 7.5, D1 7.0, E1 6.0, E2 7.0, E3 6.25, E4 5.0, E5 6.0, E6 7.0, E7 6.0, F1 7.0, F2 4.75, G1 5.5, I2 8.0, I3 8.0. |
 | **Round 2 baseline** | **6.3** | 2.8.0 plus the heatmap fix `306b88c`, re-scored for window sizes ("Round 2 baseline" below): E2 7.0 → 6.5, E6 7.0 → 6.75, E7 6.0 → 5.75, I2 8.0 → 7.75; 6.375 → 6.349. 2.8.0 as released, without the fix: E2 6.0, 6.336. |
+| 2 · WO-11 accepted | 6.4 | Responsive layout at the minimum, default and wide sizes on both platforms (revision `a8f151b`): E2 6.5 → 7.25, E7 5.75 → 6.25, E6 6.75 → 7.0, I2 7.75 → 8.25, E3 6.25 → 6.5, F2 4.75 → 5.0, J2 7.5 → 7.75; 6.349 → 6.411 (`reviews/WO-11-review.md`). |
+| 2 · WO-12 accepted | 6.5 | Local `app.log`, unclean-exit marker, Copy diagnostics (fix `ab5269c`); privacy holds, so H1 stays 8.0: J3 4.5 → 6.5; 6.411 → 6.471 (`reviews/WO-12-review.md`). |
 
 Expected after round 1, if every work order is accepted:
 

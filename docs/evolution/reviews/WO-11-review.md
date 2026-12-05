@@ -82,3 +82,30 @@ On acceptance I will record:
 - J2 7.5 → 7.75
 
 That is about +0.06, taking the overall from 6.349 to about 6.41.
+
+## Revision `a8f151b`: ACCEPT
+
+Windows run 47504339269 is green on x64 and arm64. I checked `narrow-{en,zh,de,fr}-{light,dark}-{home,shortcut}`
+(844 px), all 16 pictures on x64 and spot-checked them on arm64. The only arm64 difference is the keyboard focus
+rectangle on the selected sidebar item.
+
+| Finding | Fix | In the pictures |
+|---|---|---|
+| 1 `ShortcutPage.cs:115-117` subtitle clipped | Both lines are `Ui.Text(…, wrap: true)` | fr and de wrap whole, ending "…Échap pour annuler" and "…Esc bricht ab"; en and zh stay on one line |
+| 2 `HomePage.cs:218` tip ellipsis | `wrap: true` | fr puts "Échap pour annuler" on a second line, with no ellipsis in any language |
+| 3 `HomePage.cs:357` stat ellipsis | Value in a `Viewbox` (`Stretch.Uniform`, `DownOnly`, left-aligned) | "146 Wörter/Min." is whole, and en, zh and fr are unchanged in size |
+
+Part M was already accepted, so **WO-11 is accepted.** The score moves held above are recorded in the scorecard:
+
+| Dimension | Before | After |
+|---|---:|---:|
+| E2 | 6.5 | 7.25 |
+| E7 | 5.75 | 6.25 |
+| E6 | 6.75 | 7.0 |
+| I2 | 7.75 | 8.25 |
+| E3 | 6.25 | 6.5 |
+| F2 | 4.75 | 5.0 |
+| J2 | 7.5 | 7.75 |
+
+The weighted sum goes from 634.875 to 641.125, so the overall goes from **6.349 to 6.411**. The non-blocking notes above
+still apply; WO-14 owns the first one, the Windows names in `test_inventory_matches_both_apps`.

@@ -1,0 +1,56 @@
+# FAQ
+
+Short answers to what people run into. For installing, see the [README](../README.md#install).
+
+### macOS says the app "is damaged" or can't be opened
+
+The app isn't notarized by Apple, so macOS blocks a downloaded copy the first time. Run this once:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
+```
+
+### Why does it need macOS 26?
+
+The app is built for macOS 26 only. On-device recognition uses Apple's SpeechAnalyzer and the recording capsule uses Liquid Glass, both new in macOS 26.
+
+### Windows shows a SmartScreen warning
+
+The installer isn't code-signed. Click **More info → Run anyway**. No administrator rights are needed.
+
+### Tapping Fn opens the emoji picker (macOS)
+
+Set **System Settings → Keyboard → "Press 🌐 key to"** to **Do Nothing**. Or pick another shortcut on the Shortcut page.
+
+### Right Alt types characters on my German or French keyboard (Windows)
+
+On those layouts Right Alt is AltGr, which types characters such as @ and €. If you need it for typing, pick another shortcut on the Shortcut page.
+
+### Nothing was pasted in this app
+
+If the cursor isn't in a text field, or another app came to the front, the text goes on the clipboard and into the **Scratchpad** instead, so it is kept. From the menu-bar or tray panel you can also use **Paste last dictation**. Every dictation is in **History** too.
+
+### What leaves my computer?
+
+- Your audio and text go only to the providers you set up. With on-device recognition, speech-to-text stays on your computer.
+- The app checks GitHub for updates once a day and downloads OpenRouter's public price list.
+- Live preview on Windows uses Windows speech recognition, which follows its own online setting.
+- On-device recognition needs a speech model, downloaded once: by macOS from Apple, or on Windows from Hugging Face.
+- There is no OpenTypeless account or server.
+
+### How much does it cost?
+
+The app is free (MIT). You pay your provider for what you use, with your own key. Home shows an estimate of this month's spend. You can set a monthly limit on the Models page: it reminds you at 80% and at 100%, but never stops dictation. On-device recognition costs nothing.
+
+### Where are my keys, recordings and logs?
+
+Everything is in one folder:
+
+- macOS: `~/Library/Application Support/OpenTypeless`
+- Windows: `%LOCALAPPDATA%\OpenTypeless`
+
+Recordings are kept for a month by default; change it on the History page. Keys are in `credentials.json` (readable only by you) on macOS, and in Windows Credential Manager on Windows. The log, `app.log`, holds at most 2 MB of timings and error codes, never what you said.
+
+### How do I report a problem?
+
+Open Settings → General → Updates and click **Copy diagnostics**. It copies your settings, recent timings and the end of the log, with no dictated text and no keys. Paste it into a [new issue](https://github.com/Tyler913/OpenTypeless/issues/new).

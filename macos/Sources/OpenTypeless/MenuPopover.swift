@@ -15,7 +15,12 @@ struct MenuPopoverView: View {
     @ObservedObject var usage = UsageStore.shared
     let openSettings: (SettingsPage?) -> Void
     let close: () -> Void
+    /// Snapshots only (`UISnapshots`): the state to draw instead of the controller's, held still as with Reduce Motion,
+    /// so CI sees the recording and processing looks. Nil in the app.
+    var snapshotState: SessionController.State? = nil
     @State private var copiedID: String?
+
+    private var state: SessionController.State { snapshotState ?? controller.state }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
@@ -43,7 +48,7 @@ struct MenuPopoverView: View {
             Text("OpenTypeless").textStyle(.headline)
             Spacer()
             // A pill only while something is under way; what needs setting up is said once, by its banner below.
-            switch controller.state {
+            switch state {
             case .idle: EmptyView()
             case .recording: StatusPill(text: L("录音中", "Recording"), color: Brand.voice)
             case .processing: StatusPill(text: L("处理中", "Processing"), color: Brand.caret)
@@ -55,9 +60,9 @@ struct MenuPopoverView: View {
     /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), and how to dictate.
     private var statusModule: some View {
         HStack(spacing: Space.m) {
-            StatusMark(state: controller.state)
+            StatusMark(state: state, still: snapshotState != nil)
             VStack(alignment: .leading, spacing: Space.xs) {
-                switch controller.state {
+                switch state {
                 case .idle:
                     HStack(spacing: 5) {
                         Text(L("按住", "Hold"))
@@ -191,7 +196,7 @@ struct MenuPopoverView: View {
             close()
             controller.pasteLastDictation(releasing: nil)
         }
-        .disabled(controller.state != .idle || history.records.isEmpty)
+        .disabled(state != .idle || history.records.isEmpty)
     }
 
     // MARK: Helpers
@@ -201,7 +206,7 @@ struct MenuPopoverView: View {
     /// The last dictation, when it failed. A transcribed file is retried from History instead: its text is never pasted.
     private var failedRecord: DictationRecord? {
         // An edit of a selection can't be run again without its selection.
-        guard controller.state == .idle, let last = history.records.first, !last.isFile,
+        guard state == .idle, let last = history.records.first, !last.isFile,
               last.status == .failed, last.hasAudio, !last.isCommand else { return nil }
         return last
     }
@@ -220,14 +225,16 @@ struct MenuPopoverView: View {
 /// circle once every 1.2 s. With Reduce Motion nothing moves: the bars stay still and the arc stands at 30 %.
 private struct StatusMark: View {
     let state: SessionController.State
+    /// Held still whatever Reduce Motion says: the snapshots' frames.
+    var still = false
 
     var body: some View {
         // A fresh view per state, so each one starts its own motion as it appears.
         Group {
             switch state {
-            case .idle: Mark(bars: Brand.ink, caret: Brand.ink, pulsing: false, ring: false)
-            case .recording: Mark(bars: Brand.voiceFill, caret: Brand.ink, pulsing: true, ring: false)
-            case .processing: Mark(bars: Brand.ink, caret: Brand.caret, pulsing: false, ring: true)
+            case .idle: Mark(bars: Brand.ink, caret: Brand.ink, pulsing: false, ring: false, forcedStill: still)
+            case .recording: Mark(bars: Brand.voiceFill, caret: Brand.ink, pulsing: true, ring: false, forcedStill: still)
+            case .processing: Mark(bars: Brand.ink, caret: Brand.caret, pulsing: false, ring: true, forcedStill: still)
             }
         }
         .frame(width: 34, height: 34)
@@ -239,10 +246,11 @@ private struct StatusMark: View {
         let caret: Color
         let pulsing: Bool
         let ring: Bool
+        let forcedStill: Bool
         @State private var moving = false
 
         var body: some View {
-            let still = Motion.reduced
+            let still = Motion.reduced || forcedStill
             ZStack {
                 Circle().fill(Color.primary.opacity(0.07))
                 VoiceBars(size: 22, barColor: bars, caretColor: caret)

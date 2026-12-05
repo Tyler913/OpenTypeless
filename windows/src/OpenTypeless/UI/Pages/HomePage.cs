@@ -712,6 +712,15 @@ internal sealed class ActivityHeatmap : UserControl
         };
         // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
+        // The "?" under the grid shows while the pointer is over the grid (it's always there for the keyboard).
+        PointerEntered += (_, _) => SetPointerInside(true);
+        PointerExited += (_, _) => SetPointerInside(false);
+    }
+
+    private void SetPointerInside(bool inside)
+    {
+        _pointerInside = inside;
+        if (_help != null) _help.Revealed = inside;
     }
 
     public UsageLedger? Ledger
@@ -814,8 +823,9 @@ internal sealed class ActivityHeatmap : UserControl
         }
 
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, HorizontalAlignment = HorizontalAlignment.Right };
-        AutomationProperties.SetAccessibilityView(legend, AccessibilityView.Raw);
+        // A StackPanel has no automation peer, so its texts are hidden one by one; the squares (Borders) have none.
         var less = Ui.Text(L("少", "Less"), TextRole.Caption, foreground: Ui.Secondary);
+        AutomationProperties.SetAccessibilityView(less, AccessibilityView.Raw);
         less.Margin = new Thickness(0, 0, Gap, 0);
         less.VerticalAlignment = VerticalAlignment.Center;
         legend.Children.Add(less);
@@ -830,12 +840,71 @@ internal sealed class ActivityHeatmap : UserControl
         var more = Ui.Text(L("多", "More"), TextRole.Caption, foreground: Ui.Secondary);
         more.Margin = new Thickness(Gap, 0, 0, 0);
         more.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAccessibilityView(more, AccessibilityView.Raw);
         legend.Children.Add(more);
+
+        // One element for Narrator, the summary, instead of an unnamed square per day; the same summary behind a "?"
+        // for the keyboard (the grid can't take focus), shown while the pointer is over the grid like a row's "?".
+        var summary = Summary(ActivitySummary.Of(columns));
+        var help = new HelpTip(summary, L("活跃度", "Activity")) { Revealed = _pointerInside, HorizontalAlignment = HorizontalAlignment.Left };
+        _help = help;
+        var footer = new Grid { Children = { help, legend } };
 
         _bubble.Visibility = Visibility.Collapsed;
         _hovered = null;
         if (_overlay.Parent is Panel previous) previous.Children.Remove(_overlay);
-        Content = new StackPanel { Spacing = Space.S, Children = { new Grid { Children = { grid, _overlay } }, legend } };
+        var host = new SummaryHost { Content = new Grid { Children = { grid, _overlay } } };
+        AutomationProperties.SetName(host, summary);
+        Content = new StackPanel { Spacing = Space.S, Children = { host, footer } };
+    }
+
+    private HelpTip? _help;
+    private bool _pointerInside;
+
+    /// <summary>
+    /// "Activity, last 22 weeks: 141 dictations on 63 days; most on Tuesday": what the grid shows, for Narrator and the
+    /// "?" (<see cref="ActivitySummary"/>).
+    /// </summary>
+    internal static string Summary(ActivitySummary summary)
+    {
+        var weeks = UsageFormat.Count(summary.Weeks);
+        var total = UsageFormat.Count(summary.Dictations);
+        var days = UsageFormat.Count(summary.Days);
+        var text = (summary.Dictations, summary.Days) switch
+        {
+            (0, _) => L($"活跃度，最近 {weeks} 周：还没有听写", $"Activity, last {weeks} weeks: no dictations yet"),
+            (1, _) => L($"活跃度，最近 {weeks} 周：1 天，1 次听写", $"Activity, last {weeks} weeks: 1 dictation on 1 day"),
+            (_, 1) => L($"活跃度，最近 {weeks} 周：1 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on 1 day"),
+            _ => L($"活跃度，最近 {weeks} 周：{days} 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on {days} days"),
+        };
+        if (summary.BusiestWeekday is { } weekday)
+        {
+            var name = Dates.GetDayName((DayOfWeek)weekday);
+            text += L($"；{name}最多", $"; most on {name}");
+        }
+        return text;
+    }
+
+    /// <summary>
+    /// The grid as one element for screen readers: a picture named by the summary, with the squares and the weekday and
+    /// month labels under it left out of the automation tree.
+    /// </summary>
+    private sealed class SummaryHost : UserControl
+    {
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer(SummaryHost owner) : FrameworkElementAutomationPeer(owner)
+        {
+            protected override IList<AutomationPeer> GetChildrenCore() => new List<AutomationPeer>();
+
+            protected override bool IsControlElementCore() => true;
+
+            protected override bool IsContentElementCore() => true;
+
+            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+            protected override string GetClassNameCore() => nameof(ActivityHeatmap);
+        }
     }
 
     private readonly TextBlock _bubbleText = BubbleText();

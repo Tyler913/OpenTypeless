@@ -108,6 +108,16 @@ public static class UISnapshots
                 await Task.Delay(900);
                 await Capture((FrameworkElement)popover.Content, Path.Combine(directory, $"popover-{language.RawValue()}.png"));
                 popover.Dismiss();
+                // The panel while recording (amber bars at rest) and processing (the crimson arc at its starting angle),
+                // held still as with animations off so the pictures are the same every run.
+                foreach (var (state, name) in new[] { (SessionPhase.Recording, "recording"), (SessionPhase.Processing, "processing") })
+                {
+                    var busy = new PopoverWindow(controller, _ => { }, () => { }) { SnapshotState = state };
+                    busy.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
+                    busy.Dismiss();
+                }
 
                 // The Scratchpad with sample notes (never saved), the newest selected.
                 var scratchpad = new ScratchpadWindow(ScratchpadStore.Sample());

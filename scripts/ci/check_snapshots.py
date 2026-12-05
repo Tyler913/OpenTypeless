@@ -64,7 +64,8 @@ def inventory(language, live=False):
     (`popover-live.png`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live)]
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
-            + [f"popover-{language}.png", f"scratchpad-{language}.png"]
+            + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
+            + [f"scratchpad-{language}.png"]
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png"] if live else []))
 

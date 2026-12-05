@@ -14,6 +14,12 @@
    `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
 3. Floor. In those files a `token-exempt` line (other than `token-exempt: icon`) may not use a size below 11 pt (Swift)
    or 12 px (C#).
+4. Numbers. Every line with `// metric: <name>[, <name>…]` in the two DesignSystem files defines a number: the first
+   number literal in the code before the comment (a C# `FromMilliseconds(n)` is n / 1000, so motion is in seconds on
+   both). `space.*`, `icon.*`, `text.*` (the text styles' sizes), `radius.*` and `motion.*` must all be there and be
+   equal on both platforms, except the differences DESIGN.md §UI names (PLATFORM_METRICS: Windows' type ramp and
+   radii, and Fluent's durations where macOS has springs), which must be exactly those values, and the radii only one
+   platform has (PLATFORM_ONLY_METRICS). The caption, the smallest text, is at least the floor.
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
@@ -53,6 +59,23 @@ MACOS_DARK_FORM_ROW = 0x2C2C2E
 XAML_BRAND_BRUSHES = {
     "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
     "BrandVoiceFillBrush": "voiceFill", "BrandCaretBrush": "caret", "BrandWarningBrush": "warning",
+}
+
+# Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
+PLATFORM_METRICS = {
+    "text.title": (26, 28), "text.headline": (13, 14), "text.body": (13, 14), "text.caption": (11, 12),
+    "radius.control": (6, 4), "radius.keycap": (7, 5),
+    # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.
+    "motion.quick": (0.12, 0.083), "motion.standard": (0.3, 0.167), "motion.emphasized": (0.42, 0.333),
+}
+# Numbers only one platform has: macOS' banner and card radii, Windows 11's overlay radius.
+PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.card": "macOS", "radius.overlay": "Windows"}
+# Every number both platforms must define.
+REQUIRED_METRICS = {
+    *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),
+    *(f"icon.{n}" for n in ("small", "regular", "medium", "large", "hero")),
+    *(f"text.{n}" for n in ("display", "title", "title2", "headline", "body", "caption", "reading")),
+    "radius.control", "radius.keycap", "motion.quick", "motion.standard", "motion.emphasized",
 }
 
 TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")
@@ -109,6 +132,56 @@ def compare_tokens(swift, cs):
             problems.append(f"token {name}: macOS {hexes(sc)} ≠ Windows {hexes(cc)}")
         elif name not in OPACITY_MAY_DIFFER and so != co:
             problems.append(f"token {name}: opacity macOS {so} ≠ Windows {co}")
+    return problems
+
+
+METRIC_LINE = re.compile(r"//\s*metric:\s*([A-Za-z][\w.]*(?:\s*,\s*[A-Za-z][\w.]*)*)\s*$")
+
+
+def parse_metrics(text, where="<text>"):
+    """{name: number} from the `// metric: <name>[, <name>…]` lines of a DesignSystem file."""
+    metrics = {}
+    for number, line in enumerate(text.splitlines(), 1):
+        match = METRIC_LINE.search(line)
+        if not match or line.lstrip().startswith("//"):
+            continue
+        code = line[:match.start()]
+        values = NUMBER.findall(code)
+        if not values:
+            raise TokenError(f"{where}:{number}: metric {match.group(1)} has no number")
+        value = float(values[0])
+        if "FromMilliseconds" in code:
+            value /= 1000
+        for name in (n.strip() for n in match.group(1).split(",")):
+            if name in metrics:
+                raise TokenError(f"{where}:{number}: metric {name} is defined twice")
+            metrics[name] = value
+    return metrics
+
+
+def compare_metrics(swift, cs):
+    """The differences between the two platforms' numbers, as messages (empty when they agree)."""
+    problems = []
+    for platform, metrics in (("macOS", swift), ("Windows", cs)):
+        missing = REQUIRED_METRICS - set(metrics)
+        if missing:
+            problems.append(f"{platform} lacks the metrics {sorted(missing)}")
+    for name in sorted(set(swift) | set(cs)):
+        if name in PLATFORM_ONLY_METRICS:
+            other, metrics = ("Windows", cs) if PLATFORM_ONLY_METRICS[name] == "macOS" else ("macOS", swift)
+            if name in metrics:
+                problems.append(f"metric {name} is {PLATFORM_ONLY_METRICS[name]}-only, but {other} defines it too")
+            continue
+        if name not in swift or name not in cs:
+            where = "macOS" if name in swift else "Windows"
+            problems.append(f"metric {name} is on {where} only")
+            continue
+        expected = PLATFORM_METRICS.get(name)
+        if expected is None and swift[name] != cs[name]:
+            problems.append(f"metric {name}: macOS {swift[name]:g} ≠ Windows {cs[name]:g}")
+        elif expected is not None and (swift[name], cs[name]) != tuple(float(v) for v in expected):
+            problems.append(f"metric {name}: macOS {swift[name]:g} / Windows {cs[name]:g}, but the documented "
+                            f"difference is {expected[0]:g} / {expected[1]:g}")
     return problems
 
 
@@ -280,6 +353,15 @@ class RepositoryTokens(unittest.TestCase):
         self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 3.0, f"#{dark:06X} on a form row")
         self.assertGreaterEqual(contrast(dark, MACOS_DARK_WINDOW), 3.0, f"#{dark:06X} on the window")
 
+    def test_both_platforms_have_the_same_numbers(self):
+        swift = parse_metrics(read(SWIFT_TOKENS), relative(SWIFT_TOKENS))
+        cs = parse_metrics(read(CS_TOKENS), relative(CS_TOKENS))
+        problems = compare_metrics(swift, cs)
+        self.assertFalse(problems, "\n".join(problems))
+        # No text under the floor: 11 pt on macOS, 12 px on Windows.
+        self.assertGreaterEqual(swift["text.caption"], 11)
+        self.assertGreaterEqual(cs["text.caption"], 12)
+
     def test_strict_files_have_no_raw_font_sizes(self):
         problems, strict = [], 0
         for folder, extension, swift in ((SWIFT_SOURCES, ".swift", True), (CS_SOURCES, ".cs", False)):
@@ -380,6 +462,36 @@ class Parser(unittest.TestCase):
              "color": {"color-space": "srgb", "components": {"red": "0.902", "green": "0.902", "blue": "0.918", "alpha": "1.000"}}},
         ]})
         self.assertEqual((0x2C2C30, 0xE6E6EA), colorset_colours(text))
+
+    def test_reads_and_compares_metrics(self):
+        swift = parse_metrics("""
+    static let xs: CGFloat = 4 // metric: space.xs
+        case .title2: return 20 // metric: text.title2
+        case .headline, .body: return 13 // metric: text.headline, text.body
+    static let quick = Animation.easeOut(duration: 0.12) // metric: motion.quick
+    static let banner: CGFloat = 12 // metric: radius.banner
+    // static let s: CGFloat = 8 // metric: space.s
+""")
+        self.assertEqual({"space.xs": 4, "text.title2": 20, "text.headline": 13, "text.body": 13, "motion.quick": 0.12,
+                          "radius.banner": 12}, swift)
+        cs = parse_metrics("""
+    public const double XS = 4; // metric: space.xs
+            TextRole.Title2 => 20, // metric: text.title2
+            TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
+    public static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(83); // metric: motion.quick
+""")
+        self.assertEqual({"space.xs": 4, "text.title2": 20, "text.headline": 14, "text.body": 14, "motion.quick": 0.083}, cs)
+        problems = [p for p in compare_metrics(swift, cs) if "lacks" not in p]
+        self.assertEqual([], problems)
+        # An undocumented difference, a documented one that changed, and a platform-only number on the other platform.
+        cs["space.xs"], cs["text.body"], cs["radius.banner"] = 6, 15, 12
+        problems = [p for p in compare_metrics(swift, cs) if "lacks" not in p]
+        self.assertEqual(3, len(problems), problems)
+        self.assertTrue(any("space.xs" in p for p in problems))
+        self.assertTrue(any("text.body" in p and "documented" in p for p in problems))
+        self.assertTrue(any("radius.banner" in p and "macOS-only" in p for p in problems))
+        with self.assertRaises(TokenError):
+            parse_metrics("static let a = b // metric: space.xs\n")
 
     def test_lint_flags_raw_sizes_only_in_strict_files(self):
         swift = "// design-tokens: strict\n" \

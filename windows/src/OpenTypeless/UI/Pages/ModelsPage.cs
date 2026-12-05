@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -637,7 +638,7 @@ internal sealed class ModelField : UserControl
                 break;
             }
         };
-        _browse.Content = Ui.Icon(Glyphs.List, 14);
+        _browse.Content = Ui.Icon(Glyphs.List, IconSize.Regular);
         Ui.Label(_browse, L("浏览可用模型", "Browse models"));
         SetModels([]);
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _text, _browse } };
@@ -775,7 +776,7 @@ internal sealed class PriceEditor : UserControl
                 text = L($"输入 {UsageFormat.Rate(p.InputPerMillion ?? 0)} · 输出 {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 百万 token",
                          $"In {UsageFormat.Rate(p.InputPerMillion ?? 0)} · Out {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 1M tokens");
             else text = model.Length == 0 ? "—" : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter");
-            Content = Ui.Text(text, 12.5, foreground: Ui.Secondary);
+            Content = Ui.Text(text, TextRole.Caption, Ui.Secondary);
             IsEnabled = true;
             return;
         }
@@ -929,7 +930,7 @@ internal sealed class HostPicker
             if (_hosts.Any(h => h.Tag.StartsWith("groq", StringComparison.Ordinal)))
                 text += L("想一直用 Groq，就把服务商换成 Groq 并填上它的 Key。", " To always use Groq, choose Groq as the provider and add a Groq key.");
             _row.Help = text;
-            _row.Trailing = Ui.Text(L("自动（按价格）", "Automatic (by price)"), 12.5, foreground: Ui.Secondary);
+            _row.Trailing = Ui.Text(L("自动（按价格）", "Automatic (by price)"), TextRole.Caption, Ui.Secondary);
             return;
         }
 

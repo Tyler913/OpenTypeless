@@ -1904,8 +1904,8 @@ private struct VocabularyChips: View {
                     .frame(width: 180)
                     .onSubmit(add)
                     .onChange(of: entry) {
-                        // A pasted list with line breaks goes in at once; a single line waits for Return.
-                        if entry.contains(where: \.isNewline) { add() }
+                        // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
+                        if entry.contains(where: Self.isSeparator) { add() }
                     }
             }
             if let message {
@@ -1916,9 +1916,13 @@ private struct VocabularyChips: View {
         .rowPadding(.vertical, 12)
     }
 
+    static func isSeparator(_ character: Character) -> Bool {
+        character == "," || character == "，" || character == "、" || character.isNewline
+    }
+
     /// The terms in what was typed or pasted, split the way the vocabulary is plus the ideographic comma.
     static func terms(in text: String) -> [String] {
-        text.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "、" || $0.isNewline })
+        text.split(whereSeparator: isSeparator)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }

@@ -5288,15 +5288,6 @@ extension Translations {
     "fr": "Recommandé : {0}",
     "de": "Empfohlen: {0}"
   },
-  "Names, products, projects, separated by commas or lines": {
-    "ja": "人名、製品名、プロジェクト名をカンマか改行で区切って入力",
-    "ko": "이름, 제품, 프로젝트를 쉼표나 줄바꿈으로 구분해 입력",
-    "es": "Nombres, productos y proyectos, separados por comas o líneas",
-    "pt": "Nomes, produtos e projetos, separados por vírgulas ou linhas",
-    "ru": "Имена, продукты, проекты через запятую или с новой строки",
-    "fr": "Noms, produits, projets, séparés par des virgules ou des lignes",
-    "de": "Namen, Produkte, Projekte, durch Kommas oder Zeilen getrennt"
-  },
   "Preferences": {
     "ja": "環境設定",
     "ko": "환경설정",

@@ -604,7 +604,7 @@ public sealed class OnboardingWindow : Window
     {
         var title = Centered(Ui.Text(name, TextRole.Headline, wrap: true));
         title.MaxLines = 2;
-        var line = Centered(Ui.Text(caption ?? " ", TextRole.Caption, foreground: selected ? Brand.InkBrush : Ui.Secondary));
+        var line = Centered(Ui.Text(caption ?? "\u00A0", TextRole.Caption, foreground: selected ? Brand.InkBrush : Ui.Secondary));
         line.MaxLines = 1;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var fill = Palette.Theme("CardBackgroundFillColorDefaultBrush");

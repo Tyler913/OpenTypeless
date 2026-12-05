@@ -855,7 +855,13 @@ internal sealed class ActivityHeatmap : UserControl
         if (_overlay.Parent is Panel previous) previous.Children.Remove(_overlay);
         var host = new SummaryHost { Content = new Grid { Children = { grid, _overlay } } };
         AutomationProperties.SetName(host, summary);
-        Content = new StackPanel { Spacing = Space.S, Children = { host, footer } };
+        // A transparent fill, so the pointer between two squares is still over the grid (the "?" doesn't flicker).
+        Content = new StackPanel
+        {
+            Spacing = Space.S,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Children = { host, footer },
+        };
     }
 
     private HelpTip? _help;

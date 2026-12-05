@@ -496,6 +496,7 @@ final class SessionController: ObservableObject {
         record.status = .cancelled
         history.update(record)
         note(String(format: "cancelled after %.1fs — kept in History", record.duration))
+        AppLog.info("session", String(format: "cancel %@ after %.1fs, kept in History", record.id, record.duration))
         let discarded = takeDiscardedPolishes()
         let sent = contextSent
         reset()
@@ -641,6 +642,7 @@ final class SessionController: ObservableObject {
         self.pipeline = pipeline
         self.counter = counter
         dictationSettings = dictation
+        AppLog.info("session", "start \(record.id), " + (settings.speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
         if let name = dictation.profileName { note("app profile: \(name)") }
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
@@ -826,6 +828,7 @@ final class SessionController: ObservableObject {
             stopCapture()
             playSound("Pop")
             note(String(format: "discarded — only %.2fs of audio", record.duration))
+            AppLog.info("session", String(format: "discard %@, %.2fs", record.id, record.duration))
             // Accidental tap.
             pipeline.cancel()
             history.delete(record)
@@ -838,6 +841,7 @@ final class SessionController: ObservableObject {
         history.update(record)
         self.record = record
         session.processing()
+        AppLog.info("session", String(format: "stop %@ after %.1fs", record.id, record.duration))
         // Where the text should go: if another app is in front by the time it's ready, it goes to the clipboard.
         pasteTarget = NSWorkspace.shared.frontmostApplication?.processIdentifier
         // Released in an app with other settings than the one the recording was started in (see `suits`): the text was
@@ -879,6 +883,7 @@ final class SessionController: ObservableObject {
         guard isCurrent(generation) else { return }
         let message = L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")
         note("run failed: it ended without a result")
+        AppLog.info("session", "\(recordID) failed: ended without a result")
         let stored = history.records.first(where: { $0.id == recordID })
         if var run = stored ?? record {
             if let pipeline {
@@ -953,6 +958,7 @@ final class SessionController: ObservableObject {
             }
         } catch let failure as PipelineFailure {
             guard isCurrent(generation) else { return }
+            AppLog.info("session", "\(record.id) transcription failed: \(failure.failedChunks.count) segment(s), \(Diagnostics.errorKind(failure.underlying) ?? "error")")
             record.chunkTexts = pipeline.completedTranscripts()
             noteOfflineChunks(&record, pipeline: pipeline)
             record.rawText = failure.partialText
@@ -967,6 +973,7 @@ final class SessionController: ObservableObject {
                                    : L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")), hideAfter: 4)
         } catch {
             if APIError.from(error) == .cancelled || !isCurrent(generation) { return }
+            AppLog.info("session", "\(record.id) failed: \(AppLog.kind(of: error))")
             record.status = .failed
             record.error = error.localizedDescription
             account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes(), context: sent)
@@ -1120,6 +1127,7 @@ final class SessionController: ObservableObject {
                 notice = APIError.from(error).networkFailure == .noConnection || NetworkStatus.shared.isDown
                     ? L("离线，已插入未整理的文字", "Offline — inserted without clean-up")
                     : L("整理失败，已插入原文", "Clean-up failed — inserted raw text")
+                AppLog.info("session", "\(record.id) clean-up failed: \(AppLog.kind(of: error))")
                 record.error = error.localizedDescription
                 record.status = .polishFailed
             }
@@ -1329,6 +1337,7 @@ final class SessionController: ObservableObject {
         note(String(format: "%@: %@%@, %d part(s), first token %.2fs, total %.2fs", what, outcome.model,
                     outcome.usedBackup ? " (backup)" : "", outcome.parts.count, firstToken, total)
              + (fallbacks.isEmpty ? "" : "; unusable: " + fallbacks.map { $0.fallback?.rawValue ?? "" }.joined(separator: ", ")))
+        AppLog.info("session", String(format: "%@ %@: %@%@, %d part(s), first token %.2fs, total %.2fs", record.id, what, outcome.model, outcome.usedBackup ? " (backup)" : "", outcome.parts.count, firstToken, total))
     }
 
     /// Whether the dictation `generation` is still the one under way, not cancelled or followed by another.
@@ -1470,6 +1479,7 @@ final class SessionController: ObservableObject {
         if deliverByPaste, !focusMoved, suits(dictation),
            ScratchpadWindowController.shared.insert(text, fit: settings.fitToSurroundingText, vocabulary: settings.vocabularyList) {
             note("deliver → the Scratchpad's editor")
+            AppLog.info("session", "deliver: Scratchpad")
             if let notice {
                 finish(showing: .error(notice), hideAfter: 3)
             } else {
@@ -1483,6 +1493,7 @@ final class SessionController: ObservableObject {
         if target == .notEditable || deliverByPaste && focusMoved || otherSettings {
             let reason = target == .notEditable ? "focus not editable" : otherSettings ? "an app with other settings in front" : "another app in front"
             note("deliver → clipboard (\(reason)) in \(frontmostID)")
+            AppLog.info("session", "deliver: copied (\(reason))")
             TextInserter.copyToClipboard(text)
             let saved = saveToScratchpad(text, after: !deliverByPaste ? noPasteReason : target == .notEditable ? .notEditable : .movedAway)
             finish(showing: notice.map { .error($0) } ?? (saved ? .savedToScratchpad : .copied), hideAfter: saved ? 2.2 : 1.6)
@@ -1506,6 +1517,7 @@ final class SessionController: ObservableObject {
             return "cancelled"
         }
         note("deliver → \(outcome) (focus \(target)) in \(frontmostID)")
+        AppLog.info("session", "deliver: \(outcome)")
         switch outcome {
         case .pasted:
             // Sends it, in a chat box or an AI prompt. Then there's no text left to watch for corrections.
@@ -1927,6 +1939,7 @@ final class SessionController: ObservableObject {
 
     func cancel(silently: Bool) {
         let wasRecording = state == .recording
+        AppLog.info("session", "cancel \(record?.id ?? "-") while \(wasRecording ? "recording" : "processing")")
         processingTask?.cancel()
         pipeline?.cancel()
         // Also right after the key was released, while the last of the audio is still coming in: no waiting for it.

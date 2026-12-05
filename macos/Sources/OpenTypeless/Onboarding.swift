@@ -362,6 +362,9 @@ private struct ProviderStep: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
+            // One group for VoiceOver, named like the Windows tiles' RadioButtons (WO-14 review).
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L("连接服务商", "Connect a provider"))
 
             if onDevice {
                 OnDeviceCard(settings: settings)

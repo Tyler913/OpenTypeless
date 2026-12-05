@@ -560,6 +560,7 @@ capsule) make the remaining off-screen renders true by construction.
 | 2 · WO-11 accepted | 6.4 | Responsive layout at the minimum, default and wide sizes on both platforms (revision `a8f151b`): E2 6.5 → 7.25, E7 5.75 → 6.25, E6 6.75 → 7.0, I2 7.75 → 8.25, E3 6.25 → 6.5, F2 4.75 → 5.0, J2 7.5 → 7.75; 6.349 → 6.411 (`reviews/WO-11-review.md`). |
 | 2 · WO-12 accepted | 6.5 | Local `app.log`, unclean-exit marker, Copy diagnostics (fix `ab5269c`); privacy holds, so H1 stays 8.0: J3 4.5 → 6.5; 6.411 → 6.471 (`reviews/WO-12-review.md`). |
 | 2 · WO-13 accepted | 6.5 | Settings pages: vocabulary chips, every settings page strict, numeric token parity, no system blue, Windows app icons: E3 6.5 → 7.25, E1 6.0 → 6.5; 6.471 → 6.501. Follow-up: processing is crimson, per DESIGN.md (`reviews/WO-13-review.md`). |
+| 2 · WO-14 in part | 6.5 | The panel's recording and processing states in CI, History on tokens: E5 6.0 → 6.5, E7 6.25 → 6.5; 6.501 → 6.511. F2 5.0 → 5.75 is held for R1, the Windows onboarding tile row; on acceptance the overall goes to 6.541 (`reviews/WO-14-review.md`). |
 
 Expected after round 1, if every work order is accepted:
 

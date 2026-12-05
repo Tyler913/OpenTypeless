@@ -461,8 +461,8 @@ public sealed class OnboardingWindow : Window
         var chosen = _onDevice ? count - 1 : Math.Max(0, Array.IndexOf(Onboarding.Providers, _provider));
         var choices = new RadioButtons { MaxColumns = count, HorizontalAlignment = HorizontalAlignment.Stretch };
         // The group lays its items out in equal columns as wide as the widest; each tile is given a fifth of the row.
-        choices.Resources["RadioButtonsColumnSpacing"] = (double)Space.S;
-        choices.Resources["RadioButtonsRowSpacing"] = 0.0;
+        // The spacing is App.xaml's (the template reads it there); no room for the empty header above the tiles.
+        choices.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
         foreach (var tile in tiles) choices.Items.Add(tile);
         choices.SelectedIndex = chosen;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));

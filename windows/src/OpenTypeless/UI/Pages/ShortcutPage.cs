@@ -112,9 +112,10 @@ public sealed class ShortcutPage : PageBase
         var texts = new StackPanel
         {
             Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(_recorder.IsRecording ? L("请按下新的快捷键…", "Press the new shortcut…") : L("按住说话", "Hold to talk"), 13.5) },
+            Children = { Ui.Text(_recorder.IsRecording ? L("请按下新的快捷键…", "Press the new shortcut…") : L("按住说话", "Hold to talk"), TextRole.Body, wrap: true) },
         };
-        if (!_recorder.IsRecording) texts.Children.Add(Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), 12, foreground: Ui.Secondary));
+        // Wrapped, never cut: at the window's minimum a long language needs two lines here (WO-11 review).
+        if (!_recorder.IsRecording) texts.Children.Add(Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Caption, foreground: Ui.Secondary, wrap: true));
         var current = new Grid { ColumnSpacing = 14, Padding = new Thickness(14, 12, 14, 12) };
         current.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         current.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

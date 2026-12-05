@@ -214,8 +214,8 @@ public sealed class HomePage : PageBase
             StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Body, foreground: Ui.Secondary);
-        tip.TextTrimming = TextTrimming.CharacterEllipsis;
+        // Wrapped, never cut: "Échap pour annuler" needs a second line at the window's minimum (WO-11 review).
+        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Body, foreground: Ui.Secondary, wrap: true);
         var open = new Button
         {
             VerticalAlignment = VerticalAlignment.Center,
@@ -353,8 +353,15 @@ public sealed class HomePage : PageBase
         {
             var stat = stats[i];
             cells.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var value = Ui.Text(stat.Value, TextRole.Title2);
-            value.TextTrimming = TextTrimming.CharacterEllipsis;
+            // Scaled down whole when the column is narrower than the figure ("146 Wörter/Min." at the minimum), like
+            // the headline and macOS's minimumScaleFactor: never cut.
+            var value = new Viewbox
+            {
+                Child = Ui.Text(stat.Value, TextRole.Title2),
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
             var caption = Ui.Text(stat.Caption, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             caption.MaxLines = 2;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;

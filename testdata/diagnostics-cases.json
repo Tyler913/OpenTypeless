@@ -1,0 +1,191 @@
+{
+  "_comment": "The app's log and the Copy diagnostics report (Diagnostics). timestamps: epoch milliseconds as written in app.log, always UTC. logLines: one line per event, line breaks as ' | ', keys masked. redact: every key shape of the providers the apps support is masked, and nothing else (model names, dictation IDs, UUIDs) is touched. errorKinds: a stored error message reduced to 'http NNN' or 'error' (null for none), so the report never carries the message. markers: the 'running' file's text read back (ms null when it isn't one); write: markerText for that ms and detail. visible: the unclean exit shows for 7 days. seconds: tenths rounded half away from zero. reports: the whole report for an input with no text field; 'expected' is every line, or 'contains'/'absent' are checked against the text; generateLog adds lines 'line 1'…'line N' to the log, generateDictations adds dictations d1…dN (done, 1 s). Read by windows/tests/TypelessCore.Tests/DiagnosticsTests.cs and macos/Tests/TypelessCoreTests/DiagnosticsTests.swift; both must produce exactly this.",
+  "timestamps": [
+    { "ms": 1796488927123, "text": "2026-12-05T16:42:07.123Z" },
+    { "ms": 0, "text": "1970-01-01T00:00:00.000Z" },
+    { "ms": 951782400000, "text": "2000-02-29T00:00:00.000Z" },
+    { "ms": 1709251199999, "text": "2024-02-29T23:59:59.999Z" },
+    { "ms": -1, "text": "1969-12-31T23:59:59.999Z" }
+  ],
+  "logLines": [
+    { "name": "plain", "ms": 1796488927123, "category": "session", "message": "start 20261205-164207-AB12",
+      "line": "2026-12-05T16:42:07.123Z [session] start 20261205-164207-AB12" },
+    { "name": "stack on one line", "ms": 1796488927123, "category": "crash",
+      "message": "System.InvalidOperationException 0x80131509\n   at A.B()\r\n   at C.D()",
+      "line": "2026-12-05T16:42:07.123Z [crash] System.InvalidOperationException 0x80131509 |    at A.B() |    at C.D()" },
+    { "name": "key masked", "ms": 1796488927123, "category": "http", "message": "status 401 for sk-abcdefgh12345678",
+      "line": "2026-12-05T16:42:07.123Z [http] status 401 for [redacted]" },
+    { "name": "epoch", "ms": 0, "category": "app", "message": "launch",
+      "line": "1970-01-01T00:00:00.000Z [app] launch" }
+  ],
+  "redact": [
+    { "name": "OpenAI project key", "input": "key sk-proj-AbCdEf1234567890xyz in text", "output": "key [redacted] in text" },
+    { "name": "Anthropic", "input": "sk-ant-api03-AbCdEfGh12345678", "output": "[redacted]" },
+    { "name": "OpenRouter", "input": "using sk-or-v1-0123456789abcdef0123.", "output": "using [redacted]." },
+    { "name": "DeepSeek and SiliconFlow", "input": "sk-0123456789abcdef0123456789abcdef", "output": "[redacted]" },
+    { "name": "Groq", "input": "gsk_AbCdEfGhIjKl1234567890", "output": "[redacted]" },
+    { "name": "xAI", "input": "xai-AbCdEfGh12345678", "output": "[redacted]" },
+    { "name": "Cerebras", "input": "csk-abcd1234efgh5678", "output": "[redacted]" },
+    { "name": "Fireworks", "input": "fw_AbCdEfGh12345678", "output": "[redacted]" },
+    { "name": "NVIDIA", "input": "nvapi-AbCdEfGh12345678-xyz", "output": "[redacted]" },
+    { "name": "Google", "input": "AIzaSyA1234567890abcdefghijklmnopqrstu", "output": "[redacted]" },
+    { "name": "long hex (Deepgram)", "input": "token 0123456789abcdef0123456789abcdef01234567 end", "output": "token [redacted] end" },
+    { "name": "long base64", "input": "x Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZg== y", "output": "x [redacted] y" },
+    { "name": "bearer", "input": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc", "output": "Authorization: Bearer [redacted]" },
+    { "name": "key in a query", "input": "api_key=abc123xyz&model=whisper", "output": "api_key=[redacted]&model=whisper" },
+    { "name": "key in JSON", "input": "{\"x-api-key\": \"abcd1234\"}", "output": "{\"x-api-key\": \"[redacted]\"}" },
+    { "name": "password", "input": "password: hunter2", "output": "password: [redacted]" },
+    { "name": "among other scripts", "input": "你好 sk-abcdefgh12345678 世界", "output": "你好 [redacted] 世界" },
+    { "name": "over lines", "input": "a\nBearer abcdefghij\nb", "output": "a\nBearer [redacted]\nb" },
+    { "name": "already masked", "input": "Bearer [redacted], api_key=[redacted]", "output": "Bearer [redacted], api_key=[redacted]" },
+    { "name": "too short to be a key", "input": "sk-1234 and Bearer token", "output": "sk-1234 and Bearer token" },
+    { "name": "names and IDs untouched",
+      "input": "gpt-4o-mini-transcribe, whisper-large-v3-turbo, 20261205-164207-AB12, task-sk, 3F2504E0-4F89-11D3-9A0C-0305E82C3301, 0x80004003, Right ⌥",
+      "output": "gpt-4o-mini-transcribe, whisper-large-v3-turbo, 20261205-164207-AB12, task-sk, 3F2504E0-4F89-11D3-9A0C-0305E82C3301, 0x80004003, Right ⌥" }
+  ],
+  "errorKinds": [
+    { "message": null, "kind": null },
+    { "message": "", "kind": null },
+    { "message": "  ", "kind": null },
+    { "message": "HTTP 429: Too many requests", "kind": "http 429" },
+    { "message": "Server error (503)", "kind": "http 503" },
+    { "message": "Error 404 then 500", "kind": "http 404" },
+    { "message": "Status 4290", "kind": "error" },
+    { "message": "The request timed out after 30 s", "kind": "error" }
+  ],
+  "markers": [
+    { "name": "launch time only", "text": "1796488927123\n", "ms": 1796488927123, "detail": null, "write": "1796488927123\n" },
+    { "name": "with an exception", "text": "1796488927123\nSystem.NullReferenceException 0x80004003\n", "ms": 1796488927123,
+      "detail": "System.NullReferenceException 0x80004003", "write": "1796488927123\nSystem.NullReferenceException 0x80004003\n" },
+    { "name": "Windows line ends", "text": "1796488927123\r\nOpenTypeless-2026-12-05-164207.ips\r\n", "ms": 1796488927123,
+      "detail": "OpenTypeless-2026-12-05-164207.ips", "write": "1796488927123\nOpenTypeless-2026-12-05-164207.ips\n" },
+    { "name": "no trailing line end", "text": "1796488927123", "ms": 1796488927123, "detail": null, "write": "1796488927123\n" },
+    { "name": "not a marker", "text": "garbage\n", "ms": null },
+    { "name": "empty", "text": "", "ms": null }
+  ],
+  "visible": [
+    { "markerMs": 1796402520000, "nowMs": 1796488927123, "visible": true },
+    { "markerMs": 1796402520000, "nowMs": 1797007320000, "visible": false },
+    { "markerMs": 1796402520000, "nowMs": 1797007319999, "visible": true },
+    { "markerMs": 1796488927123, "nowMs": 1796402520000, "visible": false }
+  ],
+  "seconds": [
+    { "value": 0, "text": "0.0s" },
+    { "value": 1.25, "text": "1.3s" },
+    { "value": 4.25, "text": "4.3s" },
+    { "value": 59.96, "text": "60.0s" },
+    { "value": 0.04, "text": "0.0s" },
+    { "value": -2, "text": "0.0s" },
+    { "value": 125.5, "text": "125.5s" }
+  ],
+  "reports": [
+    {
+      "name": "full",
+      "input": {
+        "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "280", "os": "macOS 26.1", "architecture": "arm64",
+        "uiLanguage": "en", "speechEngine": "provider", "sttProvider": "openai", "sttModel": "gpt-4o-transcribe", "sttKeySet": true,
+        "cleanupEnabled": true, "cleanupProvider": "deepseek", "cleanupModel": "deepseek-chat", "cleanupKeySet": false,
+        "hotkey": "Right ⌥",
+        "permissions": [ { "name": "microphone", "state": "granted" }, { "name": "accessibility", "state": "granted" } ],
+        "uncleanExit": { "ms": 1796402520000, "detail": "OpenTypeless-2026-12-04-164200.ips" },
+        "dictations": [
+          { "id": "20261205-164207-AB12", "status": "done", "duration": 4.25, "transcription": 0.8, "transcriptionBackupChunks": 1,
+            "polishFirstToken": 0.4, "polish": 1.2, "polishModel": "deepseek-chat", "usedBackup": true, "delivered": 1.5,
+            "delivery": "pasted" },
+          { "id": "20261205-163001-CD34", "status": "failed", "duration": 3, "errorKind": "http 429" }
+        ],
+        "log": [
+          "2026-12-05T16:40:00.000Z [app] launch 2.8.0",
+          "2026-12-05T16:41:00.000Z [http] status 401 with Bearer abcdefghijklmnop",
+          "2026-12-05T16:41:30.000Z [app] crash report /Users/alex/Library/Logs/DiagnosticReports/OpenTypeless-2026-12-04-164200.ips"
+        ],
+        "home": "/Users/alex"
+      },
+      "expected": [
+        "OpenTypeless diagnostics",
+        "Generated: 2026-12-05T16:42:07Z",
+        "App: 2.8.0 (280)",
+        "System: macOS 26.1, arm64",
+        "Language: en",
+        "Speech engine: provider",
+        "Speech-to-text: openai / gpt-4o-transcribe, key set: yes",
+        "Clean-up: deepseek / deepseek-chat, key set: no",
+        "Hotkey: Right ⌥",
+        "Permissions: microphone granted, accessibility granted",
+        "Quit unexpectedly: 2026-12-04T16:42:00.000Z, OpenTypeless-2026-12-04-164200.ips",
+        "",
+        "Recent dictations (2, newest first):",
+        "  20261205-164207-AB12  done  4.3s  speech-to-text 0.8s (backup for 1)  clean-up 1.2s (first token 0.4s) deepseek-chat backup  ready 1.5s  pasted",
+        "  20261205-163001-CD34  failed  3.0s  error: http 429",
+        "",
+        "Log (last 3 lines):",
+        "2026-12-05T16:40:00.000Z [app] launch 2.8.0",
+        "2026-12-05T16:41:00.000Z [http] status 401 with Bearer [redacted]",
+        "2026-12-05T16:41:30.000Z [app] crash report ~/Library/Logs/DiagnosticReports/OpenTypeless-2026-12-04-164200.ips"
+      ]
+    },
+    {
+      "name": "empty log, no dictations, clean-up off, no unclean exit",
+      "input": {
+        "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "", "os": "Windows 10.0.26100", "architecture": "x64",
+        "uiLanguage": "de", "speechEngine": "onDevice", "sttProvider": "groq", "sttModel": "whisper-large-v3-turbo", "sttKeySet": false,
+        "cleanupEnabled": false, "cleanupProvider": "groq", "cleanupModel": "llama-3.3-70b-versatile", "cleanupKeySet": false,
+        "hotkey": "Right Ctrl", "permissions": [], "dictations": [], "log": [], "home": ""
+      },
+      "expected": [
+        "OpenTypeless diagnostics",
+        "Generated: 2026-12-05T16:42:07Z",
+        "App: 2.8.0",
+        "System: Windows 10.0.26100, x64",
+        "Language: de",
+        "Speech engine: onDevice",
+        "Speech-to-text: groq / whisper-large-v3-turbo, key set: no",
+        "Clean-up: off",
+        "Hotkey: Right Ctrl",
+        "Permissions: none",
+        "Quit unexpectedly: no",
+        "",
+        "Recent dictations: none",
+        "",
+        "Log: empty"
+      ]
+    },
+    {
+      "name": "a key pasted into a setting is masked anywhere in the report",
+      "input": {
+        "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "1", "os": "macOS 26.1", "architecture": "arm64",
+        "uiLanguage": "en", "speechEngine": "provider", "sttProvider": "openai", "sttModel": "sk-proj-AbCdEf1234567890xyz", "sttKeySet": true,
+        "cleanupEnabled": true, "cleanupProvider": "openrouter", "cleanupModel": "openai/gpt-4o-mini", "cleanupKeySet": true,
+        "hotkey": "Fn", "permissions": [ { "name": "microphone", "state": "denied" } ],
+        "uncleanExit": { "ms": 1796402520000 },
+        "dictations": [], "log": [ "2026-12-05T16:41:00.000Z [http] retry with gsk_AbCdEfGhIjKl1234567890" ], "home": ""
+      },
+      "contains": [
+        "Speech-to-text: openai / [redacted], key set: yes",
+        "Clean-up: openrouter / openai/gpt-4o-mini, key set: yes",
+        "Permissions: microphone denied",
+        "Quit unexpectedly: 2026-12-04T16:42:00.000Z\n",
+        "[http] retry with [redacted]\n"
+      ],
+      "absent": [ "sk-proj", "gsk_" ]
+    },
+    {
+      "name": "only the newest 20 dictations and the last 200 log lines",
+      "input": {
+        "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "1", "os": "macOS 26.1", "architecture": "arm64",
+        "uiLanguage": "en", "speechEngine": "provider", "sttProvider": "openai", "sttModel": "whisper-1", "sttKeySet": true,
+        "cleanupEnabled": true, "cleanupProvider": "openai", "cleanupModel": "gpt-4o-mini", "cleanupKeySet": true,
+        "hotkey": "Fn", "permissions": [], "dictations": [], "log": [], "home": ""
+      },
+      "generateDictations": 25,
+      "generateLog": 205,
+      "contains": [
+        "Recent dictations (20, newest first):\n  d1  done  1.0s\n",
+        "\n  d20  done  1.0s\n",
+        "Log (last 200 lines):\nline 6\n",
+        "\nline 205\n"
+      ],
+      "absent": [ "  d21  ", "\nline 5\n" ]
+    }
+  ]
+}

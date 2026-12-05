@@ -38,6 +38,7 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             AppLog.Debug("app", "unhandled: " + e.Exception);
+            AppLog.Crash("app", e.Exception);
             if (Program.SnapshotDirectory is { } directory)
             {
                 Program.SnapshotExitCode = 1;
@@ -65,6 +66,7 @@ public partial class App : Application
         // The speakers a crash left muted mid-recording are turned back on.
         OutputMute.RestoreLeftover();
         _controller = new SessionController();
+        AppLog.ShowCopied = () => _controller.Hud.Show(new HudPhase.Copied(), 1.6);
         _tray = new TrayIcon();
         TextInserter.ClipboardOwner = _tray.Hwnd;
         _popover = new PopoverWindow(_controller, page => ShowSettings(page), Quit);
@@ -190,6 +192,8 @@ public partial class App : Application
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.
         ScratchpadWindow.CloseForQuit();
         _settings.Flush();
+        // Last: a quit that gets this far was a normal one.
+        AppLog.Quit("quit");
         Exit();
     }
 }

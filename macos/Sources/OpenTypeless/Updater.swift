@@ -121,9 +121,11 @@ final class Updater: ObservableObject {
                       userInitiated || found.version != skipped else {
                     update = nil
                     phase = .upToDate
+                    AppLog.info("update", "check: up to date")
                     return
                 }
                 update = found
+                AppLog.info("update", "check: \(found.version) available")
                 manualReason = installBlocker(for: found)
                 if manualReason != nil {
                     phase = .available
@@ -131,6 +133,7 @@ final class Updater: ObservableObject {
                 }
                 try await download(found)
             } catch {
+                AppLog.info("update", "check failed: \(AppLog.kind(of: error))")
                 phase = .failed(APIError.from(error).localizedDescription)
             }
         }

@@ -227,13 +227,14 @@ struct GeneralPage: View {
     }
 }
 
-/// Current version, update status and the one action that fits it, plus the automatic-check switch.
+/// Current version, update status and the one action that fits it, the automatic-check switch, and diagnostics.
 private struct UpdatesSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater = Updater.shared
+    @ObservedObject var diagnostics = DiagnosticsState.shared
 
     var body: some View {
-        CardSection(title: L("更新", "Updates"), footer: updater.manualReason) {
+        CardSection(title: L("更新", "Updates"), footer: footer) {
             CardRow(title: "OpenTypeless \(updater.currentVersionText)", subtitle: status) {
                 action
             }
@@ -253,7 +254,28 @@ private struct UpdatesSection: View {
             CardRow(title: L("自动检查更新", "Check automatically"),
                     help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
                     isOn: $settings.autoCheckUpdates)
+            CardDivider()
+            CardRow(title: L("诊断信息", "Diagnostics"),
+                    help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
+                            "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
+                HStack(spacing: 8) {
+                    Button(L("显示日志", "Show log")) { diagnostics.showLog() }
+                        .controlSize(.small)
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(.secondary)
+                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.controlSize(.small)
+                }
+            }
         }
+        .onAppear { diagnostics.refresh() }
+    }
+
+    /// Why an update must be installed by hand, and whether the app quit unexpectedly last time (until it's reported).
+    private var footer: String? {
+        let lines = [updater.manualReason,
+                     diagnostics.uncleanExit.map { L("OpenTypeless 意外退出：\($0.shortStamp)", "OpenTypeless quit unexpectedly: \($0.shortStamp)") }]
+            .compactMap { $0 }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private var status: String {

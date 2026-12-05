@@ -649,6 +649,8 @@ struct ActivityHeatmap: View {
     @State private var hovered: Spot?
     /// The width the grid has, weekday labels included.
     @State private var width: CGFloat = 0
+    /// Whether the pointer is over the grid, which shows its "?".
+    @State private var pointerInside = false
 
     private struct Spot: Equatable {
         let week: Int
@@ -685,6 +687,7 @@ struct ActivityHeatmap: View {
         let firstWeekday = Calendar.current.firstWeekday - 1
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
+        let summary = Self.summary(ActivitySummary(columns))
         VStack(alignment: .leading, spacing: Space.s) {
             // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's.
             // Without it a narrower window kept the old count of weeks, which overflowed the card and pushed the
@@ -699,16 +702,52 @@ struct ActivityHeatmap: View {
                     }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                // One element for VoiceOver, the summary, instead of an unlabelled square per day.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(summary)
             HStack(spacing: gap) {
+                // The same summary for the keyboard: the grid itself can't take focus. Shown while the pointer is over
+                // the grid, like a row's "?".
+                HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
                 Spacer()
-                Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
-                ForEach(0..<5) { level in
-                    RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                Group {
+                    Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+                    ForEach(0..<5) { level in
+                        RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                    }
+                    Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
                 }
-                Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
         }
+        .onHover { pointerInside = $0 }
+    }
+
+    /// "Activity, last 22 weeks: 141 dictations on 63 days; most on Tuesday": what the grid shows, for VoiceOver and
+    /// the "?" (`ActivitySummary`).
+    static func summary(_ summary: ActivitySummary) -> String {
+        let weeks = UsageFormat.count(summary.weeks)
+        let total = UsageFormat.count(summary.dictations)
+        let days = UsageFormat.count(summary.days)
+        var text: String
+        if summary.dictations == 0 {
+            text = L("活跃度，最近 \(weeks) 周：还没有听写", "Activity, last \(weeks) weeks: no dictations yet")
+        } else if summary.dictations == 1 {
+            text = L("活跃度，最近 \(weeks) 周：1 天，1 次听写", "Activity, last \(weeks) weeks: 1 dictation on 1 day")
+        } else if summary.days == 1 {
+            text = L("活跃度，最近 \(weeks) 周：1 天，\(total) 次听写", "Activity, last \(weeks) weeks: \(total) dictations on 1 day")
+        } else {
+            text = L("活跃度，最近 \(weeks) 周：\(days) 天，\(total) 次听写",
+                     "Activity, last \(weeks) weeks: \(total) dictations on \(days) days")
+        }
+        if let weekday = summary.busiestWeekday {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = AppLanguage.resolved.locale
+            let name = formatter.standaloneWeekdaySymbols[weekday]
+            text += L("；\(name)最多", "; most on \(name)")
+        }
+        return text
     }
 
     private func grid(_ columns: [[HeatmapCell]], cell: CGFloat, firstWeekday: Int, labels: DayLabels) -> some View {

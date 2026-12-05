@@ -119,6 +119,92 @@ public enum CleanupDiff {
         return (removed, added)
     }
 
+    /// The most words "Removed: …" and "Added: …" each list before an ellipsis, so a rewrite isn't read out twice.
+    public static let spokenWordCap = 12
+
+    /// What clean-up changed, for the ear: the cleaned-up text, then the words it removed and the words it added, as
+    /// "I think we should go. Removed: Um, so, uh." The strike-through is visual only, so this is the Changes view's
+    /// accessible label. `removed` and `added` turn a list ("um, uh") into a translated sentence; `separator` joins the
+    /// words. Words are listed in order, Chinese characters and kana in a row as one; a word that only changed its
+    /// capitals or accent encoding within one change isn't listed (as `summary` doesn't count it); each list stops at
+    /// `spokenWordCap` words and an ellipsis.
+    public static func spokenSummary(_ segments: [Segment], removed: (String) -> String, added: (String) -> String,
+                                     separator: String = ", ") -> String {
+        var removedWords: [String] = []
+        var addedWords: [String] = []
+        var index = 0
+        while index < segments.count {
+            if segments[index].kind == .same {
+                index += 1
+                continue
+            }
+            // One change: the removed and added segments between two unchanged ones.
+            var removedText = ""
+            var addedText = ""
+            while index < segments.count, segments[index].kind != .same {
+                if segments[index].kind == .removed {
+                    removedText += segments[index].text
+                } else {
+                    addedText += segments[index].text
+                }
+                index += 1
+            }
+            var left = spokenWords(removedText)
+            var right = spokenWords(addedText)
+            var keys = left.map(spokenKey)
+            var kept: [String] = []
+            for word in right {
+                if let match = keys.firstIndex(of: spokenKey(word)) {
+                    keys.remove(at: match)
+                    left.remove(at: match)
+                } else {
+                    kept.append(word)
+                }
+            }
+            right = kept
+            removedWords += left
+            addedWords += right
+        }
+        let text = segments.filter { $0.kind != .removed }.map(\.text).joined()
+        var parts: [String] = []
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.unicodeScalars.isEmpty { parts.append(trimmed) }
+        if !removedWords.isEmpty { parts.append(removed(spokenList(removedWords, separator))) }
+        if !addedWords.isEmpty { parts.append(added(spokenList(addedWords, separator))) }
+        return parts.joined(separator: " ")
+    }
+
+    /// The words of `text` in order, Chinese characters and kana next to each other as one ("那个嗯").
+    static func spokenWords(_ text: String) -> [String] {
+        var words: [String] = []
+        var joinsLast = false
+        for token in tokens(text) {
+            guard let first = token.unicodeScalars.first else { continue }
+            let cjk = WordCount.isCJKWordCharacter(first.value)
+            if !cjk, !isWordScalar(first) {
+                joinsLast = false
+                continue
+            }
+            if cjk, joinsLast {
+                words[words.count - 1] += token
+            } else {
+                words.append(token)
+            }
+            joinsLast = cjk
+        }
+        return words
+    }
+
+    /// A word for matching, as `matchedWords` matches: composed, lower case, a Chinese run character by character.
+    private static func spokenKey(_ word: String) -> [UInt32] {
+        Array(wordKeys(word).joined(separator: [0]))
+    }
+
+    private static func spokenList(_ words: [String], _ separator: String) -> String {
+        if words.count <= spokenWordCap { return words.joined(separator: separator) }
+        return (words.prefix(spokenWordCap) + ["\u{2026}"]).joined(separator: separator)
+    }
+
     /// Whether anything but whitespace differs, so there's something to show.
     public static func hasChanges(_ segments: [Segment]) -> Bool {
         segments.contains { $0.kind != .same }

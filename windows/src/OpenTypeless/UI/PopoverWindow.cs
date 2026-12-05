@@ -47,6 +47,14 @@ public sealed class PopoverWindow : Window
     public nint Hwnd { get; }
     public bool IsOpen { get; private set; }
 
+    /// <summary>
+    /// Snapshots only (<see cref="UISnapshots"/>): the state to draw instead of the controller's, held still as with
+    /// animations off, so CI sees the recording and processing looks. Null in the app.
+    /// </summary>
+    internal SessionPhase? SnapshotState { get; init; }
+
+    private SessionPhase State => SnapshotState ?? _controller.State;
+
     public PopoverWindow(SessionController controller, Action<SettingsPage?> openSettings, Action quit)
     {
         _controller = controller;
@@ -228,7 +236,7 @@ public sealed class PopoverWindow : Window
         grid.Children.Add(name);
         // A pill only while something is under way; what needs setting up is said once, by its notice below (as the
         // settings sidebar marks it with a dot, not a pill).
-        var pill = _controller.State switch
+        var pill = State switch
         {
             SessionPhase.Recording => Pill(L("录音中", "Recording"), Brand.VoiceBrush),
             SessionPhase.Processing => Pill(L("处理中", "Processing"), Brand.CaretBrush),
@@ -264,7 +272,7 @@ public sealed class PopoverWindow : Window
     /// </summary>
     private FrameworkElement StatusModule()
     {
-        var title = _controller.State switch
+        var title = State switch
         {
             SessionPhase.Recording => Ui.Text(L("录音中", "Recording"), TextRole.Headline),
             SessionPhase.Processing => Ui.Text(L("处理中", "Processing"), TextRole.Headline),
@@ -286,7 +294,7 @@ public sealed class PopoverWindow : Window
         var grid = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.M) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(StatusMark(_controller.State));
+        grid.Children.Add(StatusMark(State, still: SnapshotState != null));
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         return Module(grid);
@@ -308,7 +316,7 @@ public sealed class PopoverWindow : Window
     /// round the circle once every 1.2 s. With animations off nothing moves: the bars stay still and the arc stands at
     /// 30 %.
     /// </summary>
-    private static FrameworkElement StatusMark(SessionPhase state)
+    private static FrameworkElement StatusMark(SessionPhase state, bool still)
     {
         const double size = 34;
         var mark = new VoiceBars
@@ -325,13 +333,13 @@ public sealed class PopoverWindow : Window
         circle.Children.Add(mark);
         if (state == SessionPhase.Recording)
         {
-            mark.Loaded += (_, _) => Pulse(mark);
+            if (!still) mark.Loaded += (_, _) => Pulse(mark);
         }
         else if (state == SessionPhase.Processing)
         {
             var ring = Arc(size, Brand.CaretBrush);
             circle.Children.Add(ring);
-            ring.Loaded += (_, _) => Spin(ring, size);
+            if (!still) ring.Loaded += (_, _) => Spin(ring, size);
         }
         return circle;
     }
@@ -488,7 +496,7 @@ public sealed class PopoverWindow : Window
     /// <summary>The last dictation, when it failed. A transcribed file is retried from History instead: its text is never pasted.</summary>
     private DictationRecord? FailedRecord()
     {
-        if (_controller.State != SessionPhase.Idle) return null;
+        if (State != SessionPhase.Idle) return null;
         var last = _history.Records.FirstOrDefault();
         // An edit of a selection can't be run again without its selection.
         return last is { Status: DictationStatus.Failed, HasAudio: true, IsFile: false, IsCommand: false } ? last : null;
@@ -610,7 +618,7 @@ public sealed class PopoverWindow : Window
         // Puts the newest dictation at the cursor of the window that had focus before the panel opened.
         var action = ShortcutAction.PasteLastDictation;
         var pasteLast = Command(Glyphs.Paste, action.Title(), _settings.Shortcut(action)?.DisplayName,
-                                enabled: _controller.State == SessionPhase.Idle && _history.Records.Count > 0);
+                                enabled: State == SessionPhase.Idle && _history.Records.Count > 0);
         pasteLast.Click += (_, _) =>
         {
             Dismiss();

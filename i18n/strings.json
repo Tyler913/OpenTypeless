@@ -6208,5 +6208,68 @@
     "ru": "Удалить {0}",
     "fr": "Retirer {0}",
     "de": "{0} entfernen"
+  },
+  "Removed: {0}.": {
+    "ja": "削除：{0}。",
+    "ko": "삭제: {0}.",
+    "es": "Eliminado: {0}.",
+    "pt": "Removido: {0}.",
+    "ru": "Удалено: {0}.",
+    "fr": "Supprimé : {0}.",
+    "de": "Entfernt: {0}."
+  },
+  "Added: {0}.": {
+    "ja": "追加：{0}。",
+    "ko": "추가: {0}.",
+    "es": "Añadido: {0}.",
+    "pt": "Adicionado: {0}.",
+    "ru": "Добавлено: {0}.",
+    "fr": "Ajouté : {0}.",
+    "de": "Hinzugefügt: {0}."
+  },
+  "Activity, last {0} weeks: no dictations yet": {
+    "ja": "アクティビティ、過去 {0} 週間：まだ音声入力はありません",
+    "ko": "활동, 최근 {0}주: 아직 받아쓰기가 없습니다",
+    "es": "Actividad, últimas {0} semanas: aún no hay dictados",
+    "pt": "Atividade, últimas {0} semanas: ainda sem ditados",
+    "ru": "Активность за последние {0} нед.: диктовок пока нет",
+    "fr": "Activité, {0} dernières semaines : pas encore de dictée",
+    "de": "Aktivität, letzte {0} Wochen: noch keine Diktate"
+  },
+  "Activity, last {0} weeks: 1 dictation on 1 day": {
+    "ja": "アクティビティ、過去 {0} 週間：1 日で 1 回の音声入力",
+    "ko": "활동, 최근 {0}주: 1일 동안 받아쓰기 1회",
+    "es": "Actividad, últimas {0} semanas: 1 dictado en 1 día",
+    "pt": "Atividade, últimas {0} semanas: 1 ditado em 1 dia",
+    "ru": "Активность за последние {0} нед.: 1 диктовка за 1 день",
+    "fr": "Activité, {0} dernières semaines : 1 dictée sur 1 jour",
+    "de": "Aktivität, letzte {0} Wochen: 1 Diktat an 1 Tag"
+  },
+  "Activity, last {0} weeks: {1} dictations on 1 day": {
+    "ja": "アクティビティ、過去 {0} 週間：1 日で {1} 回の音声入力",
+    "ko": "활동, 최근 {0}주: 1일 동안 받아쓰기 {1}회",
+    "es": "Actividad, últimas {0} semanas: {1} dictados en 1 día",
+    "pt": "Atividade, últimas {0} semanas: {1} ditados em 1 dia",
+    "ru": "Активность за последние {0} нед.: диктовок — {1}, за 1 день",
+    "fr": "Activité, {0} dernières semaines : {1} dictées sur 1 jour",
+    "de": "Aktivität, letzte {0} Wochen: {1} Diktate an 1 Tag"
+  },
+  "Activity, last {0} weeks: {1} dictations on {2} days": {
+    "ja": "アクティビティ、過去 {0} 週間：{2} 日で {1} 回の音声入力",
+    "ko": "활동, 최근 {0}주: {2}일 동안 받아쓰기 {1}회",
+    "es": "Actividad, últimas {0} semanas: {1} dictados en {2} días",
+    "pt": "Atividade, últimas {0} semanas: {1} ditados em {2} dias",
+    "ru": "Активность за последние {0} нед.: диктовок — {1}, дней — {2}",
+    "fr": "Activité, {0} dernières semaines : {1} dictées sur {2} jours",
+    "de": "Aktivität, letzte {0} Wochen: {1} Diktate an {2} Tagen"
+  },
+  "; most on {0}": {
+    "ja": "。最も多いのは{0}",
+    "ko": "; {0}에 가장 많음",
+    "es": "; más los {0}",
+    "pt": "; mais às {0}",
+    "ru": "; больше всего — {0}",
+    "fr": " ; surtout le {0}",
+    "de": "; am meisten am {0}"
   }
 }

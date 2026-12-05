@@ -87,12 +87,12 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 32)
+        self.assertEqual(len(expected_files("en")), 34)
         resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-"))}
         self.assertEqual(len(resized), 10)
         self.assertEqual(expected_files("en", live=True), expected_files("en") - resized | {"popover-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 23)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 25)  # no name twice
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
         self.as_live()
@@ -210,13 +210,24 @@ class SnapshotChecks(unittest.TestCase):
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
             states = set(re.findall(r'"(hud-[a-z]+)"', (ROOT / path).read_text()))
             self.assertEqual({state + ".png" for state in states}, {name for name in expected_files("en") if name.startswith("hud-")})
-        # The macOS app goes through the sizes the check expects (Windows: UISnapshots.cs, WO-11 Part W).
+        # Both apps write the panel's three states, at rest first, as the inventory lists them.
+        names = inventory("en")
+        at = names.index("popover-en.png")
+        self.assertEqual(names[at:at + 3], ["popover-en.png", "popover-en-recording.png", "popover-en-processing.png"])
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            for state in ("recording", "processing"):
+                self.assertIn(f'"{state}"', text, f"{path}: popover-{{language}}-{state}.png")
+            self.assertRegex(text, r"popover-\\\(language\.rawValue\)-\\\(name\)\.png|popover-\{language\.RawValue\(\)\}-\{name\}\.png")
+        # Both apps go through the sizes the check expects, wide, default and minimum, with the names it expects.
         swift = (ROOT / "macos/Sources/OpenTypeless/UISnapshots.swift").read_text()
         for name, size in (("settingsWide", "1600, height: 1000"), ("settingsDefault", "960, height: 660"),
                            ("settingsMinimum", "860, height: 540")):
             self.assertIn(f"static let {name} = NSSize(width: {size})", swift)
         self.assertIn('"wide-" + name', swift)
         self.assertIn('"narrow-" + name', swift)
+        cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
+        self.assertIn('[("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)]', cs)
 
 
 class GateChecks(unittest.TestCase):
@@ -366,7 +377,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 2 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 23)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 25)
                 self.assertEqual({Path(c[2]).name for c in live_runs}, {"en-light-live", "en-dark-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")
                 self.assertEqual("Live (best effort)" in summary, live)

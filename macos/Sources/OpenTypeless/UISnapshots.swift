@@ -114,6 +114,15 @@ enum UISnapshots {
                 .background(Color(nsColor: .windowBackgroundColor))
             let host = NSHostingView(rootView: activeLook(popover))
             try save(host, size: host.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue).png"))
+            // The panel while recording (amber bars at rest) and processing (the crimson ring at its starting angle),
+            // held still as with Reduce Motion so the pictures are the same every run.
+            for state in [SessionController.State.recording, .processing] {
+                let busy = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {}, snapshotState: state)
+                    .background(Color(nsColor: .windowBackgroundColor))
+                let busyHost = NSHostingView(rootView: activeLook(busy))
+                let name = state == .recording ? "recording" : "processing"
+                try save(busyHost, size: busyHost.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-\(name).png"))
+            }
         }
 
         let model = HUDModel()

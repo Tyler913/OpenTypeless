@@ -150,6 +150,96 @@ public static class CleanupDiff
         }
     }
 
+    /// <summary>The most words "Removed: …" and "Added: …" each list before an ellipsis, so a rewrite isn't read out twice.</summary>
+    public const int SpokenWordCap = 12;
+
+    /// <summary>
+    /// What clean-up changed, for the ear: the cleaned-up text, then the words it removed and the words it added, as
+    /// "I think we should go. Removed: Um, so, uh." The strike-through is visual only, so this is the Changes view's
+    /// accessible name. <paramref name="removed"/> and <paramref name="added"/> turn a list ("um, uh") into a translated
+    /// sentence; <paramref name="separator"/> joins the words. Words are listed in order, Chinese characters and kana in a
+    /// row as one; a word that only changed its capitals or accent encoding within one change isn't listed (as
+    /// <see cref="Summary"/> doesn't count it); each list stops at <see cref="SpokenWordCap"/> words and an ellipsis.
+    /// </summary>
+    public static string SpokenSummary(IReadOnlyList<Segment> segments, Func<string, string> removed, Func<string, string> added,
+                                       string separator = ", ")
+    {
+        var removedWords = new List<string>();
+        var addedWords = new List<string>();
+        var index = 0;
+        while (index < segments.Count)
+        {
+            if (segments[index].Kind == Kind.Same)
+            {
+                index++;
+                continue;
+            }
+            // One change: the removed and added segments between two unchanged ones.
+            var removedText = new StringBuilder();
+            var addedText = new StringBuilder();
+            for (; index < segments.Count && segments[index].Kind != Kind.Same; index++)
+            {
+                (segments[index].Kind == Kind.Removed ? removedText : addedText).Append(segments[index].Text);
+            }
+            var left = SpokenWords(removedText.ToString());
+            var right = SpokenWords(addedText.ToString());
+            var keys = left.Select(SpokenKey).ToList();
+            var kept = new List<string>();
+            foreach (var word in right)
+            {
+                var match = keys.IndexOf(SpokenKey(word));
+                if (match >= 0)
+                {
+                    keys.RemoveAt(match);
+                    left.RemoveAt(match);
+                }
+                else
+                {
+                    kept.Add(word);
+                }
+            }
+            removedWords.AddRange(left);
+            addedWords.AddRange(kept);
+        }
+        var text = string.Concat(segments.Where(s => s.Kind != Kind.Removed).Select(s => s.Text));
+        var parts = new List<string>();
+        var trimmed = text.Trim();
+        if (trimmed.Length > 0) parts.Add(trimmed);
+        if (removedWords.Count > 0) parts.Add(removed(SpokenList(removedWords, separator)));
+        if (addedWords.Count > 0) parts.Add(added(SpokenList(addedWords, separator)));
+        return string.Join(" ", parts);
+    }
+
+    /// <summary>The words of <paramref name="text"/> in order, Chinese characters and kana next to each other as one ("那个嗯").</summary>
+    internal static List<string> SpokenWords(string text)
+    {
+        var words = new List<string>();
+        var joinsLast = false;
+        foreach (var token in Tokens(text))
+        {
+            if (token.Length == 0) continue;
+            var first = token.EnumerateRunes().First();
+            var cjk = WordCount.IsCjkWordCharacter(first.Value);
+            if (!cjk && !IsWordScalar(first))
+            {
+                joinsLast = false;
+                continue;
+            }
+            if (cjk && joinsLast) words[^1] += token;
+            else words.Add(token);
+            joinsLast = cjk;
+        }
+        return words;
+    }
+
+    /// <summary>A word for matching, as <see cref="MatchedWords"/> matches: composed, lower case, a Chinese run character by character.</summary>
+    private static string SpokenKey(string word) => string.Join("\0", WordKeys(word));
+
+    private static string SpokenList(List<string> words, string separator) =>
+        words.Count <= SpokenWordCap
+            ? string.Join(separator, words)
+            : string.Join(separator, words.Take(SpokenWordCap).Append("…"));
+
     /// <summary>Whether anything but whitespace differs, so there's something to show.</summary>
     public static bool HasChanges(IReadOnlyList<Segment> segments) => segments.Any(s => s.Kind != Kind.Same);
 

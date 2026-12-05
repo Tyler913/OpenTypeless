@@ -18,16 +18,51 @@ import Testing
         }
     }
 
+    private struct SpokenCase: Decodable {
+        let name: String
+        let raw: String
+        let cleaned: String
+        let labels: [String]?
+        let spoken: String
+    }
+
     private struct CaseFile: Decodable {
         let cases: [DiffCase]
+        let spoken: [SpokenCase]
     }
 
     /// testdata/cleanup-diff-cases.json, shared with the Windows tests so both apps show the same changes.
-    private static func cases() throws -> [DiffCase] {
+    private static func caseFile() throws -> CaseFile {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("testdata/cleanup-diff-cases.json"))
-        return try JSONDecoder().decode(CaseFile.self, from: data).cases
+        return try JSONDecoder().decode(CaseFile.self, from: data)
+    }
+
+    private static func cases() throws -> [DiffCase] {
+        try caseFile().cases
+    }
+
+    /// testdata/cleanup-diff-cases.json "spoken": the Changes view's accessible label, compared scalar by scalar.
+    @Test func spokenSummaries() throws {
+        let cases = try Self.caseFile().spoken
+        #expect(cases.count >= 8)
+        for c in cases {
+            let labels = c.labels ?? ["Removed: {0}.", "Added: {0}.", ", "]
+            let segments = try #require(CleanupDiff.diff(raw: c.raw, cleaned: c.cleaned), "\(c.name)")
+            let spoken = CleanupDiff.spokenSummary(
+                segments,
+                removed: { labels[0].replacingOccurrences(of: "{0}", with: $0) },
+                added: { labels[1].replacingOccurrences(of: "{0}", with: $0) },
+                separator: labels[2])
+            #expect(Self.scalars(spoken) == Self.scalars(c.spoken), "\(c.name): got \(spoken)")
+        }
+    }
+
+    @Test func spokenWordsJoinChineseRuns() {
+        #expect(CleanupDiff.spokenWords("Um, 那个嗯 so，就是") == ["Um", "那个嗯", "so", "就是"])
+        #expect(CleanupDiff.spokenWords("我们 toggle 吧").count == 3)
+        #expect(CleanupDiff.spokenWords(" ,. ").isEmpty)
     }
 
     private static func name(_ kind: CleanupDiff.Kind) -> String {

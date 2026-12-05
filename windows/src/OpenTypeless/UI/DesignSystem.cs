@@ -204,7 +204,7 @@ public static class Motion
 }
 
 /// <summary>The accent colours used for pills and banners (the macOS system palette).</summary>
-public enum Tint { Gray, Blue, Orange, Purple, Green, Indigo, Red, Teal, Brown, Pink, Secondary, Accent }
+public enum Tint { Gray, Blue, Orange, Purple, Green, Indigo, Red, Teal, Brown, Pink, Secondary, Accent, Voice, Caret }
 
 public static class Palette
 {
@@ -220,6 +220,9 @@ public static class Palette
         Tint.Teal => Color.FromArgb(255, 48, 176, 199),
         Tint.Brown => Color.FromArgb(255, 162, 132, 94),
         Tint.Pink => Color.FromArgb(255, 255, 45, 85),
+        // The brand's state roles, following the theme: amber while recording, crimson while processing.
+        Tint.Voice => (Brand.VoiceBrush as SolidColorBrush)?.Color ?? Color.FromArgb(255, 0xA8, 0x64, 0x00),
+        Tint.Caret => (Brand.CaretBrush as SolidColorBrush)?.Color ?? Color.FromArgb(255, 0xD4, 0x12, 0x39),
         Tint.Accent => Resource<Color>("SystemAccentColor", Color.FromArgb(255, 0, 103, 192)),
         _ => Color.FromArgb(255, 128, 128, 128),
     };

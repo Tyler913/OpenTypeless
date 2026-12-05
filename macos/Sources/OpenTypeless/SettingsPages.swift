@@ -2159,9 +2159,10 @@ extension DictationRecord.Status {
         case .polishFailed: return .orange
         case .failed: return .red
         case .cancelled: return .gray
-        // The brand's state roles (WO-03): amber while the voice is taken, ink while it's being worked on.
+        // The brand's state roles (DESIGN.md): amber while the voice is taken, crimson while it's being worked on,
+        // as the menu-bar pill.
         case .recording: return Brand.voice
-        case .processing: return Brand.ink
+        case .processing: return Brand.caret
         }
     }
 }

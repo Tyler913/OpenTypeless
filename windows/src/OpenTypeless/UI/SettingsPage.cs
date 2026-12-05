@@ -136,6 +136,8 @@ public static class StatusStyle
         DictationStatus.PolishFailed => UI.Tint.Orange,
         DictationStatus.Failed => UI.Tint.Red,
         DictationStatus.Cancelled => UI.Tint.Gray,
-        _ => UI.Tint.Blue,
+        // As macOS: amber while the voice is taken, crimson while it's being worked on (DESIGN.md).
+        DictationStatus.Recording => UI.Tint.Voice,
+        _ => UI.Tint.Caret,
     };
 }

@@ -170,6 +170,16 @@ Core-library coverage reports are attached to macOS test runs and the Linux .NET
 
 Download the builds from a run's **Artifacts** section on the Actions tab. **Actions → macOS build / Windows build → Run workflow** starts a build by hand.
 
+The README pictures in [`docs/images/`](images/) are cut from those snapshots, so refresh them after a release from one green macOS run and one green Windows run of the same commit. Download each run's `snapshots-*` artifacts, then run [`scripts/readme_images.py`](../scripts/readme_images.py) (Python 3 with Pillow) on the Apple silicon and x64 folders; it picks, crops and scales a fixed list, writes the same bytes for the same input, and stops if a picture is missing:
+
+```bash
+for RUN in <macos-run-id> <windows-run-id>; do
+  gh api "repos/Tyler913/OpenTypeless/actions/runs/$RUN/artifacts" --jq '.artifacts[] | select(.name|test("snapshots")) | [.id,.name] | @tsv' |
+    while read id name; do gh api repos/Tyler913/OpenTypeless/actions/artifacts/$id/zip > /tmp/$name.zip && unzip -q -o /tmp/$name.zip -d /tmp/$name; done
+done
+python3 scripts/readme_images.py /tmp/snapshots-macos-arm64 /tmp/snapshots-windows-x64 docs/images
+```
+
 To release, bump the version in both apps (`macos/scripts/build-app.sh`, `windows/Directory.Build.props`) and push one tag, `1.0.2` (or `V1.0.2`). It builds both apps and creates one **draft** release, "OpenTypeless V1.0.2", with eight files: the macOS disk images and zips for Apple silicon and Intel (signed with the release certificate), and the Windows installers and portable zips for x64 and ARM64. The build fails if any of them is missing or its version doesn't match the tag.
 
 Review the draft and publish it by hand; it becomes the latest release. Installed copies find it within a day: the in-app updater looks for the newest published, non-prerelease release that has a zip for its platform (`OpenTypeless-<version>-macOS-arm64.zip`, `-macOS-x64.zip`, `-windows-x64.zip`, `-windows-arm64.zip`). Mark a release as a pre-release to keep it from being offered. Publishing also updates the [Homebrew tap and WinGet](../packaging/README.md), as does turning a pre-release into a release later.

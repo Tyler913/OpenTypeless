@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>다운로드</b></a> · <a href="#설치">설치</a> · <a href="docs/DEVELOPMENT.md">소스에서 빌드</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>다운로드</b></a> · <a href="#설치">설치</a> · <a href="docs/DEVELOPMENT.md">소스에서 빌드</a> · <a href="docs/FAQ.md">자주 묻는 질문</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@
 - **내 키로 사용.** OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek 등을 지원하고, Ollama와 LM Studio로 로컬 모델도 쓸 수 있습니다. 계정도 자체 서버도 없습니다.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="메뉴 막대 패널: 받아쓰기 방법, 이번 달 비용, 최근 받아쓰기">
+  <img src="docs/images/menu-bar.png" height="520" alt="macOS 메뉴 막대 패널: 받아쓰기 방법, 최근 받아쓰기, '마지막 받아쓰기 붙여넣기'">
+  <img src="docs/images/tray-windows.png" height="520" alt="Windows 트레이 패널: 받아쓰기 방법과 최근 받아쓰기">
 </p>
 
 ## 기능
@@ -52,16 +53,20 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="홈: 단어 수, 절약한 시간, 비용, 활동"><br><sub>홈: 단어 수, 절약한 시간, 비용, 활동</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="기록: 모든 받아쓰기를 검색"><br><sub>기록: 모든 받아쓰기를 검색</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="macOS 홈: 절약한 시간, 단어 수, 비용, 활동"><br><sub>macOS 홈: 절약한 시간, 단어 수, 비용, 활동</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Windows 홈: 같은 페이지, Windows 모양"><br><sub>Windows 홈: 같은 페이지, Windows 모양</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="macOS 기록: 받아쓰기에서 정리로 바뀐 부분"><br><sub>macOS 기록: 받아쓰기에서 정리로 바뀐 부분</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Windows 기록: 모든 받아쓰기를 검색"><br><sub>Windows 기록: 모든 받아쓰기를 검색</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="모델: 단계마다 제공업체와 모델 선택"><br><sub>모델: 단계마다 제공업체와 모델 선택</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="어휘: 수정에서 학습한 단어 포함"><br><sub>어휘: 수정에서 학습한 단어 포함</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="어휘 및 스타일: 내 용어와 수정에서 배우기"><br><sub>어휘 및 스타일: 내 용어와 수정에서 배우기</sub></td>
   </tr>
 </table>
 
-<sub>스크린샷은 macOS입니다. Windows에도 같은 페이지가 Windows 고유의 모습으로 있습니다.</sub>
+<sub>모델과 어휘 및 스타일 스크린샷은 macOS입니다. Windows에도 같은 페이지가 있습니다.</sub>
 
 ## 설치
 
@@ -94,6 +99,10 @@ Windows 10(2004 이상) 또는 Windows 11, x64 또는 ARM64가 필요합니다.
 3. macOS에서는 요청이 뜨면 **마이크**와 **손쉬운 사용**을 허용합니다.
 4. 단축키를 누른 채 말하고 놓으세요. 커서 위치에 텍스트가 입력됩니다.
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="환영 가이드: 제공업체를 고르고 키를 붙여 넣거나, 온디바이스 인식 사용">
+</p>
+
 > macOS에서는 **시스템 설정 → 키보드 → '🌐 키를 눌러 다음 수행'**을 **동작 안 함**으로 설정하면 Fn을 탭해도 이모티콘 선택기가 열리지 않습니다.
 
 ## 개인정보 보호
@@ -101,6 +110,7 @@ Windows 10(2004 이상) 또는 Windows 11, x64 또는 ARM64가 필요합니다.
 - 오디오와 텍스트는 설정한 제공업체에만 전송됩니다. 그 밖에는 하루 한 번 GitHub에서 업데이트를 확인하고 OpenRouter의 공개 가격표를 내려받는 것뿐입니다. Windows의 실시간 미리 보기는 Windows 음성 인식을 쓰며, 그 온라인 설정을 따릅니다.
 - 키, 설정, 기록은 모두 내 컴퓨터에 남습니다. 녹음은 기본 한 달 보관되며 기간은 직접 고를 수 있습니다.
 - 암호 입력란은 읽지 않습니다. 커서 주변 텍스트로 이름 철자를 맞추는 기능은 직접 켜기 전까지 꺼져 있습니다.
+- OpenTypeless는 컴퓨터에 작은 로그(`app.log`, 최대 2 MB)를 남깁니다. 소요 시간, 오류 코드, 설정 이름만 기록하고, 말한 내용, 클립보드, 키는 기록하지 않습니다. 로그는 어디에도 전송되지 않습니다. **일반 → 업데이트**의 **진단 정보 복사**를 누르면 보고서가 클립보드에 복사되어, 원하면 버그 보고에 붙여 넣을 수 있습니다.
 
 ## 개발
 

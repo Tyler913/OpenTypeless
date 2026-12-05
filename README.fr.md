@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Télécharger</b></a> · <a href="#installer">Installer</a> · <a href="docs/DEVELOPMENT.md">Compiler depuis les sources</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Télécharger</b></a> · <a href="#installer">Installer</a> · <a href="docs/DEVELOPMENT.md">Compiler depuis les sources</a> · <a href="docs/FAQ.md">FAQ</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@ La plupart des apps de dictée s’en sortent pour une phrase et cèdent sur deu
 - **Votre propre clé.** OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek et d’autres, ou des modèles locaux avec Ollama et LM Studio. Pas de compte, pas de serveur maison.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="Le panneau de la barre des menus : comment dicter, la dépense du mois et les dictées récentes">
+  <img src="docs/images/menu-bar.png" height="520" alt="Le panneau de la barre des menus sur macOS : comment dicter, les dictées récentes et Coller la dernière dictée">
+  <img src="docs/images/tray-windows.png" height="520" alt="Le panneau de la zone de notification sur Windows : comment dicter et les dictées récentes">
 </p>
 
 ## Fonctionnalités
@@ -52,16 +53,20 @@ La plupart des apps de dictée s’en sortent pour une phrase et cèdent sur deu
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="Accueil : mots, temps gagné, dépenses et activité"><br><sub>Accueil : mots, temps gagné, dépenses et activité</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="Historique : chaque dictée, avec recherche"><br><sub>Historique : chaque dictée, avec recherche</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="Accueil sur macOS : temps gagné, mots, dépenses et activité"><br><sub>Accueil sur macOS : temps gagné, mots, dépenses et activité</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Accueil sur Windows : la même page, avec le style de Windows"><br><sub>Accueil sur Windows : la même page, avec le style de Windows</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="Historique sur macOS : ce que le nettoyage a changé dans une dictée"><br><sub>Historique sur macOS : ce que le nettoyage a changé dans une dictée</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Historique sur Windows : chaque dictée, avec recherche"><br><sub>Historique sur Windows : chaque dictée, avec recherche</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="Modèles : un fournisseur et un modèle par étape"><br><sub>Modèles : un fournisseur et un modèle par étape</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulaire, y compris les mots appris de vos corrections"><br><sub>Vocabulaire, y compris les mots appris de vos corrections</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulaire et style : vos termes, et ce qu’il apprend de vos corrections"><br><sub>Vocabulaire et style : vos termes, et ce qu’il apprend de vos corrections</sub></td>
   </tr>
 </table>
 
-<sub>Les captures viennent de macOS. Windows a les mêmes pages, avec son propre style natif.</sub>
+<sub>Modèles et Vocabulaire et style viennent de macOS. Windows a les mêmes pages.</sub>
 
 ## Installer
 
@@ -94,6 +99,10 @@ Ensuite, l’app se met à jour toute seule.
 3. Sur macOS, autorisez le **Micro** et l’**Accessibilité** quand c’est demandé.
 4. Maintenez le raccourci, parlez, relâchez. Le texte apparaît au curseur.
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="Le guide de bienvenue : choisissez un fournisseur et collez une clé, ou utilisez la reconnaissance sur l’appareil">
+</p>
+
 > Sur macOS, réglez **Réglages Système → Clavier → « Appuyer sur la touche 🌐 pour »** sur **Ne rien faire**, pour qu’un appui sur Fn n’ouvre pas le sélecteur d’emoji.
 
 ## Confidentialité
@@ -101,6 +110,7 @@ Ensuite, l’app se met à jour toute seule.
 - L’audio et le texte ne vont qu’aux fournisseurs que vous configurez. À part ça, l’app vérifie les mises à jour sur GitHub une fois par jour et télécharge la liste de prix publique d’OpenRouter. L’aperçu en direct sur Windows utilise la reconnaissance vocale de Windows, qui suit son propre réglage en ligne.
 - Clés, réglages et historique restent sur votre ordinateur. Les enregistrements sont gardés un mois par défaut ; vous choisissez la durée.
 - Les champs de mot de passe ne sont jamais lus. Utiliser le texte autour du curseur pour orthographier les noms est désactivé tant que vous ne l’activez pas.
+- OpenTypeless garde un petit journal sur votre ordinateur (`app.log`, 2 Mo au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
 
 ## Développement
 

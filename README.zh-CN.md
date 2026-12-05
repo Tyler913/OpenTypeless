@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>下载</b></a> · <a href="#安装">安装</a> · <a href="docs/DEVELOPMENT.md">从源码构建</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>下载</b></a> · <a href="#安装">安装</a> · <a href="docs/DEVELOPMENT.md">从源码构建</a> · <a href="docs/FAQ.md">常见问题</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@
 - **用你自己的 Key。** 支持 OpenRouter、OpenAI、Groq、Gemini、Anthropic、DeepSeek 等，也能用 Ollama、LM Studio 跑本地模型。无需账号，没有自己的服务器。
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="菜单栏面板：怎么听写、本月花费和最近的听写">
+  <img src="docs/images/menu-bar.png" height="520" alt="macOS 菜单栏面板：怎么听写、最近的听写和“粘贴上一次听写”">
+  <img src="docs/images/tray-windows.png" height="520" alt="Windows 托盘面板：怎么听写和最近的听写">
 </p>
 
 ## 功能
@@ -52,16 +53,20 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="首页：字数、节省的时间、花费和活跃度"><br><sub>首页：字数、节省的时间、花费和活跃度</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="历史：每次听写，可搜索"><br><sub>历史：每次听写，可搜索</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="macOS 首页：节省的时间、字数、花费和活跃度"><br><sub>macOS 首页：节省的时间、字数、花费和活跃度</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Windows 首页：同样的页面，Windows 的外观"><br><sub>Windows 首页：同样的页面，Windows 的外观</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="macOS 历史：一次听写里整理改了什么"><br><sub>macOS 历史：一次听写里整理改了什么</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Windows 历史：每次听写，可搜索"><br><sub>Windows 历史：每次听写，可搜索</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="模型：每一步选服务商和模型"><br><sub>模型：每一步选服务商和模型</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="词汇表，包括从你的改正中学到的词"><br><sub>词汇表，包括从你的改正中学到的词</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="词汇与风格：你的词，以及从你的改正中学习"><br><sub>词汇与风格：你的词，以及从你的改正中学习</sub></td>
   </tr>
 </table>
 
-<sub>截图来自 macOS。Windows 版页面相同，采用 Windows 自己的原生外观。</sub>
+<sub>模型和词汇与风格两张截图来自 macOS。Windows 版有同样的页面。</sub>
 
 ## 安装
 
@@ -94,6 +99,10 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 3. 在 macOS 上，按提示允许 **麦克风** 和 **辅助功能**。
 4. 按住快捷键，说话，松开。文字就出现在光标处。
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="欢迎向导：选择服务商并粘贴 Key，或使用设备端识别">
+</p>
+
 > 在 macOS 上，把 **系统设置 → 键盘 → “按下 🌐 键时”** 设为 **不执行任何操作**，这样轻点 Fn 不会弹出表情面板。
 
 ## 隐私
@@ -101,6 +110,7 @@ xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
 - 音频和文字只发给你配置的服务商。除此之外，应用只会每天到 GitHub 检查一次更新，并下载 OpenRouter 公开的价格表。Windows 上的实时预览使用 Windows 语音识别，是否联网取决于它自己的在线设置。
 - Key、设置和历史都留在你的电脑上。录音默认保留一个月，时长由你决定。
 - 从不读取密码框。用光标附近的文字校正名字拼写默认关闭，需要你自己打开。
+- OpenTypeless 会在你的电脑上保留一份小日志（`app.log`，最多 2 MB），记录发生了什么：耗时、错误代码和设置项名称，从不记录你说的话、剪贴板或 Key。日志不会发送到任何地方；**通用 → 更新**里的**复制诊断信息**会把一份报告放到剪贴板，由你决定是否粘贴到问题报告里。
 
 ## 开发
 

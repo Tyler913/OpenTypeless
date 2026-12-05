@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>ダウンロード</b></a> · <a href="#インストール">インストール</a> · <a href="docs/DEVELOPMENT.md">ソースからビルド</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>ダウンロード</b></a> · <a href="#インストール">インストール</a> · <a href="docs/DEVELOPMENT.md">ソースからビルド</a> · <a href="docs/FAQ.md">よくある質問</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@
 - **自分のキーで使える。** OpenRouter、OpenAI、Groq、Gemini、Anthropic、DeepSeek など。Ollama や LM Studio でローカルモデルも使えます。アカウント不要、独自サーバーなし。
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="メニューバーのパネル：口述の方法、今月の利用額、最近の口述">
+  <img src="docs/images/menu-bar.png" height="520" alt="macOS のメニューバーパネル：口述の方法、最近の口述、「前回の音声入力を貼り付け」">
+  <img src="docs/images/tray-windows.png" height="520" alt="Windows のトレイパネル：口述の方法と最近の口述">
 </p>
 
 ## 機能
@@ -52,16 +53,20 @@
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="ホーム：語数、節約した時間、費用、アクティビティ"><br><sub>ホーム：語数、節約した時間、費用、アクティビティ</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="履歴：すべての口述を検索可能"><br><sub>履歴：すべての口述を検索可能</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="macOS のホーム：節約した時間、語数、費用、アクティビティ"><br><sub>macOS のホーム：節約した時間、語数、費用、アクティビティ</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Windows のホーム：同じページを Windows の見た目で"><br><sub>Windows のホーム：同じページを Windows の見た目で</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="macOS の履歴：整形で変わった箇所"><br><sub>macOS の履歴：整形で変わった箇所</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Windows の履歴：すべての口述を検索可能"><br><sub>Windows の履歴：すべての口述を検索可能</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="モデル：手順ごとにプロバイダとモデルを選択"><br><sub>モデル：手順ごとにプロバイダとモデルを選択</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="語彙：修正から学んだ単語も含む"><br><sub>語彙：修正から学んだ単語も含む</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="語彙とスタイル：登録した語と、修正からの学習"><br><sub>語彙とスタイル：登録した語と、修正からの学習</sub></td>
   </tr>
 </table>
 
-<sub>スクリーンショットは macOS のものです。Windows 版も同じページを Windows のネイティブな見た目で備えています。</sub>
+<sub>モデルと語彙とスタイルの画像は macOS のものです。Windows 版にも同じページがあります。</sub>
 
 ## インストール
 
@@ -94,6 +99,10 @@ Windows 10（2004 以降）または Windows 11、x64 または ARM64 が必要�
 3. macOS では、求められたら **マイク** と **アクセシビリティ** を許可します。
 4. ショートカットを押したまま話し、離します。カーソル位置にテキストが入ります。
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="ようこそガイド：プロバイダを選んでキーを貼り付けるか、オンデバイス認識を使う">
+</p>
+
 > macOS では **システム設定 → キーボード →「🌐キーを押して」** を **何もしない** にすると、Fn をタップしても絵文字ピッカーが開きません。
 
 ## プライバシー
@@ -101,6 +110,7 @@ Windows 10（2004 以降）または Windows 11、x64 または ARM64 が必要�
 - 音声とテキストは設定したプロバイダにだけ送られます。それ以外の通信は、1 日 1 回の GitHub でのアップデート確認と、OpenRouter の公開価格表の取得だけです。Windows のライブプレビューは Windows の音声認識を使い、そのオンライン設定に従います。
 - キー、設定、履歴はすべてお使いのコンピュータに残ります。録音はデフォルトで 1 か月保存され、期間は選べます。
 - パスワード欄は読み取りません。カーソル周辺のテキストで名前の綴りを合わせる機能は、オンにしない限り無効です。
+- OpenTypeless はパソコン上に小さなログ（`app.log`、最大 2 MB）を残します。記録するのは所要時間、エラーコード、設定の名前で、話した内容、クリップボード、キーは記録しません。ログはどこにも送信されません。**一般 → アップデート**の**診断情報をコピー**でレポートをクリップボードに置けるので、必要ならバグ報告に貼り付けてください。
 
 ## 開発
 

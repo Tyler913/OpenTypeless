@@ -158,20 +158,31 @@ class SnapshotChecks(unittest.TestCase):
         wide = self.directory / "wide-en-history.png"
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
-        # The minimum, ± 2 px; the default size (a presenter that ignored the resize) fails on both platforms.
-        for width, ok in ((858, True), (862, True), (863, False), (960, False), (640, False)):
+        # macOS draws the content at the minimum, 860 ± 2 px; Windows captures inside the frame of an 860 window (about
+        # 844), so from 836 to 862. The default size (a presenter that ignored the resize) fails on both.
+        for width, mac, windows in ((858, True, True), (862, True, True), (844, False, True), (836, False, True),
+                                    (835, False, False), (863, False, False), (944, False, False), (960, False, False),
+                                    (640, False, False)):
             picture("narrow", width).save(narrow)
-            for platform in ("macos", "windows"):
+            for platform, ok in (("macos", mac), ("windows", windows)):
                 errors = check(self.directory, "en", platform=platform)
                 self.assertEqual(errors == [], ok, (width, platform, errors))
                 if not ok:
                     self.assertTrue(errors[0].startswith("narrow-en-style.png: "), errors)
         picture("narrow-en-style.png").save(narrow)
-        # Wide: 1600 on macOS; on Windows (whose runner's screen may clamp it) only wider than the default.
-        for width, mac, windows in ((1600, True, True), (1700, True, True), (1200, False, True), (960, False, False)):
+        # Wide: 1600 on macOS; on Windows (whose runner's screen may clamp it) at least 1000.
+        for width, mac, windows in ((1600, True, True), (1700, True, True), (1584, False, True), (1000, False, True),
+                                    (999, False, False), (960, False, False)):
             picture("wide", width).save(wide)
             self.assertEqual(check(self.directory, "en", platform="macos") == [], mac, width)
             self.assertEqual(check(self.directory, "en", platform="windows") == [], windows, width)
+        # What the Windows app writes at 100 %: the area inside the frame of 1600, 960 and 860 DIP windows, and a log
+        # of the sizes it got, which the check leaves alone.
+        for name in expected_files("en"):
+            if (width := {"settings": 944, "narrow": 844, "wide": 1584}.get(name.split("-")[0])):
+                picture(name, width).save(self.directory / name)
+        (self.directory / "window-sizes.txt").write_text("work area 1024 x 728\n")
+        self.assertEqual(check(self.directory, "en", platform="windows"), [])
         # The scale is read from the default-size picture: a 2x Mac, a Windows runner at 125 %.
         for scale, platform in ((2, "macos"), (1.25, "windows")):
             for name in expected_files("en"):

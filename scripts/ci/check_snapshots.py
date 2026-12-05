@@ -29,13 +29,18 @@ NOT_KEY = "not key"
 
 
 # Every Settings page is captured after a resize, in one window: laid out wide, then at the default size
-# (`settings-*`), then at the minimum (`narrow-*`). Home and History are also kept wide (`wide-*`). The widths at 1x:
-# the default 960 (macOS content, Windows client, in points / DIP), the minimum 860 on both, wide 1600 on macOS. On
-# Windows the runner's screen may clamp the wide size, so a `wide-*` picture there only has to be wider than the default.
+# (`settings-*`), then at the minimum (`narrow-*`). Home and History are also kept wide (`wide-*`). The sizes at 1x,
+# in points / DIP: wide 1600 × 1000, default 960 × 660, minimum 860 × 540, the same on both platforms.
+# - macOS draws the window's content at exactly that size: narrow is 860 × scale (± 2 px), wide at least 1600 × scale.
+# - Windows sizes the whole window and captures the area inside its frame, about 16 px narrower at 100 %: narrow is
+#   between (860 − 24) × scale and 860 × scale + 2. The runner's small screen may clamp the wide size, so wide only has
+#   to be at least 1000 × scale (the default is about 944). UISnapshots.cs logs the sizes it got in window-sizes.txt.
 WIDE_PAGES = ("home", "history")
 NARROW_WIDTH = 860
 WIDE_WIDTH = 1600
 SIZE_TOLERANCE = 2  # pixels
+WINDOWS_FRAME = 24  # pixels at 1x: the most the Windows frame may take off the window's width
+WINDOWS_WIDE_WIDTH = 1000
 
 
 def settings_pictures(language, page, live=False):
@@ -104,10 +109,24 @@ def scale_of(default_width):
     return max(0.25, round(default_width / SETTINGS_WIDTH * 4) / 4)
 
 
+def narrow_range(scale, platform):
+    """The widths (lowest, highest) a `narrow-*` picture may have, in pixels."""
+    high = round(NARROW_WIDTH * scale) + SIZE_TOLERANCE
+    if platform == "windows":
+        return round((NARROW_WIDTH - WINDOWS_FRAME) * scale), high
+    return round(NARROW_WIDTH * scale) - SIZE_TOLERANCE, high
+
+
+def wide_minimum(scale, platform):
+    """The least width a `wide-*` picture may have, in pixels."""
+    if platform == "windows":
+        return round(WINDOWS_WIDE_WIDTH * scale)
+    return round(WIDE_WIDTH * scale) - SIZE_TOLERANCE
+
+
 def size_errors(widths, language, platform):
-    """Each `narrow-*` / `wide-*` picture whose width shows the window wasn't resized: narrow must be the minimum × the
-    scale (± 2 px); wide 1600 × the scale on macOS, and wider than the default on Windows. `widths`: the decoded
-    pictures' widths by name. The scale is read from the page's default-size picture."""
+    """Each `narrow-*` / `wide-*` picture whose width shows the window wasn't resized (see WIDE_PAGES for the rules).
+    `widths`: the decoded pictures' widths by name. The scale is read from the page's default-size picture."""
     errors = []
     for page in PAGES:
         default = widths.get(f"settings-{language}-{page}.png")
@@ -116,18 +135,14 @@ def size_errors(widths, language, platform):
         scale = scale_of(default)
         narrow_name = f"narrow-{language}-{page}.png"
         if (narrow := widths.get(narrow_name)) is not None:
-            want = round(NARROW_WIDTH * scale)
-            if abs(narrow - want) > SIZE_TOLERANCE:
-                errors.append(f"{narrow_name}: {narrow} px wide, not the minimum {want} (860 × {scale:g}): "
+            low, high = narrow_range(scale, platform)
+            if not low <= narrow <= high:
+                errors.append(f"{narrow_name}: {narrow} px wide, not the minimum ({low}–{high} px at {scale:g}×): "
                               "the window wasn't shrunk to its minimum before the capture")
         wide_name = f"wide-{language}-{page}.png"
-        if (wide := widths.get(wide_name)) is not None:
-            if platform == "macos" and wide < round(WIDE_WIDTH * scale) - SIZE_TOLERANCE:
-                errors.append(f"{wide_name}: {wide} px wide, less than {round(WIDE_WIDTH * scale)} "
-                              f"({WIDE_WIDTH} × {scale:g}): the window wasn't widened before the capture")
-            elif platform != "macos" and wide <= default:
-                errors.append(f"{wide_name}: {wide} px wide, no wider than the default picture ({default} px): "
-                              "the window wasn't widened before the capture")
+        if (wide := widths.get(wide_name)) is not None and wide < (least := wide_minimum(scale, platform)):
+            errors.append(f"{wide_name}: {wide} px wide, less than {least} px at {scale:g}×: "
+                          "the window wasn't widened before the capture")
     return errors
 
 

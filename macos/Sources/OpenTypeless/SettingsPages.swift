@@ -900,13 +900,20 @@ private struct FieldRow<Content: View>: View {
     let label: String
     @ViewBuilder var content: Content
 
+    /// Every FieldRow's label: each row's label column is as wide as the widest of them in the current language, never
+    /// under 92, so the fields start in line and no label is cut.
+    static var labels: [String] { [L("API Key", "API Key"), L("接口地址", "Base URL")] }
+
     var body: some View {
-        HStack(spacing: 8) {
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(width: 92, alignment: .leading)
+        HStack(spacing: Space.s) {
+            ZStack(alignment: .leading) {
+                ForEach(Self.labels, id: \.self) { Text($0).hidden() }
+                Text(label).foregroundStyle(.secondary)
+            }
+            .textStyle(.caption)
+            .lineLimit(1)
+            .fixedSize()
+            .frame(minWidth: 92, alignment: .leading)
             content
         }
     }
@@ -1486,7 +1493,11 @@ private struct ModelField: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
-                .frame(width: 270)
+                // 270 from the default window up; narrower by what the page loses below it, down to 180. The
+                // container is the page's form, so the title keeps the room it has at the default size.
+                .containerRelativeFrame(.horizontal) { page, _ in
+                    CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 180, maximum: 270))
+                }
             ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
                 .equatable()
         }
@@ -1797,7 +1808,10 @@ private struct TranslationSection: View {
                             .labelsHidden()
                             .multilineTextAlignment(.leading)
                             .textFieldStyle(.roundedBorder)
-                            .frame(width: 180)
+                            // As the model ID field: 180 from the default window up, down to 140 below it.
+                            .containerRelativeFrame(.horizontal) { page, _ in
+                                CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 140, maximum: 180))
+                            }
                     }
                 }
                 CardDivider()

@@ -44,13 +44,12 @@ struct HistoryPage: View {
             } else {
                 let selected = selectedID(in: records)
                 Card {
-                    HStack(spacing: 0) {
+                    ListDetailLayout {
                         VStack(spacing: 0) {
                             searchField
                             list(records, selected: selected)
                         }
-                        .frame(width: 270)
-                        Rectangle().fill(Theme.hairline).frame(width: 1)
+                        Rectangle().fill(Theme.hairline)
                         if let record = records.first(where: { $0.id == selected }) {
                             HistoryDetail(record: record, controller: controller, history: history, files: files,
                                           comparisons: comparisons)
@@ -281,6 +280,25 @@ struct HistoryPage: View {
     }
 }
 
+/// The list, a hairline and the detail, side by side across the card: the list takes a third of the card's width
+/// (`WindowLayout.historyListWidth`: 32 %, between 240 and 340), the hairline 1 pt, the detail the rest.
+private struct ListDetailLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let list = CGFloat(WindowLayout.historyListWidth(cardWidth: bounds.width))
+        let widths = [list, 1, max(0, bounds.width - list - 1)]
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
+    }
+}
+
 /// A list entry: time, duration and a status badge when it isn't simply done, then the start of the text. A file
 /// shows its name, and how far it has got while it's being transcribed.
 private struct HistoryRow: View {
@@ -366,6 +384,10 @@ private struct HistoryDetail: View {
     @State private var savedRecording = false
     @State private var saveFailure: String?
 
+    /// The header, the text and the actions end within this of the pane's leading edge: a wide window keeps the lines
+    /// readable instead of 1,000 pt long.
+    private static let readingWidth = CGFloat(WindowLayout.readingWidth)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
@@ -388,6 +410,7 @@ private struct HistoryDetail: View {
                 if record.status != .done { StatusPill(text: record.status.label, color: record.status.color) }
             }
             .padding(16)
+            .frame(maxWidth: Self.readingWidth, alignment: .leading)
 
             CardDivider(inset: 0)
 
@@ -438,6 +461,8 @@ private struct HistoryDetail: View {
                     }
                 }
                 .padding(16)
+                .frame(maxWidth: Self.readingWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             CardDivider(inset: 0)
@@ -510,8 +535,9 @@ private struct HistoryDetail: View {
             .controlSize(.small)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(maxWidth: Self.readingWidth, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Compared off the main thread as the dictation is shown (and again if a retry changed its text), so a long
         // one doesn't hold up selecting it; kept by the page for the next time it's selected.
         .task(id: record.polishedText) {

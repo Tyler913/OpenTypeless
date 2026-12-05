@@ -44,7 +44,7 @@ The app is free (MIT). You pay your provider for what you use, with your own key
 
 ### Where are my keys, recordings and logs?
 
-Everything is in one folder:
+Recordings, history, settings and logs are in one folder (on Windows, keys are not: see below):
 
 - macOS: `~/Library/Application Support/OpenTypeless`
 - Windows: `%LOCALAPPDATA%\OpenTypeless`

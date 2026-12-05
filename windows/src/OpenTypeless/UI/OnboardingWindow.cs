@@ -468,7 +468,8 @@ public sealed class OnboardingWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));
         choices.SizeChanged += (_, e) =>
         {
-            var width = Math.Max(0, Math.Floor((e.NewSize.Width - Space.S * (count - 1)) / count));
+            // Not rounded down: five floored widths left the row up to 4 px short of the key card's edge (WO-14 review).
+            var width = Math.Max(0, (e.NewSize.Width - Space.S * (count - 1)) / count);
             foreach (var tile in tiles) tile.Width = width;
         };
         // Choosing again with the keyboard keeps the focus on the group after the step is drawn anew.

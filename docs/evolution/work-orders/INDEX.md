@@ -165,3 +165,18 @@ Batch 3
   (protocol registration) and the owner's view on what may be triggered from outside. Round 3.
 - **The `DictationRun` core extraction (I1), signed updates (needs the owner's key), notarisation and Authenticode
   (paid accounts), the capsule's look (owner's decision).**
+
+## Round 3 candidates
+
+*Judge, 2026-12-05, at the close of round 2 (6.57). These are the round-2 deferrals and review notes. Each is one
+order or part of one.*
+
+| Candidate | Dimension | Why it waited / what it needs |
+|---|---|---|
+| **B5 / B6: macOS Accessibility probes off the main thread** | A1 | A misbehaving app can hang dictation. This is Swift-concurrency work in `SessionController.swift`, `FocusProbe.swift` and `EditWatcher.swift`. It is first in line and needs one live check. |
+| **Snapshot gaps** | I2, E3 | Three items, one small order in `UISnapshots.{swift,cs}` and `scripts/ci`: (1) a scrolled-to-bottom General capture, so the Diagnostics row and the unclean-exit footer are seen (WO-12 note); (2) CJK terms in the zh vocabulary sample (WO-13 note); (3) a wide Vocabulary & Style capture (WO-13 (g)). |
+| **Windows on-device first run** | G1 | Let a recording start while the model is still downloading. This is a `SessionController.cs` change that CI alone can't fully verify. |
+| **`opentypeless://` links and a dictation CLI** | D1 | Needs the owner's view on what may be triggered from outside, and Windows needs the protocol registered in the installer. |
+| **The Keychain decision** | H2 | The owner decides first (see the scorecard, "For the owner"). After that it is a small order: release builds only, with a migration. |
+| Small tail, to apply directly | E6, J1 | `OnboardingWindow.cs:471`: drop `Math.Floor` (WO-14). FAQ: "Everything else is in one folder" (WO-15 note 1). Spoken diff list: "twelve…" rather than "twelve, …." (WO-14 note 1). |
+| `DictationRun` core extraction | I1 | A larger refactor, best after B5/B6 settle the threading. |

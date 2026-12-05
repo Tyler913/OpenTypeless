@@ -92,3 +92,50 @@ The weighted sum goes from 650.125 to 651.125, so the overall goes from 6.501 to
 
 That would take the overall to **6.541**. Whether F2 can go above 6 still depends on the owner's VoiceOver and Narrator
 pass; the report lists what to listen for.
+
+## Revision `f1791c4`: ACCEPT
+
+**CI.** Both workflows are green:
+
+- macOS run 47522732052.
+- Windows run 47522734191, on its second attempt. The first attempt failed only on arm64, in "Dictate through the
+  packaged app". That dictation had already passed ("exactly as spoken"). What failed was the fake provider: Python
+  crashed at interpreter shutdown while printing a `ConnectionError` traceback from a daemon thread.
+
+**The test-harness fix `840a796` is right.** `Server.handle_error` in `scripts/ci/fake_provider.py` now returns quietly
+for `ConnectionError`. That covers a reset, an aborted connection and a broken pipe: the app hanging up on a backup
+request or a cancelled clean-up. Any other error is still reported. `socketserver` calls `handle_error` inside the
+`except`, so `sys.exc_info()` is valid there.
+
+**R1, measured in `onboarding-*-2.png` (x64, en/zh/fr light, en/de dark):**
+
+| | Before WO-14 | WO-14 merge | `f1791c4` |
+|---|---|---|---|
+| Tile top | 164 | 172 | **164** ✓ |
+| Gap | 8 | 7 | **8** ✓ |
+| Row right edge (card edge is 580) | 580 | 572 | **576** |
+
+The App.xaml spacing and the header margin both took effect. The 4 px left at the right edge is the rounding down in
+the tile width: `floor((536 − 32) / 5)` is 100, which leaves 4 px. The old star-column `Grid` divided it exactly. This
+is a quarter of what it was and is visible only next to the card edge, so I accept the order and release F2.
+
+**Follow-up to apply directly.** In `windows/src/OpenTypeless/UI/OnboardingWindow.cs:471`, drop the `Math.Floor`:
+
+```cs
+var width = Math.Max(0, (e.NewSize.Width - Space.S * (count - 1)) / count);
+```
+
+The layout's columns are as wide as the widest tile, so with 100.8 px tiles the row ends exactly at the card edge, and
+layout rounding snaps the pixels.
+
+**(d) macOS.** The tile `HStack` is now one VoiceOver group named "Connect a provider", and each tile keeps
+`.isSelected`.
+
+**Score move released:**
+
+| Dimension | Before | After | Weight | Weighted change |
+|---|---:|---:|---:|---:|
+| F2 | 5.0 | 5.75 | 4 | +3.0 |
+
+The weighted sum goes from 651.125 to 654.125, so the overall goes from 6.511 to **6.541**. F2 can go above 6 only
+after the owner's VoiceOver and Narrator pass.

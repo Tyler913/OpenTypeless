@@ -561,6 +561,9 @@ capsule) make the remaining off-screen renders true by construction.
 | 2 · WO-12 accepted | 6.5 | Local `app.log`, unclean-exit marker, Copy diagnostics (fix `ab5269c`); privacy holds, so H1 stays 8.0: J3 4.5 → 6.5; 6.411 → 6.471 (`reviews/WO-12-review.md`). |
 | 2 · WO-13 accepted | 6.5 | Settings pages: vocabulary chips, every settings page strict, numeric token parity, no system blue, Windows app icons: E3 6.5 → 7.25, E1 6.0 → 6.5; 6.471 → 6.501. Follow-up: processing is crimson, per DESIGN.md (`reviews/WO-13-review.md`). |
 | 2 · WO-14 in part | 6.5 | The panel's recording and processing states in CI, History on tokens: E5 6.0 → 6.5, E7 6.25 → 6.5; 6.501 → 6.511. F2 5.0 → 5.75 is held for R1, the Windows onboarding tile row; on acceptance the overall goes to 6.541 (`reviews/WO-14-review.md`). |
+| 2 · WO-14 accepted | 6.5 | Revision `f1791c4` (tile spacing from App.xaml, no header gap; macOS tiles one VoiceOver group): F2 5.0 → 5.75; 6.511 → 6.541. Follow-up: drop `Math.Floor` at `OnboardingWindow.cs:471` (`reviews/WO-14-review.md`). |
+| 2 · WO-15 accepted | 6.6 | README pictures from CI on both platforms, byte-for-byte regenerable; FAQ: J1 7.0 → 7.5, K1 1.5 → 2.0; 6.541 → 6.571 (`reviews/WO-15-review.md`). |
+| **Round 2 final** | **6.6** | **6.349 → 6.571** (Σ 634.875 → 657.125) at `840a796`; against round 1's 6.375, +0.196. See "Round 2 final" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -687,3 +690,55 @@ If every order is accepted, Σ = 657.1, about **6.6**.
 4. **One sitting with VoiceOver and Narrator** after WO-14, using the strings its report lists. F2 can't go above 6
    without it.
 5. **One live look after WO-11:** drag the Settings window from its minimum to full screen on each platform.
+
+
+## Round 2 final
+
+*Judge, 2026-12-05. Branch `claude/evolution-round-2` at `840a796`. All five orders are accepted. Last CI: macOS
+47522732052 and Windows 47522734191 on `f1791c4`, both green.*
+
+### Scores that moved in round 2
+
+| Dimension | Weight | Round 2 baseline | Round 2 final | By |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.0 | **6.5** | WO-13 |
+| E2 Home | 2.5 | 6.5 | **7.25** | WO-11 |
+| E3 Settings pages | 2 | 6.25 | **7.25** | WO-11, WO-13 |
+| E5 Menu-bar panel / tray flyout | 1.5 | 6.0 | **6.5** | WO-14 |
+| E6 Onboarding (visual) | 1.5 | 6.75 | **7.0** | WO-11 |
+| E7 History & Scratchpad | 1 | 5.75 | **6.5** | WO-11, WO-14 |
+| F2 Accessibility | 4 | 4.75 | **5.75** | WO-11, WO-14 |
+| I2 Test coverage | 3 | 7.75 | **8.25** | WO-11 |
+| J1 Docs | 2 | 7.0 | **7.5** | WO-15 |
+| J2 Localization | 2 | 7.5 | **7.75** | WO-11 |
+| J3 Observability & diagnostics | 3 | 4.5 | **6.5** | WO-12 |
+| K1 Community & discoverability | 4 | 1.5 | **2.0** | WO-15 |
+
+All other dimensions keep their round-1 final values: A1 9.0, A2 6.0, B1 7.0, C1 7.5, D1 7.0, E4 5.0, F1 7.0, G1 5.5,
+G2 3.0, H1 8.0, H2 5.0, I1 6.5, I3 8.0.
+
+Σ weight × score goes from 634.875 to **657.125**, so the overall is **6.57** (shown as 6.6). That is exactly the round-2
+plan's figure if every order were accepted.
+
+**What made round 2 work:**
+- Every page is now rendered at three window sizes and in four languages, so a layout fault like the heatmap's
+  can't pass unseen again.
+- The settings pages and History are on the tokens, and numeric parity is enforced.
+- There is a local, redacted log, and a report the user controls.
+- The README pictures can be rebuilt from CI.
+
+Two orders needed one revision each, both for Windows-only layout details caught in the pictures: WO-11's clipped
+subtitles and WO-14's tile row.
+
+### Lowest now
+
+| Dimension | Score | Who can move it |
+|---|---:|---|
+| K1 | 2.0 | The owner's launch. |
+| G2 | 3.0 | Signing, notarisation and WinGet: owner accounts and keys. |
+| E4 | 5.0 | The capsule's look is frozen by the owner. |
+| H2 | 5.0 | The Keychain decision. |
+| G1 | 5.5 | Windows on-device first run. |
+| F2 | 5.75 | Above 6 needs the owner's VoiceOver and Narrator pass. |
+
+The agents can still move G1, A1 (B5/B6), D1 (links and CLI) and I1. The large weights, G2 and K1, are the owner's.

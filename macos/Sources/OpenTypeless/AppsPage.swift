@@ -1,3 +1,4 @@
+// design-tokens: strict
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -27,10 +28,10 @@ struct AppsPage: View {
             if settings.appProfiles.isEmpty {
                 Card {
                     VStack(spacing: 8) {
-                        Image(systemName: SettingsPage.apps.symbol).font(.system(size: 28)).foregroundStyle(.tertiary)
-                        Text(L("还没有应用配置", "No app profiles yet")).font(.system(size: 14, weight: .semibold))
+                        Image(systemName: SettingsPage.apps.symbol).font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
+                        Text(L("还没有应用配置", "No app profiles yet")).textStyle(.headline)
                         Text(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"))
-                            .font(.system(size: 12))
+                            .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -57,7 +58,7 @@ struct AppsPage: View {
         Button { showAddMenu() } label: {
             HStack(spacing: 6) {
                 Label(L("添加应用", "Add app"), systemImage: "plus")
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)
+                Image(systemName: "chevron.down").font(.icon(IconSize.small, weight: .semibold)).foregroundStyle(.secondary)
             }
         }
         .fixedSize()
@@ -191,15 +192,15 @@ private struct AppProfileCard: View {
                     if let icon {
                         Image(nsImage: icon).resizable().frame(width: 28, height: 28)
                     } else {
-                        Image(systemName: "app.fill").font(.system(size: 24)).foregroundStyle(.tertiary).frame(width: 28, height: 28)
+                        Image(systemName: "app.fill").font(.icon(IconSize.hero)).foregroundStyle(.tertiary).frame(width: 28, height: 28)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(profile.name).font(.system(size: 13, weight: .medium))
-                        Text(summary).font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1)
+                        Text(profile.name).textStyle(.headline)
+                        Text(summary).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.icon(IconSize.small, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
@@ -265,13 +266,13 @@ private struct AppProfileCard: View {
                 CardDivider()
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 5) {
-                        Text(L("这个应用的整理偏好", "Clean-up preferences for this app")).font(.system(size: 13))
+                        Text(L("这个应用的整理偏好", "Clean-up preferences for this app")).textStyle(.body)
                         HelpTip(text: L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
                                         "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
                                 topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
                     }
                     TextEditor(text: binding(\.instructions))
-                        .font(.system(size: 13))
+                        .textStyle(.body)
                         .scrollContentBackground(.hidden)
                         .padding(6)
                         .frame(height: 76)
@@ -284,7 +285,7 @@ private struct AppProfileCard: View {
                 .opacity(cleansUp ? 1 : 0.5)
                 CardDivider(inset: 0)
                 HStack {
-                    Text(profile.app).font(.system(size: 11)).foregroundStyle(.tertiary).textSelection(.enabled)
+                    Text(profile.app).textStyle(.caption).foregroundStyle(.tertiary).textSelection(.enabled)
                     Spacer()
                     Button(L("移除", "Remove"), role: .destructive) {
                         settings.removeAppProfile(id: profile.id)

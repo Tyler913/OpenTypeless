@@ -617,6 +617,67 @@ struct CardDivider: View {
     }
 }
 
+/// Views laid out left to right in rows, starting a new row where the next one doesn't fit (chips such as the
+/// vocabulary's terms). Each row's views are centred on the row; a view wider than the whole width is offered that
+/// width. The same layout as Windows' `ChipPanel`.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = Space.s
+    var lineSpacing: CGFloat = Space.s
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (_, size) = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (frames, _) = arrange(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// Each view's frame, and the size of them all.
+    private func arrange(width: CGFloat, subviews: Subviews) -> ([CGRect], CGSize) {
+        var sizes: [CGSize] = []
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
+            sizes.append(size)
+        }
+        // Rows first (the indices each holds), then each view centred on its row's height.
+        var rows: [[Int]] = []
+        var x: CGFloat = 0
+        for (index, size) in sizes.enumerated() {
+            if rows.isEmpty || (x > 0 && x + size.width > width) {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append(index)
+            x += size.width + spacing
+        }
+        var frames = [CGRect](repeating: .zero, count: sizes.count)
+        var y: CGFloat = 0
+        var widest: CGFloat = 0
+        for row in rows {
+            let height = row.map { sizes[$0].height }.max() ?? 0
+            var left: CGFloat = 0
+            for index in row {
+                let size = sizes[index]
+                frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
+                left += size.width + spacing
+            }
+            widest = max(widest, left - spacing)
+            y += height + lineSpacing
+        }
+        let height = rows.isEmpty ? 0 : y - lineSpacing
+        return (frames, CGSize(width: width.isFinite ? width : widest, height: height))
+    }
+}
+
 /// A keyboard key cap: a solid key with a hairline round it and a lip under it. Not glass: glass needs something behind
 /// it to refract, and on a flat page it reads as a smudge.
 struct KeyCap: View {

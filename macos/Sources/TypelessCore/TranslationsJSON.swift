@@ -6205,6 +6205,24 @@ extension Translations {
     "ru": "OpenTypeless неожиданно завершился: {0}",
     "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
     "de": "OpenTypeless wurde unerwartet beendet: {0}"
+  },
+  "Add a term": {
+    "ja": "語句を追加",
+    "ko": "용어 추가",
+    "es": "Añadir un término",
+    "pt": "Adicionar um termo",
+    "ru": "Добавить термин",
+    "fr": "Ajouter un terme",
+    "de": "Begriff hinzufügen"
+  },
+  "Remove {0}": {
+    "ja": "{0} を削除",
+    "ko": "{0} 삭제",
+    "es": "Quitar {0}",
+    "pt": "Remover {0}",
+    "ru": "Удалить {0}",
+    "fr": "Retirer {0}",
+    "de": "{0} entfernen"
   }
 }
 

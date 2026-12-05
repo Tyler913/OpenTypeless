@@ -3029,8 +3029,8 @@
     "es": "Tu grabación va al proveedor que elijas, con tu propia clave de API. Recomendamos OpenRouter: una sola clave sirve para la transcripción y la limpieza.",
     "pt": "Sua gravação vai para o provedor que você escolher, com sua própria chave de API. Recomendamos o OpenRouter: uma única chave serve para a transcrição e a limpeza.",
     "ru": "Запись отправляется выбранному вами провайдеру с вашим собственным API-ключом. Рекомендуем OpenRouter: один ключ подходит и для распознавания, и для очистки.",
-    "fr": "Votre enregistrement est envoyé au fournisseur de votre choix, avec votre propre clé API. OpenRouter est recommandé : une seule clé suffit pour la transcription et le nettoyage.",
-    "de": "Deine Aufnahme geht mit deinem eigenen API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen ist OpenRouter: Ein Schlüssel reicht für Spracherkennung und Bereinigung."
+    "fr": "Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.",
+    "de": "Deine Aufnahme geht mit deinem API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen: OpenRouter, ein Schlüssel für Spracherkennung und Bereinigung."
   },
   "Recommended": {
     "ja": "おすすめ",

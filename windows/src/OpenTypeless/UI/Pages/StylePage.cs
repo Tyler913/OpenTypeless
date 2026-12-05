@@ -135,12 +135,16 @@ public sealed class StylePage : PageBase
         var otherName = new TextBox { Text = _settings.TranslationOtherLanguage, Width = 180, PlaceholderText = L("语言", "Language") };
         otherName.TextChanged += (_, _) => _settings.TranslationOtherLanguage = otherName.Text;
         _otherLanguage.Add(new CardDivider());
-        _otherLanguage.Add(new CardRow
+        var otherRow = new CardRow
         {
             Glyph = Glyphs.Language, Title = L("语言", "Language"),
             Help = L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt", "By its name: Italiano, 繁體中文, Tiếng Việt…"),
             Trailing = otherName,
-        });
+        };
+        // 180 where there's room, down to 140 in a narrow row, so the title keeps 200 beside the row's padding, icon and
+        // gaps (about 84) (WO-11 R8, as on macOS). Only the field changes width, not the row.
+        otherRow.SizeChanged += (_, e) => otherName.Width = Math.Clamp(e.NewSize.Width - 284, 140, 180);
+        _otherLanguage.Add(otherRow);
         foreach (var element in _otherLanguage) _translation.Body.Add(element);
 
         var chords = TranslationChords.All;

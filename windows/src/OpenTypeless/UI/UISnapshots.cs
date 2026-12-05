@@ -13,8 +13,9 @@ using Windows.Storage.Streams;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English), the tray
-/// popover and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
+/// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
+/// default size and at the minimum, the onboarding, the tray popover, the Scratchpad and each HUD state, and saves them
+/// as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
 /// </summary>
@@ -30,6 +31,14 @@ public static class UISnapshots
         new() { Id = "sample-outlook", App = "olk.exe", Name = "Outlook", Instructions = "Use a more formal tone", Strength = PolishStrength.Standard, Language = "en" },
         new() { Id = "sample-terminal", App = "WindowsTerminal.exe", Name = "Terminal", Strength = PolishStrength.Off },
     ];
+
+    /// <summary>
+    /// The settings window's sizes in DIPs, of the whole window as <see cref="SettingsWindow"/> sets them, in the order
+    /// each page goes through them (WO-11): wide (a smaller screen clamps it), the default, and the minimum the window
+    /// allows (its PreferredMinimumWidth/Height). The pictures are of the client area inside the frame.
+    /// </summary>
+    private static readonly (string Prefix, double Width, double Height)[] SettingsSizes =
+        [("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)];
 
     public static async Task Run(string directory)
     {
@@ -47,15 +56,40 @@ public static class UISnapshots
         {
             Directory.CreateDirectory(directory);
             var controller = new SessionController();
+            var sizes = new List<string>();
             foreach (var language in languages)
             {
                 settings.AppLanguage = language;
                 var window = new SettingsWindow(controller);
+                var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(window.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
+                var scale = WindowHelpers.Scale(window.Hwnd);
+                // Windows stops a window at about the screen's size unless a larger maximum is asked for: the runner's
+                // screen may be smaller than the wide size. Whatever is obtained is logged below.
+                if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                {
+                    presenter.PreferredMaximumWidth = (int)Math.Round(SettingsSizes[0].Width * scale);
+                    presenter.PreferredMaximumHeight = (int)Math.Round(SettingsSizes[0].Height * scale);
+                }
+                sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {
-                    window.Show(page);
-                    await Task.Delay(900);
-                    await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"settings-{language.RawValue()}-{page.RawValue()}.png"));
+                    var name = $"{language.RawValue()}-{page.RawValue()}";
+                    // Every page is laid out wide first, then shrunk to the default and to the minimum in the same
+                    // window, so a view that measured itself once and never shrinks shows up (the heatmap of 306b88c).
+                    // From the work area's corner, so the wide window is on the screen as far as it fits.
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    foreach (var (prefix, width, height) in SettingsSizes)
+                    {
+                        window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+                        if (prefix == "wide") window.Show(page); // the page is built at the wide size
+                        await Task.Delay(prefix == "wide" ? 900 : 600);
+                        var outer = window.AppWindow.Size;
+                        var client = window.AppWindow.ClientSize;
+                        sizes.Add($"{prefix}-{name}: asked {width} × {height} DIP; window {outer.Width} × {outer.Height} px, client {client.Width} × {client.Height} px");
+                        // Only Home's and History's wide pictures are kept: the other pages stop at their form width.
+                        if (prefix == "wide" && page is not (SettingsPage.Home or SettingsPage.History)) continue;
+                        await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"{prefix}-{name}.png"));
+                    }
                 }
                 window.CloseForExit();
 
@@ -113,6 +147,9 @@ public static class UISnapshots
             }
             hud.Show(new HudPhase.Hidden());
             hud.Model.Preview = "";
+            // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);
+            foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
         catch (Exception error)

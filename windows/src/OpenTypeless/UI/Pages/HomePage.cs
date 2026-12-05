@@ -205,6 +205,15 @@ public sealed class HomePage : PageBase
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
+        // Scaled down whole when the column is narrower than the line (a long shortcut or language at the window's
+        // minimum), as macOS's minimumScaleFactor does: never clipped, never under the button, never larger.
+        var fitted = new Viewbox
+        {
+            Child = line,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Body, foreground: Ui.Secondary);
         tip.TextTrimming = TextTrimming.CharacterEllipsis;
         var open = new Button
@@ -221,7 +230,7 @@ public sealed class HomePage : PageBase
         var grid = new Grid { ColumnSpacing = Space.L };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new StackPanel { Spacing = Space.S, Children = { line, tip } });
+        grid.Children.Add(new StackPanel { Spacing = Space.S, Children = { fitted, tip } });
         Grid.SetColumn(open, 1);
         grid.Children.Add(open);
         return grid;
@@ -514,7 +523,10 @@ public sealed class HomePage : PageBase
         Grid.SetColumn(amount, 1);
         var label = Ui.Text(title, TextRole.Body, foreground: Ui.Secondary);
         label.VerticalAlignment = VerticalAlignment.Center;
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        // At the window's minimum the card is about 175 px: a label longer than the room the amount leaves
+        // ("Diesen Monat", "В этом месяце") goes onto a second line between words rather than losing its end. The
+        // amount keeps its full size.
+        label.TextWrapping = TextWrapping.WrapWholeWords;
         var figures = new Grid { ColumnSpacing = Space.S };
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -552,7 +564,7 @@ public sealed class HomePage : PageBase
             },
         };
         var caption = Ui.Text(L($"上限 {cap} 的 {percent}%", $"{percent}% of your {cap} limit"), TextRole.Caption, foreground: Ui.Secondary);
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        caption.TextWrapping = TextWrapping.WrapWholeWords; // whole on a narrow Spend card
         var panel = new StackPanel { Spacing = Space.XS, Margin = margin, Children = { bar, caption } };
         AutomationProperties.SetName(bar, caption.Text);
         return panel;

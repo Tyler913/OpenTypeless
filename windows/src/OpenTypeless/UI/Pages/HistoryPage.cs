@@ -25,6 +25,14 @@ namespace OpenTypeless.UI;
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
+    /// <summary>The list's share of the card, and the narrowest and widest it gets (WO-11 R4, the same on macOS).</summary>
+    private const double ListShare = 0.32, MinListWidth = 240, MaxListWidth = 340;
+    /// <summary>How wide the detail's text, banners and buttons get, from its leading edge (WO-11 R5, the same on macOS).</summary>
+    private const double ReadingWidth = 680;
+
+    /// <summary>The list's width for a card <paramref name="width"/> wide: a third of it, within 240 and 340.</summary>
+    internal static double ListWidth(double width) => Math.Clamp(Math.Round(width * ListShare), MinListWidth, MaxListWidth);
+
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
@@ -104,7 +112,7 @@ public sealed class HistoryPage : PageBase
         Grid.SetRow(_listHost, 1);
         listPane.Children.Add(_listHost);
         var divider = new Border { Background = Palette.Theme("DividerStrokeColorDefaultBrush") };
-        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
+        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MinListWidth) });
         _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
         _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _split.Children.Add(listPane);
@@ -113,6 +121,12 @@ public sealed class HistoryPage : PageBase
         Grid.SetColumn(_detailHost, 2);
         _split.Children.Add(_detailHost);
         _splitCard.Child = _split;
+        // The list follows the card's width (only the column changes, not the card, so this doesn't loop).
+        _splitCard.SizeChanged += (_, e) =>
+        {
+            var width = ListWidth(e.NewSize.Width);
+            if (_split.ColumnDefinitions[0].Width.Value != width) _split.ColumnDefinitions[0].Width = new GridLength(width);
+        };
 
         Accessory = Toolbar();
         Fill.Children.Add(_content);
@@ -822,6 +836,8 @@ public sealed class HistoryPage : PageBase
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
         if (record.OnDeviceChunks is { Count: > 0 }) details.Add(L("本机识别（离线）", "On-device (offline)"));
 
+        // The header, the text and the buttons stop at the reading width, from the pane's leading edge: on a wide
+        // window a dictation doesn't run into 1,000-pixel lines, and the buttons stay under the text they act on.
         var header = new Grid { Padding = new Thickness(16) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -997,19 +1013,33 @@ public sealed class HistoryPage : PageBase
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.Children.Add(header);
+        layout.Children.Add(Reading(header));
         var topDivider = new CardDivider { Inset = 0 };
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
-        var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The scroll bar stays at the pane's edge; only what scrolls stops at the reading width.
+        var scroll = new ScrollViewer { Content = Reading(body), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(scroll, 2);
         layout.Children.Add(scroll);
         var bottomDivider = new CardDivider { Inset = 0 };
         Grid.SetRow(bottomDivider, 3);
         layout.Children.Add(bottomDivider);
-        Grid.SetRow(buttons, 4);
-        layout.Children.Add(buttons);
+        var actions = Reading(buttons);
+        Grid.SetRow(actions, 4);
+        layout.Children.Add(actions);
         return layout;
+    }
+
+    /// <summary>
+    /// <paramref name="content"/> as wide as the pane up to <see cref="ReadingWidth"/>, from the pane's leading edge: a
+    /// star column with a maximum, so it still fills a narrower pane (a MaxWidth on the content itself would centre it).
+    /// </summary>
+    private static Grid Reading(FrameworkElement content)
+    {
+        var column = new Grid();
+        column.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = ReadingWidth });
+        column.Children.Add(content);
+        return column;
     }
 
     /// <summary>

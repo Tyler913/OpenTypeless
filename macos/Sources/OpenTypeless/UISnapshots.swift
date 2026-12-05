@@ -63,10 +63,16 @@ enum UISnapshots {
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
                     .environment(\.controlActiveState, .key)
-                    // Home is laid out wider first and then shrunk to the window's size, as a user narrowing the
-                    // window does: the activity grid must then show fewer weeks, the newest still at the right.
-                    try save(NSHostingView(rootView: view), size: NSSize(width: 960, height: 660), to: url,
-                             shrinkingFrom: page == .home ? NSSize(width: 1500, height: 660) : nil)
+                    // One view in one window goes through the sizes a user drags it through: wide, then the default,
+                    // then the minimum, captured after each resize. A view that measured itself and never shrank (the
+                    // activity grid before 306b88c) shows up in the default and narrow pictures.
+                    let name = "\(language.rawValue)-\(page.rawValue).png"
+                    let wide = page == .home || page == .history
+                    try save(NSHostingView(rootView: view), sizes: [
+                        (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
+                        (settingsDefault, url),
+                        (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
+                    ])
                 }
             }
             for step in OnboardingStep.allCases {
@@ -267,8 +273,21 @@ enum UISnapshots {
         window.orderOut(nil)
     }
 
-    private static func save(_ view: NSView, size: NSSize, to url: URL, titled: Bool = false,
-                             shrinkingFrom wider: NSSize? = nil) throws {
+    /// The Settings window's sizes the off-screen pictures go through (`SettingsWindowController.makeWindow`): wide (a
+    /// maximised large display), the size it opens at, and its minimum (`contentMinSize`). check_snapshots.py checks
+    /// the pictures' widths against these.
+    static let settingsWide = NSSize(width: 1600, height: 1000)
+    static let settingsDefault = NSSize(width: 960, height: 660)
+    static let settingsMinimum = NSSize(width: 860, height: 540)
+
+    private static func save(_ view: NSView, size: NSSize, to url: URL, titled: Bool = false) throws {
+        try save(view, sizes: [(size, url)], titled: titled)
+    }
+
+    /// Lays one view out at each size in turn, in one window, and captures it where a URL is given (nil: only laid out,
+    /// a step the window goes through). A `--live` run captures the real window once, at its own size.
+    private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false) throws {
+        guard let size = sizes.first?.size else { return }
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
@@ -287,28 +306,27 @@ enum UISnapshots {
         window.contentView = view
         if live {
             view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
-            try showAndCapture(window, to: url)
+            if let url = sizes.compactMap(\.url).first { try showAndCapture(window, to: url) }
             return
         }
         window.orderFrontRegardless()
-        if let wider {
-            window.setContentSize(wider)
-            view.frame = NSRect(origin: .zero, size: wider)
+        defer { window.orderOut(nil) }
+        for (size, url) in sizes {
+            window.setContentSize(size)
+            view.frame = NSRect(origin: .zero, size: size)
             view.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-            window.setContentSize(size)
+            // Again after the run loop: a view that recounts from its measured width (the activity grid) settles then.
+            view.layoutSubtreeIfNeeded()
+            guard let url else { continue }
+            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+                throw failure("No bitmap for \(url.lastPathComponent)")
+            }
+            view.cacheDisplay(in: view.bounds, to: rep)
+            guard let data = rep.representation(using: .png, properties: [:]) else {
+                throw failure("PNG encoding failed for \(url.lastPathComponent)")
+            }
+            try data.write(to: url)
         }
-        view.frame = NSRect(origin: .zero, size: size)
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
-            throw failure("No bitmap for \(url.lastPathComponent)")
-        }
-        view.cacheDisplay(in: view.bounds, to: rep)
-        guard let data = rep.representation(using: .png, properties: [:]) else {
-            throw failure("PNG encoding failed for \(url.lastPathComponent)")
-        }
-        try data.write(to: url)
-        window.orderOut(nil)
     }
 }

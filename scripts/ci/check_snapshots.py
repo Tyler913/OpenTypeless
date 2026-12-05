@@ -4,11 +4,15 @@
 This is a rendering smoke test, not a pixel baseline or an interaction test.
 Keep the inventory aligned with SettingsPage, OnboardingStep and UISnapshots on both platforms.
 
+Every Settings page is also captured at the window's minimum (`narrow-*`), Home and History wide too (`wide-*`), after
+resizing one window: their widths are checked, so a capture that ignored the resize fails.
+
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
 """
 import argparse
 from pathlib import Path
+import sys
 
 from PIL import Image
 
@@ -24,11 +28,36 @@ CLOSE_BUTTON_RADIUS = 2
 NOT_KEY = "not key"
 
 
-def inventory(language, live=False):
-    """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it).
+# Every Settings page is captured after a resize, in one window: laid out wide, then at the default size
+# (`settings-*`), then at the minimum (`narrow-*`). Home and History are also kept wide (`wide-*`). The widths at 1x:
+# the default 960 (macOS content, Windows client, in points / DIP), the minimum 860 on both, wide 1600 on macOS. On
+# Windows the runner's screen may clamp the wide size, so a `wide-*` picture there only has to be wider than the default.
+WIDE_PAGES = ("home", "history")
+NARROW_WIDTH = 860
+WIDE_WIDTH = 1600
+SIZE_TOLERANCE = 2  # pixels
 
-    `live`: the macOS `--live` run, which also opens the real menu-bar panel from a status item (`popover-live.png`)."""
-    return ([f"settings-{language}-{page}.png" for page in PAGES]
+
+def settings_pictures(language, page, live=False):
+    """A page's Settings pictures, in reading order: the default size, then the minimum, then wide (Home, History).
+
+    A `--live` run captures the real window at the size it opens at only."""
+    names = [f"settings-{language}-{page}.png"]
+    if not live:
+        names.append(f"narrow-{language}-{page}.png")
+        if page in WIDE_PAGES:
+            names.append(f"wide-{language}-{page}.png")
+    return names
+
+
+def inventory(language, live=False):
+    """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it). The same on both
+    platforms.
+
+    `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` and `wide-*` pictures
+    (a real window at the size it opens at) and also opens the real menu-bar panel from a status item
+    (`popover-live.png`)."""
+    return ([name for page in PAGES for name in settings_pictures(language, page, live)]
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
             + [f"popover-{language}.png", f"scratchpad-{language}.png"]
             + [f"hud-{state}.png" for state in HUD_STATES]
@@ -66,8 +95,48 @@ def not_key(name, image):
             "not red, so the window was captured in the background")
 
 
-def check(directory, language, live=False):
+def current_platform():
+    return "windows" if sys.platform == "win32" else "macos"
+
+
+def scale_of(default_width):
+    """The capture's scale (1, 1.25, 1.5, 2…), from a default-size Settings picture: its width over 960, to a quarter."""
+    return max(0.25, round(default_width / SETTINGS_WIDTH * 4) / 4)
+
+
+def size_errors(widths, language, platform):
+    """Each `narrow-*` / `wide-*` picture whose width shows the window wasn't resized: narrow must be the minimum × the
+    scale (± 2 px); wide 1600 × the scale on macOS, and wider than the default on Windows. `widths`: the decoded
+    pictures' widths by name. The scale is read from the page's default-size picture."""
     errors = []
+    for page in PAGES:
+        default = widths.get(f"settings-{language}-{page}.png")
+        if default is None:
+            continue
+        scale = scale_of(default)
+        narrow_name = f"narrow-{language}-{page}.png"
+        if (narrow := widths.get(narrow_name)) is not None:
+            want = round(NARROW_WIDTH * scale)
+            if abs(narrow - want) > SIZE_TOLERANCE:
+                errors.append(f"{narrow_name}: {narrow} px wide, not the minimum {want} (860 × {scale:g}): "
+                              "the window wasn't shrunk to its minimum before the capture")
+        wide_name = f"wide-{language}-{page}.png"
+        if (wide := widths.get(wide_name)) is not None:
+            if platform == "macos" and wide < round(WIDE_WIDTH * scale) - SIZE_TOLERANCE:
+                errors.append(f"{wide_name}: {wide} px wide, less than {round(WIDE_WIDTH * scale)} "
+                              f"({WIDE_WIDTH} × {scale:g}): the window wasn't widened before the capture")
+            elif platform != "macos" and wide <= default:
+                errors.append(f"{wide_name}: {wide} px wide, no wider than the default picture ({default} px): "
+                              "the window wasn't widened before the capture")
+    return errors
+
+
+def check(directory, language, live=False, platform=None):
+    """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
+    default the one this runs on."""
+    platform = platform or current_platform()
+    errors = []
+    widths = {}
     expected = expected_files(language, live)
     actual = {p.name for p in directory.glob("*.png")}
     for name in sorted(expected - actual):
@@ -93,9 +162,10 @@ def check(directory, language, live=False):
                     raise ValueError("blank or fully transparent image")
                 if live and name.startswith("settings-") and (problem := not_key(name, visible)):
                     errors.append(problem)
+                widths[name] = image.width
         except (OSError, ValueError, SyntaxError) as error:
             errors.append(f"{name}: {error}")
-    return errors
+    return errors + size_errors(widths, language, platform)
 
 
 def main():
@@ -103,8 +173,9 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--lang", required=True)
     parser.add_argument("--live", action="store_true", help="a macOS --live run: also popover-live.png")
+    parser.add_argument("--platform", choices=("macos", "windows"), help="the app's platform (default: this one)")
     args = parser.parse_args()
-    errors = check(args.directory, args.lang, args.live)
+    errors = check(args.directory, args.lang, args.live, args.platform)
     if errors:
         parser.exit(1, "UI smoke test failed:\n" + "\n".join(errors) + "\n")
     print(f"Validated all {len(expected_files(args.lang, args.live))} UI images in {args.directory}")

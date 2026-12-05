@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -13,10 +14,14 @@ public sealed class StylePage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
-    private readonly TextBox _vocabulary;
+    /// <summary>The vocabulary's terms as chips, then the field that adds more.</summary>
+    private readonly ChipPanel _chips = new();
+    private readonly TextBox _addTerm = new() { Width = 180, PlaceholderText = L("添加词条", "Add a term") };
+    /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the chips.</summary>
+    private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
     private readonly DropDownButton _export = new();
-    private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), 13);
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, 13);
+    private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, IconSize.Regular);
     private readonly CardSection _spelling = new() { Title = L("拼写", "Spelling") };
     private bool _showAllLearned;
     /// <summary>How many learned terms show before "Show all": the newest ones.</summary>
@@ -66,9 +71,7 @@ public sealed class StylePage : PageBase
             Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                      "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
         };
-        _vocabulary = Editor(_settings.Vocabulary, 88, L("人名、产品名、项目名，用逗号或换行分隔", "Names, products, projects, separated by commas or lines"),
-                             text => _settings.Vocabulary = text);
-        vocabulary.Body.Add(_vocabulary);
+        vocabulary.Body.Add(VocabularyEditor());
         vocabulary.Body.Add(new CardDivider { Inset = 0 });
         vocabulary.Body.Add(TransferButtons());
         Body.Children.Add(vocabulary);
@@ -226,15 +229,133 @@ public sealed class StylePage : PageBase
                 });
                 break;
             case nameof(AppSettings.Vocabulary):
-                // A term was learned (or forgotten) while the page is open: show it, unless the user is typing.
+                // A term was added, removed, learned or forgotten: show the chips again (the add field keeps its text).
                 DispatcherQueue.TryEnqueue(() =>
                 {
-                    var text = _settings.Vocabulary;
-                    if (_vocabulary.FocusState == FocusState.Unfocused && Normalize(_vocabulary.Text) != text) _vocabulary.Text = text;
+                    RenderChips();
                     _export.IsEnabled = _settings.VocabularyList.Count > 0;
                 });
                 break;
         }
+    }
+
+    // MARK: Vocabulary chips
+
+    /// <summary>
+    /// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
+    /// on Enter or at a comma (a pasted list is split at commas, 、 and line breaks). The stored value stays the
+    /// comma-separated string the prompts and VocabularyHints read; adding goes through ImportVocabulary, so duplicates
+    /// and over-long terms are left out as an import leaves them out. The same as macOS' VocabularyChips.
+    /// </summary>
+    private StackPanel VocabularyEditor()
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, L("添加词条", "Add a term"));
+        _addTerm.VerticalAlignment = VerticalAlignment.Center;
+        _addTerm.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            AddTerms(_addTerm.Text);
+        };
+        // Typing a separator ends the term, as a chip field does.
+        _addTerm.TextChanged += (_, _) =>
+        {
+            if (_addTerm.Text.IndexOfAny(TermSeparators) >= 0) AddTerms(_addTerm.Text);
+        };
+        // A one-line box would keep only a pasted list's first line: take the clipboard's text whole.
+        _addTerm.Paste += async (_, e) =>
+        {
+            e.Handled = true;
+            var content = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
+            if (!content.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text)) return;
+            var pasted = await content.GetTextAsync();
+            var start = Math.Min(_addTerm.SelectionStart, _addTerm.Text.Length);
+            var length = Math.Min(_addTerm.SelectionLength, _addTerm.Text.Length - start);
+            var combined = _addTerm.Text.Remove(start, length).Insert(start, pasted);
+            if (combined.IndexOfAny(TermSeparators) >= 0)
+            {
+                AddTerms(combined);
+            }
+            else
+            {
+                _addTerm.Text = combined;
+                _addTerm.SelectionStart = start + pasted.Length;
+            }
+        };
+        _vocabularyMessage.Visibility = Visibility.Collapsed;
+        RenderChips();
+        return new StackPanel { Spacing = Space.S, Padding = new Thickness(14, 12, 14, 12), Children = { _chips, _vocabularyMessage } };
+    }
+
+    /// <summary>Where a typed or pasted list is split: the vocabulary's own separators plus the ideographic comma.</summary>
+    private static readonly char[] TermSeparators = [',', '，', '、', '\n', '\r'];
+
+    /// <summary>The terms in what was typed or pasted.</summary>
+    private static List<string> TermsIn(string text) =>
+        text.Split(TermSeparators).Select(term => term.Trim(' ', '\t')).Where(term => term.Length > 0).ToList();
+
+    private void AddTerms(string text)
+    {
+        var terms = TermsIn(text);
+        _addTerm.Text = "";
+        if (terms.Count == 0) return;
+        var plan = _settings.ImportVocabulary(terms);
+        // What couldn't go in is said under the chips.
+        var leftOut = plan with { Added = [], Known = 0 };
+        _vocabularyMessage.Text = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(leftOut) : "";
+        _vocabularyMessage.Visibility = _vocabularyMessage.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RenderChips();
+    }
+
+    private void RemoveTerm(int index)
+    {
+        var list = _settings.VocabularyList;
+        if (index < 0 || index >= list.Count) return;
+        list.RemoveAt(index);
+        _settings.Vocabulary = string.Join(", ", list);
+        _vocabularyMessage.Visibility = Visibility.Collapsed;
+        RenderChips();
+    }
+
+    /// <summary>The chips for the vocabulary as it is now, then the add field (kept, with whatever is typed in it).</summary>
+    private void RenderChips()
+    {
+        var hadFocus = _addTerm.FocusState != FocusState.Unfocused;
+        _chips.Children.Clear();
+        var terms = _settings.VocabularyList;
+        for (var i = 0; i < terms.Count; i++) _chips.Children.Add(VocabularyChip(terms[i], i));
+        _chips.Children.Add(_addTerm);
+        if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>A term in an ink outline, with a ✕ that removes it.</summary>
+    private Border VocabularyChip(string term, int index)
+    {
+        var text = Ui.Text(term, TextRole.Body);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxWidth = 400; // a long term is cut with an ellipsis rather than running past the row
+        var remove = new Button
+        {
+            Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
+            Padding = new Thickness(4),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Ui.Label(remove, L($"移除 {term}", $"Remove {term}"));
+        remove.Click += (_, _) => RemoveTerm(index);
+        return new Border
+        {
+            // Ink at 40 %, as on macOS: an outline, never a filled tile.
+            BorderBrush = Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.4),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 1, 2, 1),
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, remove } },
+        };
     }
 
     // MARK: Import and export
@@ -246,7 +367,7 @@ public sealed class StylePage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { Ui.Icon(Glyphs.Import, 13), Ui.Text(L("导入…", "Import…"), 13) },
+                Children = { Ui.Icon(Glyphs.Import, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
             },
         };
         ToolTipService.SetToolTip(import, L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
@@ -382,7 +503,7 @@ public sealed class StylePage : PageBase
         _spelling.Body.Add(new CardDivider());
         var all = new Button
         {
-            Content = Ui.Text(L($"显示全部 {learned.Count} 个", $"Show all {learned.Count}"), 12.5, foreground: Ui.Secondary),
+            Content = Ui.Text(L($"显示全部 {learned.Count} 个", $"Show all {learned.Count}"), TextRole.Caption, Ui.Secondary),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(14, 8, 14, 8),
@@ -399,16 +520,16 @@ public sealed class StylePage : PageBase
 
     private FrameworkElement LearnedRow(LearnedTerm learned)
     {
-        var heard = Ui.Text(L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")), 11.5, foreground: Ui.Secondary);
+        var heard = Ui.Text(L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")), TextRole.Caption, Ui.Secondary);
         heard.TextTrimming = TextTrimming.CharacterEllipsis;
         heard.VerticalAlignment = VerticalAlignment.Center;
-        var term = Ui.Text(learned.Term, 13, FontWeights.Medium);
+        var term = Ui.Text(learned.Term, TextRole.Headline);
         term.VerticalAlignment = VerticalAlignment.Center;
-        var date = Ui.Text(learned.Date.ToLocalTime().ToString("d", Formatting.DateCulture), 11, foreground: Ui.Tertiary);
+        var date = Ui.Text(learned.Date.ToLocalTime().ToString("d", Formatting.DateCulture), TextRole.Caption, Ui.Tertiary);
         date.VerticalAlignment = VerticalAlignment.Center;
         var forget = new Button
         {
-            Content = Ui.Icon(Glyphs.Cancel, 11, Ui.Secondary),
+            Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
             Padding = new Thickness(6),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
@@ -467,7 +588,7 @@ public sealed class StylePage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { Ui.Icon(Glyphs.Add, 12), Ui.Text(L("添加快捷短语", "Add Snippet"), 13) },
+                Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), Ui.Text(L("添加快捷短语", "Add Snippet"), TextRole.Body) },
             },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -489,10 +610,10 @@ public sealed class StylePage : PageBase
 
     private FrameworkElement SnippetRow(Snippet snippet)
     {
-        var trigger = Ui.Text(snippet.Trigger, 13, FontWeights.Medium);
+        var trigger = Ui.Text(snippet.Trigger, TextRole.Headline);
         trigger.TextTrimming = TextTrimming.CharacterEllipsis;
-        var preview = Ui.Text(string.Join(" ↵ ", snippet.Expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries)), 11.5,
-                              foreground: Ui.Secondary);
+        var preview = Ui.Text(string.Join(" ↵ ", snippet.Expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries)),
+                              TextRole.Caption, Ui.Secondary);
         preview.TextTrimming = TextTrimming.CharacterEllipsis;
         preview.MaxLines = 1;
         var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { trigger, preview } };
@@ -537,7 +658,7 @@ public sealed class StylePage : PageBase
             Height = 100,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(expansion, ScrollBarVisibility.Auto);
-        var taken = Ui.Text(L("已经有这个触发词了", "That trigger is already in use"), 11.5, foreground: Palette.Brush(Tint.Orange));
+        var taken = Ui.Text(L("已经有这个触发词了", "That trigger is already in use"), TextRole.Caption, Palette.Brush(Tint.Orange));
         taken.VerticalAlignment = VerticalAlignment.Center;
         var cancel = new Button { Content = L("取消", "Cancel") };
         var save = new Button { Content = L("保存", "Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
@@ -589,7 +710,7 @@ public sealed class StylePage : PageBase
     {
         var button = new Button
         {
-            Content = Ui.Icon(glyph, 11, Ui.Secondary),
+            Content = Ui.Icon(glyph, IconSize.Small, Ui.Secondary),
             Padding = new Thickness(6),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
@@ -610,7 +731,6 @@ public sealed class StylePage : PageBase
             Height = height,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            FontSize = 13.5,
             Margin = new Thickness(6),
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),

@@ -144,31 +144,31 @@ public enum TextRole
 /// <summary>Fluent icon sizes. An icon isn't text: size it with these, not a text role.</summary>
 public static class IconSize
 {
-    public const double Small = 11;
-    public const double Regular = 13;
-    public const double Medium = 16;
-    public const double Large = 20;
-    public const double Hero = 24;
+    public const double Small = 11; // metric: icon.small
+    public const double Regular = 13; // metric: icon.regular
+    public const double Medium = 16; // metric: icon.medium
+    public const double Large = 20; // metric: icon.large
+    public const double Hero = 24; // metric: icon.hero
 }
 
 /// <summary>Spacing on a 4 px grid.</summary>
 public static class Space
 {
-    public const double XS = 4;
-    public const double S = 8;
-    public const double M = 12;
-    public const double L = 16;
-    public const double XL = 24;
-    public const double XXL = 32;
-    public const double XXXL = 48;
+    public const double XS = 4; // metric: space.xs
+    public const double S = 8; // metric: space.s
+    public const double M = 12; // metric: space.m
+    public const double L = 16; // metric: space.l
+    public const double XL = 24; // metric: space.xl
+    public const double XXL = 32; // metric: space.xxl
+    public const double XXXL = 48; // metric: space.xxxl
 }
 
 /// <summary>Corner radii: Windows 11's control and overlay radii (see <see cref="Card"/>), and a key cap's.</summary>
 public static class Radius
 {
-    public const double Control = 4;
-    public const double Overlay = 8;
-    public const double Keycap = 5;
+    public const double Control = 4; // metric: radius.control
+    public const double Overlay = 8; // metric: radius.overlay
+    public const double Keycap = 5; // metric: radius.keycap
 }
 
 /// <summary>
@@ -178,11 +178,11 @@ public static class Radius
 public static class Motion
 {
     /// <summary>Hover, press, a "?" appearing.</summary>
-    public static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(83);
+    public static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(83); // metric: motion.quick
     /// <summary>Page content, a card expanding, a list selection (decelerate).</summary>
-    public static readonly TimeSpan Standard = TimeSpan.FromMilliseconds(167);
+    public static readonly TimeSpan Standard = TimeSpan.FromMilliseconds(167); // metric: motion.standard
     /// <summary>The capsule appearing and going, an onboarding step changing (with <see cref="EmphasizedEasing"/>).</summary>
-    public static readonly TimeSpan Emphasized = TimeSpan.FromMilliseconds(333);
+    public static readonly TimeSpan Emphasized = TimeSpan.FromMilliseconds(333); // metric: motion.emphasized
     /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
     public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
 
@@ -305,12 +305,12 @@ public static class Ui
     {
         block.FontSize = role switch // token-exempt: definition
         {
-            TextRole.Display => 40,
-            TextRole.Title => 28,
-            TextRole.Title2 => 20,
-            TextRole.Headline or TextRole.Body => 14,
-            TextRole.Caption => 12,
-            _ => 15,
+            TextRole.Display => 40, // metric: text.display
+            TextRole.Title => 28, // metric: text.title
+            TextRole.Title2 => 20, // metric: text.title2
+            TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
+            TextRole.Caption => 12, // metric: text.caption
+            _ => 15, // metric: text.reading
         };
         block.FontWeight = role is TextRole.Display or TextRole.Title or TextRole.Title2 or TextRole.Headline
             ? FontWeights.SemiBold
@@ -861,6 +861,65 @@ public sealed class CardDivider : UserControl
     {
         get => _line.Margin.Left;
         set => _line.Margin = new Thickness(value, 0, 0, 0);
+    }
+}
+
+/// <summary>
+/// Children laid out left to right in rows, starting a new row where the next one doesn't fit (chips such as the
+/// vocabulary's terms). Each row's children are centred on the row; a child wider than the whole width gets that width.
+/// The same layout as macOS' <c>ChipFlow</c>.
+/// </summary>
+public sealed class ChipPanel : Panel
+{
+    public double Spacing { get; set; } = Space.S;
+    public double LineSpacing { get; set; } = Space.S;
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(availableSize.Width, double.PositiveInfinity));
+        return Flow(availableSize.Width, place: false);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        Flow(finalSize.Width, place: true);
+        return finalSize;
+    }
+
+    /// <summary>The size of the rows in <paramref name="width"/>, placing each child when <paramref name="place"/>.</summary>
+    private Windows.Foundation.Size Flow(double width, bool place)
+    {
+        var rows = new List<List<UIElement>>();
+        double x = 0;
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            var childWidth = Math.Min(child.DesiredSize.Width, width);
+            if (rows.Count == 0 || (x > 0 && x + childWidth > width))
+            {
+                rows.Add(new List<UIElement>());
+                x = 0;
+            }
+            rows[rows.Count - 1].Add(child);
+            x += childWidth + Spacing;
+        }
+        double y = 0, widest = 0;
+        foreach (var row in rows)
+        {
+            var height = row.Max(child => child.DesiredSize.Height);
+            double left = 0;
+            foreach (var child in row)
+            {
+                var size = child.DesiredSize;
+                var childWidth = Math.Min(size.Width, width);
+                if (place) child.Arrange(new Windows.Foundation.Rect(left, y + (height - size.Height) / 2, childWidth, size.Height));
+                left += childWidth + Spacing;
+            }
+            widest = Math.Max(widest, left - Spacing);
+            y += height + LineSpacing;
+        }
+        var total = rows.Count == 0 ? 0 : y - LineSpacing;
+        return new Windows.Foundation.Size(double.IsInfinity(width) ? widest : width, total);
     }
 }
 

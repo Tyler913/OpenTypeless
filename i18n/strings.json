@@ -5282,15 +5282,6 @@
     "fr": "Recommandé : {0}",
     "de": "Empfohlen: {0}"
   },
-  "Names, products, projects, separated by commas or lines": {
-    "ja": "人名、製品名、プロジェクト名をカンマか改行で区切って入力",
-    "ko": "이름, 제품, 프로젝트를 쉼표나 줄바꿈으로 구분해 입력",
-    "es": "Nombres, productos y proyectos, separados por comas o líneas",
-    "pt": "Nomes, produtos e projetos, separados por vírgulas ou linhas",
-    "ru": "Имена, продукты, проекты через запятую или с новой строки",
-    "fr": "Noms, produits, projets, séparés par des virgules ou des lignes",
-    "de": "Namen, Produkte, Projekte, durch Kommas oder Zeilen getrennt"
-  },
   "Preferences": {
     "ja": "環境設定",
     "ko": "환경설정",
@@ -6199,5 +6190,23 @@
     "ru": "OpenTypeless неожиданно завершился: {0}",
     "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
     "de": "OpenTypeless wurde unerwartet beendet: {0}"
+  },
+  "Add a term": {
+    "ja": "語句を追加",
+    "ko": "용어 추가",
+    "es": "Añadir un término",
+    "pt": "Adicionar um termo",
+    "ru": "Добавить термин",
+    "fr": "Ajouter un terme",
+    "de": "Begriff hinzufügen"
+  },
+  "Remove {0}": {
+    "ja": "{0} を削除",
+    "ko": "{0} 삭제",
+    "es": "Quitar {0}",
+    "pt": "Remover {0}",
+    "ru": "Удалить {0}",
+    "fr": "Retirer {0}",
+    "de": "{0} entfernen"
   }
 }

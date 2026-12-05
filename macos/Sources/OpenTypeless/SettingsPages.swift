@@ -1,3 +1,4 @@
+// design-tokens: strict
 import AppKit
 import Combine
 import SwiftUI
@@ -493,10 +494,10 @@ struct ShortcutPage: View {
                     }
                     VStack(alignment: .leading, spacing: 2) {
                         Text(recorder.isRecording ? L("请按下新的快捷键…", "Press the new shortcut…") : L("按住说话", "Hold to talk"))
-                            .font(.system(size: 13))
+                            .textStyle(.body)
                         if !recorder.isRecording {
                             Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                                .font(.system(size: 11.5))
+                                .textStyle(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
@@ -524,7 +525,7 @@ struct ShortcutPage: View {
                 .rowPadding(.all, 14)
                 if let message = recorder.message {
                     Text(message)
-                        .font(.system(size: 11.5))
+                        .textStyle(.caption)
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
                         .rowPadding(.horizontal, 14)
@@ -581,7 +582,8 @@ struct ShortcutPage: View {
             }
 
             if hotkey == .fn {
-                Banner(symbol: "globe", color: .blue, text: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker")) {
+                // A hint, not a state: the neutral banner with an ink symbol.
+                Banner(symbol: "globe", color: Brand.ink, text: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker")) {
                     HStack(spacing: 8) {
                         HelpTip(text: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
                                         "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker."))
@@ -608,7 +610,7 @@ struct ShortcutPage: View {
         CardRow(title: action.title, help: action.subtitle) {
             HStack(spacing: 8) {
                 if actionRecorder.isRecording, recordingAction == action {
-                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).foregroundStyle(.secondary)
                     Button(L("取消", "Cancel")) { actionRecorder.stop() }.controlSize(.small)
                 } else if let shortcut = settings.shortcut(for: action) {
                     KeyCaps(caps: shortcut.keyCaps)
@@ -788,8 +790,8 @@ private struct ProviderCard: View {
             Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(id.displayName).font(.system(size: 13, weight: .medium))
-                        Text(usage).font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(id.displayName).textStyle(.headline)
+                        Text(usage).textStyle(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     // Nothing to say once the provider works; only a missing key gets a pill.
@@ -797,7 +799,7 @@ private struct ProviderCard: View {
                         StatusPill(text: L("未配置", "Not set"), color: .secondary)
                     }
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.icon(IconSize.small, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
@@ -825,7 +827,7 @@ private struct ProviderCard: View {
                     if id == .openrouter, AppSettings.openRouterKeyFromEnvironment != nil {
                         Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                                "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"))
-                            .font(.system(size: 11.5))
+                            .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.leading, 100)
                     }
@@ -837,7 +839,7 @@ private struct ProviderCard: View {
                         .labelsHidden()
                         .multilineTextAlignment(.leading)
                         .textFieldStyle(.roundedBorder)
-                        .font(.system(size: 12, design: .monospaced))
+                        .font(TextStyle.body.font().monospaced())
                         if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                             Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                         }
@@ -846,19 +848,22 @@ private struct ProviderCard: View {
                         if let url = id.keysURL {
                             Link(destination: url) {
                                 Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
-                                    .font(.system(size: 12))
+                                    .textStyle(.body)
+                                    .foregroundStyle(Brand.ink)
                             }
+                            // An ink link (not the system accent), recognisable by its ↗ glyph, as in the onboarding.
+                            .tint(Brand.ink)
                         } else {
                             Text(id.isLocal
                                  ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
                                  : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
                                      "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"))
-                                .font(.system(size: 11.5)).foregroundStyle(.secondary)
+                                .textStyle(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if let testResult {
                             Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .font(.system(size: 11.5))
+                                .textStyle(.caption)
                                 .foregroundStyle(testResult.color)
                                 .lineLimit(2)
                                 .help(testResult.text)
@@ -1205,7 +1210,7 @@ private struct OnDeviceModelRow: View {
                 case let .downloading(fraction):
                     HStack(spacing: 10) {
                         Text(L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%"))
-                            .font(.system(size: 12))
+                            .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                         Spacer()
@@ -1216,7 +1221,7 @@ private struct OnDeviceModelRow: View {
                     HStack(spacing: 10) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         Text(L("语音模型下载失败", "Couldn't download the speech model"))
-                            .font(.system(size: 12))
+                            .textStyle(.body)
                             .help(message)
                         Spacer()
                         Button(L("重试", "Retry")) { models.install(locale) }.controlSize(.small)
@@ -1231,7 +1236,7 @@ private struct OnDeviceModelRow: View {
     private func notice(symbol: String, text: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).foregroundStyle(.orange)
-            Text(text).font(.system(size: 12))
+            Text(text).textStyle(.body)
             Spacer()
         }
     }
@@ -1373,7 +1378,7 @@ private struct SpeechHostRow: View {
             if hosts.count > 1 {
                 CardDivider()
                 CardRow(title: L("托管方", "Host"), help: subtitle) {
-                    Text(L("自动（按价格）", "Automatic (by price)")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("自动（按价格）", "Automatic (by price)")).textStyle(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -1402,18 +1407,18 @@ private struct PriceRow: View {
     var body: some View {
         CardRow(title: L("价格", "Price"), help: subtitle) {
             if provider == .openrouter {
-                Text(openRouterPrice).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(openRouterPrice).textStyle(.caption).foregroundStyle(.secondary)
             } else if speech {
                 HStack(spacing: 6) {
                     field(\.perMinute)
-                    Text(L("美元/分钟", "$/min")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("美元/分钟", "$/min")).textStyle(.caption).foregroundStyle(.secondary)
                 }
                 .disabled(trimmedModel.isEmpty)
             } else {
                 HStack(spacing: 6) {
-                    Text(L("输入", "In")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("输入", "In")).textStyle(.caption).foregroundStyle(.secondary)
                     field(\.inputPerMillion)
-                    Text(L("输出", "Out")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("输出", "Out")).textStyle(.caption).foregroundStyle(.secondary)
                     field(\.outputPerMillion)
                 }
                 .disabled(trimmedModel.isEmpty)
@@ -1484,7 +1489,7 @@ private struct SpendLimitSection: View {
                         .textFieldStyle(.roundedBorder)
                         .multilineTextAlignment(.trailing)
                         .frame(width: 80)
-                        Text(L("美元/月", "$/month")).font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text(L("美元/月", "$/month")).textStyle(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -1594,7 +1599,7 @@ struct StylePage: View {
             CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.")) {
-                NoteEditor(text: $settings.vocabulary, placeholder: L("人名、产品名、项目名，用逗号或换行分隔", "Names, products, projects, separated by commas or lines"), height: 88)
+                VocabularyChips(settings: settings)
                 CardDivider(inset: 0)
                 transferButtons
             }
@@ -1617,7 +1622,7 @@ struct StylePage: View {
                     CardDivider()
                     Button { showAllLearned = true } label: {
                         Text(L("显示全部 \(learned.count) 个", "Show all \(learned.count)"))
-                            .font(.system(size: 12))
+                            .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .rowPadding(.horizontal, 14)
@@ -1734,7 +1739,7 @@ struct StylePage: View {
     }
 
     /// The first few new terms, what's left out and why, and how many of the file's terms are already in the vocabulary.
-    private static func importSummary(_ plan: VocabularyTransfer.ImportPlan) -> String {
+    static func importSummary(_ plan: VocabularyTransfer.ImportPlan) -> String {
         var parts: [String] = []
         if !plan.added.isEmpty {
             parts.append(plan.added.prefix(10).joined(separator: L("、", ", ")) + (plan.added.count > 10 ? "…" : ""))
@@ -1859,14 +1864,14 @@ struct NoteEditor: View {
 
     var body: some View {
         TextEditor(text: $text)
-            .font(.system(size: 13))
+            .textStyle(.body)
             .scrollContentBackground(.hidden)
             .rowPadding(.all, 10)
             .frame(height: height)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder)
-                        .font(.system(size: 13))
+                        .textStyle(.body)
                         .foregroundStyle(.tertiary)
                         .padding(.horizontal, 5)
                         .rowPadding(.horizontal, 10)
@@ -1874,6 +1879,98 @@ struct NoteEditor: View {
                         .allowsHitTesting(false)
                 }
             }
+    }
+}
+
+/// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
+/// on Return (a pasted list is split at commas, 、 and line breaks). The stored value stays the comma-separated string
+/// the prompts and `VocabularyHints` read; adding goes through `importVocabulary`, so duplicates and over-long terms are
+/// left out as an import leaves them out.
+private struct VocabularyChips: View {
+    @ObservedObject var settings: AppSettings
+    @State private var entry = ""
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ChipFlow {
+                ForEach(Array(settings.vocabularyList.enumerated()), id: \.offset) { index, term in
+                    VocabularyChip(term: term) { remove(at: index) }
+                }
+                TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+                    .multilineTextAlignment(.leading)
+                    .frame(width: 180)
+                    .onSubmit(add)
+                    .onChange(of: entry) {
+                        // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
+                        if entry.contains(where: Self.isSeparator) { add() }
+                    }
+            }
+            if let message {
+                Text(message).textStyle(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .rowPadding(.horizontal, 14)
+        .rowPadding(.vertical, 12)
+    }
+
+    static func isSeparator(_ character: Character) -> Bool {
+        character == "," || character == "，" || character == "、" || character.isNewline
+    }
+
+    /// The terms in what was typed or pasted, split the way the vocabulary is plus the ideographic comma.
+    static func terms(in text: String) -> [String] {
+        text.split(whereSeparator: isSeparator)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+    }
+
+    private func add() {
+        let terms = Self.terms(in: entry)
+        guard !terms.isEmpty else { entry = ""; return }
+        let plan = settings.importVocabulary(terms)
+        // What couldn't go in is said under the chips; the field keeps nothing either way.
+        var leftOut = plan
+        leftOut.added = []
+        leftOut.known = 0
+        message = plan.tooLong + plan.overLimit > 0 ? StylePage.importSummary(leftOut) : nil
+        entry = ""
+    }
+
+    private func remove(at index: Int) {
+        var list = settings.vocabularyList
+        guard list.indices.contains(index) else { return }
+        list.remove(at: index)
+        settings.vocabulary = list.joined(separator: ", ")
+        message = nil
+    }
+}
+
+/// A vocabulary term: the term in an ink outline, with a ✕ that removes it.
+private struct VocabularyChip: View {
+    let term: String
+    let onRemove: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Text(term).textStyle(.body).lineLimit(1).truncationMode(.middle)
+            Button(action: onRemove) {
+                Image(systemName: "xmark").font(.icon(IconSize.small, weight: .semibold))
+                    .frame(width: 16, height: 16)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.secondary)
+            .help(L("移除 \(term)", "Remove \(term)"))
+            .accessibilityLabel(L("移除 \(term)", "Remove \(term)"))
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .padding(.vertical, 3)
+        .overlay(Capsule().strokeBorder(Brand.ink.opacity(0.4)))
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -1927,9 +2024,9 @@ private struct SnippetRow: View {
         HStack(spacing: 10) {
             Button(action: onEdit) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(snippet.trigger).font(.system(size: 13, weight: .medium))
+                    Text(snippet.trigger).textStyle(.headline)
                     Text(snippet.expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ "))
-                        .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                        .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -1985,7 +2082,7 @@ private struct SnippetEditor: View {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
             TextEditor(text: $expansion)
-                .font(.system(size: 13))
+                .textStyle(.body)
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .frame(height: 100)
@@ -1993,7 +2090,7 @@ private struct SnippetEditor: View {
                 .overlay(alignment: .topLeading) {
                     if expansion.isEmpty {
                         Text(L("替换成的内容，可以多行", "What goes in instead (can be several lines)"))
-                            .font(.system(size: 13)).foregroundStyle(.tertiary)
+                            .textStyle(.body).foregroundStyle(.tertiary)
                             .padding(.horizontal, 11).padding(.vertical, 6)
                             .allowsHitTesting(false)
                     }
@@ -2006,7 +2103,7 @@ private struct SnippetEditor: View {
             HStack(spacing: 8) {
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
-                        .font(.system(size: 11.5)).foregroundStyle(.orange)
+                        .textStyle(.caption).foregroundStyle(.orange)
                 }
                 Spacer()
                 Button(L("取消", "Cancel"), action: onDone)
@@ -2031,11 +2128,11 @@ private struct LearnedTermRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(learned.term).font(.system(size: 13, weight: .medium))
+            Text(learned.term).textStyle(.headline)
             Text(L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", ")))
-                .font(.system(size: 11.5)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
+                .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
             Spacer(minLength: 8)
-            Text(learned.date.appFormatted(date: .abbreviated)).font(.system(size: 11)).foregroundStyle(.tertiary)
+            Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
             Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
                 .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
@@ -2062,7 +2159,9 @@ extension DictationRecord.Status {
         case .polishFailed: return .orange
         case .failed: return .red
         case .cancelled: return .gray
-        case .recording, .processing: return .blue
+        // The brand's state roles (WO-03): amber while the voice is taken, ink while it's being worked on.
+        case .recording: return Brand.voice
+        case .processing: return Brand.ink
         }
     }
 }

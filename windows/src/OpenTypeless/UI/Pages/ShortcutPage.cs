@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -157,7 +158,7 @@ public sealed class ShortcutPage : PageBase
         shortcut.Body.Add(current);
         if (_recorder.Message is { } message)
         {
-            var warning = Ui.Text(message, 12, foreground: Palette.Brush(Tint.Orange), wrap: true);
+            var warning = Ui.Text(message, TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
             warning.Margin = new Thickness(14, 0, 14, 10);
             shortcut.Body.Add(warning);
         }
@@ -170,7 +171,7 @@ public sealed class ShortcutPage : PageBase
             var chip = new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = Ui.Text(preset.DisplayName, 13, FontWeights.Medium),
+                Content = Ui.Text(preset.DisplayName, TextRole.Body),
             };
             if (hotkey == preset) chip.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, preset.DisplayName);
@@ -228,13 +229,13 @@ public sealed class ShortcutPage : PageBase
 
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
         {
-            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Blue,
+            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
                 L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")));
         }
         if (actionShortcuts.Any(shortcut => shortcut.BlocksAltGr))
         {
-            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Blue,
+            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
                 L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
                   "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut.")));
         }
@@ -251,7 +252,7 @@ public sealed class ShortcutPage : PageBase
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (_actionRecorder.IsRecording && _recordingAction == action)
         {
-            var prompt = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), 12.5, foreground: Ui.Secondary);
+            var prompt = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Caption, Ui.Secondary);
             prompt.VerticalAlignment = VerticalAlignment.Center;
             row.Children.Add(prompt);
             var cancel = new Button { Content = L("取消", "Cancel") };
@@ -264,7 +265,7 @@ public sealed class ShortcutPage : PageBase
             var change = new Button { Content = L("更改", "Change") };
             change.Click += (_, _) => Record(action);
             row.Children.Add(change);
-            var clear = new Button { Content = Ui.Icon(Glyphs.Cancel, 12) };
+            var clear = new Button { Content = Ui.Icon(Glyphs.Cancel, IconSize.Regular) };
             Ui.Label(clear, L("清除快捷键", "Clear shortcut"));
             clear.Click += (_, _) => _settings.SetShortcut(action, null);
             row.Children.Add(clear);
@@ -315,7 +316,7 @@ public sealed class ShortcutPage : PageBase
                 new Rectangle
                 {
                     RadiusX = 10, RadiusY = 10, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 3, 2 },
-                    Stroke = Palette.Brush(Tint.Accent),
+                    Stroke = Brand.InkBrush,
                 },
                 dot,
             },

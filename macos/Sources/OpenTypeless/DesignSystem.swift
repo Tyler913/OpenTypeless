@@ -102,12 +102,12 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
-        case .display: return 40
-        case .title: return 26
-        case .title2: return 20
-        case .headline, .body: return 13
-        case .caption: return 11
-        case .reading: return 15
+        case .display: return 40 // metric: text.display
+        case .title: return 26 // metric: text.title
+        case .title2: return 20 // metric: text.title2
+        case .headline, .body: return 13 // metric: text.headline, text.body
+        case .caption: return 11 // metric: text.caption
+        case .reading: return 15 // metric: text.reading
         }
     }
 
@@ -149,11 +149,11 @@ private struct TextStyleModifier: ViewModifier {
 
 /// SF Symbol sizes. A symbol isn't text: size it with these and `Font.icon`, not a text style.
 enum IconSize {
-    static let small: CGFloat = 11
-    static let regular: CGFloat = 13
-    static let medium: CGFloat = 16
-    static let large: CGFloat = 20
-    static let hero: CGFloat = 24
+    static let small: CGFloat = 11 // metric: icon.small
+    static let regular: CGFloat = 13 // metric: icon.regular
+    static let medium: CGFloat = 16 // metric: icon.medium
+    static let large: CGFloat = 20 // metric: icon.large
+    static let hero: CGFloat = 24 // metric: icon.hero
 }
 
 extension Font {
@@ -167,32 +167,32 @@ extension Font {
 
 /// Spacing on a 4 pt grid.
 enum Space {
-    static let xs: CGFloat = 4
-    static let s: CGFloat = 8
-    static let m: CGFloat = 12
-    static let l: CGFloat = 16
-    static let xl: CGFloat = 24
-    static let xxl: CGFloat = 32
-    static let xxxl: CGFloat = 48
+    static let xs: CGFloat = 4 // metric: space.xs
+    static let s: CGFloat = 8 // metric: space.s
+    static let m: CGFloat = 12 // metric: space.m
+    static let l: CGFloat = 16 // metric: space.l
+    static let xl: CGFloat = 24 // metric: space.xl
+    static let xxl: CGFloat = 32 // metric: space.xxl
+    static let xxxl: CGFloat = 48 // metric: space.xxxl
 }
 
 /// Corner radii. Nested shapes are concentric: inner radius = outer radius − padding.
 enum Radius {
-    static let control: CGFloat = 6
-    static let keycap: CGFloat = 7
-    static let banner: CGFloat = 12
+    static let control: CGFloat = 6 // metric: radius.control
+    static let keycap: CGFloat = 7 // metric: radius.keycap
+    static let banner: CGFloat = 12 // metric: radius.banner
     /// The macOS 26 grouped-content radius, the same as `Theme.cardRadius`.
-    static let card: CGFloat = 14
+    static let card: CGFloat = 14 // metric: radius.card
 }
 
 /// Animation curves. With `reduced`, use no spring (an instant change or a `quick` fade) and skip decorative motion.
 enum Motion {
     /// Hover, press, a "?" appearing.
-    static let quick = Animation.easeOut(duration: 0.12)
+    static let quick = Animation.easeOut(duration: 0.12) // metric: motion.quick
     /// Page content, a card expanding, a list selection.
-    static let standard = Animation.spring(response: 0.3, dampingFraction: 0.86)
+    static let standard = Animation.spring(response: 0.3, dampingFraction: 0.86) // metric: motion.standard
     /// The capsule appearing and going, an onboarding step changing.
-    static let emphasized = Animation.spring(response: 0.42, dampingFraction: 0.72)
+    static let emphasized = Animation.spring(response: 0.42, dampingFraction: 0.72) // metric: motion.emphasized
 
     /// System Settings → Accessibility → Display → Reduce motion.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -614,6 +614,67 @@ struct CardDivider: View {
         if !inForm {
             Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, inset)
         }
+    }
+}
+
+/// Views laid out left to right in rows, starting a new row where the next one doesn't fit (chips such as the
+/// vocabulary's terms). Each row's views are centred on the row; a view wider than the whole width is offered that
+/// width. The same layout as Windows' `ChipPanel`.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = Space.s
+    var lineSpacing: CGFloat = Space.s
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (_, size) = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        return size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (frames, _) = arrange(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// Each view's frame, and the size of them all.
+    private func arrange(width: CGFloat, subviews: Subviews) -> ([CGRect], CGSize) {
+        var sizes: [CGSize] = []
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
+            sizes.append(size)
+        }
+        // Rows first (the indices each holds), then each view centred on its row's height.
+        var rows: [[Int]] = []
+        var x: CGFloat = 0
+        for (index, size) in sizes.enumerated() {
+            if rows.isEmpty || (x > 0 && x + size.width > width) {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append(index)
+            x += size.width + spacing
+        }
+        var frames = [CGRect](repeating: .zero, count: sizes.count)
+        var y: CGFloat = 0
+        var widest: CGFloat = 0
+        for row in rows {
+            let height = row.map { sizes[$0].height }.max() ?? 0
+            var left: CGFloat = 0
+            for index in row {
+                let size = sizes[index]
+                frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
+                left += size.width + spacing
+            }
+            widest = max(widest, left - spacing)
+            y += height + lineSpacing
+        }
+        let height = rows.isEmpty ? 0 : y - lineSpacing
+        return (frames, CGSize(width: width.isFinite ? width : widest, height: height))
     }
 }
 

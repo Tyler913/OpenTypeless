@@ -141,7 +141,10 @@ struct SettingsSidebar: View {
             Text("OpenTypeless").textStyle(.headline)
             Spacer()
         }
-        .padding(.horizontal, Space.l)
+        // The sidebar keeps its own row margin even with zero insets (the tile sat 10 pt right of the row icons at
+        // Space.l, WO-09 review K3), so 6 pt more lines the tile's left edge up with the icons'.
+        .padding(.leading, 6)
+        .padding(.trailing, Space.l)
         .padding(.top, Space.s)
         .padding(.bottom, Space.m)
         .listRowInsets(EdgeInsets())

@@ -306,5 +306,63 @@
       "removedWords": 0,
       "addedWords": 0
     }
+  ],
+  "_spokenComment": "CleanupDiff.spokenSummary / SpokenSummary: what clean-up changed for a screen reader, the cleaned-up text then the words removed and added. 'labels' are [removed, added, separator] with {0} for the list; the default is English: [\"Removed: {0}.\", \"Added: {0}.\", \", \"]. A word that only changed its capitals within one change isn't listed; Chinese characters in a row are one; each list stops at 12 words and an ellipsis.",
+  "spoken": [
+    {
+      "name": "fillers removed",
+      "raw": "Um, so I think, uh, we should go.",
+      "cleaned": "I think we should go.",
+      "spoken": "I think we should go. Removed: Um, so, uh."
+    },
+    {
+      "name": "self-correction, a capital only is not a change",
+      "raw": "Um, let's meet on Thursday, no, uh, Friday at 3.",
+      "cleaned": "Let's meet on Friday at 3.",
+      "spoken": "Let's meet on Friday at 3. Removed: Um, Thursday, no, uh."
+    },
+    {
+      "name": "words added",
+      "raw": "send it friday",
+      "cleaned": "Send it on Friday.",
+      "spoken": "Send it on Friday. Added: on."
+    },
+    {
+      "name": "a word changed",
+      "raw": "Ship it on Tuesday.",
+      "cleaned": "Ship it on Wednesday.",
+      "spoken": "Ship it on Wednesday. Removed: Tuesday. Added: Wednesday."
+    },
+    {
+      "name": "punctuation and capitals only",
+      "raw": "hello world",
+      "cleaned": "Hello world.",
+      "spoken": "Hello world."
+    },
+    {
+      "name": "Chinese fillers, one run, Chinese labels",
+      "raw": "那个嗯我想说一下，就是明天开会",
+      "cleaned": "我想说一下：明天开会。",
+      "labels": ["删去：{0}。", "新增：{0}。", "、"],
+      "spoken": "我想说一下：明天开会。 删去：那个嗯、就是。"
+    },
+    {
+      "name": "over the cap",
+      "raw": "one two three four five six seven eight nine ten eleven twelve thirteen fourteen keep this.",
+      "cleaned": "Keep this.",
+      "spoken": "Keep this. Removed: one, two, three, four, five, six, seven, eight, nine, ten, eleven, twelve, \u2026."
+    },
+    {
+      "name": "everything removed",
+      "raw": "Um, uh.",
+      "cleaned": "",
+      "spoken": "Removed: Um, uh."
+    },
+    {
+      "name": "both empty",
+      "raw": "",
+      "cleaned": "",
+      "spoken": ""
+    }
   ]
 }

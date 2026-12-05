@@ -498,17 +498,18 @@ private struct SpendLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(title)
-                    .textStyle(.body)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Text(UsageFormat.spend(totals.cost))
-                    .textStyle(.title2, numeric: true)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+            // Label and amount on one line when both fit whole; in a narrow card (the window at its minimum, a long
+            // label such as "В этом месяце") the amount goes under the label instead of either being cut or shrunk.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    label.fixedSize()
+                    Spacer(minLength: 0)
+                    amount.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    label.fixedSize(horizontal: false, vertical: true)
+                    amount
+                }
             }
             if showsSplit, totals.cost > 0 {
                 Text(SpendLine.keepingPartsTogether(split))
@@ -522,6 +523,19 @@ private struct SpendLine: View {
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(totals.cost > 0 ? split : "")
+    }
+
+    private var label: some View {
+        Text(title).textStyle(.body).foregroundStyle(.secondary)
+    }
+
+    /// Never below 0.8 of its size: an amount too long even for a line of its own (a five-figure total) shrinks a
+    /// little rather than being cut.
+    private var amount: some View {
+        Text(UsageFormat.spend(totals.cost))
+            .textStyle(.title2, numeric: true)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
     }
 
     /// "Speech $2.12 · Clean-up $2.55" wraps only at the " · ", never inside a part: a narrow card shows the two parts

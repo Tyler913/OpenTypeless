@@ -21,13 +21,15 @@ from PIL import Image, ImageDraw, ImageFont
 
 from check_snapshots import NOT_KEY, check, expected_files, inventory
 
-# German too: its long words are the first to show text that is cut off or doesn't fit.
-LANGUAGES = {"en": "English", "zh": "Chinese", "de": "German"}
+# German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
+# is the longest language for about 190 keys).
+LANGUAGES = {"en": "English", "zh": "Chinese", "de": "German", "fr": "French"}
 THEMES = ("light", "dark")
 # The language of the live scenarios: one is enough to see the glass and the active window.
 LIVE_LANGUAGE = "en"
-# A scenario takes about 10 s (a live one about 30 s). Six hung ones at this limit still end before the workflow step's
-# 15 minutes, so the report says which scenario and page hung instead of the step being killed silently.
+# A scenario takes about 20 s on macOS with the three sizes per page (a live one about 30 s), under a minute on Windows.
+# After a hang the rest are skipped, so one hung off-screen and one hung live scenario at this limit, plus the others,
+# still end before the workflow step's 15 minutes: the report says which scenario hung instead of the step being killed.
 TIMEOUT = 120
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
@@ -216,7 +218,9 @@ def report(errors, live_errors, live, not_key=()):
     per_scenario = len(expected_files("en"))
     normal = [name for name, *_, is_live in scenarios() if not is_live]
     text = "### Native UI rendering smoke test\n\n"
-    text += (f"{' + '.join(LANGUAGES.values())} × light + dark; {per_scenario} images per scenario. "
+    text += (f"{' + '.join(LANGUAGES.values())} × light + dark; {per_scenario} images per scenario: every Settings "
+             "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
+             "captured after resizing one window. "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors

@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -596,13 +597,23 @@ public sealed class ModelsPage : PageBase
 /// <summary>Free-text model ID with a browse menu of the provider's models (grouped by vendor when long).</summary>
 internal sealed class ModelField : UserControl
 {
+    /// <summary>The model ID's width: 260 wherever there's room, down to 180 in a narrow row (WO-11 R8, as on macOS).</summary>
+    private const double MaxTextWidth = 260, MinTextWidth = 180;
+    /// <summary>
+    /// What the row needs beside the field: its padding, icon and gaps and the browse button (about 130), and 200 for its
+    /// title. At the window's minimum the row is about 540 wide, so the field gives the title room before it would wrap.
+    /// </summary>
+    private const double RowReserve = 330;
+
     private readonly TextBox _text = new()
     {
-        Width = 260,
+        Width = MaxTextWidth,
         PlaceholderText = L("模型 ID", "Model ID"),
     };
     private readonly DropDownButton _browse = new();
     private bool _setting;
+    /// <summary>The row the field is the control of, whose width it follows.</summary>
+    private CardRow? _row;
 
     public Action<string>? TextChanged;
 
@@ -612,10 +623,35 @@ internal sealed class ModelField : UserControl
         {
             if (!_setting) TextChanged?.Invoke(_text.Text.Trim());
         };
-        _browse.Content = Ui.Icon(Glyphs.List, 14);
+        // In a row's Auto column the field is offered any width, so it follows the row's width instead. Looked up on
+        // every Loaded: a page drawn again puts the field in a new row.
+        Loaded += (_, _) =>
+        {
+            if (_row != null) _row.SizeChanged -= OnRowSizeChanged;
+            _row = null;
+            for (var parent = VisualTreeHelper.GetParent(this); parent != null; parent = VisualTreeHelper.GetParent(parent))
+            {
+                if (parent is not CardRow row) continue;
+                _row = row;
+                row.SizeChanged += OnRowSizeChanged;
+                Fit(row.ActualWidth);
+                break;
+            }
+        };
+        _browse.Content = Ui.Icon(Glyphs.List, IconSize.Regular);
         Ui.Label(_browse, L("浏览可用模型", "Browse models"));
         SetModels([]);
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _text, _browse } };
+    }
+
+    private void OnRowSizeChanged(object sender, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
+
+    /// <summary>Only the field's width changes, not the row's, so this doesn't feed back into another SizeChanged.</summary>
+    private void Fit(double rowWidth)
+    {
+        if (rowWidth <= 0) return;
+        var width = Math.Clamp(rowWidth - RowReserve, MinTextWidth, MaxTextWidth);
+        if (_text.Width != width) _text.Width = width;
     }
 
     public string Text
@@ -740,7 +776,7 @@ internal sealed class PriceEditor : UserControl
                 text = L($"输入 {UsageFormat.Rate(p.InputPerMillion ?? 0)} · 输出 {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 百万 token",
                          $"In {UsageFormat.Rate(p.InputPerMillion ?? 0)} · Out {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 1M tokens");
             else text = model.Length == 0 ? "—" : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter");
-            Content = Ui.Text(text, 12.5, foreground: Ui.Secondary);
+            Content = Ui.Text(text, TextRole.Caption, Ui.Secondary);
             IsEnabled = true;
             return;
         }
@@ -894,7 +930,7 @@ internal sealed class HostPicker
             if (_hosts.Any(h => h.Tag.StartsWith("groq", StringComparison.Ordinal)))
                 text += L("想一直用 Groq，就把服务商换成 Groq 并填上它的 Key。", " To always use Groq, choose Groq as the provider and add a Groq key.");
             _row.Help = text;
-            _row.Trailing = Ui.Text(L("自动（按价格）", "Automatic (by price)"), 12.5, foreground: Ui.Secondary);
+            _row.Trailing = Ui.Text(L("自动（按价格）", "Automatic (by price)"), TextRole.Caption, Ui.Secondary);
             return;
         }
 

@@ -3029,8 +3029,8 @@
     "es": "Tu grabación va al proveedor que elijas, con tu propia clave de API. Recomendamos OpenRouter: una sola clave sirve para la transcripción y la limpieza.",
     "pt": "Sua gravação vai para o provedor que você escolher, com sua própria chave de API. Recomendamos o OpenRouter: uma única chave serve para a transcrição e a limpeza.",
     "ru": "Запись отправляется выбранному вами провайдеру с вашим собственным API-ключом. Рекомендуем OpenRouter: один ключ подходит и для распознавания, и для очистки.",
-    "fr": "Votre enregistrement est envoyé au fournisseur de votre choix, avec votre propre clé API. OpenRouter est recommandé : une seule clé suffit pour la transcription et le nettoyage.",
-    "de": "Deine Aufnahme geht mit deinem eigenen API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen ist OpenRouter: Ein Schlüssel reicht für Spracherkennung und Bereinigung."
+    "fr": "Votre enregistrement va au fournisseur de votre choix, avec votre clé API. Recommandé : OpenRouter, une clé pour la transcription et le nettoyage.",
+    "de": "Deine Aufnahme geht mit deinem API-Schlüssel an einen Anbieter deiner Wahl. Empfohlen: OpenRouter, ein Schlüssel für Spracherkennung und Bereinigung."
   },
   "Recommended": {
     "ja": "おすすめ",
@@ -5282,15 +5282,6 @@
     "fr": "Recommandé : {0}",
     "de": "Empfohlen: {0}"
   },
-  "Names, products, projects, separated by commas or lines": {
-    "ja": "人名、製品名、プロジェクト名をカンマか改行で区切って入力",
-    "ko": "이름, 제품, 프로젝트를 쉼표나 줄바꿈으로 구분해 입력",
-    "es": "Nombres, productos y proyectos, separados por comas o líneas",
-    "pt": "Nomes, produtos e projetos, separados por vírgulas ou linhas",
-    "ru": "Имена, продукты, проекты через запятую или с новой строки",
-    "fr": "Noms, produits, projets, séparés par des virgules ou des lignes",
-    "de": "Namen, Produkte, Projekte, durch Kommas oder Zeilen getrennt"
-  },
   "Preferences": {
     "ja": "環境設定",
     "ko": "환경설정",
@@ -6154,5 +6145,131 @@
     "ru": "Добавлено 1 слово",
     "fr": "1 mot ajouté",
     "de": "1 Wort hinzugefügt"
+  },
+  "Diagnostics": {
+    "ja": "診断情報",
+    "ko": "진단 정보",
+    "es": "Diagnóstico",
+    "pt": "Diagnóstico",
+    "ru": "Диагностика",
+    "fr": "Diagnostic",
+    "de": "Diagnose"
+  },
+  "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report": {
+    "ja": "設定、最近の処理時間、アプリのログ。音声入力した内容やキーは含みません。不具合の報告に貼り付けてください",
+    "ko": "설정, 최근 처리 시간, 앱 로그. 받아쓴 내용과 키는 포함되지 않습니다. 버그 신고에 붙여 넣으세요",
+    "es": "Ajustes, tiempos recientes y el registro de la app, sin texto dictado ni claves. Pégalo en un informe de error",
+    "pt": "Configurações, tempos recentes e o registro do app, sem texto ditado nem chaves. Cole em um relatório de erro",
+    "ru": "Настройки, недавние замеры времени и журнал приложения, без надиктованного текста и ключей. Вставьте в отчёт об ошибке",
+    "fr": "Réglages, durées récentes et journal de l’app, sans texte dicté ni clés. Collez-le dans un rapport de bug",
+    "de": "Einstellungen, letzte Zeiten und das App-Protokoll, ohne diktierten Text und ohne Schlüssel. In einen Fehlerbericht einfügen"
+  },
+  "Show log": {
+    "ja": "ログを表示",
+    "ko": "로그 보기",
+    "es": "Mostrar registro",
+    "pt": "Mostrar registro",
+    "ru": "Показать журнал",
+    "fr": "Afficher le journal",
+    "de": "Protokoll zeigen"
+  },
+  "Copy diagnostics": {
+    "ja": "診断情報をコピー",
+    "ko": "진단 정보 복사",
+    "es": "Copiar diagnóstico",
+    "pt": "Copiar diagnóstico",
+    "ru": "Копировать диагностику",
+    "fr": "Copier le diagnostic",
+    "de": "Diagnose kopieren"
+  },
+  "OpenTypeless quit unexpectedly: {0}": {
+    "ja": "OpenTypeless が予期せず終了しました：{0}",
+    "ko": "OpenTypeless가 예기치 않게 종료됨: {0}",
+    "es": "OpenTypeless se cerró inesperadamente: {0}",
+    "pt": "O OpenTypeless fechou inesperadamente: {0}",
+    "ru": "OpenTypeless неожиданно завершился: {0}",
+    "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
+    "de": "OpenTypeless wurde unerwartet beendet: {0}"
+  },
+  "Add a term": {
+    "ja": "語句を追加",
+    "ko": "용어 추가",
+    "es": "Añadir un término",
+    "pt": "Adicionar um termo",
+    "ru": "Добавить термин",
+    "fr": "Ajouter un terme",
+    "de": "Begriff hinzufügen"
+  },
+  "Remove {0}": {
+    "ja": "{0} を削除",
+    "ko": "{0} 삭제",
+    "es": "Quitar {0}",
+    "pt": "Remover {0}",
+    "ru": "Удалить {0}",
+    "fr": "Retirer {0}",
+    "de": "{0} entfernen"
+  },
+  "Removed: {0}.": {
+    "ja": "削除：{0}。",
+    "ko": "삭제: {0}.",
+    "es": "Eliminado: {0}.",
+    "pt": "Removido: {0}.",
+    "ru": "Удалено: {0}.",
+    "fr": "Supprimé : {0}.",
+    "de": "Entfernt: {0}."
+  },
+  "Added: {0}.": {
+    "ja": "追加：{0}。",
+    "ko": "추가: {0}.",
+    "es": "Añadido: {0}.",
+    "pt": "Adicionado: {0}.",
+    "ru": "Добавлено: {0}.",
+    "fr": "Ajouté : {0}.",
+    "de": "Hinzugefügt: {0}."
+  },
+  "Activity, last {0} weeks: no dictations yet": {
+    "ja": "アクティビティ、過去 {0} 週間：まだ音声入力はありません",
+    "ko": "활동, 최근 {0}주: 아직 받아쓰기가 없습니다",
+    "es": "Actividad, últimas {0} semanas: aún no hay dictados",
+    "pt": "Atividade, últimas {0} semanas: ainda sem ditados",
+    "ru": "Активность за последние {0} нед.: диктовок пока нет",
+    "fr": "Activité, {0} dernières semaines : pas encore de dictée",
+    "de": "Aktivität, letzte {0} Wochen: noch keine Diktate"
+  },
+  "Activity, last {0} weeks: 1 dictation on 1 day": {
+    "ja": "アクティビティ、過去 {0} 週間：1 日で 1 回の音声入力",
+    "ko": "활동, 최근 {0}주: 1일 동안 받아쓰기 1회",
+    "es": "Actividad, últimas {0} semanas: 1 dictado en 1 día",
+    "pt": "Atividade, últimas {0} semanas: 1 ditado em 1 dia",
+    "ru": "Активность за последние {0} нед.: 1 диктовка за 1 день",
+    "fr": "Activité, {0} dernières semaines : 1 dictée sur 1 jour",
+    "de": "Aktivität, letzte {0} Wochen: 1 Diktat an 1 Tag"
+  },
+  "Activity, last {0} weeks: {1} dictations on 1 day": {
+    "ja": "アクティビティ、過去 {0} 週間：1 日で {1} 回の音声入力",
+    "ko": "활동, 최근 {0}주: 1일 동안 받아쓰기 {1}회",
+    "es": "Actividad, últimas {0} semanas: {1} dictados en 1 día",
+    "pt": "Atividade, últimas {0} semanas: {1} ditados em 1 dia",
+    "ru": "Активность за последние {0} нед.: диктовок — {1}, за 1 день",
+    "fr": "Activité, {0} dernières semaines : {1} dictées sur 1 jour",
+    "de": "Aktivität, letzte {0} Wochen: {1} Diktate an 1 Tag"
+  },
+  "Activity, last {0} weeks: {1} dictations on {2} days": {
+    "ja": "アクティビティ、過去 {0} 週間：{2} 日で {1} 回の音声入力",
+    "ko": "활동, 최근 {0}주: {2}일 동안 받아쓰기 {1}회",
+    "es": "Actividad, últimas {0} semanas: {1} dictados en {2} días",
+    "pt": "Atividade, últimas {0} semanas: {1} ditados em {2} dias",
+    "ru": "Активность за последние {0} нед.: диктовок — {1}, дней — {2}",
+    "fr": "Activité, {0} dernières semaines : {1} dictées sur {2} jours",
+    "de": "Aktivität, letzte {0} Wochen: {1} Diktate an {2} Tagen"
+  },
+  "; most on {0}": {
+    "ja": "。最も多いのは{0}",
+    "ko": "; {0}에 가장 많음",
+    "es": "; más los {0}",
+    "pt": "; mais às {0}",
+    "ru": "; больше всего — {0}",
+    "fr": " ; surtout le {0}",
+    "de": "; am meisten am {0}"
   }
 }

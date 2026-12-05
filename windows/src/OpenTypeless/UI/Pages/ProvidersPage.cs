@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.UI.Text;
@@ -68,7 +69,7 @@ public sealed class ProvidersPage : PageBase
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { Ui.Icon(Glyphs.Add, 12), new TextBlock { Text = label } },
+                Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), new TextBlock { Text = label } },
             },
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 4, 0, 0),
@@ -113,9 +114,9 @@ internal sealed class ProviderCard : UserControl
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly ProviderId _id;
     /// <summary>The line under the name: what the provider is used for now, or else what it can do here.</summary>
-    private readonly TextBlock _usage = Ui.Text("", 12, foreground: Ui.Secondary);
+    private readonly TextBlock _usage = Ui.Text("", TextRole.Caption, Ui.Secondary);
     private readonly StatusPill _status = new();
-    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, 11);
+    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small);
     private readonly Border _divider = new() { Height = 1 };
     private readonly StackPanel _details = new() { Spacing = 12, Padding = new Thickness(14) };
     private readonly Button _reset = new();
@@ -144,7 +145,7 @@ internal sealed class ProviderCard : UserControl
         var name = new StackPanel
         {
             Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(id.DisplayName(), 13.5, FontWeights.Medium), _usage },
+            Children = { Ui.Text(id.DisplayName(), TextRole.Headline), _usage },
         };
         var header = new Grid
         {
@@ -255,16 +256,16 @@ internal sealed class ProviderCard : UserControl
                 key.Password = (await content.GetTextAsync()).Trim();
             }
         };
-        _details.Children.Add(FieldRow(L("API Key", "API Key"), key, paste));
+        _details.Children.Add(FieldRow(KeyLabel, key, paste));
         if (_id == ProviderId.OpenRouter && AppSettings.OpenRouterKeyFromEnvironment != null)
         {
             var note = Ui.Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                                  "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"),
                                12, foreground: Ui.Secondary, wrap: true);
-            note.Margin = new Thickness(104, 0, 0, 0);
+            note.Margin = new Thickness(LabelColumn() + FieldGap, 0, 0, 0);
             _details.Children.Add(note);
         }
-        _keyError.Margin = new Thickness(104, 0, 0, 0);
+        _keyError.Margin = new Thickness(LabelColumn() + FieldGap, 0, 0, 0);
         _keyError.Visibility = Visibility.Collapsed;
         _details.Children.Add(_keyError);
 
@@ -274,7 +275,6 @@ internal sealed class ProviderCard : UserControl
             PlaceholderText = _id == ProviderId.Custom ? "http://localhost:8000/v1" : _id.DefaultBaseUrl(),
             Text = _settings.BaseUrl(_id),
             FontFamily = new FontFamily("Cascadia Mono,Consolas"),
-            FontSize = 12.5,
         };
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
         _reset.Content = L("恢复默认", "Reset");
@@ -283,7 +283,7 @@ internal sealed class ProviderCard : UserControl
             _settings.SetBaseUrl(_id.DefaultBaseUrl(), _id);
             url.Text = _settings.BaseUrl(_id);
         };
-        _details.Children.Add(FieldRow(L("接口地址", "Base URL"), url, _reset));
+        _details.Children.Add(FieldRow(UrlLabel, url, _reset));
 
         // Link / hint, test result, test button
         var bottom = new Grid
@@ -305,7 +305,7 @@ internal sealed class ProviderCard : UserControl
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Text(L("获取 API Key", "Get an API key"), 12.5), Ui.Icon(Glyphs.OpenInNew, 11) },
+                    Children = { Ui.Text(L("获取 API Key", "Get an API key"), TextRole.Body), Ui.Icon(Glyphs.OpenInNew, IconSize.Small) },
                 },
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, L("获取 API Key", "Get an API key"));
@@ -318,7 +318,7 @@ internal sealed class ProviderCard : UserControl
                                             ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
                                             : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
                                                 "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"),
-                                        12, foreground: Ui.Secondary, wrap: true));
+                                        TextRole.Caption, Ui.Secondary, wrap: true));
         }
         _testResult.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_testResult, 1);
@@ -335,19 +335,47 @@ internal sealed class ProviderCard : UserControl
 
     private void ShowKeySaved(bool saved) => _keyError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
 
+    private static string KeyLabel => L("API Key", "API Key");
+    private static string UrlLabel => L("接口地址", "Base URL");
+    /// <summary>The narrowest the labels' column gets, and the gap between it and the fields.</summary>
+    private const double MinLabelColumn = 96, FieldGap = 8;
+
+    private static TextBlock FieldLabel(string label)
+    {
+        var text = Ui.Text(label, TextRole.Caption, Ui.Secondary);
+        text.FontWeight = FontWeights.Medium; // a weight variant of Caption, never another size
+        return text;
+    }
+
+    /// <summary>
+    /// The labels' column: as wide as the longer of the two labels in the current language (ru "Базовый URL" is near
+    /// 96), never narrower than 96, so the fields under each other start at the same place and no label is cut.
+    /// </summary>
+    private static double LabelColumn()
+    {
+        var widest = MinLabelColumn;
+        foreach (var label in new[] { KeyLabel, UrlLabel })
+        {
+            var text = FieldLabel(label);
+            text.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            widest = Math.Max(widest, Math.Ceiling(text.DesiredSize.Width));
+        }
+        return widest;
+    }
+
     private static Grid FieldRow(string label, FrameworkElement field, Button button)
     {
         var grid = new Grid
         {
-            ColumnSpacing = 8,
+            ColumnSpacing = FieldGap,
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(96) },
+                new ColumnDefinition { Width = new GridLength(LabelColumn()) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
         };
-        var text = Ui.Text(label, 12, FontWeights.Medium, Ui.Secondary);
+        var text = FieldLabel(label);
         text.VerticalAlignment = VerticalAlignment.Center;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         grid.Children.Add(text);
@@ -384,13 +412,13 @@ internal sealed class ProviderCard : UserControl
         _testing = false;
         _test.Content = L("测试连接", "Test");
         var tint = result.Tint;
-        var text = Ui.Text(result.Text, 12, foreground: Palette.Brush(tint));
+        var text = Ui.Text(result.Text, TextRole.Caption, Palette.Brush(tint));
         text.MaxLines = 2;
         text.TextWrapping = TextWrapping.Wrap;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxWidth = 320;
         ToolTipService.SetToolTip(text, result.Text);
-        _testResult.Children.Add(Ui.Icon(result.Ok ? Glyphs.Completed : Glyphs.ErrorBadge, 13, Palette.Brush(tint), filled: true));
+        _testResult.Children.Add(Ui.Icon(result.Ok ? Glyphs.Completed : Glyphs.ErrorBadge, IconSize.Regular, Palette.Brush(tint), filled: true));
         _testResult.Children.Add(text);
         RefreshHeader();
     }

@@ -498,20 +498,21 @@ private struct SpendLine: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                Text(title)
-                    .textStyle(.body)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Text(UsageFormat.spend(totals.cost))
-                    .textStyle(.title2, numeric: true)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+            // Label and amount on one line when both fit whole; in a narrow card (the window at its minimum, a long
+            // label such as "В этом месяце") the amount goes under the label instead of either being cut or shrunk.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                    label.fixedSize()
+                    Spacer(minLength: 0)
+                    amount.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 0) {
+                    label.fixedSize(horizontal: false, vertical: true)
+                    amount
+                }
             }
             if showsSplit, totals.cost > 0 {
-                Text(split)
+                Text(SpendLine.keepingPartsTogether(split))
                     .textStyle(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -522,6 +523,27 @@ private struct SpendLine: View {
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(totals.cost > 0 ? split : "")
+    }
+
+    private var label: some View {
+        Text(title).textStyle(.body).foregroundStyle(.secondary)
+    }
+
+    /// Never below 0.8 of its size: an amount too long even for a line of its own (a five-figure total) shrinks a
+    /// little rather than being cut.
+    private var amount: some View {
+        Text(UsageFormat.spend(totals.cost))
+            .textStyle(.title2, numeric: true)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    /// "Speech $2.12 · Clean-up $2.55" wraps only at the " · ", never inside a part: a narrow card shows the two parts
+    /// on two lines instead of stranding "$2.55" on its own.
+    static func keepingPartsTogether(_ text: String) -> String {
+        text.components(separatedBy: " · ")
+            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "\u{2011}") }
+            .joined(separator: " · ")
     }
 }
 
@@ -627,6 +649,8 @@ struct ActivityHeatmap: View {
     @State private var hovered: Spot?
     /// The width the grid has, weekday labels included.
     @State private var width: CGFloat = 0
+    /// Whether the pointer is over the grid, which shows its "?".
+    @State private var pointerInside = false
 
     private struct Spot: Equatable {
         let week: Int
@@ -663,26 +687,67 @@ struct ActivityHeatmap: View {
         let firstWeekday = Calendar.current.firstWeekday - 1
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
+        let summary = Self.summary(ActivitySummary(columns))
         VStack(alignment: .leading, spacing: Space.s) {
+            // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's.
+            // Without it a narrower window kept the old count of weeks, which overflowed the card and pushed the
+            // newest weeks out of sight on the right. Clipped, so the one frame before the recount stays in the card.
             grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+                .clipped()
                 .overlay(alignment: .topLeading) {
                     if let hovered, columns.indices.contains(hovered.week) {
                         bubble(for: columns[hovered.week][hovered.day], at: hovered, cell: cell, labels: labels)
                     }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                // One element for VoiceOver, the summary, instead of an unlabelled square per day.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(summary)
             HStack(spacing: gap) {
+                // The same summary for the keyboard: the grid itself can't take focus. Shown while the pointer is over
+                // the grid, like a row's "?".
+                HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
                 Spacer()
-                Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
-                ForEach(0..<5) { level in
-                    RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                Group {
+                    Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+                    ForEach(0..<5) { level in
+                        RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                    }
+                    Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
                 }
-                Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+                .accessibilityHidden(true)
             }
-            .accessibilityHidden(true)
         }
+        .onHover { pointerInside = $0 }
+    }
+
+    /// "Activity, last 22 weeks: 141 dictations on 63 days; most on Tuesday": what the grid shows, for VoiceOver and
+    /// the "?" (`ActivitySummary`).
+    static func summary(_ summary: ActivitySummary) -> String {
+        let weeks = UsageFormat.count(summary.weeks)
+        let total = UsageFormat.count(summary.dictations)
+        let days = UsageFormat.count(summary.days)
+        var text: String
+        if summary.dictations == 0 {
+            text = L("活跃度，最近 \(weeks) 周：还没有听写", "Activity, last \(weeks) weeks: no dictations yet")
+        } else if summary.dictations == 1 {
+            text = L("活跃度，最近 \(weeks) 周：1 天，1 次听写", "Activity, last \(weeks) weeks: 1 dictation on 1 day")
+        } else if summary.days == 1 {
+            text = L("活跃度，最近 \(weeks) 周：1 天，\(total) 次听写", "Activity, last \(weeks) weeks: \(total) dictations on 1 day")
+        } else {
+            text = L("活跃度，最近 \(weeks) 周：\(days) 天，\(total) 次听写",
+                     "Activity, last \(weeks) weeks: \(total) dictations on \(days) days")
+        }
+        if let weekday = summary.busiestWeekday {
+            let formatter = DateFormatter()
+            formatter.calendar = Calendar(identifier: .gregorian)
+            formatter.locale = AppLanguage.resolved.locale
+            let name = formatter.standaloneWeekdaySymbols[weekday]
+            text += L("；\(name)最多", "; most on \(name)")
+        }
+        return text
     }
 
     private func grid(_ columns: [[HeatmapCell]], cell: CGFloat, firstWeekday: Int, labels: DayLabels) -> some View {

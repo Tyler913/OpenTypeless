@@ -1,3 +1,4 @@
+// design-tokens: strict
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Text;
@@ -45,7 +46,7 @@ public sealed class AppsPage : PageBase
         var profiles = _settings.AppProfiles;
         if (profiles.Count == 0)
         {
-            var title = Ui.Text(L("还没有应用配置", "No app profiles yet"), 14, FontWeights.SemiBold);
+            var title = Ui.Text(L("还没有应用配置", "No app profiles yet"), TextRole.Headline);
             title.HorizontalAlignment = HorizontalAlignment.Center;
             var text = Ui.Text(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
                                12.5, foreground: Ui.Secondary, wrap: true);
@@ -60,7 +61,7 @@ public sealed class AppsPage : PageBase
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Children =
                 {
-                    Ui.Icon(SettingsPage.Apps.Glyph(), 28, Ui.Tertiary),
+                    Ui.Icon(SettingsPage.Apps.Glyph(), IconSize.Hero, Ui.Tertiary),
                     title,
                     text,
                     add,
@@ -119,7 +120,7 @@ public sealed class AppsPage : PageBase
                 Title = kind.DisplayName(),
                 Subtitle = string.Join(", ", RecommendedApps.All.Where(app => app.Category == kind && app.WindowsIds.Length > 0)
                                                                 .Select(app => app.DisplayName)),
-                Trailing = Ui.Text(kind.Strength().DisplayName(), 14, foreground: Ui.Secondary),
+                Trailing = Ui.Text(kind.Strength().DisplayName(), TextRole.Body, Ui.Secondary),
                 Opacity = _settings.RecommendedAppSettings ? 1 : 0.5,
             });
         }
@@ -136,7 +137,7 @@ public sealed class AppsPage : PageBase
             {
                 Orientation = Orientation.Horizontal,
                 Spacing = 8,
-                Children = { Ui.Icon(Glyphs.Add, 12), new TextBlock { Text = label } },
+                Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), new TextBlock { Text = label } },
             },
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
@@ -223,8 +224,8 @@ internal sealed class AppProfileCard : UserControl
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private AppProfile _profile;
-    private readonly TextBlock _summary = Ui.Text("", 12, foreground: Ui.Secondary);
-    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, 11);
+    private readonly TextBlock _summary = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small);
     private readonly Border _divider = new() { Height = 1 };
     private readonly StackPanel _details = new();
     private readonly TextBox _instructions;
@@ -240,12 +241,13 @@ internal sealed class AppProfileCard : UserControl
 
         // Header (the whole row toggles the card).
         _summary.TextTrimming = TextTrimming.CharacterEllipsis;
-        var titles = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(profile.Name, 13.5, FontWeights.Medium), _summary } };
+        var titles = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(profile.Name, TextRole.Headline), _summary } };
         var header = new Grid
         {
             ColumnSpacing = 12,
             ColumnDefinitions =
             {
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
@@ -253,8 +255,14 @@ internal sealed class AppProfileCard : UserControl
         _chevron.Foreground = Ui.Tertiary;
         _chevron.VerticalAlignment = VerticalAlignment.Center;
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        // The app's own icon, as on macOS: the generic app glyph until it's found (and for good in the UI snapshots).
+        var fallback = Ui.Icon(SettingsPage.Apps.Glyph(), IconSize.Hero, Ui.Tertiary);
+        var icon = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
+        _ = ShowIcon(icon, fallback, profile.App);
+        header.Children.Add(icon);
+        Grid.SetColumn(titles, 1);
         header.Children.Add(titles);
-        Grid.SetColumn(_chevron, 1);
+        Grid.SetColumn(_chevron, 2);
         header.Children.Add(_chevron);
         var toggle = new Button
         {
@@ -303,7 +311,7 @@ internal sealed class AppProfileCard : UserControl
 
         // The app's own clean-up preferences.
         var heading = L("这个应用的整理偏好", "Clean-up preferences for this app");
-        var label = new TitleLine(Ui.Text(heading, 13.5))
+        var label = new TitleLine(Ui.Text(heading, TextRole.Body))
         {
             Help = L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
                      "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
@@ -314,7 +322,6 @@ internal sealed class AppProfileCard : UserControl
             Height = 80,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            FontSize = 13.5,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_instructions, ScrollBarVisibility.Auto);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_instructions, heading);
@@ -326,7 +333,7 @@ internal sealed class AppProfileCard : UserControl
         _details.Children.Add(new StackPanel { Spacing = 6, Padding = new Thickness(14), Children = { label, _instructions } });
 
         // What it matches, and Remove.
-        var executable = Ui.Text(profile.App, 11, foreground: Ui.Tertiary);
+        var executable = Ui.Text(profile.App, TextRole.Caption, Ui.Tertiary);
         executable.IsTextSelectionEnabled = true;
         executable.VerticalAlignment = VerticalAlignment.Center;
         var removeLabel = L("移除", "Remove");
@@ -364,6 +371,14 @@ internal sealed class AppProfileCard : UserControl
     }
 
     /// <summary>Saves one change to this profile, on top of what's stored now.</summary>
+    /// <summary>Puts the executable's icon in <paramref name="holder"/> in place of the glyph, once it's found.</summary>
+    private static async Task ShowIcon(Grid holder, FontIcon fallback, string executable)
+    {
+        if (await AppIcons.Icon(executable) is not { } source) return;
+        holder.Children.Remove(fallback);
+        holder.Children.Add(new Image { Source = source, Width = 28, Height = 28 });
+    }
+
     private void Update(Func<AppProfile, AppProfile> change)
     {
         _profile = change(_settings.AppProfiles.FirstOrDefault(p => p.Id == _profile.Id) ?? _profile);
@@ -538,5 +553,66 @@ internal sealed record RunningApp(string Executable, string Name)
             // No version resource to read.
         }
         return Path.GetFileNameWithoutExtension(path);
+    }
+}
+
+/// <summary>
+/// App icons by executable name ("slack.exe"), looked up once each, as macOS' AppIcons does: the executable's path off the
+/// UI thread (a running copy, else the App Paths registry), then the shell's icon for it at 32 px. None are looked up for
+/// the UI snapshots, which show the generic glyph.
+/// </summary>
+internal static class AppIcons
+{
+    private static readonly Dictionary<string, ImageSource> Cache = new(StringComparer.OrdinalIgnoreCase);
+
+    public static async Task<ImageSource?> Icon(string executable)
+    {
+        if (UISnapshots.Active || string.IsNullOrWhiteSpace(executable)) return null;
+        if (Cache.TryGetValue(executable, out var cached)) return cached;
+        try
+        {
+            if (await Task.Run(() => FindPath(executable)) is not { } path) return null;
+            var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
+            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 32);
+            if (thumbnail == null) return null;
+            var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
+            await bitmap.SetSourceAsync(thumbnail);
+            // Only a found icon is kept: an app that isn't running now may be later.
+            Cache[executable] = bitmap;
+            return bitmap;
+        }
+        catch (Exception)
+        {
+            // No icon to show (the file went, access denied, the shell couldn't make one): the glyph stays.
+            return null;
+        }
+    }
+
+    /// <summary>The full path of <paramref name="executable"/>: a running copy's, else the App Paths registry's.</summary>
+    private static string? FindPath(string executable)
+    {
+        var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+        try
+        {
+            foreach (var process in processes)
+            {
+                if (Win32.ProcessImagePath((uint)process.Id) is { } path
+                    && string.Equals(Path.GetFileName(path), executable, StringComparison.OrdinalIgnoreCase)) return path;
+            }
+        }
+        finally
+        {
+            foreach (var process in processes) process.Dispose();
+        }
+        foreach (var root in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
+        {
+            using var key = root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" + executable);
+            if (key?.GetValue(null) is string value)
+            {
+                var path = Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));
+                if (File.Exists(path)) return path;
+            }
+        }
+        return null;
     }
 }

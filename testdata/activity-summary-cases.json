@@ -1,0 +1,47 @@
+{
+  "_comment": "ActivitySummary: Home's activity grid in numbers for screen readers. 'dictations' are the grid's days in order from 'start', seven to a column; the last 'future' of them are days to come. Expected: weeks (columns), total dictations, days with a dictation, and the busiest weekday (0 = Sunday … 6 = Saturday), null with no dictations or a tie for the most. Read by macos/Tests/TypelessCoreTests/ActivitySummaryTests.swift and windows/tests/TypelessCore.Tests/ActivitySummaryTests.cs.",
+  "cases": [
+    {
+      "name": "nothing dictated",
+      "start": "2026-11-01",
+      "dictations": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      "future": 0,
+      "weeks": 2, "total": 0, "days": 0, "busiest": null
+    },
+    {
+      "name": "one busy Tuesday",
+      "start": "2026-11-01",
+      "dictations": [0, 0, 3, 0, 0, 0, 0],
+      "future": 0,
+      "weeks": 1, "total": 3, "days": 1, "busiest": 2
+    },
+    {
+      "name": "spread over two weeks, Monday busiest",
+      "start": "2026-11-01",
+      "dictations": [0, 2, 1, 0, 0, 0, 1, 0, 2, 1, 1, 0, 0, 0],
+      "future": 0,
+      "weeks": 2, "total": 8, "days": 6, "busiest": 1
+    },
+    {
+      "name": "a tie has no busiest weekday",
+      "start": "2026-11-01",
+      "dictations": [1, 0, 0, 0, 0, 0, 1],
+      "future": 0,
+      "weeks": 1, "total": 2, "days": 2, "busiest": null
+    },
+    {
+      "name": "days to come are not counted",
+      "start": "2026-11-01",
+      "dictations": [1, 0, 0, 5, 9, 9, 9],
+      "future": 3,
+      "weeks": 1, "total": 6, "days": 2, "busiest": 3
+    },
+    {
+      "name": "weeks starting on Monday, Sunday busiest",
+      "start": "2026-11-02",
+      "dictations": [0, 1, 0, 0, 0, 0, 4],
+      "future": 0,
+      "weeks": 1, "total": 5, "days": 2, "busiest": 0
+    }
+  ]
+}

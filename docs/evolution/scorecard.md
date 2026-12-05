@@ -556,6 +556,14 @@ capsule) make the remaining off-screen renders true by construction.
 | 1 · WO-08 accepted | 6.4 | What clean-up changed (compile fix `770dda9`): C1 7.0 → 7.5, D1 6.5 → 7.0, E7 5.5 → 6.0, I2 7.5 → 8.0; 6.285 → 6.375 (`reviews/WO-08-review.md`). |
 | 1 · WO-10 accepted | 6.4 | Tail fix: no score moves; keeps E4's look and closes WO-07 O6 (`reviews/WO-10-review.md`). |
 | **Round 1 final** | **6.4** | **5.825 → 6.375** on PR CI `a8dac19` (2.8.0). The scores that moved: A1 9.0, C1 7.5, D1 7.0, E1 6.0, E2 7.0, E3 6.25, E4 5.0, E5 6.0, E6 7.0, E7 6.0, F1 7.0, F2 4.75, G1 5.5, I2 8.0, I3 8.0. |
+| **Round 2 baseline** | **6.3** | 2.8.0 plus the heatmap fix `306b88c`, re-scored for window sizes ("Round 2 baseline" below): E2 7.0 → 6.5, E6 7.0 → 6.75, E7 6.0 → 5.75, I2 8.0 → 7.75; 6.375 → 6.349. 2.8.0 as released, without the fix: E2 6.0, 6.336. |
+| 2 · WO-11 accepted | 6.4 | Responsive layout at the minimum, default and wide sizes on both platforms (revision `a8f151b`): E2 6.5 → 7.25, E7 5.75 → 6.25, E6 6.75 → 7.0, I2 7.75 → 8.25, E3 6.25 → 6.5, F2 4.75 → 5.0, J2 7.5 → 7.75; 6.349 → 6.411 (`reviews/WO-11-review.md`). |
+| 2 · WO-12 accepted | 6.5 | Local `app.log`, unclean-exit marker, Copy diagnostics (fix `ab5269c`); privacy holds, so H1 stays 8.0: J3 4.5 → 6.5; 6.411 → 6.471 (`reviews/WO-12-review.md`). |
+| 2 · WO-13 accepted | 6.5 | Settings pages: vocabulary chips, every settings page strict, numeric token parity, no system blue, Windows app icons: E3 6.5 → 7.25, E1 6.0 → 6.5; 6.471 → 6.501. Follow-up: processing is crimson, per DESIGN.md (`reviews/WO-13-review.md`). |
+| 2 · WO-14 in part | 6.5 | The panel's recording and processing states in CI, History on tokens: E5 6.0 → 6.5, E7 6.25 → 6.5; 6.501 → 6.511. F2 5.0 → 5.75 is held for R1, the Windows onboarding tile row; on acceptance the overall goes to 6.541 (`reviews/WO-14-review.md`). |
+| 2 · WO-14 accepted | 6.5 | Revision `f1791c4` (tile spacing from App.xaml, no header gap; macOS tiles one VoiceOver group): F2 5.0 → 5.75; 6.511 → 6.541. Follow-up: drop `Math.Floor` at `OnboardingWindow.cs:471` (`reviews/WO-14-review.md`). |
+| 2 · WO-15 accepted | 6.6 | README pictures from CI on both platforms, byte-for-byte regenerable; FAQ: J1 7.0 → 7.5, K1 1.5 → 2.0; 6.541 → 6.571 (`reviews/WO-15-review.md`). |
+| **Round 2 final** | **6.6** | **6.349 → 6.571** (Σ 634.875 → 657.125) at `840a796`; against round 1's 6.375, +0.196. See "Round 2 final" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -587,3 +595,150 @@ which still rounds to 6.4. WO-09 adds I2 7.0 → 7.5, already counted in the I2 
 - Reduce Motion;
 - VoiceOver and Narrator announcements;
 - truthful snapshots.
+
+---
+
+# Round 2 baseline: 2.8.0 plus the heatmap fix
+
+*Judge, 2026-12-05. Branch `claude/evolution-round-2` at `306b88c` (2.8.0, released 2026-12-05, plus the
+orchestrator's fix for Home's activity grid). Snapshots: main's CI run `47380504111` (commit `0e4805a` = 2.8.0),
+`snapshots-macos-arm64` and `snapshots-windows-x64`, all six scenarios through their contact sheets and the de/en Home,
+History and Settings pages at full size. The fix's own CI (`47500198317` macOS, `47500200076` Windows) was still running
+when I scored, so the fix is judged from the code.*
+
+## What changed my view: the window was never part of the test
+
+The owner narrowed the Settings window and Home's activity grid kept its old number of weeks: it ran into the Spend
+card and the newest weeks were cut off. The mechanism (read in `git show 306b88c`): on macOS the grid's frame had no
+`minWidth: 0`, so the width it measured for itself (`HomePage.swift:687`, `onGeometryChange`) never fell below what it
+had already drawn; on Windows a `Grid` column arranges a child at its desired width when that is wider than the column,
+so `ActualWidth` never shrank (`HomePage.cs:705-718`). The fix is right on both platforms and adds a "lay out at 1500,
+then shrink to 960" pass for the macOS Home snapshot (`UISnapshots.swift:66-69`).
+
+**Round 1 over-scored E2.** I accepted WO-05 on pictures taken at one size (960 × 660) and wrote "the last heatmap
+column within 16 of the card's inner right edge" as a check without asking what happens when the window changes. The
+signature element of the page broke on the most ordinary thing a user does with a window. At 2.8.0 as released E2 is
+**6.0**, not 7.0. With the fix, and nothing else seen yet, it is **6.5**.
+
+I then read every page for the same class of fault (self-measuring views, fixed widths, unbounded line lengths, windows
+sized without the screen). The full list, R1–R14, is in `work-orders/WO-11-responsive-layout.md`. In short:
+- **Fixed both ways, confirmed by the code:** History's list is 270 at every size and its text has no line-length
+  limit (`HistoryPage.swift:52, 425-428`; `HistoryPage.cs:107`); the Scratchpad's text runs the full window width.
+- **Windows only, confirmed by the code:** Home's headline is a horizontal `StackPanel` that can't shrink
+  (`HomePage.cs:196-205`; macOS scales it, `HomePage.swift:158-161`); row titles sit in an `Auto` column, so they are
+  hard-clipped rather than wrapped (`DesignSystem.cs:622-634`); the Settings, Onboarding and Scratchpad windows are
+  sized without the work area and `Center()` can put the title bar above the screen (`SettingsWindow.xaml.cs:41-42,
+  240-245`; `OnboardingWindow.cs:133`); only one onboarding step can scroll in a fixed, non-resizable window
+  (`OnboardingWindow.cs:229`), so Windows text scaling or a small laptop screen clips the others.
+- **Never rendered:** the minimum window (860 × 540, which leaves Home 576 pt of content on macOS and about 556 px on
+  Windows), any wide window, and French, which is as long as German and the longest translation for as many strings
+  (193 each in `i18n/strings.json`; ru 106).
+- **Fine:** settings forms and Home are capped and centred when wide (`Theme.formWidth` 720 / `FormWidth` 784;
+  `dashboardWidth` 900 / 1012); both popovers clamp their height to the screen (`StatusPopover.swift:79-80`,
+  `PopoverWindow.cs:152-153`).
+
+## Scores that move (all others stay at their round-1 final value)
+
+| Dimension | Weight | Round 1 final | Round 2 baseline | Why |
+|---|---:|---:|---:|---|
+| E2 Home | 2.5 | 7.0 | **6.5** | Over-scored: the grid overflowed on narrowing (6.0 at 2.8.0). The fix is right (`HomePage.swift:679-681`, `HomePage.cs:714-718`), so 6.5, but the Windows headline still can't shrink (`HomePage.cs:196-205`) and nothing has been seen at the minimum or wide. |
+| E6 Onboarding | 1.5 | 7.0 | **6.75** | Windows: a fixed 640 × 620 window, not resizable and not clamped to the work area (`OnboardingWindow.cs:127-134`), with three of four steps unable to scroll (`:229`). On 1366 × 768 at 125 % or with Windows text size above 100 %, the steps clip and the footer can fall under the taskbar. German step 2 still scrolls (WO-07 note). |
+| E7 History & Scratchpad | 1 | 6.0 | **5.75** | History's text has no reading width and its list no proportion (`HistoryPage.swift:52, 425-428`; `HistoryPage.cs:107`): on a wide window a dictation reads as 1,000+ pt lines. The Scratchpad's full-width text was priced in at round 0; History's wasn't. |
+| I2 Test coverage | 3 | 8.0 | **7.75** | The snapshot suite rendered one size only (`UISnapshots.swift:66` before `306b88c`; `UISnapshots.cs:52-58` never resizes), so a layout fault the owner found in minutes escaped every round-1 check. `306b88c` covers macOS Home only. |
+
+**Considered and kept:**
+- **E3 6.25:** settings forms are capped and centred on both platforms and the minimum leaves them 640 pt / 556 px. The
+  Windows `TitleLine` clipping and fixed field widths are real, but not yet seen to bite in en/zh/de at the minimum.
+  WO-11 will show it either way.
+- **E5 6.0:** the panels clamp to the screen.
+- **I3 8.0:** the headline-scaling drift is small next to the parity the cores keep.
+- **J1 7.0:** the README pictures are now three redesigns stale, but staleness was already priced in at round 0.
+- **J2 7.5:** fr and ru are never rendered; WO-11 adds fr.
+- **G2 3.0:** 2.8.0 is still unsigned and un-notarised; the WinGet publish of 2.8.0 failed on the owner's token scope.
+- **H2 5.0, J3 4.5, K1 1.5 (3 stars):** unchanged.
+
+## Overall
+
+Σ weight × score = 637.5 − 1.25 (E2) − 0.375 (E6) − 0.25 (E7) − 0.75 (I2) = **634.875**, so **6.35, which rounds to
+6.3**. 2.8.0 as released (E2 6.0) is 633.625, **6.34**. Round 1 ended at 6.375 (6.4): the drop is the honest price of
+judging the windows at one size.
+
+## Lowest five now
+
+K1 1.5, G2 3.0, J3 4.5, F2 4.75, E4 5.0 (the capsule's look is frozen; its remaining points are announcements and
+contrast, already done). J3 and F2 are the two the agents can still move; both are ordered for round 2.
+
+## Round 2 plan (detail in `work-orders/INDEX.md`)
+
+| WO | Batch | Expected moves |
+|---|---|---|
+| WO-11 Every page at every window size (Part M macOS, Part W Windows) | 1 | E2 6.5 → 7.25, E7 5.75 → 6.25, E6 6.75 → 7.0, I2 7.75 → 8.25, E3 6.25 → 6.5, F2 4.75 → 5.0, J2 7.5 → 7.75 |
+| WO-12 Local log, unclean-exit marker, Copy diagnostics | 1 | J3 4.5 → 6.5 |
+| WO-13 Settings pages pass | 2 | E3 6.5 → 7.25, E1 6.0 → 6.5 |
+| WO-14 Accessibility follow-ups, History tokens, panel states | 2 | F2 5.0 → 5.75, E5 6.0 → 6.5, E7 6.25 → 6.5 |
+| WO-15 README pictures from CI, FAQ | 3 | J1 7.0 → 7.5, K1 1.5 → 2.0 |
+
+If every order is accepted, Σ = 657.1, about **6.6**.
+
+## For the owner (not work orders)
+
+1. **WinGet:** give `WINGET_TOKEN` the `workflow` scope and re-run the 2.8.0 publish job.
+2. **Unchanged from round 0:** notarisation, Windows signing, signed updates (an offline Ed25519 key), the launch
+   (K1). These are still the largest gains on the board: G2 alone weighs 6.
+3. **Decide on the macOS Keychain (H2).** Should keys move back into the Keychain now that the release certificate is
+   stable? It costs one password prompt at migration, and every ad hoc developer build would prompt.
+4. **One sitting with VoiceOver and Narrator** after WO-14, using the strings its report lists. F2 can't go above 6
+   without it.
+5. **One live look after WO-11:** drag the Settings window from its minimum to full screen on each platform.
+
+
+## Round 2 final
+
+*Judge, 2026-12-05. Branch `claude/evolution-round-2` at `840a796`. All five orders are accepted. Last CI: macOS
+47522732052 and Windows 47522734191 on `f1791c4`, both green.*
+
+### Scores that moved in round 2
+
+| Dimension | Weight | Round 2 baseline | Round 2 final | By |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.0 | **6.5** | WO-13 |
+| E2 Home | 2.5 | 6.5 | **7.25** | WO-11 |
+| E3 Settings pages | 2 | 6.25 | **7.25** | WO-11, WO-13 |
+| E5 Menu-bar panel / tray flyout | 1.5 | 6.0 | **6.5** | WO-14 |
+| E6 Onboarding (visual) | 1.5 | 6.75 | **7.0** | WO-11 |
+| E7 History & Scratchpad | 1 | 5.75 | **6.5** | WO-11, WO-14 |
+| F2 Accessibility | 4 | 4.75 | **5.75** | WO-11, WO-14 |
+| I2 Test coverage | 3 | 7.75 | **8.25** | WO-11 |
+| J1 Docs | 2 | 7.0 | **7.5** | WO-15 |
+| J2 Localization | 2 | 7.5 | **7.75** | WO-11 |
+| J3 Observability & diagnostics | 3 | 4.5 | **6.5** | WO-12 |
+| K1 Community & discoverability | 4 | 1.5 | **2.0** | WO-15 |
+
+All other dimensions keep their round-1 final values: A1 9.0, A2 6.0, B1 7.0, C1 7.5, D1 7.0, E4 5.0, F1 7.0, G1 5.5,
+G2 3.0, H1 8.0, H2 5.0, I1 6.5, I3 8.0.
+
+Σ weight × score goes from 634.875 to **657.125**, so the overall is **6.57** (shown as 6.6). That is exactly the round-2
+plan's figure if every order were accepted.
+
+**What made round 2 work:**
+- Every page is now rendered at three window sizes and in four languages, so a layout fault like the heatmap's
+  can't pass unseen again.
+- The settings pages and History are on the tokens, and numeric parity is enforced.
+- There is a local, redacted log, and a report the user controls.
+- The README pictures can be rebuilt from CI.
+
+Two orders needed one revision each, both for Windows-only layout details caught in the pictures: WO-11's clipped
+subtitles and WO-14's tile row.
+
+### Lowest now
+
+| Dimension | Score | Who can move it |
+|---|---:|---|
+| K1 | 2.0 | The owner's launch. |
+| G2 | 3.0 | Signing, notarisation and WinGet: owner accounts and keys. |
+| E4 | 5.0 | The capsule's look is frozen by the owner. |
+| H2 | 5.0 | The Keychain decision. |
+| G1 | 5.5 | Windows on-device first run. |
+| F2 | 5.75 | Above 6 needs the owner's VoiceOver and Narrator pass. |
+
+The agents can still move G1, A1 (B5/B6), D1 (links and CLI) and I1. The large weights, G2 and K1, are the owner's.

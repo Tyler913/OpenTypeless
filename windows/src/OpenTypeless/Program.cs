@@ -51,6 +51,13 @@ public static class Program
             {
                 while (signal.WaitOne()) ActivationRequested?.Invoke();
             }) { IsBackground = true, Name = "OpenTypeless activation" }.Start();
+            // app.log's launch line, and the previous run's marker if it didn't quit normally (see AppLog). Only the copy
+            // that runs: a second launch that just activates this one mustn't touch the marker.
+            Services.AppLog.Launched();
+            AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            {
+                if (e.ExceptionObject is Exception error) Services.AppLog.Crash("domain", error);
+            };
         }
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

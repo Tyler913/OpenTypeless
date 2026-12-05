@@ -20,6 +20,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The open-application event that says "login item" is only current while launching.
         launchedAtLogin = LaunchAtLogin.wasLaunchedAtLogin()
+        // app.log's launch line, and the previous run's marker if it didn't quit normally (see AppLog).
+        AppLog.launched()
+        AppLog.showCopied = { [weak self] in self?.controller.hud.show(.copied, autoHideAfter: 1.6) }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -74,6 +77,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // taken for the send key then, and kept from the app for nothing.
         controller.$state
             .sink { [weak self] state in self?.updateSendKey(state) }
+            .store(in: &cancellables)
+
+        // Permission changes go in app.log (granted or not, nothing else).
+        PermissionsMonitor.shared.$microphoneGranted.removeDuplicates().dropFirst()
+            .sink { AppLog.info("permissions", "microphone \($0 ? "granted" : "not granted")") }
+            .store(in: &cancellables)
+        PermissionsMonitor.shared.$accessibilityGranted.removeDuplicates().dropFirst()
+            .sink { AppLog.info("permissions", "accessibility \($0 ? "granted" : "not granted")") }
             .store(in: &cancellables)
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
@@ -148,6 +159,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ScratchpadStore.shared.flush()
         // And mustn't leave the speakers muted.
         OutputMute.restoreLeftover()
+        // Last: a quit that gets this far was a normal one.
+        AppLog.quit()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

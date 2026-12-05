@@ -18,6 +18,8 @@ using Windows.Storage.Pickers;
 
 namespace OpenTypeless.UI;
 
+// design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+
 /// <summary>
 /// Every dictation, newest first and grouped by day, under a search box; the selected one's text, details and actions on
 /// the right, in one card. How much the recordings take and how long they're kept, exporting what the list shows, and
@@ -25,6 +27,14 @@ namespace OpenTypeless.UI;
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
+    /// <summary>The list's share of the card, and the narrowest and widest it gets (WO-11 R4, the same on macOS).</summary>
+    private const double ListShare = 0.32, MinListWidth = 240, MaxListWidth = 340;
+    /// <summary>How wide the detail's text, banners and buttons get, from its leading edge (WO-11 R5, the same on macOS).</summary>
+    private const double ReadingWidth = 680;
+
+    /// <summary>The list's width for a card <paramref name="width"/> wide: a third of it, within 240 and 340.</summary>
+    internal static double ListWidth(double width) => Math.Clamp(Math.Round(width * ListShare), MinListWidth, MaxListWidth);
+
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
@@ -40,7 +50,7 @@ public sealed class HistoryPage : PageBase
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
         Margin = new Thickness(10, 10, 10, 4),
     };
-    private readonly TextBlock _storage = Ui.Text("…", 13);
+    private readonly TextBlock _storage = Ui.Text("…", TextRole.Body);
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -54,7 +64,7 @@ public sealed class HistoryPage : PageBase
     private readonly ListView _list;
     private ObservableCollection<Entry> _entries = [];
     private readonly Border _listHost = new();
-    private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), 12, foreground: Ui.Secondary);
+    private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), TextRole.Body, Ui.Secondary);
     private readonly ContentControl _detailHost = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -104,7 +114,7 @@ public sealed class HistoryPage : PageBase
         Grid.SetRow(_listHost, 1);
         listPane.Children.Add(_listHost);
         var divider = new Border { Background = Palette.Theme("DividerStrokeColorDefaultBrush") };
-        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(270) });
+        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MinListWidth) });
         _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
         _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _split.Children.Add(listPane);
@@ -113,6 +123,12 @@ public sealed class HistoryPage : PageBase
         Grid.SetColumn(_detailHost, 2);
         _split.Children.Add(_detailHost);
         _splitCard.Child = _split;
+        // The list follows the card's width (only the column changes, not the card, so this doesn't loop).
+        _splitCard.SizeChanged += (_, e) =>
+        {
+            var width = ListWidth(e.NewSize.Width);
+            if (_split.ColumnDefinitions[0].Width.Value != width) _split.ColumnDefinitions[0].Width = new GridLength(width);
+        };
 
         Accessory = Toolbar();
         Fill.Children.Add(_content);
@@ -160,7 +176,7 @@ public sealed class HistoryPage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { Ui.Icon(Glyphs.OpenFile, 13), Ui.Text(L("转写文件…", "Transcribe File…"), 13) },
+                Children = { Ui.Icon(Glyphs.OpenFile, 13), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
             },
         };
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -368,11 +384,11 @@ public sealed class HistoryPage : PageBase
             Children =
             {
                 Ui.Icon(Glyphs.Microphone, 36, Ui.Tertiary),
-                Line(Ui.Text(L("还没有听写记录", "No dictations yet"), 14, FontWeights.SemiBold)),
+                Line(Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Headline)),
                 Line(Ui.Text(L($"按住 {hotkey} 说话，每次听写都会保存在这里。", $"Hold {hotkey} and talk. Every dictation is kept here."),
-                             12, foreground: Ui.Secondary, wrap: true)),
+                             TextRole.Body, Ui.Secondary, wrap: true)),
                 Line(Ui.Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."),
-                             12, foreground: Ui.Secondary, wrap: true)),
+                             TextRole.Body, Ui.Secondary, wrap: true)),
             },
         };
     }
@@ -520,7 +536,7 @@ public sealed class HistoryPage : PageBase
             container.IsTabStop = false;
             container.MinHeight = 0;
             container.Padding = new Thickness(12, 10, 12, 2);
-            holder.Child = Ui.Text(entry.Title ?? "", 11.5, FontWeights.SemiBold, Ui.Secondary);
+            holder.Child = Weighted(Ui.Text(entry.Title ?? "", TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
         }
         args.Handled = true;
     }
@@ -696,6 +712,8 @@ public sealed class HistoryPage : PageBase
             // The tint is a fixed colour, so it's swapped when the theme changes while the page is open.
             text.ActualThemeChanged += (_, _) => highlighter.Background = AddedTint(Brand.ThemeOf(text));
         }
+        // The strike-through and tint are visual only: Narrator reads the text and then what changed.
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, SpokenChanges(segments));
         var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true));
         return view;
@@ -704,6 +722,13 @@ public sealed class HistoryPage : PageBase
     /// <summary>The caret colour at 14 %: what clean-up added or changed.</summary>
     private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>
         new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Caret.Dark : Brand.Caret.Light, 0.14));
+
+    /// <summary>The Changes view for Narrator: "I think we should go. Removed: Um, so, uh." (<see cref="CleanupDiff.SpokenSummary"/>).</summary>
+    private static string SpokenChanges(List<CleanupDiff.Segment> segments) =>
+        CleanupDiff.SpokenSummary(segments,
+                                  words => L($"删去：{words}。", $"Removed: {words}."),
+                                  words => L($"新增：{words}。", $"Added: {words}."),
+                                  L("、", ", "));
 
     /// <summary>"Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); null when only whitespace changed.</summary>
     private static string? CleanupCaption(List<CleanupDiff.Segment> segments)
@@ -747,40 +772,47 @@ public sealed class HistoryPage : PageBase
         var leading = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6,
-            Children = { Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), 11.5, FontWeights.Medium, Ui.Secondary) },
+            Children = { Weighted(Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Caption, Ui.Secondary), FontWeights.Medium) },
         };
         if (record.Status != DictationStatus.Done)
         {
             leading.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = Palette.Brush(record.Status.Tint()), VerticalAlignment = VerticalAlignment.Center });
-            leading.Children.Add(Ui.Text(record.Status.Label(), 11, FontWeights.Medium, Palette.Brush(record.Status.Tint())));
+            leading.Children.Add(Weighted(Ui.Text(record.Status.Label(), TextRole.Caption, Palette.Brush(record.Status.Tint())), FontWeights.Medium));
         }
         meta.Children.Add(leading);
-        var duration = Ui.Text(Formatting.DurationLabel(record.Duration), 11.5, foreground: Ui.Tertiary);
+        var duration = Ui.Text(Formatting.DurationLabel(record.Duration), TextRole.Caption, Ui.Tertiary);
         Grid.SetColumn(duration, 1);
         meta.Children.Add(duration);
 
         var row = new StackPanel { Spacing = 3, Padding = new Thickness(0, 7, 0, 7), Children = { meta } };
-        if (record.IsFile && record.SourceName is { } name) row.Children.Add(FileName(name, 11.5));
+        if (record.IsFile && record.SourceName is { } name) row.Children.Add(FileName(name));
         if (progress != null)
         {
-            row.Children.Add(Ui.Text(progress.Label, 12, foreground: Ui.Secondary));
+            row.Children.Add(Ui.Text(progress.Label, TextRole.Caption, Ui.Secondary));
             row.Children.Add(FileProgressBar(progress));
             return row;
         }
-        var text = Ui.Text(Preview(record), 13, foreground: record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
+        var text = Ui.Text(Preview(record), TextRole.Body, record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
         text.MaxLines = 2;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(text);
         return row;
     }
 
-    /// <summary>The name of the file a record was transcribed from, after a file icon.</summary>
-    private static FrameworkElement FileName(string name, double size)
+    /// <summary>A weight variant of a text role (never another size).</summary>
+    private static TextBlock Weighted(TextBlock block, global::Windows.UI.Text.FontWeight weight)
     {
-        var text = Ui.Text(name, size, FontWeights.Medium, Ui.Secondary);
+        block.FontWeight = weight;
+        return block;
+    }
+
+    /// <summary>The name of the file a record was transcribed from, after a file icon.</summary>
+    private static FrameworkElement FileName(string name)
+    {
+        var text = Weighted(Ui.Text(name, TextRole.Caption, Ui.Secondary), FontWeights.Medium);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Page, size, Ui.Secondary), text } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Ui.Secondary), text } };
     }
 
     /// <summary>How far a file being transcribed has got: a bar when that can be measured, moving dots otherwise.</summary>
@@ -822,6 +854,8 @@ public sealed class HistoryPage : PageBase
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
         if (record.OnDeviceChunks is { Count: > 0 }) details.Add(L("本机识别（离线）", "On-device (offline)"));
 
+        // The header, the text and the buttons stop at the reading width, from the pane's leading edge: on a wide
+        // window a dictation doesn't run into 1,000-pixel lines, and the buttons stay under the text they act on.
         var header = new Grid { Padding = new Thickness(16) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -830,8 +864,8 @@ public sealed class HistoryPage : PageBase
             Spacing = 3,
             Children =
             {
-                Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), 14, FontWeights.SemiBold),
-                Ui.Text(string.Join(" · ", details), 11.5, foreground: Ui.Secondary),
+                Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), TextRole.Headline),
+                Ui.Text(string.Join(" · ", details), TextRole.Caption, Ui.Secondary),
             },
         });
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
@@ -850,11 +884,11 @@ public sealed class HistoryPage : PageBase
                 L($"已取消，没有插入。这条会保留到 {until}，之前可以复制或重新转写。",
                   $"Cancelled, so nothing was inserted. It's kept until {until} to copy or re-transcribe.")));
         }
-        if (record.IsFile && record.SourceName is { } name) body.Children.Add(FileName(name, 12));
+        if (record.IsFile && record.SourceName is { } name) body.Children.Add(FileName(name));
         if (record.Error is { } error) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, error));
         if (_files.Progress(record.Id) is { } progress)
         {
-            var label = Ui.Text(progress.Label, 13, foreground: Ui.Secondary);
+            var label = Ui.Text(progress.Label, TextRole.Body, Ui.Secondary);
             var bar = FileProgressBar(progress);
             _detailProgress = (label, bar);
             body.Children.Add(new StackPanel { Spacing = 8, Margin = new Thickness(0, 40, 0, 40), Children = { label, bar } });
@@ -869,7 +903,7 @@ public sealed class HistoryPage : PageBase
                 {
                     new ProgressRing { IsActive = true, Width = 16, Height = 16 },
                     Ui.Text(record.Status == DictationStatus.Recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"),
-                            13, foreground: Ui.Secondary),
+                            TextRole.Body, Ui.Secondary),
                 },
             });
         }
@@ -897,7 +931,7 @@ public sealed class HistoryPage : PageBase
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var copyLabel = Ui.Text(L("复制", "Copy"), 13);
+        var copyLabel = Ui.Text(L("复制", "Copy"), TextRole.Body);
         var copyIcon = Ui.Icon(Glyphs.Copy, 13);
         var copy = new Button
         {
@@ -922,7 +956,7 @@ public sealed class HistoryPage : PageBase
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Cancel, 13), Ui.Text(L("取消", "Cancel"), 13) },
+                    Children = { Ui.Icon(Glyphs.Cancel, 13), Ui.Text(L("取消", "Cancel"), TextRole.Body) },
                 },
             };
             cancel.Click += (_, _) => _files.Cancel(record.Id);
@@ -936,7 +970,7 @@ public sealed class HistoryPage : PageBase
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), 13) },
+                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), TextRole.Body) },
                 },
             };
             ToolTipService.SetToolTip(again, L("用保存的音频重新转写", "Transcribes the saved audio again"));
@@ -950,7 +984,7 @@ public sealed class HistoryPage : PageBase
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), 13) },
+                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), TextRole.Body) },
                 },
                 IsEnabled = _controller.State == SessionPhase.Idle,
             };
@@ -997,19 +1031,33 @@ public sealed class HistoryPage : PageBase
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.Children.Add(header);
+        layout.Children.Add(Reading(header));
         var topDivider = new CardDivider { Inset = 0 };
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
-        var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // The scroll bar stays at the pane's edge; only what scrolls stops at the reading width.
+        var scroll = new ScrollViewer { Content = Reading(body), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(scroll, 2);
         layout.Children.Add(scroll);
         var bottomDivider = new CardDivider { Inset = 0 };
         Grid.SetRow(bottomDivider, 3);
         layout.Children.Add(bottomDivider);
-        Grid.SetRow(buttons, 4);
-        layout.Children.Add(buttons);
+        var actions = Reading(buttons);
+        Grid.SetRow(actions, 4);
+        layout.Children.Add(actions);
         return layout;
+    }
+
+    /// <summary>
+    /// <paramref name="content"/> as wide as the pane up to <see cref="ReadingWidth"/>, from the pane's leading edge: a
+    /// star column with a maximum, so it still fills a narrower pane (a MaxWidth on the content itself would centre it).
+    /// </summary>
+    private static Grid Reading(FrameworkElement content)
+    {
+        var column = new Grid();
+        column.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = ReadingWidth });
+        column.Children.Add(content);
+        return column;
     }
 
     /// <summary>
@@ -1019,7 +1067,7 @@ public sealed class HistoryPage : PageBase
     private FrameworkElement PlaybackControl(DictationRecord record)
     {
         var player = RecordingPlayer.Shared;
-        var time = Ui.Text("", 11.5, foreground: Ui.Secondary);
+        var time = Ui.Text("", TextRole.Caption, Ui.Secondary);
         time.VerticalAlignment = VerticalAlignment.Center;
         var icon = Ui.Icon(Glyphs.Play, 14, filled: true);
         // The microphone would hear it.
@@ -1139,9 +1187,9 @@ public sealed class HistoryPage : PageBase
             foreach (var path in media)
             {
                 if (list.Children.Count > 0) list.Children.Add(new CardDivider());
-                var name = Ui.Text(System.IO.Path.GetFileName(path), 13);
+                var name = Ui.Text(System.IO.Path.GetFileName(path), TextRole.Body);
                 name.TextTrimming = TextTrimming.CharacterEllipsis;
-                var length = Ui.Text("…", 12, foreground: Ui.Secondary);
+                var length = Ui.Text("…", TextRole.Caption, Ui.Secondary);
                 length.HorizontalAlignment = HorizontalAlignment.Right;
                 durations[path] = length;
                 var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(14, 9, 14, 9) };
@@ -1155,7 +1203,7 @@ public sealed class HistoryPage : PageBase
                 row.Children.Add(length);
                 list.Children.Add(row);
             }
-            var estimate = Ui.Text(L("正在读取文件长度…", "Reading how long the files are…"), 12, foreground: Ui.Secondary, wrap: true);
+            var estimate = Ui.Text(L("正在读取文件长度…", "Reading how long the files are…"), TextRole.Caption, Ui.Secondary, wrap: true);
             var cleanUp = new ToggleSwitch
             {
                 IsOn = cleansUp && _settings.FileCleanUp, IsEnabled = cleansUp,
@@ -1181,8 +1229,8 @@ public sealed class HistoryPage : PageBase
                 },
             };
             if (issue is { } missing) content.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, missing.Message));
-            content.Children.Add(Ui.Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."), 11.5,
-                                         foreground: Ui.Tertiary, wrap: true));
+            content.Children.Add(Ui.Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."), TextRole.Caption,
+                                         Ui.Tertiary, wrap: true));
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,

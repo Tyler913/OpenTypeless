@@ -162,9 +162,11 @@ public sealed class Updater
             {
                 Update = null;
                 Set(UpdatePhase.UpToDate);
+                AppLog.Info("update", "check: up to date");
                 return;
             }
             Update = found;
+            AppLog.Info("update", $"check: {found.Version} available");
             ManualReason = InstallBlocker(found);
             if (ManualReason != null)
             {
@@ -176,6 +178,7 @@ public sealed class Updater
         catch (Exception error)
         {
             AppLog.Debug("update", "failed: " + error);
+            AppLog.Info("update", $"check failed: {AppLog.Kind(error)}");
             Fail(ApiException.From(error).Message);
         }
         finally

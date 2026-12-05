@@ -205,8 +205,17 @@ public sealed class HomePage : PageBase
             },
         };
         AutomationProperties.SetHeadingLevel(line, AutomationHeadingLevel.Level1);
-        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Body, foreground: Ui.Secondary);
-        tip.TextTrimming = TextTrimming.CharacterEllipsis;
+        // Scaled down whole when the column is narrower than the line (a long shortcut or language at the window's
+        // minimum), as macOS's minimumScaleFactor does: never clipped, never under the button, never larger.
+        var fitted = new Viewbox
+        {
+            Child = line,
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        // Wrapped, never cut: "Échap pour annuler" needs a second line at the window's minimum (WO-11 review).
+        var tip = Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Body, foreground: Ui.Secondary, wrap: true);
         var open = new Button
         {
             VerticalAlignment = VerticalAlignment.Center,
@@ -221,7 +230,7 @@ public sealed class HomePage : PageBase
         var grid = new Grid { ColumnSpacing = Space.L };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new StackPanel { Spacing = Space.S, Children = { line, tip } });
+        grid.Children.Add(new StackPanel { Spacing = Space.S, Children = { fitted, tip } });
         Grid.SetColumn(open, 1);
         grid.Children.Add(open);
         return grid;
@@ -344,8 +353,15 @@ public sealed class HomePage : PageBase
         {
             var stat = stats[i];
             cells.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var value = Ui.Text(stat.Value, TextRole.Title2);
-            value.TextTrimming = TextTrimming.CharacterEllipsis;
+            // Scaled down whole when the column is narrower than the figure ("146 Wörter/Min." at the minimum), like
+            // the headline and macOS's minimumScaleFactor: never cut.
+            var value = new Viewbox
+            {
+                Child = Ui.Text(stat.Value, TextRole.Title2),
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
             var caption = Ui.Text(stat.Caption, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             caption.MaxLines = 2;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -499,6 +515,11 @@ public sealed class HomePage : PageBase
     internal static FontIcon IconTile(string glyph, double size = IconSize.Large, Brush? foreground = null) =>
         Ui.Icon(glyph, size, foreground ?? Ui.Secondary);
 
+    /// "Speech $2.12 · Clean-up $2.55" wraps only at the " · ", never inside a part: a narrow card shows the two parts
+    /// on two lines instead of stranding "$2.55" on its own.
+    internal static string KeepingPartsTogether(string text) =>
+        string.Join(" · ", text.Split(" · ").Select(part => part.Replace(' ', '\u00A0').Replace('-', '\u2011')));
+
     /// One line of the Spend card: label and amount, with the split between the two steps on a tooltip, or under it.
     /// With the monthly spending limit (this month's line), how much of it is spent, as a bar.
     private static StackPanel SpendLine(string title, UsageTotals totals, bool showsSplit = false, double? limit = null)
@@ -509,7 +530,10 @@ public sealed class HomePage : PageBase
         Grid.SetColumn(amount, 1);
         var label = Ui.Text(title, TextRole.Body, foreground: Ui.Secondary);
         label.VerticalAlignment = VerticalAlignment.Center;
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        // At the window's minimum the card is about 175 px: a label longer than the room the amount leaves
+        // ("Diesen Monat", "В этом месяце") goes onto a second line between words rather than losing its end. The
+        // amount keeps its full size.
+        label.TextWrapping = TextWrapping.WrapWholeWords;
         var figures = new Grid { ColumnSpacing = Space.S };
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -520,7 +544,7 @@ public sealed class HomePage : PageBase
         if (totals.Cost <= 0) return line;
         var split = L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
                       $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
-        if (showsSplit) line.Children.Add(Ui.Text(split, TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
+        if (showsSplit) line.Children.Add(Ui.Text(KeepingPartsTogether(split), TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
         else ToolTipService.SetToolTip(line, split);
         return line;
     }
@@ -547,7 +571,7 @@ public sealed class HomePage : PageBase
             },
         };
         var caption = Ui.Text(L($"上限 {cap} 的 {percent}%", $"{percent}% of your {cap} limit"), TextRole.Caption, foreground: Ui.Secondary);
-        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        caption.TextWrapping = TextWrapping.WrapWholeWords; // whole on a narrow Spend card
         var panel = new StackPanel { Spacing = Space.XS, Margin = margin, Children = { bar, caption } };
         AutomationProperties.SetName(bar, caption.Text);
         return panel;
@@ -688,6 +712,15 @@ internal sealed class ActivityHeatmap : UserControl
         };
         // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
+        // The "?" under the grid shows while the pointer is over the grid (it's always there for the keyboard).
+        PointerEntered += (_, _) => SetPointerInside(true);
+        PointerExited += (_, _) => SetPointerInside(false);
+    }
+
+    private void SetPointerInside(bool inside)
+    {
+        _pointerInside = inside;
+        if (_help != null) _help.Revealed = inside;
     }
 
     public UsageLedger? Ledger
@@ -698,6 +731,18 @@ internal sealed class ActivityHeatmap : UserControl
             _ledger = value;
             Render();
         }
+    }
+
+    /// <summary>
+    /// Never asks for more width than it is offered. A Grid column arranges a child at its desired width when that is
+    /// wider than the column, so ActualWidth would stay at the old grid's width and a narrower window never brought
+    /// the count of weeks down: the grid overflowed into the Spend card and the newest weeks fell off the right edge.
+    /// Capped here, the control is arranged at the column's width, SizeChanged fires and the grid is drawn again.
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        return double.IsFinite(availableSize.Width) ? new Windows.Foundation.Size(Math.Min(desired.Width, availableSize.Width), desired.Height) : desired;
     }
 
     /// <summary>
@@ -778,8 +823,9 @@ internal sealed class ActivityHeatmap : UserControl
         }
 
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, HorizontalAlignment = HorizontalAlignment.Right };
-        AutomationProperties.SetAccessibilityView(legend, AccessibilityView.Raw);
+        // A StackPanel has no automation peer, so its texts are hidden one by one; the squares (Borders) have none.
         var less = Ui.Text(L("少", "Less"), TextRole.Caption, foreground: Ui.Secondary);
+        AutomationProperties.SetAccessibilityView(less, AccessibilityView.Raw);
         less.Margin = new Thickness(0, 0, Gap, 0);
         less.VerticalAlignment = VerticalAlignment.Center;
         legend.Children.Add(less);
@@ -794,12 +840,77 @@ internal sealed class ActivityHeatmap : UserControl
         var more = Ui.Text(L("多", "More"), TextRole.Caption, foreground: Ui.Secondary);
         more.Margin = new Thickness(Gap, 0, 0, 0);
         more.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAccessibilityView(more, AccessibilityView.Raw);
         legend.Children.Add(more);
+
+        // One element for Narrator, the summary, instead of an unnamed square per day; the same summary behind a "?"
+        // for the keyboard (the grid can't take focus), shown while the pointer is over the grid like a row's "?".
+        var summary = Summary(ActivitySummary.Of(columns));
+        var help = new HelpTip(summary, L("活跃度", "Activity")) { Revealed = _pointerInside, HorizontalAlignment = HorizontalAlignment.Left };
+        _help = help;
+        var footer = new Grid { Children = { help, legend } };
 
         _bubble.Visibility = Visibility.Collapsed;
         _hovered = null;
         if (_overlay.Parent is Panel previous) previous.Children.Remove(_overlay);
-        Content = new StackPanel { Spacing = Space.S, Children = { new Grid { Children = { grid, _overlay } }, legend } };
+        var host = new SummaryHost { Content = new Grid { Children = { grid, _overlay } } };
+        AutomationProperties.SetName(host, summary);
+        // A transparent fill, so the pointer between two squares is still over the grid (the "?" doesn't flicker).
+        Content = new StackPanel
+        {
+            Spacing = Space.S,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            Children = { host, footer },
+        };
+    }
+
+    private HelpTip? _help;
+    private bool _pointerInside;
+
+    /// <summary>
+    /// "Activity, last 22 weeks: 141 dictations on 63 days; most on Tuesday": what the grid shows, for Narrator and the
+    /// "?" (<see cref="ActivitySummary"/>).
+    /// </summary>
+    internal static string Summary(ActivitySummary summary)
+    {
+        var weeks = UsageFormat.Count(summary.Weeks);
+        var total = UsageFormat.Count(summary.Dictations);
+        var days = UsageFormat.Count(summary.Days);
+        var text = (summary.Dictations, summary.Days) switch
+        {
+            (0, _) => L($"活跃度，最近 {weeks} 周：还没有听写", $"Activity, last {weeks} weeks: no dictations yet"),
+            (1, _) => L($"活跃度，最近 {weeks} 周：1 天，1 次听写", $"Activity, last {weeks} weeks: 1 dictation on 1 day"),
+            (_, 1) => L($"活跃度，最近 {weeks} 周：1 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on 1 day"),
+            _ => L($"活跃度，最近 {weeks} 周：{days} 天，{total} 次听写", $"Activity, last {weeks} weeks: {total} dictations on {days} days"),
+        };
+        if (summary.BusiestWeekday is { } weekday)
+        {
+            var name = Dates.GetDayName((DayOfWeek)weekday);
+            text += L($"；{name}最多", $"; most on {name}");
+        }
+        return text;
+    }
+
+    /// <summary>
+    /// The grid as one element for screen readers: a picture named by the summary, with the squares and the weekday and
+    /// month labels under it left out of the automation tree.
+    /// </summary>
+    private sealed class SummaryHost : UserControl
+    {
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private sealed class Peer(SummaryHost owner) : FrameworkElementAutomationPeer(owner)
+        {
+            protected override IList<AutomationPeer> GetChildrenCore() => new List<AutomationPeer>();
+
+            protected override bool IsControlElementCore() => true;
+
+            protected override bool IsContentElementCore() => true;
+
+            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+            protected override string GetClassNameCore() => nameof(ActivityHeatmap);
+        }
     }
 
     private readonly TextBlock _bubbleText = BubbleText();

@@ -1,3 +1,4 @@
+// design-tokens: strict
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -294,11 +295,22 @@ public sealed class GeneralPage : PageBase
         _updater.Changed -= RefreshUpdates;
     }
 
-    /// <summary>Current version, update status and the one action that fits it, plus the automatic-check switch.</summary>
+    /// <summary>
+    /// Current version, update status and the one action that fits it, the automatic-check switch, and diagnostics. The
+    /// footer says why an update must be installed by hand, and whether the app quit unexpectedly last time (until it's
+    /// reported).
+    /// </summary>
     private void RefreshUpdates()
     {
         _updates.Body.Clear();
-        _updates.Footer = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
+        var manual = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
+        string? unclean = null;
+        if (AppLog.UncleanExit() is { } exit)
+        {
+            var stamp = Formatting.ShortStamp(DateTimeOffset.FromUnixTimeMilliseconds(exit.EpochMilliseconds));
+            unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
+        }
+        _updates.Footer = manual != null && unclean != null ? manual + "\n" + unclean : manual ?? unclean;
         _updates.Body.Add(new CardRow
         {
             Glyph = Glyphs.Rocket,
@@ -331,6 +343,22 @@ public sealed class GeneralPage : PageBase
             Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
             Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
             Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
+        });
+        var showLog = new HyperlinkButton { Content = L("显示日志", "Show log") };
+        showLog.Click += (_, _) => AppLog.ShowLog();
+        var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
+        copy.Click += (_, _) =>
+        {
+            AppLog.CopyReport();
+            RefreshUpdates();
+        };
+        _updates.Body.Add(new CardDivider());
+        _updates.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Page, Title = L("诊断信息", "Diagnostics"),
+            Help = L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
+                     "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report"),
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { showLog, copy } },
         });
     }
 

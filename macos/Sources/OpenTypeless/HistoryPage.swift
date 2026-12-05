@@ -1,3 +1,4 @@
+// design-tokens: strict
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -32,25 +33,24 @@ struct HistoryPage: View {
         } content: {
             if history.records.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "waveform.badge.mic").font(.system(size: 36)).foregroundStyle(.tertiary)
-                    Text(L("还没有听写记录", "No dictations yet")).font(.system(size: 14, weight: .medium))
+                    Image(systemName: "waveform.badge.mic").font(.icon(36)).foregroundStyle(.tertiary)
+                    Text(L("还没有听写记录", "No dictations yet")).textStyle(.headline)
                     Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
                            "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .textStyle(.body).foregroundStyle(.secondary)
                     Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .textStyle(.body).foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let selected = selectedID(in: records)
                 Card {
-                    HStack(spacing: 0) {
+                    ListDetailLayout {
                         VStack(spacing: 0) {
                             searchField
                             list(records, selected: selected)
                         }
-                        .frame(width: 270)
-                        Rectangle().fill(Theme.hairline).frame(width: 1)
+                        Rectangle().fill(Theme.hairline)
                         if let record = records.first(where: { $0.id == selected }) {
                             HistoryDetail(record: record, controller: controller, history: history, files: files,
                                           comparisons: comparisons)
@@ -69,7 +69,7 @@ struct HistoryPage: View {
                     .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
                     .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.ink.opacity(0.06)))
                     .overlay(Label(L("松开即可转写音频或视频文件", "Drop audio or video files to transcribe them"), systemImage: "waveform")
-                        .font(.system(size: 14, weight: .medium)).foregroundStyle(Brand.ink))
+                        .textStyle(.headline).foregroundStyle(Brand.ink))
                     .padding(12)
                     .allowsHitTesting(false)
             }
@@ -144,7 +144,7 @@ struct HistoryPage: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .font(.system(size: 13))
+        .font(TextStyle.body.font())
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Capsule().fill(Color.primary.opacity(0.06)))
@@ -251,7 +251,7 @@ struct HistoryPage: View {
         let sections = Self.sections(of: records)
         if sections.isEmpty {
             Text(L("没有匹配的听写", "No matching dictations"))
-                .font(.system(size: 12))
+                .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -265,7 +265,7 @@ struct HistoryPage: View {
                             }
                         } header: {
                             Text(section.title)
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(TextStyle.caption.font().weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 10)
                                 .padding(.top, 8)
@@ -277,6 +277,25 @@ struct HistoryPage: View {
                 }
                 .padding(6)
             }
+        }
+    }
+}
+
+/// The list, a hairline and the detail, side by side across the card: the list takes a third of the card's width
+/// (`WindowLayout.historyListWidth`: 32 %, between 240 and 340), the hairline 1 pt, the detail the rest.
+private struct ListDetailLayout: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions()
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 3 else { return }
+        let list = CGFloat(WindowLayout.historyListWidth(cardWidth: bounds.width))
+        let widths = [list, 1, max(0, bounds.width - list - 1)]
+        var x = bounds.minX
+        for (subview, width) in zip(subviews, widths) {
+            subview.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
         }
     }
 }
@@ -294,31 +313,31 @@ private struct HistoryRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(record.date.appFormatted(time: .shortened))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(TextStyle.caption.font().weight(.medium))
                         .foregroundStyle(.secondary)
                     if record.status != .done {
                         Circle().fill(record.status.color).frame(width: 6, height: 6)
-                        Text(record.status.label).font(.system(size: 10.5, weight: .medium)).foregroundStyle(record.status.color)
+                        Text(record.status.label).font(TextStyle.caption.font().weight(.medium)).foregroundStyle(record.status.color)
                     }
                     Spacer(minLength: 4)
                     Text(record.duration.durationLabel)
-                        .font(.system(size: 11))
+                        .textStyle(.caption, numeric: true)
                         .monospacedDigit()
                         .foregroundStyle(.tertiary)
                 }
                 if let name = record.sourceName, record.isFile {
                     Label(name, systemImage: "doc")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(TextStyle.caption.font().weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .foregroundStyle(.secondary)
                 }
                 if let progress {
-                    Text(progress.label).font(.system(size: 12)).foregroundStyle(.secondary).monospacedDigit()
+                    Text(progress.label).textStyle(.caption, numeric: true).foregroundStyle(.secondary).monospacedDigit()
                     FileProgressBar(progress: progress)
                 } else {
                     Text(preview)
-                        .font(.system(size: 12.5))
+                        .textStyle(.body)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
@@ -366,15 +385,19 @@ private struct HistoryDetail: View {
     @State private var savedRecording = false
     @State private var saveFailure: String?
 
+    /// The header, the text and the actions end within this of the pane's leading edge: a wide window keeps the lines
+    /// readable instead of 1,000 pt long.
+    private static let readingWidth = CGFloat(WindowLayout.readingWidth)
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(record.date.appFormatted(date: .abbreviated, time: .shortened))
-                        .font(.system(size: 14, weight: .semibold))
+                        .textStyle(.headline)
                     HStack(spacing: 5) {
                         Text(details)
-                            .font(.system(size: 11.5))
+                            .textStyle(.caption, numeric: true)
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
                         // Where the wait after letting go of the key went.
@@ -388,6 +411,7 @@ private struct HistoryDetail: View {
                 if record.status != .done { StatusPill(text: record.status.label, color: record.status.color) }
             }
             .padding(16)
+            .frame(maxWidth: Self.readingWidth, alignment: .leading)
 
             CardDivider(inset: 0)
 
@@ -400,7 +424,7 @@ private struct HistoryDetail: View {
                     }
                     if let name = record.sourceName, record.isFile {
                         Label(name, systemImage: "doc")
-                            .font(.system(size: 12, weight: .medium))
+                            .font(TextStyle.caption.font().weight(.medium))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
@@ -438,6 +462,8 @@ private struct HistoryDetail: View {
                     }
                 }
                 .padding(16)
+                .frame(maxWidth: Self.readingWidth, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             CardDivider(inset: 0)
@@ -510,8 +536,9 @@ private struct HistoryDetail: View {
             .controlSize(.small)
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(maxWidth: Self.readingWidth, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Compared off the main thread as the dictation is shown (and again if a retry changed its text), so a long
         // one doesn't hold up selecting it; kept by the page for the next time it's selected.
         .task(id: record.polishedText) {
@@ -607,6 +634,8 @@ private struct HistoryDetail: View {
                     .padding(Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.primary.opacity(0.04)))
+                    // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
+                    .accessibilityLabel(CleanupComparisons.spoken(segments))
                 if let caption = CleanupComparisons.caption(segments) {
                     Text(caption)
                         .textStyle(.caption)
@@ -720,6 +749,14 @@ private enum CleanupView: Hashable {
         return text
     }
 
+    /// The Changes view for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).
+    static func spoken(_ segments: [CleanupDiff.Segment]) -> String {
+        CleanupDiff.spokenSummary(segments,
+                                  removed: { words in L("删去：\(words)。", "Removed: \(words).") },
+                                  added: { words in L("新增：\(words)。", "Added: \(words).") },
+                                  separator: L("、", ", "))
+    }
+
     /// "Removed 4 words · added 1", counted as Home counts words (a Chinese character is one); nil when only
     /// whitespace changed.
     static func caption(_ segments: [CleanupDiff.Segment]) -> String? {
@@ -751,7 +788,7 @@ private struct PlaybackControl: View {
         HStack(spacing: 6) {
             if current {
                 Text(verbatim: "\(Self.clock(player.elapsed)) / \(Self.clock(player.duration.rounded()))")
-                    .font(.system(size: 11.5))
+                    .textStyle(.caption, numeric: true)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
@@ -806,7 +843,7 @@ private struct FileImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("转写文件", "Transcribe Files")).font(.system(size: 17, weight: .semibold))
+            Text(L("转写文件", "Transcribe Files")).textStyle(.title2)
             Card {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -820,7 +857,7 @@ private struct FileImportSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             Text(estimate)
-                .font(.system(size: 12))
+                .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Card {
@@ -837,7 +874,7 @@ private struct FileImportSheet: View {
             }
             HStack {
                 Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."))
-                    .font(.system(size: 11.5))
+                    .textStyle(.caption)
                     .foregroundStyle(.tertiary)
                 Spacer()
                 Button(L("取消", "Cancel"), role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
@@ -862,15 +899,15 @@ private struct FileImportSheet: View {
     private func row(_ url: URL) -> some View {
         HStack(spacing: 10) {
             Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(.secondary).frame(width: 18)
-            Text(url.lastPathComponent).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
+            Text(url.lastPathComponent).textStyle(.body).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             switch probes[url] {
             case nil:
                 ProgressView().controlSize(.small)
             case let .success(seconds)?:
-                Text(seconds.durationLabel).font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary)
+                Text(seconds.durationLabel).textStyle(.caption, numeric: true).monospacedDigit().foregroundStyle(.secondary)
             case let .failure(error)?:
-                Text(error.localizedDescription).font(.system(size: 11.5)).foregroundStyle(.orange).lineLimit(2)
+                Text(error.localizedDescription).textStyle(.caption).foregroundStyle(.orange).lineLimit(2)
             }
         }
         .padding(.horizontal, 14)

@@ -12,6 +12,10 @@ public class CleanupDiffTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
             ["cases"]!.AsArray();
 
+    private static JsonArray SpokenCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
+            ["spoken"]!.AsArray();
+
     private static string Repeated(JsonNode item, string key) =>
         string.Concat(Enumerable.Repeat((string)item[key]!, item["repeat"] is { } repeat ? (int)repeat : 1));
 
@@ -74,6 +78,33 @@ public class CleanupDiffTests
 
     private static string WithoutWhitespace(string text) =>
         string.Concat(text.EnumerateRunes().Where(r => !Rune.IsWhiteSpace(r)).Select(r => r.ToString()));
+
+    /// <summary>testdata/cleanup-diff-cases.json "spoken": the Changes view's accessible name, compared ordinally.</summary>
+    [Fact]
+    public void SpokenSummaries()
+    {
+        var cases = SpokenCases();
+        Assert.True(cases.Count >= 8);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var labels = item["labels"] is JsonArray given
+                ? given.Select(n => (string)n!).ToArray()
+                : new[] { "Removed: {0}.", "Added: {0}.", ", " };
+            var segments = Diff((string)item["raw"]!, (string)item["cleaned"]!);
+            Assert.True(segments != null, $"{name}: expected a comparison");
+            var spoken = SpokenSummary(segments, list => labels[0].Replace("{0}", list), list => labels[1].Replace("{0}", list), labels[2]);
+            Assert.True(string.Equals((string)item["spoken"]!, spoken, StringComparison.Ordinal), $"{name}: got “{spoken}”");
+        }
+    }
+
+    [Fact]
+    public void SpokenWordsJoinChineseRuns()
+    {
+        Assert.Equal(["Um", "那个嗯", "so", "就是"], CleanupDiff.SpokenWords("Um, 那个嗯 so，就是"));
+        Assert.Equal(3, CleanupDiff.SpokenWords("我们 toggle 吧").Count);
+        Assert.Empty(CleanupDiff.SpokenWords(" ,. "));
+    }
 
     [Fact]
     public void TokensFollowWordsCharactersAndSpaces()

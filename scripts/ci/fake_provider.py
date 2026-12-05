@@ -14,6 +14,7 @@ import io
 import json
 import math
 import struct
+import sys
 import threading
 import time
 import wave
@@ -90,6 +91,15 @@ class Server(ThreadingHTTPServer):
         with self.lock:
             fail, self.fail_next_transcription = self.fail_next_transcription, False
             return fail
+
+    def handle_error(self, request, client_address):
+        # The app hangs up on requests it no longer needs (a backup that lost the race, a cancelled clean-up): the
+        # reply then fails with a reset or aborted connection, which is expected. Printing its traceback from a daemon
+        # thread while the interpreter shuts down could crash Python ("could not acquire lock for <stderr>") and fail
+        # a dictation that had passed. Anything else is still reported.
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
 
     def __enter__(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()

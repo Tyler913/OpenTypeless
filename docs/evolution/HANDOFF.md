@@ -1,94 +1,101 @@
 # Handoff: continuing the self-evolution loop
 
-*Written 2026-12-03 by the orchestrator of the first session, which stopped to save its usage allowance. Everything
-below is on branch `claude/sleepy-hawking-y2phfy`; nothing is on `main` and no pull request exists.*
+*Updated 2026-12-05 by the Judge at the close of round 2. Everything is on branch **`claude/evolution-round-2`**
+(head `840a796`). Nothing from round 2 is on `main` yet.*
 
 Read [README.md](README.md) first (the roles and the loop), then this page.
 
 ## Where things stand
 
-Baseline score **5.8 / 10** ([scorecard.md](scorecard.md)). Round 1 has eight work orders
-([work-orders/INDEX.md](work-orders/INDEX.md)).
+**Score: 6.57 / 10**, shown as 6.6 ([scorecard.md](scorecard.md), "Round 2 final"). The history so far:
 
-| WO | Title | State | Evidence |
+| Point | Score |
+|---|---:|
+| Round 0 | 5.8 |
+| Round 1 final | 6.375 |
+| Round 2 baseline, re-scored for window sizes | 6.349 |
+| Round 2 final | 6.571 |
+
+Round 2's orders are WO-11 to WO-15 ([work-orders/INDEX.md](work-orders/INDEX.md)). All are accepted and merged.
+
+| WO | Title | Verdict | Review |
 |---|---|---|---|
-| WO-01 | Truthful UI snapshots | **Accepted** | [reviews/WO-01-review.md](reviews/WO-01-review.md) |
-| WO-02 | Confirmed bugs (paste last, Esc accounting, stuck runs, retry, updater, History IDs) | Revised once; **accept pending CI**. CI has since passed: needs the Judge's final word | [reviews/WO-02-review.md](reviews/WO-02-review.md) |
-| WO-03 | Design tokens, "Ink & Ember" identity | Code review passed; **accept pending snapshots**. CI has since passed: needs the Judge's snapshot checks | [reviews/WO-03-review.md](reviews/WO-03-review.md) ("Pending snapshots") |
-| WO-04 | HUD capsule, announcements, Reduce Motion | **Not started** (no code yet) | [work-orders/WO-04-hud-capsule.md](work-orders/WO-04-hud-capsule.md) |
-| WO-05 | Home | **Not started** | [work-orders/WO-05-home.md](work-orders/WO-05-home.md) |
-| WO-06 | Menu-bar panel / tray flyout | **Not started** | [work-orders/WO-06-menu-bar-panel.md](work-orders/WO-06-menu-bar-panel.md) |
-| WO-07 | Onboarding | **Not started** | [work-orders/WO-07-onboarding.md](work-orders/WO-07-onboarding.md) |
-| WO-08 | "What clean-up changed" in History | **Not started** | [work-orders/WO-08-cleanup-diff.md](work-orders/WO-08-cleanup-diff.md) |
+| WO-11 | Every page at every window size | Accepted after one revision (`a8f151b`) | [reviews/WO-11-review.md](reviews/WO-11-review.md) |
+| WO-12 | Local log, unclean-exit marker, Copy diagnostics | Accepted (fix `ab5269c`) | [reviews/WO-12-review.md](reviews/WO-12-review.md) |
+| WO-13 | Settings pages pass (chips, strict tokens, numeric parity) | Accepted; processing-colour follow-up applied in `daf4a92` | [reviews/WO-13-review.md](reviews/WO-13-review.md) |
+| WO-14 | Accessibility follow-ups, History on tokens, panel states | Accepted after one revision (`f1791c4`) | [reviews/WO-14-review.md](reviews/WO-14-review.md) |
+| WO-15 | README pictures from CI, FAQ | Accepted | [reviews/WO-15-review.md](reviews/WO-15-review.md) |
 
-All of WO-01, WO-02 (with its revision) and WO-03 are merged into the branch.
+**Last CI.** On `f1791c4`, macOS 47522732052 and Windows 47522734191 are green; the Windows run needed a second attempt.
+`840a796` changes only `scripts/ci/fake_provider.py`: it stops a shutdown-time traceback from failing an arm64
+dictation that has passed.
 
-**CI for the merged phase A** (head `3728125`, started by hand with `workflow_dispatch`):
+**One follow-up is still open.** In `windows/src/OpenTypeless/UI/OnboardingWindow.cs:471`, drop the `Math.Floor`, so the
+provider tiles fill their row exactly. They are 4 px short now. Run Windows CI once with this change.
 
-- macOS build: green on arm64 and x64. "Test run with 490 tests in 55 suites passed"; the log has
-  "▸ Compiled the asset catalog: Contents/Resources/Assets.car, accent colour AccentColor".
-- Windows build: green on x64 and arm64.
-- Run IDs: macOS `46980646493`, Windows `46980651579`. The baseline (main before this work): CI run `43755408384`.
-- On Linux: `dotnet test windows/tests/TypelessCore.Tests` 535 passed / 6 skipped (523 at the start);
-  `python3 i18n/check.py` 0 problems; `scripts/ci` unit tests and `scripts/ci/test_design_tokens.py` pass.
+## What round 3 should start with
 
-## What to do next
+The candidate list is in [work-orders/INDEX.md](work-orders/INDEX.md), "Round 3 candidates". In order:
 
-1. **Judge: final verdicts on WO-02 and WO-03.** Download the snapshots of runs `46980646493` / `46980651579` (and
-   the baseline `43755408384`, and WO-01's own runs `46977727298` / `46977731857`), run the blocking checks listed in
-   WO-03's review, and confirm WO-02's CI conditions. Update both reviews and the scorecard's score history.
-2. **Phase B: WO-04 to WO-08**, in parallel or a couple at a time, each in its own git worktree from the branch head.
-   Every phase-B Worker must read the **"Binding note for phase B: nothing white on the accent"** in
-   [reviews/WO-03-review.md](reviews/WO-03-review.md): dark-mode ink is near-white, so white glyphs on the accent
-   vanish, and the Judge will reject any order that leaves one of its own rows unfixed.
-3. Merge each Worker's branch, run the Linux checks, push, dispatch the macOS and Windows workflows on the branch,
-   download the snapshots, and hand the report, diff and PNGs to the Judge. REVISE goes back to the same Worker.
-4. When round 1 is done, the Judge re-scores everything and writes round 2's work orders (it already noted
-   follow-ups in the reviews), and the loop goes on.
+1. **Merge round 2 into `main`** through a pull request. Run CI on it and cut a release, so that users get round 2.
+2. **The Judge re-scores at the release.** Then it writes round 3's orders, at most 6, in batches of at most 3, each
+   owning its own files.
+3. **Start with:**
+   - B5/B6: move the macOS Accessibility probes off the main thread (A1).
+   - The snapshot gaps:
+     - a scrolled General capture, so the Diagnostics row and footer can be seen;
+     - CJK terms in the zh vocabulary sample;
+     - a wide Vocabulary capture.
+   - The Windows on-device first run (G1).
+4. `opentypeless://` links and a dictation CLI (D1). Each needs the owner's view on what may be triggered from outside,
+   and Windows needs the protocol registered in the installer.
+
+## Owner actions (not work orders)
+
+1. **WinGet.** Give `WINGET_TOKEN` the `workflow` scope and re-run the publish job.
+2. **Notarisation, Windows signing and signed updates** (an offline Ed25519 key). G2, with weight 6, is the largest gain
+   left on the board.
+3. **The Keychain decision (H2).** Should macOS keys move back into the Keychain now that the release certificate is
+   stable? Doing so costs one password prompt at migration, and every ad hoc build would prompt.
+4. **One sitting with VoiceOver and Narrator.** Use the strings in `reports/WO-14-report.md`, "What a person should
+   hear". F2 can't go above 6 without it.
+5. **One live look at window sizes.** Drag the Settings window from its minimum to full screen on each platform.
+6. **The launch (K1):** a post, a listing, a demo video.
 
 ## Commands
 
 ```bash
-# Start a build of the branch (each workflow renders every UI page to PNG and uploads it as an artifact)
-gh api -X POST repos/Tyler913/OpenTypeless/actions/workflows/macos.yml/dispatches -f ref=claude/sleepy-hawking-y2phfy
-gh api -X POST repos/Tyler913/OpenTypeless/actions/workflows/windows.yml/dispatches -f ref=claude/sleepy-hawking-y2phfy
-
-# See how they're doing
-gh api 'repos/Tyler913/OpenTypeless/actions/runs?branch=claude/sleepy-hawking-y2phfy&per_page=4' \
+B=claude/evolution-round-2
+# Start a build of the branch (each workflow renders every UI page to PNG, at three sizes, and uploads them)
+gh api -X POST repos/Tyler913/OpenTypeless/actions/workflows/macos.yml/dispatches -f ref=$B
+gh api -X POST repos/Tyler913/OpenTypeless/actions/workflows/windows.yml/dispatches -f ref=$B
+gh api "repos/Tyler913/OpenTypeless/actions/runs?branch=$B&per_page=4" \
   --jq '.workflow_runs[] | [.id,.name,.status,.conclusion,.head_sha[0:7]] | @tsv'
-
-# Download a run's snapshot artifacts (snapshots-macos-arm64 also has en-*-live on-screen captures and contact sheets)
-RUN=46980646493; OUT=snapshots-$RUN; mkdir -p $OUT
-gh api "repos/Tyler913/OpenTypeless/actions/runs/$RUN/artifacts" --jq '.artifacts[] | select(.name|test("snapshots")) | [.id,.name] | @tsv' |
-  while read id name; do gh api repos/Tyler913/OpenTypeless/actions/artifacts/$id/zip > $OUT/$name.zip && unzip -q -o $OUT/$name.zip -d $OUT/$name; done
-
-# Local checks (Linux has .NET; Swift and WinUI only build in CI)
-dotnet test windows/tests/TypelessCore.Tests --nologo
+# Snapshots of a run, into a fresh folder
+gh run download <run-id> -n snapshots-macos-arm64 -D <dir>/mac
+gh run download <run-id> -n snapshots-windows-x64 -D <dir>/win
+# README pictures from those two folders (deterministic; see docs/DEVELOPMENT.md)
+python3 scripts/readme_images.py <dir>/mac <dir>/win docs/images
+# Local checks (Swift on a Mac; .NET only on Linux or in CI)
+(cd macos && swift build && swift test)
 python3 i18n/check.py
-(cd scripts/ci && python3 -m unittest discover -p 'test_*.py')
 python3 scripts/ci/test_design_tokens.py
+(cd scripts/ci && python3 -m unittest discover -p 'test_*.py')
+dotnet test windows/tests/TypelessCore.Tests --nologo
 ```
 
-## Prompt to start a new orchestrator session
+## Lessons from rounds 1 and 2
 
-Paste this into a new Claude Code session on this repository:
-
-> Continue the self-evolution experiment in this repository. Check out `claude/sleepy-hawking-y2phfy`, read
-> `docs/evolution/README.md` and `docs/evolution/HANDOFF.md`, and pick up from "What to do next". You are the
-> orchestrator: use sub-agents for the roles. One Judge agent, kept alive across the round via messages, does the
-> final verdicts on WO-02 and WO-03 and then reviews each phase-B work order. Worker agents implement WO-04 to WO-08,
-> each in its own git worktree. Worker prompts must tell them to: read their work order, INDEX.md, WO-03's report and
-> review (the binding note); stay inside their owned files; use the WO-03 tokens; add all 8 translations for new
-> strings; run the Linux checks; write `docs/evolution/reports/WO-NN-report.md`; and commit early. You merge, push,
-> start the macOS and Windows workflows, download the snapshot artifacts for the Judge, and send REVISE findings back
-> to the same Worker. A red CI build is a rejected work order. Commit the agents' documents as they arrive.
-
-## Lessons from the first session
-
-- Each Worker or the Judge reads a lot (100–450k tokens per run). Six Opus agents in parallel used up a Pro plan's
-  5-hour allowance within one phase. On a smaller plan, run two Workers at a time.
-- Worktrees made by the Agent tool may start from `main`: have Workers run
-  `git merge --ff-only claude/sleepy-hawking-y2phfy` first.
-- Uncommitted work in a worktree can be lost when the session restarts: Workers should commit after each platform.
-- A macOS build takes 25–40 minutes; start it once per batch of merges, not per commit, and cancel a superseded run.
-- Pushing to this branch needs write access to the repository; without it, fork the repository and work on the fork.
+- **Judge the windows at every size.** A check written for one window size passed a layout fault the owner found in
+  minutes; WO-11 fixed the suite, not just the fault. Pixel measurements against fixed targets (edges, gaps, colours)
+  caught both round-2 revisions. Write such targets into the orders.
+- **Watch for Windows lightweight styling.** Resources set on a control don't reach a template's non-`FrameworkElement`
+  parts, such as an `ItemsRepeater` layout. Put them in `App.xaml`.
+- **Batches of disjoint files made merges trivial.** The one shared file, `strings.json`, merges as the union. Never
+  hand-merge `TranslationsJSON.swift`; regenerate it with `check.py`.
+- **Ask Workers to name their compile risks.** With no .NET on the Mac, Windows is verified by CI only, and Workers'
+  "compile risks" lists made the review faster.
+- **Budget the usage.** One Judge kept alive across a round, two or three Workers at a time, fits a Pro plan's
+  allowance. A macOS build takes 25–40 minutes: start one per batch.
+- **Workers should commit after each platform.** Worktrees made by the Agent tool may start from `main`, so Workers
+  must run `git merge --ff-only claude/evolution-round-2` first.

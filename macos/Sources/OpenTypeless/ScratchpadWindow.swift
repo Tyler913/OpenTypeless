@@ -387,7 +387,13 @@ struct ScratchpadEditor: NSViewRepresentable {
         textView.allowsUndo = true
         textView.drawsBackground = false
         textView.font = .systemFont(ofSize: 14)
-        textView.textContainerInset = NSSize(width: 14, height: 12)
+        textView.textContainerInset = NSSize(width: Self.margin, height: 12)
+        // The text in a column of at most 720, centred: the inset follows the pane's width, the scroll bar stays at
+        // the pane's edge.
+        textView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.frameDidChange(_:)),
+                                               name: NSView.frameDidChangeNotification, object: textView)
+        Self.centreColumn(of: textView)
         textView.delegate = context.coordinator
         textView.string = text
         textView.setAccessibilityLabel(L("笔记", "Note"))
@@ -417,10 +423,27 @@ struct ScratchpadEditor: NSViewRepresentable {
         if model.wantsFocus { DispatchQueue.main.async { model.focusEditor() } }
     }
 
+    /// The text's margin in a pane narrower than the column.
+    static let margin: CGFloat = 14
+
+    /// Sets the horizontal inset so the text is at most `WindowLayout.scratchpadColumn` wide, centred in the text
+    /// view's width (the pane's, less the scroll bar), and never closer to its edges than `margin`.
+    static func centreColumn(of textView: NSTextView) {
+        let inset = CGFloat(WindowLayout.centringInset(paneWidth: textView.frame.width,
+                                                       column: WindowLayout.scratchpadColumn, minimum: margin))
+        guard abs(textView.textContainerInset.width - inset) >= 0.5 else { return }
+        textView.textContainerInset = NSSize(width: inset, height: textView.textContainerInset.height)
+    }
+
     @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var noteID = ""
         weak var store: ScratchpadStore?
+
+        @objc func frameDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            ScratchpadEditor.centreColumn(of: textView)
+        }
 
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }

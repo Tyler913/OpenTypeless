@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Download</b></a> · <a href="#install">Install</a> · <a href="docs/DEVELOPMENT.md">Build from source</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Download</b></a> · <a href="#install">Install</a> · <a href="docs/DEVELOPMENT.md">Build from source</a> · <a href="docs/FAQ.md">FAQ</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@ Most voice-typing apps handle a sentence fine and fall apart on a two-minute ram
 - **Bring your own key.** OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek and more, or local models with Ollama and LM Studio. No account, no server of its own.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="The menu-bar panel: how to dictate, this month's spend and recent dictations">
+  <img src="docs/images/menu-bar.png" height="520" alt="The menu-bar panel on macOS: how to dictate, recent dictations and Paste last dictation">
+  <img src="docs/images/tray-windows.png" height="520" alt="The tray panel on Windows: how to dictate and recent dictations">
 </p>
 
 ## Features
@@ -52,16 +53,20 @@ Most voice-typing apps handle a sentence fine and fall apart on a two-minute ram
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="Home: words, time saved, spend and activity"><br><sub>Home: words, time saved, spend and activity</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="History: every dictation, searchable"><br><sub>History: every dictation, searchable</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="Home on macOS: time saved, words, spend and activity"><br><sub>Home on macOS: time saved, words, spend and activity</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Home on Windows: the same page in the Windows look"><br><sub>Home on Windows: the same page in the Windows look</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="History on macOS: what clean-up changed in a dictation"><br><sub>History on macOS: what clean-up changed in a dictation</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="History on Windows: every dictation, searchable"><br><sub>History on Windows: every dictation, searchable</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="Models: a provider and model for each step"><br><sub>Models: a provider and model for each step</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulary, including words learned from your fixes"><br><sub>Vocabulary, including words learned from your fixes</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulary & Style: your terms, and learning from your fixes"><br><sub>Vocabulary & Style: your terms, and learning from your fixes</sub></td>
   </tr>
 </table>
 
-<sub>Screenshots are from macOS. Windows has the same pages, in its own native look.</sub>
+<sub>Models and Vocabulary & Style are from macOS. Windows has the same pages.</sub>
 
 ## Install
 
@@ -94,6 +99,10 @@ After that, the app updates itself.
 3. On macOS, allow **Microphone** and **Accessibility** when asked.
 4. Hold the shortcut, talk, and let go. The text appears at your cursor.
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="The welcome guide: choose a provider and paste a key, or use on-device recognition">
+</p>
+
 > On macOS, set **System Settings → Keyboard → “Press 🌐 key to”** to **Do Nothing**, so tapping Fn doesn't open the emoji picker.
 
 ## Privacy
@@ -101,6 +110,7 @@ After that, the app updates itself.
 - Audio and text go only to the providers you set up. Besides that, the app only checks GitHub for updates once a day and downloads OpenRouter's public price list. Live preview on Windows uses Windows speech recognition, which follows its own online setting.
 - Keys, settings and history stay on your computer. Recordings are kept for a month by default; you choose how long.
 - Password fields are never read. Using the text around your cursor to spell names is off unless you turn it on.
+- OpenTypeless keeps a small log on your computer (`app.log`, at most 2 MB) of what happened: timings, error codes and settings by name, never what you said, your clipboard or your keys. The log isn't sent anywhere; **Copy diagnostics** in General → Updates puts a report on your clipboard for you to paste into a bug report if you choose.
 
 ## Development
 

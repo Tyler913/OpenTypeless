@@ -38,8 +38,8 @@ public sealed partial class SettingsWindow : Window
             presenter.PreferredMinimumWidth = Scaled(860);
             presenter.PreferredMinimumHeight = Scaled(540);
         }
-        AppWindow.Resize(new SizeInt32(Scaled(960), Scaled(660)));
-        Center();
+        // 960 × 660, less on a screen whose work area can't hold it, never below the minimum; centred, title bar on screen.
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 960, 660, 860, 540);
 
         // Closing only hides: the window, its page and its state are kept, like the macOS settings window.
         AppWindow.Closing += (_, e) =>
@@ -236,13 +236,6 @@ public sealed partial class SettingsWindow : Window
     }
 
     private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
-
-    private void Center()
-    {
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var size = AppWindow.Size;
-        AppWindow.Move(new PointInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2));
-    }
 }
 
 public static class ForegroundHelper

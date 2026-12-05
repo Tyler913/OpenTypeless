@@ -152,6 +152,8 @@ public sealed class TrayIcon : IDisposable
         // Waking without the sign-in screen (it isn't required after sleep) brings no unlock: the resume is the unlock.
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC && !_sessionLocked) Unlocked?.Invoke();
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMSUSPEND) Locked?.Invoke("going to sleep");
+        // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash.
+        if (msg == 0x0016 && wParam != 0) Services.AppLog.Quit("session ended");
         if (Input.TextInserter.HandleClipboardMessage(hwnd, msg, wParam)) return 0;
         if (msg is WM_SETTINGCHANGE or WM_DPICHANGED or WM_DISPLAYCHANGE)
         {

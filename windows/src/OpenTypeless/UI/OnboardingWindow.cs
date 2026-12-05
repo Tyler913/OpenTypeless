@@ -77,6 +77,9 @@ public enum OnboardingStep { Welcome, Provider, TryIt, Done }
 /// <summary>The guide's own window; closing it at any step ends the guide.</summary>
 public sealed class OnboardingWindow : Window
 {
+    /// <summary>The shortest the window is made to fit a small screen, in DIPs: the dots, some of the step, and the footer.</summary>
+    private const double MinimumHeight = 420;
+
     private readonly SessionController _controller;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -99,6 +102,8 @@ public sealed class OnboardingWindow : Window
     private ProviderId _provider = ProviderId.OpenRouter;
     /// <summary>The on-device chip is chosen instead of a provider.</summary>
     private bool _onDevice;
+    /// <summary>The choice was moved with the keyboard: the step drawn anew puts the focus back on the chosen tile.</summary>
+    private bool _focusProviderChoice;
     private string _key = "";
     private Button? _continue;
 
@@ -130,8 +135,8 @@ public sealed class OnboardingWindow : Window
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        AppWindow.Resize(new SizeInt32(Scaled(640), Scaled(620)));
-        Center();
+        // 640 × 620, shorter on a screen whose work area can't hold it (every step scrolls; the footer stays).
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, 620, 640, MinimumHeight);
 
         var titleBar = new Grid { Height = 40, Background = new SolidColorBrush(Colors.Transparent) };
         var root = new Grid
@@ -223,13 +228,15 @@ public sealed class OnboardingWindow : Window
 
         var transitions = _stepHost.ContentTransitions;
         if (!animated) _stepHost.ContentTransitions = null;
-        _stepHost.Content = _step switch
+        // Every step scrolls, the footer (Continue) stays outside it: with Windows' Text size above 100 %, or a window
+        // made shorter than 620 to fit a small screen, a step is taller than the room and would otherwise be clipped.
+        _stepHost.Content = Scrolling(_step switch
         {
             OnboardingStep.Welcome => WelcomeStep(),
-            OnboardingStep.Provider => Scrolling(ProviderStep()),
+            OnboardingStep.Provider => ProviderStep(),
             OnboardingStep.TryIt => TryStep(),
             _ => DoneStep(),
-        };
+        });
         if (!animated) _stepHost.ContentTransitions = transitions;
         RenderFooter();
     }
@@ -438,34 +445,57 @@ public sealed class OnboardingWindow : Window
               "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
 
         // The providers, recommended first, and last on-device recognition: no key at all. Five equal tiles; a name too
-        // long for one line takes two, and the others grow with it.
-        var tiles = new Grid { ColumnSpacing = Space.S };
+        // long for one line takes two, and the others grow with it. One choice of five, so a RadioButtons group: the
+        // arrow keys move the choice, Tab enters and leaves the group once, and Narrator says "OpenRouter, Recommended,
+        // selected, 1 of 5".
+        var count = Onboarding.Providers.Length + 1;
+        var tiles = new List<RadioButton>();
         for (var i = 0; i < Onboarding.Providers.Length; i++)
         {
             var id = Onboarding.Providers[i];
-            tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var tile = ProviderTile(id == ProviderId.SiliconFlow ? L("硅基流动", "SiliconFlow") : id.DisplayName(),
-                                    id == ProviderId.OpenRouter ? L("推荐", "Recommended") : null,
-                                    selected: !_onDevice && id == _provider, () =>
+            tiles.Add(ProviderTile(id == ProviderId.SiliconFlow ? L("硅基流动", "SiliconFlow") : id.DisplayName(),
+                                   id == ProviderId.OpenRouter ? L("推荐", "Recommended") : null,
+                                   selected: !_onDevice && id == _provider, i, count));
+        }
+        tiles.Add(ProviderTile(L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, count - 1, count));
+        var chosen = _onDevice ? count - 1 : Math.Max(0, Array.IndexOf(Onboarding.Providers, _provider));
+        var choices = new RadioButtons { MaxColumns = count, HorizontalAlignment = HorizontalAlignment.Stretch };
+        // The group lays its items out in equal columns as wide as the widest; each tile is given a fifth of the row.
+        // The spacing is App.xaml's (the template reads it there); no room for the empty header above the tiles.
+        choices.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
+        foreach (var tile in tiles) choices.Items.Add(tile);
+        choices.SelectedIndex = chosen;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));
+        choices.SizeChanged += (_, e) =>
+        {
+            // Not rounded down: five floored widths left the row up to 4 px short of the key card's edge (WO-14 review).
+            var width = Math.Max(0, (e.NewSize.Width - Space.S * (count - 1)) / count);
+            foreach (var tile in tiles) tile.Width = width;
+        };
+        // Choosing again with the keyboard keeps the focus on the group after the step is drawn anew.
+        var focusChoice = _focusProviderChoice;
+        _focusProviderChoice = false;
+        if (focusChoice) tiles[chosen].Loaded += (_, _) => tiles[chosen].Focus(FocusState.Keyboard);
+        choices.SelectionChanged += (_, _) =>
+        {
+            var index = choices.SelectedIndex;
+            if (index < 0) return;
+            _focusProviderChoice = tiles.Any(t => t.FocusState == FocusState.Keyboard);
+            if (index == count - 1)
             {
+                if (_onDevice) return;
+                _onDevice = true;
+            }
+            else
+            {
+                var id = Onboarding.Providers[index];
                 if (!_onDevice && _provider == id) return;
                 _provider = id;
                 _onDevice = false;
-                Render(animated: false);
-            });
-            Grid.SetColumn(tile, i);
-            tiles.Children.Add(tile);
-        }
-        tiles.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var local = ProviderTile(L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, () =>
-        {
-            if (_onDevice) return;
-            _onDevice = true;
+            }
             Render(animated: false);
-        });
-        Grid.SetColumn(local, Onboarding.Providers.Length);
-        tiles.Children.Add(local);
-        panel.Children.Add(tiles);
+        };
+        panel.Children.Add(choices);
         if (_onDevice)
         {
             panel.Children.Add(OnDeviceCard());
@@ -483,7 +513,11 @@ public sealed class OnboardingWindow : Window
         {
             if (e.Key == Windows.System.VirtualKey.Enter) SaveKey();
         };
-        key.Loaded += (_, _) => key.Focus(FocusState.Programmatic);
+        key.Loaded += (_, _) =>
+        {
+            // Not while the arrow keys are moving the provider choice: the focus stays on the tiles then.
+            if (!focusChoice) key.Focus(FocusState.Programmatic);
+        };
         var paste = new Button { Content = L("粘贴", "Paste") };
         paste.Click += async (_, _) =>
         {
@@ -562,10 +596,12 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// A choice on the provider step: the card's fill, the name and a line under it (a no-break space keeps the height
-    /// when there's none). Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A toggle button, so
-    /// Narrator says which one is chosen; its checked look is re-keyed to the card's, as it isn't an accent slab.
+    /// when there's none). Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A radio button in a
+    /// <see cref="RadioButtons"/> group, so Narrator hears a selection ("selected, 1 of 5"); it's re-templated to the bare
+    /// card (no circle, no accent slab), and the look follows <paramref name="selected"/>, as the step is drawn anew on
+    /// every choice.
     /// </summary>
-    private static Microsoft.UI.Xaml.Controls.Primitives.ToggleButton ProviderTile(string name, string? caption, bool selected, Action choose)
+    private static RadioButton ProviderTile(string name, string? caption, bool selected, int index, int count)
     {
         var title = Centered(Ui.Text(name, TextRole.Headline, wrap: true));
         title.MaxLines = 2;
@@ -573,39 +609,48 @@ public sealed class OnboardingWindow : Window
         line.MaxLines = 1;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var fill = Palette.Theme("CardBackgroundFillColorDefaultBrush");
+        var hover = Palette.Theme("ControlFillColorSecondaryBrush");
         var ring = selected ? Brand.InkBrush : Palette.Theme("CardStrokeColorDefaultBrush");
         // The 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
         var edge = selected ? 2 : 1;
-        var tile = new Microsoft.UI.Xaml.Controls.Primitives.ToggleButton
+        var tile = new RadioButton
         {
-            IsChecked = selected,
+            Template = TileTemplate(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             Padding = new Thickness(Space.XS + 1 - edge, Space.M + 1 - edge, Space.XS + 1 - edge, Space.M + 1 - edge),
+            MinWidth = 0,
             CornerRadius = new CornerRadius(Radius.Overlay),
             Background = fill,
             BorderBrush = ring,
             BorderThickness = new Thickness(edge),
+            Foreground = Ui.Primary,
             Content = new StackPanel { Spacing = 2, Children = { title, line } },
         };
-        foreach (var state in new[] { "Checked", "CheckedPointerOver", "CheckedPressed" })
-        {
-            tile.Resources["ToggleButtonBackground" + state] = state == "Checked" ? fill
-                : Palette.Theme(state == "CheckedPressed" ? "ControlFillColorTertiaryBrush" : "ControlFillColorSecondaryBrush");
-            tile.Resources["ToggleButtonForeground" + state] = Ui.Primary;
-            tile.Resources["ToggleButtonBorderBrush" + state] = ring;
-        }
+        tile.PointerEntered += (_, _) => tile.Background = hover;
+        tile.PointerExited += (_, _) => tile.Background = fill;
+        tile.PointerCaptureLost += (_, _) => tile.Background = fill;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, caption == null ? name : $"{name}, {caption}");
-        tile.Click += (_, _) =>
-        {
-            // Choosing it again keeps it chosen: a tile is never turned off by clicking it.
-            tile.IsChecked = true;
-            choose();
-        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetPositionInSet(tile, index + 1);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(tile, count);
         return tile;
     }
+
+    /// <summary>
+    /// The tile's template: the border and the content, nothing else. A radio button's circle and checked glyph are
+    /// left out; the focus rectangle is the system's, drawn outside the template.
+    /// </summary>
+    private static ControlTemplate TileTemplate() => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+        "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" TargetType=\"RadioButton\">" +
+        "<Border Background=\"{TemplateBinding Background}\" BorderBrush=\"{TemplateBinding BorderBrush}\"" +
+        " BorderThickness=\"{TemplateBinding BorderThickness}\" CornerRadius=\"{TemplateBinding CornerRadius}\"" +
+        " Padding=\"{TemplateBinding Padding}\">" +
+        "<ContentPresenter Content=\"{TemplateBinding Content}\" Foreground=\"{TemplateBinding Foreground}\"" +
+        " HorizontalAlignment=\"{TemplateBinding HorizontalContentAlignment}\"" +
+        " VerticalAlignment=\"{TemplateBinding VerticalContentAlignment}\"/>" +
+        "</Border></ControlTemplate>");
 
     /// <summary>What on-device recognition is, in place of the key and models when its chip is chosen.</summary>
     private static FrameworkElement OnDeviceCard()
@@ -842,13 +887,4 @@ public sealed class OnboardingWindow : Window
             Animated = !UISnapshots.Active,
         },
     };
-
-    private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
-
-    private void Center()
-    {
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var size = AppWindow.Size;
-        AppWindow.Move(new PointInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2));
-    }
 }

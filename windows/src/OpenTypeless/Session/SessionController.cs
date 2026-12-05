@@ -540,6 +540,7 @@ public sealed class SessionController
         record.Status = DictationStatus.Cancelled;
         _history.Update(record);
         Note($"cancelled after {record.Duration:0.0}s — kept in History");
+        AppLog.Info("session", FormattableString.Invariant($"cancel {record.Id} after {record.Duration:0.0}s, kept in History"));
         var discarded = TakeDiscardedPolishes();
         var sent = _contextSent;
         Reset();
@@ -695,6 +696,7 @@ public sealed class SessionController
         _pipeline = pipeline;
         _counter = counter;
         _dictationSettings = dictation;
+        AppLog.Info("session", $"start {record.Id}, " + (_settings.SpeechEngine == SpeechEngine.OnDevice ? "on this PC" : $"{_settings.SttProvider.RawValue()} {_settings.SttModel}"));
         if (dictation.ProfileName is { } profileName) Note($"app profile: {profileName}");
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
@@ -890,6 +892,7 @@ public sealed class SessionController
             if (warm) StopCapture();
             PlaySound(Sounds.Kind.Stop);
             Note($"discarded — only {record.Duration:0.00}s of audio");
+            AppLog.Info("session", FormattableString.Invariant($"discard {record.Id}, {record.Duration:0.00}s"));
             // Accidental tap.
             pipeline.Cancel();
             _history.Delete(record);
@@ -902,6 +905,7 @@ public sealed class SessionController
         _history.Update(record);
         _record = record;
         _session.Processing();
+        AppLog.Info("session", FormattableString.Invariant($"stop {record.Id} after {record.Duration:0.0}s"));
         // Where the text should go: if another window is in front by the time it's ready, it goes to the clipboard.
         _pasteTarget = Win32.GetForegroundWindow();
         // Released in an app with other settings than the one the recording was started in (see Suits): the text was
@@ -967,6 +971,7 @@ public sealed class SessionController
         // Esc cancels the run's token, so a cancel stops here. A "cancelled" error while the run is still current wasn't
         // Esc (a timeout, say): it fails the run like any other error, rather than leaving the session in Processing.
         if (!IsCurrent(generation, token)) return;
+        AppLog.Info("session", $"{record?.Id ?? "-"} failed: {AppLog.Kind(error)}");
         if (IsCapturing)
         {
             try { StopCapture(); }
@@ -1046,6 +1051,7 @@ public sealed class SessionController
         catch (PipelineFailure failure)
         {
             if (!IsCurrent(generation, token)) return;
+            AppLog.Info("session", $"{record.Id} transcription failed: {failure.FailedChunks.Count} segment(s), {Diagnostics.ErrorKind(failure.Underlying) ?? "error"}");
             record.ChunkTexts = pipeline.CompletedTranscripts();
             NoteOfflineChunks(record, pipeline);
             record.RawText = failure.PartialText;
@@ -1066,6 +1072,7 @@ public sealed class SessionController
         {
             if (ApiException.From(error).IsCancelled || !IsCurrent(generation, token)) return;
             record.Status = DictationStatus.Failed;
+            AppLog.Info("session", $"{record.Id} failed: {AppLog.Kind(error)}");
             record.Error = error.Message;
             Account(record, pipeline, null, TakeDiscardedPolishes(), sent);
             _history.Update(record);
@@ -1232,6 +1239,7 @@ public sealed class SessionController
                 notice = ApiException.From(error).Offline == NetworkFailure.NoConnection || NetworkStatus.IsDown
                     ? L("离线，已插入未整理的文字", "Offline — inserted without clean-up")
                     : L("整理失败，已插入原文", "Clean-up failed — inserted raw text");
+                AppLog.Info("session", $"{record.Id} clean-up failed: {AppLog.Kind(error)}");
                 record.Error = error.Message;
                 record.Status = DictationStatus.PolishFailed;
             }
@@ -1475,6 +1483,7 @@ public sealed class SessionController
         var fallbacks = outcome.Fallbacks;
         Note($"{what}: {outcome.Model}{(outcome.UsedBackup ? " (backup)" : "")}, {outcome.Parts.Count} part(s), first token {firstToken:0.00}s, total {total:0.00}s"
              + (fallbacks.Count == 0 ? "" : "; unusable: " + string.Join(", ", fallbacks.Select(p => p.Fallback.ToString().ToLowerInvariant()))));
+        AppLog.Info("session", FormattableString.Invariant($"{record.Id} {what}: {outcome.Model}{(outcome.UsedBackup ? " (backup)" : "")}, {outcome.Parts.Count} part(s), first token {firstToken:0.00}s, total {total:0.00}s"));
     }
 
     /// <summary><paramref name="transcript"/> with the layout commands said in it as line breaks, unless they're switched off (see <see cref="SpokenLayout"/>).</summary>
@@ -1605,6 +1614,7 @@ public sealed class SessionController
             && ScratchpadWindow.TryInsert(text, _settings.FitToSurroundingText, _settings.VocabularyList))
         {
             Note("deliver → the Scratchpad's editor");
+            AppLog.Info("session", "deliver: Scratchpad");
             if (notice is { } scratchpadNotice)
             {
                 Finish(new HudPhase.Error(scratchpadNotice), 3);
@@ -1631,6 +1641,7 @@ public sealed class SessionController
             var reason = target == FocusProbe.Target.NotEditable ? "focus not editable"
                 : otherSettings ? "an app with other settings in front" : "another window in front";
             Note($"deliver → clipboard ({reason})");
+            AppLog.Info("session", $"deliver: copied ({reason})");
             TextInserter.CopyToClipboard(text);
             var saved = SaveToScratchpad(text, !_session.DeliversByPaste ? _session.NoPasteReason
                 : target == FocusProbe.Target.NotEditable ? ScratchpadCapture.Outcome.NotEditable : ScratchpadCapture.Outcome.MovedAway);
@@ -1659,6 +1670,7 @@ public sealed class SessionController
             return "cancelled";
         }
         Note($"deliver → {outcome} (focus {target})");
+        AppLog.Info("session", $"deliver: {outcome}");
         switch (outcome)
         {
             case TextInserter.Outcome.Pasted:
@@ -2153,6 +2165,7 @@ public sealed class SessionController
     public void Cancel(bool silently)
     {
         var wasRecording = State == SessionPhase.Recording;
+        AppLog.Info("session", $"cancel {_record?.Id ?? "-"} while {(wasRecording ? "recording" : "processing")}");
         _processing?.Cancel();
         _pipeline?.Cancel();
         // Also right after the key was released, while the last of the audio is still coming in: no waiting for it.

@@ -6154,5 +6154,50 @@
     "ru": "Добавлено 1 слово",
     "fr": "1 mot ajouté",
     "de": "1 Wort hinzugefügt"
+  },
+  "Diagnostics": {
+    "ja": "診断情報",
+    "ko": "진단 정보",
+    "es": "Diagnóstico",
+    "pt": "Diagnóstico",
+    "ru": "Диагностика",
+    "fr": "Diagnostic",
+    "de": "Diagnose"
+  },
+  "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report": {
+    "ja": "設定、最近の処理時間、アプリのログ。音声入力した内容やキーは含みません。不具合の報告に貼り付けてください",
+    "ko": "설정, 최근 처리 시간, 앱 로그. 받아쓴 내용과 키는 포함되지 않습니다. 버그 신고에 붙여 넣으세요",
+    "es": "Ajustes, tiempos recientes y el registro de la app, sin texto dictado ni claves. Pégalo en un informe de error",
+    "pt": "Configurações, tempos recentes e o registro do app, sem texto ditado nem chaves. Cole em um relatório de erro",
+    "ru": "Настройки, недавние замеры времени и журнал приложения, без надиктованного текста и ключей. Вставьте в отчёт об ошибке",
+    "fr": "Réglages, durées récentes et journal de l’app, sans texte dicté ni clés. Collez-le dans un rapport de bug",
+    "de": "Einstellungen, letzte Zeiten und das App-Protokoll, ohne diktierten Text und ohne Schlüssel. In einen Fehlerbericht einfügen"
+  },
+  "Show log": {
+    "ja": "ログを表示",
+    "ko": "로그 보기",
+    "es": "Mostrar registro",
+    "pt": "Mostrar registro",
+    "ru": "Показать журнал",
+    "fr": "Afficher le journal",
+    "de": "Protokoll zeigen"
+  },
+  "Copy diagnostics": {
+    "ja": "診断情報をコピー",
+    "ko": "진단 정보 복사",
+    "es": "Copiar diagnóstico",
+    "pt": "Copiar diagnóstico",
+    "ru": "Копировать диагностику",
+    "fr": "Copier le diagnostic",
+    "de": "Diagnose kopieren"
+  },
+  "OpenTypeless quit unexpectedly: {0}": {
+    "ja": "OpenTypeless が予期せず終了しました：{0}",
+    "ko": "OpenTypeless가 예기치 않게 종료됨: {0}",
+    "es": "OpenTypeless se cerró inesperadamente: {0}",
+    "pt": "O OpenTypeless fechou inesperadamente: {0}",
+    "ru": "OpenTypeless неожиданно завершился: {0}",
+    "fr": "OpenTypeless s’est fermé de façon inattendue : {0}",
+    "de": "OpenTypeless wurde unerwartet beendet: {0}"
   }
 }

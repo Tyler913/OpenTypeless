@@ -14,7 +14,8 @@ from pathlib import Path
 
 from PIL import Image
 
-# (output, platform, picture in the artifact, widest it may be in px, crop box as fractions of the source or None)
+# (output, platform, picture in the artifact, widest it may be in px, crop box as fractions of the source or None).
+# CI renders at a scale of 1, so today nothing is wider than its limit; a 2x capture would be scaled down to it.
 PICTURES = [
     ("home.png", "macos", "en-dark-live/settings-en-home.png", 1600, None),
     ("home-windows.png", "windows", "en-dark/settings-en-home.png", 1600, None),

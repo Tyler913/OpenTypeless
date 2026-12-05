@@ -89,6 +89,37 @@ public static class WindowHelpers
 
     public static double Scale(nint hwnd) => Win32.GetDpiForWindow(hwnd) / 96.0;
 
+    /// <summary>The room a first size leaves free on each side of the work area, in DIPs.</summary>
+    private const double WorkAreaMargin = 32;
+
+    /// <summary>
+    /// Gives a window its first size, <paramref name="width"/> × <paramref name="height"/> DIPs, or less where its
+    /// screen's work area is smaller (leaving 32 DIPs free each way), but never less than the minimum, and centres it.
+    /// A 1366 × 768 screen at 125 % has a work area about 614 DIPs high, less than the settings window's 660.
+    /// </summary>
+    public static void SizeToWorkArea(Window window, nint hwnd, double width, double height, double minWidth, double minHeight)
+    {
+        var appWindow = window.AppWindow;
+        var area = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var scale = Scale(hwnd);
+        int Fit(double wanted, double minimum, int room) =>
+            (int)Math.Round(Math.Max(minimum * scale, Math.Min(wanted * scale, room - 2 * WorkAreaMargin * scale)));
+        appWindow.Resize(new Windows.Graphics.SizeInt32(Fit(width, minWidth, area.Width), Fit(height, minHeight, area.Height)));
+        CenterInWorkArea(appWindow);
+    }
+
+    /// <summary>
+    /// Centres a window in its screen's work area. One larger than the work area starts at its top left corner instead,
+    /// so the title bar is always on the screen (a negative offset put it above the top).
+    /// </summary>
+    public static void CenterInWorkArea(AppWindow appWindow)
+    {
+        var area = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        var size = appWindow.Size;
+        appWindow.Move(new Windows.Graphics.PointInt32(area.X + Math.Max(0, (area.Width - size.Width) / 2),
+                                                       area.Y + Math.Max(0, (area.Height - size.Height) / 2)));
+    }
+
     /// <summary>
     /// Places a window so its *client area* covers <paramref name="client"/> (physical pixels). AppWindow sizes
     /// include the frame and its invisible resize borders, which would otherwise eat into the content.

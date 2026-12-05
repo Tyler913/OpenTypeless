@@ -624,9 +624,15 @@ internal sealed class TitleLine : UserControl
     {
         Label = label;
         label.VerticalAlignment = VerticalAlignment.Center;
-        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        // A title longer than the room a wide control leaves wraps onto a second line, as in Windows 11 Settings,
+        // rather than being cut mid-glyph: the label's column is a star one, so it's measured at the room there is.
+        // Aligned left, the line is only as wide as its text, so a short title keeps its "?" right after it; a
+        // wrapped one has the "?" beside its last line.
+        label.TextWrapping = TextWrapping.Wrap;
+        HorizontalAlignment = HorizontalAlignment.Left;
+        _help.VerticalAlignment = VerticalAlignment.Bottom;
         var line = new Grid { ColumnSpacing = 3 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         line.Children.Add(label);
         Grid.SetColumn(_help, 1);

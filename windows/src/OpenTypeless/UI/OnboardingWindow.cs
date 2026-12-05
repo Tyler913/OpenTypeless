@@ -77,6 +77,9 @@ public enum OnboardingStep { Welcome, Provider, TryIt, Done }
 /// <summary>The guide's own window; closing it at any step ends the guide.</summary>
 public sealed class OnboardingWindow : Window
 {
+    /// <summary>The shortest the window is made to fit a small screen, in DIPs: the dots, some of the step, and the footer.</summary>
+    private const double MinimumHeight = 420;
+
     private readonly SessionController _controller;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -130,8 +133,8 @@ public sealed class OnboardingWindow : Window
             presenter.IsMaximizable = false;
             presenter.IsMinimizable = false;
         }
-        AppWindow.Resize(new SizeInt32(Scaled(640), Scaled(620)));
-        Center();
+        // 640 × 620, shorter on a screen whose work area can't hold it (every step scrolls; the footer stays).
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 640, 620, 640, MinimumHeight);
 
         var titleBar = new Grid { Height = 40, Background = new SolidColorBrush(Colors.Transparent) };
         var root = new Grid
@@ -223,13 +226,15 @@ public sealed class OnboardingWindow : Window
 
         var transitions = _stepHost.ContentTransitions;
         if (!animated) _stepHost.ContentTransitions = null;
-        _stepHost.Content = _step switch
+        // Every step scrolls, the footer (Continue) stays outside it: with Windows' Text size above 100 %, or a window
+        // made shorter than 620 to fit a small screen, a step is taller than the room and would otherwise be clipped.
+        _stepHost.Content = Scrolling(_step switch
         {
             OnboardingStep.Welcome => WelcomeStep(),
-            OnboardingStep.Provider => Scrolling(ProviderStep()),
+            OnboardingStep.Provider => ProviderStep(),
             OnboardingStep.TryIt => TryStep(),
             _ => DoneStep(),
-        };
+        });
         if (!animated) _stepHost.ContentTransitions = transitions;
         RenderFooter();
     }
@@ -842,13 +847,4 @@ public sealed class OnboardingWindow : Window
             Animated = !UISnapshots.Active,
         },
     };
-
-    private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
-
-    private void Center()
-    {
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var size = AppWindow.Size;
-        AppWindow.Move(new PointInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2));
-    }
 }

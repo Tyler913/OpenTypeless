@@ -74,8 +74,8 @@ public sealed class ScratchpadWindow : Window
             presenter.PreferredMinimumWidth = Scaled(600);
             presenter.PreferredMinimumHeight = Scaled(380);
         }
-        AppWindow.Resize(new SizeInt32(Scaled(820), Scaled(560)));
-        Center();
+        // 820 × 560, less on a screen whose work area can't hold it, never below the minimum; centred, title bar on screen.
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 820, 560, 600, 380);
 
         // Closing only hides: the window and its notes are kept, like the settings window.
         AppWindow.Closing += (_, e) =>
@@ -269,6 +269,13 @@ public sealed class ScratchpadWindow : Window
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_editor, L("笔记", "Note"));
         ScrollViewer.SetVerticalScrollBarVisibility(_editor, ScrollBarVisibility.Auto);
+        // On a wide window the text is a column of at most 720, centred in the pane: the box still spans the pane, so
+        // its scroll bar stays at the pane's edge and a click beside the text still lands in it (WO-11 R6, as on macOS).
+        _editor.SizeChanged += (_, e) =>
+        {
+            var side = EditorInset(e.NewSize.Width);
+            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, 10, side, 16);
+        };
         _editor.TextChanged += (_, _) =>
         {
             // Raised a moment after the text changes, also when a note is shown: only a real change is an edit.
@@ -474,10 +481,9 @@ public sealed class ScratchpadWindow : Window
 
     private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
 
-    private void Center()
-    {
-        var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
-        var size = AppWindow.Size;
-        AppWindow.Move(new PointInt32(area.X + (area.Width - size.Width) / 2, area.Y + (area.Height - size.Height) / 2));
-    }
+    /// <summary>The widest the editor's text gets, and the least room beside it, in DIPs.</summary>
+    private const double TextColumn = 720, MinInset = 20;
+
+    /// <summary>The editor's left and right padding for a pane <paramref name="width"/> wide: the text at most 720, centred.</summary>
+    internal static double EditorInset(double width) => Math.Max(MinInset, Math.Floor((width - TextColumn) / 2));
 }

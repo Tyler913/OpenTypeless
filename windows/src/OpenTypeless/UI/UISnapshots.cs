@@ -63,6 +63,13 @@ public static class UISnapshots
                 var window = new SettingsWindow(controller);
                 var area = Microsoft.UI.Windowing.DisplayArea.GetFromWindowId(window.AppWindow.Id, Microsoft.UI.Windowing.DisplayAreaFallback.Primary).WorkArea;
                 var scale = WindowHelpers.Scale(window.Hwnd);
+                // Windows stops a window at about the screen's size unless a larger maximum is asked for: the runner's
+                // screen may be smaller than the wide size. Whatever is obtained is logged below.
+                if (window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+                {
+                    presenter.PreferredMaximumWidth = (int)Math.Round(SettingsSizes[0].Width * scale);
+                    presenter.PreferredMaximumHeight = (int)Math.Round(SettingsSizes[0].Height * scale);
+                }
                 sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {

@@ -94,3 +94,74 @@ Windows 11 square shadow around the capsule, `DWMWCP_DONOTROUND`) was merged at 
   - the `DictationRun` core extraction (A1/W7);
   - Keychain on macOS (S2);
   - signed-update verification code (needs the owner's key).
+
+---
+
+# Round 2: work orders
+
+*Judge, 2026-12-05. Baseline at 2.8.0 plus the heatmap fix (`306b88c`): **6.35** (`../scorecard.md`, "Round 2
+baseline"). If every order below is accepted, the expected score is about **6.6**.*
+
+## Order of work (at most three Workers at a time; files disjoint inside a batch)
+
+```
+Batch 1 (in parallel, from claude/evolution-round-2)
+  WO-11 Part M  Responsive layout, macOS + the shared snapshot scripts ──┐  merged together: the new image
+  WO-11 Part W  Responsive layout, Windows                             ──┘  names are shared by both platforms
+  WO-12         Local log, unclean-exit marker, Copy diagnostics
+                                    ▼ merge, CI, Judge review
+Batch 2 (in parallel, from the branch with batch 1 merged)
+  WO-13         Settings pages pass (chips, tokens everywhere, colour for state)
+  WO-14         Accessibility follow-ups, History on tokens, panel states in CI
+                                    ▼ merge, CI, Judge review
+Batch 3
+  WO-15         README pictures from that CI run, both platforms; FAQ
+```
+
+| WO | Title | Main dimension (score now) | Depends on | Files owned (summary; the order has the exact lines) |
+|---|---|---|---|---|
+| [WO-11](WO-11-responsive-layout.md) | Every page at every window size | E2 (6.5), E7 (5.75), E6 (6.75), I2 (7.75); E3, F2, J2 | — | **M:** `HomePage.swift`, `HistoryPage.swift`, `ScratchpadWindow.swift`, three field rows of `SettingsPages.swift`, `Onboarding.swift` (if needed), `UISnapshots.swift`, `scripts/ci/{run_snapshots,check_snapshots,test_checks}.py`, `DEVELOPMENT.md` (CI), `DESIGN.md` (Window sizes). **W:** `Pages/HomePage.cs`, `Pages/HistoryPage.cs`, `ScratchpadWindow.cs`, `TitleLine` in `DesignSystem.cs`, `ModelField`, the Providers label column, `StylePage.cs:135`, `SettingsWindow.xaml.cs`, `OnboardingWindow.cs`, `UISnapshots.cs` |
+| [WO-12](WO-12-diagnostics.md) | Local log, "quit unexpectedly", Copy diagnostics | J3 (4.5) | — | `TypelessCore/Diagnostics.{swift,cs}` (new), `testdata/diagnostics-cases.json` (new), tests, `AppLog.{swift (new),cs}`, `Program.cs`, `App.xaml.cs`, `AppDelegate.swift`, one-line log calls in both `SessionController`s and `Updater`s, `UpdatesSection` (`SettingsPages.swift:231-299`), `_updates` (`GeneralPage.cs`), `DESIGN.md` §Diagnostics |
+| [WO-13](WO-13-settings-pages.md) | Settings pages pass | E3, E1 (6.0) | WO-11, WO-12 | `SettingsPages.swift`, `AppsPage.swift`, the sidebar header in `SettingsWindow.swift`, `ChipFlow` in `DesignSystem.swift`; the six Windows settings pages, the chip panel in `DesignSystem.cs`, `PaneHeader` in `SettingsWindow.xaml`; `test_design_tokens.py` |
+| [WO-14](WO-14-accessibility.md) | Accessibility follow-ups, History tokens, panel states | F2, E5 (6.0), E7 | WO-11, WO-12 | `ProviderTile` in `OnboardingWindow.cs`; `CleanupDiff.{swift,cs}` + fixture + tests; `HistoryPage.{swift,cs}`; the heatmap's accessibility lines in `HomePage.{swift,cs}`; the popover states in `UISnapshots.{swift,cs}`; `check_snapshots.py`, `test_checks.py` |
+| [WO-15](WO-15-readme-pictures.md) | README pictures from CI; FAQ | J1 (7.0), K1 (1.5) | WO-11 to WO-14 | `scripts/readme_images.py` (new), `docs/images/*`, `README*.md` (pictures, captions, one Privacy sentence, FAQ link), `docs/FAQ.md` (new), one paragraph of `DEVELOPMENT.md` |
+
+### Shared files and merge rules (round 2)
+
+1. **`i18n/strings.json`**: append only (WO-11 W may also change the de/fr translation of the one onboarding subtitle
+   it names). On a conflict the orchestrator takes the union and runs `python3 i18n/check.py`; never hand-merge
+   `TranslationsJSON.swift`.
+2. **`SettingsPages.swift` / `GeneralPage.cs`** in batch 1: WO-12 owns the Updates section only; WO-11 M owns three
+   field rows of `SettingsPages.swift` only; WO-11 W doesn't touch `GeneralPage.cs`.
+3. **`check_snapshots.py` `inventory()`** is shared by both platforms: WO-11 M writes it in batch 1, agreeing the names
+   with WO-11 W through the orchestrator first; WO-14 appends the popover states in batch 2. A name produced by one
+   platform only is a red build.
+4. **`docs/DESIGN.md`**: WO-11 adds "Window sizes" to §UI, WO-12 adds §Diagnostics, WO-13 one line on chips. Distinct
+   places.
+5. **A red build is a rejected work order.** The macOS build takes 25–40 minutes; start it once per batch.
+
+### What I will check for every order
+
+- The diff against its owned files; anything else needs a reason in the report.
+- Locally: `cd macos && swift build && swift test`, `python3 i18n/check.py`, `python3 scripts/ci/test_design_tokens.py`,
+  `scripts/ci` unit tests, and the prompts' SHA-256. (No .NET on this Mac: `dotnet test` is read from CI.)
+- The CI pictures, now at three sizes and in four languages after WO-11: the narrow and wide images for every page an
+  order touches, mac and Windows side by side.
+
+### Not ordered this round, and why
+
+- **H2, API keys in the macOS Keychain.** `Settings.swift:630-645` moved the keys *out* of the Keychain on purpose: an
+  ad hoc or self-signed build makes macOS ask for the login password whenever the signature changes, and a password
+  dialog is exactly what stopped the owner's local run this week. With the release certificate now stable it could
+  work for release builds, but it can only be tested on a real Mac with a person at the keyboard. The owner decides;
+  then it is a small order.
+- **B5 / B6, macOS Accessibility probes off the main thread (A1).** Real hang risk with a misbehaving app, but it is
+  Swift-concurrency work in `SessionController.swift`, `FocusProbe.swift` and `EditWatcher.swift` that needs a live
+  check. First in line for round 3.
+- **G1, Windows on-device first run.** Onboarding already starts the model download while the user tries the key
+  (`OnboardingWindow.cs:631-636`); what's left (recording while the model downloads) is a `SessionController.cs`
+  change that CI alone can't verify.
+- **D1, `opentypeless://` links and a dictation CLI.** Worth it, but each needs an installer change on Windows
+  (protocol registration) and the owner's view on what may be triggered from outside. Round 3.
+- **The `DictationRun` core extraction (I1), signed updates (needs the owner's key), notarisation and Authenticode
+  (paid accounts), the capsule's look (owner's decision).**

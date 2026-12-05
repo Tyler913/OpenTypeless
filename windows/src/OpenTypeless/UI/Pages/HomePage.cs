@@ -499,6 +499,11 @@ public sealed class HomePage : PageBase
     internal static FontIcon IconTile(string glyph, double size = IconSize.Large, Brush? foreground = null) =>
         Ui.Icon(glyph, size, foreground ?? Ui.Secondary);
 
+    /// "Speech $2.12 · Clean-up $2.55" wraps only at the " · ", never inside a part: a narrow card shows the two parts
+    /// on two lines instead of stranding "$2.55" on its own.
+    internal static string KeepingPartsTogether(string text) =>
+        string.Join(" · ", text.Split(" · ").Select(part => part.Replace(' ', '\u00A0').Replace('-', '\u2011')));
+
     /// One line of the Spend card: label and amount, with the split between the two steps on a tooltip, or under it.
     /// With the monthly spending limit (this month's line), how much of it is spent, as a bar.
     private static StackPanel SpendLine(string title, UsageTotals totals, bool showsSplit = false, double? limit = null)
@@ -520,7 +525,7 @@ public sealed class HomePage : PageBase
         if (totals.Cost <= 0) return line;
         var split = L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
                       $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
-        if (showsSplit) line.Children.Add(Ui.Text(split, TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
+        if (showsSplit) line.Children.Add(Ui.Text(KeepingPartsTogether(split), TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
         else ToolTipService.SetToolTip(line, split);
         return line;
     }
@@ -698,6 +703,18 @@ internal sealed class ActivityHeatmap : UserControl
             _ledger = value;
             Render();
         }
+    }
+
+    /// <summary>
+    /// Never asks for more width than it is offered. A Grid column arranges a child at its desired width when that is
+    /// wider than the column, so ActualWidth would stay at the old grid's width and a narrower window never brought
+    /// the count of weeks down: the grid overflowed into the Spend card and the newest weeks fell off the right edge.
+    /// Capped here, the control is arranged at the column's width, SizeChanged fires and the grid is drawn again.
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        return double.IsFinite(availableSize.Width) ? new Windows.Foundation.Size(Math.Min(desired.Width, availableSize.Width), desired.Height) : desired;
     }
 
     /// <summary>

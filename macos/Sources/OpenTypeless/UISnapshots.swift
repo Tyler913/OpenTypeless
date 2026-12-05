@@ -63,7 +63,10 @@ enum UISnapshots {
                     }
                     .background(Color(nsColor: .windowBackgroundColor))
                     .environment(\.controlActiveState, .key)
-                    try save(NSHostingView(rootView: view), size: NSSize(width: 960, height: 660), to: url)
+                    // Home is laid out wider first and then shrunk to the window's size, as a user narrowing the
+                    // window does: the activity grid must then show fewer weeks, the newest still at the right.
+                    try save(NSHostingView(rootView: view), size: NSSize(width: 960, height: 660), to: url,
+                             shrinkingFrom: page == .home ? NSSize(width: 1500, height: 660) : nil)
                 }
             }
             for step in OnboardingStep.allCases {
@@ -264,7 +267,8 @@ enum UISnapshots {
         window.orderOut(nil)
     }
 
-    private static func save(_ view: NSView, size: NSSize, to url: URL, titled: Bool = false) throws {
+    private static func save(_ view: NSView, size: NSSize, to url: URL, titled: Bool = false,
+                             shrinkingFrom wider: NSSize? = nil) throws {
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
@@ -286,8 +290,15 @@ enum UISnapshots {
             try showAndCapture(window, to: url)
             return
         }
-        view.frame = NSRect(origin: .zero, size: size)
         window.orderFrontRegardless()
+        if let wider {
+            window.setContentSize(wider)
+            view.frame = NSRect(origin: .zero, size: wider)
+            view.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+            window.setContentSize(size)
+        }
+        view.frame = NSRect(origin: .zero, size: size)
         view.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {

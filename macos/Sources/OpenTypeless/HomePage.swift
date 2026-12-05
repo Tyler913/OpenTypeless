@@ -511,7 +511,7 @@ private struct SpendLine: View {
                     .minimumScaleFactor(0.6)
             }
             if showsSplit, totals.cost > 0 {
-                Text(split)
+                Text(SpendLine.keepingPartsTogether(split))
                     .textStyle(.caption)
                     .foregroundStyle(.tertiary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -522,6 +522,14 @@ private struct SpendLine: View {
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .help(totals.cost > 0 ? split : "")
+    }
+
+    /// "Speech $2.12 · Clean-up $2.55" wraps only at the " · ", never inside a part: a narrow card shows the two parts
+    /// on two lines instead of stranding "$2.55" on its own.
+    static func keepingPartsTogether(_ text: String) -> String {
+        text.components(separatedBy: " · ")
+            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "\u{2011}") }
+            .joined(separator: " · ")
     }
 }
 
@@ -664,9 +672,13 @@ struct ActivityHeatmap: View {
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
         VStack(alignment: .leading, spacing: Space.s) {
+            // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's.
+            // Without it a narrower window kept the old count of weeks, which overflowed the card and pushed the
+            // newest weeks out of sight on the right. Clipped, so the one frame before the recount stays in the card.
             grid(columns, cell: cell, firstWeekday: firstWeekday, labels: labels)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 .frame(height: monthRow + 7 * cell + 6 * gap, alignment: .top)
+                .clipped()
                 .overlay(alignment: .topLeading) {
                     if let hovered, columns.indices.contains(hovered.week) {
                         bubble(for: columns[hovered.week][hovered.day], at: hovered, cell: cell, labels: labels)

@@ -334,6 +334,7 @@ public sealed class StylePage : PageBase
         var text = Ui.Text(term, TextRole.Body);
         text.VerticalAlignment = VerticalAlignment.Center;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.MaxWidth = 400; // a long term is cut with an ellipsis rather than running past the row
         var remove = new Button
         {
             Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),

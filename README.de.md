@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Download</b></a> · <a href="#installation">Installation</a> · <a href="docs/DEVELOPMENT.md">Aus dem Quellcode bauen</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Download</b></a> · <a href="#installation">Installation</a> · <a href="docs/DEVELOPMENT.md">Aus dem Quellcode bauen</a> · <a href="docs/FAQ.md">FAQ</a>
 </p>
 
 <p align="center">
@@ -31,7 +31,8 @@ Die meisten Diktier-Apps schaffen einen Satz und scheitern an zwei Minuten am St
 - **Dein eigener Schlüssel.** OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek und mehr, oder lokale Modelle mit Ollama und LM Studio. Kein Konto, kein eigener Server.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" width="300" alt="Das Menüleisten-Panel: wie man diktiert, die Ausgaben des Monats und die letzten Diktate">
+  <img src="docs/images/menu-bar.png" height="520" alt="Das Menüleisten-Panel unter macOS: wie man diktiert, die letzten Diktate und „Letztes Diktat einfügen“">
+  <img src="docs/images/tray-windows.png" height="520" alt="Das Infobereich-Panel unter Windows: wie man diktiert und die letzten Diktate">
 </p>
 
 ## Funktionen
@@ -52,16 +53,20 @@ Die meisten Diktier-Apps schaffen einen Satz und scheitern an zwei Minuten am St
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="Start: Wörter, gesparte Zeit, Ausgaben und Aktivität"><br><sub>Start: Wörter, gesparte Zeit, Ausgaben und Aktivität</sub></td>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="Verlauf: jedes Diktat, durchsuchbar"><br><sub>Verlauf: jedes Diktat, durchsuchbar</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="Startseite unter macOS: gesparte Zeit, Wörter, Ausgaben und Aktivität"><br><sub>Startseite unter macOS: gesparte Zeit, Wörter, Ausgaben und Aktivität</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Startseite unter Windows: dieselbe Seite im Windows-Look"><br><sub>Startseite unter Windows: dieselbe Seite im Windows-Look</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="Verlauf unter macOS: was die Bereinigung an einem Diktat geändert hat"><br><sub>Verlauf unter macOS: was die Bereinigung an einem Diktat geändert hat</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Verlauf unter Windows: jedes Diktat, durchsuchbar"><br><sub>Verlauf unter Windows: jedes Diktat, durchsuchbar</sub></td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/models.png" alt="Modelle: ein Anbieter und ein Modell für jeden Schritt"><br><sub>Modelle: ein Anbieter und ein Modell für jeden Schritt</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Wortschatz, auch mit Wörtern aus deinen Korrekturen"><br><sub>Wortschatz, auch mit Wörtern aus deinen Korrekturen</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vokabular & Stil: deine Begriffe und was es aus deinen Korrekturen lernt"><br><sub>Vokabular & Stil: deine Begriffe und was es aus deinen Korrekturen lernt</sub></td>
   </tr>
 </table>
 
-<sub>Die Screenshots stammen von macOS. Windows hat dieselben Seiten in seinem eigenen nativen Look.</sub>
+<sub>Modelle und Vokabular & Stil stammen von macOS. Windows hat dieselben Seiten.</sub>
 
 ## Installation
 
@@ -94,6 +99,10 @@ Danach aktualisiert sich die App selbst.
 3. Erlaube auf macOS **Mikrofon** und **Bedienungshilfen**, wenn danach gefragt wird.
 4. Kürzel halten, sprechen, loslassen. Der Text erscheint am Cursor.
 
+<p align="center">
+  <img src="docs/images/onboarding.png" width="560" alt="Der Willkommensassistent: Anbieter wählen und Schlüssel einfügen, oder Erkennung auf dem Gerät nutzen">
+</p>
+
 > Stelle auf macOS **Systemeinstellungen → Tastatur → „🌐-Taste drücken für“** auf **Keine Aktion**, damit ein Tippen auf Fn nicht die Emoji-Auswahl öffnet.
 
 ## Datenschutz
@@ -101,6 +110,7 @@ Danach aktualisiert sich die App selbst.
 - Audio und Text gehen nur an die Anbieter, die du einrichtest. Sonst prüft die App nur einmal täglich bei GitHub auf Updates und lädt die öffentliche Preisliste von OpenRouter. Die Live-Vorschau unter Windows nutzt die Windows-Spracherkennung, die ihrer eigenen Online-Einstellung folgt.
 - Schlüssel, Einstellungen und Verlauf bleiben auf deinem Computer. Aufnahmen werden standardmäßig einen Monat aufbewahrt; wie lange, entscheidest du.
 - Passwortfelder werden nie gelesen. Den Text um den Cursor zum Schreiben von Namen zu nutzen ist aus, bis du es einschaltest.
+- OpenTypeless führt ein kleines Protokoll auf deinem Computer (`app.log`, höchstens 2 MB) darüber, was passiert ist: Zeiten, Fehlercodes und Einstellungen beim Namen, nie was du gesagt hast, deine Zwischenablage oder deine Schlüssel. Das Protokoll wird nirgendwohin gesendet; **Diagnose kopieren** unter Allgemein → Updates legt einen Bericht in die Zwischenablage, den du in einen Fehlerbericht einfügen kannst, wenn du willst.
 
 ## Entwicklung
 

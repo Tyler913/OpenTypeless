@@ -777,15 +777,25 @@ public sealed class HistoryPage : PageBase
     /// <summary>
     /// Whether the removed run <paramref name="index"/> needs a space drawn after it: it doesn't end in whitespace and
     /// the run after it doesn't start with any, so the strike would run straight into the next word. Display only:
-    /// <see cref="CleanupDiff"/>'s segments, the spoken summary and Copy stay as they are (the same rule on macOS).
+    /// <see cref="CleanupDiff"/>'s segments, the spoken summary and Copy stay as they are (the same rule on macOS). Not
+    /// between two CJK characters (Han, kana, CJK punctuation), where Chinese and Japanese put no space.
     /// </summary>
     internal static bool GapAfter(IReadOnlyList<CleanupDiff.Segment> segments, int index)
     {
         if (index < 0 || index + 1 >= segments.Count || segments[index].Kind != CleanupDiff.Kind.Removed) return false;
         var removed = segments[index].Text;
         var next = segments[index + 1].Text;
-        return removed.Length > 0 && next.Length > 0 && !char.IsWhiteSpace(removed[^1]) && !char.IsWhiteSpace(next[0]);
+        if (removed.Length == 0 || next.Length == 0) return false;
+        // A broken surrogate decodes as U+FFFD rather than throwing.
+        System.Text.Rune.DecodeLastFromUtf16(removed, out var last, out _);
+        System.Text.Rune.DecodeFromUtf16(next, out var first, out _);
+        if (System.Text.Rune.IsWhiteSpace(last) || System.Text.Rune.IsWhiteSpace(first)) return false;
+        return !(IsCjk(last) && IsCjk(first));
     }
+
+    /// <summary>Han ideographs, kana (<see cref="WordCount"/>'s CJK word characters), CJK punctuation and full-width forms.</summary>
+    private static bool IsCjk(System.Text.Rune rune) =>
+        WordCount.IsCjkWordCharacter(rune.Value) || rune.Value is >= 0x3000 and <= 0x303F or >= 0xFF00 and <= 0xFFEF;
 
     /// <summary>The caret colour at 14 %: what clean-up added or changed.</summary>
     private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>

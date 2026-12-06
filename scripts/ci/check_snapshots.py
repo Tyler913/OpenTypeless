@@ -5,7 +5,8 @@ This is a rendering smoke test, not a pixel baseline or an interaction test.
 Keep the inventory aligned with SettingsPage, OnboardingStep and UISnapshots on both platforms.
 
 Every Settings page is also captured at the window's minimum (`narrow-*`), Home and History wide too (`wide-*`), after
-resizing one window: their widths are checked, so a capture that ignored the resize fails.
+resizing one window: their widths are checked, so a capture that ignored the resize fails. On macOS their heights are
+checked too, so a page that pushes its window taller than it was sized fails.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
@@ -41,6 +42,11 @@ WIDE_WIDTH = 1600
 SIZE_TOLERANCE = 2  # pixels
 WINDOWS_FRAME = 24  # pixels at 1x: the most the Windows frame may take off the window's width
 WINDOWS_WIDE_WIDTH = 1000
+# - macOS draws the content at exactly the window's height too: 660 at the default size, 540 at the minimum, 1000 wide,
+#   × scale (± 2 px). A taller picture means a view reported a minimum height that pushed the window open (WO-18 R1: an
+#   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
+#   and the runner's work area vary.
+MAC_HEIGHTS = {"settings": 660, "narrow": 540, "wide": 1000}
 
 
 def settings_pictures(language, page, live=False):
@@ -147,12 +153,35 @@ def size_errors(widths, language, platform):
     return errors
 
 
+def height_errors(sizes, language, platform):
+    """Each macOS Settings picture (`settings-*`, `narrow-*`, `wide-*`) not as tall as its window was sized (see
+    MAC_HEIGHTS). `sizes`: the decoded pictures' (width, height) by name. The scale is read from the page's default-size
+    picture. Windows: none."""
+    if platform != "macos":
+        return []
+    errors = []
+    for page in PAGES:
+        default = sizes.get(f"settings-{language}-{page}.png")
+        if default is None:
+            continue
+        scale = scale_of(default[0])
+        for prefix, height in MAC_HEIGHTS.items():
+            name = f"{prefix}-{language}-{page}.png"
+            if (size := sizes.get(name)) is None:
+                continue
+            expected = round(height * scale)
+            if abs(size[1] - expected) > SIZE_TOLERANCE:
+                errors.append(f"{name}: {size[1]} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×: "
+                              "a view's minimum height pushed the window taller than it was sized")
+    return errors
+
+
 def check(directory, language, live=False, platform=None):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
     default the one this runs on."""
     platform = platform or current_platform()
     errors = []
-    widths = {}
+    sizes = {}
     expected = expected_files(language, live)
     actual = {p.name for p in directory.glob("*.png")}
     for name in sorted(expected - actual):
@@ -178,10 +207,11 @@ def check(directory, language, live=False, platform=None):
                     raise ValueError("blank or fully transparent image")
                 if live and name.startswith("settings-") and (problem := not_key(name, visible)):
                     errors.append(problem)
-                widths[name] = image.width
+                sizes[name] = image.size
         except (OSError, ValueError, SyntaxError) as error:
             errors.append(f"{name}: {error}")
-    return errors + size_errors(widths, language, platform)
+    widths = {name: size[0] for name, size in sizes.items()}
+    return errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
 
 
 def main():

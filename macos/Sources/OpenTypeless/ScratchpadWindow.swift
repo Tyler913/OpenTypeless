@@ -297,10 +297,11 @@ struct ScratchpadSidebar: View {
 
     /// A note in the list: its first line in `headline`, when it was last edited in `caption`. The selected one is drawn
     /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
-    /// full height, behind the title in ink.
+    /// full height, behind the title in the text colour.
     private func row(_ note: ScratchpadNote, selected: Bool) -> some View {
-        let titleStyle: AnyShapeStyle = selected ? AnyShapeStyle(Brand.ink)
-            : note.isBlank ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+        // The selected title stays in the text colour, like the other rows' (ink is a shade lighter in dark mode).
+        let titleStyle: AnyShapeStyle = note.isBlank && !selected
+            ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
         return Button {
             model.selection = note.id
         } label: {

@@ -41,11 +41,17 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-def picture(name, width=None, height=32):
-    """A picture with something visible in it, as wide (at 1x) as the app draws the one of that name: a Settings page
-    960 at the default size, 860 at the minimum, 1600 wide; 32 for the rest."""
+WINDOW_PICTURES = ("settings", "narrow", "wide")
+
+
+def picture(name, width=None, height=None, scale=1):
+    """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
+    960 × 660 at the default size, 860 × 540 at the minimum, 1600 × 1000 wide; 32 × 32 for the rest (at any scale)."""
+    kind = name.split("-")[0]
     if width is None:
-        width = {"settings": 960, "narrow": 860, "wide": 1600}.get(name.split("-")[0], 32)
+        width = round({"settings": 960, "narrow": 860, "wide": 1600}[kind] * scale) if kind in WINDOW_PICTURES else 32
+    if height is None:
+        height = round({"settings": 660, "narrow": 540, "wide": 1000}[kind] * scale) if kind in WINDOW_PICTURES else 32
     image = Image.new("RGB", (width, height), "white")
     image.putpixel((4, 4), (0, 0, 0))
     return image
@@ -188,15 +194,39 @@ class SnapshotChecks(unittest.TestCase):
         for scale, platform in ((2, "macos"), (1.25, "windows")):
             for name in expected_files("en"):
                 if name.startswith(("settings-", "narrow-", "wide-")):
-                    base = picture(name).width
-                    picture(name, round(base * scale)).save(self.directory / name)
+                    picture(name, scale=scale).save(self.directory / name)
             self.assertEqual(check(self.directory, "en", platform=platform), [], scale)
-            picture("narrow", round(960 * scale)).save(narrow)
+            picture("narrow", round(960 * scale), scale=scale).save(narrow)
             self.assertTrue(check(self.directory, "en", platform=platform), scale)
-            picture("narrow", round(860 * scale)).save(narrow)
+            picture("narrow", scale=scale).save(narrow)
         # A missing default picture is reported as missing, not as a size.
         (self.directory / "settings-en-style.png").unlink()
         self.assertEqual(check(self.directory, "en", platform="windows"), ["missing settings-en-style.png"])
+
+    def test_a_mac_page_that_pushes_its_window_taller_fails(self):
+        # WO-18 R1: the empty History reported a minimum height that held the off-screen window at 2056 pt (en),
+        # 2608 (de), 2664 (fr), whatever size it was given. macOS draws the content at exactly 660, 540 and 1000 × scale.
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        for prefix, height in (("settings", 660), ("narrow", 540), ("wide", 1000)):
+            path = self.directory / f"{prefix}-en-history.png"
+            for tall, ok in ((height - 2, True), (height + 2, True), (height + 3, False), (height - 3, False),
+                             (2056, False)):
+                picture(prefix, height=tall).save(path)
+                errors = check(self.directory, "en", platform="macos")
+                self.assertEqual(errors == [], ok, (prefix, tall, errors))
+                if not ok:
+                    self.assertEqual(len(errors), 1, errors)
+                    self.assertTrue(errors[0].startswith(f"{prefix}-en-history.png: {tall} px tall, not {height} "), errors)
+            # Windows checks widths only: its frame and the runner's work area vary.
+            self.assertEqual(check(self.directory, "en", platform="windows"), [], prefix)
+            picture(prefix).save(path)
+        # At 2x every height doubles; a 1x height in a 2x capture fails.
+        for name in expected_files("en"):
+            if name.startswith(("settings-", "narrow-", "wide-")):
+                picture(name, scale=2).save(self.directory / name)
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        picture("narrow", 1720, 540).save(self.directory / "narrow-en-general.png")
+        self.assertEqual(len(check(self.directory, "en", platform="macos")), 1)
 
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
@@ -358,7 +388,9 @@ class SnapshotProcessChecks(unittest.TestCase):
     @staticmethod
     def write_inventory(directory, language, live, key=True):
         for name in inventory(language, live=live):
-            image = picture(name, height=40)
+            # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
+            # scenario of every run would make these tests ten times slower.
+            image = picture(name, scale=0.25)
             settings = live and name.startswith("settings-")
             (key_window(image, (255, 95, 87) if key else (65, 65, 65)) if settings else image).save(directory / name)
 

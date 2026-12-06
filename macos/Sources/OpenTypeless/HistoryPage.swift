@@ -142,8 +142,10 @@ struct HistoryPage: View {
                 .padding(.top, Space.s)
         }
         .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .frame(maxWidth: 420)
+        // A real lower width, not a fixed size: a stack fixed to its ideal height at whatever width it's offered reports
+        // the lines wrapped at almost no width as its minimum height, and a hosting view that honours that minimum
+        // holds its window over 2000 pt tall (WO-18 review R1). The page around it gives it the height it needs.
+        .frame(minWidth: 280, maxWidth: 420)
     }
 
     /// The empty state's symbol, as on Windows (an empty state's own size, not one of the `IconSize` steps).
@@ -792,11 +794,20 @@ private enum CleanupView: Hashable {
 
     /// Whether the removed run at `index` needs a space drawn after it: it doesn't end in whitespace and the run after
     /// it doesn't start with any, so the strike would run straight into the next word. Display only: `CleanupDiff`'s
-    /// segments, the spoken summary and Copy stay as they are (the same rule on Windows).
+    /// segments, the spoken summary and Copy stay as they are (the same rule on Windows). Not between two CJK
+    /// characters (Han, kana, CJK punctuation), where Chinese and Japanese put no space.
     static func gapAfter(_ segments: [CleanupDiff.Segment], _ index: Int) -> Bool {
         guard index >= 0, index + 1 < segments.count, segments[index].kind == .removed,
-              let last = segments[index].text.last, let first = segments[index + 1].text.first else { return false }
-        return !last.isWhitespace && !first.isWhitespace
+              let last = segments[index].text.unicodeScalars.last,
+              let first = segments[index + 1].text.unicodeScalars.first else { return false }
+        if last.properties.isWhitespace || first.properties.isWhitespace { return false }
+        return !(isCJK(last) && isCJK(first))
+    }
+
+    /// Han ideographs, kana (`WordCount`'s CJK word characters), CJK punctuation and full-width forms.
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        WordCount.isCJKWordCharacter(scalar.value) || (0x3000...0x303F).contains(scalar.value)
+            || (0xFF00...0xFFEF).contains(scalar.value)
     }
 
     /// The Changes view for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).

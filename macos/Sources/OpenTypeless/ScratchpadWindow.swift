@@ -235,9 +235,10 @@ struct ScratchpadSidebar: View {
     @ObservedObject var model: ScratchpadModel
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage: AppLanguage = .system
 
-    /// The selected note's fill: ink at 8 % in light, white at 10 % in dark, the same whether or not the list has focus
-    /// (the settings sidebar's look). The system's own selection would be the accent, a near-black slab with white text.
-    private static let selectionFill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.10)
+    /// The selected note's fill: ink at 8 % in light, white at 16 % in dark (on the dark sidebar's #141414 that comes
+    /// out at about 58), the same whether or not the list has focus: the settings sidebar's (WO-17). The system's own
+    /// selection would be the accent, a near-black slab with white text.
+    private static let selectionFill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16)
 
     var body: some View {
         // Rows as buttons, so the app draws the selection; ↑ and ↓ move it while the list has the focus, and VoiceOver
@@ -294,29 +295,34 @@ struct ScratchpadSidebar: View {
         }
     }
 
-    /// A note in the list: its first line in `headline`, when it was last edited in `caption`; the selected one on a
-    /// soft fill, its title still in `.primary`.
+    /// A note in the list: its first line in `headline`, when it was last edited in `caption`. The selected one is drawn
+    /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
+    /// full height, behind the title in ink.
     private func row(_ note: ScratchpadNote, selected: Bool) -> some View {
-        Button {
+        let titleStyle: AnyShapeStyle = selected ? AnyShapeStyle(Brand.ink)
+            : note.isBlank ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+        return Button {
             model.selection = note.id
         } label: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(note.isBlank ? L("新笔记", "New Note") : note.title)
                     .textStyle(.headline)
-                    .foregroundStyle(note.isBlank ? .secondary : .primary)
+                    .foregroundStyle(titleStyle)
                     .lineLimit(1)
                 Text(note.modified.shortStamp)
                     .textStyle(.caption)
                     .foregroundStyle(.secondary)
             }
+            .padding(.vertical, 2)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, 6)
-            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(selected ? Self.selectionFill : Color.clear))
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 0, bottom: 1, trailing: 0))
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Self.selectionFill : Color.clear)
+                .padding(.horizontal, 10)
+        )
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

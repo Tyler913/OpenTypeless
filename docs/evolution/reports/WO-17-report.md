@@ -83,7 +83,7 @@ decoration and hidden on both platforms. A missing permission still reads "Grant
   ≈ #3A3A3A in dark mode. It is the same on every page, Home included, and doesn't flip with the focus. The selected
   label is semibold ink. The page title is now the heaviest thing on the page.
 - General's first section reads as done: a grey check and "Allowed" at the end of each permission row.
-- Apps: no grey squares and no generic glyphs. macOS shows real Mail and Terminal icons and an "S" tile for Slack.
+- Apps: no grey squares and no generic glyphs. In the UI snapshots every app shows its monogram tile ("M", "T", "S"): the snapshot-time icon lookup was removed after it hung the macOS x64 snapshot run (see the fix commit after 563b1b9).
   Windows shows "S", "O" and "T" tiles.
 - The clean-up preference boxes (Vocabulary & Style, and each app's) are white fields with a hairline and no scroller
   track.

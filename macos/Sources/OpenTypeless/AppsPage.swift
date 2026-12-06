@@ -126,8 +126,8 @@ private struct RunningApp {
 }
 
 /// App icons by bundle ID, looked up off the main thread and once each: LaunchServices and the icon service can be slow
-/// to answer. The UI snapshots look them up at once, on the main thread, so a picture never catches one half-way: an
-/// app the runner has (Mail, Terminal) shows its icon, one it hasn't (Slack) its monogram.
+/// to answer. None are looked up for the UI snapshots, which show every app's monogram: a lookup on a fresh CI runner can
+/// block for minutes while LaunchServices builds its database, and the pictures stay the same on every machine.
 @MainActor
 private enum AppIcons {
     private static var cache: [String: NSImage] = [:]
@@ -154,11 +154,7 @@ private enum AppIcons {
 
     static func icon(for bundleID: String) async -> NSImage? {
         if let cached = cache[bundleID] { return cached }
-        if UISnapshots.active {
-            let image = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
-            if let image { cache[bundleID] = image }
-            return image
-        }
+        guard !UISnapshots.active else { return nil }
         let found = await Task.detached(priority: .utility) {
             IconBox(image: NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) })
         }.value

@@ -75,7 +75,7 @@ struct SettingsDetailView: View {
 
     @ViewBuilder private var page: some View {
         switch navigation.page {
-        case .home: HomePage(settings: settings, navigation: navigation)
+        case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings)
         case .shortcut: ShortcutPage(settings: settings)
         case .providers: ProvidersPage(settings: settings)

@@ -568,6 +568,8 @@ capsule) make the remaining off-screen renders true by construction.
 | 3 · WO-16 accepted | 6.6 | Home with a 30-day trend and today, live Try-it mark, the in-use pages in light (`en-light-used`): E2 7.0 → 7.75, E1 6.0 → 6.25, I2 8.25 → 8.5; 652.25 → 655.625 (6.556) (`reviews/WO-16-review.md`). |
 | 3 · WO-17 accepted | 6.6 | One soft sidebar selection on all 8 pages (dark white 16 %, measured 58), "Allowed" rows, monograms, no scroll tracks: E3 6.75 → 7.5, E1 6.25 → 6.5; 655.625 → 657.875 (6.579) (`reviews/WO-17-review.md`). |
 | 3 · WO-18 in part | 6.6 | Windows tile row whole again, warm dark wash, Scratchpad on tokens: E6 6.5 → 7.25, I3 7.75 → 8.0; 657.875 → 659.75 (6.598). E7 6.25 → 7.0 is held for R1, the macOS empty History that inflates its height (22 captures at 1000–2664 pt); on acceptance the overall goes to 660.5 (6.605) (`reviews/WO-18-review.md`). |
+| 3 · WO-18 accepted | 6.6 | Revision 1 (`d0288e8`, PR #84 at `444abbe`, CI 47618995207): the empty History no longer pushes its window open, macOS heights checked in CI, no gap between CJK characters: E7 6.25 → 7.0; 659.75 → 660.5 (6.605) (`reviews/WO-18-review.md`). |
+| **Round 3 final** | **6.6** | **6.52 → 6.605** (Σ 652.25 → 660.5) at `444abbe` (version 2.10.0); against round 2's final 6.571, +0.034. See "Round 3, batch 1" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -818,25 +820,25 @@ together (Superwhisper 3.5's "Home that scrolls into History"), which I don't re
 
 # Round 3, batch 1: reviewed by the pictures
 
-CI green at `95e3513` (macOS run 47615884286, Windows run 47615886346). WO-16 and WO-17 accepted; WO-18 accepted in
-part, with one revision asked (R1: on macOS the first-run History page claims a minimum height of about 2000 pt, so
-its 22 off-screen captures are 1000–2664 pt tall; the fix and a height check in `check_snapshots.py` are in
-`reviews/WO-18-review.md`).
+All three orders accepted. WO-16 and WO-17 at CI `95e3513` (macOS run 47615884286, Windows run 47615886346); WO-18
+after one revision (R1: on macOS the first-run History page claimed a minimum height of about 2000 pt, so its 22
+off-screen captures were 1000–2664 pt tall), at `444abbe` (PR #84, CI 47618995207), which also adds a macOS height
+check to `check_snapshots.py` so that class of fault fails CI (`reviews/WO-18-review.md`).
 
-| Dimension | Weight | Round 3 baseline | Now | Held | Source |
-|---|---:|---:|---:|---:|---|
-| E1 Visual identity & design system | 3 | 6.0 | **6.5** | | WO-16 (+0.25), WO-17 (+0.25) |
-| E2 Home | 2.5 | 7.0 | **7.75** | | WO-16 |
-| E3 Settings pages | 2 | 6.75 | **7.5** | | WO-17 |
-| E6 Onboarding (visual) | 1.5 | 6.5 | **7.25** | | WO-18 |
-| E7 History & Scratchpad | 1 | 6.25 | 6.25 | 7.0 | WO-18 R1 |
-| I2 Snapshot coverage | 3 | 8.25 | **8.5** | | WO-16 |
-| I3 Cross-platform parity | 3 | 7.75 | **8.0** | | WO-18 |
+| Dimension | Weight | Round 3 baseline | Final | Source |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.0 | **6.5** | WO-16 (+0.25), WO-17 (+0.25) |
+| E2 Home | 2.5 | 7.0 | **7.75** | WO-16 |
+| E3 Settings pages | 2 | 6.75 | **7.5** | WO-17 |
+| E6 Onboarding (visual) | 1.5 | 6.5 | **7.25** | WO-18 |
+| E7 History & Scratchpad | 1 | 6.25 | **7.0** | WO-18 (revision 1) |
+| I2 Test coverage | 3 | 8.25 | **8.5** | WO-16 |
+| I3 Cross-platform parity | 3 | 7.75 | **8.0** | WO-18 |
 
-Σ = 652.25 + 3.375 (WO-16) + 2.25 (WO-17) + 1.875 (WO-18 in part) = **659.75, 6.60**. With R1 accepted: **660.5,
-6.605**, the plan's number. Against round 2's final (657.125) that is +0.034 overall, after round 3's baseline took
-0.049 off for what the pictures showed; the E-dimensions alone go from 6.23 to 6.66 weighted, 6.71 with R1 (14 of 100 weight
-points), which is where the owner's complaint lived.
+Σ = 652.25 + 3.375 (WO-16) + 2.25 (WO-17) + 2.625 (WO-18) = **660.5, 6.605, shown as 6.6**: the plan's number.
+Against round 2's final (657.125) that is +0.034 overall, after round 3's baseline took 0.049 off for what the
+pictures showed. The E-dimensions alone (14 of 100 weight points, where the owner's complaint lived) go from 6.23 to
+6.71 weighted.
 
 **Release size: 2.10.0.** Side by side with 2.9.0 the change is plainly visible: Home has time, today and colour; the
 black sidebar slab is gone from seven pages; the permission rows, app rows, History's first run and the Windows

@@ -1,11 +1,15 @@
 # WO-18 review: History, Scratchpad, the Windows provider row
 
-**Verdict: REVISE (one defect, macOS only).** Reviewed at merge `d250971` (`30ac456`, `8e0923e`, `47f5514`), CI
-green at `95e3513` (macOS run 47615884286, Windows run 47615886346). Everything in the order passes on the pictures
-except one thing: **on macOS the first-run History page's captures are 1000–2664 pt tall** instead of 540 / 660 /
-1000. CI passed only because `check_snapshots.py` checks widths, not heights.
+**Verdict: ACCEPT (revision 1).** Final verdict at `444abbe` (PR #84, version 2.10.0), revision commit `d0288e8`
+(`git diff da933d0 444abbe`; `db6c780` in that range is only the version bump). PR CI run 47618995207 is green,
+including the new macOS height check. R1 is fixed and both optional notes are done; see "Revision 1" at the end.
 
-## R1: the macOS empty History inflates its height (must fix)
+The first review, kept below, was at merge `d250971` (`30ac456`, `8e0923e`, `47f5514`), CI green at `95e3513`
+(macOS run 47615884286, Windows run 47615886346). Everything passed on the pictures except one thing: **on macOS the
+first-run History page's captures were 1000–2664 pt tall** instead of 540 / 660 / 1000. CI passed only because
+`check_snapshots.py` checked widths, not heights.
+
+## R1: the macOS empty History inflates its height (fixed in revision 1)
 
 All 22 off-screen first-run History captures on both macOS architectures have the wrong height; 2.9.0 had none:
 
@@ -62,6 +66,23 @@ macOS architectures; `en-light/settings-en-history.png` shows the same empty sta
 
 ## Scores
 
-Given now: E6 6.5 → 7.25 (the Windows row is whole again and the dark wash is warm, not brown) and I3 7.75 → 8.0
+Given at the first review: E6 6.5 → 7.25 (the Windows row is whole again and the dark wash is warm, not brown) and I3 7.75 → 8.0
 (same tile order and reading size on both platforms). Σ +1.125 + 0.75 = +1.875.
 Held for R1: E7 6.25 → 7.0 (+0.75). History's empty state is the E7 change, and on macOS its pictures are wrong.
+
+Given at revision 1: E7 6.25 → 7.0 (+0.75). History's first run now has a title, its action and no "Zero KB", at the
+right size on every platform.
+
+## Revision 1 (`d0288e8`, merged in `444abbe`)
+
+| Item | Result |
+|---|---|
+| R1 fix | **Pass.** `emptyState` ends in `.frame(minWidth: 280, maxWidth: 420)`; the `fixedSize` is gone. I measured all 340 macOS `settings-*` / `narrow-*` / `wide-*` pictures in the PR #84 artifacts (both architectures): every one is 960 × 660, 860 × 540 or 1600 × 1000, 0 off. On a contact sheet `en-light/settings-en-history.png`, `de-light/narrow-de-history.png` (the longest text, wrapped in two lines, not clipped) and `en-light-live/settings-en-history.png` show the same centred empty state. |
+| Height check | **Pass.** `height_errors` in `check_snapshots.py` holds macOS Settings pictures to 660 / 540 / 1000 × scale (± 2 px), read against the page's own default-size scale; Windows is left out (its frame and work area vary), as asked. `test_a_mac_page_that_pushes_its_window_taller_fails` covers it. I ran the CI suite locally (`unittest discover -s scripts/ci -p 'test_*.py'`): 66 tests OK. The process tests now write quarter-scale pictures to stay fast; that only touches test fixtures. |
+| M1, CJK gap | **Pass.** Both platforms skip the space when the scalars on both sides are Han, kana, CJK punctuation (U+3000–303F) or full-width forms (U+FF00–FFEF), reusing `WordCount`'s CJK test. Hangul isn't in that set, so Korean, which spaces its words, keeps the gap. Windows decodes runes, so a surrogate pair (Extension B) is read whole. DESIGN.md says the same. |
+| M2, Scratchpad title | **Pass.** The selected title is `.primary` like the other rows; DESIGN.md now says "in the text colour". |
+| Rest of WO-18 | **Unchanged and still passing.** The revision doesn't touch the onboarding, the toolbar or the Scratchpad layout; the version bump (`build-app.sh`, `Directory.Build.props`) reads 2.10.0 on both platforms. |
+
+**Not a defect:** with History empty, "Transcribe File…" appears in the toolbar and in the empty state. That is what
+the order asked for (the toolbar keeps its action; the empty state gets one) and matches macOS's own empty pages.
+

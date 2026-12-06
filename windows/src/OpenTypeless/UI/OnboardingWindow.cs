@@ -242,8 +242,8 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// The voice colour at 7 % (light) or 9 % (dark), fading to clear over the top 220 px. High contrast keeps the
-    /// system's plain background.
+    /// The voice colour at 7 % fading to clear over the top 220 px in light mode; in dark mode 5 % over 180 px, as amber
+    /// any stronger on the dark background reads as brown (WO-18). High contrast keeps the system's plain background.
     /// </summary>
     private void RenderWash()
     {
@@ -254,13 +254,14 @@ public sealed class OnboardingWindow : Window
         }
         var dark = Brand.ThemeOf(root) == ElementTheme.Dark;
         var rgb = dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light;
+        _wash.Height = dark ? 180 : 220;
         _wash.Background = new LinearGradientBrush
         {
             StartPoint = new Windows.Foundation.Point(0.5, 0),
             EndPoint = new Windows.Foundation.Point(0.5, 1),
             GradientStops =
             {
-                new GradientStop { Color = Brand.Rgb(rgb, dark ? 0.09 : 0.07), Offset = 0 },
+                new GradientStop { Color = Brand.Rgb(rgb, dark ? 0.05 : 0.07), Offset = 0 },
                 new GradientStop { Color = Brand.Rgb(rgb, 0), Offset = 1 },
             },
         };
@@ -460,18 +461,15 @@ public sealed class OnboardingWindow : Window
         tiles.Add(ProviderTile(L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, count - 1, count));
         var chosen = _onDevice ? count - 1 : Math.Max(0, Array.IndexOf(Onboarding.Providers, _provider));
         var choices = new RadioButtons { MaxColumns = count, HorizontalAlignment = HorizontalAlignment.Stretch };
-        // The group lays its items out in equal columns as wide as the widest; each tile is given a fifth of the row.
-        // The spacing is App.xaml's (the template reads it there); no room for the empty header above the tiles.
+        // No room for the empty header above the tiles.
         choices.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
         foreach (var tile in tiles) choices.Items.Add(tile);
         choices.SelectedIndex = chosen;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(choices, L("连接服务商", "Connect a provider"));
-        choices.SizeChanged += (_, e) =>
-        {
-            // Not rounded down: five floored widths left the row up to 4 px short of the key card's edge (WO-14 review).
-            var width = Math.Max(0, (e.NewSize.Width - Space.S * (count - 1)) / count);
-            foreach (var tile in tiles) tile.Width = width;
-        };
+        // The group's own layout fills columns first and wraps a column that doesn't fit by a hair: in 2.9.0 that put
+        // OpenAI on a row of its own, under OpenRouter (WO-18). TileRow lays the tiles out instead: one row, always, in
+        // the order above, as wide as the key card.
+        choices.Loaded += (_, _) => TileRow.Install(choices);
         // Choosing again with the keyboard keeps the focus on the group after the step is drawn anew.
         var focusChoice = _focusProviderChoice;
         _focusProviderChoice = false;
@@ -887,4 +885,97 @@ public sealed class OnboardingWindow : Window
             Animated = !UISnapshots.Active,
         },
     };
+}
+
+/// <summary>
+/// The provider tiles' layout, in place of the <see cref="RadioButtons"/> group's own: every tile on one row, in order, the
+/// row as wide as the group (the key card under it). The group keeps everything else: one tab stop, the arrow keys,
+/// "selected, 1 of 5". Each tile is a whole number of physical pixels wide, and they differ by a pixel at most (see
+/// <see cref="Widths"/>), so the row can neither run past the card's edge nor stop short of it. The tiles are all as tall
+/// as the tallest, so a name that takes two lines makes the whole row grow.
+/// </summary>
+internal sealed class TileRow : NonVirtualizingLayout
+{
+    /// <summary>The gap between tiles.</summary>
+    private const double Gap = Space.S;
+
+    private readonly FrameworkElement _owner;
+    private double[] _widths = [];
+    private double _height;
+
+    private TileRow(FrameworkElement owner) => _owner = owner;
+
+    /// <summary>Lays <paramref name="group"/>'s items out on one row (its template's repeater, once it's loaded).</summary>
+    public static void Install(RadioButtons group)
+    {
+        if (Repeater(group) is { } repeater && repeater.Layout is not TileRow) repeater.Layout = new TileRow(group);
+    }
+
+    private static ItemsRepeater? Repeater(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is ItemsRepeater repeater) return repeater;
+            if (Repeater(child) is { } found) return found;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// <paramref name="count"/> widths for a row <paramref name="width"/> DIPs wide with <see cref="Gap"/> between them, at
+    /// <paramref name="scale"/> physical pixels per DIP. Each is floor((width − gaps) · scale / count) whole pixels; the
+    /// pixels left over (fewer than <paramref name="count"/>) go one each to the last tiles, and the last tile also takes
+    /// any part of a pixel, so the widths add up to the row exactly and differ by a pixel at most.
+    /// </summary>
+    internal static double[] Widths(double width, int count, double scale)
+    {
+        if (count <= 0) return [];
+        var room = Math.Max(0, width - Gap * (count - 1));
+        var pixels = room * scale;
+        // A hair of tolerance, so 504 · 1.25 / 5 = 126 can't floor to 125 by rounding error.
+        var each = Math.Floor(pixels / count + 1e-6);
+        var extra = (int)Math.Clamp(Math.Floor(pixels - each * count + 1e-6), 0, count - 1);
+        var widths = new double[count];
+        for (var i = 0; i < count - 1; i++) widths[i] = (each + (i >= count - extra ? 1 : 0)) / scale;
+        widths[count - 1] = Math.Max(0, room - widths.Take(count - 1).Sum());
+        return widths;
+    }
+
+    protected override Windows.Foundation.Size MeasureOverride(NonVirtualizingLayoutContext context, Windows.Foundation.Size availableSize)
+    {
+        var children = context.Children;
+        _height = 0;
+        if (children.Count == 0)
+        {
+            _widths = [];
+            return new Windows.Foundation.Size(0, 0);
+        }
+        if (double.IsInfinity(availableSize.Width))
+        {
+            // No width to fill (never so on the provider step): each tile as wide as it wants.
+            foreach (var child in children) child.Measure(availableSize);
+            _widths = children.Select(c => c.DesiredSize.Width).ToArray();
+        }
+        else
+        {
+            var scale = _owner.XamlRoot?.RasterizationScale ?? 1;
+            _widths = Widths(availableSize.Width, children.Count, scale);
+            for (var i = 0; i < children.Count; i++) children[i].Measure(new Windows.Foundation.Size(_widths[i], double.PositiveInfinity));
+        }
+        foreach (var child in children) _height = Math.Max(_height, child.DesiredSize.Height);
+        return new Windows.Foundation.Size(_widths.Sum() + Gap * (children.Count - 1), _height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(NonVirtualizingLayoutContext context, Windows.Foundation.Size finalSize)
+    {
+        var children = context.Children;
+        var x = 0.0;
+        for (var i = 0; i < children.Count && i < _widths.Length; i++)
+        {
+            children[i].Arrange(new Windows.Foundation.Rect(x, 0, _widths[i], _height));
+            x += _widths[i] + Gap;
+        }
+        return finalSize;
+    }
 }

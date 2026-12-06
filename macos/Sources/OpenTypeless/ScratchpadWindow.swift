@@ -1,3 +1,4 @@
+// design-tokens: strict
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -234,23 +235,23 @@ struct ScratchpadSidebar: View {
     @ObservedObject var model: ScratchpadModel
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage: AppLanguage = .system
 
+    /// The selected note's fill: ink at 8 % in light, white at 16 % in dark (on the dark sidebar's #141414 that comes
+    /// out at about 58), the same whether or not the list has focus: the settings sidebar's (WO-17). The system's own
+    /// selection would be the accent, a near-black slab with white text.
+    private static let selectionFill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16)
+
     var body: some View {
-        List(selection: $model.selection) {
+        // Rows as buttons, so the app draws the selection; ↑ and ↓ move it while the list has the focus, and VoiceOver
+        // hears the selected note as selected.
+        List {
             ForEach(store.notes.notes) { note in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(note.isBlank ? L("新笔记", "New Note") : note.title)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(note.isBlank ? .secondary : .primary)
-                        .lineLimit(1)
-                    Text(note.modified.shortStamp)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.vertical, 2)
-                .tag(note.id)
+                row(note, selected: note.id == model.selection)
             }
         }
         .listStyle(.sidebar)
+        .focusable()
+        .focusEffectDisabled()
+        .onMoveCommand { direction in move(direction) }
         .id(appLanguage)
         // Moving on from a note never typed in drops it.
         .onChange(of: model.selection) { _, selection in
@@ -258,14 +259,14 @@ struct ScratchpadSidebar: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 8) {
-                Text(L("草稿本", "Scratchpad")).font(.system(size: 14, weight: .semibold))
+                Text(L("草稿本", "Scratchpad")).textStyle(.headline)
                 Spacer()
                 Button {
                     model.deletedID = nil
                     model.selection = store.add()
                     model.focusEditor()
                 } label: {
-                    Image(systemName: "square.and.pencil").font(.system(size: 14))
+                    Image(systemName: "square.and.pencil").font(.icon(IconSize.medium))
                 }
                 .buttonStyle(.borderless)
                 .keyboardShortcut("n")
@@ -279,7 +280,7 @@ struct ScratchpadSidebar: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let deleted = model.deletedID {
                 HStack(spacing: 8) {
-                    Text(L("笔记已删除", "Note deleted")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(L("笔记已删除", "Note deleted")).textStyle(.caption).foregroundStyle(.secondary)
                     Spacer()
                     Button(L("撤销", "Undo")) {
                         store.restore(deleted)
@@ -291,6 +292,49 @@ struct ScratchpadSidebar: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
             }
+        }
+    }
+
+    /// A note in the list: its first line in `headline`, when it was last edited in `caption`. The selected one is drawn
+    /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
+    /// full height, behind the title in ink.
+    private func row(_ note: ScratchpadNote, selected: Bool) -> some View {
+        let titleStyle: AnyShapeStyle = selected ? AnyShapeStyle(Brand.ink)
+            : note.isBlank ? AnyShapeStyle(HierarchicalShapeStyle.secondary) : AnyShapeStyle(HierarchicalShapeStyle.primary)
+        return Button {
+            model.selection = note.id
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(note.isBlank ? L("新笔记", "New Note") : note.title)
+                    .textStyle(.headline)
+                    .foregroundStyle(titleStyle)
+                    .lineLimit(1)
+                Text(note.modified.shortStamp)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(selected ? Self.selectionFill : Color.clear)
+                .padding(.horizontal, 10)
+        )
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// ↑ and ↓ move the selection to the note above or below.
+    private func move(_ direction: MoveCommandDirection) {
+        let notes = store.notes.notes
+        guard !notes.isEmpty else { return }
+        let index = notes.firstIndex { $0.id == model.selection }
+        switch direction {
+        case .up: model.selection = notes[max(0, (index ?? 0) - 1)].id
+        case .down: model.selection = notes[min(notes.count - 1, (index ?? -1) + 1)].id
+        default: break
         }
     }
 }
@@ -311,9 +355,9 @@ struct ScratchpadDetail: View {
                     ScratchpadEditor(noteID: note.id, text: note.text, store: store, model: model)
                 }
             } else {
-                VStack(spacing: 12) {
-                    Image(systemName: "note.text").font(.system(size: 30)).foregroundStyle(.tertiary)
-                    Text(L("没有选中的笔记", "No note selected")).font(.system(size: 13)).foregroundStyle(.secondary)
+                VStack(spacing: Space.m) {
+                    Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
+                    Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(.secondary)
                     Button(L("新建笔记", "New Note")) {
                         model.selection = store.add()
                         model.focusEditor()
@@ -328,7 +372,7 @@ struct ScratchpadDetail: View {
     private func header(_ note: ScratchpadNote) -> some View {
         HStack(spacing: 10) {
             Text(L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)"))
-                .font(.system(size: 11.5))
+                .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .help(L("创建于 \(note.created.shortStamp)", "Created \(note.created.shortStamp)"))
             Spacer(minLength: 8)
@@ -386,7 +430,7 @@ struct ScratchpadEditor: NSViewRepresentable {
         textView.importsGraphics = false
         textView.allowsUndo = true
         textView.drawsBackground = false
-        textView.font = .systemFont(ofSize: 14)
+        Self.applyReadingStyle(to: textView)
         textView.textContainerInset = NSSize(width: Self.margin, height: 12)
         // The text in a column of at most 720, centred: the inset follows the pane's width, the scroll bar stays at
         // the pane's edge.
@@ -396,6 +440,7 @@ struct ScratchpadEditor: NSViewRepresentable {
         Self.centreColumn(of: textView)
         textView.delegate = context.coordinator
         textView.string = text
+        Self.applyReadingStyle(to: textView)
         textView.setAccessibilityLabel(L("笔记", "Note"))
         context.coordinator.noteID = noteID
         context.coordinator.store = store
@@ -411,12 +456,14 @@ struct ScratchpadEditor: NSViewRepresentable {
             // Another note: its own text, its own undo.
             context.coordinator.noteID = noteID
             textView.string = text
+            Self.applyReadingStyle(to: textView)
             textView.undoManager?.removeAllActions()
             textView.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
         } else if textView.string != text, !textView.hasMarkedText() {
             // Changed from elsewhere (a dictation with nowhere to go, added to this note): the cursor stays put.
             let selection = textView.selectedRange()
             textView.string = text
+            Self.applyReadingStyle(to: textView)
             textView.undoManager?.removeAllActions()
             textView.setSelectedRange(NSRange(location: min(selection.location, (text as NSString).length), length: 0))
         }
@@ -425,6 +472,26 @@ struct ScratchpadEditor: NSViewRepresentable {
 
     /// The text's margin in a pane narrower than the column.
     static let margin: CGFloat = 14
+
+    /// The space between the editor's lines: `TextStyle.reading`'s 6 pt, as SwiftUI's `.lineSpacing(6)` gives a `Text`.
+    static let readingLineSpacing: CGFloat = 6
+
+    /// The reading style on the editor: `TextStyle.reading`'s 15 pt with 6 pt between lines, on the text there and on
+    /// what's typed or dictated next. Setting `string` keeps neither, so it's applied again after each.
+    static func applyReadingStyle(to textView: NSTextView) {
+        let font = NSFont.systemFont(ofSize: TextStyle.reading.size)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = readingLineSpacing
+        textView.font = font
+        textView.defaultParagraphStyle = paragraph
+        textView.typingAttributes[.font] = font
+        textView.typingAttributes[.paragraphStyle] = paragraph
+        if let storage = textView.textStorage, storage.length > 0 {
+            storage.beginEditing()
+            storage.addAttributes([.font: font, .paragraphStyle: paragraph], range: NSRange(location: 0, length: storage.length))
+            storage.endEditing()
+        }
+    }
 
     /// Sets the horizontal inset so the text is at most `WindowLayout.scratchpadColumn` wide, centred in the text
     /// view's width (the pane's, less the scroll bar), and never closer to its edges than `margin`.

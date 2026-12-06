@@ -75,7 +75,7 @@ struct SettingsDetailView: View {
 
     @ViewBuilder private var page: some View {
         switch navigation.page {
-        case .home: HomePage(settings: settings, navigation: navigation)
+        case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings)
         case .shortcut: ShortcutPage(settings: settings)
         case .providers: ProvidersPage(settings: settings)
@@ -87,7 +87,11 @@ struct SettingsDetailView: View {
     }
 }
 
-/// Native sidebar list — on macOS 26+ this is drawn as a floating Liquid Glass panel.
+/// Native sidebar list — on macOS 26+ this is drawn as a floating Liquid Glass panel. The selection is the List's own
+/// (`List(selection:)` bound to `navigation.page`), so the arrow keys, type-select, Full Keyboard Access and VoiceOver's
+/// "selected" come from the system's table as before; only its drawing is the app's. The system draws a focused sidebar's
+/// selection in the accent, ink: a near-black slab in Light mode, which turned light grey whenever another view had the
+/// focus. Here the selected row is a soft tint, the same in every focus state (`SidebarSelection`).
 struct SettingsSidebar: View {
     @ObservedObject var navigation: SettingsNavigation
     @ObservedObject var settings: AppSettings
@@ -100,6 +104,7 @@ struct SettingsSidebar: View {
 
     var body: some View {
         let attention = attentionPages
+        let current = navigation.page
         List(selection: Binding<SettingsPage?>(
             get: { navigation.page },
             set: { if let page = $0 { navigation.page = page } }
@@ -109,12 +114,17 @@ struct SettingsSidebar: View {
                 Section {
                     // The name heads the first group, so it sits inside the sidebar's own panel (macOS 26 floats the
                     // sidebar; a safe-area inset sat outside it, on the window, with the panel's edge as a seam under it).
-                    if group == SettingsPage.groups.first { header }
+                    if group == SettingsPage.groups.first { header(current: current) }
                     ForEach(group) { page in
                         // Plain symbols in the sidebar's own tint, as in Mail or Finder: no colour per page. A page
-                        // that fixes a setup issue has a warning dot at its end.
+                        // that fixes a setup issue has a warning dot at its end. The selected page: its name in the
+                        // headline weight, name and symbol in ink, on the soft fill.
                         HStack(spacing: Space.s) {
-                            Label(page.title, systemImage: page.symbol)
+                            Label {
+                                Text(page.title).fontWeight(page == current ? TextStyle.headline.weight : nil)
+                            } icon: {
+                                Image(systemName: page.symbol)
+                            }
                             Spacer(minLength: 0)
                             if attention.contains(page) {
                                 Circle()
@@ -123,7 +133,9 @@ struct SettingsSidebar: View {
                                     .accessibilityLabel(L("需要处理", "Needs attention"))
                             }
                         }
+                        .modifier(SelectedRowInk(isSelected: page == current))
                         .listItemTint(.monochrome)
+                        .listRowBackground(SidebarSelection(isSelected: page == current))
                         .tag(page)
                     }
                 }
@@ -135,7 +147,7 @@ struct SettingsSidebar: View {
 
     /// The app's name above the pages: a row without a tag, so it is never selected or highlighted. Its own padding,
     /// as when it sat above the list, in place of the row's insets, so the pages below keep their place.
-    private var header: some View {
+    private func header(current: SettingsPage) -> some View {
         HStack(spacing: 10) {
             AppTile(size: 28)
             Text("OpenTypeless").textStyle(.headline)
@@ -147,10 +159,76 @@ struct SettingsSidebar: View {
         .padding(.trailing, Space.l)
         .padding(.top, Space.s)
         .padding(.bottom, Space.m)
+        // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
+        .background(SystemSelectionHidden(page: current).accessibilityHidden(true))
         .listRowInsets(EdgeInsets())
         .selectionDisabled()
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The selected sidebar row's fill, drawn by the app: a rounded rectangle with the inset and height of the system's own
+/// selection (10 pt in from the row's edges, the row's full height), whatever has the keyboard focus. Ink at 8 % in
+/// Light mode. White at 16 % in Dark mode: on the dark sidebar (#141414) white at 10 % came to only #2C2C2C, a step the
+/// eye barely finds; 16 % gives about #3A3A3A.
+private struct SidebarSelection: View {
+    let isSelected: Bool
+
+    /// The soft selection (WO-17), written here rather than as a token until it's shared.
+    private static let fill = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16)
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+            .fill(isSelected ? Self.fill : Color.clear)
+            .padding(.horizontal, 10)
+    }
+}
+
+/// The selected row's name and symbol in ink, dark in Light mode and light in Dark mode on the soft fill, never the
+/// white the system gives a row on its accent-coloured selection. Other rows keep the sidebar's own colours.
+private struct SelectedRowInk: ViewModifier {
+    let isSelected: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if isSelected {
+            content.foregroundStyle(Brand.ink)
+        } else {
+            content
+        }
+    }
+}
+
+/// Turns off the system's selection highlight on the sidebar's table (the `NSTableView` behind the SwiftUI `List`, found
+/// by walking up from a view inside one of its rows). Only the drawing goes: the table keeps its selection, so the arrow
+/// keys, type-select, Full Keyboard Access and VoiceOver's "selected" work as before; and with no highlight a row is
+/// never "emphasized", so the system doesn't turn its text white either.
+private struct SystemSelectionHidden: NSViewRepresentable {
+    /// The selected page: a new one re-applies the setting after SwiftUI's own update of the table.
+    let page: SettingsPage
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+
+    func updateNSView(_ probe: Probe, context: Context) { probe.apply() }
+
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        /// On the next turn of the run loop: by then the row is in the table, and SwiftUI has finished configuring it.
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                var view = self?.superview
+                while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
+                guard let table = view as? NSTableView, table.selectionHighlightStyle != .none else { return }
+                // A table's style follows its highlight style while it's automatic: keep the sidebar's.
+                if table.style == .automatic { table.style = table.effectiveStyle }
+                table.selectionHighlightStyle = .none
+                table.needsDisplay = true
+            }
+        }
     }
 }
 

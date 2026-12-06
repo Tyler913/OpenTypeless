@@ -255,8 +255,8 @@ internal sealed class AppProfileCard : UserControl
         _chevron.Foreground = Ui.Tertiary;
         _chevron.VerticalAlignment = VerticalAlignment.Center;
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        // The app's own icon, as on macOS: the generic app glyph until it's found (and for good in the UI snapshots).
-        var fallback = Ui.Icon(SettingsPage.Apps.Glyph(), IconSize.Hero, Ui.Tertiary);
+        // The app's own icon, as on macOS: a monogram tile until it's found (and for good in the UI snapshots).
+        var fallback = Monogram(profile.Name);
         var icon = new Grid { Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
         _ = ShowIcon(icon, fallback, profile.App);
         header.Children.Add(icon);
@@ -370,15 +370,51 @@ internal sealed class AppProfileCard : UserControl
         _chevron.RenderTransform = new RotateTransform { Angle = _expanded ? 90 : 0 };
     }
 
-    /// <summary>Saves one change to this profile, on top of what's stored now.</summary>
-    /// <summary>Puts the executable's icon in <paramref name="holder"/> in place of the glyph, once it's found.</summary>
-    private static async Task ShowIcon(Grid holder, FontIcon fallback, string executable)
+    /// <summary>
+    /// The stand-in for an app's icon until it's found, or when there's none: a 28 px tile with the app's initial, in
+    /// place of the generic Apps glyph that looked like an icon still loading. The key-cap radius, the secondary control
+    /// fill, and the name's first character in the headline role. Narrator skips it: the card's button has the name.
+    /// </summary>
+    private static Border Monogram(string name)
+    {
+        var letter = Ui.Text(MonogramLetter(name), TextRole.Headline, Ui.Primary);
+        letter.HorizontalAlignment = HorizontalAlignment.Center;
+        letter.VerticalAlignment = VerticalAlignment.Center;
+        letter.TextAlignment = TextAlignment.Center;
+        var tile = new Border
+        {
+            Width = 28,
+            Height = 28,
+            CornerRadius = new CornerRadius(Radius.Keycap),
+            Background = Palette.Theme("ControlFillColorSecondaryBrush"),
+            Child = letter,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
+
+    /// <summary>
+    /// The name's first character as a whole grapheme (an accented letter, a CJK character, a surrogate pair), upper-cased
+    /// where the script has case and that stays one character.
+    /// </summary>
+    internal static string MonogramLetter(string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0) return "?";
+        var first = System.Globalization.StringInfo.GetNextTextElement(trimmed);
+        var upper = first.ToUpperInvariant();
+        return new System.Globalization.StringInfo(upper).LengthInTextElements == 1 ? upper : first;
+    }
+
+    /// <summary>Puts the executable's icon in <paramref name="holder"/> in place of the monogram, once it's found.</summary>
+    private static async Task ShowIcon(Grid holder, UIElement fallback, string executable)
     {
         if (await AppIcons.Icon(executable) is not { } source) return;
         holder.Children.Remove(fallback);
         holder.Children.Add(new Image { Source = source, Width = 28, Height = 28 });
     }
 
+    /// <summary>Saves one change to this profile, on top of what's stored now.</summary>
     private void Update(Func<AppProfile, AppProfile> change)
     {
         _profile = change(_settings.AppProfiles.FirstOrDefault(p => p.Id == _profile.Id) ?? _profile);
@@ -559,7 +595,7 @@ internal sealed record RunningApp(string Executable, string Name)
 /// <summary>
 /// App icons by executable name ("slack.exe"), looked up once each, as macOS' AppIcons does: the executable's path off the
 /// UI thread (a running copy, else the App Paths registry), then the shell's icon for it at 32 px. None are looked up for
-/// the UI snapshots, which show the generic glyph.
+/// the UI snapshots, which show the monogram tile.
 /// </summary>
 internal static class AppIcons
 {
@@ -583,7 +619,7 @@ internal static class AppIcons
         }
         catch (Exception)
         {
-            // No icon to show (the file went, access denied, the shell couldn't make one): the glyph stays.
+            // No icon to show (the file went, access denied, the shell couldn't make one): the monogram stays.
             return null;
         }
     }

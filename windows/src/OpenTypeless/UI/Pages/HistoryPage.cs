@@ -50,7 +50,8 @@ public sealed class HistoryPage : PageBase
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
         Margin = new Thickness(10, 10, 10, 4),
     };
-    private readonly TextBlock _storage = Ui.Text("…", TextRole.Body);
+    private readonly TextBlock _storage = Ui.Text("…", TextRole.Body, Ui.Secondary);
+    private DropDownButton? _storageButton;
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -169,29 +170,53 @@ public sealed class HistoryPage : PageBase
 
     // MARK: Toolbar
 
+    /// <summary>
+    /// The action first, then export, then the storage as a quiet status (WO-18). While History is empty only the action
+    /// shows: there's nothing to export, and "0 B" says nothing (<see cref="ShowToolbarExtras"/>).
+    /// </summary>
     private StackPanel Toolbar()
+    {
+        RefreshStorage();
+        _storageButton = StorageButton();
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { TranscribeButton(), ExportButton(), _storageButton } };
+    }
+
+    /// <summary>Transcribe File…: the toolbar's action, and the empty page's.</summary>
+    private Button TranscribeButton()
     {
         var transcribe = new Button
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = 6,
-                Children = { Ui.Icon(Glyphs.OpenFile, 13), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
             },
         };
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
                                                 "Transcribe a voice memo, meeting recording or video (or drop it here)"));
         transcribe.Click += async (_, _) => await PickFiles();
-        RefreshStorage();
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { StorageButton(), ExportButton(), transcribe } };
+        return transcribe;
     }
 
-    /// <summary>How much space History takes, opening how long recordings are kept.</summary>
+    /// <summary>Shows or hides export and the storage menu: hidden while History is empty.</summary>
+    private void ShowToolbarExtras(bool show)
+    {
+        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _export.Visibility = visibility;
+        if (_storageButton != null) _storageButton.Visibility = visibility;
+    }
+
+    /// <summary>
+    /// How much space History takes, opening how long recordings are kept: no fill or border until the pointer is over
+    /// it, so it reads as a status rather than a second action.
+    /// </summary>
     private DropDownButton StorageButton()
     {
         var button = new DropDownButton
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Drive, 14), _storage } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Drive, IconSize.Regular, Ui.Secondary), _storage } },
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
         Ui.Label(button, L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                            "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."));
@@ -333,6 +358,7 @@ public sealed class HistoryPage : PageBase
             return;
         }
         var records = Filtered;
+        ShowToolbarExtras(true);
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
         _export.IsEnabled = records.Count > 0 && !_exporting;
         _syncing = true;
@@ -360,9 +386,14 @@ public sealed class HistoryPage : PageBase
         SelectAndShow(records);
     }
 
+    /// <summary>
+    /// The first run, built like Windows' and macOS' empty states: a 40 px symbol, a Title2 title, the two lines and the
+    /// one action, Transcribe File… (the toolbar then shows nothing else).
+    /// </summary>
     private void ShowEmpty()
     {
         _export.IsEnabled = false;
+        ShowToolbarExtras(false);
         _shownDetail = null;
         _detailProgress = null;
         _detailHost.Content = null;
@@ -378,20 +409,34 @@ public sealed class HistoryPage : PageBase
             text.TextAlignment = TextAlignment.Center;
             return text;
         }
+        var icon = Ui.Icon(Glyphs.MicPulse, EmptySymbol, Ui.Tertiary);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.Margin = new Thickness(0, 0, 0, Space.XS);
+        var title = Line(Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Title2));
+        title.Margin = new Thickness(0, 0, 0, Space.XS);
+        var action = TranscribeButton();
+        action.HorizontalAlignment = HorizontalAlignment.Center;
+        // 16 under the lines: the panel's 8 and 8 more.
+        action.Margin = new Thickness(0, Space.S, 0, 0);
         _content.Content = new StackPanel
         {
-            Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Spacing = Space.S, MaxWidth = 420,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Ui.Icon(Glyphs.Microphone, 36, Ui.Tertiary),
-                Line(Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Headline)),
+                icon,
+                title,
                 Line(Ui.Text(L($"按住 {hotkey} 说话，每次听写都会保存在这里。", $"Hold {hotkey} and talk. Every dictation is kept here."),
                              TextRole.Body, Ui.Secondary, wrap: true)),
                 Line(Ui.Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."),
                              TextRole.Body, Ui.Secondary, wrap: true)),
+                action,
             },
         };
     }
+
+    /// <summary>The empty state's symbol, as on macOS (an empty state's own size, not one of the IconSize steps).</summary>
+    private const double EmptySymbol = 40;
 
     /// <summary>Selects the dictation the user picked, or the newest one when it's gone (or none was picked), and shows it.</summary>
     private void SelectAndShow(List<DictationRecord> records)
@@ -678,15 +723,19 @@ public sealed class HistoryPage : PageBase
         }
     }
 
-    /// <summary>The segments in the reading style, selectable, with "Removed 4 words · added 1" under them.</summary>
+    /// <summary>
+    /// The segments in the reading style, selectable, with "Removed 4 words · added 1" under them. A removed run that
+    /// would touch the next one ("~~let's~~Let's") is followed by a plain space, on screen only (<see cref="GapAfter"/>).
+    /// </summary>
     private static FrameworkElement ChangesView(List<CleanupDiff.Segment> segments)
     {
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         Ui.Style(text, TextRole.Reading);
         var added = new List<(int Start, int Length)>();
         var offset = 0;
-        foreach (var segment in segments)
+        for (var i = 0; i < segments.Count; i++)
         {
+            var segment = segments[i];
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
             if (segment.Kind == CleanupDiff.Kind.Removed)
             {
@@ -699,6 +748,12 @@ public sealed class HistoryPage : PageBase
             }
             text.Inlines.Add(run);
             offset += segment.Text.Length;
+            if (GapAfter(segments, i))
+            {
+                // Neither struck nor tinted, and counted in the highlighter's offsets after it.
+                text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+                offset += 1;
+            }
         }
         if (added.Count > 0)
         {
@@ -718,6 +773,29 @@ public sealed class HistoryPage : PageBase
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true));
         return view;
     }
+
+    /// <summary>
+    /// Whether the removed run <paramref name="index"/> needs a space drawn after it: it doesn't end in whitespace and
+    /// the run after it doesn't start with any, so the strike would run straight into the next word. Display only:
+    /// <see cref="CleanupDiff"/>'s segments, the spoken summary and Copy stay as they are (the same rule on macOS). Not
+    /// between two CJK characters (Han, kana, CJK punctuation), where Chinese and Japanese put no space.
+    /// </summary>
+    internal static bool GapAfter(IReadOnlyList<CleanupDiff.Segment> segments, int index)
+    {
+        if (index < 0 || index + 1 >= segments.Count || segments[index].Kind != CleanupDiff.Kind.Removed) return false;
+        var removed = segments[index].Text;
+        var next = segments[index + 1].Text;
+        if (removed.Length == 0 || next.Length == 0) return false;
+        // A broken surrogate decodes as U+FFFD rather than throwing.
+        System.Text.Rune.DecodeLastFromUtf16(removed, out var last, out _);
+        System.Text.Rune.DecodeFromUtf16(next, out var first, out _);
+        if (System.Text.Rune.IsWhiteSpace(last) || System.Text.Rune.IsWhiteSpace(first)) return false;
+        return !(IsCjk(last) && IsCjk(first));
+    }
+
+    /// <summary>Han ideographs, kana (<see cref="WordCount"/>'s CJK word characters), CJK punctuation and full-width forms.</summary>
+    private static bool IsCjk(System.Text.Rune rune) =>
+        WordCount.IsCjkWordCharacter(rune.Value) || rune.Value is >= 0x3000 and <= 0x303F or >= 0xFF00 and <= 0xFFEF;
 
     /// <summary>The caret colour at 14 %: what clean-up added or changed.</summary>
     private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>

@@ -14,6 +14,8 @@ using Windows.Graphics;
 
 namespace OpenTypeless.UI;
 
+// design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+
 /// <summary>
 /// The Scratchpad: plain-text notes to dictate into when there's no text field to dictate into, where dictations with
 /// nowhere to go are kept too (see <see cref="ScratchpadCapture"/>). The notes on the left, the last edited first; the
@@ -185,7 +187,7 @@ public sealed class ScratchpadWindow : Window
         var header = new Grid { Padding = new Thickness(16, 2, 8, 8) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var heading = Ui.Text(L("草稿本", "Scratchpad"), 14, FontWeights.SemiBold);
+        var heading = Ui.Text(L("草稿本", "Scratchpad"), TextRole.Headline);
         heading.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(heading);
         var add = IconButton(Glyphs.Add, L("新建笔记", "New Note"));
@@ -207,7 +209,7 @@ public sealed class ScratchpadWindow : Window
         _undoBar = new Grid { Padding = new Thickness(16, 6, 12, 12), Visibility = Visibility.Collapsed };
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var deleted = Ui.Text(L("笔记已删除", "Note deleted"), 12, foreground: Ui.Secondary);
+        var deleted = Ui.Text(L("笔记已删除", "Note deleted"), TextRole.Caption, Ui.Secondary);
         deleted.VerticalAlignment = VerticalAlignment.Center;
         _undoBar.Children.Add(deleted);
         var undo = new Button { Content = L("撤销", "Undo") };
@@ -234,7 +236,7 @@ public sealed class ScratchpadWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _edited = Ui.Text("", 12, foreground: Ui.Secondary);
+        _edited = Ui.Text("", TextRole.Caption, Ui.Secondary);
         _edited.VerticalAlignment = VerticalAlignment.Center;
         _edited.TextTrimming = TextTrimming.CharacterEllipsis;
         header.Children.Add(_edited);
@@ -248,11 +250,13 @@ public sealed class ScratchpadWindow : Window
         header.Children.Add(delete);
         _note.Children.Add(header);
 
+        // The reading role's size, as on macOS (a text box has no line height to set: it keeps the font's own, about 20).
+        var reading = Ui.Text("", TextRole.Reading);
         _editor = new TextBox
         {
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            FontSize = 14,
+            FontSize = reading.FontSize,
             Padding = new Thickness(20, 10, 20, 16),
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
@@ -286,11 +290,11 @@ public sealed class ScratchpadWindow : Window
         Grid.SetRow(_editor, 1);
         _note.Children.Add(_editor);
 
-        _empty = new StackPanel { Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var icon = Ui.Icon(Glyphs.Page, 32, Ui.Tertiary);
+        _empty = new StackPanel { Spacing = Space.M, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var icon = Ui.Icon(Glyphs.Page, IconSize.Hero, Ui.Tertiary);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.Children.Add(icon);
-        var none = Ui.Text(L("没有选中的笔记", "No note selected"), 13, foreground: Ui.Secondary);
+        var none = Ui.Text(L("没有选中的笔记", "No note selected"), TextRole.Body, Ui.Secondary);
         none.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.Children.Add(none);
         var create = new Button { Content = L("新建笔记", "New Note"), HorizontalAlignment = HorizontalAlignment.Center };
@@ -312,7 +316,7 @@ public sealed class ScratchpadWindow : Window
     {
         var button = new Button
         {
-            Content = Ui.Icon(glyph, 16),
+            Content = Ui.Icon(glyph, IconSize.Medium),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderBrush = new SolidColorBrush(Colors.Transparent),
             Padding = new Thickness(9, 7, 9, 7),
@@ -357,14 +361,14 @@ public sealed class ScratchpadWindow : Window
     /// <summary>A note in the list: its first line, and when it was last edited.</summary>
     private static StackPanel Row(ScratchpadNote note)
     {
-        var title = Ui.Text(note.IsBlank ? L("新笔记", "New Note") : note.Title, 13.5, FontWeights.Medium,
+        var title = Ui.Text(note.IsBlank ? L("新笔记", "New Note") : note.Title, TextRole.Headline,
                             note.IsBlank ? Ui.Secondary : null);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 1;
         return new StackPanel
         {
             Spacing = 1,
-            Children = { title, Ui.Text(Formatting.ShortStamp(note.Modified), 11.5, foreground: Ui.Secondary) },
+            Children = { title, Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary) },
         };
     }
 

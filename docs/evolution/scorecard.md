@@ -564,6 +564,12 @@ capsule) make the remaining off-screen renders true by construction.
 | 2 · WO-14 accepted | 6.5 | Revision `f1791c4` (tile spacing from App.xaml, no header gap; macOS tiles one VoiceOver group): F2 5.0 → 5.75; 6.511 → 6.541. Follow-up: drop `Math.Floor` at `OnboardingWindow.cs:471` (`reviews/WO-14-review.md`). |
 | 2 · WO-15 accepted | 6.6 | README pictures from CI on both platforms, byte-for-byte regenerable; FAQ: J1 7.0 → 7.5, K1 1.5 → 2.0; 6.541 → 6.571 (`reviews/WO-15-review.md`). |
 | **Round 2 final** | **6.6** | **6.349 → 6.571** (Σ 634.875 → 657.125) at `840a796`; against round 1's 6.375, +0.196. See "Round 2 final" below. |
+| **Round 3 baseline** | **6.5** | 2.9.0 (`a93c109`) re-scored by the pictures, not the tokens ("Round 3 baseline" below): E1 6.5 → 6.0, E2 7.25 → 7.0, E3 7.25 → 6.75, E6 7.0 → 6.5 (Windows provider row regression), E7 6.5 → 6.25, I3 8.0 → 7.75; 657.125 → 652.25 (6.52). |
+| 3 · WO-16 accepted | 6.6 | Home with a 30-day trend and today, live Try-it mark, the in-use pages in light (`en-light-used`): E2 7.0 → 7.75, E1 6.0 → 6.25, I2 8.25 → 8.5; 652.25 → 655.625 (6.556) (`reviews/WO-16-review.md`). |
+| 3 · WO-17 accepted | 6.6 | One soft sidebar selection on all 8 pages (dark white 16 %, measured 58), "Allowed" rows, monograms, no scroll tracks: E3 6.75 → 7.5, E1 6.25 → 6.5; 655.625 → 657.875 (6.579) (`reviews/WO-17-review.md`). |
+| 3 · WO-18 in part | 6.6 | Windows tile row whole again, warm dark wash, Scratchpad on tokens: E6 6.5 → 7.25, I3 7.75 → 8.0; 657.875 → 659.75 (6.598). E7 6.25 → 7.0 is held for R1, the macOS empty History that inflates its height (22 captures at 1000–2664 pt); on acceptance the overall goes to 660.5 (6.605) (`reviews/WO-18-review.md`). |
+| 3 · WO-18 accepted | 6.6 | Revision 1 (`d0288e8`, PR #84 at `444abbe`, CI 47618995207): the empty History no longer pushes its window open, macOS heights checked in CI, no gap between CJK characters: E7 6.25 → 7.0; 659.75 → 660.5 (6.605) (`reviews/WO-18-review.md`). |
+| **Round 3 final** | **6.6** | **6.52 → 6.605** (Σ 652.25 → 660.5) at `444abbe` (version 2.10.0); against round 2's final 6.571, +0.034. See "Round 3, batch 1" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -742,3 +748,100 @@ subtitles and WO-14's tile row.
 | F2 | 5.75 | Above 6 needs the owner's VoiceOver and Narrator pass. |
 
 The agents can still move G1, A1 (B5/B6), D1 (links and CLI) and I1. The large weights, G2 and K1, are the owner's.
+
+
+---
+
+# Round 3 baseline: 2.9.0, judged by the pictures
+
+*Judge, 2026-12-06. `main` at `a93c109` (2.9.0). Snapshots: the 2.9.0 CI renders in
+`scratchpad/snapshots-2.9.0/` (macOS arm64 with the live captures, Windows x64, plus the arm64/x64 twins), every page at
+full size where it mattered, pixels sampled with PIL. The audit behind every number here is
+[`research/ui-audit-round3.md`](research/ui-audit-round3.md).*
+
+## What changed my view: the round-2 scores read the system, not the pictures
+
+Rounds 1–2 scored the design dimensions largely on structure: tokens, a type ramp, numeric parity, every page at three
+sizes. Those are real and stay. But the owner's complaint was never hygiene; it was that the app doesn't look good.
+Judged the way a product designer would judge it in the first five seconds, 2.9.0 has visible faults the round-2
+scores didn't price:
+
+- **A near-black sidebar selection** (#1A1A1E) on seven of eight light-mode Settings pages, light grey (#DCDCDC) on the
+  eighth: the heaviest object in the window, and it flips as the user clicks (audit finding 1).
+- **Rows and tiles that look unfinished**: permission rows that are a bare label on both platforms, grey squares in place
+  of app icons, scroll-bar tracks inside empty text boxes, "Zero KB" on an empty History (findings 5, 6, 7).
+- **A static Home**: one lifetime figure and an empty half-card; no trend, no today (finding 3). The first run is grey on
+  grey with a box that reads as disabled (finding 4).
+- **A Windows regression in 2.9.0**: the onboarding's fifth provider wraps onto its own row in all 16 pictures, with the
+  order different from macOS. The round-2 follow-up that caused it (`b379e58`, dropping `Math.Floor`) was applied
+  without its CI check (finding 2).
+- **The in-use pages have never been seen in light mode**, the theme most Mac users run (finding 12).
+
+## Scores that move (all others stay at their round-2 final value)
+
+| Dimension | Weight | Round 2 final | Round 3 baseline | Why |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.5 | **6.0** | The system is sound, but on screen Ink & Ember is mostly grey: amber appears in the heatmap and the logo, crimson in one 24 × 3 rule, and ink's loudest use is the black sidebar slab. Coherent but timid; above average only on discipline. |
+| E2 Home | 2.5 | 7.25 | **7.0** | In use it is as good as VoiceInk's dashboard and below Wispr's Insights or Superwhisper's new Home: nothing over time, no today (`mac/en-dark-live/settings-en-home.png`, ≈ 290 pt empty right of the figure). The first run's focused box is a #969698 ring with a scroll track; the page ends in a caption and white space. |
+| E3 Settings pages | 2 | 7.25 | **6.75** | Native and on tokens, but the slab selection, the blank permission rows (`settings-en-general.png` both platforms), the grey icon squares (`settings-en-apps.png`) and the scroll tracks are the first things a designer sees. |
+| E6 Onboarding (visual) | 1.5 | 7.0 | **6.5** | Windows step 2 is broken in 2.9.0 (`win/*/onboarding-*-2.png`, "OpenAI" alone on row 2, models card under the footer). macOS is still 7-class; the dark wash reads brown (#322B1E). |
+| E7 History & Scratchpad | 1 | 6.5 | **6.25** | History's empty state has no action and a "Zero KB" chip; the toolbar leads with storage; the diff glues "let'sLet's" on both platforms. The macOS Scratchpad still has raw sizes (11.5 pt) and a 14 pt editor where DESIGN.md says 15. |
+| I3 Cross-platform parity | 3 | 8.0 | **7.75** | The provider tiles' order and layout differ between the platforms in 2.9.0; the Scratchpad editors are both off the reading size. |
+
+**Considered and kept:**
+- **E4 5.0:** the capsule is crisp in all 16 HUD pictures; its look is the owner's.
+- **E5 6.5:** the panel and tray flyout are tidy and dense in the right way (`popover-live.png`, `win/*/popover-en.png`).
+  A "today" line would add life later; not a fault.
+- **F1 7.0, F2 5.75, G1 5.5, I2 8.25, J2 7.75:** nothing new in the pictures. F2 is at risk in WO-17 (the sidebar must
+  keep keyboard and VoiceOver behaviour).
+
+## Overall
+
+Σ weight × score = 657.125 − 1.5 (E1) − 0.625 (E2) − 1.0 (E3) − 0.75 (E6) − 0.25 (E7) − 0.75 (I3) = **652.25**, so
+**6.52, shown as 6.5**. The drop of 0.05 from round 2's final is the price of judging the design dimensions by what they
+look like, as the owner does.
+
+## Round 3 plan, batch 1 (detail in `work-orders/INDEX.md`)
+
+| WO | Expected moves |
+|---|---|
+| WO-16 Home that feels alive; the in-use pages in light | E2 7.0 → 7.75, E1 6.0 → 6.25, I2 8.25 → 8.5 |
+| WO-17 The settings window's finish | E3 6.75 → 7.5, E1 6.25 → 6.5 |
+| WO-18 History, Scratchpad, the Windows provider row | E7 6.25 → 7.0, E6 6.5 → 7.25, I3 7.75 → 8.0 |
+
+If all three are accepted: Σ = 652.25 + 1.875 + 1.5 + 0.75 + 1.5 + 1.125 + 0.75 + 0.75 = **660.5**, about **6.6**
+(6.605). The visible effect is larger than the number: the owner's complaint lives in the E-dimensions, which carry 14
+of 100 weight points.
+
+**Release size.** These orders are polish and two upgraded surfaces (Home's figures card and first run, History's empty
+state); no main page is restructured, the sidebar's pages and the settings forms keep their layout. I expect them to
+add up to **2.10.0**, not 3.0.0. A 3.0.0-class rework would be a second batch that restructures Home and History
+together (Superwhisper 3.5's "Home that scrolls into History"), which I don't recommend before these land.
+
+# Round 3, batch 1: reviewed by the pictures
+
+All three orders accepted. WO-16 and WO-17 at CI `95e3513` (macOS run 47615884286, Windows run 47615886346); WO-18
+after one revision (R1: on macOS the first-run History page claimed a minimum height of about 2000 pt, so its 22
+off-screen captures were 1000–2664 pt tall), at `444abbe` (PR #84, CI 47618995207), which also adds a macOS height
+check to `check_snapshots.py` so that class of fault fails CI (`reviews/WO-18-review.md`).
+
+| Dimension | Weight | Round 3 baseline | Final | Source |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.0 | **6.5** | WO-16 (+0.25), WO-17 (+0.25) |
+| E2 Home | 2.5 | 7.0 | **7.75** | WO-16 |
+| E3 Settings pages | 2 | 6.75 | **7.5** | WO-17 |
+| E6 Onboarding (visual) | 1.5 | 6.5 | **7.25** | WO-18 |
+| E7 History & Scratchpad | 1 | 6.25 | **7.0** | WO-18 (revision 1) |
+| I2 Test coverage | 3 | 8.25 | **8.5** | WO-16 |
+| I3 Cross-platform parity | 3 | 7.75 | **8.0** | WO-18 |
+
+Σ = 652.25 + 3.375 (WO-16) + 2.25 (WO-17) + 2.625 (WO-18) = **660.5, 6.605, shown as 6.6**: the plan's number.
+Against round 2's final (657.125) that is +0.034 overall, after round 3's baseline took 0.049 off for what the
+pictures showed. The E-dimensions alone (14 of 100 weight points, where the owner's complaint lived) go from 6.23 to
+6.71 weighted.
+
+**Release size: 2.10.0.** Side by side with 2.9.0 the change is plainly visible: Home has time, today and colour; the
+black sidebar slab is gone from seven pages; the permission rows, app rows, History's first run and the Windows
+onboarding row look finished. But no page is restructured: the sidebar, the page order, every form's layout and
+Home's three cards are where they were. That is a polish release, not a 3.0.0 rework.
+

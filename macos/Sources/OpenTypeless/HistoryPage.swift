@@ -32,16 +32,8 @@ struct HistoryPage: View {
             toolbar(records)
         } content: {
             if history.records.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "waveform.badge.mic").font(.icon(36)).foregroundStyle(.tertiary)
-                    Text(L("还没有听写记录", "No dictations yet")).textStyle(.headline)
-                    Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
-                           "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
-                        .textStyle(.body).foregroundStyle(.secondary)
-                    Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
-                        .textStyle(.body).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                emptyState
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 let selected = selectedID(in: records)
                 Card {
@@ -104,20 +96,63 @@ struct HistoryPage: View {
 
     // MARK: Toolbar
 
+    /// The action first, then export, then the storage as a quiet status (WO-18). While History is empty only the action
+    /// shows: there's nothing to export, and "Zero KB" says nothing.
     private func toolbar(_ records: [DictationRecord]) -> some View {
-        HStack(spacing: 8) {
-            storageMenu
-            exportMenu(records)
-            Button { picking = true } label: {
-                Label(L("转写文件…", "Transcribe File…"), systemImage: "doc.badge.plus").lineLimit(1)
+        HStack(spacing: Space.s) {
+            transcribeButton
+            if !history.records.isEmpty {
+                exportMenu(records)
+                storageMenu
             }
-            .fixedSize()
-            .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
-                    "Transcribe a voice memo, meeting recording or video (or drop it here)"))
         }
     }
 
-    /// How much space History takes, opening how long recordings are kept.
+    /// Transcribe File…: the toolbar's action, and the empty page's.
+    private var transcribeButton: some View {
+        Button { picking = true } label: {
+            Label(L("转写文件…", "Transcribe File…"), systemImage: "doc.badge.plus").lineLimit(1)
+        }
+        .fixedSize()
+        .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
+                "Transcribe a voice memo, meeting recording or video (or drop it here)"))
+    }
+
+    /// The first run, built like `ContentUnavailableView`: a 40 pt symbol, a `title2` title, the two lines, and the one
+    /// action, Transcribe File… (the toolbar then shows nothing else).
+    private var emptyState: some View {
+        VStack(spacing: Space.s) {
+            Image(systemName: "waveform.badge.mic")
+                .font(.icon(Self.emptySymbol))
+                .foregroundStyle(.tertiary)
+                .padding(.bottom, Space.xs)
+                .accessibilityHidden(true)
+            Text(L("还没有听写记录", "No dictations yet"))
+                .textStyle(.title2)
+                .padding(.bottom, Space.xs)
+            Text(L("按住 \(settings.hotkey.displayName) 说话，每次听写都会保存在这里。",
+                   "Hold \(settings.hotkey.displayName) and talk. Every dictation is kept here."))
+                .textStyle(.body)
+                .foregroundStyle(.secondary)
+            Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."))
+                .textStyle(.body)
+                .foregroundStyle(.secondary)
+            // 16 under the lines: the stack's 8 and 8 more.
+            transcribeButton
+                .padding(.top, Space.s)
+        }
+        .multilineTextAlignment(.center)
+        // A real lower width, not a fixed size: a stack fixed to its ideal height at whatever width it's offered reports
+        // the lines wrapped at almost no width as its minimum height, and a hosting view that honours that minimum
+        // holds its window over 2000 pt tall (WO-18 review R1). The page around it gives it the height it needs.
+        .frame(minWidth: 280, maxWidth: 420)
+    }
+
+    /// The empty state's symbol, as on Windows (an empty state's own size, not one of the `IconSize` steps).
+    private static let emptySymbol: CGFloat = 40
+
+    /// How much space History takes, opening how long recordings are kept: a borderless menu, so it reads as a status
+    /// rather than a second action.
     private var storageMenu: some View {
         Menu {
             Picker(L("保留录音", "Keep recordings"), selection: $settings.historyRetention) {
@@ -125,9 +160,12 @@ struct HistoryPage: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label(storageBytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "…", systemImage: "externaldrive")
+            Label(storageBytes.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "…", systemImage: "internaldrive")
+                .labelStyle(.titleAndIcon)
                 .lineLimit(1)
         }
+        .menuStyle(.borderlessButton)
+        .foregroundStyle(.secondary)
         .fixedSize()
         .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                 "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
@@ -730,10 +768,13 @@ private enum CleanupView: Hashable {
         return .compared(segments)
     }
 
-    /// The cleaned-up text with what clean-up removed struck through in grey and what it added on a light caret tint.
+    /// The cleaned-up text with what clean-up removed struck through in grey and what it added on a light caret tint. A
+    /// removed run that would touch the next one ("~~let's~~Let's") is followed by a plain space, on screen only
+    /// (`gapAfter`).
     static func attributed(_ segments: [CleanupDiff.Segment]) -> AttributedString {
         var text = AttributedString()
-        for segment in segments {
+        for index in segments.indices {
+            let segment = segments[index]
             var run = AttributedString(segment.text)
             switch segment.kind {
             case .same:
@@ -745,8 +786,28 @@ private enum CleanupView: Hashable {
                 run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.caret.opacity(0.14)
             }
             text.append(run)
+            // Neither struck nor tinted: a new run with no attributes.
+            if gapAfter(segments, index) { text.append(AttributedString(" ")) }
         }
         return text
+    }
+
+    /// Whether the removed run at `index` needs a space drawn after it: it doesn't end in whitespace and the run after
+    /// it doesn't start with any, so the strike would run straight into the next word. Display only: `CleanupDiff`'s
+    /// segments, the spoken summary and Copy stay as they are (the same rule on Windows). Not between two CJK
+    /// characters (Han, kana, CJK punctuation), where Chinese and Japanese put no space.
+    static func gapAfter(_ segments: [CleanupDiff.Segment], _ index: Int) -> Bool {
+        guard index >= 0, index + 1 < segments.count, segments[index].kind == .removed,
+              let last = segments[index].text.unicodeScalars.last,
+              let first = segments[index + 1].text.unicodeScalars.first else { return false }
+        if last.properties.isWhitespace || first.properties.isWhitespace { return false }
+        return !(isCJK(last) && isCJK(first))
+    }
+
+    /// Han ideographs, kana (`WordCount`'s CJK word characters), CJK punctuation and full-width forms.
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        WordCount.isCJKWordCharacter(scalar.value) || (0x3000...0x303F).contains(scalar.value)
+            || (0xFF00...0xFFEF).contains(scalar.value)
     }
 
     /// The Changes view for VoiceOver: "I think we should go. Removed: Um, so, uh." (`CleanupDiff.spokenSummary`).

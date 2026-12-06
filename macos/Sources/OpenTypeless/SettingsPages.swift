@@ -343,9 +343,20 @@ private struct PermissionControl: View {
     let granted: Bool
     let action: () -> Void
 
-    /// Nothing once granted: only a missing permission needs a control.
+    /// Granted: a quiet "Allowed" with a check, in the secondary colour (no green: fine is the resting state), so the row
+    /// never looks as if its control failed to load. Missing: the button that asks for it.
     var body: some View {
-        if !granted {
+        if granted {
+            HStack(spacing: Space.xs) {
+                Image(systemName: "checkmark.circle")
+                    .font(.icon(IconSize.regular))
+                    .accessibilityHidden(true)
+                Text(L("已允许", "Allowed")).textStyle(.body)
+            }
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+        } else {
             Button(L("授权…", "Grant…"), action: action).controlSize(.small)
         }
     }
@@ -1856,29 +1867,98 @@ private struct TranslationSection: View {
     }
 }
 
-/// A multi-line field filling its card, with a hint inside it while it's empty.
+/// A multi-line field in a card's row, with a hint inside it while it's empty (none when `placeholder` is empty). The
+/// field look Home's Try-it box has: a 1 pt hairline at rest; while it has the focus, a 1.5 pt ink ring at 35 % and a
+/// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`).
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
     let height: CGFloat
+    @FocusState private var focused: Bool
 
     var body: some View {
+        let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         TextEditor(text: $text)
             .textStyle(.body)
             .scrollContentBackground(.hidden)
-            .rowPadding(.all, 10)
+            .focused($focused)
+            .background(OverlayScrollers(focused: focused).accessibilityHidden(true))
+            .padding(Space.s)
             .frame(height: height)
+            .background(field.fill(Color(nsColor: .textBackgroundColor)))
             .overlay(alignment: .topLeading) {
-                if text.isEmpty {
+                if text.isEmpty && !placeholder.isEmpty {
+                    // The text view sets its first character 5 pt in from its edge (the line fragment padding).
                     Text(placeholder)
                         .textStyle(.body)
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 5)
-                        .rowPadding(.horizontal, 10)
-                        .rowPadding(.vertical, 10)
+                        .padding(.leading, Space.s + 5)
+                        .padding(.trailing, Space.s)
+                        .padding(.top, Space.s)
                         .allowsHitTesting(false)
                 }
             }
+            .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
+                                        lineWidth: focused ? 1.5 : 1))
+            .overlay(
+                // The halo, just outside the field.
+                RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
+                    .strokeBorder(Brand.ink.opacity(focused ? 0.08 : 0), lineWidth: 3)
+                    .padding(-3)
+                    .allowsHitTesting(false)
+            )
+            .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+            .rowPadding(.all, 10)
+    }
+}
+
+/// Shows a text editor's scroller only while there's something to scroll to. SwiftUI's `TextEditor` sits in an
+/// `NSScrollView` that, for a mouse user (legacy scrollers), draws a scroller's track all the time, even round an empty
+/// box. Used as the editor's background, so it has the editor's frame: the text view's scroll view under its centre is
+/// the editor's, and is set to hide its scrollers when the text fits and to use overlay scrollers when it doesn't.
+private struct OverlayScrollers: NSViewRepresentable {
+    /// The editor's focus: a change sets the scroll view again, after SwiftUI's own update of it.
+    let focused: Bool
+
+    func makeNSView(context: Context) -> Probe { Probe() }
+
+    func updateNSView(_ probe: Probe, context: Context) { probe.apply() }
+
+    final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            apply()
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            apply()
+        }
+
+        /// On the next turn of the run loop, once the editor is laid out.
+        func apply() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, self.bounds.width > 0, self.bounds.height > 0 else { return }
+                let frame = self.convert(self.bounds, to: nil)
+                guard let scroll = Self.textScrollView(in: window.contentView, at: NSPoint(x: frame.midX, y: frame.midY))
+                else { return }
+                if !scroll.autohidesScrollers { scroll.autohidesScrollers = true }
+                if scroll.scrollerStyle != .overlay { scroll.scrollerStyle = .overlay }
+            }
+        }
+
+        /// The first scroll view of a text view whose frame holds `point` (in window coordinates).
+        private static func textScrollView(in view: NSView?, at point: NSPoint) -> NSScrollView? {
+            guard let view else { return nil }
+            for subview in view.subviews where !subview.isHidden {
+                if let scroll = subview as? NSScrollView, scroll.documentView is NSTextView,
+                   scroll.convert(scroll.bounds, to: nil).contains(point) {
+                    return scroll
+                }
+                if let found = textScrollView(in: subview, at: point) { return found }
+            }
+            return nil
+        }
     }
 }
 

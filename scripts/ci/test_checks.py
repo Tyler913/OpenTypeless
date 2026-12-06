@@ -1,6 +1,7 @@
 import base64
 import contextlib
 import copy
+from datetime import datetime
 import importlib.util
 import io
 import json
@@ -40,11 +41,17 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-def picture(name, width=None, height=32):
-    """A picture with something visible in it, as wide (at 1x) as the app draws the one of that name: a Settings page
-    960 at the default size, 860 at the minimum, 1600 wide; 32 for the rest."""
+WINDOW_PICTURES = ("settings", "narrow", "wide")
+
+
+def picture(name, width=None, height=None, scale=1):
+    """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
+    960 × 660 at the default size, 860 × 540 at the minimum, 1600 × 1000 wide; 32 × 32 for the rest (at any scale)."""
+    kind = name.split("-")[0]
     if width is None:
-        width = {"settings": 960, "narrow": 860, "wide": 1600}.get(name.split("-")[0], 32)
+        width = round({"settings": 960, "narrow": 860, "wide": 1600}[kind] * scale) if kind in WINDOW_PICTURES else 32
+    if height is None:
+        height = round({"settings": 660, "narrow": 540, "wide": 1000}[kind] * scale) if kind in WINDOW_PICTURES else 32
     image = Image.new("RGB", (width, height), "white")
     image.putpixel((4, 4), (0, 0, 0))
     return image
@@ -187,15 +194,39 @@ class SnapshotChecks(unittest.TestCase):
         for scale, platform in ((2, "macos"), (1.25, "windows")):
             for name in expected_files("en"):
                 if name.startswith(("settings-", "narrow-", "wide-")):
-                    base = picture(name).width
-                    picture(name, round(base * scale)).save(self.directory / name)
+                    picture(name, scale=scale).save(self.directory / name)
             self.assertEqual(check(self.directory, "en", platform=platform), [], scale)
-            picture("narrow", round(960 * scale)).save(narrow)
+            picture("narrow", round(960 * scale), scale=scale).save(narrow)
             self.assertTrue(check(self.directory, "en", platform=platform), scale)
-            picture("narrow", round(860 * scale)).save(narrow)
+            picture("narrow", scale=scale).save(narrow)
         # A missing default picture is reported as missing, not as a size.
         (self.directory / "settings-en-style.png").unlink()
         self.assertEqual(check(self.directory, "en", platform="windows"), ["missing settings-en-style.png"])
+
+    def test_a_mac_page_that_pushes_its_window_taller_fails(self):
+        # WO-18 R1: the empty History reported a minimum height that held the off-screen window at 2056 pt (en),
+        # 2608 (de), 2664 (fr), whatever size it was given. macOS draws the content at exactly 660, 540 and 1000 × scale.
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        for prefix, height in (("settings", 660), ("narrow", 540), ("wide", 1000)):
+            path = self.directory / f"{prefix}-en-history.png"
+            for tall, ok in ((height - 2, True), (height + 2, True), (height + 3, False), (height - 3, False),
+                             (2056, False)):
+                picture(prefix, height=tall).save(path)
+                errors = check(self.directory, "en", platform="macos")
+                self.assertEqual(errors == [], ok, (prefix, tall, errors))
+                if not ok:
+                    self.assertEqual(len(errors), 1, errors)
+                    self.assertTrue(errors[0].startswith(f"{prefix}-en-history.png: {tall} px tall, not {height} "), errors)
+            # Windows checks widths only: its frame and the runner's work area vary.
+            self.assertEqual(check(self.directory, "en", platform="windows"), [], prefix)
+            picture(prefix).save(path)
+        # At 2x every height doubles; a 1x height in a 2x capture fails.
+        for name in expected_files("en"):
+            if name.startswith(("settings-", "narrow-", "wide-")):
+                picture(name, scale=2).save(self.directory / name)
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        picture("narrow", 1720, 540).save(self.directory / "narrow-en-general.png")
+        self.assertEqual(len(check(self.directory, "en", platform="macos")), 1)
 
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
@@ -318,7 +349,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 out = Path(directory) / "snapshots"
                 with patch.object(sys, "argv", ["run_snapshots.py", str(executable), str(out)]), \
                      patch.object(run_snapshots, "check", return_value=[]), \
-                     patch.object(run_snapshots.subprocess, "run", side_effect=[outcome] * len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES)), \
+                     patch.object(run_snapshots.subprocess, "run", side_effect=[outcome] * len(run_snapshots.scenarios())), \
                      patch("sys.stdout", new_callable=io.StringIO), \
                      patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""}), self.assertRaises(SystemExit) as error:
                     run_snapshots.main()
@@ -357,7 +388,9 @@ class SnapshotProcessChecks(unittest.TestCase):
     @staticmethod
     def write_inventory(directory, language, live, key=True):
         for name in inventory(language, live=live):
-            image = picture(name, height=40)
+            # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
+            # scenario of every run would make these tests ten times slower.
+            image = picture(name, scale=0.25)
             settings = live and name.startswith("settings-")
             (key_window(image, (255, 95, 87) if key else (65, 65, 65)) if settings else image).save(directory / name)
 
@@ -373,7 +406,7 @@ class SnapshotProcessChecks(unittest.TestCase):
 
                 self.assertEqual(self.run_main(out, run, *flags), 0)
                 live_runs = [c for c in commands if "--live" in c]
-                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 2 * live)
+                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 1 + 2 * live)
                 self.assertEqual(len(live_runs), 2 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
@@ -447,7 +480,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 # The off-screen scenarios aren't touched: all written, all passing, nothing about live among them.
                 self.assertNotIn("-live", off_screen)
                 self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", off_screen)
-                for scenario, language, _, live in run_snapshots.scenarios():
+                for scenario, language, *_, live in run_snapshots.scenarios():
                     self.assertEqual(check(out / scenario, language, live), [], scenario)
                 # A bare binary (not in an .app) has no second try; the other live complaints stay best effort.
                 self.assertFalse([c for c in commands if c[0] == "open"])
@@ -563,7 +596,7 @@ class SnapshotProcessChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             self.assertEqual(self.run_main(out, self.render, "--live"), 0)
-            for scenario, language, _, live in run_snapshots.scenarios(live=True):
+            for scenario, language, *_, live in run_snapshots.scenarios(live=True):
                 sheet = out / f"contact-{scenario}.png"
                 self.assertTrue(sheet.is_file(), scenario)
                 with Image.open(sheet) as image:
@@ -594,7 +627,41 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(image.getpixel((gap + 480 + gap + 10, gap + 10)), (0, 0, 255))
                 self.assertEqual(image.width, gap + 2 * (480 + gap))  # two tiles in the row, at half size
 
-    def test_only_the_dark_scenarios_get_the_placeholder_key(self):
+    def test_en_light_used_is_one_seeded_light_scenario_with_the_full_inventory(self):
+        for live in (False, True):
+            runs = [run for run in run_snapshots.scenarios(live=live) if run[0] == run_snapshots.LIGHT_USED]
+            self.assertEqual(runs, [(run_snapshots.LIGHT_USED, "en", "light", True, False)])
+        # The other light scenarios stay the first run; every dark one is seeded.
+        for name, _, theme, seeded, _ in run_snapshots.scenarios(live=True):
+            self.assertEqual(seeded, theme == "dark" or name == run_snapshots.LIGHT_USED, name)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            commands = []
+
+            def run(command, env=None, **kwargs):
+                commands.append((command, env))
+                return self.render(command, **kwargs)
+
+            self.assertEqual(self.run_main(out, run), 0)
+            used = [(command, env) for command, env in commands if Path(command[2]).name == run_snapshots.LIGHT_USED]
+            self.assertEqual(len(used), 1)
+            command, env = used[0]
+            self.assertEqual(command[1:], ["--snapshot-ui", str(out / run_snapshots.LIGHT_USED), "--lang", "en",
+                                           "--light", "--demo"])
+            self.assertEqual(env["OPENROUTER_API_KEY"], run_snapshots.PLACEHOLDER_KEY)
+            # Seeded with the same sample data as the dark scenarios, today included.
+            usage = json.loads((out / f"{run_snapshots.LIGHT_USED}-data" / "usage.json").read_text(encoding="utf-8"))
+            self.assertIn(datetime.now().astimezone().strftime("%Y-%m-%d"), usage["days"])
+            self.assertTrue((out / f"{run_snapshots.LIGHT_USED}-data" / "Sessions").is_dir())
+            self.assertFalse((out / "en-light-data" / "usage.json").exists())
+            # The full inventory, its contact sheet, and counted in the summary.
+            self.assertEqual({p.name for p in (out / run_snapshots.LIGHT_USED).glob("*.png")}, expected_files("en"))
+            self.assertTrue((out / f"contact-{run_snapshots.LIGHT_USED}.png").is_file())
+            summary = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn(run_snapshots.LIGHT_USED, summary)
+            self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", summary)
+
+    def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             keys = {}
@@ -607,7 +674,8 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(self.run_main(out, run, "--live", environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
             self.assertEqual(len(keys), len(run_snapshots.scenarios(live=True)))
             for scenario, key in keys.items():
-                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if "-dark" in scenario else None, scenario)
+                seeded = "-dark" in scenario or scenario == run_snapshots.LIGHT_USED
+                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if seeded else None, scenario)
 
     def test_sample_data_is_what_both_apps_read(self):
         with tempfile.TemporaryDirectory() as directory:

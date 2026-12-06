@@ -180,3 +180,63 @@ order or part of one.*
 | **The Keychain decision** | H2 | The owner decides first (see the scorecard, "For the owner"). After that it is a small order: release builds only, with a migration. |
 | Small tail, to apply directly | E6, J1 | `OnboardingWindow.cs:471`: drop `Math.Floor` (WO-14). FAQ: "Everything else is in one folder" (WO-15 note 1). Spoken diff list: "twelve…" rather than "twelve, …." (WO-14 note 1). |
 | `DictationRun` core extraction | I1 | A larger refactor, best after B5/B6 settle the threading. |
+
+---
+
+# Round 3: work orders (the visible UI pass)
+
+*Judge, 2026-12-06. Baseline 2.9.0 (`a93c109`), re-scored by the pictures: **6.52** (`../scorecard.md`, "Round 3
+baseline"). The owner's request: "主要看看UI有什么可以提升的，再提升试试看" — find what in the UI can still be improved, and
+improve it. The audit is `../research/ui-audit-round3.md` (findings ranked by visible impact, plus references beyond
+dictation apps). If all three orders below are accepted, the expected score is about **6.6**, and the release is
+**2.10.0** (polish and two upgraded surfaces; no main page restructured).*
+
+## Order of work (batch 1: three Workers in parallel, files disjoint)
+
+```
+Batch 1 (in parallel, from the round-3 branch)
+  WO-16 Home alive + en-light-used scenario   (part 0, the scenario, first)
+  WO-17 Settings window finish
+  WO-18 History, Scratchpad, Windows provider row
+                       ▼ merge, one CI run per platform, Judge review
+```
+
+| WO | Title | Main dimension (baseline) | Depends on | Files owned (the order has the exact lines) |
+|---|---|---|---|---|
+| [WO-16](WO-16-home-alive.md) | Home that feels alive (30-day trend, today ring, a warm first run) and the in-use pages in light | E2 (7.0), E1 (6.0), I2 (8.25) | — | `HomePage.swift`, `Pages/HomePage.cs`, `scripts/ci/{run_snapshots,check_snapshots,test_checks}.py`, (workflows only if an artifact path changes), `DEVELOPMENT.md` (one CI sentence), `DESIGN.md` Home + Heatmap bullets, `strings.json` (append) |
+| [WO-17](WO-17-settings-finish.md) | The settings window's finish: sidebar selection, permission status, monograms, no scroll tracks | E3 (6.75), E1 | — | `SettingsWindow.swift` (`SettingsSidebar`), `SettingsPages.swift` (`PermissionControl`, `NoteEditor`), `AppsPage.swift`, `Pages/GeneralPage.cs` (Permissions + `RefreshPermissions`), `Pages/AppsPage.cs`, `DESIGN.md` Settings-window bullet + one "Less on the page" sentence, `strings.json` (append) |
+| [WO-18](WO-18-history-scratchpad-onboarding.md) | History and Scratchpad that read as finished; the Windows provider row | E7 (6.25), E6 (6.5), I3 (7.75) | — | `HistoryPage.swift`, `ScratchpadWindow.swift`, `Onboarding.swift`, `Pages/HistoryPage.cs`, `ScratchpadWindow.cs`, `OnboardingWindow.cs`, `DESIGN.md` onboarding bullet + §Scratchpad (+ the clean-up diff lines), `strings.json` (append, if any) |
+
+### Shared files and merge rules (round 3)
+
+1. **`i18n/strings.json`**: append only; on a conflict take the union and run `python3 i18n/check.py`. Never hand-merge
+   `TranslationsJSON.swift`.
+2. **`docs/DESIGN.md`**: distinct places — WO-16 the Home and Heatmap bullets; WO-17 the Settings-window bullet and one
+   sentence of "Less on the page"; WO-18 the onboarding bullet, §Scratchpad and the clean-up-diff lines.
+3. **No order edits `DesignSystem.*`, `App.xaml`, `AccentColor.colorset` or `UISnapshots.*`.** The shared looks (the
+   soft selection, ink 8 % / white 10 %, radius 8; the text-field look, a 1 pt 10 % hairline at rest and a 1.5 pt ink
+   35 % ring plus a 3 pt ink 8 % halo when focused) are written inline with the same numbers in each order's files.
+   After batch 1, if the Judge accepts all three, a small follow-up may lift them into `DesignSystem.*` as tokens.
+4. **The snapshot scripts belong to WO-16.** WO-18's History pictures in `en-light-used` are judged once WO-16 lands.
+5. **A red build is a rejected work order.** Start one macOS and one Windows build for the merged batch; Workers commit
+   after each platform and name their compile risks.
+
+### What I will check for every order
+
+- The diff against its owned files; anything else needs a reason in the report.
+- `python3 i18n/check.py`, `python3 scripts/ci/test_design_tokens.py`, the `scripts/ci` unit tests, the prompts'
+  SHA-256, `dotnet test` from CI.
+- The pictures named in each order's Acceptance, with the pixel targets written there, mac and Windows side by side,
+  default, narrow and wide, in en/zh/de/fr, light and dark (and `en-light-used`).
+
+### Not ordered in batch 1, and why
+
+- **The dark-mode accent (audit finding 11).** `accent.system` dark #757579 makes "on" switches dim. It can rise only
+  once the sidebar no longer draws its selection in the accent (WO-17). A small token order after batch 1.
+- **Providers page "Other providers" list (finding 9)**, and a one-line "today" in the menu-bar panel: worth doing,
+  lower payoff than batch 1. Candidates for batch 2.
+- **The round-3 engineering candidates** from round 2 (B5/B6 off the main thread, Windows on-device first run,
+  `opentypeless://` links and a CLI, the Keychain decision, `DictationRun`): still open; this batch is the owner's UI
+  request. The snapshot gaps listed in "Round 3 candidates" (scrolled General, CJK vocabulary, wide Vocabulary) can
+  ride on WO-16's script changes if the Worker has room; they are not required.
+- **The capsule's look**: frozen by the owner.

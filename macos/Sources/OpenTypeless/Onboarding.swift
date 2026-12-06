@@ -152,10 +152,11 @@ struct OnboardingView: View {
         }
         .frame(width: Self.size.width, height: Self.size.height)
         .background(alignment: .top) {
-            // A faint amber wash (the voice colour) behind the top of every step, fading into the window.
-            LinearGradient(colors: [Brand.voiceFill.opacity(colorScheme == .dark ? 0.09 : 0.07), Brand.voiceFill.opacity(0)],
+            // A faint amber wash (the voice colour) behind the top of every step, fading into the window: 7 % over 220 pt
+            // in light mode, 5 % over 180 pt in dark, where any more reads as brown (WO-18).
+            LinearGradient(colors: [Brand.voiceFill.opacity(colorScheme == .dark ? 0.05 : 0.07), Brand.voiceFill.opacity(0)],
                            startPoint: .top, endPoint: .bottom)
-                .frame(height: 220)
+                .frame(height: colorScheme == .dark ? 180 : 220)
         }
         .ignoresSafeArea()
     }
@@ -339,6 +340,7 @@ private struct ProviderStep: View {
     @Binding var onDevice: Bool
     @Binding var key: String
     let save: () -> Void
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         VStack(spacing: Space.xl) {
@@ -371,9 +373,18 @@ private struct ProviderStep: View {
             } else {
                 Card {
                     HStack(spacing: Space.s) {
+                        // The app's field look (a hairline at rest, a soft ink ring when focused), not the system's
+                        // rounded border, whose focus ring is the near-black accent.
                         SecureField(provider.keyPlaceholder, text: $key)
-                            .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(.plain)
+                            .focused($keyFocused)
                             .onSubmit(save)
+                            .textStyle(.body)
+                            .padding(.horizontal, Space.s)
+                            .padding(.vertical, 5)
+                            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                .fill(Color(nsColor: .textBackgroundColor)))
+                            .onboardingFieldRing(focused: keyFocused, cornerRadius: Radius.control)
                         Button(L("粘贴", "Paste")) {
                             if let text = NSPasteboard.general.string(forType: .string) { key = text }
                         }
@@ -548,8 +559,7 @@ private struct TryStep: View {
             }
             .frame(height: 140)
             .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Color(nsColor: .textBackgroundColor)))
-            .overlay(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
-                .strokeBorder(focused ? Brand.ink.opacity(0.6) : Color.primary.opacity(0.12), lineWidth: focused ? 2 : 1))
+            .onboardingFieldRing(focused: focused, cornerRadius: Radius.banner)
 
             // Then what still stands in its way, if anything.
             if !micGranted || !axGranted {
@@ -681,5 +691,37 @@ private struct MarkTile: View {
         .frame(width: size, height: size)
         .shadow(color: .black.opacity(0.18), radius: size * 0.1, y: size * 0.04)
         .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Field look
+
+/// The onboarding's text fields (the key field, the try-it box), drawn like the rest of the app's (WO-16/17/18): a 1 pt
+/// hairline of the text colour at 10 % at rest; focused, a 1.5 pt ink ring at 35 % with a 3 pt halo of ink at 8 % just
+/// outside it. Calm in both states, where the system's focus ring is the near-black accent.
+private struct OnboardingFieldRing: ViewModifier {
+    let focused: Bool
+    let cornerRadius: CGFloat
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10), lineWidth: focused ? 1.5 : 1)
+            }
+            .overlay {
+                if focused {
+                    RoundedRectangle(cornerRadius: cornerRadius + 3, style: .continuous)
+                        .strokeBorder(Brand.ink.opacity(0.08), lineWidth: 3)
+                        .padding(-3)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
+}
+
+private extension View {
+    func onboardingFieldRing(focused: Bool, cornerRadius: CGFloat) -> some View {
+        modifier(OnboardingFieldRing(focused: focused, cornerRadius: cornerRadius))
     }
 }

@@ -251,3 +251,83 @@ From the 2.9.0 picture, the key card and the group are W = 536 DIP wide (x 44–
     actor.
 - No closure captures a non-escaping parameter. The new closures are `Button` actions and `onMoveCommand`, which
   capture only `self`'s stored properties and locals.
+
+## Revision 1 (review R1, M1, M2)
+
+*Starts from `da933d0`: the round-3 branch with WO-16, WO-17, the orchestrator's fix and the review.*
+
+### R1: the macOS empty History no longer pushes its window open
+
+- **Fix:**
+  - **`HistoryPage.swift`:** the empty state's `.fixedSize(horizontal: false, vertical: true).frame(maxWidth: 420)`
+    is now `.frame(minWidth: 280, maxWidth: 420)`.
+  - **Why it was wrong:** `fixedSize` held the stack at its ideal height for whatever width it was offered. With no
+    lower bound on width, SwiftUI's minimum height became the lines wrapped at almost no width (2056 pt in en, 2608 in
+    de, 2664 in fr). The snapshot `NSHostingView` turns that minimum into the window's minimum content size.
+  - **Why the new frame is safe:** with a 280 pt lower bound, the worst case is the two lines wrapped at 280 pt, a few
+    lines of `body`, well inside 540. The page's `.frame(maxWidth: .infinity, maxHeight: .infinity)` gives the stack
+    the height it needs, so nothing clips at the narrow size (860 × 540).
+- **Same pattern elsewhere:** I checked my other changes against `0071bf9`. The only added `fixedSize` is the
+  Transcribe File… button's plain `.fixedSize()`, which was there before the move: a button's intrinsic size, not
+  text. Nothing else I added in HistoryPage, ScratchpadWindow or Onboarding has the pattern.
+- **New CI check (`scripts/ci/check_snapshots.py`):**
+  - `height_errors` checks every macOS `settings-*`, `narrow-*` and `wide-*` picture against 660 / 540 / 1000 × scale,
+    ± 2 px. It reads the scale from the default-size picture, as the width check does, and is called from `check()`
+    beside `size_errors`.
+  - Windows keeps its width-only rule, because its frame and the runner's work area vary.
+  - I ran it over the 2.9.0 artifacts: all 18 macOS scenario folders (arm64 and x64, live included) have 0 height
+    errors.
+- **New test (`scripts/ci/test_checks.py`):**
+  - `test_a_mac_page_that_pushes_its_window_taller_fails`:
+    - for each of `settings` / `narrow` / `wide`, ± 2 px passes, ± 3 px and the R1 height 2056 fail with one message
+      naming the picture;
+    - Windows ignores height;
+    - at 2×, all heights double, and a 1× height in a 2× capture fails.
+  - The test helper `picture()` now draws Settings pictures at their real 1× heights (660 / 540 / 1000) and takes a
+    `scale`. The size test's 2× / 125 % section uses it.
+  - The process tests write their inventories at a quarter scale, which the checks read from the default picture.
+    Full-size pages in every scenario took the suite from 13 s to 160 s; it is now about 40 s.
+
+### M1: no gap between two CJK characters
+
+`gapAfter` (Swift) and `GapAfter` (C#) still require a removed run with no whitespace on either side. They now also
+skip the space when both neighbouring characters are CJK:
+- Han and kana, using `WordCount`'s `isCJKWordCharacter` / `IsCjkWordCharacter`;
+- CJK punctuation, U+3000–303F;
+- full-width forms, U+FF00–FFEF.
+
+The C# side reads whole scalars with `Rune.DecodeLastFromUtf16` / `DecodeFromUtf16`, so a broken surrogate decodes as
+U+FFFD instead of throwing. Hangul is not CJK here, because Korean puts spaces between words. DESIGN.md's sentence says
+so.
+
+### M2: the selected Scratchpad title in `.primary`
+
+The selected note's title is now `.primary`, the same as the other rows. Before, it was `Brand.ink`, a shade lighter in
+dark mode. The pill is unchanged: WO-17's radius 8, 10 pt inset, ink 8 % / white 16 %. DESIGN.md says "its title in
+the text colour".
+
+### Checks (revision)
+
+- `dotnet test`: 551 passed, 7 skipped, 0 failed.
+- `i18n/check.py`: 700 strings, 0 problems.
+- `scripts/ci` unit tests: 66 OK.
+- `test_design_tokens.py`: OK.
+- Windows type check against the Windows App SDK reference assemblies: no C# errors.
+- `swiftc -parse` on HistoryPage.swift and ScratchpadWindow.swift: clean.
+
+### What the Judge should see
+
+- Every `mac/*/settings-*-history.png`, `narrow-*-history.png` and `wide-*-history.png` on both architectures is
+  960 × 660, 860 × 540 or 1600 × 1000, and CI now fails any that isn't.
+- `mac/en-light/settings-en-history.png` shows the same empty state as `en-light-live`.
+- The selected Scratchpad title matches the other rows' colour.
+
+### Compile risks (revision)
+
+- **Swift:**
+  - `.frame(minWidth:maxWidth:)` is standard.
+  - `(0x3000...0x303F).contains(scalar.value)` follows the pattern `Translation.swift` already uses.
+  - `WordCount.isCJKWordCharacter` is public in TypelessCore.
+- **C#:**
+  - `System.Text.Rune.DecodeLastFromUtf16` / `DecodeFromUtf16` take a `string` through its implicit span conversion.
+    This compiled in the type check.

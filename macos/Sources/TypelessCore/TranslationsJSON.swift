@@ -6277,6 +6277,15 @@ extension Translations {
     "ru": "; больше всего — {0}",
     "fr": " ; surtout le {0}",
     "de": "; am meisten am {0}"
+  },
+  "Allowed": {
+    "ja": "許可済み",
+    "ko": "허용됨",
+    "es": "Permitido",
+    "pt": "Permitido",
+    "ru": "Разрешено",
+    "fr": "Autorisé",
+    "de": "Erlaubt"
   }
 }
 

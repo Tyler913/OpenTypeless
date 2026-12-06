@@ -75,7 +75,7 @@ struct AppsPage: View {
         }
         for app in candidates {
             let item = MenuAction.item(app.name) { add(bundleID: app.bundleID, name: app.name) }
-            item.image = AppIcons.placeholder
+            item.image = AppIcons.monogram(for: app.name)
             menu.addItem(item)
             Task { if let icon = await AppIcons.icon(for: app.bundleID) { item.image = AppIcons.menuSized(icon) } }
         }
@@ -126,17 +126,39 @@ private struct RunningApp {
 }
 
 /// App icons by bundle ID, looked up off the main thread and once each: LaunchServices and the icon service can be slow
-/// to answer. None are looked up for the UI snapshots.
+/// to answer. The UI snapshots look them up at once, on the main thread, so a picture never catches one half-way: an
+/// app the runner has (Mail, Terminal) shows its icon, one it hasn't (Slack) its monogram.
 @MainActor
 private enum AppIcons {
     private static var cache: [String: NSImage] = [:]
 
-    /// Shown until an app's own icon is found, or when it has none.
-    static let placeholder = NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage(size: NSSize(width: 16, height: 16))
+    /// The menu-size stand-in for an app's icon, shown until its own is found or when it has none: the card's monogram
+    /// tile (`AppMonogram`) at 16 pt, drawn in the menu's appearance.
+    static func monogram(for name: String) -> NSImage {
+        let text = AppMonogram.letter(name)
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let letter = text as NSString
+            // Radius 7 on 28 pt, scaled to 16.
+            NSColor.labelColor.withAlphaComponent(0.08).setFill()
+            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).fill()
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold),
+                .foregroundColor: NSColor.labelColor,
+            ]
+            let size = letter.size(withAttributes: attributes)
+            letter.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attributes)
+            return true
+        }
+        return image
+    }
 
     static func icon(for bundleID: String) async -> NSImage? {
         if let cached = cache[bundleID] { return cached }
-        guard !UISnapshots.active else { return nil }
+        if UISnapshots.active {
+            let image = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) }
+            if let image { cache[bundleID] = image }
+            return image
+        }
         let found = await Task.detached(priority: .utility) {
             IconBox(image: NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID).map { NSWorkspace.shared.icon(forFile: $0.path) })
         }.value
@@ -177,6 +199,34 @@ private final class MenuAction: NSObject {
     }
 }
 
+/// The stand-in for an app's icon until it's found, or when there's none: a tile with the app's initial, as 1Password,
+/// Craft or Notion Calendar show, in place of a grey square that looked like an icon still loading. 28 pt, the key-cap
+/// radius, a faint fill of the text colour, and the name's first character in the headline style.
+private struct AppMonogram: View {
+    let name: String
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Radius.keycap, style: .continuous)
+            .fill(Color.primary.opacity(0.08))
+            .frame(width: 28, height: 28)
+            .overlay {
+                Text(Self.letter(name))
+                    .textStyle(.headline)
+                    .foregroundStyle(.primary)
+            }
+            .accessibilityHidden(true)
+    }
+
+    /// The name's first character (a grapheme, so an accented letter or a CJK character comes whole), upper-cased where
+    /// the script has case and that stays one character ("ß" stays as it is).
+    nonisolated static func letter(_ name: String) -> String {
+        guard let first = name.trimmingCharacters(in: .whitespacesAndNewlines).first else { return "?" }
+        let letter = String(first)
+        let upper = letter.uppercased()
+        return upper.count == 1 ? upper : letter
+    }
+}
+
 /// One app's profile: its icon, name and what it changes; opened, a picker for each setting, its own clean-up
 /// preferences and Remove.
 private struct AppProfileCard: View {
@@ -192,7 +242,7 @@ private struct AppProfileCard: View {
                     if let icon {
                         Image(nsImage: icon).resizable().frame(width: 28, height: 28)
                     } else {
-                        Image(systemName: "app.fill").font(.icon(IconSize.hero)).foregroundStyle(.tertiary).frame(width: 28, height: 28)
+                        AppMonogram(name: profile.name)
                     }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(profile.name).textStyle(.headline)
@@ -271,13 +321,8 @@ private struct AppProfileCard: View {
                                         "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
                                 topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
                     }
-                    TextEditor(text: binding(\.instructions))
-                        .textStyle(.body)
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .frame(height: 76)
-                        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+                    // The field look of Vocabulary & Style's clean-up preferences, with no scroller while the text fits.
+                    NoteEditor(text: binding(\.instructions), placeholder: "", height: 76)
                 }
                 .rowPadding(.all, 14)
                 // Only used while the text is cleaned up.

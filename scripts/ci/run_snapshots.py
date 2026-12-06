@@ -36,12 +36,15 @@ APP_NOT_KEY = "[not-key]"
 # The scenario's environment, which `open` has to be given (LaunchServices starts the app with its own).
 SCENARIO_VARIABLES = ("OPENTYPELESS_DATA_DIR", "OPENTYPELESS_SUPPORT_DIR", "OPENTYPELESS_DEBUG", "OPENROUTER_API_KEY")
 
-# The dark (in use) scenarios show the app set up: both apps use OPENROUTER_API_KEY in place of a saved OpenRouter key,
+# The seeded (in use) scenarios show the app set up: both apps use OPENROUTER_API_KEY in place of a saved OpenRouter key,
 # and never save it. A placeholder, never sent anywhere: nothing the snapshots draw makes a request with it.
 PLACEHOLDER_KEY = "sk-or-v1-snapshot-placeholder"
+# The one light scenario that is seeded like the dark ones, so the pages in use (Home's figures, trend and heatmap,
+# History's two panes, the panel's recent list, the Scratchpad) are seen in light too. English, never live.
+LIGHT_USED = "en-light-used"
 
-# What the dark scenarios' Home, History and panel show: a few dictations (text, no recordings). The light scenarios
-# start from an empty folder, so both the first-run pages and the pages in use are drawn.
+# What the seeded scenarios' Home, History and panel show: a few dictations (text, no recordings). The other light
+# scenarios start from an empty folder, so both the first-run pages and the pages in use are drawn.
 # (hours ago, seconds, the text inserted, what was heard when clean-up changed it: None when it didn't)
 SAMPLE_DICTATIONS = (
     (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team.",
@@ -75,8 +78,9 @@ def seed_sample_data(data, now=None):
     days = {}
     for age in range(182):
         day = now - timedelta(days=age)
-        # Quieter weekends, and the odd day off.
-        if dice.random() < (0.55 if day.weekday() >= 5 else 0.12):
+        # Quieter weekends, and the odd day off; never today, so Home's "today" (the trend's last bar, the figures'
+        # "today") has something in it whatever day CI runs on.
+        if dice.random() < (0.55 if day.weekday() >= 5 else 0.12) and age > 0:
             continue
         dictations = dice.randint(2, 28)
         words = sum(dice.randint(8, 160) for _ in range(dictations))
@@ -98,19 +102,21 @@ def seed_sample_data(data, now=None):
 
 
 def scenarios(live=False):
-    """(name, language, theme, live) for each run: every language × theme, then the live ones when asked for."""
-    runs = [(f"{language}-{theme}", language, theme, False) for language in LANGUAGES for theme in THEMES]
+    """(name, language, theme, seeded, live) for each run: every language × theme (the dark ones seeded with sample
+    data, the light ones the first run), then en-light-used (light, seeded), then the live ones when asked for."""
+    runs = [(f"{language}-{theme}", language, theme, theme == "dark", False) for language in LANGUAGES for theme in THEMES]
+    runs.append((LIGHT_USED, "en", "light", True, False))
     if live:
-        runs += [(f"{LIVE_LANGUAGE}-{theme}-live", LIVE_LANGUAGE, theme, True) for theme in THEMES]
+        runs += [(f"{LIVE_LANGUAGE}-{theme}-live", LIVE_LANGUAGE, theme, theme == "dark", True) for theme in THEMES]
     return runs
 
 
-def scenario_env(data, theme):
-    """The app's environment: its own data folder, and the placeholder key only in the dark (set-up) scenarios. A key
-    in the caller's environment never reaches the light ones, which show the first run."""
+def scenario_env(data, seeded):
+    """The app's environment: its own data folder, and the placeholder key only in the seeded (set-up) scenarios. A key
+    in the caller's environment never reaches the others, which show the first run."""
     env = dict(os.environ, OPENTYPELESS_DATA_DIR=str(data), OPENTYPELESS_SUPPORT_DIR=str(data), OPENTYPELESS_DEBUG="1")
     env.pop("OPENROUTER_API_KEY", None)
-    if theme == "dark":
+    if seeded:
         env["OPENROUTER_API_KEY"] = PLACEHOLDER_KEY
     return env
 
@@ -218,7 +224,8 @@ def report(errors, live_errors, live, not_key=()):
     per_scenario = len(expected_files("en"))
     normal = [name for name, *_, is_live in scenarios() if not is_live]
     text = "### Native UI rendering smoke test\n\n"
-    text += (f"{' + '.join(LANGUAGES.values())} × light + dark; {per_scenario} images per scenario: every Settings "
+    text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
+             f"data the dark ones have); {len(normal)} scenarios, {per_scenario} images each: every Settings "
              "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
              "captured after resizing one window. "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
@@ -259,7 +266,7 @@ def main():
     not_key = []  # live windows that weren't key: unlike the rest of live_errors, these fail the run
     hung = False
     live_hung = False
-    for scenario, language, theme, live in scenarios(args.live):
+    for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
             # One hang means the rest hang the same way; the report comes sooner without them.
@@ -270,12 +277,12 @@ def main():
         # Never accept screenshots from a previous process/run as evidence of success.
         directory.mkdir()
         data = output / f"{scenario}-data"
-        if theme == "dark":
+        if seeded:
             seed_sample_data(data)
         arguments = ["--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
         if live:
             arguments.append("--live")
-        env = scenario_env(data, theme)
+        env = scenario_env(data, seeded)
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
         check_errors = check(directory, language, live)
         if live:

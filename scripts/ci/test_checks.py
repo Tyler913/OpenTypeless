@@ -1,6 +1,7 @@
 import base64
 import contextlib
 import copy
+from datetime import datetime
 import importlib.util
 import io
 import json
@@ -318,7 +319,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 out = Path(directory) / "snapshots"
                 with patch.object(sys, "argv", ["run_snapshots.py", str(executable), str(out)]), \
                      patch.object(run_snapshots, "check", return_value=[]), \
-                     patch.object(run_snapshots.subprocess, "run", side_effect=[outcome] * len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES)), \
+                     patch.object(run_snapshots.subprocess, "run", side_effect=[outcome] * len(run_snapshots.scenarios())), \
                      patch("sys.stdout", new_callable=io.StringIO), \
                      patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""}), self.assertRaises(SystemExit) as error:
                     run_snapshots.main()
@@ -373,7 +374,7 @@ class SnapshotProcessChecks(unittest.TestCase):
 
                 self.assertEqual(self.run_main(out, run, *flags), 0)
                 live_runs = [c for c in commands if "--live" in c]
-                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 2 * live)
+                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 1 + 2 * live)
                 self.assertEqual(len(live_runs), 2 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
@@ -447,7 +448,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 # The off-screen scenarios aren't touched: all written, all passing, nothing about live among them.
                 self.assertNotIn("-live", off_screen)
                 self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", off_screen)
-                for scenario, language, _, live in run_snapshots.scenarios():
+                for scenario, language, *_, live in run_snapshots.scenarios():
                     self.assertEqual(check(out / scenario, language, live), [], scenario)
                 # A bare binary (not in an .app) has no second try; the other live complaints stay best effort.
                 self.assertFalse([c for c in commands if c[0] == "open"])
@@ -563,7 +564,7 @@ class SnapshotProcessChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             self.assertEqual(self.run_main(out, self.render, "--live"), 0)
-            for scenario, language, _, live in run_snapshots.scenarios(live=True):
+            for scenario, language, *_, live in run_snapshots.scenarios(live=True):
                 sheet = out / f"contact-{scenario}.png"
                 self.assertTrue(sheet.is_file(), scenario)
                 with Image.open(sheet) as image:
@@ -594,7 +595,41 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(image.getpixel((gap + 480 + gap + 10, gap + 10)), (0, 0, 255))
                 self.assertEqual(image.width, gap + 2 * (480 + gap))  # two tiles in the row, at half size
 
-    def test_only_the_dark_scenarios_get_the_placeholder_key(self):
+    def test_en_light_used_is_one_seeded_light_scenario_with_the_full_inventory(self):
+        for live in (False, True):
+            runs = [run for run in run_snapshots.scenarios(live=live) if run[0] == run_snapshots.LIGHT_USED]
+            self.assertEqual(runs, [(run_snapshots.LIGHT_USED, "en", "light", True, False)])
+        # The other light scenarios stay the first run; every dark one is seeded.
+        for name, _, theme, seeded, _ in run_snapshots.scenarios(live=True):
+            self.assertEqual(seeded, theme == "dark" or name == run_snapshots.LIGHT_USED, name)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            commands = []
+
+            def run(command, env=None, **kwargs):
+                commands.append((command, env))
+                return self.render(command, **kwargs)
+
+            self.assertEqual(self.run_main(out, run), 0)
+            used = [(command, env) for command, env in commands if Path(command[2]).name == run_snapshots.LIGHT_USED]
+            self.assertEqual(len(used), 1)
+            command, env = used[0]
+            self.assertEqual(command[1:], ["--snapshot-ui", str(out / run_snapshots.LIGHT_USED), "--lang", "en",
+                                           "--light", "--demo"])
+            self.assertEqual(env["OPENROUTER_API_KEY"], run_snapshots.PLACEHOLDER_KEY)
+            # Seeded with the same sample data as the dark scenarios, today included.
+            usage = json.loads((out / f"{run_snapshots.LIGHT_USED}-data" / "usage.json").read_text(encoding="utf-8"))
+            self.assertIn(datetime.now().astimezone().strftime("%Y-%m-%d"), usage["days"])
+            self.assertTrue((out / f"{run_snapshots.LIGHT_USED}-data" / "Sessions").is_dir())
+            self.assertFalse((out / "en-light-data" / "usage.json").exists())
+            # The full inventory, its contact sheet, and counted in the summary.
+            self.assertEqual({p.name for p in (out / run_snapshots.LIGHT_USED).glob("*.png")}, expected_files("en"))
+            self.assertTrue((out / f"contact-{run_snapshots.LIGHT_USED}.png").is_file())
+            summary = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn(run_snapshots.LIGHT_USED, summary)
+            self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", summary)
+
+    def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             keys = {}
@@ -607,7 +642,8 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(self.run_main(out, run, "--live", environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
             self.assertEqual(len(keys), len(run_snapshots.scenarios(live=True)))
             for scenario, key in keys.items():
-                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if "-dark" in scenario else None, scenario)
+                seeded = "-dark" in scenario or scenario == run_snapshots.LIGHT_USED
+                self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if seeded else None, scenario)
 
     def test_sample_data_is_what_both_apps_read(self):
         with tempfile.TemporaryDirectory() as directory:

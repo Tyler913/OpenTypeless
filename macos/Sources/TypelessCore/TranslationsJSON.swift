@@ -293,15 +293,6 @@ extension Translations {
     "fr": "Interrompu la dernière fois (audio conservé, vous pouvez réessayer)",
     "de": "Letztes Mal unterbrochen (Audio gespeichert – du kannst es erneut versuchen)"
   },
-  "Hold {0} and talk. Your stats will show up here.": {
-    "ja": "{0} を押したまま話すと、ここに統計が表示されます。",
-    "ko": "{0} 키를 누른 채 말하면 여기에 통계가 표시됩니다.",
-    "es": "Mantén {0} y habla. Tus estadísticas aparecerán aquí.",
-    "pt": "Segure {0} e fale. Suas estatísticas aparecerão aqui.",
-    "ru": "Удерживайте {0} и говорите — здесь появится статистика.",
-    "fr": "Maintenez {0} et parlez. Vos statistiques apparaîtront ici.",
-    "de": "Halte {0} gedrückt und sprich. Deine Statistik erscheint dann hier."
-  },
   "Words dictated": {
     "ja": "音声入力した文字数",
     "ko": "받아쓴 단어",

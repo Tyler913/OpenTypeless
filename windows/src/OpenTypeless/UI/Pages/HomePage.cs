@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Input;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
+using OpenTypeless.Session;
 using TypelessCore;
 
 namespace OpenTypeless.UI;
@@ -16,13 +17,21 @@ namespace OpenTypeless.UI;
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
 
 /// <summary>
-/// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved and three
-/// more figures on one card, a year of activity and the spend, and the last few dictations. Before the first dictation
-/// there's nothing to count, so it offers a box to try the key in, and how the key works.
+/// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved beside the
+/// last 30 days and three more figures on one card, a year of activity and the spend, and the last few dictations.
+/// Before the first dictation there's nothing to count, so it offers a box to try the key in, how the key works, and the
+/// empty activity grid that the first dictation starts to fill.
 /// </summary>
 public sealed class HomePage : PageBase
 {
     private readonly SettingsWindow _window;
+    /// <summary>
+    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
+    /// processing). Without one the mark stays at rest.
+    /// </summary>
+    private readonly SessionController? _controller;
+    /// <summary>Where the Try-it card's mark is drawn, redrawn when the session's state changes.</summary>
+    private Border? _tryMark;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly UsageStore _usage = UsageStore.Shared;
     private readonly PriceStore _prices = PriceStore.Shared;
@@ -46,15 +55,17 @@ public sealed class HomePage : PageBase
     /// <summary>Whether the box has had its one chance to take the keyboard focus, as the page first appears.</summary>
     private bool _offeredFocus;
 
-    public HomePage(SettingsWindow window) : base(SettingsPage.Home, maxWidth: 1012, showsTitle: false)
+    public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: 1012, showsTitle: false)
     {
         _window = window;
+        _controller = controller;
         Body.Spacing = Space.XL;
         _openedEmpty = _usage.Ledger.IsEmpty;
         _usage.Changed += OnChanged;
         _prices.Changed += OnChanged;
         _history.Changed += OnChanged;
         _settings.PropertyChanged += OnSettingsChanged;
+        if (_controller != null) _controller.StateChanged += OnSessionChanged;
         // The Brand brushes are the theme's: drawn again when it changes, the Try-it card too (its box moves across).
         ActualThemeChanged += (_, _) =>
         {
@@ -71,9 +82,16 @@ public sealed class HomePage : PageBase
         _prices.Changed -= OnChanged;
         _history.Changed -= OnChanged;
         _settings.PropertyChanged -= OnSettingsChanged;
+        if (_controller != null) _controller.StateChanged -= OnSessionChanged;
     }
 
     private void OnChanged() => DispatcherQueue.TryEnqueue(Render);
+
+    /// <summary>A dictation started, or is being processed, or ended: the Try-it card's mark follows.</summary>
+    private void OnSessionChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (_tryMark != null) _tryMark.Child = TryItMark(_controller?.State ?? SessionPhase.Idle);
+    });
 
     /// <summary>A key entered, the engine changed, another shortcut: the headline and the setup notices follow.</summary>
     private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => DispatcherQueue.TryEnqueue(() =>
@@ -121,25 +139,30 @@ public sealed class HomePage : PageBase
             body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
         }
 
-        // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros and an
-        // empty grid.
+        // Before the first dictation: somewhere to try the key right here, what it does, and the frame of the reward
+        // (the activity grid with every square still empty and today ringed), instead of zeros.
         if (ledger.IsEmpty || _openedEmpty) body.Add(TryItCard());
         if (ledger.IsEmpty)
         {
-            var note = Ui.Text(L($"按住 {_settings.Hotkey.DisplayName} 说话，你的统计就会出现在这里。",
-                                 $"Hold {_settings.Hotkey.DisplayName} and talk. Your stats will show up here."),
-                               TextRole.Caption, foreground: Ui.Secondary, wrap: true);
-            note.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
-            body.Add(new StackPanel { Spacing = Space.S, Children = { DictationTips.Make(columns: true), note } });
+            body.Add(DictationTips.Make(columns: true));
+            var caption = L("你每听写一天，就会填满一个方格。", "Each day you dictate fills a square.");
+            // A new grid on every render, as below.
+            var empty = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), FirstRunCaption = caption, Ledger = ledger };
+            body.Add(SectionCard(L("活跃度", "Activity"), null, empty, caption: caption));
         }
         else
         {
             var speed = all.SpeakingWordsPerMinute;
+            // Words per day over the last 30 days, oldest first: the last is today.
+            var trend = Enumerable.Range(0, TrendChart.Days)
+                .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
+                .ToArray();
             body.Add(FiguresCard(
                 new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)), L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
                          Help: all.Words == 0 ? null : L(
                              $"说这 {UsageFormat.Count(all.Words)} 个字用了 {UsageFormat.Duration(all.SpeakingSeconds)}；按每分钟 {wpm} 字打出来要 {UsageFormat.Duration(all.TypingSeconds(wpm))}。打字速度可以在「通用」里修改。",
                              $"Saying these {UsageFormat.Count(all.Words)} words took {UsageFormat.Duration(all.SpeakingSeconds)}; typing them at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}. Change the typing speed under General.")),
+                trend,
                 [
                     new Stat(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
                              L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today"),
@@ -238,7 +261,8 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-    /// words land here. What's typed or said in it lives only as long as the page.
+    /// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
+    /// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
     /// </summary>
     private Border TryItCard()
     {
@@ -249,18 +273,29 @@ public sealed class HomePage : PageBase
         // The same card on every redraw, so the box keeps its focus; only the hint follows a new shortcut.
         if (_tryCard != null) return _tryCard;
 
+        _tryMark = new Border
+        {
+            Width = Space.XXL,
+            Height = Space.XXL,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = TryItMark(_controller?.State ?? SessionPhase.Idle),
+        };
+        AutomationProperties.SetAccessibilityView(_tryMark, AccessibilityView.Raw);
         var title = Ui.Text(L("在这里试试", "Try it here"), TextRole.Headline);
-        title.VerticalAlignment = VerticalAlignment.Bottom;
+        title.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level2);
         var saved = Ui.Text(L("这里的内容不会保存", "Nothing here is saved"), TextRole.Caption, foreground: Ui.Secondary);
-        saved.VerticalAlignment = VerticalAlignment.Bottom;
+        saved.VerticalAlignment = VerticalAlignment.Center;
         saved.TextTrimming = TextTrimming.CharacterEllipsis;
         var header = new Grid { ColumnSpacing = Space.S };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         saved.HorizontalAlignment = HorizontalAlignment.Right;
+        header.Children.Add(_tryMark);
+        Grid.SetColumn(title, 1);
         header.Children.Add(title);
-        Grid.SetColumn(saved, 1);
+        Grid.SetColumn(saved, 2);
         header.Children.Add(saved);
 
         // A new card only after a theme change: the box moves into it, out of the old one first, as an element has one
@@ -271,18 +306,90 @@ public sealed class HomePage : PageBase
             old.Children.Remove(box);
         }
 
-        return _tryCard = Card.Make(new StackPanel
+        var content = new StackPanel
         {
             Spacing = Space.M,
             Padding = new Thickness(Space.L),
             Children = { header, box },
-        }, large: true);
+        };
+        return _tryCard = Card.Make(new Grid { Children = { Wash(), content } }, large: true);
+    }
+
+    /// <summary>
+    /// The onboarding's wash inside the Try-it card: the voice colour at 7 % (6 % in Dark), fading to clear over the
+    /// card's top 120 px, its top corners the card's inner ones. High contrast keeps the card's plain fill. The card is
+    /// made again when the theme changes, so the wash follows it.
+    /// </summary>
+    private Border Wash()
+    {
+        var wash = new Border { Height = 120, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+        if (Brand.HighContrast) return wash;
+        var dark = Brand.ThemeOf(this) == ElementTheme.Dark;
+        var rgb = dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light;
+        // Inside the card's 1 px border.
+        var corner = Math.Max(0, Card.LargeRadius.TopLeft - 1);
+        wash.CornerRadius = new CornerRadius(corner, corner, 0, 0);
+        wash.Background = new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0.5, 0),
+            EndPoint = new Windows.Foundation.Point(0.5, 1),
+            GradientStops =
+            {
+                new GradientStop { Color = Brand.Rgb(rgb, dark ? 0.06 : 0.07), Offset = 0 },
+                new GradientStop { Color = Brand.Rgb(rgb, 0), Offset = 1 },
+            },
+        };
+        return wash;
+    }
+
+    /// <summary>
+    /// The brand mark (24 px) in a 32 px neutral circle, as the tray panel's status mark draws it but without its arc:
+    /// ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while it's processed.
+    /// With animations off nothing moves.
+    /// </summary>
+    private static Grid TryItMark(SessionPhase state)
+    {
+        var mark = new VoiceBars
+        {
+            TileSize = IconSize.Hero,
+            BarBrush = state == SessionPhase.Recording ? Brand.VoiceFillBrush : Brand.InkBrush,
+            CaretBrush = state == SessionPhase.Processing ? Brand.CaretBrush : Brand.InkBrush,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var circle = new Grid { Width = Space.XXL, Height = Space.XXL };
+        circle.Children.Add(new Border { CornerRadius = new CornerRadius(Space.XXL / 2), Background = ActivityHeatmap.Faded(Ui.Primary, 0.07) });
+        circle.Children.Add(mark);
+        if (state == SessionPhase.Recording) mark.Loaded += (_, _) => Breathe(mark);
+        return circle;
+    }
+
+    /// <summary>The recording bars breathe (full, 55 %, full), as the tray panel's do; not with animations off.</summary>
+    private static void Breathe(FrameworkElement mark)
+    {
+        if (Motion.Reduced) return;
+        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(mark);
+        var breathe = visual.Compositor.CreateScalarKeyFrameAnimation();
+        breathe.InsertKeyFrame(0f, 1f);
+        breathe.InsertKeyFrame(0.5f, 0.55f);
+        breathe.InsertKeyFrame(1f, 1f);
+        breathe.Duration = Motion.Standard * 4;
+        breathe.IterationBehavior = Microsoft.UI.Composition.AnimationIterationBehavior.Forever;
+        visual.StartAnimation("Opacity", breathe);
+    }
+
+    /// <summary>The reading size (15 px), from its text role. A TextBox has no line height to set, so only the size.</summary>
+    private static double ReadingSize()
+    {
+        var sample = new TextBlock();
+        Ui.Style(sample, TextRole.Reading);
+        return sample.FontSize;
     }
 
     /// <summary>The box itself, made once for the page's life.</summary>
     private TextBox TryBox()
     {
-        var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120 };
+        var box = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 120, FontSize = ReadingSize() };
         ScrollViewer.SetVerticalScrollBarVisibility(box, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(box, L("在这里试试", "Try it here"));
         // Ready to speak into as Home first appears, but only while the settings window is the one in front: focus is
@@ -309,19 +416,18 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// What dictating has added up to, on one card: the time it saved in large figures over a short crimson rule (the
-    /// caret, the page's one brand moment), then the other three side by side under a hairline, read across like a line
-    /// of a table rather than as four boxes.
+    /// caret), with the last 30 days beside it as bars (today's in full amber), then the other three side by side under a
+    /// hairline, read across like a line of a table rather than as four boxes.
     /// </summary>
-    private static Border FiguresCard(Stat hero, Stat[] stats)
+    private static Border FiguresCard(Stat hero, int[] trend, Stat[] stats)
     {
         // The hero's padding: a step more than the columns', as the larger figure needs.
         const double heroPadding = Space.L + Space.XS;
         var heroValue = Ui.Text(hero.Value, TextRole.Display);
         heroValue.TextTrimming = TextTrimming.CharacterEllipsis;
+        // What the figure is measured against, under it.
         var heroCaption = Ui.Text(hero.Caption, TextRole.Caption, foreground: Ui.Secondary);
-        // On the figures' baseline, more or less: a 40 px line leaves about 9 px under it.
-        heroCaption.VerticalAlignment = VerticalAlignment.Bottom;
-        heroCaption.Margin = new Thickness(0, 0, 0, Space.S + 1);
+        heroCaption.TextTrimming = TextTrimming.CharacterEllipsis;
         // The caret rule, 24 × 3: the mark's caret laid on its side.
         var caret = new Border
         {
@@ -332,15 +438,35 @@ public sealed class HomePage : PageBase
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, Space.S, 0, 0),
         };
-        var top = new StackPanel
+        var figure = new StackPanel
         {
-            Padding = new Thickness(heroPadding),
+            VerticalAlignment = VerticalAlignment.Bottom,
             Children =
             {
                 new TitleLine(Ui.Text(hero.Title, TextRole.Headline, foreground: Ui.Secondary)) { Help = hero.Help },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { heroValue, heroCaption } },
+                heroValue,
+                heroCaption,
                 caret,
             },
+        };
+        // The trend fills what the figure leaves, from 24 px after it to the card's padding; where that would be under
+        // 160 px (a long figure in a narrow window) it is left out rather than squeezed, and the figure has the row.
+        var chart = new TrendChart(trend) { VerticalAlignment = VerticalAlignment.Bottom };
+        Grid.SetColumn(chart, 1);
+        var top = new Grid { Padding = new Thickness(heroPadding), Children = { figure, chart } };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        top.SizeChanged += (_, e) =>
+        {
+            figure.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var room = e.NewSize.Width - 2 * heroPadding - figure.DesiredSize.Width - Space.XL;
+            var shows = room >= TrendChart.NarrowestColumn;
+            // Measured again by the grid in its column, so the figure trims to the room it is given.
+            figure.InvalidateMeasure();
+            chart.Visibility = shows ? Visibility.Visible : Visibility.Collapsed;
+            top.ColumnSpacing = shows ? Space.XL : 0;
+            top.ColumnDefinitions[0].Width = shows ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+            top.ColumnDefinitions[1].Width = shows ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         };
         var rule = new Microsoft.UI.Xaml.Shapes.Rectangle
         {
@@ -381,21 +507,32 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// A card that opens on its own title (with a "?", and something at the trailing end such as a link), then its
-    /// content, stretching to the height of its grid cell.
+    /// A card that opens on its own title (with a "?", a caption after it, and something at the trailing end such as a
+    /// link), then its content, stretching to the height of its grid cell.
     /// </summary>
-    private static Border SectionCard(string title, string? help, FrameworkElement content, FrameworkElement? trailing = null)
+    private static Border SectionCard(string title, string? help, FrameworkElement content, FrameworkElement? trailing = null,
+                                      string? caption = null)
     {
         var label = new TitleLine(Ui.Text(title, TextRole.Headline)) { Help = help };
         label.VerticalAlignment = VerticalAlignment.Center;
         AutomationProperties.SetHeadingLevel(label.Label, AutomationHeadingLevel.Level2);
         var header = new Grid { ColumnSpacing = Space.S, Padding = new Thickness(Space.L, Space.L, Space.L, Space.S) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        // The title takes the row unless a caption follows it, which then takes what the title leaves.
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = caption is null ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = caption is null ? GridLength.Auto : new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(label);
+        if (caption != null)
+        {
+            // A line in Caption after the title, such as what the empty activity grid is for.
+            var note = Ui.Text(caption, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+            note.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(note, 1);
+            header.Children.Add(note);
+        }
         if (trailing != null)
         {
-            Grid.SetColumn(trailing, 1);
+            Grid.SetColumn(trailing, 2);
             header.Children.Add(trailing);
         }
         var grid = new Grid();
@@ -688,7 +825,8 @@ internal static class DictationTips
 
 /// <summary>
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
-/// how much was dictated. As many weeks as fit the width are shown, up to a year, and the squares grow to fill the card.
+/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
+/// are shown, up to a year, and the squares grow to fill the card.
 /// </summary>
 internal sealed class ActivityHeatmap : UserControl
 {
@@ -721,6 +859,22 @@ internal sealed class ActivityHeatmap : UserControl
     {
         _pointerInside = inside;
         if (_help != null) _help.Revealed = inside;
+    }
+
+    private string? _firstRunCaption;
+
+    /// <summary>
+    /// Before the first dictation: the card's caption, which is then what Narrator reads for the grid, and no legend or
+    /// "?" under it (every square is empty).
+    /// </summary>
+    public string? FirstRunCaption
+    {
+        get => _firstRunCaption;
+        set
+        {
+            _firstRunCaption = value;
+            MinHeight = 7 * (MinCell + Gap) + (value is null ? Space.XXXL : Space.L);
+        }
     }
 
     public UsageLedger? Ledger
@@ -808,6 +962,12 @@ internal sealed class ActivityHeatmap : UserControl
                 var cell = columns[week][day];
                 if (cell.IsFuture) continue;
                 var square = new Border { CornerRadius = radius, Background = Shade(cell.Level) };
+                if (cell.Date == today)
+                {
+                    // Today: a 1.5 px crimson ring inside the square, whatever its shade.
+                    square.BorderBrush = Brand.CaretBrush;
+                    square.BorderThickness = new Thickness(1.5);
+                }
                 var row = day;
                 square.PointerEntered += (_, _) => ShowBubble(square, cell, row, cellSize);
                 square.PointerExited += (_, _) =>
@@ -845,9 +1005,9 @@ internal sealed class ActivityHeatmap : UserControl
 
         // One element for Narrator, the summary, instead of an unnamed square per day; the same summary behind a "?"
         // for the keyboard (the grid can't take focus), shown while the pointer is over the grid like a row's "?".
-        var summary = Summary(ActivitySummary.Of(columns));
+        var summary = _firstRunCaption ?? Summary(ActivitySummary.Of(columns));
         var help = new HelpTip(summary, L("活跃度", "Activity")) { Revealed = _pointerInside, HorizontalAlignment = HorizontalAlignment.Left };
-        _help = help;
+        _help = _firstRunCaption is null ? help : null;
         var footer = new Grid { Children = { help, legend } };
 
         _bubble.Visibility = Visibility.Collapsed;
@@ -856,12 +1016,14 @@ internal sealed class ActivityHeatmap : UserControl
         var host = new SummaryHost { Content = new Grid { Children = { grid, _overlay } } };
         AutomationProperties.SetName(host, summary);
         // A transparent fill, so the pointer between two squares is still over the grid (the "?" doesn't flicker).
-        Content = new StackPanel
+        var content = new StackPanel
         {
             Spacing = Space.S,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            Children = { host, footer },
+            Children = { host },
         };
+        if (_firstRunCaption is null) content.Children.Add(footer);
+        Content = content;
     }
 
     private HelpTip? _help;
@@ -972,7 +1134,7 @@ internal sealed class ActivityHeatmap : UserControl
     };
 
     /// <summary>A new brush in <paramref name="brush"/>'s colour at <paramref name="opacity"/>: a theme's brush is shared, and isn't faded in place.</summary>
-    private static SolidColorBrush Faded(Brush brush, double opacity) =>
+    internal static SolidColorBrush Faded(Brush brush, double opacity) =>
         new(brush is SolidColorBrush solid ? solid.Color : Brand.Of(Brand.VoiceFill, ElementTheme.Light)) { Opacity = opacity * ((brush as SolidColorBrush)?.Opacity ?? 1) };
 
     // Labels in the UI language: "Sep" / "9月", "Mon" / "周一", "Sep 28" / "9月28日".
@@ -983,4 +1145,107 @@ internal sealed class ActivityHeatmap : UserControl
     private static string WeekdayName(int weekday) => Dates.AbbreviatedDayNames[weekday];
 
     private static string DateLabel(DateOnly day) => day.ToString(Dates.MonthDayPattern.Replace("MMMM", "MMM"), Dates);
+}
+
+/// <summary>
+/// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
+/// with words in amber at 50 %, today in full amber (the heatmap's top shade), a day without a 2 px stub so the baseline
+/// reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days" under it.
+/// Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The numbers are written here rather
+/// than as design tokens (WO-16): 56 px tall, 3 px gaps, bars at most 10 px wide with Fluent's smallest radius (2).
+/// </summary>
+internal sealed class TrendChart : UserControl
+{
+    public const int Days = 30;
+    /// <summary>The narrowest the chart's column may be; below it the chart is left out.</summary>
+    public const double NarrowestColumn = 160;
+    private const double ChartHeight = 56;
+    private const double Gap = 3;
+    private const double MaxBar = 10;
+    private const double BarRadius = 2;
+    private const double Stub = 2;
+    private readonly int[] _words;
+    private readonly Canvas _bars = new() { Height = ChartHeight };
+
+    public TrendChart(int[] words)
+    {
+        _words = words;
+        IsTabStop = false;
+        var label = Ui.Text(L("最近 30 天", "Last 30 days"), TextRole.Caption, foreground: Ui.Secondary);
+        label.HorizontalAlignment = HorizontalAlignment.Right;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        Content = new StackPanel { Spacing = Space.XS, Children = { _bars, label } };
+        var total = UsageFormat.Count(words.Sum());
+        var today = UsageFormat.Count(words.Length > 0 ? words[^1] : 0);
+        AutomationProperties.SetName(this, L($"最近 30 天：{total} 字，今天 {today} 字", $"Last 30 days: {total} words, {today} today"));
+        SizeChanged += (_, e) =>
+        {
+            if (e.NewSize.Width != e.PreviousSize.Width) Render(e.NewSize.Width);
+        };
+        // The amber is the theme's: drawn again when it changes.
+        ActualThemeChanged += (_, _) => Render(ActualWidth);
+    }
+
+    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 10 px and then set against the trailing edge, with the average line across them.</summary>
+    private void Render(double width)
+    {
+        _bars.Children.Clear();
+        if (width <= 0 || _words.Length == 0) return;
+        var count = _words.Length;
+        var bar = Math.Clamp((width - Gap * (count - 1)) / count, 1, MaxBar);
+        var span = bar * count + Gap * (count - 1);
+        var left = Math.Max(0, width - span);
+        var busiest = Math.Max(1, _words.Max());
+        var radius = Math.Min(BarRadius, bar / 2);
+        for (var i = 0; i < count; i++)
+        {
+            var words = _words[i];
+            var height = words > 0 ? Math.Max(Stub, Math.Round(ChartHeight * words / busiest)) : Stub;
+            var rectangle = new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Width = bar,
+                Height = height,
+                RadiusX = radius,
+                RadiusY = radius,
+                // A day without words in the heatmap's empty shade (the primary text colour at 7 %): Fluent's tertiary
+                // control fill is all but invisible on a card.
+                Fill = words <= 0 ? ActivityHeatmap.Faded(Ui.Primary, 0.07)
+                    : i == count - 1 ? ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1)
+                    : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 0.5),
+            };
+            Canvas.SetLeft(rectangle, left + i * (bar + Gap));
+            Canvas.SetTop(rectangle, ChartHeight - height);
+            _bars.Children.Add(rectangle);
+        }
+        var active = _words.Where(words => words > 0).ToArray();
+        if (active.Length == 0) return;
+        // On a pixel's centre, so the 1 px dashes are crisp.
+        var y = Math.Floor(ChartHeight - ChartHeight * active.Average() / busiest) + 0.5;
+        _bars.Children.Add(new Microsoft.UI.Xaml.Shapes.Line
+        {
+            X1 = left,
+            X2 = left + span,
+            Y1 = y,
+            Y2 = y,
+            Stroke = ActivityHeatmap.Faded(Ui.Secondary, 0.5),
+            StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 3, 3 },
+        });
+    }
+
+    /// <summary>One element for Narrator, a picture named by the summary, instead of its label and 30 unnamed bars.</summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(TrendChart owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override IList<AutomationPeer> GetChildrenCore() => new List<AutomationPeer>();
+
+        protected override bool IsControlElementCore() => true;
+
+        protected override bool IsContentElementCore() => true;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override string GetClassNameCore() => nameof(TrendChart);
+    }
 }

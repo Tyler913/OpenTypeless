@@ -287,15 +287,6 @@
     "fr": "Interrompu la dernière fois (audio conservé, vous pouvez réessayer)",
     "de": "Letztes Mal unterbrochen (Audio gespeichert – du kannst es erneut versuchen)"
   },
-  "Hold {0} and talk. Your stats will show up here.": {
-    "ja": "{0} を押したまま話すと、ここに統計が表示されます。",
-    "ko": "{0} 키를 누른 채 말하면 여기에 통계가 표시됩니다.",
-    "es": "Mantén {0} y habla. Tus estadísticas aparecerán aquí.",
-    "pt": "Segure {0} e fale. Suas estatísticas aparecerão aqui.",
-    "ru": "Удерживайте {0} и говорите — здесь появится статистика.",
-    "fr": "Maintenez {0} et parlez. Vos statistiques apparaîtront ici.",
-    "de": "Halte {0} gedrückt und sprich. Deine Statistik erscheint dann hier."
-  },
   "Words dictated": {
     "ja": "音声入力した文字数",
     "ko": "받아쓴 단어",
@@ -6280,5 +6271,32 @@
     "ru": "Разрешено",
     "fr": "Autorisé",
     "de": "Erlaubt"
+  },
+  "Last 30 days": {
+    "ja": "過去 30 日間",
+    "ko": "최근 30일",
+    "es": "Últimos 30 días",
+    "pt": "Últimos 30 dias",
+    "ru": "Последние 30 дней",
+    "fr": "30 derniers jours",
+    "de": "Letzte 30 Tage"
+  },
+  "Last 30 days: {0} words, {1} today": {
+    "ja": "過去 30 日間：{0} 語、今日 {1} 語",
+    "ko": "최근 30일: {0}단어, 오늘 {1}단어",
+    "es": "Últimos 30 días: {0} palabras, {1} hoy",
+    "pt": "Últimos 30 dias: {0} palavras, {1} hoje",
+    "ru": "Последние 30 дней: слов — {0}, сегодня — {1}",
+    "fr": "30 derniers jours : {0} mots, {1} aujourd’hui",
+    "de": "Letzte 30 Tage: {0} Wörter, {1} heute"
+  },
+  "Each day you dictate fills a square.": {
+    "ja": "音声入力した日ごとに、マスがひとつ埋まります。",
+    "ko": "받아쓰기를 한 날마다 칸이 하나씩 채워집니다.",
+    "es": "Cada día que dictas llena un cuadro.",
+    "pt": "Cada dia em que você dita preenche um quadrado.",
+    "ru": "Каждый день с диктовкой закрашивает одну клетку.",
+    "fr": "Chaque jour où vous dictez remplit une case.",
+    "de": "Jeder Tag, an dem du diktierst, füllt ein Feld."
   }
 }

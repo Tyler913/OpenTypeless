@@ -3,12 +3,16 @@ import TypelessCore
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
 
-/// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved and three
-/// more figures on one card, a year of activity and the spend, and the last few dictations. Before the first dictation
-/// there's nothing to count, so it offers a box to try the key in, and how the key works.
+/// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved beside the
+/// last 30 days and three more figures on one card, a year of activity and the spend, and the last few dictations.
+/// Before the first dictation there's nothing to count, so it offers a box to try the key in, how the key works, and the
+/// empty activity grid that the first dictation starts to fill.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
+    /// The dictation session, whose state the Try-it card's mark shows (amber while recording, the crimson caret while
+    /// processing). Without one the mark stays at rest.
+    var controller: SessionController? = nil
     @ObservedObject var usage = UsageStore.shared
     @ObservedObject var prices = PriceStore.shared
     @ObservedObject var history = HistoryStore.shared
@@ -34,20 +38,17 @@ struct HomePage: View {
                     Button(L("设置", "Fix")) { navigation.page = issue.page }.controlSize(.small)
                 }
             }
-            // Before the first dictation: somewhere to try the key right here, and what it does, instead of zeros and
-            // an empty grid.
+            // Before the first dictation: somewhere to try the key right here, what it does, and the frame of the reward
+            // (the activity grid with every square still empty and today ringed), instead of zeros.
             if ledger.isEmpty || openedEmpty == true {
-                TryItCard(hotkey: settings.hotkey.displayName)
+                TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
             }
             if ledger.isEmpty {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    DictationTips(layout: .columns)
-                    Text(L("按住 \(settings.hotkey.displayName) 说话，你的统计就会出现在这里。",
-                           "Hold \(settings.hotkey.displayName) and talk. Your stats will show up here."))
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Space.xs)
+                DictationTips(layout: .columns)
+                SectionCard(title: L("活跃度", "Activity"), caption: Self.firstRunCaption) {
+                    ActivityHeatmap(ledger: ledger, today: today, firstRunCaption: Self.firstRunCaption)
+                        .padding(.horizontal, Space.l)
+                        .padding(.bottom, Space.l)
                 }
             } else {
                 figures(all: all, todayTotals: todayTotals, month: month, wpm: wpm, streaks: streaks, ledger: ledger, today: today)
@@ -58,10 +59,17 @@ struct HomePage: View {
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
+    /// What the empty activity grid is for, after its title and as its summary for VoiceOver.
+    private static var firstRunCaption: String {
+        L("你每听写一天，就会填满一个方格。", "Each day you dictate fills a square.")
+    }
+
     @ViewBuilder
     private func figures(all: UsageTotals, todayTotals: UsageTotals, month: UsageTotals, wpm: Int,
                          streaks: (current: Int, longest: Int), ledger: UsageLedger, today: CalendarDay) -> some View {
         let speed = all.speakingWordsPerMinute
+        // Words per day over the last 30 days, oldest first: the last is today.
+        let trend = (0..<TrendChart.days).map { ledger.day(today.adding(days: $0 - (TrendChart.days - 1)))?.words ?? 0 }
         FiguresCard(
             hero: Stat(title: L("节省的时间", "Time saved"),
                        help: all.words > 0
@@ -70,6 +78,7 @@ struct HomePage: View {
                            : nil,
                        value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))),
                        caption: L("按每分钟打 \(wpm) 字算", "vs. typing at \(wpm) wpm")),
+            trend: trend,
             stats: [
                 Stat(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
                      caption: L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today"),
@@ -175,20 +184,29 @@ private struct HomeHeadline: View {
 }
 
 /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
-/// words land here. What's typed or said in it lives only as long as the page.
+/// words land here. What's typed or said in it lives only as long as the page. The page's hero until then: the
+/// onboarding's amber wash over its top, and the brand mark before its title showing what the key is doing.
 private struct TryItCard: View {
     /// The shortcut's name, for the hint inside the empty box.
     let hotkey: String
+    /// The session whose state the mark shows; nil keeps it at rest.
+    let controller: SessionController?
     @State private var text = ""
     @State private var offeredFocus = false
     @FocusState private var focused: Bool
     @Environment(\.controlActiveState) private var activeState
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
         Card {
             VStack(alignment: .leading, spacing: Space.m) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                HStack(alignment: .center, spacing: Space.s) {
+                    if let controller {
+                        LiveTryItMark(controller: controller)
+                    } else {
+                        TryItMark(state: .idle)
+                    }
                     Text(L("在这里试试", "Try it here"))
                         .textStyle(.headline)
                         .accessibilityAddTraits(.isHeader)
@@ -200,16 +218,19 @@ private struct TryItCard: View {
                         .minimumScaleFactor(0.8)
                 }
                 ZStack(alignment: .topLeading) {
+                    // No scroller: a mouse user's always-visible one drew an empty track in the empty box. Text longer
+                    // than the box still scrolls with the wheel or trackpad, and with the caret.
                     TextEditor(text: $text)
-                        .textStyle(.body)
+                        .textStyle(.reading)
                         .scrollContentBackground(.hidden)
+                        .scrollIndicators(.never)
                         .focused($focused)
                         .padding(Space.s)
                         .accessibilityLabel(L("在这里试试", "Try it here"))
                     if text.isEmpty {
                         // The text view sets its first character 5 pt in from its edge (the line fragment padding).
                         Text(L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"))
-                            .textStyle(.body)
+                            .textStyle(.reading)
                             .foregroundStyle(.tertiary)
                             .padding(.leading, Space.s + 5)
                             .padding(.top, Space.s)
@@ -219,11 +240,29 @@ private struct TryItCard: View {
                 }
                 .frame(height: 120)
                 .background(field.fill(Color(nsColor: .textBackgroundColor)))
-                .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.5) : Color.primary.opacity(0.12),
-                                            lineWidth: focused ? 2 : 1))
+                // The text-field look: a 1 pt hairline at rest; focused, a 1.5 pt ink ring at 35 % and a 3 pt halo of ink
+                // at 8 % outside it, an invitation rather than the grey border that read as disabled.
+                .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
+                                            lineWidth: focused ? 1.5 : 1))
+                .background {
+                    if focused {
+                        RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
+                            .fill(Brand.ink.opacity(0.08))
+                            .padding(-3)
+                    }
+                }
                 .animation(Motion.quick, value: focused)
             }
             .padding(Space.l)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The onboarding's wash: the voice colour at 7 % (6 % in Dark), fading to clear over the card's top 120 pt.
+            .background(alignment: .top) {
+                LinearGradient(colors: [Brand.voiceFill.opacity(colorScheme == .dark ? 0.06 : 0.07), Brand.voiceFill.opacity(0)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 120)
+                    .accessibilityHidden(true)
+            }
+            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
         }
         // Ready to speak into as Home first appears, but only in a window the user is working in: focus is never taken
         // from another app.
@@ -235,6 +274,54 @@ private struct TryItCard: View {
         guard !offeredFocus, activeState == .key else { return }
         offeredFocus = true
         focused = true
+    }
+}
+
+/// The Try-it card's mark, following the session as it changes.
+private struct LiveTryItMark: View {
+    @ObservedObject var controller: SessionController
+
+    var body: some View {
+        TryItMark(state: controller.state)
+    }
+}
+
+/// The brand mark (`VoiceBars`, 24 pt) in a 32 pt neutral circle, as the menu-bar panel's status mark draws it but
+/// without its ring: ink at rest; the bars amber and breathing while a dictation is recording; the caret crimson while
+/// it's processed. With Reduce Motion nothing moves.
+private struct TryItMark: View {
+    let state: SessionController.State
+
+    var body: some View {
+        // A fresh view per state, so the breathing starts (and stops) with the recording.
+        Group {
+            switch state {
+            case .idle: Face(bars: Brand.ink, caret: Brand.ink, breathing: false)
+            case .recording: Face(bars: Brand.voiceFill, caret: Brand.ink, breathing: true)
+            case .processing: Face(bars: Brand.ink, caret: Brand.caret, breathing: false)
+            }
+        }
+        .frame(width: Space.xxl, height: Space.xxl)
+        .accessibilityHidden(true)
+    }
+
+    private struct Face: View {
+        let bars: Color
+        let caret: Color
+        let breathing: Bool
+        @State private var dimmed = false
+
+        var body: some View {
+            ZStack {
+                Circle().fill(Color.primary.opacity(0.07))
+                VoiceBars(size: IconSize.hero, barColor: bars, caretColor: caret)
+                    .opacity(breathing && dimmed ? 0.55 : 1)
+            }
+            .onAppear {
+                guard breathing, !Motion.reduced else { return }
+                withAnimation(Motion.standard.repeatForever(autoreverses: true)) { dimmed = true }
+            }
+        }
     }
 }
 
@@ -328,41 +415,28 @@ private struct Stat: Identifiable {
 }
 
 /// What dictating has added up to, on one card: the time it saved in large figures over a short crimson rule (the
-/// caret, the page's one brand moment), then the other three side by side under a hairline, read across like a line
-/// of a table rather than as four boxes.
+/// caret), with the last 30 days beside it as bars (today's in full amber), then the other three side by side under a
+/// hairline, read across like a line of a table rather than as four boxes.
 private struct FiguresCard: View {
     let hero: Stat
+    /// Words per day over the last 30 days, oldest first; the last is today.
+    let trend: [Int]
     let stats: [Stat]
     /// The hero's padding: a step more than the columns', as the larger figure needs.
     private let heroPadding = Space.l + Space.xs
 
     var body: some View {
         Card {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Space.xs) {
-                    Text(hero.title)
-                        .textStyle(.headline)
-                        .foregroundStyle(.secondary)
-                    if let help = hero.help { HelpTip(text: help, topic: hero.title) }
+            // The trend fills what the figure leaves, from 24 pt after it to the card's padding; where that would be
+            // under 160 pt (a long figure in a narrow window) it is left out rather than squeezed.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .bottom, spacing: Space.xl) {
+                    heroColumn
+                        .fixedSize(horizontal: true, vertical: false)
+                    TrendChart(words: trend)
+                        .frame(minWidth: TrendChart.minWidth, maxWidth: .infinity, alignment: .trailing)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-                    Text(hero.value)
-                        .textStyle(.display, numeric: true)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    Text(hero.caption)
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                .accessibilityElement(children: .combine)
-                // The caret rule, 24 × 3: the mark's caret laid on its side.
-                Capsule()
-                    .fill(Brand.caret)
-                    .frame(width: Space.xl, height: 3)
-                    .padding(.top, Space.s)
-                    .accessibilityHidden(true)
+                heroColumn
             }
             .padding(heroPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -373,6 +447,125 @@ private struct FiguresCard: View {
                 ForEach(stats) { stat in StatCell(stat: stat) }
             }
             .padding(.horizontal, Space.xs)
+        }
+    }
+
+    /// "Time saved" with its "?", the figure, what it's measured against under it, and the caret rule 8 pt below.
+    private var heroColumn: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Space.xs) {
+                Text(hero.title)
+                    .textStyle(.headline)
+                    .foregroundStyle(.secondary)
+                if let help = hero.help { HelpTip(text: help, topic: hero.title) }
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(hero.value)
+                    .textStyle(.display, numeric: true)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                Text(hero.caption)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .accessibilityElement(children: .combine)
+            // The caret rule, 24 × 3: the mark's caret laid on its side.
+            Capsule()
+                .fill(Brand.caret)
+                .frame(width: Space.xl, height: 3)
+                .padding(.top, Space.s)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
+/// with words in amber at 50 %, today in full amber (the heatmap's top shade), a day without a 2 pt stub so the baseline
+/// reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days" under it.
+/// The numbers are written here rather than as design tokens (WO-16): 56 pt tall, 3 pt gaps, bars at most 10 pt wide
+/// with a 1.5 pt radius, and the chart left out under 160 pt.
+private struct TrendChart: View {
+    /// Words per day, oldest first; the last is today.
+    let words: [Int]
+
+    static let days = 30
+    /// The narrowest the chart's column may be; below it the chart is left out.
+    static let minWidth: CGFloat = 160
+    private static let height: CGFloat = 56
+    private static let gap: CGFloat = 3
+    private static let maxBar: CGFloat = 10
+    private static let radius: CGFloat = 1.5
+    private static let stub: CGFloat = 2
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Space.xs) {
+            GeometryReader { proxy in
+                bars(width: proxy.size.width)
+            }
+            .frame(height: Self.height)
+            Text(L("最近 30 天", "Last 30 days"))
+                .textStyle(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        // One element for VoiceOver, as the heatmap speaks its summary.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(summary)
+    }
+
+    /// "Last 30 days: 18,240 words, 412 today".
+    private var summary: String {
+        let total = UsageFormat.count(words.reduce(0, +))
+        let today = UsageFormat.count(words.last ?? 0)
+        return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
+    }
+
+    /// The bars, each (width − 29 × 3) / 30 wide up to 10 pt and then set against the trailing edge, with the average
+    /// line across them.
+    private func bars(width: CGFloat) -> some View {
+        let count = max(1, words.count)
+        let bar = max(1, min(Self.maxBar, (width - Self.gap * CGFloat(count - 1)) / CGFloat(count)))
+        let span = bar * CGFloat(count) + Self.gap * CGFloat(count - 1)
+        let busiest = max(1, words.max() ?? 0)
+        let active = words.filter { $0 > 0 }
+        let average = active.isEmpty ? 0 : CGFloat(active.reduce(0, +)) / CGFloat(active.count)
+        let averageHeight = Self.height * average / CGFloat(busiest)
+        return ZStack(alignment: .bottomTrailing) {
+            HStack(alignment: .bottom, spacing: Self.gap) {
+                ForEach(Array(words.enumerated()), id: \.offset) { index, value in
+                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+                        .fill(Self.fill(value, today: index == words.count - 1))
+                        .frame(width: bar, height: Self.barHeight(value, busiest: busiest))
+                }
+            }
+            if average > 0 {
+                AverageLine()
+                    .stroke(Color.secondary.opacity(0.5), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .frame(width: span, height: 1)
+                    .offset(y: 0.5 - averageHeight)
+            }
+        }
+        .frame(width: max(0, width), height: Self.height, alignment: .bottomTrailing)
+    }
+
+    private static func barHeight(_ words: Int, busiest: Int) -> CGFloat {
+        words > 0 ? max(stub, (height * CGFloat(words) / CGFloat(busiest)).rounded()) : stub
+    }
+
+    private static func fill(_ words: Int, today: Bool) -> Color {
+        if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
+        return today ? Brand.voiceFill : Brand.voiceFill.opacity(0.5)
+    }
+
+    /// A horizontal line through the middle of its frame.
+    private struct AverageLine: Shape {
+        func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            return path
         }
     }
 }
@@ -572,11 +765,13 @@ struct LimitBar: View {
     }
 }
 
-/// A card that opens on its own title (with a "?", and something at the trailing end such as a link), then its
-/// content, stretching to the height its row gives it (see `ProportionalRow`).
+/// A card that opens on its own title (with a "?", a caption after it, and something at the trailing end such as a
+/// link), then its content, stretching to the height its row gives it (see `ProportionalRow`).
 private struct SectionCard<Trailing: View, Content: View>: View {
     let title: String
     var help: String? = nil
+    /// A line in `caption` after the title, such as what the empty activity grid is for.
+    var caption: String? = nil
     @ViewBuilder var trailing: Trailing
     @ViewBuilder var content: Content
 
@@ -587,8 +782,16 @@ private struct SectionCard<Trailing: View, Content: View>: View {
                     Text(title)
                         .textStyle(.headline)
                         .lineLimit(1)
+                        .layoutPriority(1)
                         .accessibilityAddTraits(.isHeader)
                     if let help { HelpTip(text: help, topic: title) }
+                    if let caption {
+                        Text(caption)
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, Space.xs)
+                    }
                     Spacer(minLength: Space.s)
                     trailing
                 }
@@ -603,8 +806,8 @@ private struct SectionCard<Trailing: View, Content: View>: View {
 }
 
 extension SectionCard where Trailing == EmptyView {
-    init(title: String, help: String? = nil, @ViewBuilder content: () -> Content) {
-        self.init(title: title, help: help, trailing: { EmptyView() }, content: content)
+    init(title: String, help: String? = nil, caption: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, help: help, caption: caption, trailing: { EmptyView() }, content: content)
     }
 }
 
@@ -640,10 +843,14 @@ struct ProportionalRow: Layout {
 }
 
 /// GitHub-style grid of the last weeks: one column per week, one square per day, shaded in amber (the voice colour) by
-/// how much was dictated. As many weeks as fit the width are shown, up to a year, and the squares grow to fill the card.
+/// how much was dictated, today's square ringed in crimson (the caret: "you are here"). As many weeks as fit the width
+/// are shown, up to a year, and the squares grow to fill the card.
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
+    /// Before the first dictation: the card's caption, which is then what VoiceOver reads for the grid, and no legend
+    /// or "?" under it (every square is empty).
+    var firstRunCaption: String? = nil
     /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
     /// easy to miss on squares this small).
     @State private var hovered: Spot?
@@ -687,7 +894,7 @@ struct ActivityHeatmap: View {
         let firstWeekday = Calendar.current.firstWeekday - 1
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
-        let summary = Self.summary(ActivitySummary(columns))
+        let summary = firstRunCaption ?? Self.summary(ActivitySummary(columns))
         VStack(alignment: .leading, spacing: Space.s) {
             // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's.
             // Without it a narrower window kept the old count of weeks, which overflowed the card and pushed the
@@ -705,19 +912,21 @@ struct ActivityHeatmap: View {
                 // One element for VoiceOver, the summary, instead of an unlabelled square per day.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary)
-            HStack(spacing: gap) {
-                // The same summary for the keyboard: the grid itself can't take focus. Shown while the pointer is over
-                // the grid, like a row's "?".
-                HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
-                Spacer()
-                Group {
-                    Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
-                    ForEach(0..<5) { level in
-                        RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+            if firstRunCaption == nil {
+                HStack(spacing: gap) {
+                    // The same summary for the keyboard: the grid itself can't take focus. Shown while the pointer is
+                    // over the grid, like a row's "?".
+                    HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
+                    Spacer()
+                    Group {
+                        Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+                        ForEach(0..<5) { level in
+                            RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
+                        }
+                        Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
                     }
-                    Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+                    .accessibilityHidden(true)
                 }
-                .accessibilityHidden(true)
             }
         }
         .onHover { pointerInside = $0 }
@@ -776,6 +985,12 @@ struct ActivityHeatmap: View {
                         let item = columns[week][day]
                         RoundedRectangle(cornerRadius: cell / 4)
                             .fill(item.isFuture ? Color.clear : Self.shade(item.level))
+                            // Today: a 1.5 pt crimson ring inside the square, whatever its shade.
+                            .overlay {
+                                if item.date == today {
+                                    RoundedRectangle(cornerRadius: cell / 4).strokeBorder(Brand.caret, lineWidth: 1.5)
+                                }
+                            }
                             .frame(width: cell, height: cell)
                             .onHover { inside in
                                 let spot = Spot(week: week, day: day)

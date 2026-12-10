@@ -349,6 +349,20 @@ public class UsageFormatTests
     }
 
     [Fact]
+    public void TodayLine()
+    {
+        Assert.Null(UsageFormat.Today(new UsageTotals(0, 0, 0, 0, 0, 0), 40));
+        // 1,240 words at 40 wpm is 31 minutes of typing; said in 7, that's 24 minutes saved.
+        var line = UsageFormat.Today(new UsageTotals(1240, 6, 420, 0, 0, 0), 40)!;
+        Assert.Contains("1,240", line);
+        Assert.Contains(UsageFormat.Duration(24 * 60), line);
+        // Spoken slower than typing: nothing saved, so only the words.
+        var slow = UsageFormat.Today(new UsageTotals(10, 1, 60, 0, 0, 0), 40)!;
+        Assert.Contains("10", slow);
+        Assert.DoesNotContain(UsageFormat.Duration(0), slow);
+    }
+
+    [Fact]
     public void TranscriptionsSumAndCountUnpriced()
     {
         RequestUsage[] usages = [new(AudioSeconds: 30, Cost: 0.001), new(AudioSeconds: 30), new(AudioSeconds: 60, Cost: 0.002)];

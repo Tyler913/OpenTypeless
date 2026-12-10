@@ -26,6 +26,7 @@ struct MenuPopoverView: View {
         VStack(alignment: .leading, spacing: Space.m) {
             header
             statusModule
+            todayLine
             spendModule
             warnings
             if hasRecent {
@@ -86,6 +87,26 @@ struct MenuPopoverView: View {
         }
         .padding(10)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
+    }
+
+    /// Today in one line, once there has been a dictation today: the words and the time they saved. Text, not a chart, so
+    /// the panel stays as short as a menu.
+    @ViewBuilder private var todayLine: some View {
+        let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
+        if let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm) {
+            HStack(spacing: Space.s) {
+                Text(L("今天", "Today"))
+                    .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, as "Recent"
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: Space.s)
+                Text(summary)
+                    .textStyle(.caption, numeric: true)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, Space.xs)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar

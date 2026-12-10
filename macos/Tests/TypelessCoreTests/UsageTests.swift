@@ -231,6 +231,18 @@ import Testing
         #expect(UsageFormat.count(12345) == "12,345")
     }
 
+    @Test func todayLine() throws {
+        #expect(UsageFormat.today(UsageTotals(), wordsPerMinute: 40) == nil)
+        // 1,240 words at 40 wpm is 31 minutes of typing; said in 7, that's 24 minutes saved.
+        let line = try #require(UsageFormat.today(UsageTotals(words: 1240, dictations: 6, speakingSeconds: 420), wordsPerMinute: 40))
+        #expect(line.contains("1,240"))
+        #expect(line.contains(UsageFormat.duration(24 * 60)))
+        // Spoken slower than typing: nothing saved, so only the words.
+        let slow = try #require(UsageFormat.today(UsageTotals(words: 10, dictations: 1, speakingSeconds: 60), wordsPerMinute: 40))
+        #expect(slow.contains("10"))
+        #expect(!slow.contains(UsageFormat.duration(0)))
+    }
+
     @Test func transcriptionsSumAndCountUnpriced() {
         let usages = [RequestUsage(audioSeconds: 30, cost: 0.001), RequestUsage(audioSeconds: 30), RequestUsage(audioSeconds: 60, cost: 0.002)]
         let reported = CostEstimator.transcriptions(usages, price: nil, preferReported: true)

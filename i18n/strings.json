@@ -6298,5 +6298,32 @@
     "ru": "Каждый день с диктовкой закрашивает одну клетку.",
     "fr": "Chaque jour où vous dictez remplit une case.",
     "de": "Jeder Tag, an dem du diktierst, füllt ein Feld."
+  },
+  "Other providers": {
+    "ja": "その他のプロバイダ",
+    "ko": "기타 제공업체",
+    "es": "Otros proveedores",
+    "pt": "Outros provedores",
+    "ru": "Другие провайдеры",
+    "fr": "Autres fournisseurs",
+    "de": "Weitere Anbieter"
+  },
+  "Add {0}": {
+    "ja": "{0} を追加",
+    "ko": "{0} 추가",
+    "es": "Añadir {0}",
+    "pt": "Adicionar {0}",
+    "ru": "Добавить {0}",
+    "fr": "Ajouter {0}",
+    "de": "{0} hinzufügen"
+  },
+  "{0} words · {1} saved": {
+    "ja": "{0} 語 · {1} 節約",
+    "ko": "{0}단어 · {1} 절약",
+    "es": "{0} palabras · {1} ahorrados",
+    "pt": "{0} palavras · {1} economizados",
+    "ru": "Слов: {0} · сэкономлено {1}",
+    "fr": "{0} mots · {1} gagnées",
+    "de": "{0} Wörter · {1} gespart"
   }
 }

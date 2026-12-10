@@ -735,6 +735,18 @@ struct ProvidersPage: View {
                     expanded.remove(id)
                 })
             }
+            // The providers not set up yet, under the ones that are, as Internet Accounts lists what you could add: a row
+            // each, with what it does and Add.
+            if !available.isEmpty {
+                CardSection(title: L("其他服务商", "Other providers")) {
+                    ForEach(available) { id in
+                        CardRow(title: id.displayName, subtitle: id.capabilityLine) {
+                            Button(L("添加", "Add")) { add(id) }
+                                .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+                        }
+                    }
+                }
+            }
         }
         .onAppear {
             expanded = [settings.sttProvider, settings.polishProvider]
@@ -746,8 +758,11 @@ struct ProvidersPage: View {
         ProviderID.allCases.filter { shown.contains($0) || settings.isSetUp($0) }
     }
 
+    /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
     private var available: [ProviderID] {
-        ProviderID.allCases.filter { !listed.contains($0) }
+        ProviderGroup.allCases.flatMap { group in
+            ProviderID.allCases.filter { $0.group == group && !listed.contains($0) }
+        }
     }
 
     private var addMenu: some View {
@@ -772,6 +787,15 @@ struct ProvidersPage: View {
         settings.addProvider(id)
         shown.insert(id)
         expanded.insert(id)
+    }
+}
+
+extension ProviderID {
+    /// What the provider can do here, under its name where it isn't in use yet.
+    var capabilityLine: String {
+        if isLocal { return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed") }
+        if supportsSTT && supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
+        return supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
     }
 }
 

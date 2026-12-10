@@ -199,6 +199,7 @@ public sealed class PopoverWindow : Window
         var stack = new StackPanel { Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips };
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
+        if (TodayLine() is { } today) stack.Children.Add(today);
         if (SpendModule() is { } spend) stack.Children.Add(spend);
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
         if (Recent() is { } recent) stack.Children.Add(recent);
@@ -400,6 +401,27 @@ public sealed class PopoverWindow : Window
         breathe.Duration = Motion.Standard * 4;
         breathe.IterationBehavior = AnimationIterationBehavior.Forever;
         visual.StartAnimation("Opacity", breathe);
+    }
+
+    /// <summary>
+    /// Today in one line, once there has been a dictation today: the words and the time they saved. Text, not a chart,
+    /// so the panel stays as short as a menu.
+    /// </summary>
+    private FrameworkElement? TodayLine()
+    {
+        var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
+        if (UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is not { } summary) return null;
+        var line = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0), ColumnSpacing = Space.S };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = Ui.Text(L("今天", "Today"), TextRole.Caption, Ui.Secondary);
+        title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, as "Recent"
+        line.Children.Add(title);
+        var figures = Ui.Text(summary, TextRole.Caption, Ui.Secondary);
+        figures.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid.SetColumn(figures, 1);
+        line.Children.Add(figures);
+        return line;
     }
 
     /// <summary>

@@ -286,4 +286,18 @@ public static class UsageFormat
 
     /// <summary>"12,345"</summary>
     public static string Count(long value) => value.ToString("#,0", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Today in one line, for the tray panel: "1,240 words · 9 min saved", only the words while speaking hasn't saved a
+    /// second yet, and null before the day's first dictation.
+    /// </summary>
+    public static string? Today(UsageTotals totals, double wordsPerMinute)
+    {
+        if (totals.Words <= 0) return null;
+        var words = Count(totals.Words);
+        var saved = totals.SavedSeconds(wordsPerMinute);
+        if (saved < 1) return L($"{words} 字", $"{words} words");
+        var time = Duration(saved);
+        return L($"{words} 字 · 节省 {time}", $"{words} words · {time} saved");
+    }
 }

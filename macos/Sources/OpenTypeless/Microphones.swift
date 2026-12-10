@@ -50,9 +50,22 @@ enum Microphones {
         return id
     }
 
-    /// The device with this UID, if it's connected.
+    /// The input device with this UID, if it's connected.
+    ///
+    /// One question to coreaudiod about this one device, not `all()`: that asks about every device's name, UID, transport
+    /// and streams, and a Bluetooth device in the middle of connecting (AirPods switching over from an iPhone) can keep
+    /// each of those waiting. This runs on the main thread whenever the recorder starts, is rebuilt or is checked on.
     static func deviceID(uid: String) -> AudioDeviceID? {
-        all().first { $0.uid == uid }?.id
+        var address = address(kAudioHardwarePropertyTranslateUIDToDevice)
+        var cfUID = uid as CFString
+        var id = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = withUnsafePointer(to: &cfUID) { uidPointer in
+            AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address,
+                                       UInt32(MemoryLayout<CFString>.size), uidPointer, &size, &id)
+        }
+        guard status == noErr, id != AudioDeviceID(kAudioObjectUnknown), inputChannels(id) > 0 else { return nil }
+        return id
     }
 
     /// Calls `handler` on the main queue whenever a device is connected or disconnected, for as long as the app runs.

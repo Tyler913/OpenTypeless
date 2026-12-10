@@ -26,6 +26,11 @@ final class AudioRecorder {
     var deviceUID: String?
     /// Lift the quiet multi-channel input of a call (off for the diagnostic probe's raw measurement).
     var appliesGain = true
+    /// Rebuild the engine in place when its input changes (see `handleConfigurationChange`), so a recording keeps going.
+    /// Off for a microphone kept warm between dictations: it stops instead and reports `RecorderError.inputChanged`, and
+    /// its owner decides when to open it again. Rebuilt in place on every change, a warm engine sat in a loop on the main
+    /// thread while AirPods hopped between the Mac and an iPhone, and each start grabbed them back for the Mac.
+    var rebuildsInPlace = true
     /// The input the engine was pointed at: `deviceUID` when that was connected, nil when it runs on the system default
     /// (nothing chosen, or the chosen one wasn't there).
     private(set) var openedDeviceUID: String?
@@ -74,12 +79,15 @@ final class AudioRecorder {
         case noInput
         case converter
         case unstable
+        /// The input changed while `rebuildsInPlace` was off. Only ever written to the log.
+        case inputChanged
 
         var errorDescription: String? {
             switch self {
             case .noInput: return L("没有可用的麦克风", "No microphone available")
             case .converter: return L("无法创建音频格式转换器", "Couldn't create the audio converter")
             case .unstable: return L("麦克风反复断开，请换一个输入设备再试", "The microphone kept dropping out. Try another input")
+            case .inputChanged: return "the audio input or output changed"
             }
         }
     }
@@ -169,6 +177,11 @@ final class AudioRecorder {
         switch decision {
         case .keep:
             return
+        case .rebuild where !rebuildsInPlace:
+            isRecording = false
+            teardown()
+            openedDeviceUID = nil
+            onFailure?(RecorderError.inputChanged)
         case .rebuild:
             teardown()
             do {

@@ -154,6 +154,15 @@ final class SessionController: ObservableObject {
     private let preconnector = Preconnector()
     /// Silences the speakers while recording, when that's switched on.
     private let outputMute = OutputMute()
+    /// Keeps a warm microphone off for a while after it stopped between dictations, longer if it keeps stopping (see
+    /// `WarmMicrophoneBackoff`).
+    private var warmBackoff = WarmMicrophoneBackoff()
+    /// What the backoff is about (the setting and the chosen input): when that changes, earlier stops don't count.
+    private var warmBackoffChoice = ""
+    /// Opens the warm microphone again once its pause is over.
+    private var warmRetry: DispatchWorkItem?
+    /// A device-list change waiting a moment for the rest of its burst (see `deviceListChanged`).
+    private var deviceListChange: DispatchWorkItem?
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
@@ -207,7 +216,13 @@ final class SessionController: ObservableObject {
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         recorder.onFailure = { [weak self] error in
             Task { @MainActor in
-                self?.abort(message: L("录音中断：", "Recording interrupted: ") + error.localizedDescription)
+                guard let self else { return }
+                // A recording ends (what was captured is kept); between dictations it was the warm microphone.
+                if self.state == .recording {
+                    self.abort(message: L("录音中断：", "Recording interrupted: ") + error.localizedDescription)
+                } else {
+                    self.warmMicrophoneStopped(error)
+                }
             }
         }
         // Set once: while the microphone is kept warm the recorder runs between dictations too.
@@ -219,7 +234,7 @@ final class SessionController: ObservableObject {
         // A warm recorder that fell back to the default input when the chosen one went away goes back to it once it's
         // plugged in again (the engine only follows the default on its own).
         Microphones.observeDeviceList { [weak self] in
-            MainActor.assumeIsolated { self?.updateWarmMicrophone() }
+            MainActor.assumeIsolated { self?.deviceListChanged() }
         }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil,
                                                           queue: .main) { [weak self] _ in
@@ -259,18 +274,40 @@ final class SessionController: ObservableObject {
     /// when settings change, when a device is connected or disconnected, and after each dictation.
     func updateWarmMicrophone() {
         guard state == .idle else { return }
+        let choice = "\(settings.keepMicrophoneWarm) \(chosenDeviceUID ?? "")"
+        if choice != warmBackoffChoice {
+            warmBackoffChoice = choice
+            warmBackoff.reset()
+            warmRetry?.cancel()
+            warmRetry = nil
+        }
         if settings.keepMicrophoneWarm, Permissions.microphoneGranted, !isLocked {
             // Running on the right input, or on the default because the chosen one is still disconnected.
             if recorder.isRecording, openDeviceUID == chosenDeviceUID,
                recorder.isOnChosenDevice || chosenDeviceUID.flatMap(Microphones.deviceID(uid:)) == nil { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            guard warmBackoff.mayStart(at: now) else {
+                // Paused after it stopped: it comes back on by itself afterwards (a dictation opens it as usual).
+                if recorder.isRecording {
+                    recorder.stop()
+                    openDeviceUID = nil
+                    sink.end()
+                }
+                scheduleWarmRetry()
+                return
+            }
             recorder.stop()
             recorder.deviceUID = chosenDeviceUID
+            recorder.rebuildsInPlace = false
             do {
                 try recorder.start()
                 openDeviceUID = chosenDeviceUID
+                warmBackoff.started(at: now)
                 note("microphone kept warm")
             } catch {
-                note("couldn't keep the microphone warm: \(error.localizedDescription)")
+                let pause = warmBackoff.failed(at: now)
+                note("couldn't keep the microphone warm: \(error.localizedDescription); trying again in \(Int(pause)) s")
+                scheduleWarmRetry()
             }
         } else if recorder.isRecording {
             recorder.stop()
@@ -278,6 +315,47 @@ final class SessionController: ObservableObject {
             // Nor is what it heard last kept for the next dictation (from before the screen locked, say).
             sink.end()
         }
+    }
+
+    /// The warm microphone stopped between dictations: its input or output changed (AirPods connecting, or hopping
+    /// between the Mac and an iPhone), or it failed. It stays off for a moment, longer if this keeps happening, rather
+    /// than being opened again at once on the main thread (see `WarmMicrophoneBackoff`).
+    private func warmMicrophoneStopped(_ error: Error) {
+        openDeviceUID = nil
+        // The tail of a dictation still coming in keeps what it has; otherwise the pre-roll is stale now.
+        if !isCapturing { sink.end() }
+        let pause = warmBackoff.failed(at: ProcessInfo.processInfo.systemUptime)
+        note("warm microphone stopped (\(error.localizedDescription)); open again in \(Int(pause)) s")
+        scheduleWarmRetry()
+    }
+
+    /// Calls `updateWarmMicrophone` once the warm microphone's pause is over.
+    private func scheduleWarmRetry() {
+        guard let until = warmBackoff.pausedUntil else { return }
+        warmRetry?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.warmRetry = nil
+                self?.updateWarmMicrophone()
+            }
+        }
+        warmRetry = work
+        let delay = max(0, until - ProcessInfo.processInfo.systemUptime)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// A device was connected or disconnected. AirPods arriving post several changes in a burst (more while they hop
+    /// between the Mac and an iPhone): the warm microphone is looked at once, after the burst.
+    private func deviceListChanged() {
+        deviceListChange?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                self?.deviceListChange = nil
+                self?.updateWarmMicrophone()
+            }
+        }
+        deviceListChange = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
     }
 
     // MARK: - Hotkey events
@@ -639,6 +717,8 @@ final class SessionController: ObservableObject {
 
         self.record = record
         self.writer = writer
+        // While it records, a change of route rebuilds the engine in place so the dictation keeps going.
+        recorder.rebuildsInPlace = true
         self.pipeline = pipeline
         self.counter = counter
         dictationSettings = dictation
@@ -813,6 +893,9 @@ final class SessionController: ObservableObject {
         // The dictation went on from the audio in memory; only a retry from History would miss what didn't reach the file.
         if let failure = writer?.failure { note("recording file incomplete: \(failure.localizedDescription)") }
         writer = nil
+        // Kept warm from here on: a change of route stops it, and `updateWarmMicrophone` opens it again (see
+        // `warmMicrophoneStopped`).
+        recorder.rebuildsInPlace = false
         silenceWarmMicrophoneIfLocked()
     }
 

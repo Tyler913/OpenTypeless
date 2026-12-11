@@ -22,7 +22,8 @@
    platform has (PLATFORM_ONLY_METRICS). The caption, the smallest text, is at least the floor.
 5. Rhythm (WO-24). In a .swift, .cs or .xaml file that says `design-spacing: strict`, a line without
    `spacing-exempt: <reason>` may not give a padding, spacing or margin literal other than 0, 1, 2 or a multiple of 4:
-   Swift `.padding(N)`, `.padding(.edge, N)`, `.padding(EdgeInsets(…))`, `spacing: N`; C# `Spacing = N`,
+   Swift `.padding(N)`, `.padding(.edge, N)`, `.padding(EdgeInsets(…))`, `spacing: N` (and the pages' own
+   `.rowPadding(.edge, N)`, a padding outside a form); C# `Spacing = N`,
    `RowSpacing = N`, `ColumnSpacing = N`, `new Thickness(…)` set as a `Padding` or `Margin`; XAML `Padding`, `Margin`,
    `Spacing`, `RowSpacing` and `ColumnSpacing` attributes. Only bare number literals (or a condition choosing between
    two) are read: tokens (`Space.m`, `Space.M`) and expressions pass.
@@ -301,7 +302,7 @@ SPACING_STRICT_FILES = [
 ]
 LITERAL = re.compile(r"-?\d+(?:\.\d+)?")
 CONDITIONAL = re.compile(r"^[^?]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*(-?\d+(?:\.\d+)?)$")
-SWIFT_PADDING = re.compile(r"\.padding\(")
+SWIFT_PADDING = re.compile(r"\.(?:padding|rowPadding)\(")
 SWIFT_SPACING = re.compile(r"\bspacing:\s*")
 CS_SPACING = re.compile(r"\b(?:Row|Column)?Spacing\s*=\s*")
 CS_THICKNESS = re.compile(r"\b(?:Padding|Margin)\s*=\s*new\s*(?:Thickness\s*)?\(")
@@ -694,9 +695,10 @@ class Parser(unittest.TestCase):
                 ".padding(.leading, 5) // spacing-exempt: centred under the symbol\n" \
                 ".padding(.horizontal, Space.l + 1)\n" \
                 "/// A comment may say .padding(7)\n" \
-                ".frame(width: 14, height: 9)\n"
+                ".frame(width: 14, height: 9)\n" \
+                ".rowPadding(.horizontal, 14).rowPadding(.vertical, Space.s)\n"
         problems = lint_spacing(swift, True, "A.swift")
-        self.assertEqual(["A.swift:2", "A.swift:3", "A.swift:4", "A.swift:5", "A.swift:5", "A.swift:6"],
+        self.assertEqual(["A.swift:2", "A.swift:3", "A.swift:4", "A.swift:5", "A.swift:5", "A.swift:6", "A.swift:14"],
                          [p.split(": ", 1)[0] for p in problems])
         self.assertTrue(any("spacing 9 " in p for p in problems), problems)
         self.assertEqual([], lint_spacing(swift.replace(SPACING_STRICT, ""), True))

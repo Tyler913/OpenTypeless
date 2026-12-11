@@ -302,6 +302,15 @@ SPACING_STRICT_FILES = [
     "macos/Sources/OpenTypeless/Onboarding.swift",
     "macos/Sources/OpenTypeless/ScratchpadWindow.swift",
     "macos/Sources/OpenTypeless/MenuPopover.swift",
+    "windows/src/OpenTypeless/UI/Pages/GeneralPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ShortcutPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ProvidersPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ModelsPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/StylePage.cs",
+    "windows/src/OpenTypeless/UI/Pages/AppsPage.cs",
+    "windows/src/OpenTypeless/UI/OnboardingWindow.cs",
+    "windows/src/OpenTypeless/UI/ScratchpadWindow.cs",
+    "windows/src/OpenTypeless/UI/SettingsWindow.xaml",
     "windows/src/OpenTypeless/UI/PopoverWindow.cs",
 ]
 LITERAL = re.compile(r"-?\d+(?:\.\d+)?")

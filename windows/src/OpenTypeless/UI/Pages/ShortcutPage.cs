@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -117,7 +118,7 @@ public sealed class ShortcutPage : PageBase
         };
         // Wrapped, never cut: at the window's minimum a long language needs two lines here (WO-11 review).
         if (!_recorder.IsRecording) texts.Children.Add(Ui.Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"), TextRole.Caption, foreground: Ui.Secondary, wrap: true));
-        var current = new Grid { ColumnSpacing = 14, Padding = new Thickness(14, 12, 14, 12) };
+        var current = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M) };
         current.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         current.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         current.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -159,11 +160,11 @@ public sealed class ShortcutPage : PageBase
         if (_recorder.Message is { } message)
         {
             var warning = Ui.Text(message, TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
-            warning.Margin = new Thickness(14, 0, 14, 10);
+            warning.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
             shortcut.Body.Add(warning);
         }
         shortcut.Body.Add(new CardDivider());
-        var grid = new Grid { ColumnSpacing = 8, Padding = new Thickness(10) };
+        var grid = new Grid { ColumnSpacing = 8, Padding = new Thickness(Space.S) };
         for (var i = 0; i < Hotkey.Presets.Length; i++)
         {
             var preset = Hotkey.Presets[i];

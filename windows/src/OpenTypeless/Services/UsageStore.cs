@@ -6,7 +6,7 @@ namespace OpenTypeless.Services;
 /// <summary>
 /// The Home page's numbers: words, speaking time and spend per day, in <c>usage.json</c> next to the settings. The
 /// ledger outlives History (which drops old dictations), so totals keep growing from the day the app was installed.
-/// UI-thread only, like the history store.
+/// UI-thread only, like the history store; the file is written by <see cref="AppDataWrites"/>.
 /// </summary>
 public sealed class UsageStore
 {
@@ -32,7 +32,7 @@ public sealed class UsageStore
             {
                 if (CountIfFinished(record)) HistoryStore.Shared.Update(record);
             }
-            Ledger.Save(FilePath);
+            Ledger.Save(FilePath, AppDataWrites.Queue);
         }
     }
 
@@ -64,7 +64,7 @@ public sealed class UsageStore
         var today = Today;
         var before = Ledger.Month(today).Cost;
         Ledger.AddCost(today, transcriptionCost, cleanupCost, unpriced);
-        Ledger.Save(FilePath);
+        Ledger.Save(FilePath, AppDataWrites.Queue);
         var reminder = SpendReminderFor(today, before);
         Changed?.Invoke();
         return reminder;
@@ -79,7 +79,7 @@ public sealed class UsageStore
         var today = Today;
         var before = Ledger.Month(today).Cost;
         Ledger.AddCost(today, 0, cost, unpriced);
-        Ledger.Save(FilePath);
+        Ledger.Save(FilePath, AppDataWrites.Queue);
         var reminder = SpendReminderFor(today, before);
         Changed?.Invoke();
         return reminder;

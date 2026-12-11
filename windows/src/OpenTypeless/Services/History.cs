@@ -236,11 +236,22 @@ public sealed class DictationTiming
 }
 
 /// <summary>
+/// Writes History's records and the usage ledger off the UI thread (docs/DESIGN.md §Persistence). Flushed at quit, after
+/// the session has saved what it was doing, on <c>ProcessExit</c>, and when Windows ends the session (see App and
+/// TrayIcon).
+/// </summary>
+public static class AppDataWrites
+{
+    public static WriteQueue Queue { get; } = new(onFailure: (path, error) =>
+        AppLog.Info("storage", $"couldn't write {Path.GetFileName(path)} ({error.GetType().Name} 0x{error.HResult:X8})"));
+}
+
+/// <summary>
 /// Every dictation is saved (audio + transcripts) so nothing is ever lost to a failure. What expires, by the
 /// retention setting and a cap on the recordings' total size, is decided by <see cref="HistoryPruning"/>: finished
 /// dictations lose their recording first and their text later; failed ones keep theirs for at least a month, so they
 /// can be re-sent.
-/// UI-thread only, like the macOS <c>@MainActor</c> store.
+/// UI-thread only, like the macOS <c>@MainActor</c> store; its files are written by <see cref="AppDataWrites"/>.
 /// </summary>
 public sealed class HistoryStore
 {
@@ -303,23 +314,21 @@ public sealed class HistoryStore
     {
         RecordingPlayer.Shared.Stop(record.Id);
         _records.RemoveAll(r => r.Id == record.Id);
+        // A save still waiting would write the record back into a folder of its own.
+        AppDataWrites.Queue.Cancel(record.Folder);
         try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
         _audioSizes.Remove(record.Id);
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Encodes the record here, on the UI thread, and leaves the writing (its folder made if it's gone, then the file
+    /// replaced atomically, as before) to <see cref="AppDataWrites"/>: a dictation is saved several times, and a write
+    /// took up to a few hundred milliseconds while antivirus scanned the new file.
+    /// </summary>
     private static void Save(DictationRecord record)
     {
-        try
-        {
-            Directory.CreateDirectory(record.Folder);
-            var path = Path.Combine(record.Folder, "session.json");
-            var temp = path + ".tmp";
-            File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(record, Json));
-            File.Move(temp, path, overwrite: true);
-        }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        AppDataWrites.Queue.Enqueue(Path.Combine(record.Folder, "session.json"), JsonSerializer.SerializeToUtf8Bytes(record, Json));
     }
 
     private void Load()
@@ -383,6 +392,7 @@ public sealed class HistoryStore
                     break;
                 case HistoryPruning.Action.Remove:
                     RecordingPlayer.Shared.Stop(record.Id);
+                    AppDataWrites.Queue.Cancel(record.Folder);
                     try { Directory.Delete(record.Folder, recursive: true); } catch { }
                     _audioSizes.Remove(record.Id);
                     changed = true;

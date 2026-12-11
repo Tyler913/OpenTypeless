@@ -309,4 +309,11 @@ public sealed class UsageLedger
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
+
+    /// <summary>The same save, written by <paramref name="queue"/> off the calling thread (the bytes are encoded here, now).</summary>
+    public void Save(string path, WriteQueue queue)
+    {
+        if (_unreadable) return;
+        queue.Enqueue(path, Encoding.UTF8.GetBytes(ToJson()));
+    }
 }

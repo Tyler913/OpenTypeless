@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.ComponentModel;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -415,7 +416,7 @@ public sealed class ModelsPage : PageBase
             Trailing = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
+                Spacing = Space.XS,
                 Children =
                 {
                     amount,
@@ -641,7 +642,7 @@ internal sealed class ModelField : UserControl
         _browse.Content = Ui.Icon(Glyphs.List, IconSize.Regular);
         Ui.Label(_browse, L("浏览可用模型", "Browse models"));
         SetModels([]);
-        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _text, _browse } };
+        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _text, _browse } };
     }
 
     private void OnRowSizeChanged(object sender, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
@@ -794,7 +795,7 @@ internal sealed class PriceEditor : UserControl
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
+                Spacing = Space.XS,
                 Children =
                 {
                     Box(current?.PerMinute, value => Save(provider, model, (current ?? new ModelPrice()) with { PerMinute = value }, v => current = v)),
@@ -807,7 +808,7 @@ internal sealed class PriceEditor : UserControl
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
+                Spacing = Space.XS,
                 Children =
                 {
                     new TextBlock { Text = L("输入", "In"), VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Secondary },

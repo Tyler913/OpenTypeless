@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.UI.Text;
@@ -56,7 +57,7 @@ public sealed class AppsPage : PageBase
             add.Margin = new Thickness(0, 4, 0, 0);
             _content.Children.Add(Card.Make(new StackPanel
             {
-                Spacing = 10,
+                Spacing = Space.S,
                 Padding = new Thickness(16, 24, 16, 24),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Children =
@@ -269,7 +270,7 @@ internal sealed class AppProfileCard : UserControl
             Content = header,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(14, 8, 14, 8),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(8),
@@ -330,7 +331,7 @@ internal sealed class AppProfileCard : UserControl
             var text = Normalize(_instructions.Text);
             Update(p => p with { Instructions = text });
         };
-        _details.Children.Add(new StackPanel { Spacing = 6, Padding = new Thickness(14), Children = { label, _instructions } });
+        _details.Children.Add(new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.L), Children = { label, _instructions } });
 
         // What it matches, and Remove.
         var executable = Ui.Text(profile.App, TextRole.Caption, Ui.Tertiary);
@@ -345,7 +346,7 @@ internal sealed class AppProfileCard : UserControl
         };
         var footer = new Grid
         {
-            Padding = new Thickness(14, 10, 14, 10),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },

@@ -17,6 +17,7 @@ using Windows.Graphics;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
 /// The guide on the very first launch: welcome, an API key, a first dictation, done. It is shown once; whether it
@@ -84,7 +85,7 @@ public sealed class OnboardingWindow : Window
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Action _onClose;
-    private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center };
     /// <summary>The faint amber wash behind the top of every step.</summary>
     private readonly Border _wash = new() { Height = 220, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
     private readonly ContentControl _stepHost = new()
@@ -333,7 +334,7 @@ public sealed class OnboardingWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
-            Padding = new Thickness(10, 6, 10, 6),
+            Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
         };
         button.Click += (_, _) => action();
         return button;
@@ -358,7 +359,7 @@ public sealed class OnboardingWindow : Window
     {
         Spacing = 8,
         HorizontalAlignment = HorizontalAlignment.Center,
-        Margin = new Thickness(0, 22, 0, 0),
+        Margin = new Thickness(0, 20, 0, 0),
         Children =
         {
             Centered(Ui.Text(title, TextRole.Title)),
@@ -393,7 +394,7 @@ public sealed class OnboardingWindow : Window
 
     private FrameworkElement WelcomeStep()
     {
-        var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(48, 18, 48, 0) };
+        var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(Space.XXXL, Space.L, Space.XXXL, 0) };
         hero.Children.Add(new AppTile { TileSize = 84, HorizontalAlignment = HorizontalAlignment.Center });
         var name = Centered(Ui.Text("OpenTypeless", TextRole.Display));
         name.Margin = new Thickness(0, Space.L, 0, 0);
@@ -403,7 +404,7 @@ public sealed class OnboardingWindow : Window
         tagline.Margin = new Thickness(0, Space.S, 0, 0);
         hero.Children.Add(tagline);
         // What it does: an icon in ink, a title and a line under it.
-        var features = new StackPanel { Spacing = 18, MaxWidth = 460, Margin = new Thickness(0, 28, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        var features = new StackPanel { Spacing = Space.L, MaxWidth = 460, Margin = new Thickness(0, 28, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
         features.Children.Add(Feature(Glyphs.Microphone, L("按住说话", "Hold to talk"),
             L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")));
         features.Children.Add(Feature(Glyphs.Paragraph, L("用 AI 整理文字", "Clean up with AI"),
@@ -424,7 +425,7 @@ public sealed class OnboardingWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Children = { Ui.Text(title, TextRole.Headline), Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true) },
         };
-        var grid = new Grid { ColumnSpacing = 14 };
+        var grid = new Grid { ColumnSpacing = Space.M };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         var icon = HomePage.IconTile(glyph, IconSize.Hero, Brand.InkBrush);
@@ -528,7 +529,7 @@ public sealed class OnboardingWindow : Window
         var keyRow = new Grid
         {
             ColumnSpacing = 8,
-            Padding = new Thickness(14),
+            Padding = new Thickness(Space.M),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
@@ -546,7 +547,7 @@ public sealed class OnboardingWindow : Window
                 Padding = new Thickness(0),
                 Content = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Orientation = Orientation.Horizontal, Spacing = Space.XS,
                     Children =
                     {
                         Ui.Text(L($"去 {_provider.DisplayName()} 创建一个", $"Create one at {_provider.DisplayName()}"), TextRole.Caption),
@@ -566,8 +567,8 @@ public sealed class OnboardingWindow : Window
             keyCard.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
-                Padding = new Thickness(14, 10, 14, 10),
+                Spacing = Space.XS,
+                Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
                 Children = { hint, link },
             });
         }

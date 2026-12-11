@@ -94,6 +94,10 @@ enum UISnapshots {
                     }
                 }
             }
+            if !live {
+                try captureSearch(language: language, controller: controller, dir: dir)
+                try captureLanded(language: language, controller: controller, dir: dir)
+            }
             for step in OnboardingStep.allCases {
                 let url = dir.appendingPathComponent("onboarding-\(language.rawValue)-\(step.rawValue + 1).png")
                 let view = OnboardingView(controller: controller, step: step, finish: {})
@@ -207,6 +211,67 @@ enum UISnapshots {
                   "| fully on screen:", screen.frame.contains(frame))
         }
         try capture(window, to: dir.appendingPathComponent("popover-live.png"))
+    }
+
+    /// The sidebar beside the page, as the settings pictures draw it off screen.
+    private static func settingsView(_ navigation: SettingsNavigation, controller: SessionController) -> some View {
+        HStack(spacing: 0) {
+            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+            Divider()
+            SettingsDetailView(navigation: navigation, controller: controller)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.controlActiveState, .key)
+    }
+
+    /// `search-<lang>.png` (WO-22): General behind, the sidebar's search field holding the start of the Microphone
+    /// section's title (3 characters, 2 in Chinese, Japanese and Korean), its results in place of the pages.
+    private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        let microphone = L("麦克风", "Microphone")
+        navigation.search.query = String(microphone.prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
+                 to: dir.appendingPathComponent("search-\(language.rawValue).png"))
+    }
+
+    /// `landed-<lang>.png` (WO-22): General landed on Preferences › Language, in the middle of the page, its highlight
+    /// held: far enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at
+    /// the page's end (check_snapshots.py checks the picture is neither General's first screen nor its end). Should the
+    /// page's own scrolling not have reached the row (a grouped form's rows are laid out as they come into view), the
+    /// page is stepped down half a screen at a time until the row is there and its probe has centred it.
+    private static func captureLanded(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        navigation.land(on: SettingsAnchor(page: .general, section: L("偏好", "Preferences"), row: L("界面语言", "Language")))
+        let serial = navigation.landing?.serial ?? 0
+        LandingProbe.centred = 0
+        let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: settingsDefault),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        view.frame = NSRect(origin: .zero, size: settingsDefault)
+        // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
+        settle(view)
+        settle(view)
+        if LandingProbe.centred != serial, let scrollView = pageScrollView(in: view) {
+            print("landed-\(language.rawValue).png: the row wasn't scrolled to; stepping down the page to it")
+            var steps = 0
+            while LandingProbe.centred != serial, steps < 40,
+                  scroll(scrollView, down: scrollView.contentView.bounds.height / 2) {
+                steps += 1
+                settle(view)
+            }
+            settle(view)
+            if LandingProbe.centred != serial {
+                print("landed-\(language.rawValue).png: the row's probe never centred it")
+            }
+        }
+        try writeBitmap(of: view, to: dir.appendingPathComponent("landed-\(language.rawValue).png"))
     }
 
     /// `--bottom` (run_snapshots.py passes it in the English and German scenarios): `bottomPages` are also captured at
@@ -411,6 +476,21 @@ enum UISnapshots {
                 return document.frame.height > scrollView.contentView.bounds.height + 1
             }
             .max { a, b in a.bounds.width * a.bounds.height < b.bounds.width * b.bounds.height }
+    }
+
+    /// Scrolls down the content by `distance` points, as far as the clip view allows. False when it was at the end.
+    private static func scroll(_ scrollView: NSScrollView, down distance: CGFloat) -> Bool {
+        let clip = scrollView.contentView
+        guard let document = scrollView.documentView else { return false }
+        let before = clip.bounds.origin
+        var target = clip.bounds
+        // A flipped document (SwiftUI's) goes down with y, an unflipped one against it.
+        target.origin.y += document.isFlipped ? distance : -distance
+        let origin = clip.constrainBoundsRect(target).origin
+        guard origin != before else { return false }
+        clip.setBoundsOrigin(origin)
+        scrollView.reflectScrolledClipView(clip)
+        return true
     }
 
     /// Scrolls to the end of the content (`toEnd`) or back to its top, as far as the clip view allows.

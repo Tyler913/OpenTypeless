@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.ComponentModel;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -284,7 +285,7 @@ public sealed class StylePage : PageBase
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderChips();
-        return new StackPanel { Spacing = Space.S, Padding = new Thickness(14, 12, 14, 12), Children = { _chips, _vocabularyMessage } };
+        return new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Children = { _chips, _vocabularyMessage } };
     }
 
     /// <summary>Where a typed or pasted list is split: the vocabulary's own separators plus the ideographic comma.</summary>
@@ -353,7 +354,7 @@ public sealed class StylePage : PageBase
             BorderBrush = Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.4),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(10, 1, 2, 1),
+            Padding = new Thickness(Space.M, 1, 2, 1),
             Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, remove } },
         };
     }
@@ -366,7 +367,7 @@ public sealed class StylePage : PageBase
         {
             Content = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 6,
+                Orientation = Orientation.Horizontal, Spacing = Space.S,
                 Children = { Ui.Icon(Glyphs.Import, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
             },
         };
@@ -378,7 +379,7 @@ public sealed class StylePage : PageBase
         asCsv.Click += async (_, _) => await ExportVocabulary(csv: true);
         var asText = new MenuFlyoutItem { Text = L("纯文本（每行一个词）…", "Plain text (one term per line)…") };
         asText.Click += async (_, _) => await ExportVocabulary(csv: false);
-        _export.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { _exportIcon, _exportLabel } };
+        _export.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _exportIcon, _exportLabel } };
         _export.Flyout = new MenuFlyout { Items = { asCsv, asText } };
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
 
@@ -506,7 +507,7 @@ public sealed class StylePage : PageBase
             Content = Ui.Text(L($"显示全部 {learned.Count} 个", $"Show all {learned.Count}"), TextRole.Caption, Ui.Secondary),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(14, 8, 14, 8),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
@@ -530,14 +531,14 @@ public sealed class StylePage : PageBase
         var forget = new Button
         {
             Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
-            Padding = new Thickness(6),
+            Padding = new Thickness(Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
         Ui.Label(forget, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         forget.Click += (_, _) => _settings.Forget(learned);
 
-        var row = new Grid { Padding = new Thickness(14, 6, 10, 6), ColumnSpacing = 10 };
+        var row = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.S, Space.XS), ColumnSpacing = Space.S };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -592,7 +593,7 @@ public sealed class StylePage : PageBase
             },
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(14, 10, 14, 10),
+            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
@@ -627,7 +628,7 @@ public sealed class StylePage : PageBase
             RenderSnippets();
         };
 
-        var row = new Grid { Padding = new Thickness(14, 6, 10, 6), ColumnSpacing = 4 };
+        var row = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.S, Space.XS), ColumnSpacing = 4 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -702,7 +703,7 @@ public sealed class StylePage : PageBase
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, save } };
         Grid.SetColumn(buttons, 1);
         footer.Children.Add(buttons);
-        return new StackPanel { Spacing = 8, Padding = new Thickness(14, 10, 14, 10), Children = { trigger, expansion, footer } };
+        return new StackPanel { Spacing = 8, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Children = { trigger, expansion, footer } };
     }
 
     /// <summary>A borderless button showing only a glyph, named for Narrator.</summary>
@@ -711,7 +712,7 @@ public sealed class StylePage : PageBase
         var button = new Button
         {
             Content = Ui.Icon(glyph, IconSize.Small, Ui.Secondary),
-            Padding = new Thickness(6),
+            Padding = new Thickness(Space.S),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -731,7 +732,7 @@ public sealed class StylePage : PageBase
             Height = height,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(6),
+            Margin = new Thickness(6), // spacing-exempt: with the TextBox's own 10 px padding its text starts at CardRow's 16
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };

@@ -4,6 +4,7 @@ import SwiftUI
 import TypelessCore
 
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// The guide on the very first launch: welcome, an API key, a first dictation, done. It is shown once; whether it
 /// was finished, skipped or closed, later launches start as usual.
@@ -135,7 +136,7 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StepDots(current: step).padding(.top, 38)
+            StepDots(current: step).padding(.top, Space.xxl + Space.xs)
             Group {
                 switch step {
                 case .welcome: WelcomeStep(next: { go(.provider) })
@@ -221,7 +222,7 @@ private struct StepDots: View {
     let current: OnboardingStep
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             ForEach(OnboardingStep.allCases, id: \.self) { step in
                 Capsule()
                     .fill(step == current ? AnyShapeStyle(Brand.ink) : AnyShapeStyle(Color.primary.opacity(0.15)))
@@ -244,8 +245,8 @@ private struct SkipButton: View {
             Text(title)
                 .textStyle(.body)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.xs)
         }
         .buttonStyle(HoverButtonStyle())
     }
@@ -277,7 +278,7 @@ private struct WelcomeStep: View {
     var body: some View {
         VStack(spacing: 0) {
             AppTile(size: 88)
-                .padding(.top, 30)
+                .padding(.top, Space.xxl)
             Text("OpenTypeless")
                 .textStyle(.display)
                 .accessibilityAddTraits(.isHeader)
@@ -289,7 +290,7 @@ private struct WelcomeStep: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, Space.s)
             // What it does, as Apple's own welcome screens list it: a symbol, a title and a line under it.
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: Space.l) {
                 Feature(symbol: "mic", title: L("按住说话", "Hold to talk"),
                         detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
                                   "Hold the shortcut while you speak; release to clean up and insert"))
@@ -315,7 +316,7 @@ private struct Feature: View {
     let detail: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
+        HStack(alignment: .top, spacing: Space.m) {
             Image(systemName: symbol)
                 .font(.icon(IconSize.large))
                 .foregroundStyle(Brand.ink)
@@ -347,7 +348,7 @@ private struct ProviderStep: View {
             StepHeader(title: L("连接服务商", "Connect a provider"),
                        subtitle: L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
                                    "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up."))
-                .padding(.top, 22)
+                .padding(.top, 20)
 
             // The providers, recommended first, and last the recognizer on this Mac: no key at all.
             HStack(spacing: Space.s) {
@@ -381,7 +382,7 @@ private struct ProviderStep: View {
                             .onSubmit(save)
                             .textStyle(.body)
                             .padding(.horizontal, Space.s)
-                            .padding(.vertical, 5)
+                            .padding(.vertical, Space.xs)
                             .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                                 .fill(Color(nsColor: .textBackgroundColor)))
                             .onboardingFieldRing(focused: keyFocused, cornerRadius: Radius.control)
@@ -389,10 +390,10 @@ private struct ProviderStep: View {
                             if let text = NSPasteboard.general.string(forType: .string) { key = text }
                         }
                     }
-                    .padding(14)
+                    .padding(Space.m)
                     if let url = provider.keysURL {
                         CardDivider(inset: 0)
-                        HStack(spacing: 6) {
+                        HStack(spacing: Space.xs) {
                             Text(L("还没有 Key？", "No key yet?")).foregroundStyle(.secondary)
                             Link(destination: url) {
                                 Label(L("去 \(provider.displayName) 创建一个", "Create one at \(provider.displayName)"), systemImage: "arrow.up.right.square")
@@ -403,8 +404,8 @@ private struct ProviderStep: View {
                             Spacer()
                         }
                         .textStyle(.caption)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Space.m)
+                        .padding(.vertical, Space.s)
                     }
                 }
 
@@ -510,8 +511,8 @@ private struct ModelSummary: View {
             Spacer()
             Text(model).textStyle(.caption).foregroundStyle(.secondary).textSelection(.enabled)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
     }
 }
 
@@ -536,7 +537,7 @@ private struct TryStep: View {
             StepHeader(title: L("试一试", "Try it out"),
                        subtitle: L("点一下下面的框，按住 \(settings.hotkey.displayName) 说一句话，松开后文字就会出现在这里。",
                                    "Click in the box below, hold \(settings.hotkey.displayName) and say something. Let go, and your words appear here."))
-                .padding(.top, 22)
+                .padding(.top, 20)
 
             KeyCaps(caps: settings.hotkey.keyCaps, large: true)
 
@@ -547,13 +548,13 @@ private struct TryStep: View {
                     .scrollContentBackground(.hidden)
                     .scrollIndicators(.never)
                     .focused($focused)
-                    .padding(10)
+                    .padding(Space.s)
                 if text.isEmpty {
                     Text(L("你说的话会出现在这里…", "Your words will appear here…"))
                         .textStyle(.body)
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 15)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
+                        .padding(.vertical, Space.s)
                         .allowsHitTesting(false)
                 }
             }
@@ -713,7 +714,7 @@ private struct OnboardingFieldRing: ViewModifier {
                 if focused {
                     RoundedRectangle(cornerRadius: cornerRadius + 3, style: .continuous)
                         .strokeBorder(Brand.ink.opacity(0.08), lineWidth: 3)
-                        .padding(-3)
+                        .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
                         .allowsHitTesting(false)
                 }
             }

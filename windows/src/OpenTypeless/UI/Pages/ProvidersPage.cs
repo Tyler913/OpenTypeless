@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.UI.Text;
@@ -106,7 +107,7 @@ public sealed class ProvidersPage : PageBase
         mark.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {
-            Padding = new Thickness(Space.L, 10, Space.L, 10),
+            Padding = new Thickness(Space.L, 10, Space.L, 10), // spacing-exempt: CardRow's own padding and MinHeight 62 (DesignSystem.cs), a Windows 11 settings card's
             MinHeight = 62,
             ColumnSpacing = Space.M,
             ColumnDefinitions =
@@ -183,12 +184,12 @@ internal sealed class ProviderCard : UserControl
     private readonly StatusPill _status = new();
     private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small);
     private readonly Border _divider = new() { Height = 1 };
-    private readonly StackPanel _details = new() { Spacing = 12, Padding = new Thickness(14) };
+    private readonly StackPanel _details = new() { Spacing = 12, Padding = new Thickness(Space.L) };
     private readonly Button _reset = new();
     private readonly Button _test = new();
     private readonly Button _remove = new();
     private readonly Action<bool> _onExpanded;
-    private readonly StackPanel _testResult = new() { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+    private readonly StackPanel _testResult = new() { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>Shown while Credential Manager refuses the key, which then only lasts until the app quits.</summary>
     private readonly TextBlock _keyError = Ui.Text(L("无法保存到 Windows 凭据管理器，应用退出后需要重新填写这个 Key",
                                                      "Couldn't save to Windows Credential Manager; you'll need to enter this key again after the app quits"),
@@ -358,7 +359,7 @@ internal sealed class ProviderCard : UserControl
         // Link / hint, test result, test button
         var bottom = new Grid
         {
-            ColumnSpacing = 10,
+            ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -374,7 +375,7 @@ internal sealed class ProviderCard : UserControl
                 Padding = new Thickness(0),
                 Content = new StackPanel
                 {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
+                    Orientation = Orientation.Horizontal, Spacing = Space.XS,
                     Children = { Ui.Text(L("获取 API Key", "Get an API key"), TextRole.Body), Ui.Icon(Glyphs.OpenInNew, IconSize.Small) },
                 },
             };

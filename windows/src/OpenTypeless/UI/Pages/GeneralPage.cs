@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -188,7 +189,7 @@ public sealed class GeneralPage : PageBase
         _testRow = new CardRow
         {
             Glyph = Glyphs.MicPulse, Title = L("测试麦克风", "Test microphone"),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _meter, _testButton } },
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _meter, _testButton } },
         };
         _microphone.Body.Add(_testRow);
         _microphone.Body.Add(new CardDivider());
@@ -283,6 +284,9 @@ public sealed class GeneralPage : PageBase
         _updater.Changed += RefreshUpdates;
         RefreshUpdates();
 
+        // About (WO-24): last, as in Windows Settings and PowerToys.
+        Body.Children.Add(AboutSection());
+
         RefreshPermissions();
         RefreshLaunchState();
         _timer = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -329,6 +333,38 @@ public sealed class GeneralPage : PageBase
                      "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file."),
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { export, import } },
         };
+    }
+
+    /// <summary>
+    /// Where the app comes from (WO-24): the repository and its licence, every release, and where to report a problem.
+    /// The addresses are <see cref="ProjectLinks"/>'.
+    /// </summary>
+    private static CardSection AboutSection()
+    {
+        var about = new CardSection { Title = L("关于", "About") };
+        about.Body.Add(AboutRow(Glyphs.Code, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
+                                L("打开项目主页", "Open the project page"), ProjectLinks.Repository));
+        about.Body.Add(new CardDivider());
+        about.Body.Add(AboutRow(Glyphs.List, L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
+                                L("打开所有版本", "Open all releases"), ProjectLinks.Releases));
+        about.Body.Add(new CardDivider());
+        about.Body.Add(AboutRow(Glyphs.Message, L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+                                L("报告问题", "Report an issue"), ProjectLinks.NewIssue));
+        return about;
+    }
+
+    /// <summary>A row of About: an icon-only button at its end opens the page in the browser, named (and with a tooltip saying) what it does.</summary>
+    private static CardRow AboutRow(string glyph, string title, string subtitle, string action, Uri url)
+    {
+        var open = new Button
+        {
+            Content = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular, Ui.Secondary),
+            Padding = new Thickness(Space.S),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Ui.Label(open, action);
+        open.Click += (_, _) => Updater.OpenInBrowser(url);
+        return new CardRow { Glyph = glyph, Title = title, Subtitle = subtitle, Trailing = open };
     }
 
     /// <summary>The platform a settings file says it was written on.</summary>
@@ -610,7 +646,7 @@ public sealed class GeneralPage : PageBase
         return new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            Spacing = Space.S,
             VerticalAlignment = VerticalAlignment.Center,
             Children = { check, text },
         };

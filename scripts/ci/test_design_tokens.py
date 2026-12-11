@@ -20,6 +20,13 @@
    equal on both platforms, except the differences DESIGN.md §UI names (PLATFORM_METRICS: Windows' type ramp and
    radii, and Fluent's durations where macOS has springs), which must be exactly those values, and the radii only one
    platform has (PLATFORM_ONLY_METRICS). The caption, the smallest text, is at least the floor.
+5. Rhythm (WO-24). In a .swift, .cs or .xaml file that says `design-spacing: strict`, a line without
+   `spacing-exempt: <reason>` may not give a padding, spacing or margin literal other than 0, 1, 2 or a multiple of 4:
+   Swift `.padding(N)`, `.padding(.edge, N)`, `.padding(EdgeInsets(…))`, `spacing: N` (and the pages' own
+   `.rowPadding(.edge, N)`, a padding outside a form); C# `Spacing = N`,
+   `RowSpacing = N`, `ColumnSpacing = N`, `new Thickness(…)` set as a `Padding` or `Margin`; XAML `Padding`, `Margin`,
+   `Spacing`, `RowSpacing` and `ColumnSpacing` attributes. Only bare number literals (or a condition choosing between
+   two) are read: tokens (`Space.m`, `Space.M`) and expressions pass.
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
@@ -44,6 +51,7 @@ REQUIRED_TOKENS = {
     "hud.fill", "hud.stroke", "hud.text", "hud.textSecondary", "hud.control", "hud.voice", "hud.caret", "hud.warning",
     "hud.danger",
     "keycap.face", "keycap.border", "keycap.lip",
+    "selection.soft",
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}
@@ -285,6 +293,159 @@ def lint(text, swift, where="<text>"):
     return problems
 
 
+SPACING_STRICT = "design-spacing: strict"
+SPACING_EXEMPT = "spacing-exempt"
+# Files that must be marked `design-spacing: strict` (WO-24, and WO-23's two); others may be marked too.
+SPACING_STRICT_FILES = [
+    "macos/Sources/OpenTypeless/SettingsPages.swift",
+    "macos/Sources/OpenTypeless/AppsPage.swift",
+    "macos/Sources/OpenTypeless/Onboarding.swift",
+    "macos/Sources/OpenTypeless/ScratchpadWindow.swift",
+    "macos/Sources/OpenTypeless/MenuPopover.swift",
+    "windows/src/OpenTypeless/UI/Pages/GeneralPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ShortcutPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ProvidersPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/ModelsPage.cs",
+    "windows/src/OpenTypeless/UI/Pages/StylePage.cs",
+    "windows/src/OpenTypeless/UI/Pages/AppsPage.cs",
+    "windows/src/OpenTypeless/UI/OnboardingWindow.cs",
+    "windows/src/OpenTypeless/UI/ScratchpadWindow.cs",
+    "windows/src/OpenTypeless/UI/SettingsWindow.xaml",
+    "windows/src/OpenTypeless/UI/PopoverWindow.cs",
+]
+LITERAL = re.compile(r"-?\d+(?:\.\d+)?")
+CONDITIONAL = re.compile(r"^[^?]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*(-?\d+(?:\.\d+)?)$")
+# A conditional whose branches are anything (`cond ? Space.s + 5 : 0`), for the sums in it.
+ANY_CONDITIONAL = re.compile(r"^[^?]+\?\s*([^?:]+?)\s*:\s*([^?:]+)$")
+# A sum or difference of tokens (`Space.s`, `ScratchpadEditor.margin`, `Self.inset`) and number literals:
+# `Space.s + 5`, `5 + Space.s`, `Space.XS + 1 - edge`. A literal in one is checked as a literal alone is.
+SUM_TERM = r"(?:[A-Za-z_][\w.]*|\d+(?:\.\d+)?)"
+SUM = re.compile(rf"^-?\s*{SUM_TERM}(?:\s*[+-]\s*{SUM_TERM})+$")
+SWIFT_PADDING = re.compile(r"\.(?:padding|rowPadding)\(")
+SWIFT_SPACING = re.compile(r"\bspacing:\s*")
+CS_SPACING = re.compile(r"\b(?:Row|Column)?Spacing\s*=\s*")
+CS_THICKNESS = re.compile(r"\b(?:Padding|Margin)\s*=\s*new\s*(?:Thickness\s*)?\(")
+XAML_ATTRIBUTE = re.compile(r"\b(?:Padding|Margin|Spacing|RowSpacing|ColumnSpacing)\s*=\s*\"([^\"]*)\"")
+
+
+def on_grid(value):
+    """0, 1, 2 or a multiple of 4 (either sign)."""
+    number = abs(float(value))
+    return number in (0, 1, 2) or (number.is_integer() and int(number) % 4 == 0)
+
+
+def call_arguments(text, start):
+    """The top-level arguments of the call whose `(` is just before `start`, as stripped strings."""
+    depth, current, arguments, i = 0, [], [], start
+    while i < len(text):
+        c = text[i]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                arguments.append("".join(current).strip())
+                return arguments
+            depth -= 1
+        elif c == "," and depth == 0:
+            arguments.append("".join(current).strip())
+            current = []
+            i += 1
+            continue
+        current.append(c)
+        i += 1
+    arguments.append("".join(current).strip())
+    return arguments
+
+
+def sum_literals(expression):
+    """The number literals added to or taken from a token in `expression` (`Space.s + 5` gives 5); none unless it is a
+    sum or difference with a token in it."""
+    expression = expression.strip()
+    if not SUM.fullmatch(expression) or not re.search(r"[A-Za-z_]", expression):
+        return []
+    return re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", expression)
+
+
+def literal_values(argument):
+    """The number literals an argument gives: itself if it is one, both sides of `cond ? a : b`, or the literals added
+    to or taken from a token (`Space.s + 5`, in either branch of a conditional too); else none."""
+    argument = re.sub(r"^[A-Za-z_]\w*:\s*", "", argument.strip())  # a Swift label (top: 6)
+    if LITERAL.fullmatch(argument):
+        return [argument]
+    match = CONDITIONAL.match(argument)
+    if match:
+        return list(match.groups())
+    if (match := ANY_CONDITIONAL.match(argument)):
+        return [value for branch in match.groups()
+                for value in ([branch.strip()] if LITERAL.fullmatch(branch.strip()) else sum_literals(branch))]
+    return sum_literals(argument)
+
+
+def value_until(text, start):
+    """The expression from `start` to the next top-level `,` `;` `)` `}` or `{`."""
+    depth, i = 0, start
+    while i < len(text):
+        c = text[i]
+        if c in "([":
+            depth += 1
+        elif c in ")]":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c in ",;}{" and depth == 0:
+            break
+        i += 1
+    return text[start:i].strip()
+
+
+def spacing_values(code, swift, xaml):
+    """The padding, spacing and margin literals on one line of code."""
+    values = []
+    if xaml:
+        for match in XAML_ATTRIBUTE.finditer(code):
+            parts = [p for p in re.split(r"[\s,]+", match.group(1).strip()) if p]
+            if parts and all(LITERAL.fullmatch(p) for p in parts):
+                values += parts
+        return values
+    if swift:
+        for match in SWIFT_PADDING.finditer(code):
+            arguments = call_arguments(code, match.end())
+            for argument in arguments:
+                if argument.startswith("EdgeInsets("):
+                    for inner in call_arguments(argument, len("EdgeInsets(")):
+                        values += literal_values(inner)
+                else:
+                    values += literal_values(argument)
+        for match in SWIFT_SPACING.finditer(code):
+            values += literal_values(value_until(code, match.end()))
+        return values
+    for match in CS_SPACING.finditer(code):
+        values += literal_values(value_until(code, match.end()))
+    for match in CS_THICKNESS.finditer(code):
+        for argument in call_arguments(code, match.end()):
+            values += literal_values(argument)
+    return values
+
+
+def lint_spacing(text, swift, where="<text>", xaml=None):
+    """Padding, spacing and margin literals off the 4-pt grid in a `design-spacing: strict` file, as messages."""
+    if SPACING_STRICT not in text:
+        return []
+    if xaml is None:
+        xaml = where.endswith(".xaml")
+    problems = []
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.lstrip()
+        if stripped.startswith(("//", "*", "/*", "<!--")) or SPACING_EXEMPT in line:
+            continue
+        code = re.split(r"<!--", line)[0] if xaml else re.split(r"(?<!:)//", line)[0]
+        for value in spacing_values(code, swift, xaml):
+            if not on_grid(value):
+                problems.append(f"{where}:{number}: spacing {value} is off the 4-pt grid; use a Space token, 0, 1, 2 "
+                                f"or a multiple of 4 (or mark the line spacing-exempt: <reason>): {stripped}")
+    return problems
+
+
 def source_files(folder, extension):
     for directory, _, files in os.walk(folder):
         if os.sep + "obj" in directory or os.sep + "bin" in directory:
@@ -384,6 +545,19 @@ class RepositoryTokens(unittest.TestCase):
                 strict += "design-tokens: strict" in text
                 problems += lint(text, swift, relative(path))
         self.assertGreaterEqual(strict, 2, "both DesignSystem files should be marked design-tokens: strict")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_spacing_strict_files_are_marked(self):
+        unmarked = [path for path in SPACING_STRICT_FILES
+                    if SPACING_STRICT not in read(os.path.join(ROOT, *path.split("/")))]
+        self.assertFalse(unmarked, f"these files should be marked {SPACING_STRICT}: {unmarked}")
+
+    def test_strict_files_keep_spacing_on_the_grid(self):
+        problems = []
+        for folder, extension, swift in ((SWIFT_SOURCES, ".swift", True), (CS_SOURCES, ".cs", False),
+                                         (CS_SOURCES, ".xaml", False)):
+            for path in source_files(folder, extension):
+                problems += lint_spacing(read(path), swift, relative(path))
         self.assertFalse(problems, "\n".join(problems))
 
 
@@ -541,6 +715,90 @@ class Parser(unittest.TestCase):
         problems = lint(cs, False, "B.cs")
         self.assertEqual(1, len(problems), problems)
         self.assertIn("B.cs:2:", problems[0])
+
+    def test_spacing_lint_flags_off_grid_literals(self):
+        swift = "// design-spacing: strict\n" \
+                "Text(a).padding(7)\n" \
+                "VStack(alignment: .leading, spacing: 10) {\n" \
+                ".padding(.horizontal, 14)\n" \
+                ".padding(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))\n" \
+                ".padding(.vertical, inForm ? 1 : 9)\n" \
+                "HStack(spacing: Space.s) {\n" \
+                ".padding(Space.m).padding(.top, 2).padding(0).padding(16)\n" \
+                "VStack(spacing: 1) {\n" \
+                ".padding(.leading, 5) // spacing-exempt: centred under the symbol\n" \
+                ".padding(.horizontal, Space.l + 1)\n" \
+                "/// A comment may say .padding(7)\n" \
+                ".frame(width: 14, height: 9)\n" \
+                ".rowPadding(.horizontal, 14).rowPadding(.vertical, Space.s)\n"
+        problems = lint_spacing(swift, True, "A.swift")
+        self.assertEqual(["A.swift:2", "A.swift:3", "A.swift:4", "A.swift:5", "A.swift:5", "A.swift:6", "A.swift:14"],
+                         [p.split(": ", 1)[0] for p in problems])
+        self.assertTrue(any("spacing 9 " in p for p in problems), problems)
+        self.assertEqual([], lint_spacing(swift.replace(SPACING_STRICT, ""), True))
+
+        cs = "// design-spacing: strict\n" \
+             "var a = new Grid { Padding = new Thickness(14, 9, 14, 9) };\n" \
+             "var b = new StackPanel { Spacing = 6 };\n" \
+             "var c = new Grid { RowSpacing = 10, ColumnSpacing = Space.S };\n" \
+             "var d = new Border { Margin = new Thickness(0, Space.S, 0, 0), Padding = new Thickness(Space.M) };\n" \
+             "var e = new Border { BorderThickness = new Thickness(1, 1, 0, 0), Padding = new Thickness(0, 2, 0, 1) };\n" \
+             "var f = new StackPanel { Spacing = 5 }; // spacing-exempt: the system control's own metric\n" \
+             "var g = new Grid { Margin = new(18, 0, 0, 0) };\n" \
+             "var h = new StackPanel { Spacing = compact ? 4 : 6 };\n" \
+             "var i = new Border { Width = 14, Height = 7, CornerRadius = new CornerRadius(5) };\n"
+        problems = lint_spacing(cs, False, "B.cs")
+        self.assertEqual(["B.cs:2", "B.cs:2", "B.cs:2", "B.cs:2", "B.cs:3", "B.cs:4", "B.cs:8", "B.cs:9"],
+                         [p.split(": ", 1)[0] for p in problems])
+
+        xaml = "<!-- design-spacing: strict -->\n" \
+               "<TextBlock Margin=\"0,6,0,0\" />\n" \
+               "<StackPanel Orientation=\"Horizontal\" Spacing=\"10\" Padding=\"16 8\">\n" \
+               "<Grid Margin=\"{StaticResource NavigationViewContentMargin}\" Padding=\"0,0,0,2\" />\n" \
+               "<Grid Margin=\"5\" /> <!-- spacing-exempt: the caption buttons' inset -->\n" \
+               "<!-- <Grid Margin=\"7\" /> -->\n"
+        problems = lint_spacing(xaml, False, "C.xaml")
+        self.assertEqual(["C.xaml:2", "C.xaml:3"], [p.split(": ", 1)[0] for p in problems])
+
+    def test_spacing_lint_flags_a_token_plus_an_off_grid_literal(self):
+        # WO-24 should-fix 1: `Space.s + 5` is 13, off the grid, though no literal stands alone.
+        swift = "// design-spacing: strict\n" \
+                ".padding(.horizontal, Space.s + 5)\n" \
+                ".padding(.leading, ScratchpadEditor.margin + 5).padding(.top, Space.s)\n" \
+                "VStack(spacing: Space.m - 6) {\n" \
+                ".padding(.vertical, compact ? Space.xs + 3 : Space.s)\n" \
+                ".padding(EdgeInsets(top: 3 + Space.xs, leading: Space.l, bottom: 0, trailing: 0))\n" \
+                ".padding(.horizontal, Space.l + 1).padding(.vertical, Space.s - 2).padding(Space.xs + 8)\n" \
+                ".padding(.horizontal, Space.l + Space.xs).padding(.top, -Space.s).padding(.leading, Space.m + 0)\n" \
+                ".padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character\n" \
+                ".padding(.leading, CGFloat(depth) * 12 + 4)\n"
+        problems = lint_spacing(swift, True, "A.swift")
+        self.assertEqual(["A.swift:2", "A.swift:3", "A.swift:4", "A.swift:5", "A.swift:6"],
+                         [p.split(": ", 1)[0] for p in problems])
+        self.assertTrue(all("spacing 5 " in p for p in problems[:2]), problems)
+        self.assertIn("spacing 6 ", problems[2])
+        self.assertIn("spacing 3 ", problems[3])
+        self.assertIn("spacing 3 ", problems[4])
+
+        cs = "// design-spacing: strict\n" \
+             "var a = new Grid { Padding = new Thickness(Space.L, Space.S + 3, Space.L, Space.S + 2) };\n" \
+             "var b = new StackPanel { Spacing = Space.XS + 6 };\n" \
+             "var c = new Border { Padding = new Thickness(Space.XS + 1 - edge, Space.M + 1 - edge, 0, 0) };\n" \
+             "var d = new Border { Margin = new Thickness(Space.XS - 5 + edge, 0, 0, 0) };\n" \
+             "var e = new StackPanel { Spacing = Space.S + 4 };\n"
+        problems = lint_spacing(cs, False, "B.cs")
+        self.assertEqual(["B.cs:2", "B.cs:3", "B.cs:5"], [p.split(": ", 1)[0] for p in problems])
+
+        for value, literals in (("Space.s + 5", ["5"]), ("5 + Space.s", ["5"]), ("-Space.s - 6", ["6"]),
+                                ("Space.XS + 1 - edge", ["1"]), ("Space.s", []), ("12 + 4", []),
+                                ("Space.l + Space.xs", []), ("CGFloat(n) * 12 + 4", []), ("Space.s2 + 1.5", ["1.5"])):
+            self.assertEqual(literals, sum_literals(value), value)
+
+    def test_spacing_grid(self):
+        for value in ("0", "1", "2", "4", "8", "12", "48", "-4", "-8", "0.0"):
+            self.assertTrue(on_grid(value), value)
+        for value in ("3", "5", "6", "7", "9", "10", "14", "-6", "0.5", "1.5", "4.5"):
+            self.assertFalse(on_grid(value), value)
 
 
 if __name__ == "__main__":

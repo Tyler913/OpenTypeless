@@ -6799,6 +6799,150 @@ extension Translations {
     "ru": "Ссылки выключены — включите их в «Настройки → Сочетание клавиш»",
     "fr": "Les liens sont désactivés — activez-les dans Réglages → Raccourci",
     "de": "Links sind aus – schalte sie unter Einstellungen → Tastenkürzel ein"
+  },
+  "Search": {
+    "ja": "検索",
+    "ko": "검색",
+    "es": "Buscar",
+    "pt": "Buscar",
+    "ru": "Поиск",
+    "fr": "Rechercher",
+    "de": "Suchen"
+  },
+  "Find a setting": {
+    "ja": "設定を検索",
+    "ko": "설정 찾기",
+    "es": "Buscar un ajuste",
+    "pt": "Encontrar uma configuração",
+    "ru": "Найти параметр",
+    "fr": "Rechercher un réglage",
+    "de": "Einstellung suchen"
+  },
+  "Find…": {
+    "ja": "検索…",
+    "ko": "찾기…",
+    "es": "Buscar…",
+    "pt": "Buscar…",
+    "ru": "Найти…",
+    "fr": "Rechercher…",
+    "de": "Suchen …"
+  },
+  "View": {
+    "ja": "表示",
+    "ko": "보기",
+    "es": "Visualización",
+    "pt": "Visualizar",
+    "ru": "Вид",
+    "fr": "Présentation",
+    "de": "Darstellung"
+  },
+  "No settings match “{0}”": {
+    "ja": "「{0}」に一致する設定はありません",
+    "ko": "‘{0}’와(과) 일치하는 설정이 없습니다",
+    "es": "Ningún ajuste coincide con «{0}»",
+    "pt": "Nenhuma configuração corresponde a “{0}”",
+    "ru": "Нет параметров по запросу «{0}»",
+    "fr": "Aucun réglage ne correspond à « {0} »",
+    "de": "Keine Einstellung passt zu „{0}“"
+  },
+  "1 setting found": {
+    "ja": "1 件の設定が見つかりました",
+    "ko": "설정 1개를 찾았습니다",
+    "es": "1 ajuste encontrado",
+    "pt": "1 configuração encontrada",
+    "ru": "Найден 1 параметр",
+    "fr": "1 réglage trouvé",
+    "de": "1 Einstellung gefunden"
+  },
+  "{0} settings found": {
+    "ja": "{0} 件の設定が見つかりました",
+    "ko": "설정 {0}개를 찾았습니다",
+    "es": "{0} ajustes encontrados",
+    "pt": "{0} configurações encontradas",
+    "ru": "Найдено параметров: {0}",
+    "fr": "{0} réglages trouvés",
+    "de": "{0} Einstellungen gefunden"
+  },
+  "About": {
+    "ja": "情報",
+    "ko": "정보",
+    "es": "Acerca de",
+    "pt": "Sobre",
+    "ru": "О программе",
+    "fr": "À propos",
+    "de": "Info"
+  },
+  "Project page": {
+    "ja": "プロジェクトページ",
+    "ko": "프로젝트 페이지",
+    "es": "Página del proyecto",
+    "pt": "Página do projeto",
+    "ru": "Страница проекта",
+    "fr": "Page du projet",
+    "de": "Projektseite"
+  },
+  "Open source, MIT licence": {
+    "ja": "オープンソース、MIT ライセンス",
+    "ko": "오픈 소스, MIT 라이선스",
+    "es": "Código abierto, licencia MIT",
+    "pt": "Código aberto, licença MIT",
+    "ru": "Открытый код, лицензия MIT",
+    "fr": "Open source, licence MIT",
+    "de": "Open Source, MIT-Lizenz"
+  },
+  "Open the project page": {
+    "ja": "プロジェクトページを開く",
+    "ko": "프로젝트 페이지 열기",
+    "es": "Abrir la página del proyecto",
+    "pt": "Abrir a página do projeto",
+    "ru": "Открыть страницу проекта",
+    "fr": "Ouvrir la page du projet",
+    "de": "Projektseite öffnen"
+  },
+  "All releases": {
+    "ja": "すべてのリリース",
+    "ko": "모든 릴리스",
+    "es": "Todas las versiones",
+    "pt": "Todas as versões",
+    "ru": "Все выпуски",
+    "fr": "Toutes les versions",
+    "de": "Alle Versionen"
+  },
+  "Every version and what changed": {
+    "ja": "各バージョンと変更点",
+    "ko": "모든 버전과 변경 사항",
+    "es": "Cada versión y sus cambios",
+    "pt": "Cada versão e o que mudou",
+    "ru": "Все версии и что в них изменилось",
+    "fr": "Chaque version et ses changements",
+    "de": "Jede Version und was sich geändert hat"
+  },
+  "Open all releases": {
+    "ja": "すべてのリリースを開く",
+    "ko": "모든 릴리스 열기",
+    "es": "Abrir todas las versiones",
+    "pt": "Abrir todas as versões",
+    "ru": "Открыть все выпуски",
+    "fr": "Ouvrir toutes les versions",
+    "de": "Alle Versionen öffnen"
+  },
+  "Report an issue": {
+    "ja": "問題を報告",
+    "ko": "문제 신고",
+    "es": "Informar de un problema",
+    "pt": "Relatar um problema",
+    "ru": "Сообщить о проблеме",
+    "fr": "Signaler un problème",
+    "de": "Problem melden"
+  },
+  "Copy diagnostics first, under Updates": {
+    "ja": "先に「アップデート」で診断情報をコピー",
+    "ko": "먼저 '업데이트'에서 진단 정보를 복사하세요",
+    "es": "Copia antes el diagnóstico, en Actualizaciones",
+    "pt": "Copie antes o diagnóstico, em Atualizações",
+    "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
+    "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
+    "de": "Zuerst unter „Updates“ die Diagnose kopieren"
   }
 }
 

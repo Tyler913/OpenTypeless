@@ -15,6 +15,12 @@ The Shortcut page's links are also captured at the minimum size with the disclos
 German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
+Finding a setting (WO-22) is captured too, not in a live run: `search-<lang>` (General behind the sidebar's search
+with its results) and `landed-<lang>` (General landed on Preferences › Language, in the middle of the page, its highlight
+held), which must differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll
+fails, and, where the scenario has `bottom-<lang>-general`, from the page's end the same way, so a landing that only
+scrolled to the end fails too.
+
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
 """
@@ -54,6 +60,9 @@ WINDOWS_WIDE_WIDTH = 1000
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
 MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000}
+# The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size.
+FIND_PICTURES = ("search", "landed")
+MAC_FIND_HEIGHT = 660
 
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
@@ -100,6 +109,11 @@ def settings_pictures(language, page, live=False):
     return names
 
 
+def find_pictures(language, live=False):
+    """Finding a setting (WO-22): the search with its results, then a landing. Not in a live run."""
+    return [] if live else [f"{name}-{language}.png" for name in FIND_PICTURES]
+
+
 def inventory(language, live=False):
     """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it). The same on both
     platforms.
@@ -108,6 +122,7 @@ def inventory(language, live=False):
     (a real window at the size it opens at) and also opens the real menu-bar panel from a status item
     (`popover-live.png`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live)]
+            + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + [f"scratchpad-{language}.png"]
@@ -220,6 +235,15 @@ def height_errors(sizes, language, platform):
             if abs(size[1] - expected) > SIZE_TOLERANCE:
                 errors.append(f"{name}: {size[1]} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×: "
                               "a view's minimum height pushed the window taller than it was sized")
+    # Finding a setting: at the default size, General's scale.
+    if (general := sizes.get(f"settings-{language}-general.png")) is not None:
+        scale = scale_of(general[0])
+        expected = round(MAC_FIND_HEIGHT * scale)
+        for prefix in FIND_PICTURES:
+            name = f"{prefix}-{language}.png"
+            if (size := sizes.get(name)) is not None and abs(size[1] - expected) > SIZE_TOLERANCE:
+                errors.append(f"{name}: {size[1]} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×: "
+                              "a view's minimum height pushed the window taller than it was sized")
     return errors
 
 
@@ -276,6 +300,42 @@ def links_errors(directory, language, live=False):
     return []
 
 
+def landed_errors(directory, language, live=False):
+    """`landed-<lang>.png` if it isn't General scrolled to the row it landed on, in the middle of the page: another size
+    than General's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that
+    didn't scroll); or, where the scenario has General's `bottom-*` picture, differing from that by less than
+    BOTTOM_DIFFERENCE (a landing that only scrolled to the page's end). A picture that is missing or can't be read is
+    left to `check`, and a `bottom-*` picture of another size to `bottom_errors`."""
+    if live:
+        return []
+    top, landed = f"settings-{language}-general.png", f"landed-{language}.png"
+    try:
+        first, there = grey(directory / top), grey(directory / landed)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    if first.size != there.size:
+        return [f"{landed}: {there.size[0]}×{there.size[1]}, not the size of {top} "
+                f"({first.size[0]}×{first.size[1]}): it isn't the same window landed on a row"]
+    difference = ImageStat.Stat(ImageChops.difference(first, there)).mean[0]
+    if difference < BOTTOM_DIFFERENCE:
+        return [f"{landed}: differs from {top} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                "the page wasn't scrolled to the row it landed on before the capture"]
+    if not has_bottom(language, live):
+        return []
+    end = f"bottom-{language}-general.png"
+    try:
+        last = grey(directory / end)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    if last.size != there.size:
+        return []
+    difference = ImageStat.Stat(ImageChops.difference(last, there)).mean[0]
+    if difference < BOTTOM_DIFFERENCE:
+        return [f"{landed}: differs from {end} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                "the page was scrolled to its end, not to the row it landed on in its middle"]
+    return []
+
+
 def check(directory, language, live=False, platform=None):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
     default the one this runs on."""
@@ -312,7 +372,8 @@ def check(directory, language, live=False, platform=None):
             errors.append(f"{name}: {error}")
     widths = {name: size[0] for name, size in sizes.items()}
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
-            + bottom_errors(directory, language, live) + links_errors(directory, language, live))
+            + bottom_errors(directory, language, live) + links_errors(directory, language, live)
+            + landed_errors(directory, language, live))
 
 
 def main():

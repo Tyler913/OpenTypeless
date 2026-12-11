@@ -3,21 +3,30 @@
     x:Class="OpenTypeless.UI.SettingsWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ui="using:OpenTypeless.UI"
     Title="OpenTypeless">
 
     <Window.SystemBackdrop>
         <MicaBackdrop />
     </Window.SystemBackdrop>
 
+    <!-- design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid) -->
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="32" />
+            <!-- As tall as the title bar: 32 without content of its own, with the standard caption buttons. -->
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Custom title bar: the sidebar and pages extend up under it, like the macOS full-size content view. -->
-        <Grid x:Name="TitleBarArea" Grid.Row="0" Background="Transparent" />
+        <!--
+            The native title bar (WinAppSDK 1.7+), as Windows 11 Settings': the app's icon and name, said once, here; the
+            system's height, drag regions and caption-button insets; dimmed while the window is inactive. The sidebar and
+            pages sit under it on the same Mica.
+        -->
+        <TitleBar x:Name="TitleBarArea" Grid.Row="0" Title="OpenTypeless">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
 
         <NavigationView
             x:Name="Nav"
@@ -34,14 +43,6 @@
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
             </NavigationView.Resources>
-
-            <NavigationView.PaneHeader>
-                <StackPanel Orientation="Horizontal" Spacing="10" Margin="16,0,16,12">
-                    <ui:AppTile TileSize="28" />
-                    <!-- The Headline role (14 px semibold), as BodyStrongTextBlockStyle. -->
-                    <TextBlock Text="OpenTypeless" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                </StackPanel>
-            </NavigationView.PaneHeader>
 
             <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
                 <!-- A page slides up into place as it opens, as in Windows 11 Settings. -->

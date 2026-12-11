@@ -41,6 +41,11 @@ public static class Brand
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
     public static readonly (uint Light, uint Dark) Warning = (0xA87E00, 0xFFD60A); // token: warning
+    /// <summary>
+    /// The soft selection: ink at 8 % in Light, white at 16 % in Dark. The setting a search result, a Fix or the launch
+    /// lands on is lit with it for <see cref="Motion.Feedback"/> (WO-22); macOS's selected sidebar row is drawn in it too.
+    /// </summary>
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Selection = (0x2C2C30, 0.08, 0xFFFFFF, 0.16); // token: selection.soft
 
     /// <summary>The role's colour in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static Color Of((uint Light, uint Dark) role, ElementTheme theme) => Rgb(theme == ElementTheme.Dark ? role.Dark : role.Light);
@@ -65,6 +70,10 @@ public static class Brand
     public static Brush VoiceFillBrush => Theme("BrandVoiceFillBrush");
     public static Brush CaretBrush => Theme("BrandCaretBrush");
     public static Brush WarningBrush => Theme("BrandWarningBrush", "SystemFillColorCautionBrush");
+
+    /// <summary><see cref="Selection"/> in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
+    public static SolidColorBrush SelectionBrush(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Rgb(Selection.Dark, Selection.DarkOpacity) : Rgb(Selection.Light, Selection.LightOpacity));
 
     /// <summary>The theme an element is drawn in: its own once it's in a window, otherwise the app's.</summary>
     public static ElementTheme ThemeOf(FrameworkElement element) =>
@@ -669,6 +678,8 @@ public sealed class CardSection : UserControl
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Headline));
     private readonly TextBlock _footer = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
     private readonly StackPanel _stack = new() { Spacing = 4 };
+    /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>).</summary>
+    private readonly LandingHighlight _highlight = new(new Thickness(-8, -4, -8, 0), Card.Radius);
 
     public CardSection()
     {
@@ -676,8 +687,16 @@ public sealed class CardSection : UserControl
         _footer.Margin = new Thickness(1, 2, 4, 0);
         _footer.Visibility = Visibility.Collapsed;
         Body = new SectionBody(_stack);
-        Content = new StackPanel { Spacing = 4, Children = { _title, _stack, _footer } };
+        // The title over its highlight, which reaches a little past it on every side but the rows'.
+        Heading = new Grid { Children = { _highlight.Fill, _title } };
+        Content = new StackPanel { Spacing = 4, Children = { Heading, _stack, _footer } };
     }
+
+    /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>
+    internal FrameworkElement Heading { get; }
+
+    /// <summary>Lights the title with the soft selection; it fades after a moment unless <paramref name="hold"/>.</summary>
+    public void Land(bool hold = false) => _highlight.Light(hold);
 
     public string Title { get => _title.Label.Text; set => _title.Label.Text = value; }
 
@@ -754,6 +773,8 @@ public sealed class CardRow : UserControl
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
+    /// <summary>The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.</summary>
+    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), Card.Radius);
 
     public CardRow()
     {
@@ -777,6 +798,8 @@ public sealed class CardRow : UserControl
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
+        Grid.SetColumnSpan(_highlight.Fill, 3);
+        grid.Children.Add(_highlight.Fill);
         grid.Children.Add(_icon);
         grid.Children.Add(text);
         grid.Children.Add(_trailing);
@@ -833,6 +856,12 @@ public sealed class CardRow : UserControl
         }
     }
 
+    /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
+    public Control? TrailingControl => _trailing.Content as Control ?? (_trailing.Content as Panel)?.Children.OfType<Control>().FirstOrDefault();
+
+    /// <summary>Lights the row with the soft selection; it fades after a moment unless <paramref name="hold"/>.</summary>
+    public void Land(bool hold = false) => _highlight.Light(hold);
+
     /// <summary>
     /// Gives the switch, list or number box at the end of the row the row's title as its accessible name, so Narrator
     /// says what it changes (the title is a separate text block). Buttons keep their own text as their name.
@@ -848,6 +877,87 @@ public sealed class CardRow : UserControl
         if (!string.IsNullOrEmpty(name) && name != _givenName) return;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, _title.Label.Text);
         _givenName = _title.Label.Text;
+    }
+}
+
+/// <summary>
+/// The soft selection (<see cref="Brand.Selection"/>) a landed-on section title or row is lit with (WO-22): shown at
+/// once, held for <see cref="Motion.Feedback"/>, then faded over <see cref="Motion.Standard"/>; with animation effects
+/// off it goes at once after the same time. In high contrast it's an outline in the system's highlight colour instead.
+/// <see cref="Fill"/> goes behind what it lights, never taking a click.
+/// </summary>
+public sealed class LandingHighlight
+{
+    public Border Fill { get; }
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _timer;
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _fade;
+
+    /// <param name="bleed">How far past the element's own box it reaches (negative margins).</param>
+    /// <param name="radius">Its corners.</param>
+    public LandingHighlight(Thickness bleed, CornerRadius radius)
+    {
+        Fill = new Border { Margin = bleed, CornerRadius = radius, Opacity = 0, IsHitTestVisible = false };
+    }
+
+    public void Light(bool hold)
+    {
+        _timer?.Stop();
+        _fade?.Stop();
+        _fade = null;
+        if (Brand.HighContrast)
+        {
+            Fill.Background = null;
+            Fill.BorderBrush = Brand.Theme("SystemColorHighlightColorBrush", "TextFillColorPrimaryBrush");
+            Fill.BorderThickness = new Thickness(2);
+        }
+        else
+        {
+            Fill.Background = Brand.SelectionBrush(Brand.ThemeOf(Fill));
+            Fill.BorderBrush = null;
+            Fill.BorderThickness = new Thickness(0);
+        }
+        Fill.Opacity = 1;
+        if (hold) return;
+        if (_timer == null)
+        {
+            _timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+            _timer.IsRepeating = false;
+            _timer.Tick += (timer, _) =>
+            {
+                timer.Stop();
+                Fade();
+            };
+        }
+        _timer.Interval = Motion.Feedback;
+        _timer.Start();
+    }
+
+    private void Fade()
+    {
+        if (Motion.Reduced)
+        {
+            Fill.Opacity = 0;
+            return;
+        }
+        var fade = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            To = 0,
+            Duration = Motion.Standard,
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(fade, Fill);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(fade, "Opacity");
+        var storyboard = new Microsoft.UI.Xaml.Media.Animation.Storyboard { Children = { fade } };
+        storyboard.Completed += (_, _) =>
+        {
+            if (!ReferenceEquals(_fade, storyboard)) return;
+            // Hand the opacity back to the fill itself, so the next landing starts from it.
+            Fill.Opacity = 0;
+            storyboard.Stop();
+            _fade = null;
+        };
+        _fade = storyboard;
+        storyboard.Begin();
     }
 }
 

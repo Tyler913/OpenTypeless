@@ -572,6 +572,7 @@ capsule) make the remaining off-screen renders true by construction.
 | **Round 3 final** | **6.6** | **6.52 → 6.605** (Σ 652.25 → 660.5) at `444abbe` (version 2.10.0); against round 2's final 6.571, +0.034. See "Round 3, batch 1" below. |
 | **Round 4 baseline** | **6.7** | 2.11.0 (`aed004b`, PR #86, landed outside the loop), judged from code and CI's automated checks (no round-4 picture seen; "Round 4 baseline" below): D1 7.0 → 7.5, A1 9.0 → 9.25, E5 6.5 → 6.75, E7 7.0 → 6.5 (History's action row with a recording), J1 7.5 → 7.25 (docs drift); 660.5 → 665.875 (6.659). |
 | **Round 4 final** | **6.8** | Judged by CI 48875746168's pictures (PR #87, `ab2bac0`). WO-20 and WO-21 accepted; WO-19 sent back for a small visual revision (R1 Windows light monogram tile invisible, R2 macOS link rows, R3 capture the Expander header). Moved: A1 9.5, E1 6.75, E5 7.0, E7 7.0, F1 7.25, H2 5.25 (owner's link gate), I1 6.75, I2 8.75, I3 8.25, J1 7.5, J3 6.75; E3 held at 7.5 (7.75 on WO-19's revision); 665.875 → 675.75 (6.758). Release 2.12.0. See "Round 4 final" below. |
+| **Round 5 final** | **6.8** | Judged by CI 48892889535's pictures (PR #88, `cf95c69`). WO-22, WO-23 and WO-24 accepted, with should-fix items for round 6. Moved: E1 7.0, E3 8.0, E5 7.5, E7 7.25, F1 7.75, F2 6.0, I1 7.0, I2 9.0, I3 8.5, J3 7.0; 676.25 → 684.75 (6.848). Release 2.13.0. See "Round 5 final" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -1012,3 +1013,133 @@ H2 are owner actions.
 The ten most visible weaknesses, ranked, with the pictures that show them, are in
 `research/visual-notes-round4.md`. The batch-2 spacing pass (audit finding 11) should go after the top four: Windows
 History's labels at the default size, the Windows light tile, the macOS link rows, and the Windows CJK heading weights.
+
+## Round 5 plan
+
+*Judge, 2026-12-11. Starting point: round 4 as reviewed (WO-19 +2.75, WO-20 +2.375, WO-21 +5.0, all "Accept pending
+CI"), **Σ 676.0, 6.76**, on `claude/evolution-round-5` at `ab2bac0`. The `ci-screenshots` branch didn't exist yet when I
+planned, so no round-4 picture has been seen: before I review round 5, I re-read the E dimensions from
+`ci-screenshots:pr-87/` and correct the baseline here if a picture contradicts a code-read score.*
+
+The owner asked for a more refined UI, judged by our taste after a study of well-made SwiftUI and WinUI apps, and for
+system- and app-level optimisation, every change on both platforms. The scout's reference study
+(`research/reference-apps-round4.md`) gave ten items; round 5 takes the eight that are navigation and polish, not new
+features, and the round-4 audit's deferred spacing finding. The HUD capsule, `AudioRecorder` and
+`SessionController.swift` lines 150–900 (PR #85) are untouched; no feature is removed.
+
+| Dimension | Weight | Round 4 | Round 5 (expected) | Gain | Why | Order |
+|---|---:|---:|---:|---:|---|---|
+| F1 Information architecture & copy | 4 | 7.25 | **8.0** | +3.0 | A search that lists settings and lands on the row; Fix lands on the fix; the window names its page; About says where the app comes from and where to report a problem | WO-22, WO-24 |
+| F2 Accessibility | 4 | 5.75 | **6.0** | +1.0 | Pages and search from the keyboard (⌘1–8 / Ctrl+1–8, ⌘F / Ctrl+F), results and landings announced; capped until a person does the VoiceOver and Narrator pass | WO-22 |
+| E3 Settings pages | 2 | 7.75 | **8.25** | +1.0 | System Settings' and Windows Settings' way-finding, each in its own place; one 4-pt rhythm across the pages | WO-22, WO-24 |
+| I2 Test coverage | 3 | 8.75 | **9.0** | +0.75 | A shared search fixture, a check that the index matches the pages, two new pictures with a scroll check | WO-22 |
+| E5 Menu-bar panel / tray flyout | 1.5 | 7.0 | **7.75** | +1.125 | The native secondary-click menu every utility has; one-line Recent rows; the Windows flyout rises from the taskbar | WO-23 |
+| E1 Brand & visual identity | 3 | 6.75 | **7.25** | +1.5 | The mark in all three menu-bar states; Windows 11's native title bars, the name said once | WO-23, WO-24 |
+| I3 Performance & reliability | 3 | 8.5 | **8.75** | +0.75 | No false stalls after sleep; the flyout stops rebuilding on every event; the paste-last closures labelled | WO-23 |
+| I1 Code health | 4 | 6.75 | **7.0** | +1.0 | A spacing lint like the font lint, and about 160 raw spacing values moved to the grid | WO-24 |
+| E7 History & Scratchpad | 1 | 7.0 | **7.25** | +0.25 | The Scratchpad's native title bar, no repeated heading | WO-24 |
+
+**Expected if all three are accepted: Σ 676.0 + 4.25 + 2.625 + 3.5 = 686.375, 6.864, shown as 6.9.** Release size:
+**2.13.0** (new, visible ways to get around (settings search, a tray menu, keyboard page switching, About) and no
+restructure; nothing a user has to relearn).
+
+Not ordered this round, and why:
+
+- **The macOS event tap off the main thread.** The one structural optimisation left from the round-4 audit. It needs
+  stall data from real use (`app.log`'s `stall` lines since 2.12.0) and a live check that a person has to run; a blind
+  move of the tap risks dropped key-ups. I'll order it when the owner sends the stall lines.
+- **`opentypeless://settings/<page>` deep links** (the scout's item 2, second half): a new feature, so a proposal only
+  (see the INDEX's Round 5 ideas).
+- **Disabled rows that say why**, the Windows Undo glyph from the bundled `FluentIcons.ttf`, spacing in Home, History and
+  the HUD's neighbours: smaller, or in files this round's orders hold for other reasons. Next round.
+
+# Round 5 final
+
+*Judge, 2026-12-11. PR #88 at `cf95c69`, CI 48892889535 green on macOS arm64/x64 and Windows x64/arm64. Judged from
+the diff `origin/main..HEAD` (base `d182b7b`, 2.12.0) and the pictures in `ci-screenshots:pr-88/`, side by side with
+`pr-87/`, with pixels sampled where the eye wasn't enough. Not from the Workers' reports. The ten most visible
+weaknesses left are in `research/visual-notes-round5.md`.*
+
+## Verdicts
+
+| Order | Verdict | Why |
+|---|---|---|
+| WO-22 Find any setting | **Accept** (should-fix for round 6) | One checked index of 92 entries and one rank, a shared 33-case fixture, search in each platform's own place, landing with a soft highlight, Fix lands, ⌘/Ctrl 1–8 and F. The `search-*` pictures agree across platforms and languages. Four should-fix items: the macOS `landed-*` picture equals `bottom-*-general` apart from the highlight, so it doesn't prove the scroll; `LandingTarget` rebuilds the row; ↓/↑ in the macOS results isn't announced; the macOS query looks fainter than the placeholder in `search-*` (to check live). |
+| WO-23 Menu bar and tray | **Accept** | A native secondary-click menu on both platforms, the processing ring around the mark, a quarter to a third shorter panel with one-line rows, the Windows flyout coalesced and rising, StallWatch capped at 60 s, and paused across sleep on Windows. Only small items are left. |
+| WO-24 Title bars, About, rhythm | **Accept** (one should-fix) | Windows' native `TitleBar` in Settings and the Scratchpad, About on both platforms from a shared fixture, and a spacing lint over the strict files. Should-fix: `Space.s + 5` and the like get past the lint (`SettingsPages.swift:2398`, `Onboarding.swift:556`, `ScratchpadWindow.swift:401`). |
+
+**No must-fix.**
+- Every `hud-*.png`, in every scenario on both platforms, is pixel-identical to `pr-87`'s, so the capsule is untouched.
+- No feature was removed.
+- No control is clipped or hidden at the minimum, default or wide size.
+- Local checks pass: `i18n/check.py` (771 strings, 0 problems) and the 86 CI unit tests.
+
+## Scores that moved in round 5 (all others keep their round-4-final value)
+
+| Dimension | Weight | Round 4 final | Round 5 final | Why |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 6.75 | **7.0** | The mark in all three menu-bar and tray states, and Windows' native title bar with the icon. Not +0.5: the Windows sidebar lost its name heading, and dark amber is still muddy. |
+| E3 Settings pages | 2 | 7.75 | **8.0** | Search in each platform's own place, and a tidy About. Not +0.5: the 4-pt rhythm is barely visible (most moves are 1–2 px), and the Windows result popup wraps at about 200 px. |
+| E5 Menu-bar panel / tray | 1.5 | 7.0 | **7.5** | The panel with data is 24–36 % shorter, and its one-line rows truncate cleanly in German and Chinese. Not +0.75: no picture shows the new menus, the ring or the rise, and the keycap gap got tighter (6 → 4). |
+| E7 History & Scratchpad | 1 | 7.0 | **7.25** | The Windows Scratchpad's native title bar; its sidebar is now a lone "+" on a band. |
+| F1 IA & copy | 4 | 7.25 | **7.75** | Any setting can be found by name in seven languages and landed on, Fix goes to the fix, the window names its page, and About says where to report. The plan's last +0.25 is held because the macOS landing is shown only at the page's end. |
+| F2 Accessibility | 4 | 5.75 | **6.0** | Keyboard pages and search, with counts and landings announced. It stays capped until a person does the VoiceOver and Narrator pass, and macOS ↓/↑ in the results is silent. |
+| I1 Architecture & maintainability | 4 | 6.75 | **7.0** | A spacing lint with tests, about 160 values on the grid, and shared `ProjectLinks`. Token-plus-literal expressions get past it. |
+| I2 Test coverage | 3 | 8.75 | **9.0** | The shared search fixture on both suites, the index-matches-the-pages check, the spacing-lint tests, the links fixture, and two new pictures with checks. The macOS landed check can't tell a landing from the end of the page. |
+| I3 Cross-platform parity | 3 | 8.25 | **8.5** | Every feature landed on both platforms, with shared fixtures and an equal 60 s constant. Small drift remains: the on-device anchor (macOS has none), focus on landing (only Windows moves it), the snippet padding rounded in opposite directions, and the sleep pause on Windows only. |
+| J3 Observability & diagnostics | 3 | 6.75 | **7.0** | No false stall after sleep or a long reading (60 s cap on both; Windows also pauses on suspend). |
+
+Unchanged:
+- A1 9.5, A2 6.0, B1 7.0, C1 7.5, D1 7.5.
+- E2 7.75, E4 5.0 (frozen, pixel-identical), E6 7.25.
+- G1 5.5, G2 3.0, H1 8.0, H2 5.25.
+- J1 7.5, J2 7.75, K1 2.0.
+- E2 doesn't move: Home's only change is the Fix anchor, which shows in no picture.
+- E6 doesn't move: onboarding's spacing moved but it looks the same (`onboarding-de-2`, both platforms).
+
+## Overall
+
+Σ = 676.25 + 0.75 (E1) + 0.5 (E3) + 0.75 (E5) + 0.25 (E7) + 2.0 (F1) + 1.0 (F2) + 1.0 (I1) + 0.75 (I2) + 0.75 (I3)
++ 0.75 (J3) = **684.75, 6.848, shown as 6.8**. Re-added from all 25 dimensions, the total is the same.
+
+The plan was 686.375 from a base of 676.0; from the true base of 676.25 that is 686.625. The difference is −1.875:
+- F1 −1.0: held for a mid-page landing picture.
+- E3 −0.5: the rhythm is barely visible.
+- E1 −0.75: the sidebar's brand is lost on Windows, and the amber stays.
+- E5 −0.375: nothing new can be seen in a picture.
+- J3 +0.75: not in the plan. The plan put WO-23's StallWatch work under "I3 Performance & reliability 8.5"; the
+  rubric's I3 is cross-platform parity at 8.25, and stall detection is observability.
+
+Plan errata:
+- The plan's base was 676.0, but Round 4 final with WO-19's revision is 676.25.
+- The plan names I1 "Code health" and I3 "Performance & reliability"; the rubric names them "Architecture &
+  maintainability" and "Cross-platform parity".
+
+The E-dimensions (14 of 100 weight points) go from 6.86 to 7.02 weighted, the first time above 7.
+
+## Release
+
+**2.13.0**, as planned. These are new, visible ways to get around: settings search that lands on the row, a native
+menu-bar and tray menu, keyboard page switching, and About. Nothing is restructured or removed.
+
+Before tagging, I recommend at least checking should-fix WO-22 #4 (the macOS search text) on a Mac. If the typed
+query really is fainter than the placeholder, it is a ship-visible flaw and a one-line fix.
+
+## Lowest now
+
+K1 2.0 · G2 3.0 · E4 5.0 (frozen) · H2 5.25 · G1 5.5 · A2 6.0 · F2 6.0. K1, G2, the rest of H2 and F2's cap are owner
+actions: launch, signing and notarisation, the Keychain decision, and a person's screen-reader pass.
+
+## For the next round
+
+- First the should-fix items from the three reviews:
+  - A mid-page `landed-*` with a "not equal to `bottom-*`" check.
+  - `LandingTarget` with one identity.
+  - ↓/↑ announced on macOS.
+  - The search text checked live.
+  - The lint closing token ± literal.
+- Then the top of `research/visual-notes-round5.md`:
+  - Windows CJK heading weights.
+  - The macOS pinned title slicing content.
+  - Recent rows' long stamps.
+  - The narrow Windows search popup.

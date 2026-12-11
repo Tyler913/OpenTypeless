@@ -35,7 +35,10 @@ struct HomePage: View {
             // What still stands in the way of a dictation, each with the page that fixes it.
             ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
                 Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
-                    Button(L("设置", "Fix")) { navigation.page = issue.page }.controlSize(.small)
+                    Button(L("设置", "Fix")) {
+                        if let anchor = issue.anchor { navigation.land(on: anchor) } else { navigation.page = issue.page }
+                    }
+                    .controlSize(.small)
                 }
             }
             // Before the first dictation: somewhere to try the key right here, what it does, and the frame of the reward
@@ -128,11 +131,12 @@ struct HomePage: View {
     }
 }
 
-/// What still stands between the user and a dictation, and the page that fixes it. Home and the menu-bar panel show the
-/// same list.
+/// What still stands between the user and a dictation, the page that fixes it, and where on that page (the row a Fix
+/// lands on: the permission's, the provider's card). Home and the menu-bar panel show the same list.
 struct SetupIssue: Identifiable {
     let text: String
     let page: SettingsPage
+    var anchor: SettingsAnchor? = nil
 
     var id: String { text }
 
@@ -140,14 +144,22 @@ struct SetupIssue: Identifiable {
     static func current(settings: AppSettings, permissions: PermissionsMonitor) -> [SetupIssue] {
         var issues: [SetupIssue] = []
         if !settings.speechReady {
-            issues.append(SetupIssue(text: L("还没有配置 \(settings.sttProvider.displayName) 的 API Key",
-                                             "No API key for \(settings.sttProvider.displayName)"), page: .providers))
+            let provider = settings.sttProvider
+            issues.append(SetupIssue(text: L("还没有配置 \(provider.displayName) 的 API Key", "No API key for \(provider.displayName)"),
+                                     page: .providers,
+                                     // The card, by the identity Providers lists it with (`ProviderID.id`).
+                                     anchor: SettingsAnchor(page: .providers, section: provider.displayName, scrollID: provider.id)))
         }
+        let permissionsSection = L("权限", "Permissions")
         if !permissions.accessibilityGranted {
-            issues.append(SetupIssue(text: L("需要辅助功能权限", "Accessibility permission needed"), page: .general))
+            issues.append(SetupIssue(text: L("需要辅助功能权限", "Accessibility permission needed"), page: .general,
+                                     anchor: SettingsAnchor(page: .general, section: permissionsSection,
+                                                            row: L("辅助功能", "Accessibility"))))
         }
         if !permissions.microphoneGranted {
-            issues.append(SetupIssue(text: L("需要麦克风权限", "Microphone permission needed"), page: .general))
+            issues.append(SetupIssue(text: L("需要麦克风权限", "Microphone permission needed"), page: .general,
+                                     anchor: SettingsAnchor(page: .general, section: permissionsSection,
+                                                            row: L("麦克风", "Microphone"))))
         }
         return issues
     }
@@ -232,7 +244,7 @@ private struct TryItCard: View {
                         Text(L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"))
                             .textStyle(.reading)
                             .foregroundStyle(.tertiary)
-                            .padding(.leading, Space.s + 5)
+                            .padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                             .padding(.top, Space.s)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)

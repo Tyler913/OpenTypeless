@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -35,7 +36,7 @@ struct AppsPage: View {
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
-                        addButton.padding(.top, 6)
+                        addButton.padding(.top, Space.s)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 24)
@@ -56,7 +57,7 @@ struct AppsPage: View {
     /// Opens the Add menu. Nothing about running apps is read until then: not when the page is shown, nor while it's open.
     private var addButton: some View {
         Button { showAddMenu() } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: Space.xs) {
                 Label(L("添加应用", "Add app"), systemImage: "plus")
                 Image(systemName: "chevron.down").font(.icon(IconSize.small, weight: .semibold)).foregroundStyle(.secondary)
             }
@@ -251,8 +252,8 @@ private struct AppProfileCard: View {
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
-                .rowPadding(.horizontal, 14)
-                .rowPadding(.vertical, 9)
+                .rowPadding(.horizontal, Space.l)
+                .rowPadding(.vertical, Space.s)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -311,8 +312,8 @@ private struct AppProfileCard: View {
                 .disabled(!cleansUp)
                 .opacity(cleansUp ? 1 : 0.5)
                 CardDivider()
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack(spacing: Space.xs) {
                         Text(L("这个应用的整理偏好", "Clean-up preferences for this app")).textStyle(.body)
                         HelpTip(text: L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
                                         "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
@@ -321,7 +322,7 @@ private struct AppProfileCard: View {
                     // The field look of Vocabulary & Style's clean-up preferences, with no scroller while the text fits.
                     NoteEditor(text: binding(\.instructions), placeholder: "", height: 76)
                 }
-                .rowPadding(.all, 14)
+                .rowPadding(.all, Space.l)
                 // Only used while the text is cleaned up.
                 .disabled(!cleansUp)
                 .opacity(cleansUp ? 1 : 0.5)
@@ -334,8 +335,8 @@ private struct AppProfileCard: View {
                     }
                     .controlSize(.small)
                 }
-                .rowPadding(.horizontal, 14)
-                .rowPadding(.vertical, 10)
+                .rowPadding(.horizontal, Space.l)
+                .rowPadding(.vertical, Space.s)
             }
         }
         .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }

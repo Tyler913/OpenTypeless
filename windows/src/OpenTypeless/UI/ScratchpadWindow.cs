@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using OpenTypeless.Input;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
@@ -15,6 +16,7 @@ using Windows.Graphics;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
 /// The Scratchpad: plain-text notes to dictate into when there's no text field to dictate into, where dictations with
@@ -139,12 +141,18 @@ public sealed class ScratchpadWindow : Window
         _language = Localization.Resolved;
         Title = L("草稿本", "Scratchpad");
 
-        var titleBar = new Grid { Background = new SolidColorBrush(Colors.Transparent) };
+        // The native title bar (WinAppSDK 1.7+), as Notepad's: the app's icon and the window's name, the system's height,
+        // drag regions and caption-button insets, dimmed while the window is inactive. Its row is as tall as the control.
+        var titleBar = new Microsoft.UI.Xaml.Controls.TitleBar
+        {
+            Title = this.Title,
+            IconSource = new ImageIconSource { ImageSource = new BitmapImage(new Uri("ms-appx:///Assets/AppIcon.png")) },
+        };
         var root = new Grid
         {
             RowDefinitions =
             {
-                new RowDefinition { Height = new GridLength(32) },
+                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
             },
             ColumnDefinitions =
@@ -171,7 +179,7 @@ public sealed class ScratchpadWindow : Window
         ShowNote();
     }
 
-    /// <summary>The title, New note, the notes, and Undo after a delete.</summary>
+    /// <summary>New note, the notes, and Undo after a delete. The window's name is the title bar's alone.</summary>
     private Grid Sidebar()
     {
         var grid = new Grid
@@ -187,9 +195,6 @@ public sealed class ScratchpadWindow : Window
         var header = new Grid { Padding = new Thickness(16, 2, 8, 8) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var heading = Ui.Text(L("草稿本", "Scratchpad"), TextRole.Headline);
-        heading.VerticalAlignment = VerticalAlignment.Center;
-        header.Children.Add(heading);
         var add = IconButton(Glyphs.Add, L("新建笔记", "New Note"));
         add.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = Windows.System.VirtualKey.N, Modifiers = Windows.System.VirtualKeyModifiers.Control });
         add.Click += (_, _) => NewNote();
@@ -206,7 +211,7 @@ public sealed class ScratchpadWindow : Window
         Grid.SetRow(_list, 1);
         grid.Children.Add(_list);
 
-        _undoBar = new Grid { Padding = new Thickness(16, 6, 12, 12), Visibility = Visibility.Collapsed };
+        _undoBar = new Grid { Padding = new Thickness(Space.L, Space.S, Space.M, Space.M), Visibility = Visibility.Collapsed };
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _undoBar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var deleted = Ui.Text(L("笔记已删除", "Note deleted"), TextRole.Caption, Ui.Secondary);
@@ -232,7 +237,7 @@ public sealed class ScratchpadWindow : Window
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
             },
         };
-        var header = new Grid { Padding = new Thickness(20, 6, 10, 6), ColumnSpacing = 2 };
+        var header = new Grid { Padding = new Thickness(20, Space.XS, Space.S, Space.XS), ColumnSpacing = 2 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -257,7 +262,7 @@ public sealed class ScratchpadWindow : Window
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             FontSize = reading.FontSize,
-            Padding = new Thickness(20, 10, 20, 16),
+            Padding = new Thickness(20, Space.M, 20, Space.L),
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
         };
@@ -278,7 +283,7 @@ public sealed class ScratchpadWindow : Window
         _editor.SizeChanged += (_, e) =>
         {
             var side = EditorInset(e.NewSize.Width);
-            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, 10, side, 16);
+            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, Space.M, side, Space.L);
         };
         _editor.TextChanged += (_, _) =>
         {
@@ -319,7 +324,7 @@ public sealed class ScratchpadWindow : Window
             Content = Ui.Icon(glyph, IconSize.Medium),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderBrush = new SolidColorBrush(Colors.Transparent),
-            Padding = new Thickness(9, 7, 9, 7),
+            Padding = new Thickness(Space.S),
         };
         Ui.Label(button, label);
         return button;
@@ -348,7 +353,7 @@ public sealed class ScratchpadWindow : Window
         if (!notes.Select(n => (string?)n.Id).SequenceEqual(items.Select(i => i.Tag as string)))
         {
             _list.Items.Clear();
-            foreach (var note in notes) _list.Items.Add(new ListViewItem { Tag = note.Id, Content = Row(note), Padding = new Thickness(12, 6, 12, 6) });
+            foreach (var note in notes) _list.Items.Add(new ListViewItem { Tag = note.Id, Content = Row(note), Padding = new Thickness(Space.M, Space.S, Space.M, Space.S) });
         }
         else
         {

@@ -104,6 +104,11 @@ public static class UISnapshots
                         }
                     }
                 }
+                // Find a setting and landing on one (WO-22), at the default size.
+                var (_, defaultWidth, defaultHeight) = SettingsSizes[1];
+                window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
+                await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -216,6 +221,33 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// General behind the search box, which holds the start of the Microphone section's title (three letters; two
+    /// characters in Chinese, Japanese and Korean) with its suggestions open. The suggestions are a popup, which a
+    /// capture of the window leaves out, so the open popups are drawn over it where they are.
+    /// </summary>
+    private static async Task CaptureSearch(SettingsWindow window, AppLanguage language, string path)
+    {
+        window.Navigate(SettingsPage.General);
+        await Task.Delay(600);
+        var title = L("麦克风", "Microphone");
+        var length = language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3;
+        window.SearchForSnapshot(title[..Math.Min(length, title.Length)]);
+        await Task.Delay(600);
+        await Capture((FrameworkElement)window.Content, path, popups: true);
+        window.ClearSearch();
+    }
+
+    /// <summary>General landed on Updates › Diagnostics: scrolled to the row, its highlight held.</summary>
+    private static async Task CaptureLanded(SettingsWindow window, string path, List<string> log)
+    {
+        window.Land(new SettingsAnchor(SettingsPage.General, L("更新", "Updates"), L("诊断信息", "Diagnostics")));
+        await Task.Delay(900);
+        var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+        log.Add($"{Path.GetFileName(path)}: scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
+        await Capture((FrameworkElement)window.Content, path);
+    }
+
     /// <summary>The first element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>
     private static T? Descendant<T>(DependencyObject root) where T : class
     {
@@ -228,13 +260,30 @@ public static class UISnapshots
         return null;
     }
 
-    private static async Task Capture(FrameworkElement element, string path)
+    /// <param name="popups">Whether the popups open in the element's window (a search box's suggestions) are drawn over it too.</param>
+    private static async Task Capture(FrameworkElement element, string path, bool popups = false)
     {
         var bitmap = new RenderTargetBitmap();
         await bitmap.RenderAsync(element);
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
+        if (popups && element.XamlRoot is { } xamlRoot)
+        {
+            var scale = xamlRoot.RasterizationScale;
+            foreach (var popup in VisualTreeHelper.GetOpenPopupsForXamlRoot(xamlRoot))
+            {
+                if (popup.Child is not FrameworkElement child || child.ActualWidth <= 0 || child.ActualHeight <= 0) continue;
+                var layer = new RenderTargetBitmap();
+                await layer.RenderAsync(child);
+                if (layer.PixelWidth == 0 || layer.PixelHeight == 0) continue;
+                var over = (await layer.GetPixelsAsync()).ToArray();
+                // Where the popup's content is in the window, in pixels.
+                var origin = child.TransformToVisual(element).TransformPoint(new Windows.Foundation.Point(0, 0));
+                DrawOver(pixels, bitmap.PixelWidth, bitmap.PixelHeight, over, layer.PixelWidth, layer.PixelHeight,
+                         (int)Math.Round(origin.X * scale), (int)Math.Round(origin.Y * scale));
+            }
+        }
         // Backdrops (Mica, Acrylic) aren't part of the XAML tree, so composite over the theme's window colour.
         var background = element.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
         for (var i = 0; i < pixels.Length; i += 4)
@@ -244,6 +293,22 @@ public static class UISnapshots
             pixels[i + 3] = 255;
         }
         await SavePng(pixels, bitmap.PixelWidth, bitmap.PixelHeight, element.XamlRoot?.RasterizationScale ?? 1, path);
+    }
+
+    /// <summary>Premultiplied BGRA <paramref name="over"/> drawn on <paramref name="pixels"/> with its corner at (<paramref name="left"/>, <paramref name="top"/>).</summary>
+    private static void DrawOver(byte[] pixels, int width, int height, byte[] over, int overWidth, int overHeight, int left, int top)
+    {
+        for (var y = Math.Max(0, top); y < Math.Min(height, top + overHeight); y++)
+        {
+            for (var x = Math.Max(0, left); x < Math.Min(width, left + overWidth); x++)
+            {
+                var j = ((y - top) * overWidth + (x - left)) * 4;
+                var alpha = over[j + 3];
+                if (alpha == 0) continue;
+                var i = (y * width + x) * 4;
+                for (var c = 0; c < 4; c++) pixels[i + c] = (byte)Math.Min(255, over[j + c] + pixels[i + c] * (255 - alpha) / 255);
+            }
+        }
     }
 
     /// <summary>

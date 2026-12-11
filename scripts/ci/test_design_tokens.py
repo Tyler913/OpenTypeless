@@ -44,6 +44,7 @@ REQUIRED_TOKENS = {
     "hud.fill", "hud.stroke", "hud.text", "hud.textSecondary", "hud.control", "hud.voice", "hud.caret", "hud.warning",
     "hud.danger",
     "keycap.face", "keycap.border", "keycap.lip",
+    "selection.soft",
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}

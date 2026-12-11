@@ -100,6 +100,9 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private readonly Dictionary<string, (string Raw, string Cleaned, Task<List<CleanupDiff.Segment>?> Result)> _comparisons = [];
 
+    /// <summary>Ctrl+F on History (WO-22): its own search box takes the keyboard focus, rather than the settings search.</summary>
+    public void FocusSearch() => _search.Focus(FocusState.Keyboard);
+
     public HistoryPage(SettingsWindow window, SessionController controller)
         : base(SettingsPage.History, help: L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried"), scrolls: false, formWidth: false)
     {

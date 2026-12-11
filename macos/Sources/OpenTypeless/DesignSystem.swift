@@ -674,10 +674,13 @@ extension EnvironmentValues {
     }
 }
 
-/// What a section's title or a row draws while a landing is on it: the identity the page scrolls to, the soft selection
-/// behind it while the landing is lit (edge to edge on a card's row; in a grouped form, out to `Space.xs` from the
-/// section's edge, the form's own row inset being 10 pt), and a probe that centres it in its scroll view should the
-/// page's own scrolling not reach it. Nothing at all without a landing.
+/// What a section's title or a row draws for a landing: the soft selection behind it while a landing on it is lit (edge
+/// to edge on a card's row; in a grouped form, out to `Space.xs` from the section's edge, the form's own row inset being
+/// 10 pt), and, while a landing is on it, the identity the page scrolls to and a probe that centres it in its scroll view
+/// should the page's own scrolling not reach it. The content itself is the same view with or without a landing, so a
+/// landing starting or ending never rebuilds the row under the pointer (its hover, an open field's editing, a shortcut
+/// being recorded): the fill is always there, only its opacity changes, and the identity and the probe go on a view of
+/// their own behind it.
 struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
@@ -686,23 +689,25 @@ struct LandingTarget: ViewModifier {
     /// How far a grouped form's rows sit in from its sections' edges.
     private static let formRowInset: CGFloat = 10
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if let landing {
-            content
-                .background {
-                    RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
-                        .fill(Brand.selection)
-                        .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : 0)
-                        .padding(.vertical, inForm ? -Space.s : 0)
-                        .opacity(landing.lit ? 1 : 0)
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
+                    .fill(Brand.selection)
+                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : 0)
+                    .padding(.vertical, inForm ? -Space.s : 0)
+                    .opacity(landing?.lit == true ? 1 : 0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .background {
+                if let landing {
+                    LandingProbe(serial: landing.serial)
+                        .id(scrollID)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                .background(LandingProbe(serial: landing.serial).accessibilityHidden(true))
-                .id(scrollID)
-        } else {
-            content
-        }
+            }
     }
 }
 

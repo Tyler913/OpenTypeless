@@ -151,3 +151,118 @@ string, "Only the providers you've set up are listed; …" and "Other providers"
   to point at WO-20's token at merge.
 - `ProviderCard`'s `usage` fallback still says "Can do speech-to-text and clean-up" / "… only" when a set-up provider
   isn't in use. That is the card's own line, not the list's capability line, so the order doesn't ask for it to go.
+
+## Revision 1 (R1–R3, and round-4 visual notes 1, 5 and 8)
+
+*Worker, 2026-12-11, on `ff37ff4` (PR #87's pictures from CI 48875746168, read before and during the work).*
+
+### What changed, and where
+
+- **R1, the Windows monogram tile** (`UI/Pages/AppsPage.cs` `Monogram`, shared by Apps and Providers). The tile was
+  `ControlFillColorSecondaryBrush`, which measured 250 on a card of 251 in Light. It is now a layer of
+  `TextFillColorPrimaryBrush` at element `Opacity` 0.08 under the letter. That is macOS's `primary.opacity(0.08)`.
+  A theme brush can't take an opacity of its own because it's shared, so the layer carries it, and it follows the
+  theme without code. Light gives roughly 232 on 251, as macOS's 231 on 247. Dark is a white tint at 8 %, as before
+  in effect.
+- **R2, the macOS link rows** (`SettingsPages.swift` `LinksSection`). The cause was that a grouped `Form` lays a
+  `DisclosureGroup`'s content out as one row. There, `CardDivider` and `rowPadding` draw nothing, because they defer
+  to the form. The rows now sit in a `VStack(spacing: 0)` with `.environment(\.inSettingsForm, false)`, so the
+  building blocks draw a card's look:
+  - `CardDivider(inset: 0)` between the rows;
+  - `CardRow`'s own vertical padding (9) and minimum height (42);
+  - the content inset `Space.m` (12 pt). I measured that inset in `macos/en-light/bottom-en-shortcut.png`: the
+    chevron runs from x 251 to 258 and the label starts at 264.
+  - The copy button is `.buttonStyle(.bordered)` and `.controlSize(.small)`, with its glyph in a fixed
+    `IconSize.medium` frame, so ✓ and the copy glyph are the same width.
+  - `LinksSection` is now `internal` with an explicit `init(settings:)`, for the snapshots.
+- **R3, the links at the minimum size, both platforms.** There is a new picture `links-<lang>.png` in the `de` and
+  `fr` scenarios, light and dark, not live. The app flag is `--links`, which `run_snapshots.py` passes. The picture
+  comes right after `narrow-<lang>-shortcut.png`.
+  - **Windows** (`UISnapshots.CaptureLinks`): at the minimum size, it finds the page's `ScrollViewer` and the
+    `Expander`, and scrolls so the Expander's top is 16 DIP from the top. It captures, then scrolls back. It logs the
+    header's offset, the scroll reached and the client size in `window-sizes.txt`.
+  - **macOS:** the grouped form lays out only what it shows, so finding the disclosure's position in it isn't
+    dependable. The picture is therefore the sidebar beside `PageScaffold(page: .shortcut) { LinksSection }` at
+    `settingsMinimum`. That is the same form at the page's own width, holding the Links section alone, with the
+    disclosure open. *This is not the whole page scrolled.* It is named as such in `UISnapshots.swift` and in
+    DEVELOPMENT.md.
+  - `check_snapshots.py` adds `LINKS_LANGUAGES = ("de", "fr")`, the inventory entry, and the width checks (as
+    `narrow`). On macOS it checks a height of 540. A new `links_errors` check requires the same size as
+    `narrow-<lang>-shortcut.png` and a mean grey difference of at least 2.0.
+  - `run_snapshots.py`'s summary counts the extra pictures.
+  - `test_checks.py` has a new test, `test_the_links_at_the_minimum_must_be_the_page_scrolled_to_them`. It covers a
+    pair that differs, an identical pair, the wrong width or height, a missing picture, and other languages or live.
+    Both apps are checked for `--links` and the file name. `--links` is passed only for de and fr, not live.
+- **Visual note 1, Windows History labelled at the default size** (`HistoryPage.cs`, `RedoMenu.cs`). Measured from
+  `windows/en-dark/settings-en-history.png` and `wide-en-history.png`:
+  - **The room:** the action row's star column has 316 DIP at the default size. The detail is 396 wide, less 2 × 16
+    of padding, Delete's 40 and an 8 DIP gap.
+  - **What the labelled tier needs:** Copy 78 (90 with "Copied"), Re-transcribe 128, Redo 54, the folder 74, plus
+    3 × 8 of spacing. That is 358, or 370 with "Copied".
+  - **The changes:**
+    - Every action button gets 8 DIP horizontal padding (`RowAction.ButtonPadding`; 11 before when labelled): −12.
+    - The icon-to-label gap is `Space.XS` (6 before), here and in the Redo button: −4.
+    - The folder `SplitButton` gets the same padding: −6.
+    - **The list's minimum on Windows is 208** (240 before; macOS stays 240). This gives the detail +32. Windows'
+      card is about 40 DIP narrower than macOS's at the default size.
+    - The two tiers are measured with "Copy" and with "Copied". The tier is chosen again while "Copied" shows, as
+      macOS's `ViewThatFits` does. So the confirmation can drop the row to icons for 1.5 s, but it never clips.
+  - **The result:** the room is 348 and the need is 336 in English (about 342 in French). That is the labelled tier,
+    with about 12 DIP to spare (6 in French), by these estimates. Chinese is narrower than English. German ("Neu
+    transkribieren", "Kopieren") still needs about 60 more and stays icons at the default size.
+  - At the minimum size the icon tier now needs about 200 of about 256, so the narrow size still fits.
+  - DESIGN.md's R4 line and History bullet say this.
+- **Visual note 5, the Windows onboarding footer.** The footer was fine; the capture was short. The guide's root has
+  no background (Mica is behind it), and `RenderTargetBitmap` stops at the last thing drawn. Every picture therefore
+  ended at Continue's lower edge, 580 tall. The window's client area is about 612: the footer's 76 DIP, with its 24 DIP
+  bottom padding and a 37 DIP button, puts the button's lower edge about 32 DIP above the bottom.
+  - `UISnapshots.Capture(…, fill: true)` now gives the root the theme's window colour while it is drawn, the same
+    colour the capture composites over anyway, as `CaptureHud` already did. It is used for the onboarding only.
+  - Each onboarding picture now logs its window size, client size and content size in `window-sizes.txt`.
+  - The footer's layout is unchanged. Its 24 DIP bottom padding is already more than `Space.L`.
+- **Visual note 8, the Windows Shortcut preset** (`ShortcutPage.cs`). The selected preset is no longer
+  `AccentButtonStyle`.
+  - Its background is `SelectionFill`: ink `#2C2C30` at 8 % in Light, white at 16 % in Dark. These are the macOS
+    sidebar's and Scratchpad's values. The fill is redrawn on `ActualThemeChanged`.
+  - Its name is drawn in `Brand.InkBrush` and in the Headline weight, so the selection doesn't rest on the fill alone.
+
+### How it was checked
+
+- `python3 i18n/check.py`: 0 problems. No new strings: every new text is code comments, captions in CI, or docs.
+- `python3 scripts/ci/test_design_tokens.py`: OK.
+- `cd scripts/ci && python3 -m unittest discover -p 'test_*.py'`: 70 tests OK, the new one included.
+- No Swift or .NET toolchain here, so neither app was built. The APIs were checked against existing use in the repo.
+- The pixel figures above come from the CI pictures. The new widths are estimates from those measurements, and the
+  next CI run's `settings-*-history.png` and `links-*.png` will confirm or refute them.
+
+### Compile risks
+
+**macOS:**
+- `.environment(\.inSettingsForm, false)`: the key path is internal, as `SettingsWindow.swift:283` uses it.
+- `.buttonStyle(.bordered)` is available from macOS 12.
+- `LinksSection` is now internal with an explicit `init(settings:)`, in the same pattern as `AppsPage`.
+- `PageScaffold(page: .shortcut) { LinksSection(settings:) }` uses the `EmptyView` accessory initializer.
+- **Runtime, not build:** in a grouped form, a `VStack` inside a `DisclosureGroup` may still get the form's own
+  leading inset. If so, the 12 pt inset lands further right than the label, and the next pictures will show it.
+
+**Windows:**
+- In `HistoryPage`, the copy button's `Click` lambda calls the local function `ChooseTier`, which is declared after
+  it. Local functions are in scope throughout the block, and every variable it captures is declared and assigned
+  before the lambda.
+- The local function is named `MeasureTiers`, so it doesn't shadow `UIElement.Measure`.
+- `RowAction.ButtonPadding` uses target-typed `new(…)`, and `SplitButton.Padding` is set. Whether the `SplitButton`
+  template passes `Padding` to its primary part is a question of how it looks, not of whether it builds.
+- `CaptureLinks` uses `Descendant<Expander>`, `TransformToVisual(…).TransformPoint(…)` (as `HomePage.cs:1289`) and
+  `Math.Clamp`.
+- `Capture`'s new optional `fill` parameter reuses `SetEmptyBackground`.
+- `ActualThemeChanged += (sender, _) => …` casts `sender` to `Button`.
+- **Runtime:** if the Expander's offset is read before layout, the scroll lands short. The log line in
+  `window-sizes.txt` shows that, and the new check fails only if the picture equals `narrow-*`.
+
+### Not done
+
+- The notes the review didn't require: the switch's label "Let links start dictation", and German's untranslated
+  language name in the translate row. Both are owner's calls or other orders' material.
+- German History at the default size stays icons. Its labels are about 60 DIP wider than what fits even after these
+  changes.
+- macOS History, which already lands in the labelled tier, is unchanged.

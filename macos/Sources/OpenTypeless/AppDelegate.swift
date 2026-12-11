@@ -108,6 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updater.canInstallNow = { [weak self] in self?.controller.state == .idle }
         updater.start()
+        // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
+        StallWatch.shared.start()
 
         // The very first launch shows the guide, which asks for the microphone and Accessibility on its "Try it" step.
         if Onboarding.shouldShow(settings) {
@@ -162,9 +164,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        // Quitting takes the main thread for a moment on purpose: that isn't a stall to log.
+        StallWatch.shared.stop()
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
         controller.stopForQuit()
         controller.files.stopForQuit()
+        // History's records (the one just saved above included) and the usage ledger still waiting to be written.
+        AppDataWrites.queue.flush()
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.
         ScratchpadStore.shared.flush()
         // And mustn't leave the speakers muted.

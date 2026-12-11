@@ -178,6 +178,15 @@ enum HistoryRetention: String, CaseIterable, Identifiable {
     }
 }
 
+/// Writes History's records and the usage ledger off the main thread (docs/DESIGN.md §Persistence). Flushed at quit,
+/// after the session has saved what it was doing (see `AppDelegate.applicationWillTerminate`).
+enum AppDataWrites {
+    static let queue = WriteQueue(label: "OpenTypeless.AppDataWrites", onFailure: { url, error in
+        let failure = error as NSError
+        AppLog.info("storage", "couldn't write \(url.lastPathComponent) (\(failure.domain) \(failure.code))")
+    })
+}
+
 /// Every dictation is saved (audio + transcripts) so nothing is ever lost to a failure. What expires, by the
 /// retention setting and a cap on the recordings' total size, is decided by `HistoryPruning`: finished dictations
 /// lose their recording first and their text later; failed ones keep theirs for at least a month, so they can be
@@ -239,17 +248,21 @@ final class HistoryStore: ObservableObject {
     func delete(_ record: DictationRecord) {
         RecordingPlayer.shared.stop(recordID: record.id)
         records.removeAll { $0.id == record.id }
+        // A save still waiting would write the record back into a folder of its own.
+        AppDataWrites.queue.cancel(under: record.folder)
         try? FileManager.default.removeItem(at: record.folder)
         audioSizes[record.id] = nil
         changeCount += 1
     }
 
+    /// Encodes the record here, on the main thread, and leaves the writing to `AppDataWrites` (see `WriteQueue`): a
+    /// dictation is saved several times, and a write can take long while something else holds the disk.
     private func save(_ record: DictationRecord) {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(record) else { return }
-        try? data.write(to: record.folder.appendingPathComponent("session.json"), options: .atomic)
+        AppDataWrites.queue.enqueue(data, to: record.folder.appendingPathComponent("session.json"))
     }
 
     private func load() {
@@ -294,6 +307,7 @@ final class HistoryStore: ObservableObject {
                 changed = true
             case .remove:
                 RecordingPlayer.shared.stop(recordID: record.id)
+                AppDataWrites.queue.cancel(under: record.folder)
                 try? FileManager.default.removeItem(at: record.folder)
                 audioSizes[record.id] = nil
                 changed = true

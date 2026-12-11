@@ -1,0 +1,297 @@
+import Foundation
+
+/// Every setting the settings window shows under a fixed title, for the sidebar's search (WO-22): one entry per page,
+/// per section and per row, with the `L("中文", "English")` pairs the pages show, a few extra words people search by
+/// (English and Chinese), and the platforms it's on. Rows whose title is made at run time (the version row, "What's new
+/// in …", provider cards, app profiles, snippets, the More shortcuts rows) are found through their section.
+/// windows/src/TypelessCore/SettingsIndex.cs holds the same entries in the same order.
+///
+/// The form `scripts/ci/test_settings_index.py` reads, one entry per line:
+///
+///     page("<page>", ("<页面>", "<Page>"), "<extra, words>", .<platform>),
+///     section("<page>", ("<分区>", "<Section>"), "<extra, words>", .<platform>),
+///     row("<page>", ("<分区>", "<Section>"), ("<行>", "<Row>"), "<extra, words>", .<platform>),
+///
+/// `<page>` is the page's raw value (`general`), `<platform>` is `both`, `macOS` or `windows`, extra words are separated
+/// by ", ", and no title or word holds a straight double quote. The check keeps this list and the Windows one equal, and
+/// each section and row pair present as an `L(…)` call in that platform's pages, so the index can't drift from them.
+public enum SettingsIndex {
+    public enum Platform: String, Sendable {
+        case both, macOS, windows
+    }
+
+    public enum Kind: String, Sendable {
+        case page, section, row
+    }
+
+    /// A title as the pages write it: its Chinese and English text, the other languages from i18n/strings.json.
+    public struct Title: Hashable, Sendable {
+        public let zh: String
+        public let en: String
+
+        public init(_ zh: String, _ en: String) {
+            self.zh = zh
+            self.en = en
+        }
+
+        /// The title in `language`, as `L(…)` shows it.
+        public func text(in language: AppLanguage) -> String {
+            localized(LocalizedText(stringLiteral: zh), LocalizedText(stringLiteral: en), in: language)
+        }
+    }
+
+    public struct Entry: Hashable, Sendable {
+        public let kind: Kind
+        /// The page's raw value (`general`).
+        public let page: String
+        /// The section a row or section is in; nil for a page.
+        public let section: Title?
+        /// The row's title; nil for a page or a section.
+        public let row: Title?
+        /// What a page entry is called (the other entries take their page's title from its page entry).
+        public let pageTitle: Title?
+        public let keywords: [String]
+        public let platform: Platform
+
+        /// `page`, `page/Section` or `page/Section/Row`, in English: how the shared test cases name an entry.
+        public var key: String {
+            [page, section?.en, row?.en].compactMap { $0 }.joined(separator: "/")
+        }
+    }
+
+    /// A search result, its titles in the language searched in.
+    public struct Result: Hashable, Sendable {
+        public let entry: Entry
+        /// The page's title.
+        public let pageTitle: String
+        /// The section's title (nil for a page).
+        public let sectionTitle: String?
+        /// The row's title (nil for a page or a section).
+        public let rowTitle: String?
+
+        /// What the result shows as its title: the row's, the section's or the page's.
+        public var title: String { rowTitle ?? sectionTitle ?? pageTitle }
+
+        /// Where it is, under the title: "Page › Section" for a row, the page for a section, nothing for a page.
+        public var path: String {
+            switch entry.kind {
+            case .row: return pageTitle + " › " + (sectionTitle ?? "")
+            case .section: return pageTitle
+            case .page: return ""
+            }
+        }
+    }
+
+    private static func page(_ page: String, _ title: (String, String), _ keywords: String, _ platform: Platform) -> Entry {
+        Entry(kind: .page, page: page, section: nil, row: nil, pageTitle: Title(title.0, title.1),
+              keywords: words(keywords), platform: platform)
+    }
+
+    private static func section(_ page: String, _ section: (String, String), _ keywords: String,
+                                _ platform: Platform) -> Entry {
+        Entry(kind: .section, page: page, section: Title(section.0, section.1), row: nil, pageTitle: nil,
+              keywords: words(keywords), platform: platform)
+    }
+
+    private static func row(_ page: String, _ section: (String, String), _ row: (String, String), _ keywords: String,
+                            _ platform: Platform) -> Entry {
+        Entry(kind: .row, page: page, section: Title(section.0, section.1), row: Title(row.0, row.1), pageTitle: nil,
+              keywords: words(keywords), platform: platform)
+    }
+
+    private static func words(_ list: String) -> [String] {
+        list.components(separatedBy: ", ").filter { !$0.isEmpty }
+    }
+
+    /// The most results a search gives.
+    public static let limit = 8
+
+    /// The entries that name a page, a section or a row, in the pages' order (the sidebar's, then top to bottom).
+    public static let entries: [Entry] = [
+        page("home", ("主页", "Home"), "dashboard, stats, overview, setup, 概览, 统计", .both),
+        page("history", ("历史记录", "History"), "past dictations, transcripts, recordings, transcribe files, 记录, 转写文件, 录音", .both),
+        page("general", ("通用", "General"), "settings, preferences, 设置", .both),
+        section("general", ("权限", "Permissions"), "privacy, access, 隐私", .both),
+        row("general", ("权限", "Permissions"), ("麦克风", "Microphone"), "mic, permission, 麦克风权限", .both),
+        row("general", ("权限", "Permissions"), ("辅助功能", "Accessibility"), "permission, paste, 权限", .macOS),
+        row("general", ("权限", "Permissions"), ("键盘与粘贴", "Keyboard & paste"), "accessibility, permission, 权限", .windows),
+        section("general", ("插入文字", "Inserting text"), "insert, paste, typing, 粘贴", .both),
+        row("general", ("插入文字", "Inserting text"), ("恢复剪贴板", "Restore clipboard"), "clipboard, paste, 剪贴板", .both),
+        row("general", ("插入文字", "Inserting text"), ("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"), "scratchpad, notes, 草稿", .both),
+        row("general", ("插入文字", "Inserting text"), ("贴合前后文", "Fit to surrounding text"), "spacing, capitals, punctuation, 空格, 大小写", .both),
+        row("general", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Return after inserting"), "enter, press enter, send, 回车", .macOS),
+        row("general", ("插入文字", "Inserting text"), ("插入后自动回车", "Press Enter after inserting"), "return, press return, send, 回车", .windows),
+        row("general", ("插入文字", "Inserting text"), ("说“换行”另起一行", "Say “new line” for a line break"), "newline, paragraph, 换行", .both),
+        section("general", ("录音时", "While recording"), "recording, 录音", .both),
+        row("general", ("录音时", "While recording"), ("提示音", "Sounds"), "beep, chime, sound effects, 声音", .both),
+        row("general", ("录音时", "While recording"), ("录音时静音", "Mute audio while recording"), "mute, silence, music, 静音", .both),
+        row("general", ("录音时", "While recording"), ("实时预览（测试版）", "Live preview (beta)"), "preview, live text, 预览", .both),
+        row("general", ("录音时", "While recording"), ("录音条位置", "Capsule position"), "hud, overlay, position, 位置", .both),
+        row("general", ("录音时", "While recording"), ("单次最长录音", "Maximum recording"), "limit, length, duration, 时长", .both),
+        section("general", ("麦克风", "Microphone"), "mic, input, audio, 话筒", .both),
+        row("general", ("麦克风", "Microphone"), ("输入设备", "Input device"), "mic, input, device, 设备", .both),
+        row("general", ("麦克风", "Microphone"), ("测试麦克风", "Test microphone"), "mic, level, 测试", .both),
+        row("general", ("麦克风", "Microphone"), ("预热麦克风", "Keep microphone ready"), "mic, warm, latency, 预热", .both),
+        section("general", ("偏好", "Preferences"), "preferences, 设置", .both),
+        row("general", ("偏好", "Preferences"), ("界面语言", "Language"), "language, display language, locale, 语言", .both),
+        row("general", ("偏好", "Preferences"), ("登录时自动启动", "Open at login"), "startup, launch, login, boot, 开机, 启动", .both),
+        row("general", ("偏好", "Preferences"), ("自动启动时打开主页", "Show Home when opened at login"), "startup, home, 主页", .both),
+        row("general", ("偏好", "Preferences"), ("你的打字速度", "Your typing speed"), "wpm, typing, time saved, 打字速度", .both),
+        section("general", ("设置文件", "Settings file"), "export, import, backup, 导出, 导入", .both),
+        row("general", ("设置文件", "Settings file"), ("导出或导入设置", "Export or import settings"), "export, import, backup, transfer, 备份", .both),
+        section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", .both),
+        row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", .both),
+        row("general", ("更新", "Updates"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", .both),
+        page("shortcut", ("快捷键", "Shortcut"), "keyboard, keys, 按键", .both),
+        section("shortcut", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", .both),
+        section("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", .both),
+        row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", .both),
+        row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("切换键", "Switch key"), "modifier, key, 切换", .both),
+        section("shortcut", ("说完即发送", "Finish and send"), "send, enter, submit, 发送", .both),
+        row("shortcut", ("说完即发送", "Finish and send"), ("发送键", "Send key"), "send, enter, submit, 发送", .both),
+        section("shortcut", ("更多快捷键", "More shortcuts"), "paste last, undo, scratchpad, cancel, hotkey, 粘贴, 撤销", .both),
+        section("shortcut", ("链接", "Links"), "url, scheme, automation, 链接", .both),
+        row("shortcut", ("链接", "Links"), ("允许链接开始听写", "Let links start dictation"), "url, automation, shortcuts app, 链接", .both),
+        page("style", ("词汇与风格", "Vocabulary & Style"), "vocabulary, words, names, tone, 词汇, 风格", .both),
+        section("style", ("专有名词 / 词汇表", "Vocabulary"), "dictionary, words, names, terms, jargon, 词汇, 名词", .both),
+        section("style", ("拼写", "Spelling"), "spell, names, 拼写", .both),
+        row("style", ("拼写", "Spelling"), ("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), "context, names, cursor, 光标", .both),
+        row("style", ("拼写", "Spelling"), ("从我的修改中学习", "Learn from my corrections"), "learn, corrections, edits, 学习, 修改", .both),
+        section("style", ("整理偏好（可选）", "Clean-up preferences (optional)"), "instructions, prompt, tone, 提示词", .both),
+        section("style", ("写作风格", "Writing style"), "tone, style, 风格", .both),
+        row("style", ("写作风格", "Writing style"), ("学习我的写作风格", "Learn my writing style"), "learn, style, tone, 学习", .both),
+        section("style", ("快捷短语", "Snippets"), "text expansion, phrases, templates, 短语", .both),
+        section("style", ("翻译", "Translation"), "translate, language, 翻译", .both),
+        row("style", ("翻译", "Translation"), ("翻译模式", "Translation mode"), "translate, 翻译", .both),
+        row("style", ("翻译", "Translation"), ("翻译成", "Translate into"), "target language, 目标语言", .both),
+        row("style", ("翻译", "Translation"), ("语言", "Language"), "translation language, 语言", .both),
+        row("style", ("翻译", "Translation"), ("切换键", "Switch key"), "modifier, key, 切换", .both),
+        page("apps", ("应用", "Apps"), "app profiles, per app, slack, mail, 应用配置", .both),
+        section("apps", ("推荐设置", "Recommended settings"), "suggested, 推荐", .both),
+        row("apps", ("推荐设置", "Recommended settings"), ("常用应用的推荐设置", "Recommended settings for common apps"), "suggested, slack, 推荐", .both),
+        page("providers", ("服务商", "Providers"), "api key, key, openai, groq, openrouter, account, 密钥", .both),
+        page("models", ("模型", "Models"), "model, ai, llm, 模型", .both),
+        section("models", ("语音转文字", "Speech to text"), "stt, transcription, whisper, recognition, 转写, 识别", .both),
+        row("models", ("语音转文字", "Speech to text"), ("转写方式", "Engine"), "on-device, offline, local, 设备端, 离线", .macOS),
+        row("models", ("语音转文字", "Speech to text"), ("服务商", "Provider"), "stt provider, 服务商", .both),
+        row("models", ("语音转文字", "Speech to text"), ("模型", "Model"), "whisper, stt model, 模型", .both),
+        row("models", ("语音转文字", "Speech to text"), ("语音模型", "Speech model"), "download, on-device, offline, 下载", .both),
+        row("models", ("语音转文字", "Speech to text"), ("价格", "Price"), "cost, pricing, 费用", .both),
+        row("models", ("语音转文字", "Speech to text"), ("托管方", "Host"), "openrouter, routing, 托管", .both),
+        row("models", ("语音转文字", "Speech to text"), ("说话语言", "Spoken language"), "dialect, language, 语种", .both),
+        row("models", ("语音转文字", "Speech to text"), ("备用语音转文字", "Backup speech-to-text"), "fallback, backup, 备用", .both),
+        row("models", ("语音转文字", "Speech to text"), ("备用服务商", "Backup provider"), "fallback, 备用", .both),
+        row("models", ("语音转文字", "Speech to text"), ("备用模型 ID", "Backup model ID"), "fallback, 备用", .both),
+        row("models", ("语音转文字", "Speech to text"), ("离线时用设备端识别", "Use on-device recognition when offline"), "offline, local, 离线", .macOS),
+        row("models", ("语音转文字", "Speech to text"), ("离线时用本机识别", "Use on-device recognition when offline"), "offline, local, 离线", .windows),
+        section("models", ("文字整理", "Clean-up"), "polish, cleanup, llm, rewrite, 整理, 润色", .both),
+        row("models", ("文字整理", "Clean-up"), ("用 AI 整理文字", "Clean up with AI"), "polish, cleanup, llm, 整理", .both),
+        row("models", ("文字整理", "Clean-up"), ("服务商", "Provider"), "llm provider, 服务商", .both),
+        row("models", ("文字整理", "Clean-up"), ("模型", "Model"), "llm, gpt, 模型", .both),
+        row("models", ("文字整理", "Clean-up"), ("价格", "Price"), "cost, pricing, 费用", .both),
+        row("models", ("文字整理", "Clean-up"), ("托管方", "Host"), "openrouter, routing, 托管", .both),
+        row("models", ("文字整理", "Clean-up"), ("备用模型", "Backup model"), "fallback, 备用", .both),
+        row("models", ("文字整理", "Clean-up"), ("备用服务商", "Backup provider"), "fallback, 备用", .both),
+        row("models", ("文字整理", "Clean-up"), ("备用模型 ID", "Backup model ID"), "fallback, 备用", .both),
+        section("models", ("花费", "Spending"), "cost, money, budget, spend, 费用, 预算", .both),
+        row("models", ("花费", "Spending"), ("每月花费上限", "Monthly spending limit"), "budget, cost, cap, 预算", .both),
+        row("models", ("花费", "Spending"), ("上限", "Limit"), "budget, cap, 预算", .both)
+    ]
+
+    /// The settings matching `query` in the UI's `language`, best first, at most `limit`, on `platform`.
+    ///
+    /// Case-, accent- and width-insensitive. A title matches in `language` (through the translation table, as `L(…)` does)
+    /// and in English, so an English word works in any UI language. A query with Chinese, Japanese or Korean in it
+    /// matches anywhere in a title; any other at the start of a word. Ranked: a row whose title starts with the query,
+    /// then one with a word that does, a section, an extra word, a page; ties in the index's order.
+    public static func search(_ query: String, language: AppLanguage, platform: Platform = .macOS) -> [Result] {
+        let needle = normalized(query.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !needle.isEmpty else { return [] }
+        let anywhere = needle.contains(where: isCJK)
+        var ranked: [(rank: Int, index: Int)] = []
+        for (index, entry) in entries.enumerated() where entry.platform == .both || entry.platform == platform {
+            if let rank = rank(of: entry, needle: needle, anywhere: anywhere, language: language) {
+                ranked.append((rank, index))
+            }
+        }
+        return ranked
+            .sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.index < $1.index }
+            .prefix(limit)
+            .map { result(entries[$0.index], language: language) }
+    }
+
+    /// The page entry's title for `page` (its raw value).
+    public static func pageTitle(_ page: String) -> Title? {
+        entries.first { $0.kind == .page && $0.page == page }?.pageTitle
+    }
+
+    static func result(_ entry: Entry, language: AppLanguage) -> Result {
+        Result(entry: entry, pageTitle: pageTitle(entry.page)?.text(in: language) ?? entry.page,
+               sectionTitle: entry.section?.text(in: language), rowTitle: entry.row?.text(in: language))
+    }
+
+    /// 0 a row's title starts with the query, 1 a word of it does, 2 a section's title matches, 3 an extra word does,
+    /// 4 a page's title does; nil no match.
+    private static func rank(of entry: Entry, needle: [Unicode.Scalar], anywhere: Bool, language: AppLanguage) -> Int? {
+        var best: Int?
+        func consider(_ rank: Int) { best = min(best ?? rank, rank) }
+        let title: Title?
+        switch entry.kind {
+        case .page: title = entry.pageTitle
+        case .section: title = entry.section
+        case .row: title = entry.row
+        }
+        if let title {
+            var texts = [title.text(in: language)]
+            if !texts.contains(title.en) { texts.append(title.en) }
+            for text in texts {
+                guard let match = match(normalized(text), needle, anywhere: anywhere) else { continue }
+                switch entry.kind {
+                case .row: consider(match)
+                case .section: consider(2)
+                case .page: consider(4)
+                }
+            }
+        }
+        if entry.keywords.contains(where: { match(normalized($0), needle, anywhere: anywhere) != nil }) { consider(3) }
+        return best
+    }
+
+    /// 0 the text starts with the needle, 1 it has it elsewhere (anywhere, or at the start of a word); nil it doesn't.
+    private static func match(_ text: [Unicode.Scalar], _ needle: [Unicode.Scalar], anywhere: Bool) -> Int? {
+        guard text.count >= needle.count else { return nil }
+        if text.starts(with: needle) { return 0 }
+        guard text.count > needle.count else { return nil }
+        for start in 1...(text.count - needle.count) where anywhere || !isWordCharacter(text[start - 1]) {
+            if text[start..<(start + needle.count)].elementsEqual(needle) { return 1 }
+        }
+        return nil
+    }
+
+    /// Compatibility-decomposed (full-width letters become ASCII, accents come apart), without the accents, in lower case.
+    static func normalized(_ text: String) -> [Unicode.Scalar] {
+        text.decomposedStringWithCompatibilityMapping.lowercased().unicodeScalars
+            .filter { $0.properties.generalCategory != .nonspacingMark }
+    }
+
+    private static func isWordCharacter(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.properties.generalCategory {
+        case .uppercaseLetter, .lowercaseLetter, .titlecaseLetter, .modifierLetter, .otherLetter,
+             .decimalNumber, .letterNumber, .otherNumber:
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// Han, kana and Hangul (whole syllables and, decomposed, their letters).
+    private static func isCJK(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x1100...0x11FF, 0x3040...0x30FF, 0x3130...0x318F, 0x3400...0x4DBF, 0x4E00...0x9FFF, 0xAC00...0xD7AF,
+             0xF900...0xFAFF, 0xFF66...0xFF9F:
+            return true
+        default:
+            return false
+        }
+    }
+}

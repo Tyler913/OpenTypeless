@@ -1,0 +1,242 @@
+{
+  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), and the number of results (count) or the least (minCount).",
+  "cases": [
+    {
+      "name": "A prefix of a row's title",
+      "query": "mic",
+      "language": "en",
+      "first": "general/Permissions/Microphone",
+      "count": 5
+    },
+    {
+      "name": "Upper case is the same",
+      "query": "MIC",
+      "language": "en",
+      "first": "general/Permissions/Microphone",
+      "count": 5
+    },
+    {
+      "name": "Full-width letters are the same",
+      "query": "ｍｉｃ",
+      "language": "en",
+      "first": "general/Permissions/Microphone",
+      "count": 5
+    },
+    {
+      "name": "The search picture's query in German",
+      "query": "Mik",
+      "language": "de",
+      "first": "general/Permissions/Microphone",
+      "count": 4
+    },
+    {
+      "name": "The search picture's query in French",
+      "query": "Mic",
+      "language": "fr",
+      "first": "general/Permissions/Microphone",
+      "count": 5
+    },
+    {
+      "name": "A CJK substring",
+      "query": "剪贴",
+      "language": "zh",
+      "first": "general/Inserting text/Restore clipboard",
+      "count": 1
+    },
+    {
+      "name": "A CJK prefix in Chinese",
+      "query": "麦克",
+      "language": "zh",
+      "first": "general/Permissions/Microphone",
+      "count": 4
+    },
+    {
+      "name": "Katakana in Japanese",
+      "query": "マイ",
+      "language": "ja",
+      "first": "general/Permissions/Microphone",
+      "count": 4
+    },
+    {
+      "name": "Hangul in Korean",
+      "query": "마이",
+      "language": "ko",
+      "first": "general/Permissions/Microphone",
+      "count": 4
+    },
+    {
+      "name": "A word inside a title",
+      "query": "clipboard",
+      "language": "en",
+      "first": "general/Inserting text/Restore clipboard",
+      "count": 1
+    },
+    {
+      "name": "An English word in the German UI",
+      "query": "clipboard",
+      "language": "de",
+      "first": "general/Inserting text/Restore clipboard",
+      "count": 1
+    },
+    {
+      "name": "An English word in the Chinese UI",
+      "query": "clipboard",
+      "language": "zh",
+      "first": "general/Inserting text/Restore clipboard",
+      "count": 1
+    },
+    {
+      "name": "An accented French title without its accent",
+      "query": "peripherique",
+      "language": "fr",
+      "first": "general/Microphone/Input device",
+      "count": 1
+    },
+    {
+      "name": "An accent-free word in French titles",
+      "query": "reglages",
+      "language": "fr",
+      "first": "apps/Recommended settings/Recommended settings for common apps",
+      "count": 4
+    },
+    {
+      "name": "An extra word",
+      "query": "hotkey",
+      "language": "en",
+      "first": "shortcut/Dictation shortcut",
+      "count": 2
+    },
+    {
+      "name": "A Chinese extra word",
+      "query": "热键",
+      "language": "zh",
+      "first": "shortcut/Dictation shortcut",
+      "count": 1
+    },
+    {
+      "name": "An extra word for a row",
+      "query": "startup",
+      "language": "en",
+      "first": "general/Preferences/Open at login",
+      "count": 2
+    },
+    {
+      "name": "A page by an extra word",
+      "query": "api key",
+      "language": "en",
+      "first": "providers",
+      "count": 1
+    },
+    {
+      "name": "A page and a row",
+      "query": "apps",
+      "language": "en",
+      "first": "apps/Recommended settings/Recommended settings for common apps",
+      "count": 2
+    },
+    {
+      "name": "A page alone",
+      "query": "history",
+      "language": "en",
+      "first": "history",
+      "count": 1
+    },
+    {
+      "name": "A section in Japanese",
+      "query": "スニペ",
+      "language": "ja",
+      "first": "style/Snippets",
+      "count": 1
+    },
+    {
+      "name": "A prefix in German",
+      "query": "Diagnose",
+      "language": "de",
+      "first": "general/Updates/Diagnostics",
+      "count": 1
+    },
+    {
+      "name": "Leading and trailing spaces",
+      "query": "  diag  ",
+      "language": "en",
+      "first": "general/Updates/Diagnostics",
+      "count": 1
+    },
+    {
+      "name": "macOS' Accessibility row",
+      "query": "accessibility",
+      "language": "en",
+      "platform": "macOS",
+      "first": "general/Permissions/Accessibility",
+      "count": 1
+    },
+    {
+      "name": "Windows' Keyboard & paste row",
+      "query": "accessibility",
+      "language": "en",
+      "platform": "windows",
+      "first": "general/Permissions/Keyboard & paste",
+      "count": 1
+    },
+    {
+      "name": "Press Return on macOS",
+      "query": "press enter",
+      "language": "en",
+      "platform": "macOS",
+      "first": "general/Inserting text/Press Return after inserting",
+      "count": 1
+    },
+    {
+      "name": "Press Enter on Windows",
+      "query": "press enter",
+      "language": "en",
+      "platform": "windows",
+      "first": "general/Inserting text/Press Enter after inserting",
+      "count": 1
+    },
+    {
+      "name": "macOS' Engine row",
+      "query": "engine",
+      "language": "en",
+      "platform": "macOS",
+      "first": "models/Speech to text/Engine",
+      "count": 1
+    },
+    {
+      "name": "No engine row on Windows",
+      "query": "engine",
+      "language": "en",
+      "platform": "windows",
+      "first": null,
+      "count": 0
+    },
+    {
+      "name": "A word starting inside another word doesn't match",
+      "query": "phone",
+      "language": "en",
+      "first": null,
+      "count": 0
+    },
+    {
+      "name": "Nothing found",
+      "query": "zzzz",
+      "language": "en",
+      "first": null,
+      "count": 0
+    },
+    {
+      "name": "Nothing to search",
+      "query": "   ",
+      "language": "en",
+      "first": null,
+      "count": 0
+    },
+    {
+      "name": "More than eight matches stop at eight",
+      "query": "s",
+      "language": "en",
+      "first": "general/Inserting text/Save to Scratchpad when there's nowhere to type",
+      "count": 8
+    }
+  ]
+}

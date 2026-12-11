@@ -44,6 +44,7 @@ import Testing
             let parsed = AppLink(link)
             #expect(parsed == expected, "\(link)")
             #expect((parsed?.opensMicrophone ?? false) == (item["opensMicrophone"] as! Bool), "\(link)")
+            #expect((parsed?.needsPermission ?? false) == (item["needsPermission"] as! Bool), "\(link)")
         }
     }
 

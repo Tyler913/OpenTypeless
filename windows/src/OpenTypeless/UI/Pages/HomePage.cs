@@ -60,7 +60,7 @@ public sealed class HomePage : PageBase
     /// </summary>
     private readonly DispatcherQueueTimer _renderDelay;
     /// <summary>What Home drew last (<see cref="RenderKey"/>): a change that leaves it the same redraws nothing.</summary>
-    private (string Figures, string Recent, string Rest)? _shownKey;
+    private (string Figures, string Recent, string Others)? _shownKey;
     /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
     private bool _stale;
     /// <summary>The four figures as drawn, to update in place when only they changed; null when none are shown.</summary>
@@ -145,13 +145,15 @@ public sealed class HomePage : PageBase
         _stale = false;
         var key = RenderKey();
         if (_shownKey is not { } shown || key == shown) return;
-        if (key.Rest == shown.Rest && key.Recent == shown.Recent && _figureViews is { } views && Figures() is { } figures)
+        // Only the four figures changed: rare today, since a dictation also moves the trend and the activity grid
+        // (in Others), and then the full render below is the right one. Kept for a change of the figures alone.
+        if (key.Others == shown.Others && key.Recent == shown.Recent && _figureViews is { } views && Figures() is { } figures)
         {
             views.Update(figures.Hero, figures.Stats);
             _shownKey = key;
             return;
         }
-        if (key.Rest == shown.Rest && key.Figures == shown.Figures)
+        if (key.Others == shown.Others && key.Figures == shown.Figures)
         {
             ReplaceRecent();
             _shownKey = key;
@@ -174,7 +176,7 @@ public sealed class HomePage : PageBase
     /// the spend, the notices, the language and the theme) apart, so that a change of the figures or of Recent alone can
     /// be drawn without the rest. Equal keys draw the same page.
     /// </summary>
-    private (string Figures, string Recent, string Rest) RenderKey()
+    private (string Figures, string Recent, string Others) RenderKey()
     {
         var ledger = _usage.Ledger;
         var today = UsageStore.Today;

@@ -1121,12 +1121,16 @@ public sealed class HistoryPage : PageBase
             if (!measured)
             {
                 measured = true;
+                // Measured with "Copied", the wider of the copy button's two labels, so its 1.5 s confirmation never
+                // pushes the row past its column.
+                copyAction.Rename(L("已复制", "Copied"));
                 for (var t = 0; t < 2; t++)
                 {
                     ApplyTier(t);
                     leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
                     tierWidths[t] = leading.DesiredSize.Width;
                 }
+                copyAction.Rename(L("复制", "Copy"));
             }
             var room = e.NewSize.Width;
             // A wider tier only with 2 DIP to spare, so a width right at a boundary doesn't flicker between two tiers.

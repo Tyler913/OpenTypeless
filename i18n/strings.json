@@ -6488,15 +6488,6 @@
     "fr": "Autoriser les liens à lancer la dictée",
     "de": "Links dürfen das Diktat starten"
   },
-  "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work.": {
-    "ja": "start と toggle のリンクでマイクを開けるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。ほかのリンクは常に使えます。",
-    "ko": "start와 toggle 링크가 마이크를 켤 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 다른 링크는 항상 작동합니다.",
-    "es": "Permite que los enlaces start y toggle abran el micrófono. Cualquier página web puede ofrecer un enlace así, por eso está desactivado hasta que lo actives. Los demás enlaces siempre funcionan.",
-    "pt": "Permite que os links start e toggle abram o microfone. Qualquer página da web pode oferecer um link assim, então fica desativado até você ativar. Os outros links sempre funcionam.",
-    "ru": "Разрешает ссылкам start и toggle включать микрофон. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остальные ссылки работают всегда.",
-    "fr": "Permet aux liens start et toggle d’ouvrir le micro. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Les autres liens fonctionnent toujours.",
-    "de": "Erlaubt den Links start und toggle, das Mikrofon zu öffnen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Die anderen Links funktionieren immer."
-  },
   "Links": {
     "ja": "リンク",
     "ko": "링크",
@@ -6784,5 +6775,23 @@
     "ru": "Карточки — это настроенные провайдеры: откройте карточку, чтобы ввести ключ и адрес, проверить провайдера или убрать его. Под ними — остальные, по тому, что они умеют: «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
     "fr": "Les cartes sont les fournisseurs que vous avez configurés : ouvrez-en une pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont listés en dessous selon ce qu’ils font : Ajouter en place un sur la page, comme Ajouter un fournisseur en haut.",
     "de": "Die Karten sind die Anbieter, die du eingerichtet hast: Öffne eine, um Schlüssel und Adresse einzugeben, den Anbieter zu testen oder zu entfernen. Darunter stehen die anderen, nach dem, was sie können: Hinzufügen holt einen auf die Seite, ebenso Anbieter hinzufügen oben."
+  },
+  "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work.": {
+    "ja": "リンクで音声入力を開始したり、直前の入力を貼り付け・取り消し・やり直ししたりできるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。停止、キャンセル、スクラッチパッド、設定は常に使えます。",
+    "ko": "링크로 받아쓰기를 시작하고 마지막 받아쓰기를 붙여넣기, 실행 취소, 다시 실행할 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 중지, 취소, 스크래치패드, 설정은 항상 작동합니다.",
+    "es": "Permite que los enlaces inicien un dictado y peguen, deshagan o rehagan el último. Cualquier página web puede ofrecer un enlace así, por eso está desactivado hasta que lo actives. Detener, cancelar, Bloc de notas y Ajustes siempre funcionan.",
+    "pt": "Permite que links iniciem um ditado e colem, desfaçam ou refaçam o último. Qualquer página da web pode oferecer um link assim, então fica desativado até você ativar. Parar, cancelar, Bloco de notas e Configurações sempre funcionam.",
+    "ru": "Разрешает ссылкам начинать диктовку, а также вставлять, отменять или повторять последнюю. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остановка, отмена, Черновик и Настройки работают всегда.",
+    "fr": "Permet aux liens de lancer une dictée, et de coller, annuler ou refaire la dernière. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Arrêter, annuler, Bloc-notes et Réglages fonctionnent toujours.",
+    "de": "Erlaubt Links, ein Diktat zu starten und das letzte einzufügen, rückgängig zu machen oder neu zu bereinigen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Stoppen, Abbrechen, Notizblock und Einstellungen funktionieren immer."
+  },
+  "Links are off — turn them on in Settings → Shortcut": {
+    "ja": "リンクはオフです。設定の「ショートカット」でオンにしてください",
+    "ko": "링크가 꺼져 있습니다. 설정 → 단축키에서 켜세요",
+    "es": "Los enlaces están desactivados; actívalos en Ajustes → Atajo",
+    "pt": "Os links estão desativados; ative em Configurações → Atalho",
+    "ru": "Ссылки выключены — включите их в «Настройки → Сочетание клавиш»",
+    "fr": "Les liens sont désactivés — activez-les dans Réglages → Raccourci",
+    "de": "Links sind aus – schalte sie unter Einstellungen → Tastenkürzel ein"
   }
 }

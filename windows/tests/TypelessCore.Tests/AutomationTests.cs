@@ -46,6 +46,7 @@ public class AutomationTests
             var parsed = AppLink.Parse(link);
             Assert.True(Equals(ExpectedLink(item["expected"]), parsed), link);
             Assert.True((parsed?.OpensMicrophone ?? false) == item["opensMicrophone"]!.GetValue<bool>(), link);
+            Assert.True((parsed?.NeedsPermission ?? false) == item["needsPermission"]!.GetValue<bool>(), link);
         }
     }
 

@@ -1920,8 +1920,10 @@ final class SessionController: ObservableObject {
         if let insertion {
             before = await FocusProbe.textAroundCursor(before: min(insertion.text.utf16.count + 64, 4000), after: 0)?.before
         }
-        // A dictation started, or another insertion went in, while the field was read: that one isn't taken back.
-        guard state == .idle, lastInsertion == insertion else {
+        // A dictation started, another insertion went in, or another app came to the front while the field was read:
+        // nothing is taken back (⌘Z would go to an app the check never looked at), as on Windows.
+        guard state == .idle, lastInsertion == insertion,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == front else {
             note("undo last insertion → superseded while the field was read")
             return
         }
@@ -2077,8 +2079,12 @@ final class SessionController: ObservableObject {
     /// What an opentypeless:// link asks for (see `AppLink`), from Shortcuts, a launcher, a script or a web page.
     func open(_ link: AppLink) {
         note("link → \(link)")
-        if link.opensMicrophone, !settings.linksStartDictation {
-            hud.show(.error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")),
+        // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
+        // any web page can offer a link, and paste-last would put the last dictation into that page.
+        if link.needsPermission, !settings.linksStartDictation {
+            hud.show(.error(link.opensMicrophone
+                            ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
+                            : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")),
                      autoHideAfter: 3)
             return
         }

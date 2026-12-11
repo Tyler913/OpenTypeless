@@ -36,6 +36,13 @@ public abstract record AppLink
     public bool OpensMicrophone => this is Start or Toggle;
 
     /// <summary>
+    /// Whether this link waits for the user's "let links start dictation": a link that opens the microphone, and one that
+    /// pastes, takes back or redoes the last dictation, since any web page can offer a link and paste-last would put the
+    /// last dictation into that page. Stop, cancel, the Scratchpad and Settings always work.
+    /// </summary>
+    public bool NeedsPermission => this is Start or Toggle or PasteLast or UndoLast or RedoLast;
+
+    /// <summary>
     /// The link read from <paramref name="link"/> ("opentypeless://redo-last?cleanup=light"); null for another scheme, an
     /// action this version doesn't know, or a redo that says neither how to clean up nor what to translate into (or says
     /// both). The action and the names of its parameters are read without regard to case.

@@ -674,8 +674,8 @@ private struct LinksSection: View {
                     help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
                             "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
             CardRow(title: L("允许链接开始听写", "Let links start dictation"),
-                    help: L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
-                            "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+                    help: L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
+                            "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
                     isOn: $settings.linksStartDictation)
             CardDivider()
             DisclosureGroup(isExpanded: $linksOpen) {

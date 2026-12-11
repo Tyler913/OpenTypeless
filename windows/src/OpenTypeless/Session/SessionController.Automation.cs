@@ -290,9 +290,13 @@ public sealed partial class SessionController
     public void Open(AppLink link)
     {
         Note($"link → {link}");
-        if (link.OpensMicrophone && !_settings.LinksStartDictation)
+        // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
+        // any web page can offer a link, and paste-last would put the last dictation into that page.
+        if (link.NeedsPermission && !_settings.LinksStartDictation)
         {
-            Hud.Show(new HudPhase.Error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")), 3);
+            Hud.Show(new HudPhase.Error(link.OpensMicrophone
+                ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
+                : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")), 3);
             return;
         }
         switch (link)

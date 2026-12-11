@@ -665,7 +665,7 @@ private struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
-    @State private var open = UISnapshots.active
+    @State private var linksOpen = UISnapshots.active
     /// How long a copy button shows its ✓, as Windows'. WO-20: Motion.feedback
     private static let copiedFeedback: TimeInterval = 1.5
 
@@ -678,7 +678,7 @@ private struct LinksSection: View {
                             "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
                     isOn: $settings.linksStartDictation)
             CardDivider()
-            DisclosureGroup(isExpanded: $open) {
+            DisclosureGroup(isExpanded: $linksOpen) {
                 ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
                     if index > 0 { CardDivider() }
                     row(link)

@@ -14,6 +14,7 @@ using TypelessCore;
 using Windows.Graphics;
 
 // design-tokens: strict
+// design-spacing: strict
 
 namespace OpenTypeless.UI;
 
@@ -25,6 +26,13 @@ public sealed class PopoverWindow : Window
 {
     public const double WidthDips = 340;
     private const double MarginDips = 12;
+    /// <summary>How far the content rises as it opens, from the taskbar's edge, as Windows 11's own flyouts.</summary>
+    private const float EntranceDips = 16;
+    /// <summary>How long it rises (decelerating), and how long it fades in over the start of that.</summary>
+    private static readonly TimeSpan EntranceDuration = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan EntranceFade = TimeSpan.FromMilliseconds(83);
+    /// <summary>At most one rebuild this often while it's open: a dictation that finishes sends several changes at once.</summary>
+    private static readonly TimeSpan RefreshGap = TimeSpan.FromMilliseconds(100);
 
     private readonly SessionController _controller;
     private readonly Action<SettingsPage?> _openSettings;
@@ -43,6 +51,16 @@ public sealed class PopoverWindow : Window
     /// desktop or the taskbar (a click on the tray icon may already have made the taskbar the window in front).
     /// </summary>
     private nint _windowBefore;
+    /// <summary>Which screen edge the taskbar is on, for the side the content rises from (see <see cref="Place"/>).</summary>
+    private TaskbarEdge _edge = TaskbarEdge.Bottom;
+    /// <summary>Coalesces the refreshes asked for while it's open (see <see cref="RefreshIfOpen"/>).</summary>
+    private readonly DispatcherQueueTimer _refresh;
+    /// <summary>What the content was last built from (see <see cref="RenderKey"/>); a refresh with the same key is skipped.</summary>
+    private string? _renderKey;
+    /// <summary>Real rebuilds since launch, for the debug log.</summary>
+    private int _renders;
+
+    private enum TaskbarEdge { Bottom, Top, Left, Right }
 
     public nint Hwnd { get; }
     public bool IsOpen { get; private set; }
@@ -65,6 +83,15 @@ public sealed class PopoverWindow : Window
         WindowHelpers.MakeFloating(this);
         SystemBackdrop = new DesktopAcrylicBackdrop();
         Content = _root;
+        // The entrance moves the content's Translation, which the layout never sets (unlike Offset).
+        ElementCompositionPreview.SetIsTranslationEnabled(_root, true);
+        _refresh = DispatcherQueue.CreateTimer();
+        _refresh.Interval = RefreshGap;
+        _refresh.IsRepeating = false;
+        _refresh.Tick += (_, _) =>
+        {
+            if (IsOpen) Render(force: false);
+        };
         _root.KeyDown += (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Escape) Dismiss();
@@ -117,20 +144,29 @@ public sealed class PopoverWindow : Window
     public void Open(Win32.RECT anchor)
     {
         _anchor = anchor;
-        var front = Win32.GetForegroundWindow();
-        Win32.GetWindowThreadProcessId(front, out var owner);
-        _windowBefore = owner == (uint)Environment.ProcessId
-                        || Win32.ClassName(front) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW"
-            ? 0 : front;
-        _root.Children.Clear();
-        _root.Children.Add(BuildContent());
+        _windowBefore = WindowBeforeTray();
         IsOpen = true;
-        Place();
+        Render(force: true);
         AppWindow.Show();
         Activate();
         ForegroundHelper.Bring(Hwnd);
+        Enter();
         // Measure again once the content is live in the window (fonts are only final then).
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Place);
+    }
+
+    /// <summary>
+    /// The window in front before the tray icon was clicked, where "Paste last dictation" goes, from the panel and from
+    /// the tray's menu alike (<see cref="TrayMenu"/>); 0 when that was this app, the desktop or the taskbar (a click on
+    /// the tray icon may already have made the taskbar the window in front).
+    /// </summary>
+    public static nint WindowBeforeTray()
+    {
+        var front = Win32.GetForegroundWindow();
+        Win32.GetWindowThreadProcessId(front, out var owner);
+        return owner == (uint)Environment.ProcessId
+               || Win32.ClassName(front) is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "Progman" or "WorkerW"
+            ? 0 : front;
     }
 
     public void Dismiss()
@@ -138,16 +174,89 @@ public sealed class PopoverWindow : Window
         if (!IsOpen) return;
         Services.AppLog.Debug("popover", "dismiss");
         IsOpen = false;
+        _refresh.Stop();
         _hiddenAt = DateTimeOffset.Now;
+        // Instant, as Windows 11's flyouts go when dismissed by a click elsewhere.
         AppWindow.Hide();
     }
 
+    /// <summary>
+    /// Something it shows may have changed: rebuilt at most once per <see cref="RefreshGap"/>, and only if the
+    /// <see cref="RenderKey"/> differs from the last build's.
+    /// </summary>
     private void RefreshIfOpen()
     {
-        if (!IsOpen) return;
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(RefreshIfOpen);
+            return;
+        }
+        if (!IsOpen || _refresh.IsRunning) return;
+        _refresh.Start();
+    }
+
+    /// <summary>Builds the content again (always when <paramref name="force"/>, else only if its key changed) and refits.</summary>
+    private void Render(bool force)
+    {
+        var key = RenderKey();
+        if (!force && key == _renderKey) return;
+        _renderKey = key;
+        _renders++;
+        Services.AppLog.Debug("popover", $"render {_renders}" + (force ? " (open)" : ""));
         _root.Children.Clear();
         _root.Children.Add(BuildContent());
         Place();
+    }
+
+    /// <summary>
+    /// Everything the content is built from that can change while it's open: the state, the newest records (ids, text
+    /// lengths, the newest one's status) and their count, the last insertion, the theme, the language, the warnings (setup
+    /// issues, the update, the on-device model), today's and this month's figures, and the row showing its check.
+    /// </summary>
+    private string RenderKey()
+    {
+        var records = _history.Records;
+        var shown = string.Join(",", records.Where(r => r.OutputText.Length > 0).Take(5).Select(r => r.Id + ":" + r.OutputText.Length));
+        var newest = records.FirstOrDefault();
+        var issues = string.Join("|", SetupIssues.Current(_settings).Select(issue => issue.Text));
+        var updater = Updater.Shared;
+        var today = UsageFormat.Today(UsageStore.Shared.Ledger.Today(UsageStore.Today), _settings.TypingWordsPerMinute) ?? "";
+        var spend = UsageStore.Shared.MonthlySpend is { } month ? UsageFormat.Spend(month.Spent) + "/" + UsageFormat.Spend(month.Limit) : "";
+        return string.Join("\u001F",
+            State, records.Count, newest?.Id ?? "", newest?.Status.ToString() ?? "", shown, _controller.LastInsertion != null,
+            _root.ActualTheme, TypelessCore.Localization.Resolved, issues, updater.Phase, updater.InstallPending,
+            updater.Update?.Version.ToString() ?? "", _modelState?.Name ?? "", today, spend, _copiedId ?? "");
+    }
+
+    /// <summary>
+    /// The content rises <see cref="EntranceDips"/> from the taskbar's edge and fades in, as Windows 11's own flyouts
+    /// (Quick Settings, Volume) do: by Composition on the content, since moving the window itself isn't animated. Not
+    /// with animations off, and not in the snapshots.
+    /// </summary>
+    private void Enter()
+    {
+        if (Motion.Reduced || SnapshotState != null || Program.SnapshotDirectory != null) return;
+        var visual = ElementCompositionPreview.GetElementVisual(_root);
+        var compositor = visual.Compositor;
+        var from = _edge switch
+        {
+            TaskbarEdge.Top => new Vector3(0, -EntranceDips, 0),
+            TaskbarEdge.Left => new Vector3(-EntranceDips, 0, 0),
+            TaskbarEdge.Right => new Vector3(EntranceDips, 0, 0),
+            _ => new Vector3(0, EntranceDips, 0),
+        };
+        // Windows' decelerate curve for things coming in.
+        var decelerate = compositor.CreateCubicBezierEasingFunction(new Vector2(0, 0), new Vector2(0, 1));
+        var rise = compositor.CreateVector3KeyFrameAnimation();
+        rise.InsertKeyFrame(0f, from);
+        rise.InsertKeyFrame(1f, Vector3.Zero, decelerate);
+        rise.Duration = EntranceDuration;
+        visual.StartAnimation("Translation", rise);
+        var fade = compositor.CreateScalarKeyFrameAnimation();
+        fade.InsertKeyFrame(0f, 0f);
+        fade.InsertKeyFrame(1f, 1f, compositor.CreateLinearEasingFunction());
+        fade.Duration = EntranceFade;
+        visual.StartAnimation("Opacity", fade);
     }
 
     /// <summary>Pins the window to the content's height and anchors it to the tray icon.</summary>
@@ -167,26 +276,31 @@ public sealed class PopoverWindow : Window
         {
             x = center.X - width / 2;
             y = work.Bottom - margin - height;
+            _edge = TaskbarEdge.Bottom;
         }
         else if (work.Top > monitor.Top) // top
         {
             x = center.X - width / 2;
             y = work.Top + margin;
+            _edge = TaskbarEdge.Top;
         }
         else if (work.Left > monitor.Left) // left
         {
             x = work.Left + margin;
             y = center.Y - height / 2;
+            _edge = TaskbarEdge.Left;
         }
         else if (work.Right < monitor.Right) // right
         {
             x = work.Right - margin - width;
             y = center.Y - height / 2;
+            _edge = TaskbarEdge.Right;
         }
         else // auto-hidden taskbar: assume the bottom
         {
             x = center.X - width / 2;
             y = work.Bottom - margin - height;
+            _edge = TaskbarEdge.Bottom;
         }
         x = Math.Clamp(x, work.Left + margin, work.Right - margin - width);
         y = Math.Clamp(y, work.Top + margin, Math.Max(work.Top + margin, work.Bottom - margin - height));
@@ -227,7 +341,7 @@ public sealed class PopoverWindow : Window
 
     private FrameworkElement Header()
     {
-        var grid = new Grid { ColumnSpacing = 10 };
+        var grid = new Grid { ColumnSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -261,10 +375,10 @@ public sealed class PopoverWindow : Window
         return new Border
         {
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(Space.S, 2, Space.S, 3),
+            Padding = new Thickness(Space.S, 2, Space.S, 2),
             VerticalAlignment = VerticalAlignment.Center,
             Background = brush is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = 0.13 } : null,
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { dot, label } },
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { dot, label } },
         };
     }
 
@@ -281,7 +395,7 @@ public sealed class PopoverWindow : Window
             _ => (FrameworkElement)new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = 6,
+                Spacing = Space.XS,
                 Children =
                 {
                     Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
@@ -442,7 +556,7 @@ public sealed class PopoverWindow : Window
         figures.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         figures.Children.Add(title);
         figures.Children.Add(amount);
-        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(Space.M, 10, Space.M, 10) };
+        var panel = new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.M, Space.S, Space.M, Space.S) };
         panel.Children.Add(figures);
         panel.Children.Add(HomePage.LimitBar(month.Spent, month.Limit, new Thickness(0)));
         return Module(panel);
@@ -529,7 +643,7 @@ public sealed class PopoverWindow : Window
     {
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(5).ToList();
         if (records.Count == 0) return null;
-        var stack = new StackPanel { Spacing = 6 };
+        var stack = new StackPanel { Spacing = Space.XS };
         var header = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -547,36 +661,51 @@ public sealed class PopoverWindow : Window
         return stack;
     }
 
+    /// <summary>
+    /// A dictation in one line: its text trimmed at the end and its time at the trailing edge. Under the pointer (or with
+    /// keyboard focus), and once copied, the time gives way to the copy glyph (and then the check): "Click to copy" says
+    /// it for every row, and the tooltip has the time.
+    /// </summary>
     private Button RecentRow(DictationRecord record)
     {
         var copied = _copiedId == record.Id;
-        var text = Ui.Text(Formatting.OneLine(record.OutputText), TextRole.Body, wrap: true);
-        text.MaxLines = 2;
+        var text = Ui.Text(Formatting.OneLine(record.OutputText), TextRole.Body);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
-        var meta = Ui.Text($"{Formatting.ShortStamp(record.Date)} · {Formatting.DurationLabel(record.Duration)}", TextRole.Caption, Ui.Tertiary);
-        var grid = new Grid { ColumnSpacing = 10 };
+        text.VerticalAlignment = VerticalAlignment.Center;
+        // Segoe UI's figures are tabular already, so the times line up at the trailing edge.
+        var time = Ui.Text(Formatting.ShortStamp(record.Date), TextRole.Caption, Ui.Secondary);
+        time.VerticalAlignment = VerticalAlignment.Center;
+        time.HorizontalAlignment = HorizontalAlignment.Right;
+        var icon = Ui.Icon(copied ? Glyphs.Completed : Glyphs.Copy, IconSize.Small, copied ? Palette.Brush(Tint.Green) : Ui.Secondary, filled: copied);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.HorizontalAlignment = HorizontalAlignment.Right;
+        var trailing = new Grid { Children = { time, icon } };
+        var grid = new Grid { ColumnSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new StackPanel { Spacing = 3, Children = { text, meta } });
-        // The copy glyph only under the pointer (or with keyboard focus), and the check once copied: "Click to copy"
-        // says it for every row.
-        var icon = Ui.Icon(copied ? Glyphs.Completed : Glyphs.Copy, IconSize.Small, copied ? Palette.Brush(Tint.Green) : Ui.Secondary, filled: copied);
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        icon.Margin = new Thickness(0, 3, 0, 0);
-        icon.Opacity = copied ? 1 : 0;
-        Grid.SetColumn(icon, 1);
-        grid.Children.Add(icon);
+        grid.Children.Add(text);
+        Grid.SetColumn(trailing, 1);
+        grid.Children.Add(trailing);
+        void Show(bool glyph)
+        {
+            icon.Opacity = glyph ? 1 : 0;
+            time.Opacity = glyph ? 0 : 1;
+        }
+        Show(copied);
 
         var button = new Button
         {
             Content = grid,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(Space.S, 7, Space.S, 7),
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, record.OutputText);
+        // The whole dictation, when, how long and in which app profile: the row shows one line of it.
+        var detail = Detail(record);
+        ToolTipService.SetToolTip(button, detail);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, detail);
         // Right-click: clean it up another way, or translate it (copied, like the row's own click).
         if (RedoMenu.AppliesTo(record))
         {
@@ -586,7 +715,6 @@ public sealed class PopoverWindow : Window
         }
         if (!copied)
         {
-            void Show(bool shown) => icon.Opacity = shown ? 1 : 0;
             button.PointerEntered += (_, _) => Show(true);
             button.PointerExited += (_, _) => Show(button.FocusState == FocusState.Keyboard);
             button.PointerCanceled += (_, _) => Show(false);
@@ -597,7 +725,8 @@ public sealed class PopoverWindow : Window
         {
             TextInserter.CopyToClipboard(record.OutputText);
             _copiedId = record.Id;
-            RefreshIfOpen();
+            // At once, not coalesced: it's the answer to the click.
+            Render(force: false);
             var timer = DispatcherQueue.CreateTimer();
             // One feedback timing everywhere (WO-20): the check holds as long as History's "Copied".
             timer.Interval = Motion.Feedback;
@@ -613,6 +742,19 @@ public sealed class PopoverWindow : Window
             timer.Start();
         };
         return button;
+    }
+
+    /// <summary>
+    /// A Recent row's tooltip and Narrator name: the text (its first 300 characters), then the date, the length and the
+    /// app profile, when one applied.
+    /// </summary>
+    private static string Detail(DictationRecord record)
+    {
+        var text = record.OutputText.Trim();
+        var shown = text.Length > 300 ? text[..300] + "…" : text;
+        var meta = new List<string> { record.Date.ToLocalTime().ToString("g", Formatting.DateCulture), Formatting.DurationLabel(record.Duration) };
+        if (record.ProfileName is { } profile) meta.Add(profile);
+        return shown + "\n" + string.Join(" · ", meta);
     }
 
     /// <summary>
@@ -715,7 +857,7 @@ public sealed class PopoverWindow : Window
             var style = new Style(typeof(Button)) { BasedOn = (Style)Application.Current.Resources["DefaultButtonStyle"] };
             style.Setters.Add(new Setter(Control.BackgroundProperty, new SolidColorBrush(Microsoft.UI.Colors.Transparent)));
             style.Setters.Add(new Setter(Control.BorderBrushProperty, new SolidColorBrush(Microsoft.UI.Colors.Transparent)));
-            style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 7, 10, 7)));
+            style.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(Space.M, Space.S, Space.M, Space.S)));
             return style;
         }
     }

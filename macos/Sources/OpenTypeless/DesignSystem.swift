@@ -259,10 +259,18 @@ enum Logo {
     }
 
     /// The menu-bar icon, a template image: the voice bars at half strength and the caret solid; while recording, the
-    /// whole mark is cut out of a filled disc.
+    /// whole mark is cut out of a filled disc. `UISnapshots` calls this one; the status item goes by `menuBarImage(state:)`.
     static func menuBarImage(recording: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { rect in
-            if recording {
+        menuBarImage(state: recording ? .recording : .idle)
+    }
+
+    /// The status item's three looks, all drawn from the mark (the Windows tray draws the same three, `TrayGlyphs`):
+    /// at rest the mark; recording, the mark cut out of a filled disc; processing, the mark a little smaller inside a
+    /// thin ring.
+    static func menuBarImage(state: SessionController.State) -> NSImage {
+        let image = NSImage(size: NSSize(width: menuBarSide, height: menuBarSide), flipped: true) { rect in
+            switch state {
+            case .recording:
                 let path = NSBezierPath(ovalIn: rect.insetBy(dx: 0.5, dy: 0.5))
                 for r in Logo.capsules(Logo.bars + [Logo.caret], in: Logo.frame(centredIn: rect, caretHeight: 9.5)) {
                     path.appendRoundedRect(r, xRadius: r.width / 2, yRadius: r.width / 2)
@@ -270,21 +278,39 @@ enum Logo {
                 path.windingRule = .evenOdd // the capsules don't overlap, so each one is a hole
                 NSColor.black.setFill()
                 path.fill()
-            } else {
-                let tile = Logo.frame(centredIn: rect, caretHeight: 13.5)
-                let layers: [(items: [(x: CGFloat, height: CGFloat)], alpha: CGFloat)] = [(Logo.bars, 0.5), ([Logo.caret], 1)]
-                for layer in layers {
-                    NSColor.black.withAlphaComponent(layer.alpha).setFill()
-                    for r in Logo.capsules(layer.items, in: tile) {
-                        NSBezierPath(roundedRect: r, xRadius: r.width / 2, yRadius: r.width / 2).fill()
-                    }
-                }
+            case .processing:
+                // The Windows tray's geometry, in fractions of the icon: a ring of radius 0.41 and 0.11 wide, round the
+                // mark with its caret 0.56 of the icon tall.
+                let radius = processingRing.radius * rect.width
+                let ring = NSBezierPath(ovalIn: CGRect(x: rect.midX - radius, y: rect.midY - radius, width: radius * 2, height: radius * 2))
+                ring.lineWidth = processingRing.width * rect.width
+                NSColor.black.setStroke()
+                ring.stroke()
+                drawMark(in: Logo.frame(centredIn: rect, caretHeight: processingRing.caretHeight * rect.height))
+            case .idle:
+                drawMark(in: Logo.frame(centredIn: rect, caretHeight: 13.5))
             }
             return true
         }
         image.isTemplate = true
         image.accessibilityDescription = "OpenTypeless"
         return image
+    }
+
+    /// The status item's side, in points.
+    private static let menuBarSide: CGFloat = 18
+    /// The processing icon's ring and mark, as fractions of the icon's side (Windows: `TrayGlyphs.Ink`).
+    private static let processingRing: (radius: CGFloat, width: CGFloat, caretHeight: CGFloat) = (0.41, 0.11, 0.56)
+
+    /// The mark as the menu bar draws it, in a template's black: the voice bars at half strength, the caret solid.
+    private static func drawMark(in tile: CGRect) {
+        let layers: [(items: [(x: CGFloat, height: CGFloat)], alpha: CGFloat)] = [(Logo.bars, 0.5), ([Logo.caret], 1)]
+        for layer in layers {
+            NSColor.black.withAlphaComponent(layer.alpha).setFill()
+            for r in Logo.capsules(layer.items, in: tile) {
+                NSBezierPath(roundedRect: r, xRadius: r.width / 2, yRadius: r.width / 2).fill()
+            }
+        }
     }
 
     /// The tile frame that centres the mark in `rect` with the caret `caretHeight` points tall.

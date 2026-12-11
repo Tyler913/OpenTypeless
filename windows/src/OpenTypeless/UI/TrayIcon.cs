@@ -14,8 +14,17 @@ namespace OpenTypeless.UI;
 /// </summary>
 public sealed class TrayIcon : IDisposable
 {
-    /// <summary>Clicked (left or right) with the icon's screen rectangle, for anchoring the popover.</summary>
+    /// <summary>Clicked (or Enter / Space on the focused icon) with the icon's screen rectangle, for anchoring the popover.</summary>
     public event Action<Win32.RECT>? Clicked;
+    /// <summary>
+    /// The secondary click, Shift+F10 or the Menu key on the focused icon, with the screen point (physical pixels) to
+    /// show the command menu at (see <see cref="TrayMenu"/>).
+    /// </summary>
+    public event Action<Win32.POINT>? ContextMenuRequested;
+    /// <summary>The PC is going to sleep (for <see cref="Services.StallWatch"/>, which pauses).</summary>
+    public event Action? Suspending;
+    /// <summary>The PC woke from sleep (for <see cref="Services.StallWatch"/>, which resumes).</summary>
+    public event Action? Resumed;
     /// <summary>The screen was locked or the PC is going to sleep (which of them, for the log).</summary>
     public event Action<string>? Locked;
     /// <summary>This session was unlocked again, or woke from sleep without being locked.</summary>
@@ -127,10 +136,16 @@ public sealed class TrayIcon : IDisposable
         {
             // NOTIFYICON_VERSION_4: the event is in the low word of lParam.
             var e = (uint)(lParam & 0xFFFF);
-            if (e is Win32.NIN_SELECT or Win32.NIN_KEYSELECT or Win32.WM_CONTEXTMENU)
+            if (e is Win32.NIN_SELECT or Win32.NIN_KEYSELECT)
             {
                 var rect = IconRect() ?? CursorRect();
                 Clicked?.Invoke(rect);
+            }
+            else if (e == Win32.WM_CONTEXTMENU)
+            {
+                // NOTIFYICON_VERSION_4: the anchor (the pointer, or the icon for the keyboard) is in wParam, x then y.
+                var point = new Win32.POINT { X = (short)(wParam & 0xFFFF), Y = (short)((wParam >> 16) & 0xFFFF) };
+                ContextMenuRequested?.Invoke(point);
             }
             return 0;
         }
@@ -151,7 +166,12 @@ public sealed class TrayIcon : IDisposable
         }
         // Waking without the sign-in screen (it isn't required after sleep) brings no unlock: the resume is the unlock.
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC && !_sessionLocked) Unlocked?.Invoke();
-        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMSUSPEND) Locked?.Invoke("going to sleep");
+        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC) Resumed?.Invoke();
+        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMSUSPEND)
+        {
+            Locked?.Invoke("going to sleep");
+            Suspending?.Invoke();
+        }
         // WM_ENDSESSION: Windows is signing out or shutting down and ends the app; that's a normal quit, not a crash. History
         // and the usage ledger still waiting are written first (two seconds at most).
         if (msg == 0x0016 && wParam != 0) { Services.StallWatch.Shared.Stop(); Services.AppDataWrites.Queue.Flush(); Services.AppLog.Quit("session ended"); }
@@ -187,7 +207,8 @@ public sealed class TrayIcon : IDisposable
 /// <summary>
 /// Monochrome tray glyphs drawn with antialiased signed-distance shapes, the same three the mac app's menu bar shows:
 /// idle (the app's mark, its voice bars at half strength and its caret solid), recording (a filled circle with the
-/// mark cut out), processing (a circle with an ellipsis).
+/// mark cut out), processing (the mark, smaller, inside a thin ring; the mac app draws the same geometry in
+/// <c>Logo.menuBarImage(state:)</c>).
 /// </summary>
 public static class TrayGlyphs
 {
@@ -228,9 +249,10 @@ public static class TrayGlyphs
                 // Filled disc with the mark knocked out.
                 return Distance(u, v, 0.5, 0.5) <= 0.47 && Mark(u, v, 0.56) == 0 ? 1 : 0;
             case TypelessCore.SessionPhase.Processing:
+                // A ring of radius 0.41 and 0.11 wide round the mark with its caret 0.56 tall (the recording disc's size):
+                // the two never touch, so the ring is solid ink and the mark keeps its half-strength bars.
                 var ring = Math.Abs(Distance(u, v, 0.5, 0.5) - 0.41) <= 0.055;
-                var dots = Distance(u, v, 0.29, 0.5) <= 0.07 || Distance(u, v, 0.5, 0.5) <= 0.07 || Distance(u, v, 0.71, 0.5) <= 0.07;
-                return ring || dots ? 1 : 0;
+                return ring ? 1 : Mark(u, v, 0.56);
             default:
                 return Mark(u, v, 0.88);
         }

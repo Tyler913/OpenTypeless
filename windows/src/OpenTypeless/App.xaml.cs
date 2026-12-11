@@ -20,6 +20,7 @@ public partial class App : Application
     private SessionController _controller = null!;
     private TrayIcon _tray = null!;
     private PopoverWindow _popover = null!;
+    private TrayMenu _trayMenu = null!;
     private SettingsWindow? _settingsWindow;
     private OnboardingWindow? _onboarding;
     private DispatcherQueue? _dispatcher;
@@ -70,7 +71,17 @@ public partial class App : Application
         _tray = new TrayIcon();
         TextInserter.ClipboardOwner = _tray.Hwnd;
         _popover = new PopoverWindow(_controller, page => ShowSettings(page), Quit);
+        _trayMenu = new TrayMenu(_controller, page => ShowSettings(page), Quit);
         _tray.Clicked += rect => _popover.Toggle(rect);
+        // The secondary click (and Shift+F10 or the Menu key) shows the command menu; an open panel closes first.
+        _tray.ContextMenuRequested += point =>
+        {
+            _popover.Dismiss();
+            _trayMenu.Show(point);
+        };
+        // No pings while the PC sleeps, so the wait across it isn't taken for a stall.
+        _tray.Suspending += StallWatch.Shared.Pause;
+        _tray.Resumed += StallWatch.Shared.Resume;
         _tray.Locked += _controller.SystemLocked;
         _tray.Unlocked += _controller.SystemUnlocked;
 

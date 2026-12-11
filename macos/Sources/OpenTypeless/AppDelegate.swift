@@ -257,8 +257,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ))
     }
 
+    /// A left click opens or closes the panel; a right click, or a left click with Control held, shows the command menu
+    /// instead (closing the panel first if it's open), as menu-bar extras do.
     @objc private func togglePopover() {
         guard let button = statusItem.button else { return }
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseUp || (event.type == .leftMouseUp && event.modifierFlags.contains(.control)) {
+            if popover.isShown { popover.close() }
+            showCommandMenu(from: button)
+            return
+        }
         if popover.isShown {
             popover.close()
         } else {
@@ -266,14 +274,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func updateStatusIcon(_ state: SessionController.State) {
-        let image: NSImage?
-        switch state {
-        case .idle: image = Logo.menuBarImage(recording: false)
-        case .recording: image = Logo.menuBarImage(recording: true)
-        case .processing: image = NSImage(systemSymbolName: "ellipsis.circle", accessibilityDescription: "OpenTypeless")
+    /// The panel's commands as a native menu, built fresh each time so its titles follow the language and its enabling
+    /// the state. Shown the documented way for a status item's action: set as the item's menu for one click, then taken
+    /// off again, so the next left click still opens the panel.
+    private func showCommandMenu(from button: NSStatusBarButton) {
+        statusItem.menu = commandMenu()
+        button.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    /// The panel's footer in its order and with its titles (`MenuPopoverView.footer`), and Paste last and Undo last
+    /// disabled under its rules. No key equivalents: the shortcuts are global, and the panel shows them.
+    private func commandMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        func add(_ title: String, _ action: Selector, enabled: Bool = true) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = self
+            item.isEnabled = enabled
+            menu.addItem(item)
         }
-        image?.isTemplate = true
-        statusItem.button?.image = image
+        let idle = controller.state == .idle
+        add(L("设置", "Settings"), #selector(menuOpenSettings))
+        add(L("历史", "History"), #selector(menuOpenHistory))
+        add(L("草稿本", "Scratchpad"), #selector(menuOpenScratchpad))
+        add(ShortcutAction.pasteLastDictation.title, #selector(menuPasteLast), enabled: idle && !HistoryStore.shared.records.isEmpty)
+        add(ShortcutAction.undoLastInsertion.title, #selector(menuUndoLast), enabled: idle && controller.lastInsertion != nil)
+        menu.addItem(.separator())
+        add(L("退出 OpenTypeless", "Quit OpenTypeless"), #selector(menuQuit))
+        return menu
+    }
+
+    @objc private func menuOpenSettings() { settingsWindow.show(page: nil) }
+    @objc private func menuOpenHistory() { settingsWindow.show(page: .history) }
+    @objc private func menuOpenScratchpad() { ScratchpadWindowController.shared.show() }
+    /// Into the app in front, which a status item's menu doesn't take focus from (see `SessionController.pasteLastDictation`).
+    @objc private func menuPasteLast() { controller.pasteLastDictation(releasing: nil) }
+    @objc private func menuUndoLast() { controller.undoLastInsertion(releasing: nil) }
+    @objc private func menuQuit() { NSApp.terminate(nil) }
+
+    private func updateStatusIcon(_ state: SessionController.State) {
+        // The mark in all three states (`Logo.menuBarImage(state:)`): template images, so the menu bar tints them.
+        statusItem.button?.image = Logo.menuBarImage(state: state)
     }
 }

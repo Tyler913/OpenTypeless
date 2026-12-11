@@ -7,7 +7,8 @@ import Foundation
 /// more after it was sent means the thread was blocked that long: `[perf] main thread blocked 612 ms`. At most one line
 /// per 10 s; the stalls in between are counted into the next line (", 3 more since"). Only the time goes in, never text,
 /// a window title or an app name. Started a few seconds after launch, so the launch itself isn't reported; never in the
-/// UI snapshots (they don't launch the app delegate); stopped at quit.
+/// UI snapshots (they don't launch the app delegate); stopped at quit. A reading over `longestReading` is dropped: the
+/// Mac was asleep, not stuck (the same limit as the Windows app's).
 final class StallWatch: @unchecked Sendable {
     static let shared = StallWatch()
 
@@ -15,6 +16,9 @@ final class StallWatch: @unchecked Sendable {
     static let interval: TimeInterval = 0.1
     /// A ping that waited this long is a stall.
     static let threshold: TimeInterval = 0.25
+    /// A ping that waited longer than this wasn't a stall but a sleep (the timer and the main thread were both stopped),
+    /// so it isn't logged. Equal to the Windows app's `StallWatch.LongestReading`.
+    static let longestReading: TimeInterval = 60
     /// At most one line this often.
     static let minimumGap: TimeInterval = 10
     /// How long after `start` the first ping goes.
@@ -67,7 +71,7 @@ final class StallWatch: @unchecked Sendable {
     /// On `queue`: the ping ran `blocked` seconds after it was sent.
     private func answered(blocked: TimeInterval) {
         waiting = false
-        guard timer != nil, blocked >= Self.threshold else { return }
+        guard timer != nil, blocked >= Self.threshold, blocked <= Self.longestReading else { return }
         let now = ProcessInfo.processInfo.systemUptime
         if let lastLine, now - lastLine < Self.minimumGap {
             unreported += 1

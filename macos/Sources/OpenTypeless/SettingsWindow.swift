@@ -69,7 +69,15 @@ struct SettingsDetailView: View {
         if !navigation.isWindowOpen {
             Color.clear
         } else {
-            page
+            // A quick crossfade from one page to the next (WO-20): opacity only, no slide (Windows' entrance is its own
+            // motion there). None with Reduce Motion.
+            ZStack {
+                page
+                    .id(navigation.page)
+                    .transition(.opacity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Motion.reduced ? nil : Motion.quick, value: navigation.page)
         }
     }
 

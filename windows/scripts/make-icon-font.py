@@ -116,6 +116,13 @@ ICONS = [
     ("Pause", "pause"),
 ]
 
+# (constant in Glyphs.cs, code point, Segoe Fluent Icons name): icons drawn from Windows' own symbol font, which a
+# FontIcon uses when no font is set (WinUI's SymbolThemeFontFamily), for an icon this font doesn't hold yet. Their code
+# points are past Last, so Icons.Glyph leaves them alone.
+SYSTEM_ICONS = [
+    ("Undo", 0xE7A7, "Undo"),
+]
+
 FIRST = 0xE000
 SIZES = {20: 0x000, 16: 0x100, 24: 0x200}  # offset of each size's drawing
 FILLED = 0x400  # added for the filled drawing
@@ -238,6 +245,14 @@ def write_constants():
     ]
     for index, (name, icon) in enumerate(ICONS):
         lines.append(f"    public const string {name.ljust(width)} = \"\\u{FIRST + index:04X}\"; // {icon}")
+    if SYSTEM_ICONS:
+        lines += [
+            "",
+            "    // Windows' own symbol font (Segoe Fluent Icons), not Assets/Fonts/FluentIcons.ttf: draw these in a FontIcon",
+            "    // with no FontFamily set.",
+        ]
+        for name, code, icon in SYSTEM_ICONS:
+            lines.append(f"    public const string {name.ljust(width)} = \"\\u{code:04X}\"; // Segoe Fluent Icons: {icon}")
     lines += [
         "",
         f"    internal const char First = '\\u{FIRST:04X}';",

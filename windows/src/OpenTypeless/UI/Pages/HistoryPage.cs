@@ -66,11 +66,21 @@ public sealed class HistoryPage : PageBase
     private ObservableCollection<Entry> _entries = [];
     private readonly Border _listHost = new();
     private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), TextRole.Body, Ui.Secondary);
+    /// <summary>
+    /// One dictation's detail crossfades into the next's (WO-20): a content transition with no offset, so opacity only.
+    /// The same dictation rebuilt (its status moved on) and Animation effects off swap at once (<see cref="ShowDetail"/>).
+    /// </summary>
     private readonly ContentControl _detailHost = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         VerticalContentAlignment = VerticalAlignment.Stretch,
+        ContentTransitions = new Microsoft.UI.Xaml.Media.Animation.TransitionCollection
+        {
+            new Microsoft.UI.Xaml.Media.Animation.ContentThemeTransition { HorizontalOffset = 0, VerticalOffset = 0 },
+        },
     };
+    /// <summary>The dictation <see cref="_detailHost"/> shows, to crossfade only when another one comes in.</summary>
+    private string? _detailId;
     private readonly Grid _split = new();
     /// <summary>The list and the detail in one card; the toolbar above it is built once, so typing in the search box survives new dictations arriving.</summary>
     private readonly Border _splitCard = Card.Make();
@@ -310,7 +320,7 @@ public sealed class HistoryPage : PageBase
         }
         if (!saved) return;
         Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
-        await Task.Delay(1500);
+        await Task.Delay(Motion.Feedback);
         Ui.SetGlyph(_exportIcon, Glyphs.Export);
     }
 
@@ -397,6 +407,7 @@ public sealed class HistoryPage : PageBase
         _shownDetail = null;
         _detailProgress = null;
         _detailHost.Content = null;
+        _detailId = null;
         _syncing = true;
         _entries = [];
         _list.ItemsSource = _entries;
@@ -481,7 +492,12 @@ public sealed class HistoryPage : PageBase
         _detailProgress = null;
         // Its control goes with the detail it was in: another dictation selected, or none left.
         if (RecordingPlayer.Shared.RecordId is { } playing && playing != record?.Id) RecordingPlayer.Shared.Stop();
+        var animate = record != null && record.Id != _detailId && !Motion.Reduced;
+        _detailId = record?.Id;
+        var transitions = _detailHost.ContentTransitions;
+        if (!animate) _detailHost.ContentTransitions = null;
         _detailHost.Content = record == null ? null : Detail(record);
+        if (!animate) _detailHost.ContentTransitions = transitions;
     }
 
     /// <summary>An item in the list: a day's header, or a dictation under it.</summary>
@@ -1004,78 +1020,74 @@ public sealed class HistoryPage : PageBase
             }
         }
 
-        var buttons = new Grid { ColumnSpacing = 8, Padding = new Thickness(16, 12, 16, 12) };
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // The actions in the widest of three tiers that fits (WO-20): all labelled; Copy and Re-transcribe labelled and
+        // the menus as icons; all icons. Delete is in a column of its own at the end, outside the tiers, so it is never
+        // pushed out of the card; the actions' column is a star that clips rather than grows.
+        var buttons = new Grid { ColumnSpacing = Space.S, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M) };
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var copyLabel = Ui.Text(L("复制", "Copy"), TextRole.Body);
-        var copyIcon = Ui.Icon(Glyphs.Copy, 13);
-        var copy = new Button
-        {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { copyIcon, copyLabel } },
-            IsEnabled = record.OutputText.Length > 0,
-        };
+        var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Left };
+        // Copy and Re-transcribe (or Cancel) keep their labels in the first two tiers, the menus in the first only.
+        var primaryActions = new List<RowAction>();
+        var secondaryActions = new List<RowAction>();
+        var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
+        var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: null, out var copyContent);
+        var copy = new Button { Content = copyContent, IsEnabled = record.OutputText.Length > 0 };
+        copyAction.Attach(copy);
         copy.Click += async (_, _) =>
         {
             TextInserter.CopyToClipboard(record.OutputText);
-            copyLabel.Text = L("已复制", "Copied");
+            copyAction.Rename(L("已复制", "Copied"));
             Ui.SetGlyph(copyIcon, Glyphs.CheckMark);
-            await Task.Delay(1500);
-            copyLabel.Text = L("复制", "Copy");
+            // One feedback timing everywhere (WO-20).
+            await Task.Delay(Motion.Feedback);
+            copyAction.Rename(L("复制", "Copy"));
             Ui.SetGlyph(copyIcon, Glyphs.Copy);
         };
+        primaryActions.Add(copyAction);
         leading.Children.Add(copy);
         var active = _files.IsActive(record.Id);
         if (active)
         {
-            var cancel = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Cancel, 13), Ui.Text(L("取消", "Cancel"), TextRole.Body) },
-                },
-            };
+            var cancelAction = RowAction.Make(Ui.Icon(Glyphs.Cancel, IconSize.Medium), L("取消", "Cancel"), help: null, out var cancelContent);
+            var cancel = new Button { Content = cancelContent };
+            cancelAction.Attach(cancel);
             cancel.Click += (_, _) => _files.Cancel(record.Id);
+            primaryActions.Add(cancelAction);
             leading.Children.Add(cancel);
         }
         else if (record.HasAudio && record.IsFile)
         {
             // A file goes back through the file queue: a long one mustn't hold up dictating.
-            var again = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), TextRole.Body) },
-                },
-            };
-            ToolTipService.SetToolTip(again, L("用保存的音频重新转写", "Transcribes the saved audio again"));
+            var againAction = RowAction.Make(Ui.Icon(Glyphs.Refresh, IconSize.Medium), L("重新转写", "Re-transcribe"),
+                                             L("用保存的音频重新转写", "Transcribes the saved audio again"), out var againContent);
+            var again = new Button { Content = againContent };
+            againAction.Attach(again);
             again.Click += (_, _) => _files.Retry(record);
+            primaryActions.Add(againAction);
             leading.Children.Add(again);
         }
-        if (record.HasAudio && !active && !record.IsFile)
+        // An edit of a selection can't be run again without its selection, which isn't kept.
+        if (record.HasAudio && !active && !record.IsFile && !record.IsCommand)
         {
-            var retry = new Button
-            {
-                Content = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal, Spacing = 6,
-                    Children = { Ui.Icon(Glyphs.Refresh, 13), Ui.Text(L("重新转写", "Re-transcribe"), TextRole.Body) },
-                },
-                IsEnabled = _controller.State == SessionPhase.Idle,
-            };
-            ToolTipService.SetToolTip(retry, L("完成后复制到剪贴板", "Copies the result to the clipboard"));
+            var retryAction = RowAction.Make(Ui.Icon(Glyphs.Refresh, IconSize.Medium), L("重新转写", "Re-transcribe"),
+                                             L("完成后复制到剪贴板", "Copies the result to the clipboard"), out var retryContent);
+            var retry = new Button { Content = retryContent, IsEnabled = _controller.State == SessionPhase.Idle };
+            retryAction.Attach(retry);
             retry.Click += (_, _) => _controller.Retry(record, paste: false);
-            // An edit of a selection can't be run again without its selection, which isn't kept.
-            if (!record.IsCommand) leading.Children.Add(retry);
+            primaryActions.Add(retryAction);
+            leading.Children.Add(retry);
         }
-        if (!active && RedoMenu.AppliesTo(record)) leading.Children.Add(RedoMenu.Button(record, _controller));
+        if (!active && RedoMenu.AppliesTo(record))
+        {
+            var redo = RedoMenu.Button(record, _controller, out var redoLabel);
+            secondaryActions.Add(RowAction.Wrap(redo, redoLabel));
+            leading.Children.Add(redo);
+        }
         if (record.HasAudio)
         {
-            // Showing it in File Explorer on a click, saving a copy from the arrow, as on macOS.
-            var folderIcon = Ui.Icon(Glyphs.Folder, 14);
+            // Showing it in File Explorer on a click, saving a copy from the arrow, as on macOS. An icon in every tier.
+            var folderIcon = Ui.Icon(Glyphs.Folder, IconSize.Medium);
             var folder = new SplitButton { Content = folderIcon };
             Ui.Label(folder, L("在文件资源管理器中显示录音", "Show recording in File Explorer"));
             folder.Click += (_, _) => RevealRecording(record);
@@ -1091,8 +1103,43 @@ public sealed class HistoryPage : PageBase
             folder.Flyout = new MenuFlyout { Items = { reveal, save } };
             leading.Children.Add(folder);
         }
-        buttons.Children.Add(leading);
-        var delete = new Button { Content = Ui.Icon(Glyphs.Delete, 14, Palette.Brush(Tint.Red)), IsEnabled = !active };
+        // The tier is chosen from the room the star column gives: the widths the first two tiers want are measured once,
+        // the first time the row is laid out (this detail is rebuilt for another dictation or language), never per pixel.
+        var actionsHost = new Border { Child = leading, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var tier = -1;
+        var tierWidths = new double[2];
+        var measured = false;
+        void ApplyTier(int t)
+        {
+            foreach (var action in primaryActions) action.SetLabelled(t < 2);
+            foreach (var action in secondaryActions) action.SetLabelled(t < 1);
+            // All icons, as a command bar's: 4 apart rather than 8, so the row fits beside Delete at the window's minimum.
+            leading.Spacing = t < 2 ? Space.S : Space.XS;
+        }
+        actionsHost.SizeChanged += (_, e) =>
+        {
+            if (!measured)
+            {
+                measured = true;
+                for (var t = 0; t < 2; t++)
+                {
+                    ApplyTier(t);
+                    leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    tierWidths[t] = leading.DesiredSize.Width;
+                }
+            }
+            var room = e.NewSize.Width;
+            // A wider tier only with 2 DIP to spare, so a width right at a boundary doesn't flicker between two tiers.
+            var next = room >= tierWidths[0] + (tier > 0 ? 2 : 0) ? 0
+                     : room >= tierWidths[1] + (tier > 1 ? 2 : 0) ? 1
+                     : 2;
+            if (next == tier) return;
+            tier = next;
+            ApplyTier(tier);
+            leading.InvalidateMeasure();
+        };
+        buttons.Children.Add(actionsHost);
+        var delete = new Button { Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)), IsEnabled = !active };
         Ui.Label(delete, L("删除", "Delete"));
         delete.Click += async (_, _) =>
         {
@@ -1101,7 +1148,7 @@ public sealed class HistoryPage : PageBase
             _selection = null;
             _history.Delete(record);
         };
-        Grid.SetColumn(delete, 2);
+        Grid.SetColumn(delete, 1);
         buttons.Children.Add(delete);
 
         var layout = new Grid();
@@ -1125,6 +1172,76 @@ public sealed class HistoryPage : PageBase
         Grid.SetRow(actions, 4);
         layout.Children.Add(actions);
         return layout;
+    }
+
+    /// <summary>
+    /// One of the detail's actions as History's row tiers it (WO-20): an icon and a label the row can hide. Its accessible
+    /// name is always its label; its tooltip is its help while labelled, and its label once only the icon shows.
+    /// </summary>
+    private sealed class RowAction
+    {
+        private readonly TextBlock _label;
+        private readonly string? _help;
+        private FrameworkElement? _element;
+        private bool _labelled = true;
+
+        private RowAction(TextBlock label, string? help)
+        {
+            _label = label;
+            _help = help;
+        }
+
+        /// <summary>The content of an action's button, icon then label, and the action; <see cref="Attach"/> it to the button.</summary>
+        public static RowAction Make(FontIcon icon, string label, string? help, out StackPanel content)
+        {
+            var text = Ui.Text(label, TextRole.Body);
+            // A margin rather than the panel's spacing, so the icon alone has no gap after it.
+            text.Margin = new Thickness(Space.XS + 2, 0, 0, 0);
+            content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
+            return new RowAction(text, help);
+        }
+
+        /// <summary>A control built elsewhere (Redo clean-up's menu) with its label; the tooltip it has is its help.</summary>
+        public static RowAction Wrap(FrameworkElement element, TextBlock label)
+        {
+            var action = new RowAction(label, ToolTipService.GetToolTip(element) as string);
+            action.Attach(element);
+            return action;
+        }
+
+        public void Attach(FrameworkElement element)
+        {
+            _element = element;
+            Update();
+        }
+
+        /// <summary>"Copy" becoming "Copied" and back.</summary>
+        public void Rename(string label)
+        {
+            _label.Text = label;
+            Update();
+        }
+
+        public void SetLabelled(bool labelled)
+        {
+            if (_labelled == labelled) return;
+            _labelled = labelled;
+            _label.Visibility = labelled ? Visibility.Visible : Visibility.Collapsed;
+            // An icon alone is a square-ish button, 8 either side of it, rather than a text button's 11 (ButtonPadding).
+            if (_element is Control control)
+            {
+                if (labelled) control.ClearValue(Control.PaddingProperty);
+                else control.Padding = new Thickness(Space.S, 5, Space.S, 6);
+            }
+            Update();
+        }
+
+        private void Update()
+        {
+            if (_element == null) return;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_element, _label.Text);
+            ToolTipService.SetToolTip(_element, _labelled ? _help : _label.Text);
+        }
     }
 
     /// <summary>
@@ -1194,7 +1311,7 @@ public sealed class HistoryPage : PageBase
                                        record.AudioPath, L("无法保存录音", "Couldn't save the recording"));
         if (!saved) return;
         Ui.SetGlyph(icon, Glyphs.CheckMark);
-        await Task.Delay(1500);
+        await Task.Delay(Motion.Feedback);
         Ui.SetGlyph(icon, Glyphs.Folder);
     }
 

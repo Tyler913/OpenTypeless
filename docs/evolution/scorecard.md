@@ -919,3 +919,42 @@ If all three are accepted: Σ 665.875 + 11.75 = **677.625, 6.776, shown as 6.8**
   say so; it would change behaviour you just shipped, so I haven't ordered it.
 - Still yours, as before: notarisation and code signing (G2), the WinGet token, the Keychain decision (H2), a
   VoiceOver and Narrator pass by a person (F2), launch (K1).
+
+## Round 5 plan
+
+*Judge, 2026-12-11. Starting point: round 4 as reviewed (WO-19 +2.75, WO-20 +2.375, WO-21 +5.0, all "Accept pending
+CI"), **Σ 676.0, 6.76**, on `claude/evolution-round-5` at `ab2bac0`. The `ci-screenshots` branch didn't exist yet when I
+planned, so no round-4 picture has been seen: before I review round 5, I re-read the E dimensions from
+`ci-screenshots:pr-87/` and correct the baseline here if a picture contradicts a code-read score.*
+
+The owner asked for a more refined UI, judged by our taste after a study of well-made SwiftUI and WinUI apps, and for
+system- and app-level optimisation, every change on both platforms. The scout's reference study
+(`research/reference-apps-round4.md`) gave ten items; round 5 takes the eight that are navigation and polish, not new
+features, and the round-4 audit's deferred spacing finding. The HUD capsule, `AudioRecorder` and
+`SessionController.swift` lines 150–900 (PR #85) are untouched; no feature is removed.
+
+| Dimension | Weight | Round 4 | Round 5 (expected) | Gain | Why | Order |
+|---|---:|---:|---:|---:|---|---|
+| F1 Information architecture & copy | 4 | 7.25 | **8.0** | +3.0 | A search that lists settings and lands on the row; Fix lands on the fix; the window names its page; About says where the app comes from and where to report a problem | WO-22, WO-24 |
+| F2 Accessibility | 4 | 5.75 | **6.0** | +1.0 | Pages and search from the keyboard (⌘1–8 / Ctrl+1–8, ⌘F / Ctrl+F), results and landings announced; capped until a person does the VoiceOver and Narrator pass | WO-22 |
+| E3 Settings pages | 2 | 7.75 | **8.25** | +1.0 | System Settings' and Windows Settings' way-finding, each in its own place; one 4-pt rhythm across the pages | WO-22, WO-24 |
+| I2 Test coverage | 3 | 8.75 | **9.0** | +0.75 | A shared search fixture, a check that the index matches the pages, two new pictures with a scroll check | WO-22 |
+| E5 Menu-bar panel / tray flyout | 1.5 | 7.0 | **7.75** | +1.125 | The native secondary-click menu every utility has; one-line Recent rows; the Windows flyout rises from the taskbar | WO-23 |
+| E1 Brand & visual identity | 3 | 6.75 | **7.25** | +1.5 | The mark in all three menu-bar states; Windows 11's native title bars, the name said once | WO-23, WO-24 |
+| I3 Performance & reliability | 3 | 8.5 | **8.75** | +0.75 | No false stalls after sleep; the flyout stops rebuilding on every event; the paste-last closures labelled | WO-23 |
+| I1 Code health | 4 | 6.75 | **7.0** | +1.0 | A spacing lint like the font lint, and about 160 raw spacing values moved to the grid | WO-24 |
+| E7 History & Scratchpad | 1 | 7.0 | **7.25** | +0.25 | The Scratchpad's native title bar, no repeated heading | WO-24 |
+
+**Expected if all three are accepted: Σ 676.0 + 4.25 + 2.625 + 3.5 = 686.375, 6.864, shown as 6.9.** Release size:
+**2.13.0** (new, visible ways to get around (settings search, a tray menu, keyboard page switching, About) and no
+restructure; nothing a user has to relearn).
+
+Not ordered this round, and why:
+
+- **The macOS event tap off the main thread.** The one structural optimisation left from the round-4 audit. It needs
+  stall data from real use (`app.log`'s `stall` lines since 2.12.0) and a live check that a person has to run; a blind
+  move of the tap risks dropped key-ups. I'll order it when the owner sends the stall lines.
+- **`opentypeless://settings/<page>` deep links** (the scout's item 2, second half): a new feature, so a proposal only
+  (see the INDEX's Round 5 ideas).
+- **Disabled rows that say why**, the Windows Undo glyph from the bundled `FluentIcons.ttf`, spacing in Home, History and
+  the HUD's neighbours: smaller, or in files this round's orders hold for other reasons. Next round.

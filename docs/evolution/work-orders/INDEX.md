@@ -311,3 +311,91 @@ but no page is restructured and nothing breaks compatibility, so not 3.0.0; it i
 - macOS 14 / 15 support; mobile; meeting transcription.
 - Still the owner's, as before: notarisation and signing, the WinGet token, the Keychain decision, a VoiceOver and
   Narrator pass by a person, launch (K1).
+
+# Round 5
+
+*Judge, 2026-12-11. Starting point: round 4 as reviewed, **Σ 676.0, 6.76** (`../scorecard.md`, "Round 5 plan"), on
+`claude/evolution-round-5` at `ab2bac0`. The owner asked for a UI that looks more refined, judged by our taste after a
+study of well-made SwiftUI and WinUI apps (`../research/reference-apps-round4.md`), and for system- and app-level
+optimisation, both platforms in step. This round takes the study's navigation and polish items (UI refinement, not new
+features) and the round-4 audit's deferred spacing finding. The capsule's look stays frozen; no feature is removed;
+`AudioRecorder` and `SessionController.swift` lines 150–900 (PR #85) are untouched.*
+
+### Batch 1 (three Workers in parallel, disjoint files)
+
+| WO | Title | Main dimension (round 4) | Depends on | Files owned (the order has the exact lines) |
+|---|---|---|---|---|
+| [WO-22](WO-22-find-any-setting.md) | Find any setting: a shared, checked index; search in the sidebar (macOS) and the pane's AutoSuggestBox (Windows); landing on the row with a soft highlight; Fix lands on the fix; ⌘1–8 / Ctrl+1–8, ⌘F / Ctrl+F; the macOS window titled by its page | F1 (7.25), F2 (5.75), E3 (7.75), I2 (8.75) | — | `TypelessCore/SettingsIndex.{swift,cs}` + tests + `testdata/settings-search-cases.json`, `scripts/ci/test_settings_index.py` (new), `SettingsWindow.swift`, `DesignSystem.swift` (`Brand` token, `CardSection`, `CardRow`), `HomePage.swift` (`SetupIssue`, Fix), `HistoryPage.swift` (focus hook), `AppDelegate.swift` (`// MARK: - Main menu` only), `UI/SettingsWindow.xaml.cs` (not lines 33–35), `UI/SettingsPage.cs`, `UI/DesignSystem.cs`, `Pages/HomePage.cs` (`SetupIssues`, Fix), `Pages/HistoryPage.cs` (focus hook), `UISnapshots.*`, `scripts/ci/{run_snapshots,check_snapshots,test_checks}.py`, `test_design_tokens.py` (`REQUIRED_TOKENS` only), `DEVELOPMENT.md` (CI paragraph), `DESIGN.md` Settings window + Design tokens bullets, `strings.json` (append) |
+| [WO-23](WO-23-menu-bar-and-tray.md) | The menu bar and the tray: a native secondary-click menu, one-line Recent rows, the mark in the processing icon, the Windows flyout rises and stops rebuilding, StallWatch across sleep, the paste-last closures labelled | E5 (7.0), E1 (6.75), I3 (8.5) | — | `AppDelegate.swift` (`// MARK: - Status item + popover` only), `MenuPopover.swift`, `DesignSystem.swift` (`enum Logo` only), `StallWatch.swift`, `SessionController.swift` (`:1281`, `:1819` only), `TextInserter.swift` (if needed), `UI/TrayIcon.cs`, `UI/PopoverWindow.cs`, `UI/TrayMenu.cs` (new), `App.xaml.cs`, `Services/StallWatch.cs`, `DESIGN.md` panel bullet + §Diagnostics Stalls paragraph, `strings.json` (append, if any) |
+| [WO-24](WO-24-title-bars-about-rhythm.md) | The frame and the rhythm: Windows' native `TitleBar` in Settings and the Scratchpad, About as General's last section, a spacing lint and the pages moved onto the 4-pt grid | E3, E1, I1 (6.75), E7 (7.0), F1 | — | `SettingsPages.swift`, `AppsPage.swift`, `Onboarding.swift`, `ScratchpadWindow.swift`, `UI/SettingsWindow.xaml`, `UI/SettingsWindow.xaml.cs` (lines 33–35 only), `Pages/{General,Shortcut,Providers,Models,Style,Apps}Page.cs`, `UI/OnboardingWindow.cs`, `UI/ScratchpadWindow.cs`, `TypelessCore/ProjectLinks.{swift,cs}` + tests + `testdata/project-links.json`, `test_design_tokens.py` (`lint_spacing` and its tests only), `DESIGN.md` three new §UI bullets, `strings.json` (append) |
+
+Against round 4: every file above that round 4 touched (`AppDelegate.swift`, `DesignSystem.*`, `HomePage.*`,
+`HistoryPage.*`, `MenuPopover.swift`, `SettingsWindow.swift`, `SettingsPages.swift`, `AppsPage.*`, `PopoverWindow.cs`,
+`TrayIcon.cs`, `App.xaml.cs`, `StallWatch.*`, `TextInserter.swift`, `SessionController.swift`, `UISnapshots.*`, the CI
+scripts) is taken **from round 4's final head**, never from `ab2bac0` if they differ: see rule 7.
+
+### Shared files and merge rules (round 5)
+
+1. **`i18n/strings.json`**: append only; on a conflict take the union and run `python3 i18n/check.py`. Never hand-merge
+   `TranslationsJSON.swift`; regenerate it.
+2. **`docs/DESIGN.md`**: distinct places. WO-22 the **Settings window** bullet (`:308`) and the **Design tokens** bullet
+   (`:311`); WO-23 the **menu-bar panel** bullet (`:316`) and §Diagnostics' **Stalls** paragraph; WO-24 three new
+   bullets inserted between **Window sizes** (`:313`) and **Home** (`:314`). The bullets are single long lines, so a
+   Worker edits only its own lines and never reflows a neighbour.
+3. **`DesignSystem.swift`** by block: WO-22 `enum Brand` (one token), `CardSection`, `CardRow` and new helpers right after
+   `CardRow`; WO-23 `enum Logo`; WO-24 nothing. **`UI/DesignSystem.cs` belongs to WO-22.** Nobody edits `App.xaml`.
+4. **`AppDelegate.swift`** by MARK block: WO-22 `// MARK: - Main menu`, WO-23 `// MARK: - Status item + popover`; the
+   launch code (`show(page:)` calls) is nobody's: WO-22's landing works through `show(page:)` itself.
+5. **`UI/SettingsWindow.xaml.cs`**: WO-22's, except the constructor's three title-bar lines 33–35, which are WO-24's.
+   `UI/SettingsWindow.xaml` is WO-24's alone (WO-22 sets the search box from code).
+6. **`scripts/ci/test_design_tokens.py`**: WO-22 adds `"selection.soft"` to `REQUIRED_TOKENS`; WO-24 adds `lint_spacing`,
+   its tests and the strict-files test. **Merge WO-24 last** (or rerun its lint after merging the others): its lint then
+   covers WO-23's `MenuPopover.swift` and `PopoverWindow.cs`, and any value WO-23 left off the grid fails there.
+7. **Where round 5 starts.** Workers branch from `claude/evolution-round-5` only after round 4's final head (PR #87,
+   CI green, with any late review fixes) is merged into it; if round 4 changes again after they start, merge it into
+   round 5 first, then rebase each Worker's branch, never resolve round-4 hunks by hand.
+8. **The SessionController files and PR #85.** Only WO-23 touches `SessionController.swift`, at `:1281` and `:1819`;
+   nobody touches lines 150–900, `AudioRecorder`, `Microphones` or `WarmMicrophoneBackoff`. If PR #85 merges first,
+   rebase.
+9. **The settings index after WO-24.** WO-24's report lists the About section's index entries; the orchestrator adds them
+   to both `SettingsIndex` files in the merge commit and reruns `test_settings_index.py`.
+10. **A red build is a rejected work order.** One macOS and one Windows build for the merged batch; Workers commit after
+    each platform and name their compile risks (WO-22's `ScrollViewReader` in a grouped `Form` and WO-23's tray
+    `MenuFlyout` host are the round's riskiest).
+
+### What I will check for every order
+
+- The diff against its owned files and blocks; anything else needs a reason in the report.
+- `python3 i18n/check.py`, `python3 -m unittest discover -s scripts/ci -p 'test_*.py'` (the token tests, the new
+  spacing lint and settings-index check, the snapshot checks), the prompts' SHA-256, `swift test` / `dotnet test` from CI.
+- The code targets in each order's Acceptance, then the pictures it names from the `ci-screenshots` branch
+  (`pr-<n>/{macos,windows}/<scenario>/<file>`), mac and Windows side by side, against round 4's pictures in `pr-87/` for
+  regressions. The round-4 E-scores are re-read from `pr-87/` first.
+
+### Expected score and release
+
+If all three are accepted: Σ 676.0 + 4.25 (WO-22) + 2.625 (WO-23) + 3.5 (WO-24) = **686.375, 6.864, shown as 6.9**.
+**Release: 2.13.0.** Users get new, visible ways to get around (settings search that lands on the row, a native tray and
+menu-bar menu, keyboard page switching, About) and a more finished frame, but nothing is restructured or removed and
+nothing breaks compatibility, so not 3.0.0; it is more than polish on what's there, so not 2.12.1.
+
+### Not ordered in batch 1, and why
+
+- **The macOS event tap off the main thread**: the round's one structural optimisation left. It needs the owner's
+  `app.log` `stall` lines from 2.12.0 in real use and a live check by a person; ordered once the data shows the tap is
+  the cause.
+- **Spacing in Home, History, the panel's neighbours and `DesignSystem.*`**: those files are WO-22's or WO-23's this
+  round; the lint makes the next pass mechanical.
+- **Lifting shared looks into `DesignSystem.*`** (audit finding 12), **disabled rows that say why**, the Windows Undo
+  glyph from `FluentIcons.ttf`: next round.
+
+### Ideas for the owner (features; not ordered, he decides)
+
+- `opentypeless://settings/<page>` (and `…/<page>/<row>`) links, so docs, the README and support replies can open the
+  exact setting (the scout's item 2; WO-22's landing makes it a small change).
+- A "Getting started" checklist on Home that ticks itself off (key, permission, first dictation, a style), from the
+  same setup issues Fix uses.
+- Everything still open from round 4's list (model picker in plain words, stats card, local-only mode, Foundation
+  Models clean-up, macOS 14/15, mobile, meetings).
+- Still the owner's: notarisation and signing (G2), the WinGet token, the Keychain decision (H2), a VoiceOver and
+  Narrator pass by a person (F2), launch (K1).

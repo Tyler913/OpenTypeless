@@ -240,3 +240,74 @@ Batch 1 (in parallel, from the round-3 branch)
   request. The snapshot gaps listed in "Round 3 candidates" (scrolled General, CJK vocabulary, wide Vocabulary) can
   ride on WO-16's script changes if the Worker has room; they are not required.
 - **The capsule's look**: frozen by the owner.
+
+## Round 4
+
+*Judge, 2026-12-11. Baseline: 2.11.0 (`aed004b`, PR #86) at **6.659** (Σ 665.875), judged from code and CI's
+automated checks: the round-4 pictures couldn't be reached (`../scorecard.md`, "Round 4 baseline"; audit
+`../research/audit-round4.md`). The owner's emphasis: a more refined UI first, then performance, responsiveness and
+robustness, both platforms in step, official frameworks only. The capsule's look stays frozen; no feature is removed;
+no new features are ordered (ideas are listed below for the owner).*
+
+### Batch 1 (three Workers in parallel, disjoint files)
+
+| WO | Title | Main dimension (baseline) | Depends on | Files owned (the order has the exact lines) |
+|---|---|---|---|---|
+| [WO-19](WO-19-settings-additions-and-below-the-fold.md) | 2.11.0's Settings additions finished (Providers grouped with marks, Links behind one disclosure with distinct names, the capsule's page name) and CI that sees below the fold and History's full action row | E3 (7.5), F1 (7.0), F2 (5.75), I2 (8.5), J1 (7.25) | — | `SettingsPages.swift` (Providers, `ProviderCard`, `LinksSection`), `AppsPage.swift` + `Pages/AppsPage.cs` (monogram visibility), `Pages/ProvidersPage.cs`, `Pages/ShortcutPage.cs` (Links), `UISnapshots.*`, `scripts/ci/{run_snapshots,check_snapshots,test_checks}.py`, `DEVELOPMENT.md` (CI paragraph), the capsule string at `SessionController.swift:2057` and `SessionController.Automation.cs:295`, `DESIGN.md` Providers + links bullets, `strings.json` (append) |
+| [WO-20](WO-20-history-home-panel-respond.md) | History's action row in three tiers that always fit; one feedback timing and quiet motion on tokens; Windows Undo glyph; Windows Home renders only on change | E7 (6.5), E5 (6.75), E2 (7.75), E1 (6.5), I3 (8.0) | — | `HomePage.swift`, `HistoryPage.swift`, `MenuPopover.swift` (copy feedback), `SettingsWindow.swift` (detail transition), `DesignSystem.swift` + `UI/DesignSystem.cs` (`Motion.feedback` only), `Pages/HomePage.cs`, `Pages/HistoryPage.cs`, `PopoverWindow.cs`, `Glyphs.cs`, `RedoMenu.cs` (if needed), `test_design_tokens.py`, `DESIGN.md` Home/History/panel + Motion lines, `strings.json` (append) |
+| [WO-21](WO-21-nothing-waits-on-the-ui-thread.md) | Nothing waits on the UI thread: macOS delivery probes awaited off main, History and ledger writes through a tested `WriteQueue` on both, macOS import off main with Windows' limit, a stall line in `app.log` on both | A1 (9.25), I1 (6.5), I3, J3 (6.5) | — | `FocusProbe.swift`, `TextInserter.swift`, `SessionController.swift` (the six probe call sites, all after line 1200), `History.swift`, `UsageStore.swift`, `SettingsFile.swift`, `AppDelegate.swift`, `StallWatch.swift` (new), `TypelessCore/WriteQueue.{swift,cs}` + tests, `Services/History.cs`, `Services/UsageStore.cs`, `Services/StallWatch.cs` (new), `App.xaml.cs`, `TrayIcon.cs` (the `WM_ENDSESSION` line), `DESIGN.md` §Delivery, undo sentence, §Persistence, §Diagnostics |
+
+### Shared files and merge rules (round 4)
+
+1. **`i18n/strings.json`**: append only; on a conflict take the union and run `python3 i18n/check.py`. Never hand-merge
+   `TranslationsJSON.swift`.
+2. **`docs/DESIGN.md`**: distinct places — WO-19 the Providers "The page." bullet and the links bullet (`:230`, `:237`);
+   WO-20 §UI's Home, History and panel lines and the Motion line; WO-21 §Delivery, the undo sentence (`:228`),
+   §Persistence, §Diagnostics. Merge each order's hunks as they are.
+3. **`DesignSystem.*` and `Glyphs.cs` belong to WO-20** (one token, one glyph). WO-19 leaves a local 1.5 s constant
+   marked `// WO-20: Motion.feedback` in the Links section; whichever lands second, the orchestrator points it at
+   `Motion.feedback` in the merge commit.
+4. **The snapshot scripts and `UISnapshots.*` belong to WO-19.** WO-20's action-row acceptance is judged on WO-19's
+   seeded recording once both land.
+5. **The SessionController files.** WO-19 changes one string line in each; WO-21 the macOS probe call sites after line
+   1200; nobody touches lines 150–900 of `SessionController.swift`, `AudioRecorder`, `Microphones` or
+   `WarmMicrophoneBackoff` (PR #85, `fix/airpods-warm-mic-lag`, another task's work). If PR #85 merges first, rebase,
+   don't resolve its hunks by hand.
+6. **A red build is a rejected work order.** Start one macOS and one Windows build for the merged batch; Workers commit
+   after each platform and name their compile risks (WO-21's Swift concurrency is the riskiest of the round).
+
+### What I will check for every order
+
+- The diff against its owned files; anything else needs a reason in the report.
+- `python3 i18n/check.py`, `python3 scripts/ci/test_design_tokens.py`, the `scripts/ci` unit tests, the prompts'
+  SHA-256, `swift test` / `dotnet test` from CI.
+- The code targets in each order's Acceptance. If the orchestrator can get the CI pictures, the pictures named there,
+  mac and Windows side by side, including WO-19's new `bottom-*` captures; the round-4 E-scores are re-read from them
+  either way.
+
+### Expected score and release
+
+If all three are accepted: Σ 665.875 + 3.75 (WO-19) + 3.0 (WO-20) + 5.0 (WO-21) = **677.625, 6.776, shown as 6.8**.
+**Release: 2.12.0.** Every change is visible or felt (tidier Settings, an action row that fits, motion, no hitches),
+but no page is restructured and nothing breaks compatibility, so not 3.0.0; it is more than a fix release, so not
+2.11.1.
+
+### Not ordered in batch 1, and why
+
+- **Spacing on the 4-point grid** (audit finding 11: 94 of 135 macOS literals and 52 of 82 Windows `Spacing` values are
+  off it) and **lifting the shared looks into `DesignSystem.*`** (finding 12). Real craft gains, but they touch every
+  page file that batch 1 is editing. Batch 2, with a spacing lint in strict files.
+- **Gating `paste-last`, `undo-last` and `redo-last` links behind the switch**: an owner decision (below).
+- **The capsule's look**: frozen by the owner.
+
+### Ideas for the owner (features; not ordered, he decides)
+
+- Put the links that act without the microphone behind "Let links start dictation" (security; see the scorecard).
+- A model picker that names models in plain words, with speed and price per hour.
+- A shareable stats card from Home (words this month, time saved).
+- A Home that scrolls into History (a 3.0-class rework).
+- A per-dictation "what left this Mac / PC" receipt, and a one-switch local-only mode.
+- On-device clean-up with Apple's Foundation Models where available.
+- macOS 14 / 15 support; mobile; meeting transcription.
+- Still the owner's, as before: notarisation and signing, the WinGet token, the Keychain decision, a VoiceOver and
+  Narrator pass by a person, launch (K1).

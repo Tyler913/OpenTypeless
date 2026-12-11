@@ -1265,10 +1265,12 @@ final class SessionController: ObservableObject {
         let canPaste = deliverByPaste && !isLocked
         let sameWindow = canPaste ? await place.isInFront() : false
         let selectionNow = sameWindow && source == .accessibility ? await SelectedText.selection(at: place) : nil
+        // Asked off the main thread (see FocusProbe), only where the edit could still go over the selection.
+        var editable = true
+        if sameWindow { editable = await FocusProbe.focusedTarget() != .notEditable }
         let delivery = SelectionCommand.delivery(
             canPaste: canPaste, sameWindow: sameWindow, original: original, source: source, selectionNow: selectionNow,
-            inputSinceRead: SelectedText.InputMark.now() != mark,
-            editable: !sameWindow || FocusProbe.focusedTarget() != .notEditable)
+            inputSinceRead: SelectedText.InputMark.now() != mark, editable: editable)
         guard isCurrent(generation) else { return "cancelled" }
         if case let .clipboard(reason) = delivery {
             note("edit → clipboard (\(reason))")
@@ -1488,7 +1490,16 @@ final class SessionController: ObservableObject {
             }
             return "scratchpad"
         }
-        let target = deliverByPaste ? FocusProbe.focusedTarget() : .notEditable
+        // What has focus is asked off the main thread (see FocusProbe), where every key on the Mac would wait for the
+        // answer; Esc, the screen locking or a new dictation can come meanwhile.
+        var target = FocusProbe.Target.notEditable
+        if deliverByPaste {
+            target = await FocusProbe.focusedTarget()
+            guard isCurrent(generation) else {
+                note("deliver → cancelled while focus was checked")
+                return "cancelled"
+            }
+        }
         let otherSettings = deliverByPaste && !suits(dictation)
         if target == .notEditable || deliverByPaste && focusMoved || otherSettings {
             let reason = target == .notEditable ? "focus not editable" : otherSettings ? "an app with other settings in front" : "another app in front"
@@ -1500,14 +1511,14 @@ final class SessionController: ObservableObject {
             return "copied"
         }
         // The fitted text goes in only while the cursor is still where it was read; otherwise the text as cleaned up does.
-        let fit = fitToCursor(text)
+        let fit = await fitToCursor(text)
         var fits = fit != nil
         let outcome = await TextInserter.insert(
             fit?.text ?? text, fallback: text, restoreClipboard: settings.restoreClipboard,
             shouldPaste: { self.isCurrent(generation) && self.deliverByPaste && !self.focusMoved && self.suits(dictation) },
             stillFits: {
                 guard let fit else { return true }
-                fits = FocusProbe.isCursorStill(at: fit.surroundings)
+                fits = await FocusProbe.isCursorStill(at: fit.surroundings)
                 if !fits { self.note("fitted text not used: the cursor moved, or couldn't be checked") }
                 return fits
             })
@@ -1594,8 +1605,8 @@ final class SessionController: ObservableObject {
     /// The text with its spacing and capitalisation fitted to the text around the cursor (see InsertionJoiner), and where
     /// that was read; nil when fitting is off, the field can't be read, or nothing needs changing. History keeps the
     /// cleaned text: this is only how it goes in.
-    private func fitToCursor(_ text: String) -> (text: String, surroundings: FocusProbe.Surroundings)? {
-        guard settings.fitToSurroundingText, let surroundings = FocusProbe.textAroundCursor() else { return nil }
+    private func fitToCursor(_ text: String) async -> (text: String, surroundings: FocusProbe.Surroundings)? {
+        guard settings.fitToSurroundingText, let surroundings = await FocusProbe.textAroundCursor() else { return nil }
         let result = InsertionJoiner.fit(text, before: surroundings.before, after: surroundings.after,
                                          vocabulary: settings.vocabularyList, isCommonWord: EditWatcher.isCommonWord)
         guard !result.changes.isEmpty else { return nil }
@@ -1793,8 +1804,13 @@ final class SessionController: ObservableObject {
             retry(records[index], paste: released && !isLocked, target: target)
         case let .paste(index):
             let text = records[index].outputText
+            // What has focus is asked off the main thread (see FocusProbe); Esc, the screen locking or a new dictation
+            // can drop this meanwhile, and then the HUD and the clipboard are left alone.
+            var pasteHere = released && isInFront(target)
+            if pasteHere { pasteHere = await FocusProbe.focusedTarget() != .notEditable }
+            guard pasteLastIsCurrent(id) else { return }
             // The keys still held, another app in front, or focus on something that can't take text: the clipboard.
-            guard released, isInFront(target), FocusProbe.focusedTarget() != .notEditable else {
+            guard pasteHere else {
                 note("paste last dictation → clipboard")
                 TextInserter.copyToClipboard(text)
                 hud.show(.copied, autoHideAfter: 1.6)
@@ -1891,15 +1907,25 @@ final class SessionController: ObservableObject {
             } else {
                 try? await Task.sleep(nanoseconds: 300_000_000)
             }
-            self?.takeBackInsertion()
+            await self?.takeBackInsertion()
         }
     }
 
-    private func takeBackInsertion() {
+    private func takeBackInsertion() async {
         guard state == .idle else { return }
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let before = lastInsertion.flatMap {
-            FocusProbe.textAroundCursor(before: min($0.text.utf16.count + 64, 4000), after: 0)?.before
+        let insertion = lastInsertion
+        // Read off the main thread (see FocusProbe), like the Windows app's.
+        var before: String?
+        if let insertion {
+            before = await FocusProbe.textAroundCursor(before: min(insertion.text.utf16.count + 64, 4000), after: 0)?.before
+        }
+        // A dictation started, another insertion went in, or another app came to the front while the field was read:
+        // nothing is taken back (⌘Z would go to an app the check never looked at), as on Windows.
+        guard state == .idle, lastInsertion == insertion,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == front else {
+            note("undo last insertion → superseded while the field was read")
+            return
         }
         var verdict = InsertionUndo.check(lastInsertion, frontApp: front.map { String($0) },
                                           now: ProcessInfo.processInfo.systemUptime, textBeforeCursor: before)
@@ -2053,8 +2079,12 @@ final class SessionController: ObservableObject {
     /// What an opentypeless:// link asks for (see `AppLink`), from Shortcuts, a launcher, a script or a web page.
     func open(_ link: AppLink) {
         note("link → \(link)")
-        if link.opensMicrophone, !settings.linksStartDictation {
-            hud.show(.error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcuts")),
+        // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
+        // any web page can offer a link, and paste-last would put the last dictation into that page.
+        if link.needsPermission, !settings.linksStartDictation {
+            hud.show(.error(link.opensMicrophone
+                            ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
+                            : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")),
                      autoHideAfter: 3)
             return
         }

@@ -68,11 +68,30 @@ enum UISnapshots {
                     // activity grid before 306b88c) shows up in the default and narrow pictures.
                     let name = "\(language.rawValue)-\(page.rawValue).png"
                     let wide = page == .home || page == .history
+                    // `--bottom`: the long pages at the default size scrolled to their end too, right after their
+                    // first screen (check_snapshots.py checks that the two differ).
+                    let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil
                     try save(NSHostingView(rootView: view), sizes: [
                         (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
-                    ])
+                    ], scrolledToEnd: end.map { (settingsDefault, $0) })
+                    // `--links`: the Shortcut page's links at the minimum size, the disclosure's header (with its count)
+                    // at the top and its rows under it, open as in every snapshot (WO-19 R3). The grouped form lays out
+                    // only what it shows, so the page isn't scrolled to them: the page's scaffold holds the Links section
+                    // alone, at the page's own width beside the sidebar, which is the form that section is in.
+                    if links && page == .shortcut {
+                        let section = HStack(spacing: 0) {
+                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                            Divider()
+                            PageScaffold(page: .shortcut) { LinksSection(settings: AppSettings.shared) }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .environment(\.controlActiveState, .key)
+                        try save(NSHostingView(rootView: section), size: settingsMinimum,
+                                 to: dir.appendingPathComponent("links-\(language.rawValue).png"))
+                    }
                 }
             }
             for step in OnboardingStep.allCases {
@@ -190,6 +209,17 @@ enum UISnapshots {
         try capture(window, to: dir.appendingPathComponent("popover-live.png"))
     }
 
+    /// `--bottom` (run_snapshots.py passes it in the English and German scenarios): `bottomPages` are also captured at
+    /// the default size scrolled to their end, as `bottom-<lang>-<page>.png`. Not in a `--live` run.
+    static var bottom: Bool { CommandLine.arguments.contains("--bottom") && !live }
+
+    /// `--links` (run_snapshots.py passes it in the German and French scenarios): the Shortcut page's links are also
+    /// captured at the minimum size, as `links-<lang>.png`. Not in a `--live` run.
+    static var links: Bool { CommandLine.arguments.contains("--links") && !live }
+
+    /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
+    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .models, .apps]
+
     /// `--live`: show windows on screen briefly and capture them with the window server, so Liquid
     /// Glass (which offscreen rendering can't draw) shows up as it really looks.
     static var live: Bool { CommandLine.arguments.contains("--live") }
@@ -294,8 +324,11 @@ enum UISnapshots {
     }
 
     /// Lays one view out at each size in turn, in one window, and captures it where a URL is given (nil: only laid out,
-    /// a step the window goes through). A `--live` run captures the real window once, at its own size.
-    private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false) throws {
+    /// a step the window goes through). `scrolledToEnd`: at that size, after its capture, the page's scroll view is
+    /// scrolled to its end and captured again to that URL, then scrolled back to the top for the sizes after it. A
+    /// `--live` run captures the real window once, at its own size.
+    private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false,
+                             scrolledToEnd: (size: NSSize, url: URL)? = nil) throws {
         guard let size = sizes.first?.size else { return }
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
@@ -323,19 +356,73 @@ enum UISnapshots {
         for (size, url) in sizes {
             window.setContentSize(size)
             view.frame = NSRect(origin: .zero, size: size)
-            view.layoutSubtreeIfNeeded()
-            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-            // Again after the run loop: a view that recounts from its measured width (the activity grid) settles then.
-            view.layoutSubtreeIfNeeded()
+            settle(view)
             guard let url else { continue }
-            guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
-                throw failure("No bitmap for \(url.lastPathComponent)")
+            try writeBitmap(of: view, to: url)
+            guard let end = scrolledToEnd, end.size == size else { continue }
+            // The page's own scroll view: right of the sidebar, the largest one there that has more to show.
+            if let scrollView = pageScrollView(in: view) {
+                scroll(scrollView, toEnd: true)
+                settle(view)
+                try writeBitmap(of: view, to: end.url)
+                scroll(scrollView, toEnd: false)
+                settle(view)
+            } else {
+                // Captured anyway: check_snapshots.py then reports a picture no different from the first screen.
+                print("\(end.url.lastPathComponent): no scroll view with more to show right of the sidebar")
+                try writeBitmap(of: view, to: end.url)
             }
-            view.cacheDisplay(in: view.bounds, to: rep)
-            guard let data = rep.representation(using: .png, properties: [:]) else {
-                throw failure("PNG encoding failed for \(url.lastPathComponent)")
-            }
-            try data.write(to: url)
         }
+    }
+
+    /// Lays `view` out, lets the run loop turn, and lays it out again: a view that recounts from its measured width
+    /// (the activity grid) settles then.
+    private static func settle(_ view: NSView) {
+        view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        view.layoutSubtreeIfNeeded()
+    }
+
+    private static func writeBitmap(of view: NSView, to url: URL) throws {
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            throw failure("No bitmap for \(url.lastPathComponent)")
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else {
+            throw failure("PNG encoding failed for \(url.lastPathComponent)")
+        }
+        try data.write(to: url)
+    }
+
+    /// The Settings page's scroll view in a snapshot of the sidebar beside the page: of the scroll views right of
+    /// the sidebar (220 pt) whose content is taller than what they show, the one that shows the most. A text editor
+    /// inside the page is smaller than the page's own.
+    private static func pageScrollView(in root: NSView) -> NSScrollView? {
+        var found: [NSScrollView] = []
+        func visit(_ view: NSView) {
+            if let scrollView = view as? NSScrollView { found.append(scrollView) }
+            view.subviews.forEach(visit)
+        }
+        visit(root)
+        return found
+            .filter { scrollView in
+                let frame = scrollView.convert(scrollView.bounds, to: root)
+                guard frame.minX >= 200, let document = scrollView.documentView else { return false }
+                return document.frame.height > scrollView.contentView.bounds.height + 1
+            }
+            .max { a, b in a.bounds.width * a.bounds.height < b.bounds.width * b.bounds.height }
+    }
+
+    /// Scrolls to the end of the content (`toEnd`) or back to its top, as far as the clip view allows.
+    private static func scroll(_ scrollView: NSScrollView, toEnd: Bool) {
+        let clip = scrollView.contentView
+        guard let document = scrollView.documentView else { return }
+        var target = clip.bounds
+        let far = document.frame.height + target.height
+        // A flipped document (SwiftUI's) ends at its greatest y, an unflipped one at its least; the clip view keeps the
+        // origin within the document and its insets.
+        target.origin.y = document.isFlipped == toEnd ? far : -far
+        clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
+        scrollView.reflectScrolledClipView(clip)
     }
 }

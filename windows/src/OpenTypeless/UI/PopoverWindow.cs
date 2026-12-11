@@ -599,7 +599,8 @@ public sealed class PopoverWindow : Window
             _copiedId = record.Id;
             RefreshIfOpen();
             var timer = DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromSeconds(1.2);
+            // One feedback timing everywhere (WO-20): the check holds as long as History's "Copied".
+            timer.Interval = Motion.Feedback;
             timer.IsRepeating = false;
             timer.Tick += (_, _) =>
             {
@@ -657,7 +658,8 @@ public sealed class PopoverWindow : Window
 
         // Takes back what the last dictation put in the window that had focus before the panel opened.
         var undoAction = ShortcutAction.UndoLastInsertion;
-        var undoLast = Command(Glyphs.Cancel, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
+        // The Undo arrow, as macOS' arrow.uturn.backward: a ✕ beside Quit read as "close the panel" (WO-20).
+        var undoLast = Command(Glyphs.Undo, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
                                enabled: State == SessionPhase.Idle && _controller.LastInsertion != null);
         undoLast.Click += (_, _) =>
         {
@@ -685,7 +687,10 @@ public sealed class PopoverWindow : Window
     {
         var button = new Button
         {
-            Content = Ui.Icon(glyph, IconSize.Medium),
+            // A glyph past the app's icon font is one of Windows' own (Segoe Fluent Icons), a FontIcon's default font.
+            Content = glyph.Length == 1 && glyph[0] > Glyphs.Last
+                ? new FontIcon { Glyph = glyph, FontSize = IconSize.Medium }
+                : Ui.Icon(glyph, IconSize.Medium),
             Style = Subtle,
             HorizontalAlignment = HorizontalAlignment.Center,
             IsEnabled = enabled,

@@ -31,6 +31,18 @@ enum SettingsFile {
         return SettingsTransfer.export(values, platform: platform, appVersion: version)
     }
 
+    /// A settings file is a few hundred KB at most; anything bigger was picked by mistake and reads as no settings file,
+    /// as on Windows.
+    static let maxImportBytes = 20_000_000
+
+    /// The plan in the file at `url`, read and parsed on the calling thread (off the main one: see
+    /// `SettingsFileSection`); nil when it can't be read, is too big, or isn't a settings file.
+    static func read(_ url: URL) -> SettingsTransfer.Plan? {
+        let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.intValue ?? 0
+        guard size <= maxImportBytes, let data = try? Data(contentsOf: url), data.count <= maxImportBytes else { return nil }
+        return try? SettingsTransfer.read(data, platform: platform)
+    }
+
     /// Writes what `plan` holds, setting by setting; one this app can't read (a snippet list in another shape) is left as
     /// it is and named in the answer.
     @MainActor
@@ -66,6 +78,12 @@ enum SettingsFile {
         default: return false
         }
     }
+}
+
+/// A plan handed back from the read off the main thread (see `SettingsFileSection`). Its values are plain JSON values,
+/// read once and not shared.
+private struct ImportedPlan: @unchecked Sendable {
+    let plan: SettingsTransfer.Plan?
 }
 
 /// The file Export writes.
@@ -133,17 +151,22 @@ struct SettingsFileSection: View {
         case let .failure(error):
             message = L("未能读取：", "Couldn't read it: ") + error.localizedDescription
         case let .success(url):
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url), let plan = try? SettingsTransfer.read(data, platform: SettingsFile.platform) else {
-                message = L("这不是 OpenTypeless 的设置文件。", "That isn't an OpenTypeless settings file.")
-                return
+            // Read and parsed off the main thread (a file on a slow network share, or a big one picked by mistake);
+            // the answer is shown here, on it.
+            Task { @MainActor in
+                let scoped = url.startAccessingSecurityScopedResource()
+                let outcome = await Task.detached(priority: .userInitiated) { ImportedPlan(plan: SettingsFile.read(url)) }.value
+                if scoped { url.stopAccessingSecurityScopedResource() }
+                guard let plan = outcome.plan else {
+                    message = L("这不是 OpenTypeless 的设置文件。", "That isn't an OpenTypeless settings file.")
+                    return
+                }
+                guard !plan.values.isEmpty else {
+                    message = L("这个文件里没有可以导入的设置。", "There's nothing in that file to import.")
+                    return
+                }
+                pending = plan
             }
-            guard !plan.values.isEmpty else {
-                message = L("这个文件里没有可以导入的设置。", "There's nothing in that file to import.")
-                return
-            }
-            pending = plan
         }
     }
 

@@ -368,4 +368,10 @@ public struct UsageLedger: Equatable, Sendable {
         guard !isUnreadable, let data = jsonData() else { return }
         try? data.write(to: url, options: .atomic)
     }
+
+    /// The same save, written by `queue` off the calling thread (the bytes are encoded here, now).
+    public func save(to url: URL, through queue: WriteQueue) {
+        guard !isUnreadable, let data = jsonData() else { return }
+        queue.enqueue(data, to: url)
+    }
 }

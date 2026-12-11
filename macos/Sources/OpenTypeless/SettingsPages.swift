@@ -659,44 +659,97 @@ struct ShortcutPage: View {
     }
 }
 
-/// opentypeless:// links (see `AppLink`): whether they may open the microphone, and each one with what it does, to copy
-/// into Shortcuts, a launcher, a script or a Stream Deck.
-private struct LinksSection: View {
+/// opentypeless:// links (see `AppLink`): whether they may open the microphone, and, folded away under one row, each
+/// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck.
+struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
+    /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
+    @State private var linksOpen = UISnapshots.active
+    /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
+    private static let copiedFeedback: TimeInterval = Motion.feedback
+    /// Where the disclosure's label starts, measured from its chevron in the pictures (`bottom-*-shortcut.png`: the
+    /// chevron at the row's leading edge, the label 12 pt in): the rows start under the label, not under the chevron.
+    private static let labelInset: CGFloat = Space.m
+    /// CardRow's vertical padding outside a form.
+    private static let rowVerticalPadding: CGFloat = 9
+
+    /// Spelled out, since the UI snapshots (another file) make one too: a memberwise init can't be relied on to be
+    /// visible there with private state in the struct.
+    init(settings: AppSettings) {
+        self.settings = settings
+    }
 
     var body: some View {
         CardSection(title: L("链接", "Links"),
                     help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
                             "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
             CardRow(title: L("允许链接开始听写", "Let links start dictation"),
-                    help: L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
-                            "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+                    help: L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
+                            "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
                     isOn: $settings.linksStartDictation)
-            ForEach(AppLink.examples, id: \.self) { link in
-                CardDivider()
-                CardRow(title: Self.summary(of: link)) {
-                    HStack(spacing: 8) {
-                        Text(link)
-                            .textStyle(.caption)
-                            .monospaced()
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                        Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(link, forType: .string)
-                            copied = link
-                        } label: {
-                            Image(systemName: copied == link ? "checkmark" : "doc.on.doc")
-                        }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help(L("复制链接", "Copy link"))
-                        .accessibilityLabel(L("复制链接", "Copy link"))
+            CardDivider()
+            DisclosureGroup(isExpanded: $linksOpen) {
+                // A grouped form lays a disclosure's content out as one row of its own, with no separators or padding
+                // between the views in it (CardDivider and rowPadding draw nothing there), so the rows draw a card's:
+                // a hairline between them and CardRow's vertical padding, set in under the disclosure's label.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
+                        if index > 0 { CardDivider(inset: 0) }
+                        row(link)
                     }
+                }
+                .environment(\.inSettingsForm, false)
+                .padding(.leading, Self.labelInset)
+            } label: {
+                HStack(spacing: Space.s) {
+                    Text(L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")).textStyle(.body)
+                    Spacer(minLength: Space.m)
+                    Text(String(AppLink.examples.count))
+                        .textStyle(.body)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
                 }
             }
         }
+    }
+
+    /// A link: what it does, the link under it (monospaced, selectable, wrapping anywhere it must), and its copy button,
+    /// named after what it does so VoiceOver tells the ten apart.
+    private func row(_ link: String) -> some View {
+        let summary = Self.summary(of: link)
+        return HStack(alignment: .center, spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary)
+                    .textStyle(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(link)
+                    .textStyle(.caption)
+                    .monospaced()
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Space.m)
+            Button {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(link, forType: .string)
+                copied = link
+                DispatchQueue.main.asyncAfter(deadline: .now() + Self.copiedFeedback) {
+                    if copied == link { copied = nil }
+                }
+            } label: {
+                Image(systemName: copied == link ? "checkmark" : "doc.on.doc").frame(width: IconSize.medium)
+            }
+            // Small and bordered, as History's actions: a bare glyph read as decoration, not a button.
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(L("复制链接", "Copy link"))
+            .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
+        }
+        // CardRow's own padding and height outside a form (the form's own rows measure 44 pt and more).
+        .padding(.vertical, Self.rowVerticalPadding)
+        .frame(minHeight: 42)
     }
 
     /// What `link` does, in a few words.
@@ -774,8 +827,9 @@ struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
 
 // MARK: - Providers
 
-/// The providers that are set up (in use, or with a key or address of their own), and an Add menu with the rest, grouped
-/// by what they do, so the page stays short however many providers there are.
+/// The providers that are set up (in use, or with a key or address of their own), then the rest under their groups (what
+/// they do), a row each with Add, as Internet Accounts lists what you could add; Add provider at the end of the title
+/// has the same, for a long page.
 struct ProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @State private var expanded: Set<ProviderID> = []
@@ -786,8 +840,10 @@ struct ProvidersPage: View {
         PageScaffold(page: .providers,
                      help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                              "Add API keys. Speech-to-text and clean-up can use different providers.")
-                         + "\n\n" + L("这里只列出已经设置的服务商，其他的在「添加服务商」里。",
-                                       "Only the providers you've set up are listed; add others with Add provider.")) {
+                         + "\n\n" + L("上面的卡片是已经设置的服务商：点开可以填写 Key 和接口地址、测试或移除。下面按用途列出其他服务商，点「添加」即可加入，也可以用顶部的「添加服务商」。",
+                                       "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.")
+                         + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
+                                       "Keys stay on this Mac, in a file only your account can read.")) {
             if !available.isEmpty { addMenu }
         } content: {
             ForEach(listed) { id in
@@ -799,14 +855,15 @@ struct ProvidersPage: View {
                     expanded.remove(id)
                 })
             }
-            // The providers not set up yet, under the ones that are, as Internet Accounts lists what you could add: a row
-            // each, with what it does and Add.
-            if !available.isEmpty {
-                CardSection(title: L("其他服务商", "Other providers")) {
-                    ForEach(available) { id in
-                        CardRow(title: id.displayName, subtitle: id.capabilityLine) {
-                            Button(L("添加", "Add")) { add(id) }
-                                .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+            // The providers not set up yet, under the ones that are: a section for each group with any left, in the Add
+            // menu's order, each provider with its mark and Add. The group's title says what they do.
+            ForEach(ProviderGroup.allCases, id: \.self) { group in
+                let ids = available.filter { $0.group == group }
+                if !ids.isEmpty {
+                    CardSection(title: group.title) {
+                        ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+                            if index > 0 { CardDivider(inset: Space.l + ProviderMark.size + Space.m) }
+                            ProviderAddRow(id: id) { add(id) }
                         }
                     }
                 }
@@ -854,17 +911,47 @@ struct ProvidersPage: View {
     }
 }
 
-extension ProviderID {
-    /// What the provider can do here, under its name where it isn't in use yet.
-    var capabilityLine: String {
-        if isLocal { return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed") }
-        if supportsSTT && supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
-        return supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
+/// A provider's mark: the Apps page's monogram tile (28 pt, the name's first character), so the cards and the rows
+/// below them have something to scan by. Hidden from VoiceOver: the name beside it is read.
+private struct ProviderMark: View {
+    static let size: CGFloat = 28
+    let id: ProviderID
+
+    var body: some View {
+        AppMonogram(name: id.displayName)
+    }
+}
+
+/// A provider not set up yet: its mark, its name (with a line for the local ones, which need no key) and Add.
+private struct ProviderAddRow: View {
+    let id: ProviderID
+    let add: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            ProviderMark(id: id)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(id.displayName).textStyle(.body)
+                // The group says what the others do; "no key" is what sets a local one apart.
+                if id.isLocal {
+                    Text(L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: Space.m)
+            Button(L("添加", "Add"), action: add)
+                .controlSize(.small)
+                .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+        }
+        .rowPadding(.horizontal, Space.l)
+        .rowPadding(.vertical, Space.s)
     }
 }
 
 extension ProviderGroup {
-    /// The heading of the providers of this group in the Add menu.
+    /// The heading of the providers of this group, in the Add menu and over their rows on the page.
     var title: String {
         switch self {
         case .both: return L("语音转文字和文字整理", "Speech-to-text and clean-up")
@@ -887,7 +974,8 @@ private struct ProviderCard: View {
     var body: some View {
         Card {
             Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
-                HStack(spacing: 12) {
+                HStack(spacing: Space.m) {
+                    ProviderMark(id: id)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(id.displayName).textStyle(.headline)
                         Text(usage).textStyle(.caption).foregroundStyle(.secondary)
@@ -902,8 +990,8 @@ private struct ProviderCard: View {
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
-                .rowPadding(.horizontal, 14)
-                .rowPadding(.vertical, 11)
+                .rowPadding(.horizontal, Space.l)
+                .rowPadding(.vertical, Space.m)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

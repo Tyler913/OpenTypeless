@@ -54,6 +54,19 @@ public sealed class HomePage : PageBase
     private (int Start, int Length)? _restoreFocus;
     /// <summary>Whether the box has had its one chance to take the keyboard focus, as the page first appears.</summary>
     private bool _offeredFocus;
+    /// <summary>
+    /// Gathers the usage, price and history changes of one burst (a dictation raises several within a second) into one
+    /// look at what Home shows (WO-20): 250 ms after the last of them.
+    /// </summary>
+    private readonly DispatcherQueueTimer _renderDelay;
+    /// <summary>What Home drew last (<see cref="RenderKey"/>): a change that leaves it the same redraws nothing.</summary>
+    private (string Figures, string Recent, string Others)? _shownKey;
+    /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
+    private bool _stale;
+    /// <summary>The four figures as drawn, to update in place when only they changed; null when none are shown.</summary>
+    private FigureViews? _figureViews;
+    /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
+    private Border? _recentCard;
 
     public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: 1012, showsTitle: false)
     {
@@ -61,6 +74,11 @@ public sealed class HomePage : PageBase
         _controller = controller;
         Body.Spacing = Space.XL;
         _openedEmpty = _usage.Ledger.IsEmpty;
+        _renderDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
+        _renderDelay.Interval = TimeSpan.FromMilliseconds(250);
+        _renderDelay.IsRepeating = false;
+        _renderDelay.Tick += (_, _) => RenderIfChanged();
+        _window.AppWindow.Changed += OnWindowChanged;
         _usage.Changed += OnChanged;
         _prices.Changed += OnChanged;
         _history.Changed += OnChanged;
@@ -78,6 +96,8 @@ public sealed class HomePage : PageBase
 
     protected override void OnClosed()
     {
+        _renderDelay.Stop();
+        _window.AppWindow.Changed -= OnWindowChanged;
         _usage.Changed -= OnChanged;
         _prices.Changed -= OnChanged;
         _history.Changed -= OnChanged;
@@ -85,7 +105,112 @@ public sealed class HomePage : PageBase
         if (_controller != null) _controller.StateChanged -= OnSessionChanged;
     }
 
-    private void OnChanged() => DispatcherQueue.TryEnqueue(Render);
+    /// <summary>The usage, the prices or the history changed (from any thread): looked at once the burst is over.</summary>
+    private void OnChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        _renderDelay.Stop();
+        _renderDelay.Start();
+    });
+
+    /// <summary>
+    /// Whether anyone can see Home: hidden, the window has taken the page out already (<see cref="OnClosed"/>); minimised,
+    /// a redraw would be for nobody.
+    /// </summary>
+    private bool WindowShowing =>
+        _window.IsVisible
+        && _window.AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter
+        {
+            State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized,
+        };
+
+    /// <summary>Back from minimised: what changed meanwhile is drawn now, once.</summary>
+    private void OnWindowChanged(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+    {
+        if (_stale && WindowShowing) RenderIfChanged();
+    }
+
+    /// <summary>
+    /// Draws what changed since the last render, and nothing when nothing Home shows did (most of a dictation's history
+    /// changes: its record being created, recording and processing). When only the four figures changed (the typing
+    /// speed), their text is set in place; when only the Recent list did (a transcript saved while it's cleaned up), that
+    /// card alone is replaced; anything else is drawn anew as before, the Try-it card kept.
+    /// </summary>
+    private void RenderIfChanged()
+    {
+        if (!WindowShowing)
+        {
+            _stale = true;
+            return;
+        }
+        _stale = false;
+        var key = RenderKey();
+        if (_shownKey is not { } shown || key == shown) return;
+        // Only the four figures changed: rare today, since a dictation also moves the trend and the activity grid
+        // (in Others), and then the full render below is the right one. Kept for a change of the figures alone.
+        if (key.Others == shown.Others && key.Recent == shown.Recent && _figureViews is { } views && Figures() is { } figures)
+        {
+            views.Update(figures.Hero, figures.Stats);
+            _shownKey = key;
+            return;
+        }
+        if (key.Others == shown.Others && key.Figures == shown.Figures)
+        {
+            ReplaceRecent();
+            _shownKey = key;
+            return;
+        }
+        Render();
+    }
+
+    /// <summary>The Recent card drawn anew in its place (it's always last), or added or taken away.</summary>
+    private void ReplaceRecent()
+    {
+        var index = _recentCard is { } old ? Body.Children.IndexOf(old) : -1;
+        if (index >= 0) Body.Children.RemoveAt(index);
+        _recentCard = Recent();
+        if (_recentCard is { } card) Body.Children.Insert(index >= 0 ? index : Body.Children.Count, card);
+    }
+
+    /// <summary>
+    /// What Home draws, as text: the four figures, the Recent list, and the rest (the trend, the activity grid's days,
+    /// the spend, the notices, the language and the theme) apart, so that a change of the figures or of Recent alone can
+    /// be drawn without the rest. Equal keys draw the same page.
+    /// </summary>
+    private (string Figures, string Recent, string Others) RenderKey()
+    {
+        var ledger = _usage.Ledger;
+        var today = UsageStore.Today;
+        var shown = Figures();
+        var figures = shown is { } f
+            ? string.Join("\u001F", new[] { f.Hero }.Concat(f.Stats).Select(stat => $"{stat.Title}\u001E{stat.Value}\u001E{stat.Caption}\u001E{stat.Help}\u001E{stat.Tooltip}"))
+            : "";
+        var rest = new System.Text.StringBuilder();
+        rest.Append(Localization.Resolved).Append('|').Append(ActualTheme).Append('|').Append(today).Append('|')
+            .Append(ledger.IsEmpty).Append(_openedEmpty).Append('|').Append(IssuesKey()).Append('|')
+            .Append(string.Join(",", _settings.Hotkey.KeyCaps)).Append('|');
+        if (!ledger.IsEmpty)
+        {
+            // Every day the activity grid could show, and the spend's three lines with the limit.
+            var days = new HashCode();
+            foreach (var (day, usage) in ledger.Days)
+            {
+                days.Add(day);
+                days.Add(usage.Words);
+                days.Add(usage.Dictations);
+            }
+            rest.Append(ledger.Days.Count).Append(':').Append(days.ToHashCode()).Append('|')
+                .Append(ledger.Today(today)).Append(ledger.Month(today)).Append(ledger.Totals())
+                .Append(_settings.ActiveSpendLimit).Append('|').Append(SpendHelp()).Append('|');
+            if (shown is { } g) rest.Append(string.Join(",", g.Trend));
+        }
+        var recent = new System.Text.StringBuilder();
+        foreach (var record in _history.Records.Where(r => r.OutputText.Length > 0).Take(5))
+        {
+            recent.Append(record.Id).Append('\u001E').Append(record.OutputText).Append('\u001E')
+                .Append(record.Date.ToUnixTimeMilliseconds()).Append('\u001E').Append(record.Duration).Append('\u001F');
+        }
+        return (figures, recent.ToString(), rest.ToString());
+    }
 
     /// <summary>A dictation started, or is being processed, or ended: the Try-it card's mark follows.</summary>
     private void OnSessionChanged() => DispatcherQueue.TryEnqueue(() =>
@@ -103,6 +228,8 @@ public sealed class HomePage : PageBase
 
     private void Render()
     {
+        _shownKey = RenderKey();
+        _figureViews = null;
         var items = new List<UIElement>();
         Draw(items);
         // Everything but the Try-it card is drawn anew. The card stays in the page (never removed and added back), so a
@@ -126,8 +253,6 @@ public sealed class HomePage : PageBase
         var all = ledger.Totals();
         var todayTotals = ledger.Today(today);
         var month = ledger.Month(today);
-        var wpm = _settings.TypingWordsPerMinute;
-        var (streak, longest) = ledger.Streaks(today);
 
         body.Add(Headline());
         // What still stands in the way of a dictation, each with the page that fixes it: the InfoBar's Warning severity.
@@ -150,29 +275,9 @@ public sealed class HomePage : PageBase
             var empty = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), FirstRunCaption = caption, Ledger = ledger };
             body.Add(SectionCard(L("活跃度", "Activity"), null, empty, caption: caption));
         }
-        else
+        else if (Figures() is { } figures)
         {
-            var speed = all.SpeakingWordsPerMinute;
-            // Words per day over the last 30 days, oldest first: the last is today.
-            var trend = Enumerable.Range(0, TrendChart.Days)
-                .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
-                .ToArray();
-            body.Add(FiguresCard(
-                new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)), L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
-                         Help: all.Words == 0 ? null : L(
-                             $"说这 {UsageFormat.Count(all.Words)} 个字用了 {UsageFormat.Duration(all.SpeakingSeconds)}；按每分钟 {wpm} 字打出来要 {UsageFormat.Duration(all.TypingSeconds(wpm))}。打字速度可以在「通用」里修改。",
-                             $"Saying these {UsageFormat.Count(all.Words)} words took {UsageFormat.Duration(all.SpeakingSeconds)}; typing them at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}. Change the typing speed under General.")),
-                trend,
-                [
-                    new Stat(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
-                             L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today"),
-                             Tooltip: L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month")),
-                    new Stat(L("说话速度", "Speaking speed"), speed is { } s ? L($"{s:0} 字/分钟", $"{s:0} wpm") : "—",
-                             speed is { } v ? L($"是打字的 {v / wpm:0.0} 倍", $"{v / wpm:0.0}× your typing speed") : L("说几句就能算出来", "Dictate a little to see it")),
-                    new Stat(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations),
-                             streak > 0 ? L($"连续 {streak} 天 · 最长 {longest} 天", $"{streak}-day streak · Best {longest}")
-                                        : L($"最长连续 {longest} 天", $"Longest streak {longest} days")),
-                ]));
+            body.Add(FiguresCard(figures.Hero, figures.Trend, figures.Stats));
 
             // The activity grid takes two thirds of the width, the spend the rest; both cards as tall as the taller one,
             // each opening on its own title.
@@ -203,7 +308,44 @@ public sealed class HomePage : PageBase
             }
         }
 
-        if (Recent() is { } recent) body.Add(recent);
+        _recentCard = Recent();
+        if (_recentCard is { } recent) body.Add(recent);
+    }
+
+    /// <summary>
+    /// The figures card's content: the time saved, the last 30 days' words (oldest first, the last today) and the three
+    /// smaller figures. Null before the first dictation, when there's nothing to count.
+    /// </summary>
+    private (Stat Hero, int[] Trend, Stat[] Stats)? Figures()
+    {
+        var ledger = _usage.Ledger;
+        if (ledger.IsEmpty) return null;
+        var today = UsageStore.Today;
+        var all = ledger.Totals();
+        var todayTotals = ledger.Today(today);
+        var month = ledger.Month(today);
+        var wpm = _settings.TypingWordsPerMinute;
+        var (streak, longest) = ledger.Streaks(today);
+        var speed = all.SpeakingWordsPerMinute;
+        var trend = Enumerable.Range(0, TrendChart.Days)
+            .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
+            .ToArray();
+        var hero = new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)), L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
+                            Help: all.Words == 0 ? null : L(
+                                $"说这 {UsageFormat.Count(all.Words)} 个字用了 {UsageFormat.Duration(all.SpeakingSeconds)}；按每分钟 {wpm} 字打出来要 {UsageFormat.Duration(all.TypingSeconds(wpm))}。打字速度可以在「通用」里修改。",
+                                $"Saying these {UsageFormat.Count(all.Words)} words took {UsageFormat.Duration(all.SpeakingSeconds)}; typing them at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}. Change the typing speed under General."));
+        Stat[] stats =
+        [
+            new Stat(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
+                     L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today"),
+                     Tooltip: L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month")),
+            new Stat(L("说话速度", "Speaking speed"), speed is { } s ? L($"{s:0} 字/分钟", $"{s:0} wpm") : "—",
+                     speed is { } v ? L($"是打字的 {v / wpm:0.0} 倍", $"{v / wpm:0.0}× your typing speed") : L("说几句就能算出来", "Dictate a little to see it")),
+            new Stat(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations),
+                     streak > 0 ? L($"连续 {streak} 天 · 最长 {longest} 天", $"{streak}-day streak · Best {longest}")
+                                : L($"最长连续 {longest} 天", $"Longest streak {longest} days")),
+        ];
+        return (hero, trend, stats);
     }
 
     /// <summary>Home's title: how to dictate, with the shortcut's keys as they are on the keyboard, and the Scratchpad to try it in.</summary>
@@ -419,7 +561,7 @@ public sealed class HomePage : PageBase
     /// caret), with the last 30 days beside it as bars (today's in full amber), then the other three side by side under a
     /// hairline, read across like a line of a table rather than as four boxes.
     /// </summary>
-    private static Border FiguresCard(Stat hero, int[] trend, Stat[] stats)
+    private Border FiguresCard(Stat hero, int[] trend, Stat[] stats)
     {
         // The hero's padding: a step more than the columns', as the larger figure needs.
         const double heroPadding = Space.L + Space.XS;
@@ -438,12 +580,13 @@ public sealed class HomePage : PageBase
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, Space.S, 0, 0),
         };
+        var heroTitle = new TitleLine(Ui.Text(hero.Title, TextRole.Headline, foreground: Ui.Secondary)) { Help = hero.Help };
         var figure = new StackPanel
         {
             VerticalAlignment = VerticalAlignment.Bottom,
             Children =
             {
-                new TitleLine(Ui.Text(hero.Title, TextRole.Headline, foreground: Ui.Secondary)) { Help = hero.Help },
+                heroTitle,
                 heroValue,
                 heroCaption,
                 caret,
@@ -456,10 +599,10 @@ public sealed class HomePage : PageBase
         var top = new Grid { Padding = new Thickness(heroPadding), Children = { figure, chart } };
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.SizeChanged += (_, e) =>
+        void Fit(double width)
         {
             figure.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var room = e.NewSize.Width - 2 * heroPadding - figure.DesiredSize.Width - Space.XL;
+            var room = width - 2 * heroPadding - figure.DesiredSize.Width - Space.XL;
             var shows = room >= TrendChart.NarrowestColumn;
             // Measured again by the grid in its column, so the figure trims to the room it is given.
             figure.InvalidateMeasure();
@@ -467,7 +610,8 @@ public sealed class HomePage : PageBase
             top.ColumnSpacing = shows ? Space.XL : 0;
             top.ColumnDefinitions[0].Width = shows ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
             top.ColumnDefinitions[1].Width = shows ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        };
+        }
+        top.SizeChanged += (_, e) => Fit(e.NewSize.Width);
         var rule = new Microsoft.UI.Xaml.Shapes.Rectangle
         {
             Height = 1,
@@ -475,15 +619,17 @@ public sealed class HomePage : PageBase
             Margin = new Thickness(heroPadding, 0, heroPadding, 0),
         };
         var cells = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0) };
+        var cellViews = new (TextBlock Value, TextBlock Caption, TitleLine Title, FrameworkElement Cell)[stats.Length];
         for (var i = 0; i < stats.Length; i++)
         {
             var stat = stats[i];
             cells.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             // Scaled down whole when the column is narrower than the figure ("146 Wörter/Min." at the minimum), like
             // the headline and macOS's minimumScaleFactor: never cut.
+            var valueText = Ui.Text(stat.Value, TextRole.Title2);
             var value = new Viewbox
             {
-                Child = Ui.Text(stat.Value, TextRole.Title2),
+                Child = valueText,
                 Stretch = Stretch.Uniform,
                 StretchDirection = StretchDirection.DownOnly,
                 HorizontalAlignment = HorizontalAlignment.Left,
@@ -491,19 +637,50 @@ public sealed class HomePage : PageBase
             var caption = Ui.Text(stat.Caption, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             caption.MaxLines = 2;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;
+            var title = new TitleLine(Ui.Text(stat.Title, TextRole.Body)) { Help = stat.Help };
             var cell = new StackPanel
             {
                 Spacing = 2,
                 Padding = new Thickness(Space.L),
                 // So that all of the cell counts for the tooltip, not only its text.
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                Children = { value, new TitleLine(Ui.Text(stat.Title, TextRole.Body)) { Help = stat.Help }, caption },
+                Children = { value, title, caption },
             };
             if (stat.Tooltip != null) ToolTipService.SetToolTip(cell, stat.Tooltip);
             Grid.SetColumn(cell, i);
             cells.Children.Add(cell);
+            cellViews[i] = (valueText, caption, title, cell);
         }
+        _figureViews = new FigureViews(heroValue, heroCaption, heroTitle, cellViews, () =>
+        {
+            if (top.ActualWidth > 0) Fit(top.ActualWidth);
+        });
         return Card.Make(new StackPanel { Children = { top, rule, cells } }, large: true);
+    }
+
+    /// <summary>
+    /// The figures card's texts (WO-20), set in place when the figures changed and nothing else Home shows did: no new
+    /// card, so nothing jumps. <see cref="Refit"/> then decides again whether the trend still fits beside the figure.
+    /// </summary>
+    private sealed record FigureViews(TextBlock HeroValue, TextBlock HeroCaption, TitleLine HeroTitle,
+                                      (TextBlock Value, TextBlock Caption, TitleLine Title, FrameworkElement Cell)[] Cells,
+                                      Action Refit)
+    {
+        public void Update(Stat hero, Stat[] stats)
+        {
+            HeroValue.Text = hero.Value;
+            HeroCaption.Text = hero.Caption;
+            HeroTitle.Help = hero.Help;
+            for (var i = 0; i < Cells.Length && i < stats.Length; i++)
+            {
+                var (value, caption, title, cell) = Cells[i];
+                value.Text = stats[i].Value;
+                caption.Text = stats[i].Caption;
+                title.Help = stats[i].Help;
+                ToolTipService.SetToolTip(cell, stats[i].Tooltip);
+            }
+            Refit();
+        }
     }
 
     /// <summary>
@@ -631,7 +808,8 @@ public sealed class HomePage : PageBase
             icon.Foreground = Palette.Brush(Tint.Green);
             icon.Opacity = 1;
             var timer = DispatcherQueue.CreateTimer();
-            timer.Interval = TimeSpan.FromSeconds(1.2);
+            // One feedback timing everywhere (WO-20): the tick holds as long as History's "Copied".
+            timer.Interval = Motion.Feedback;
             timer.IsRepeating = false;
             timer.Tick += (_, _) =>
             {

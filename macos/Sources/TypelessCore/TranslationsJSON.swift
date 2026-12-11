@@ -5576,15 +5576,6 @@ extension Translations {
     "fr": "Sur cet ordinateur ou votre propre serveur",
     "de": "Auf diesem Computer oder eigenem Server"
   },
-  "Only the providers you've set up are listed; add others with Add provider.": {
-    "ja": "設定済みのプロバイダだけが表示されます。ほかのプロバイダは「プロバイダを追加」から追加できます。",
-    "ko": "설정한 제공업체만 표시됩니다. 다른 제공업체는 제공업체 추가로 추가하세요.",
-    "es": "Solo se muestran los proveedores que has configurado; añade otros con Añadir proveedor.",
-    "pt": "Só aparecem os provedores que você configurou; adicione outros com Adicionar provedor.",
-    "ru": "Показаны только настроенные провайдеры; другие добавьте кнопкой «Добавить провайдера».",
-    "fr": "Seuls les fournisseurs configurés sont affichés ; ajoutez-en d’autres avec Ajouter un fournisseur.",
-    "de": "Nur eingerichtete Anbieter werden angezeigt; weitere fügst du mit Anbieter hinzufügen hinzu."
-  },
   "Paste your API key": {
     "ja": "API キーを貼り付け",
     "ko": "API 키 붙여넣기",
@@ -6305,15 +6296,6 @@ extension Translations {
     "fr": "Chaque jour où vous dictez remplit une case.",
     "de": "Jeder Tag, an dem du diktierst, füllt ein Feld."
   },
-  "Other providers": {
-    "ja": "その他のプロバイダ",
-    "ko": "기타 제공업체",
-    "es": "Otros proveedores",
-    "pt": "Outros provedores",
-    "ru": "Другие провайдеры",
-    "fr": "Autres fournisseurs",
-    "de": "Weitere Anbieter"
-  },
   "Add {0}": {
     "ja": "{0} を追加",
     "ko": "{0} 추가",
@@ -6512,15 +6494,6 @@ extension Translations {
     "fr": "Autoriser les liens à lancer la dictée",
     "de": "Links dürfen das Diktat starten"
   },
-  "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work.": {
-    "ja": "start と toggle のリンクでマイクを開けるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。ほかのリンクは常に使えます。",
-    "ko": "start와 toggle 링크가 마이크를 켤 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 다른 링크는 항상 작동합니다.",
-    "es": "Permite que los enlaces start y toggle abran el micrófono. Cualquier página web puede ofrecer un enlace así, por eso está desactivado hasta que lo actives. Los demás enlaces siempre funcionan.",
-    "pt": "Permite que os links start e toggle abram o microfone. Qualquer página da web pode oferecer um link assim, então fica desativado até você ativar. Os outros links sempre funcionam.",
-    "ru": "Разрешает ссылкам start и toggle включать микрофон. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остальные ссылки работают всегда.",
-    "fr": "Permet aux liens start et toggle d’ouvrir le micro. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Les autres liens fonctionnent toujours.",
-    "de": "Erlaubt den Links start und toggle, das Mikrofon zu öffnen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Die anderen Links funktionieren immer."
-  },
   "Links": {
     "ja": "リンク",
     "ko": "링크",
@@ -6529,15 +6502,6 @@ extension Translations {
     "ru": "Ссылки",
     "fr": "Liens",
     "de": "Links"
-  },
-  "Links can't start dictation — turn it on in Settings → Shortcuts": {
-    "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
-    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 단축키에서 켜세요",
-    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Atajos",
-    "pt": "Links não podem iniciar o ditado; ative em Configurações → Atalhos",
-    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Сочетания клавиш»",
-    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Raccourcis",
-    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Kurzbefehle ein"
   },
   "No dictation to redo yet": {
     "ja": "整形し直せる音声入力はまだありません",
@@ -6754,6 +6718,87 @@ extension Translations {
     "ru": "Очистить заново",
     "fr": "Refaire le nettoyage",
     "de": "Erneut bereinigen"
+  },
+  "Links can't start dictation — turn it on in Settings → Shortcut": {
+    "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
+    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 단축키에서 켜세요",
+    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Atajo",
+    "pt": "Links não podem iniciar o ditado; ative em Configurações → Atalho",
+    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Сочетание клавиш»",
+    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Raccourci",
+    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tastenkürzel ein"
+  },
+  "Copy link: {0}": {
+    "ja": "リンクをコピー：{0}",
+    "ko": "링크 복사: {0}",
+    "es": "Copiar enlace: {0}",
+    "pt": "Copiar link: {0}",
+    "ru": "Копировать ссылку: {0}",
+    "fr": "Copier le lien : {0}",
+    "de": "Link kopieren: {0}"
+  },
+  "Links for Shortcuts and scripts": {
+    "ja": "ショートカットとスクリプト用のリンク",
+    "ko": "단축어 및 스크립트용 링크",
+    "es": "Enlaces para Atajos y scripts",
+    "pt": "Links para o Atalhos e scripts",
+    "ru": "Ссылки для «Быстрых команд» и скриптов",
+    "fr": "Liens pour Raccourcis et les scripts",
+    "de": "Links für Kurzbefehle und Skripte"
+  },
+  "Links for launchers and scripts": {
+    "ja": "ランチャーとスクリプト用のリンク",
+    "ko": "런처 및 스크립트용 링크",
+    "es": "Enlaces para lanzadores y scripts",
+    "pt": "Links para iniciadores e scripts",
+    "ru": "Ссылки для лаунчеров и скриптов",
+    "fr": "Liens pour les lanceurs et les scripts",
+    "de": "Links für Launcher und Skripte"
+  },
+  "Keys stay on this Mac, in a file only your account can read.": {
+    "ja": "キーはこの Mac の、あなたのアカウントだけが読めるファイルに保存されます。",
+    "ko": "키는 이 Mac에서 내 계정만 읽을 수 있는 파일에 보관됩니다.",
+    "es": "Las claves se quedan en este Mac, en un archivo que solo tu cuenta puede leer.",
+    "pt": "As chaves ficam neste Mac, em um arquivo que só a sua conta pode ler.",
+    "ru": "Ключи хранятся на этом Mac, в файле, который может читать только ваша учётная запись.",
+    "fr": "Les clés restent sur ce Mac, dans un fichier que seul votre compte peut lire.",
+    "de": "Die Schlüssel bleiben auf diesem Mac, in einer Datei, die nur dein Benutzerkonto lesen kann."
+  },
+  "Keys stay on this PC, in Windows Credential Manager.": {
+    "ja": "キーはこの PC の Windows 資格情報マネージャーに保存されます。",
+    "ko": "키는 이 PC의 Windows 자격 증명 관리자에 보관됩니다.",
+    "es": "Las claves se quedan en este PC, en el Administrador de credenciales de Windows.",
+    "pt": "As chaves ficam neste PC, no Gerenciador de Credenciais do Windows.",
+    "ru": "Ключи хранятся на этом ПК, в диспетчере учётных данных Windows.",
+    "fr": "Les clés restent sur ce PC, dans le Gestionnaire d’identification Windows.",
+    "de": "Die Schlüssel bleiben auf diesem PC, in der Windows-Anmeldeinformationsverwaltung."
+  },
+  "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.": {
+    "ja": "カードは設定済みのプロバイダです。開くとキーとアドレスの入力、接続テスト、削除ができます。その下には、ほかのプロバイダが用途ごとに並んでいます。「追加」または上部の「プロバイダを追加」でページに加えられます。",
+    "ko": "카드는 설정한 제공업체입니다. 카드를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 그 아래에는 다른 제공업체가 용도별로 나열되며, '추가' 또는 위쪽의 '제공업체 추가'로 페이지에 넣을 수 있습니다.",
+    "es": "Las tarjetas son los proveedores que has configurado: abre una para introducir su clave y su dirección, probarlo o quitarlo. Debajo están los demás, según lo que hacen: Añadir pone uno en la página, igual que Añadir proveedor arriba.",
+    "pt": "Os cartões são os provedores que você configurou: abra um para digitar a chave e o endereço, testá-lo ou removê-lo. Abaixo deles estão os outros, pelo que fazem: Adicionar coloca um na página, assim como Adicionar provedor no topo.",
+    "ru": "Карточки — это настроенные провайдеры: откройте карточку, чтобы ввести ключ и адрес, проверить провайдера или убрать его. Под ними — остальные, по тому, что они умеют: «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
+    "fr": "Les cartes sont les fournisseurs que vous avez configurés : ouvrez-en une pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont listés en dessous selon ce qu’ils font : Ajouter en place un sur la page, comme Ajouter un fournisseur en haut.",
+    "de": "Die Karten sind die Anbieter, die du eingerichtet hast: Öffne eine, um Schlüssel und Adresse einzugeben, den Anbieter zu testen oder zu entfernen. Darunter stehen die anderen, nach dem, was sie können: Hinzufügen holt einen auf die Seite, ebenso Anbieter hinzufügen oben."
+  },
+  "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work.": {
+    "ja": "リンクで音声入力を開始したり、直前の入力を貼り付け・取り消し・やり直ししたりできるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。停止、キャンセル、スクラッチパッド、設定は常に使えます。",
+    "ko": "링크로 받아쓰기를 시작하고 마지막 받아쓰기를 붙여넣기, 실행 취소, 다시 실행할 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 중지, 취소, 스크래치패드, 설정은 항상 작동합니다.",
+    "es": "Permite que los enlaces inicien un dictado y peguen, deshagan o rehagan el último. Cualquier página web puede ofrecer un enlace así, por eso está desactivado hasta que lo actives. Detener, cancelar, Bloc de notas y Ajustes siempre funcionan.",
+    "pt": "Permite que links iniciem um ditado e colem, desfaçam ou refaçam o último. Qualquer página da web pode oferecer um link assim, então fica desativado até você ativar. Parar, cancelar, Bloco de notas e Configurações sempre funcionam.",
+    "ru": "Разрешает ссылкам начинать диктовку, а также вставлять, отменять или повторять последнюю. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остановка, отмена, Черновик и Настройки работают всегда.",
+    "fr": "Permet aux liens de lancer une dictée, et de coller, annuler ou refaire la dernière. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Arrêter, annuler, Bloc-notes et Réglages fonctionnent toujours.",
+    "de": "Erlaubt Links, ein Diktat zu starten und das letzte einzufügen, rückgängig zu machen oder neu zu bereinigen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Stoppen, Abbrechen, Notizblock und Einstellungen funktionieren immer."
+  },
+  "Links are off — turn them on in Settings → Shortcut": {
+    "ja": "リンクはオフです。設定の「ショートカット」でオンにしてください",
+    "ko": "링크가 꺼져 있습니다. 설정 → 단축키에서 켜세요",
+    "es": "Los enlaces están desactivados; actívalos en Ajustes → Atajo",
+    "pt": "Os links estão desativados; ative em Configurações → Atalho",
+    "ru": "Ссылки выключены — включите их в «Настройки → Сочетание клавиш»",
+    "fr": "Les liens sont désactivés — activez-les dans Réglages → Raccourci",
+    "de": "Links sind aus – schalte sie unter Einstellungen → Tastenkürzel ein"
   }
 }
 

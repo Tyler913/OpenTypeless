@@ -35,6 +35,16 @@ public enum AppLink: Equatable, Sendable {
         }
     }
 
+    /// Whether this link waits for the user's "let links start dictation": a link that opens the microphone, and one
+    /// that pastes, takes back or redoes the last dictation, since any web page can offer a link and paste-last would
+    /// put the last dictation into that page. Stop, cancel, the Scratchpad and Settings always work.
+    public var needsPermission: Bool {
+        switch self {
+        case .start, .toggle, .pasteLast, .undoLast, .redoLast: return true
+        case .stop, .cancel, .scratchpad, .settings: return false
+        }
+    }
+
     /// The link read from `link` ("opentypeless://redo-last?cleanup=light"); nil for another scheme, an action this
     /// version doesn't know, or a redo that says neither how to clean up nor what to translate into (or says both).
     /// The action and the names of its parameters are read without regard to case.

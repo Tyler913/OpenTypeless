@@ -11,15 +11,16 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The providers that are set up (in use, or with a key or address of their own), then the rest under Other providers, a
-/// row each with Add; Add provider at the end of the title has the same, grouped by what they do.
+/// The providers that are set up (in use, or with a key or address of their own), then the rest under their groups (what
+/// they do), a card each with its mark and Add, as Windows Settings lists what you could add; Add provider at the end of
+/// the title has the same, for a long page.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly List<ProviderCard> _cards = new();
     private readonly StackPanel _stack = new() { Spacing = 8 };
-    /// <summary>The providers not set up yet, each with Add.</summary>
+    /// <summary>The providers not set up yet, a section for each group, each with Add.</summary>
     private readonly StackPanel _others = new();
     private readonly HashSet<ProviderId> _expanded;
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
@@ -27,9 +28,13 @@ public sealed class ProvidersPage : PageBase
 
     public ProvidersPage() : base(SettingsPage.Providers, help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                   "Add API keys. Speech-to-text and clean-up can use different providers.")
-                                                                + "\n\n" + L("这里只列出已经设置的服务商，其他的在「添加服务商」里。",
-                                                                             "Only the providers you've set up are listed; add others with Add provider."))
+                                                                + "\n\n" + L("上面的卡片是已经设置的服务商：点开可以填写 Key 和接口地址、测试或移除。下面按用途列出其他服务商，点「添加」即可加入，也可以用顶部的「添加服务商」。",
+                                                                             "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.")
+                                                                + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
+                                                                             "Keys stay on this PC, in Windows Credential Manager."))
     {
+        // The groups as far apart as the page's own sections.
+        _others.Spacing = Body.Spacing;
         _expanded = [_settings.SttProvider, _settings.PolishProvider];
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).ToHashSet();
         Body.Children.Add(_stack);
@@ -69,17 +74,54 @@ public sealed class ProvidersPage : PageBase
             .ToList();
         Accessory = available.Count == 0 ? null : AddMenu(available);
         _others.Children.Clear();
-        if (available.Count == 0) return;
-        // Under the ones set up, as Windows Settings lists what you could add: a row each, with what it does and Add.
-        var section = new CardSection { Title = L("其他服务商", "Other providers") };
-        foreach (var id in available)
+        // Under the ones set up: a section for each group with any left, in the Add menu's order, under the group's title
+        // (which says what they do), a card each with the provider's mark and Add.
+        foreach (var group in Enum.GetValues<ProviderGroup>())
         {
-            var add = new Button { Content = L("添加", "Add") };
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
-            add.Click += (_, _) => Add(id);
-            section.Body.Add(new CardRow { Title = id.DisplayName(), Subtitle = CapabilityLine(id), Trailing = add });
+            var ids = available.Where(p => p.Group() == group).ToList();
+            if (ids.Count == 0) continue;
+            var section = new CardSection { Title = GroupTitle(group) };
+            foreach (var id in ids) section.Body.Add(AddRow(id));
+            _others.Children.Add(section);
         }
-        _others.Children.Add(section);
+    }
+
+    /// <summary>
+    /// A provider not set up yet, as a settings card's row (CardRow's padding and height): its mark, its name (with a line
+    /// for the local ones, which need no key: the group says what the others do) and Add.
+    /// </summary>
+    private Grid AddRow(ProviderId id)
+    {
+        var name = new StackPanel
+        {
+            Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
+            Children = { Ui.Text(id.DisplayName(), TextRole.Body, wrap: true) },
+        };
+        if (id.IsLocal())
+            name.Children.Add(Ui.Text(L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed"), TextRole.Caption, Ui.Secondary, wrap: true));
+        var add = new Button { Content = L("添加", "Add"), VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
+        add.Click += (_, _) => Add(id);
+        var mark = AppProfileCard.Monogram(id.DisplayName());
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        var row = new Grid
+        {
+            Padding = new Thickness(Space.L, 10, Space.L, 10),
+            MinHeight = 62,
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        row.Children.Add(mark);
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+        Grid.SetColumn(add, 2);
+        row.Children.Add(add);
+        return row;
     }
 
     /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
@@ -122,15 +164,7 @@ public sealed class ProvidersPage : PageBase
         Render();
     }
 
-    /// <summary>What the provider can do here, under its name where it isn't in use yet.</summary>
-    internal static string CapabilityLine(ProviderId id)
-    {
-        if (id.IsLocal()) return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed");
-        if (id.SupportsStt() && id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up");
-        return id.SupportsStt() ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only");
-    }
-
-    /// <summary>The heading of the providers of this group in the Add menu.</summary>
+    /// <summary>The heading of the providers of this group, in the Add menu and over their cards on the page.</summary>
     internal static string GroupTitle(ProviderGroup group) => group switch
     {
         ProviderGroup.Both => L("语音转文字和文字整理", "Speech-to-text and clean-up"),
@@ -180,9 +214,10 @@ internal sealed class ProviderCard : UserControl
         };
         var header = new Grid
         {
-            ColumnSpacing = 12,
+            ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
+                new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -191,15 +226,19 @@ internal sealed class ProviderCard : UserControl
         _chevron.Foreground = Ui.Tertiary;
         _chevron.VerticalAlignment = VerticalAlignment.Center;
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        AddTo(header, name, 0);
-        AddTo(header, _status, 1);
-        AddTo(header, _chevron, 2);
+        // The provider's mark, the Apps page's monogram tile (Narrator skips it: the button has the name).
+        var mark = AppProfileCard.Monogram(id.DisplayName());
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        AddTo(header, mark, 0);
+        AddTo(header, name, 1);
+        AddTo(header, _status, 2);
+        AddTo(header, _chevron, 3);
         var toggle = new Button
         {
             Content = header,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(14, 10, 14, 10),
+            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(8),

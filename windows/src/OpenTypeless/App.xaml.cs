@@ -114,6 +114,9 @@ public partial class App : Application
         LinkProtocol.Register();
         LaunchAtLogin.EnableByDefaultOnce(_settings);
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
+        // History's records and the usage ledger still waiting to be written when the process ends some other way than
+        // Quit (Quit and Windows ending the session flush them first).
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => AppDataWrites.Queue.Flush();
         _controller.UpdateWarmMicrophone();
         // Read now, off the UI thread, so the General page has its microphone list the first time it opens.
         _ = MicrophoneList.ReadAsync();
@@ -121,6 +124,8 @@ public partial class App : Application
         Updater.Shared.CanInstallNow = () => _controller.State == TypelessCore.SessionPhase.Idle;
         Updater.Shared.Quit = Quit;
         Updater.Shared.Start();
+        // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
+        StallWatch.Shared.Start(dispatcher);
 
         // The very first launch shows the guide; it marks itself as seen as soon as it appears.
         if (Onboarding.ShouldShow(_settings))
@@ -194,6 +199,8 @@ public partial class App : Application
 
     private void Quit()
     {
+        // Quitting takes the UI thread for a moment on purpose: that isn't a stall to log.
+        StallWatch.Shared.Stop();
         _popover.Dismiss();
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
         if (_controller.State != TypelessCore.SessionPhase.Idle) _controller.StopForQuit();
@@ -204,6 +211,8 @@ public partial class App : Application
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.
         ScratchpadWindow.CloseForQuit();
         _settings.Flush();
+        // History's records (the one StopForQuit just saved included) and the usage ledger still waiting to be written.
+        AppDataWrites.Queue.Flush();
         // Last: a quit that gets this far was a normal one.
         AppLog.Quit("quit");
         Exit();

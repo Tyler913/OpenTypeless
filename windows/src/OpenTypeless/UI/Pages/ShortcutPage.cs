@@ -168,12 +168,21 @@ public sealed class ShortcutPage : PageBase
         {
             var preset = Hotkey.Presets[i];
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // The selected one in the headline weight, as the sidebar marks its page: not by the fill alone.
+            var name = Ui.Text(preset.DisplayName, hotkey == preset ? TextRole.Headline : TextRole.Body);
             var chip = new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = Ui.Text(preset.DisplayName, TextRole.Body),
+                Content = name,
             };
-            if (hotkey == preset) chip.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+            if (hotkey == preset)
+            {
+                // Selected as the sidebar and macOS's segmented control select: a soft fill, the name in ink. The accent
+                // button was a near-black slab in Light, the heaviest thing on the page (round-4 visual note 8).
+                name.Foreground = Brand.InkBrush;
+                chip.Background = SelectionFill(Brand.ThemeOf(chip));
+                chip.ActualThemeChanged += (sender, _) => ((Button)sender).Background = SelectionFill(Brand.ThemeOf((Button)sender));
+            }
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, preset.DisplayName);
             chip.Click += (_, _) =>
             {
@@ -247,11 +256,25 @@ public sealed class ShortcutPage : PageBase
         }
     }
 
+    /// <summary>Whether the links' list is open, kept while the page rebuilds itself; closed at first (open in the UI snapshots, so CI sees it).</summary>
+    private bool _linksOpen = UISnapshots.Active;
+
+    /// <summary>How long a copy button shows its ✓ (the shared motion.feedback token, as on macOS).</summary>
+    private static readonly TimeSpan CopiedFeedback = Motion.Feedback;
+
     /// <summary>
-    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and each one, to copy into a
-    /// launcher, a script or a Stream Deck.
+    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and under it, folded away
+    /// in one expander (as Windows Settings' expander cards), each link with what it does, to copy into a launcher, a
+    /// script or a Stream Deck.
     /// </summary>
-    private CardSection LinksSection()
+    /// <summary>
+    /// A selected choice's fill: ink at 8 % in Light, white at 16 % in Dark, as the macOS sidebar and Scratchpad draw a
+    /// selection (DESIGN.md §Settings window).
+    /// </summary>
+    private static SolidColorBrush SelectionFill(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Brand.Rgb(0xFFFFFF, 0.16) : Brand.Rgb(Brand.Ink.Light, 0.08));
+
+    private FrameworkElement LinksSection()
     {
         var section = new CardSection
         {
@@ -264,35 +287,97 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(new CardRow
         {
             Glyph = Glyphs.Microphone, Title = L("允许链接开始听写", "Let links start dictation"),
-            Help = L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
-                     "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+            Help = L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
+                     "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
             Trailing = allowed,
         });
+
+        // The rows, one card's worth separated by dividers (not a card each).
+        var list = new StackPanel();
         foreach (var link in AppLink.Examples)
         {
-            section.Body.Add(new CardDivider());
-            var text = Ui.Text(link, TextRole.Caption, Ui.Secondary);
-            text.FontFamily = new FontFamily("Cascadia Mono,Consolas");
-            text.IsTextSelectionEnabled = true;
-            text.VerticalAlignment = VerticalAlignment.Center;
-            var icon = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
-            var copy = new Button { Content = icon, Padding = new Thickness(Space.S) };
-            Ui.Label(copy, L("复制链接", "Copy link"));
-            ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
-            copy.Click += async (_, _) =>
-            {
-                TextInserter.CopyToClipboard(link);
-                Ui.SetGlyph(icon, Glyphs.CheckMark);
-                await Task.Delay(1500);
-                Ui.SetGlyph(icon, Glyphs.Copy);
-            };
-            section.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.OpenInNew, Title = Summary(link),
-                Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { text, copy } },
-            });
+            if (list.Children.Count > 0) list.Children.Add(new CardDivider { Inset = Space.L });
+            list.Children.Add(LinkRow(link));
         }
-        return section;
+        // The header as a settings card's: an icon, the title, and at its end how many links are inside.
+        var title = L("用于启动器和脚本的链接", "Links for launchers and scripts");
+        var count = Ui.Text(AppLink.Examples.Length.ToString(System.Globalization.CultureInfo.CurrentCulture), TextRole.Body, Ui.Secondary);
+        count.VerticalAlignment = VerticalAlignment.Center;
+        var icon = Ui.Icon(Glyphs.Code, IconSize.Large);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var label = Ui.Text(title, TextRole.Body, wrap: true);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var header = new Grid
+        {
+            ColumnSpacing = Space.L,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        header.Children.Add(icon);
+        Grid.SetColumn(label, 1);
+        header.Children.Add(label);
+        Grid.SetColumn(count, 2);
+        header.Children.Add(count);
+        var expander = new Expander
+        {
+            Header = header,
+            Content = list,
+            IsExpanded = _linksOpen,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            // The rows have their own padding, as CardRow's.
+            Padding = new Thickness(0),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(expander, title);
+        expander.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (sender, _) => _linksOpen = ((Expander)sender).IsExpanded);
+        // 4 px under the switch's card, as the section's cards are from each other.
+        return new StackPanel { Spacing = Space.XS, Children = { section, expander } };
+    }
+
+    /// <summary>
+    /// A link: what it does, the link under it (monospaced, selectable, wrapping anywhere it must), and its copy button,
+    /// named after what it does so Narrator tells the ten apart.
+    /// </summary>
+    private static Grid LinkRow(string link)
+    {
+        var summary = Summary(link);
+        var url = Ui.Text(link, TextRole.Caption, Ui.Secondary, wrap: true);
+        url.FontFamily = new FontFamily("Cascadia Mono,Consolas");
+        url.IsTextSelectionEnabled = true;
+        var texts = new StackPanel
+        {
+            Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
+            Children = { Ui.Text(summary, TextRole.Body, wrap: true), url },
+        };
+        var glyph = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
+        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S), VerticalAlignment = VerticalAlignment.Center };
+        ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, L($"复制链接：{summary}", $"Copy link: {summary}"));
+        copy.Click += async (_, _) =>
+        {
+            TextInserter.CopyToClipboard(link);
+            Ui.SetGlyph(glyph, Glyphs.CheckMark);
+            await Task.Delay(CopiedFeedback);
+            Ui.SetGlyph(glyph, Glyphs.Copy);
+        };
+        var row = new Grid
+        {
+            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
+            ColumnSpacing = Space.L,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        row.Children.Add(texts);
+        Grid.SetColumn(copy, 1);
+        row.Children.Add(copy);
+        return row;
     }
 
     /// <summary>What <paramref name="link"/> does, in a few words.</summary>

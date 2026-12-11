@@ -1,45 +1,53 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read opentypeless:// links the same way (AppLink). expected is the action (start, toggle, stop, cancel, pasteLast, undoLast, scratchpad, settings), {\"redo\": {\"cleanUp\": strength}} or {\"redo\": {\"translate\": target}}, or null for a link that does nothing. opensMicrophone is whether it waits for the user's \"let links start dictation\".",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read opentypeless:// links the same way (AppLink). expected is the action (start, toggle, stop, cancel, pasteLast, undoLast, scratchpad, settings), {\"redo\": {\"cleanUp\": strength}} or {\"redo\": {\"translate\": target}}, or null for a link that does nothing. opensMicrophone is whether it opens the microphone; needsPermission is whether it waits for the user's \"let links start dictation\" (start, toggle, pasteLast, undoLast, redo).",
   "cases": [
     {
       "link": "opentypeless://start",
       "expected": "start",
-      "opensMicrophone": true
+      "opensMicrophone": true,
+      "needsPermission": true
     },
     {
       "link": "OpenTypeless://TOGGLE",
       "expected": "toggle",
-      "opensMicrophone": true
+      "opensMicrophone": true,
+      "needsPermission": true
     },
     {
       "link": "opentypeless:stop",
       "expected": "stop",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless:///cancel/",
       "expected": "cancel",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "  opentypeless://paste-last  ",
       "expected": "pasteLast",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://undo-last#now",
       "expected": "undoLast",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://scratchpad",
       "expected": "scratchpad",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://settings?page=providers",
       "expected": "settings",
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://redo-last?cleanup=light",
@@ -48,7 +56,8 @@
           "cleanUp": "light"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?CleanUp=Polished",
@@ -57,7 +66,8 @@
           "cleanUp": "polished"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?cleanup=off",
@@ -66,7 +76,8 @@
           "cleanUp": "off"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?translate=en",
@@ -75,7 +86,8 @@
           "translate": "en"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?translate=Brazilian+Portuguese",
@@ -84,7 +96,8 @@
           "translate": "Brazilian Portuguese"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?translate=%E6%97%A5%E6%9C%AC%E8%AA%9E",
@@ -93,7 +106,8 @@
           "translate": "日本語"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last?translate=en&translate=fr",
@@ -102,47 +116,56 @@
           "translate": "en"
         }
       },
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": true
     },
     {
       "link": "opentypeless://redo-last",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://redo-last?cleanup=extreme",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://redo-last?translate=%20",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://redo-last?cleanup=light&translate=en",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeless://record",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "https://opentypeless.app/start",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "opentypeles://start",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     },
     {
       "link": "",
       "expected": null,
-      "opensMicrophone": false
+      "opensMicrophone": false,
+      "needsPermission": false
     }
   ]
 }

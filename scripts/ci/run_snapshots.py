@@ -242,18 +242,23 @@ def write_contact_sheet(directory, language, live, path):
 
 
 def report(errors, live_errors, live, not_key=()):
-    per_scenario = len(expected_files("en"))
-    normal = [name for name, *_, is_live in scenarios() if not is_live]
+    # Each scenario's pictures from its own language: English and German also scroll the long pages to their end
+    # (WO-19 note 4), so the scenarios don't all write as many.
+    normal = [(name, language) for name, language, *_, is_live in scenarios() if not is_live]
+    counts = [len(expected_files(language)) for _, language in normal]
+    each = f"{min(counts)}" if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
     text = "### Native UI rendering smoke test\n\n"
     text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
-             f"data the dark ones have); {len(normal)} scenarios, {per_scenario} images each: every Settings "
+             f"data the dark ones have); {len(normal)} scenarios, {each} images each: every Settings "
              "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
              "captured after resizing one window; in English and German the long pages scrolled to their end too "
-             "(`bottom-*`), each checked to differ from its first screen. "
+             "(`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its "
+             "results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first "
+             "screen). "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
-             else f"All {per_scenario * len(normal)} images decoded and contained visible content.\n")
+             else f"All {sum(counts)} images decoded and contained visible content.\n")
     if live:
         live_runs = [name for name, *_, is_live in scenarios(True) if is_live]
         per_live = len(expected_files(LIVE_LANGUAGE, live=True))

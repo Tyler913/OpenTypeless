@@ -10,17 +10,17 @@ import Testing
     private final class Recorder: @unchecked Sendable {
         private let lock = NSLock()
         private var writes: [(name: String, text: String)] = []
-        private var failures: [String] = []
+        private var failedNames: [String] = []
 
         func wrote(_ url: URL, _ data: Data) {
             lock.withLock { writes.append((url.lastPathComponent, String(decoding: data, as: UTF8.self))) }
         }
 
-        func failed(_ url: URL) { lock.withLock { failures.append(url.lastPathComponent) } }
+        func noteFailure(_ url: URL) { lock.withLock { failedNames.append(url.lastPathComponent) } }
 
-        func texts(of name: String) -> [String] { lock.withLock { writes.filter { $0.name == name }.map(\.text) } }
-        var names: [String] { lock.withLock { writes.map(\.name) } }
-        var failed: [String] { lock.withLock { failures } }
+        func texts(of name: String) -> [String] { lock.withLock { writes.filter { $0.name == name }.map { $0.text } } }
+        var names: [String] { lock.withLock { writes.map { $0.name } } }
+        var failures: [String] { lock.withLock { failedNames } }
     }
 
     private struct Refused: Error {}
@@ -31,7 +31,7 @@ import Testing
             if url.lastPathComponent == "gate" { gate.wait() }
             if url.lastPathComponent.hasPrefix("bad") { throw Refused() }
             recorder.wrote(url, data)
-        }, onFailure: { url, _ in recorder.failed(url) })
+        }, onFailure: { url, _ in recorder.noteFailure(url) })
     }
 
     private func temporaryFolder() throws -> URL {
@@ -94,7 +94,7 @@ import Testing
         queue.enqueue(Data("x".utf8), to: folder.appendingPathComponent("bad.json"))
         queue.enqueue(Data("y".utf8), to: folder.appendingPathComponent("good.json"))
         #expect(queue.flush())
-        #expect(recorder.failed == ["bad.json"])
+        #expect(recorder.failures == ["bad.json"])
         #expect(recorder.names == ["good.json"])
         // And later writes still go through.
         queue.enqueue(Data("z".utf8), to: folder.appendingPathComponent("good.json"))

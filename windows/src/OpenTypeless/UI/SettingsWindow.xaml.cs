@@ -10,7 +10,6 @@ using OpenTypeless.Services;
 using OpenTypeless.Session;
 using TypelessCore;
 using Windows.Graphics;
-using Windows.System;
 
 namespace OpenTypeless.UI;
 
@@ -75,7 +74,7 @@ public sealed partial class SettingsWindow : Window
         Nav.AutoSuggestBox = _search;
         if (Content is UIElement root)
         {
-            var find = new KeyboardAccelerator { Key = VirtualKey.F, Modifiers = VirtualKeyModifiers.Control };
+            var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
             find.Invoked += OnFind;
             root.KeyboardAccelerators.Add(find);
             root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
@@ -314,8 +313,8 @@ public sealed partial class SettingsWindow : Window
                 // Ctrl+1…8 in the sidebar's order: opens the page as a click does, without landing anywhere.
                 var accelerator = new KeyboardAccelerator
                 {
-                    Key = (VirtualKey)((int)VirtualKey.Number1 + number++),
-                    Modifiers = VirtualKeyModifiers.Control,
+                    Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
+                    Modifiers = Windows.System.VirtualKeyModifiers.Control,
                 };
                 accelerator.Invoked += (_, e) =>
                 {

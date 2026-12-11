@@ -366,3 +366,21 @@ Nothing else in DESIGN.md changed.
 3. `SettingsWindow.xaml.cs` lines 26 and 70 still have comments that say the search box sits "under the app's name".
    They are outside the three lines this order allows.
 4. `HomePage.*` and `HistoryPage.*` spacing is left for a later round, as the order says.
+
+## Should-fix follow-up
+
+The should-fix item in `reviews/WO-24-review.md`, on `claude/evolution-round-5`.
+
+1. **Token-plus-literal spacing.**
+   - The four placeholders at `Space.s + 5` stay at 13 pt, marked `spacing-exempt`. They are in `Onboarding.swift`
+     (try step), `HomePage.swift` (try-it box), `SettingsPages.swift` `NoteEditor` and `SnippetEditor`. Each sits over a
+     `TextEditor` and lines up with the text view's first character, which starts 5 pt in (the line fragment
+     padding). 12 or 16 would set the placeholder apart from where the typed text starts.
+   - The Scratchpad's note header (`ScratchpadWindow.swift`, `ScratchpadEditor.margin + 5`, 19 pt) is now
+     `Space.l + Space.xs` (20 pt), the Windows header's left inset. That is a 1 pt change.
+   - `lint_spacing` in `test_design_tokens.py` now reads the literals added to or taken from a token: `Space.s + 5`,
+     `5 + Space.s`, `ScratchpadEditor.margin + 5`, `Space.XS + 1 - edge`, also in either branch of a conditional. Each
+     must be 0, 1, 2 or a multiple of 4, as a literal alone must.
+   - A new test covers Swift, C# and the helper: `test_spacing_lint_flags_a_token_plus_an_off_grid_literal`.
+   - The Windows strict files had no such value off the grid. Their sums are `Space.S + 2` and `Space.XS + 1 - edge`,
+     which pass.

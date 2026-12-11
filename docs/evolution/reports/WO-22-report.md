@@ -102,3 +102,44 @@ not to the top of a long page.
 - **Windows**: `PageBase.LandNow` takes the first visible `CardSection` whose `Title` is the section, then the first
   shown `CardRow` in it whose `Title` is the row. If neither exists, it falls back to the first `TextBlock` with the
   section's text and its `UserControl` (the provider card).
+
+## Should-fix follow-up
+
+The four should-fix items in `reviews/WO-22-review.md`, on `claude/evolution-round-5`.
+
+1. **The `landed-*` picture now proves the landing scrolls to the row.**
+   - Both platforms land on **Preferences › Language** (`UISnapshots.swift` `captureLanded`, `UISnapshots.cs`
+     `CaptureLanded`). It is the 16th of General's 25 macOS rows, with 9 rows and four sections below it, so the page
+     has to scroll and centring isn't clamped at the end.
+   - macOS no longer falls back to the page's end. When neither `ScrollViewReader` nor the probe has centred the row, it
+     steps down half a screen at a time until the row is laid out and its probe centres it. If the probe never centres
+     it, it says so in the log.
+   - `check_snapshots.py` `landed_errors` also fails `landed-<lang>` when it is within `BOTTOM_DIFFERENCE` (mean grey 2.0)
+     of `bottom-<lang>-general`, where the scenario captures that picture (English and German, not live).
+   - Tests in `test_checks.py`:
+     - a landing that matches the end fails, even with a highlight's worth of difference;
+     - nothing is compared when the end is missing, a different size, or not captured;
+     - both apps use the same anchor, and it is mid-page by the shared index.
+   - `DEVELOPMENT.md` describes the new anchor and the new check.
+2. **The landed row keeps its identity.**
+   - `LandingTarget` now has one branch. The soft fill is always behind the content, with its opacity following
+     `landing?.lit`.
+   - The scroll `.id` and the `LandingProbe` go on a view of their own in a second background. That view exists only
+     during a landing, so the content's identity never changes, and the row keeps its hover, editing or recording
+     state.
+   - Windows already keeps the row. `LandingHighlight.Fill` is always in the row's grid and only its `Opacity` changes,
+     so it needed no change.
+3. **VoiceOver hears ↓ / ↑.**
+   - `SettingsSearch.move(by:)` announces the selected result through the existing `announce`
+     (`NSAccessibility.post` with `.announcementRequested`, macOS 26 target).
+   - The words are "Title, Page › Section", the same as the accessible name of the Windows suggestion. The titles
+     are already localized, so there are no new strings.
+   - A test in `test_settings_index.py` keeps the two platforms alike.
+4. **Faint query in `search-*`: no change.**
+   - The macOS field is a plain `NSSearchField` with its default text colour. No `textColor`, `foregroundStyle` or
+     `.secondary` reaches it, and the sidebar applies none to the field's row.
+   - The capture draws it into a borderless off-screen window that is never key, through `cacheDisplay`. That doesn't
+     draw the sidebar's vibrancy, or the active state, as the window server does. The faint text is that artefact,
+     not the code.
+   - A live picture of a typed query (adding `search-en.png` to the `--live` run) would confirm it. That is left for
+     round 6.

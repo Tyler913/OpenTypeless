@@ -117,7 +117,15 @@ public static class UISnapshots
                     var onboarding = new OnboardingWindow(controller, () => { }, step);
                     onboarding.Show();
                     await Task.Delay(900);
-                    await Capture((FrameworkElement)onboarding.Content, Path.Combine(directory, $"onboarding-{language.RawValue()}-{(int)step + 1}.png"));
+                    var guide = (FrameworkElement)onboarding.Content;
+                    var file = $"onboarding-{language.RawValue()}-{(int)step + 1}.png";
+                    sizes.Add($"{file}: window {onboarding.AppWindow.Size.Width} × {onboarding.AppWindow.Size.Height} px, "
+                              + $"client {onboarding.AppWindow.ClientSize.Width} × {onboarding.AppWindow.ClientSize.Height} px, "
+                              + $"content {guide.ActualWidth:0} × {guide.ActualHeight:0} DIP");
+                    // The guide's root has no background of its own (Mica is behind it), and a render of one without
+                    // pixels ends at the last thing drawn: the pictures stopped at Continue's lower edge, 32 px short of
+                    // the window, as if the footer had no margin (round-4 visual note 5). Filled, it's the whole window.
+                    await Capture(guide, Path.Combine(directory, file), fill: true);
                     onboarding.CloseForExit();
                 }
 
@@ -268,15 +276,29 @@ public static class UISnapshots
         return null;
     }
 
-    private static async Task Capture(FrameworkElement element, string path)
+    /// <summary>
+    /// Renders <paramref name="element"/> to a PNG at <paramref name="path"/>, over the theme's window colour.
+    /// <paramref name="fill"/>: a root with no background is given that colour while it's drawn, since
+    /// RenderTargetBitmap stops at the last thing with pixels (as <see cref="CaptureHud"/> does for the capsule).
+    /// </summary>
+    private static async Task Capture(FrameworkElement element, string path, bool fill = false)
     {
+        // Backdrops (Mica, Acrylic) aren't part of the XAML tree, so composite over the theme's window colour.
+        var background = element.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
+        var filled = fill && SetEmptyBackground(element, new SolidColorBrush(Windows.UI.Color.FromArgb(255, background, background, background)));
         var bitmap = new RenderTargetBitmap();
-        await bitmap.RenderAsync(element);
+        try
+        {
+            if (filled) await Task.Delay(100);
+            await bitmap.RenderAsync(element);
+        }
+        finally
+        {
+            if (filled) SetEmptyBackground(element, null);
+        }
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
-        // Backdrops (Mica, Acrylic) aren't part of the XAML tree, so composite over the theme's window colour.
-        var background = element.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
         for (var i = 0; i < pixels.Length; i += 4)
         {
             var alpha = pixels[i + 3];

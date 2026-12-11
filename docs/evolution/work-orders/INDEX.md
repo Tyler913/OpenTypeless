@@ -412,3 +412,139 @@ architectures of both apps. **Round 5 final: Σ 684.75, 6.848, shown as 6.8** (p
   Models clean-up, macOS 14/15, mobile, meetings).
 - Still the owner's: notarisation and signing (G2), the WinGet token, the Keychain decision (H2), a VoiceOver and
   Narrator pass by a person (F2), launch (K1).
+
+# Round 6
+
+*Judge, 2026-12-11. Starting point: 2.13.0 (`a6f8364`), round 5 final with its should-fix follow-up merged (`2b4e80c`,
+`22d93cb`, `cf9fe29`, `866cfce`). The true base is **Σ 684.75, 6.848** (`../scorecard.md`, "Round 5 final"). The
+round's inputs:*
+
+- *`../research/visual-notes-round5.md`, the ten most visible weaknesses;*
+- *the round-5 reviews' should-fix and Nice items;*
+- *`../research/reference-apps-round4.md`, of which every Top-10 item has landed;*
+- *the CI pictures of PR #88 (`ci-screenshots:pr-88/`).*
+
+*The orders take what a user sees on existing surfaces, both platforms in step:*
+
+- *Chinese headings on Windows;*
+- *amber in the dark;*
+- *the macOS title over scrolled content;*
+- *the sidebar's edge;*
+- *the Windows search popup;*
+- *the panel's stamps and keycap;*
+- *the Scratchpad's first row;*
+- *History and Home on the grid.*
+
+*Nothing new is added. The capsule's look stays frozen; no feature is removed; `AudioRecorder` and `SessionController.swift`
+lines 150–900 are untouched.*
+
+### Batch 1 (three Workers in parallel, disjoint files)
+
+| WO | Title | Main dimension (round 5) | Depends on | Files owned (the order has the exact blocks and lines) |
+|---|---|---|---|---|
+| [WO-25](WO-25-type-and-colour.md) | Type and colour that hold up: CJK headings in one weight on Windows, an opaque amber ramp that stays amber in the dark, a keycap edge in the dark, Home marked strict | E1 (7.0), E2 (7.75), J2 (7.75) | — | `DesignSystem.swift` (`enum Brand`, `enum KeyCapColors`), `HomePage.swift` (bars' fill, heatmap shade and legend, two spacing lines, marker), `UI/DesignSystem.cs` (`Brand`, `KeyCapColors`, `Ui.Style`, `KeyCaps`), `App.xaml` (theme font resource), `Pages/HomePage.cs` (`ActivityHeatmap.Shade`, legend, bars, marker), `TypelessCore/UiFonts.cs` + test (new), `test_design_tokens.py` (`REQUIRED_TOKENS`, the dark-ramp test), `DESIGN.md` Design tokens, Heatmap and Localization bullets |
+| [WO-26](WO-26-settings-frame-finished.md) | The settings frame, finished: the macOS title over scrolled content, one sidebar edge, Windows results on one line, one landing behaviour for screen readers, no notch, live search and landing pictures | E3 (8.0), F1 (7.75, +0.25 held), I2 (9.0), I3 (8.5) | — | `SettingsWindow.swift`, `DesignSystem.swift` (the Landing block, `:651-769`), `HomePage.swift` (`SetupIssue` only), `UISnapshots.*`, `UI/SettingsWindow.xaml.cs`, `UI/SettingsPage.cs`, `UI/DesignSystem.cs` (`CardRow`, `LandingHighlight`), `UI/SettingsWindow.xaml` (if needed), `scripts/ci/{run_snapshots,check_snapshots,test_checks}.py`, `DEVELOPMENT.md` CI paragraph, `DESIGN.md` Settings window and Native controls bullets, `strings.json` (append) |
+| [WO-27](WO-27-lists-at-a-glance.md) | Lists that read at a glance: short stamps and a roomier keycap in the panel, New note first in the Windows Scratchpad, History on the grid, the parity tail (`RenderKey`, macOS sleep pause, snippet padding) | E5 (7.5), E7 (7.25), I1 (7.0), I3, J3 (7.0) | merges last | `MenuPopover.swift`, `HistoryPage.swift`, `StallWatch.swift`, `SettingsPages.swift` (`:2425` only), `ScratchpadWindow.swift` (help text only), `UI/PopoverWindow.cs`, `Pages/HistoryPage.cs`, `UI/ScratchpadWindow.cs`, `Pages/StylePage.cs` (`:706` only), `TypelessCore/RecentStamp.{swift,cs}` + tests + `testdata/recent-stamp-cases.json` (new), `test_design_tokens.py` (`SPACING_STRICT_FILES` only), `DESIGN.md` panel, History, Rhythm and Scratchpad-window bullets, `strings.json` (append, or the one label) |
+
+### Shared files and merge rules (round 6)
+
+1. **`i18n/strings.json`**: append only. On a conflict, take the union and run `python3 i18n/check.py`. Never hand-merge
+   `TranslationsJSON.swift`; regenerate it.
+2. **`docs/DESIGN.md`**: distinct bullets. The bullets are single long lines, so a Worker edits only its own lines and
+   never reflows a neighbour.
+   - WO-25: **Heatmap** (`:271`), **Design tokens** (`:311`), **Localization** (`:324`).
+   - WO-26: **Settings window** (`:308`), **Native controls** (`:309`).
+   - WO-27: §Scratchpad **The window** (`:209`), **Rhythm** (`:314`), **History** (`:318`), **The menu-bar panel**
+     (`:319`).
+3. **`DesignSystem.swift` by block.**
+   - WO-25: `enum Brand` and `enum KeyCapColors`.
+   - WO-26: `// MARK: Landing on a section or a row (WO-22)` (`LandingTarget`, `LandingProbe`).
+   - WO-27: nothing. `Date.shortStamp` stays as it is.
+4. **`UI/DesignSystem.cs` by block.**
+   - WO-25: `Brand`, `KeyCapColors`, `Ui.Style`, `KeyCaps`.
+   - WO-26: `CardRow` and `LandingHighlight`.
+   - WO-27: nothing. `Formatting.ShortStamp` stays as it is.
+5. **`App.xaml`** is WO-25's alone, for the theme font resource. Nobody else edits it.
+6. **`HomePage.swift` by block.** WO-25 has the bars, the heatmap, the two spacing lines and the strict marker; WO-26
+   has `SetupIssue` (`:136-165`). **`Pages/HomePage.cs` is WO-25's.**
+7. **`scripts/ci/test_design_tokens.py`.** WO-25 adds three `heat.*` to `REQUIRED_TOKENS` and the dark-ramp test; WO-27
+   adds seven files to `SPACING_STRICT_FILES`. WO-26 doesn't touch it.
+8. **Merge WO-27 last.** Its strict list names files that WO-25 (`HomePage.*`) and WO-26 (`SettingsWindow.swift`,
+   `SettingsPage.cs`, `SettingsWindow.xaml.cs`) mark. After the batch is merged, rerun
+   `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`: `lint_spacing` then covers every strict file as merged.
+   WO-25 and WO-26 can merge in either order.
+9. **The SessionController files and `AudioRecorder`.** Nobody touches `SessionController.swift` (lines 150–900 belong
+   to another task) or `AudioRecorder`. WO-27's sleep pause lives in `StallWatch.swift` alone.
+10. **The HUD.** `HUD.swift`, `HudWindow.cs`, `HudColors` and `HUDColors` are frozen. Every `hud-*.png` must be
+    pixel-identical to `pr-88`'s.
+11. **A red build is a rejected work order.** One macOS and one Windows build for the merged batch. Workers commit after
+    each platform and name their compile risks. The round's riskiest are:
+    - WO-25's comma-separated `FontFamily` and theme font resource;
+    - WO-26's scroll-edge treatment over a grouped `Form` and the `AutoSuggestBox` popup's width;
+    - WO-27's full-width New note button in the Scratchpad's list.
+
+### What I will check for every order
+
+- The diff against its owned files and blocks; anything else needs a reason in the report.
+- `python3 i18n/check.py`; `python3 -m unittest discover -s scripts/ci -p 'test_*.py'` (tokens, the spacing lint and its
+  strict files, the settings index, the snapshot checks); the prompts' SHA-256; `swift test` / `dotnet test` from CI.
+- The code targets in each order's Acceptance.
+- Then the pictures it names, from `ci-screenshots:pr-<n>/`, mac and Windows side by side, against `pr-88/` for
+  regressions, with pixels sampled where the order gives a number (saturation, contrast, edges within 1 px).
+
+### Expected score and release
+
+If all three are accepted: Σ 684.75 + 2.625 (WO-25) + 3.5 (WO-26) + 3.5 (WO-27) = **694.375, 6.944, shown as 6.9**.
+WO-26's figure includes F1's quarter point held from round 5. That point is released by this round's pictures of work
+already merged, not by new work.
+
+**Release: 2.13.1.** Every change refines a surface people already use: headings, colours, the title edge, results,
+stamps, a first row, spacing. Nothing is new to find or learn, nothing is restructured or removed, and nothing breaks
+compatibility.
+
+### Not ordered, and why
+
+- **Provider marks** (visual notes #9, first half). The grey monograms make O stand for OpenRouter, OpenAI and Ollama.
+  Drawing a mark per provider is a brand decision (our own monochrome marks or the vendors' logos under their terms), so
+  it is the owner's. See the ideas below.
+- **Windows Providers as one card per group** (#9, second half). Windows 11 Settings stacks one card per item, so this is
+  platform convention, not a fault. The page reads as a catalogue, not as a mistake.
+- **macOS About rows without icons** ("Also seen"). This is macOS convention, as the round-5 review judged.
+- **Spacing in `DesignSystem.*`** (11 values on macOS, 14 on Windows). Its blocks are split across WO-25 and WO-26 this
+  round; next round, one order can own both files.
+- **Pictures of the secondary-click menus, the processing ring in the menu bar and tray, and the flyout's rise.** System
+  menus and the notification area aren't drawn by an off-screen capture. This needs a live Windows capture: CI
+  infrastructure, next round.
+- **Checking that the Windows `TrayMenu` Exit still quits** (WO-23 Nice). This needs a device, so it is in the owner's
+  checks below.
+- **The macOS event tap off the main thread**, and **the Windows on-device first run** (G1). These are behaviour changes
+  that need a person's live check and, for the tap, real stall data. They are listed for the owner.
+
+### Ideas for the owner (features beyond polish; not ordered, he decides)
+
+- **Provider marks.** A small monochrome mark per provider in place of the letter monograms, on Providers, onboarding
+  and the Models pickers. They would be our drawings, not vendors' logos, unless he decides to use logos under their
+  brand terms.
+- **`opentypeless://settings/<page>[/<row>]` links**, so the docs, the README and support replies open the exact
+  setting. WO-22's landing makes this small.
+- **A "Getting started" checklist on Home** that ticks itself off (key, permission, first dictation, a style), from the
+  setup issues Fix already uses.
+- **Windows: dictate while the on-device model downloads** (G1). The first dictation is held, not failed. This is a
+  `SessionController.cs` change that only a live run can verify.
+- **The macOS event tap off the main thread**, once `app.log`'s `stall` lines from 2.12.0 or later show that the tap is
+  the cause.
+- **Still open from earlier rounds:**
+  - a model picker in plain words;
+  - a shareable stats card;
+  - a local-only mode;
+  - Foundation Models clean-up;
+  - macOS 14 / 15;
+  - mobile;
+  - meetings.
+- **The owner's own checks and actions:**
+  - notarisation and signing (G2), and the WinGet token;
+  - the Keychain decision (H2);
+  - a VoiceOver and Narrator pass by a person (F2);
+  - launch (K1);
+  - after WO-25, one look at Chinese headings on a retail Windows PC;
+  - one check that the tray menu's Exit quits.

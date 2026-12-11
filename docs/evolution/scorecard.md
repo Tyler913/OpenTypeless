@@ -1143,3 +1143,69 @@ actions: launch, signing and notarisation, the Keychain decision, and a person's
   - The macOS pinned title slicing content.
   - Recent rows' long stamps.
   - The narrow Windows search popup.
+
+# Round 6 plan
+
+*Judge, 2026-12-11. Starting point: 2.13.0 (`a6f8364`, `claude/evolution-round-6`). The true base is round 5 final,
+**Σ 684.75, 6.848**. The round-5 should-fix follow-up (`2b4e80c`, `22d93cb`, `cf9fe29`, `866cfce`) is merged but in no
+CI picture yet. It moves no score by itself, except F1's held quarter point once a picture shows the mid-page landing
+(WO-26, acceptance 10). Detail is in `work-orders/INDEX.md`, "Round 6".*
+
+The round takes the top of `research/visual-notes-round5.md` and the round-5 reviews' leftovers. They are refinements
+of surfaces people already use, both platforms in step:
+
+- items 1 and 6, the two faults that held E1 back: Chinese headings on Windows and amber in the dark;
+- item 2: the macOS title over scrolled content;
+- items 3 and 10: the panel's stamps and keycap;
+- item 4: the Windows search popup;
+- item 5: the search text, checked live;
+- item 7: the Windows Scratchpad's "+";
+- item 8: the macOS sidebar's edge;
+- Home and History on the grid.
+
+No new feature is ordered. The HUD capsule's look, `AudioRecorder` and `SessionController.swift` lines 150–900 are
+untouched, and no feature is removed.
+
+| Dimension | Weight | Round 5 final | Round 6 (expected) | Gain (weighted) | Why | Order |
+|---|---:|---:|---:|---:|---|---|
+| E1 Visual identity & design system | 3 | 7.0 | **7.5** | +1.5 | CJK headings in one weight on Windows; an opaque `heat.*` ramp that stays amber in Dark; a keycap edge in Dark | WO-25 |
+| E2 Home | 2.5 | 7.75 | **8.0** | +0.625 | The 30-day bars and the heatmap read amber in Dark; the hero reads as one line in Chinese | WO-25 |
+| J2 Localization | 2 | 7.75 | **8.0** | +0.5 | Chinese (and Japanese and Korean) Windows headings as a native app draws them | WO-25 |
+| E3 Settings pages | 2 | 8.0 | **8.5** | +1.0 | The macOS title stops slicing content at every landing; one sidebar edge; Windows results on one line; no landing notch | WO-26 |
+| F1 IA & copy | 4 | 7.75 | **8.0** | +1.0 | Round 5's held quarter point, released by a mid-page landing picture on both platforms | WO-26 (proof) |
+| I2 Test coverage | 3 | 9.0 | **9.25** | +0.75 | Live pictures of a typed query and a landing; the Windows landing captured as a user sees it; the dark-ramp and font-table tests | WO-26, WO-25 |
+| I3 Cross-platform parity | 3 | 8.5 | **9.0** | +1.5 | One landing behaviour for screen readers, the on-device anchor settled, no page rebuild (WO-26); one stamp rule from a shared fixture, the same snippet padding, the sleep pause on both (WO-27) | WO-26, WO-27 |
+| E5 Menu-bar panel / tray | 1.5 | 7.5 | **8.0** | +0.75 | Recent rows show the dictation, not the date; the keycap breathes; labels and rows on one edge; same-length edits redrawn | WO-27 |
+| E7 History & Scratchpad | 1 | 7.25 | **7.5** | +0.25 | The Windows Scratchpad starts with New note, not a lone "+". History's rhythm moves 1–2 px and adds nothing visible. | WO-27 |
+| I1 Architecture & maintainability | 4 | 7.0 | **7.25** | +1.0 | Seven more files held to the grid by the lint (History, Home, the settings window), about 45 values moved | WO-27 (with WO-25, WO-26) |
+| J3 Observability & diagnostics | 3 | 7.0 | **7.25** | +0.75 | No false stall after a short sleep on macOS either | WO-27 |
+
+**Expected if all three are accepted:** Σ 684.75 + 2.625 (WO-25) + 3.5 (WO-26) + 3.5 (WO-27) = **694.375, 6.944, shown
+as 6.9**.
+
+- The orders give their own gains: WO-25 +2.625 (E1, E2, J2); WO-26 +3.5 (E3, F1, I2, I3 +0.25); WO-27 +3.5 (E5, E7,
+  I1, I3 +0.25, J3).
+- The I2 row lists WO-25's tests, but counts I2's gain once, under WO-26.
+- The E-dimensions (14 of 100 weight points) would go from 7.02 to 7.31 weighted.
+- Unchanged: A1 9.5, A2 6.0, B1 7.0, C1 7.5, D1 7.5, E4 5.0 (frozen), E6 7.25, F2 6.0 (capped until a person's
+  screen-reader pass), G1 5.5, G2 3.0, H1 8.0, H2 5.25, J1 7.5, K1 2.0.
+
+**Where the plan may fall short, judging by rounds 4 and 5:**
+- **WO-25.** The CJK fix is judged on CI's Windows Server fonts, and a retail PC may differ. The owner should look once.
+- **WO-26.** If the system's scroll-edge effect doesn't draw off-screen, only the live picture proves it.
+- **WO-27.** E5 needs the seeded popover pictures to show the longer text.
+
+The realistic range is 692–694.4.
+
+**Release: 2.13.1.** Every change refines a surface people already use. Nothing is new to learn, restructured, removed,
+or incompatible.
+
+**Lowest after the round (unchanged):** K1 2.0 · G2 3.0 · E4 5.0 (frozen) · H2 5.25 · G1 5.5 · A2 6.0 · F2 6.0. K1, G2,
+the rest of H2 and F2's cap are owner actions.
+
+**For the owner** (features beyond polish, not ordered; full list in `work-orders/INDEX.md`):
+- provider marks in place of letter monograms;
+- `opentypeless://settings/…` links;
+- a self-ticking "Getting started" on Home;
+- dictating while the Windows on-device model downloads (G1);
+- the macOS event tap off the main thread, once stall data shows it.

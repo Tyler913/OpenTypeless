@@ -666,8 +666,8 @@ private struct LinksSection: View {
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
     @State private var linksOpen = UISnapshots.active
-    /// How long a copy button shows its ✓, as Windows'. WO-20: Motion.feedback
-    private static let copiedFeedback: TimeInterval = 1.5
+    /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
+    private static let copiedFeedback: TimeInterval = Motion.feedback
 
     var body: some View {
         CardSection(title: L("链接", "Links"),

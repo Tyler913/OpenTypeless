@@ -250,8 +250,8 @@ public sealed class ShortcutPage : PageBase
     /// <summary>Whether the links' list is open, kept while the page rebuilds itself; closed at first (open in the UI snapshots, so CI sees it).</summary>
     private bool _linksOpen = UISnapshots.Active;
 
-    /// <summary>How long a copy button shows its ✓, as on macOS. WO-20: Motion.feedback</summary>
-    private static readonly TimeSpan CopiedFeedback = TimeSpan.FromMilliseconds(1500);
+    /// <summary>How long a copy button shows its ✓ (the shared motion.feedback token, as on macOS).</summary>
+    private static readonly TimeSpan CopiedFeedback = Motion.Feedback;
 
     /// <summary>
     /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and under it, folded away

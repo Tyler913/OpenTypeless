@@ -83,3 +83,77 @@ Nothing is required. If CI's `bottom-*` check fails on macOS, do finding 5's fix
 | J1 Docs accuracy | 2 | 7.25 | **7.5** | `cleanup=` and the 2.11.0 Providers page documented. (WO-21 fixes the third baseline error, the undo sentence.) |
 
 Σ +0.5 (E3) + 1.0 (F1) + 0 (F2) + 0.75 (I2) + 0.5 (J1) = **+2.75** (the order expected +3.75; the difference is F2).
+
+---
+
+## Final, by the pictures (CI 48875746168)
+
+*Judge, 2026-12-11. PR #87 at `ab2bac0`, all four builds green. Pictures: `macos/` (Apple silicon, plus the live
+captures) and `windows/` (x64), all nine scenarios, side by side. I looked at the default, `narrow-*`, `wide-*` and
+`bottom-*` pictures in en/zh/de/fr, light and dark, and sampled pixels where the eye wasn't enough.*
+
+**Verdict: REVISE (small, visual).** The structure is right and CI now sees below the fold: the `bottom-*` difference
+check passes for 6 pages × en/de × light/dark on both platforms, and History shows Re-transcribe and the recording menu
+(`*/en-dark/settings-en-history.png`). Two of the order's own surfaces still look unfinished in the pictures, and one
+risk the code review raised can't be checked because nothing captures it.
+
+**What the pictures confirm**
+- **Providers grouped, both.** Four group titles in the Add menu's order. No capability line on the rows (the local
+  ones keep "Runs on this computer; no API key needed"). Small Adds on macOS. A mark on the card header and on every
+  row, CJK names included (硅, 智 in `macos/zh-dark/settings-zh-providers.png`). The help and DESIGN.md are as reviewed.
+- **Links behind one disclosure.** On macOS, "Links for Shortcuts and scripts" has its count (10) at the end. On
+  Windows the rows sit inside one Expander, with dividers and no per-row glyph (`bottom-en-shortcut.png`,
+  `bottom-de-shortcut.png`, both). Nothing truncates at the default size in German.
+- **The capsule's page name** is the sidebar's on both.
+
+**Findings (a revision must fix R1–R3)**
+
+- **R1. Windows, light: the monogram tile is invisible.**
+  - What the pictures show: the tile is `ControlFillColorSecondaryBrush` on a card of almost the same colour. It
+    measures (250,250,250) on (251,251,251), so every provider and every app is a bare letter. Seen in
+    `windows/en-light/settings-en-providers.png`, `bottom-de-providers.png`, `fr-light/narrow-fr-providers.png` and
+    `en-light/settings-en-apps.png`.
+  - Dark is fine. macOS is fine too: its tile is `primary` at 8 %, measuring 231 on 247.
+  - Why it matters: the order asked for "same tile, same colour on both platforms", and in Windows' default theme
+    there is no tile.
+  - Fix in `AppsPage.cs` `Monogram` (shared, so Apps gets it too): use `SubtleFillColorSecondaryBrush` or a
+    text-primary brush at 8 % opacity, matching macOS.
+- **R2. macOS: the link rows are a raw stack.**
+  - What the pictures show: ten rows of title plus link with no dividers and no vertical padding (about 32 pt each,
+    where every other grouped row is 44 or more). The rows start at the disclosure chevron's x, not under its label,
+    and each copy button is a bare glyph. See `macos/en-light/bottom-en-shortcut.png` and
+    `macos/de-dark/bottom-de-shortcut.png`.
+  - Windows has the dividers. Next to the rest of the macOS form, this block reads unfinished.
+  - Fix:
+    - Put a `CardDivider()` between the rows.
+    - Give each row `CardRow`'s vertical padding.
+    - Inset the rows' content to the disclosure label.
+    - Make the copy button `.buttonStyle(.bordered)` `.controlSize(.small)`, as on History.
+- **R3. No picture shows the Windows Expander's header, or any link row at the minimum width.**
+  - Windows `bottom-*-shortcut` starts at "Finish and insert". The header, with its count, sits about 130 DIP above,
+    and no default capture reaches it. The review's finding 2 (header padding and the count at the end) is therefore
+    still unverified.
+  - The order's "nothing truncates at the minimum in de or fr" can't be seen either: `bottom-*` is taken at the
+    default size only, and in en/de only.
+  - Fix:
+    - Scroll so the disclosure's header is at the top before capturing: `links-{lang}.png`, at the minimum size, in
+      de and fr.
+    - Or add `narrow` to the bottom set for the shortcut page.
+
+**Notes (not required)**
+- The switch still reads "Let links start dictation". Since `5952c64` it also governs paste-, undo- and redo-last.
+  The help says so, but the label is now narrower than what it controls. The baseline's suggestion, "Let links control
+  OpenTypeless", would fix that. Owner's call.
+- In German the translate row reads "Letztes Diktat übersetzen in: English". The language name is inserted untranslated.
+- The Windows Providers page draws one 64-DIP card per provider: 17 cards and about 1,050 DIP of scroll
+  (`windows/en-light/window-sizes.txt`, "scrolled to 1053"). That is accepted as Windows' convention, and is next
+  round's material.
+
+**Scores**
+- These moves stand now, because they don't depend on R1–R3:
+  - F1 7.0 → 7.25: the help and the capsule copy are right, and the links are where you'd look.
+  - I2 8.5 → 8.75: below the fold and a recording are in CI, and the scroll is checked.
+  - J1 7.25 → 7.5.
+- F2 stays 5.75, as reviewed.
+- **E3 stays 7.5 until R1 and R2 land, then 7.75.** The grouped, marked list is the improvement the order promised.
+  But in Windows light the marks don't show, and the macOS link list is the least finished block on the page.

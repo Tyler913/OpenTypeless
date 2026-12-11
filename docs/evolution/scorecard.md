@@ -571,6 +571,7 @@ capsule) make the remaining off-screen renders true by construction.
 | 3 · WO-18 accepted | 6.6 | Revision 1 (`d0288e8`, PR #84 at `444abbe`, CI 47618995207): the empty History no longer pushes its window open, macOS heights checked in CI, no gap between CJK characters: E7 6.25 → 7.0; 659.75 → 660.5 (6.605) (`reviews/WO-18-review.md`). |
 | **Round 3 final** | **6.6** | **6.52 → 6.605** (Σ 652.25 → 660.5) at `444abbe` (version 2.10.0); against round 2's final 6.571, +0.034. See "Round 3, batch 1" below. |
 | **Round 4 baseline** | **6.7** | 2.11.0 (`aed004b`, PR #86, landed outside the loop), judged from code and CI's automated checks (no round-4 picture seen; "Round 4 baseline" below): D1 7.0 → 7.5, A1 9.0 → 9.25, E5 6.5 → 6.75, E7 7.0 → 6.5 (History's action row with a recording), J1 7.5 → 7.25 (docs drift); 660.5 → 665.875 (6.659). |
+| **Round 4 final** | **6.8** | Judged by CI 48875746168's pictures (PR #87, `ab2bac0`). WO-20 and WO-21 accepted; WO-19 sent back for a small visual revision (R1 Windows light monogram tile invisible, R2 macOS link rows, R3 capture the Expander header). Moved: A1 9.5, E1 6.75, E5 7.0, E7 7.0, F1 7.25, H2 5.25 (owner's link gate), I1 6.75, I2 8.75, I3 8.25, J1 7.5, J3 6.75; E3 held at 7.5 (7.75 on WO-19's revision); 665.875 → 675.75 (6.758). Release 2.12.0. See "Round 4 final" below. |
 
 Expected after round 1, if every work order is accepted:
 
@@ -919,3 +920,95 @@ If all three are accepted: Σ 665.875 + 11.75 = **677.625, 6.776, shown as 6.8**
   say so; it would change behaviour you just shipped, so I haven't ordered it.
 - Still yours, as before: notarisation and code signing (G2), the WinGet token, the Keychain decision (H2), a
   VoiceOver and Narrator pass by a person (F2), launch (K1).
+
+
+# Round 4 final
+
+*Judge, 2026-12-11. PR #87 at `ab2bac0`, CI 48875746168 green on macOS arm64/x64 and Windows x64/arm64. **Judged by
+the pictures** for the first time this round: all nine scenarios per platform, the live macOS captures, and the new
+`bottom-*` captures, side by side, with pixels sampled where the eye wasn't enough. The verdicts are in the reviews'
+"Final, by the pictures" sections. The ten most visible weaknesses left are in `research/visual-notes-round4.md`.*
+
+## Verdicts
+
+| Order | Verdict | Why |
+|---|---|---|
+| WO-19 Settings additions, below the fold | **Revise (small, visual)** | Grouped, marked Providers and the Links disclosure are right in structure. But in Windows light the monogram tile is invisible (250 on 251, R1), the macOS link rows are a raw stack with no dividers or padding (R2), and no picture shows the Windows Expander's header or a link row at the minimum (R3). |
+| WO-20 History row, motion, glyph, Windows Home | **Accept** | Delete is inside the card, and no label ends in "…", in every History picture with the seeded recording, both platforms, every size and language. The tray band's Undo is an undo arrow. |
+| WO-21 Nothing waits on the UI thread | **Accept** | CI green with `WriteQueueTests`. The undo front-app re-check is in `5952c64`. Nothing visible changed, as intended. |
+
+No layout is broken and no control is hidden or clipped in a round-4 surface, so there is **no blocking visual fault**.
+One pre-existing picture needs checking on a real PC: in all 36 Windows onboarding captures, the footer button
+reaches the capture's last row (see the visual notes, item 5).
+
+## Baseline scores held for want of pictures, re-read
+
+- **E3 Settings pages, held at 7.5 → stays 7.5.**
+  - In its favour: the pages below the fold, seen for the first time, are tidy on both platforms (General, Models,
+    Style, Apps). The grouped Providers list is clearly better than a 17-row catalogue.
+  - Against it: WO-19's R1 and R2. Also the Windows Shortcut page's near-black selected segment
+    (`windows/en-light/settings-en-shortcut.png`), the slab round 3 removed from the sidebar.
+  - It goes to 7.75 when WO-19's revision lands.
+- **E7 History, scored down to 6.5 by arithmetic → 7.0.** The pictures show what the arithmetic feared is fixed. Half a
+  point is held back from the order's hopes: Windows is icon-only at its default size in every language.
+- **E5 panel, held below 7 for the ✕ → 7.0.** The arrow is there. Its font differs slightly from its neighbours'.
+- **F1 7.0 and F2 5.75**, held on code: F1 moves with WO-19 (7.25). F2 stays.
+- **E1 6.5, E2 7.75**: Home and the identity look as they did at round 3's final, on both platforms. E2 holds.
+  E1 moves for motion on tokens (WO-20). Two things keep E1 from more:
+  - The grey monograms.
+  - Dark mode's muddy amber bars.
+
+## Scores that moved in round 4 (all others keep their round-4 baseline value)
+
+| Dimension | Weight | Round 4 baseline | Round 4 final | By |
+|---|---:|---:|---:|---|
+| A1 Core loop reliability | 10 | 9.25 | **9.5** | WO-21 (B5 closed: no delivery probe on the main thread) |
+| E1 Visual identity & design system | 3 | 6.5 | **6.75** | WO-20 (motion on tokens, one feedback time) |
+| E3 Settings pages | 2 | 7.5 | **7.5** (7.75 on WO-19's revision) | held: R1, R2 |
+| E5 Menu-bar panel / tray | 1.5 | 6.75 | **7.0** | WO-20 (Undo glyph, feedback time) |
+| E7 History & Scratchpad | 1 | 6.5 | **7.0** | WO-20, confirmed by the pictures |
+| F1 IA & copy | 4 | 7.0 | **7.25** | WO-19 (help, capsule page name, links' place) |
+| H2 Security | 4 | 5.0 | **5.25** | `5952c64`, the owner's decision: `paste-last`, `undo-last` and `redo-last` now wait for the links switch, so a web page can no longer paste your last dictation into itself. The baseline held H2 on exactly this. |
+| I1 Architecture | 4 | 6.5 | **6.75** | WO-21 (one tested write queue on both) |
+| I2 Test coverage | 3 | 8.5 | **8.75** | WO-19 (below the fold, a recording, a scroll check) |
+| I3 Cross-platform parity | 3 | 8.0 | **8.25** | WO-20 and WO-21 add parity (glyph, timing, tiers, probes, import). The pictures show new visual drift: the Windows light tile, Windows icon-only at the default where macOS keeps labels, Delete red against grey. So +0.25, not +0.5. |
+| J1 Docs accuracy | 2 | 7.25 | **7.5** | WO-19 and WO-21 (`cleanup=`, the Providers page, the undo sentence) |
+| J3 Observability | 3 | 6.5 | **6.75** | WO-21 (StallWatch on both) |
+
+F2 stays 5.75. E2 stays 7.75. E4 stays 5.0 (frozen).
+
+## Overall
+
+Σ = 665.875 + 2.5 (A1) + 0.75 (E1) + 0.375 (E5) + 0.5 (E7) + 1.0 (F1) + 1.0 (H2) + 1.0 (I1) + 0.75 (I2) + 0.75 (I3)
++ 0.5 (J1) + 0.75 (J3) = **675.75, 6.758, shown as 6.8**. With WO-19's revision (E3 7.75): 676.25, 6.763.
+
+The plan was 677.625 (6.776). The difference:
+- E3 is held for R1 and R2: −0.5.
+- E2 got no move: −0.625. The figure roll can't be seen.
+- F2 got no move: −1.0. That was decided in the review.
+- I3 moved only +0.25: −0.75.
+- H2 adds +1.0 that wasn't planned.
+
+The E-dimensions (14 of 100 weight points) go from 6.71 to 6.82 weighted, and to 6.86 once E3's revision lands.
+
+## Release
+
+**2.12.0**, as planned. The changes are visible but nothing is restructured:
+- History's row adapts, and the app now moves.
+- Providers is grouped, and the links are folded away.
+- Nothing waits on the UI thread.
+
+The links gate changes behaviour for anyone who scripted `paste-last`, `undo-last` or `redo-last` with the switch
+off. The release notes must say so; it is still not a 3.0 change. **I recommend landing WO-19's revision (R1–R3,
+an afternoon) before tagging**, so 2.12.0 doesn't ship Windows light's blank tiles.
+
+## Lowest now
+
+K1 2.0 · G2 3.0 · E4 5.0 (frozen) · G1 5.5 · F2 5.75 · A2 6.0. H2 rises to 5.25. As before, K1, G2 and the rest of
+H2 are owner actions.
+
+## For the next round (from the pictures)
+
+The ten most visible weaknesses, ranked, with the pictures that show them, are in
+`research/visual-notes-round4.md`. The batch-2 spacing pass (audit finding 11) should go after the top four: Windows
+History's labels at the default size, the Windows light tile, the macOS link rows, and the Windows CJK heading weights.

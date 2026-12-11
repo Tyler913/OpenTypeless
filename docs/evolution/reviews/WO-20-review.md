@@ -97,3 +97,47 @@ Nothing blocks. In the same CI round, please:
 | I3 Cross-platform parity | 3 | 8.0 | **8.25** | Same glyph meaning, same feedback timing, same tiers, crossfades on both. |
 
 Σ +0.5 (E7) + 0.375 (E5) + 0 (E2) + 0.75 (E1) + 0.75 (I3) = **+2.375** (the order expected +3.0; the difference is E2).
+
+---
+
+## Final, by the pictures (CI 48875746168)
+
+*Judge, 2026-12-11. PR #87 at `ab2bac0`, all four builds green; the should-fix items were applied in `5952c64` (tiers
+measured with "Copied"; Home's figures-only branch commented).*
+
+**Verdict: ACCEPT.** The condition this order's E7 score was tied to holds in every History picture with WO-19's seeded
+recording: Delete is wholly inside the card and no action label ends in "…", on both platforms, at default, narrow and
+wide, in en/zh/de/fr, light and dark.
+
+| Picture | macOS | Windows |
+|---|---|---|
+| `settings-en-history.png` (en-dark, default) | Tier 2: Copy and Re-transcribe labelled; Redo and the recording menu icon-only; Delete at the end, inside | Tier 3: all icons; Delete (red) inside |
+| `narrow-de-history.png` (de-dark, minimum) | Tier 3; Delete inside | Tier 3; Delete inside |
+| `settings-fr-history.png` / `narrow-fr-history.png` | Tier 3 at the minimum, fits | Tier 3 at the default, fits |
+| `wide-en-history.png` (en-light-used) | Tier 1, every label | Tier 2 (the "wide" window is 1028 × 780: the runner's work area caps it) |
+
+The tray band's Undo is an undo arrow (`windows/*/popover-en.png`), not ✕. Motion and Windows Home's renders don't show
+in still pictures. Their code was accepted in the review.
+
+**Findings for the next round (not blocking)**
+1. **Windows drops every label at the default size** in all four languages, leaving about 115 DIP of empty row before
+   Delete (`windows/en-dark/settings-en-history.png`). macOS shows labels at the same size. Tier 2 needs about 130 DIP
+   more than tier 3, so the measurement is honest, but the result is four unlabelled icons in the window most people
+   will use. Options:
+   - Tighten the labelled buttons' horizontal padding (`Space.M` → `Space.S`).
+   - Or label Redo "Redo" instead of "Redo clean-up" in tier 2, so the default lands in tier 2.
+2. **Delete's colour differs**: red on Windows, grey on macOS (same pictures). Pick one; macOS's quiet grey with a red
+   hover or confirm is the calmer choice.
+3. **The band's Undo glyph** comes from Segoe Fluent and is visibly larger and thinner than its five Fluent UI
+   neighbours (`windows/en-dark/popover-en.png`, bottom band). As reviewed: add `arrow_undo` to the bundled font.
+4. On a wide macOS window, the detail's reading column ends about 300 pt before the card does, so Delete and play
+   float mid-card (`macos/en-light-used/wide-en-history.png`). This is the reading width working as designed, but the
+   action bar's divider runs the full width while its buttons stop short.
+
+**Scores**
+- E7 6.5 → **7.0**: the row fits at every size and language, and the detail crossfades.
+- E5 6.75 → **7.0**.
+- E1 6.5 → **6.75**: motion is now a tested system.
+- E2 holds at **7.75**: Home looks as it did in round 3, consistent on both platforms.
+- I3: see the scorecard. The visible parity drift in findings 1–3, together with WO-19's R1, keeps the round's I3 at
+  8.25 rather than 8.5.

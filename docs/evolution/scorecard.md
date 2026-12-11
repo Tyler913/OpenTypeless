@@ -570,6 +570,7 @@ capsule) make the remaining off-screen renders true by construction.
 | 3 · WO-18 in part | 6.6 | Windows tile row whole again, warm dark wash, Scratchpad on tokens: E6 6.5 → 7.25, I3 7.75 → 8.0; 657.875 → 659.75 (6.598). E7 6.25 → 7.0 is held for R1, the macOS empty History that inflates its height (22 captures at 1000–2664 pt); on acceptance the overall goes to 660.5 (6.605) (`reviews/WO-18-review.md`). |
 | 3 · WO-18 accepted | 6.6 | Revision 1 (`d0288e8`, PR #84 at `444abbe`, CI 47618995207): the empty History no longer pushes its window open, macOS heights checked in CI, no gap between CJK characters: E7 6.25 → 7.0; 659.75 → 660.5 (6.605) (`reviews/WO-18-review.md`). |
 | **Round 3 final** | **6.6** | **6.52 → 6.605** (Σ 652.25 → 660.5) at `444abbe` (version 2.10.0); against round 2's final 6.571, +0.034. See "Round 3, batch 1" below. |
+| **Round 4 baseline** | **6.7** | 2.11.0 (`aed004b`, PR #86, landed outside the loop), judged from code and CI's automated checks (no round-4 picture seen; "Round 4 baseline" below): D1 7.0 → 7.5, A1 9.0 → 9.25, E5 6.5 → 6.75, E7 7.0 → 6.5 (History's action row with a recording), J1 7.5 → 7.25 (docs drift); 660.5 → 665.875 (6.659). |
 
 Expected after round 1, if every work order is accepted:
 
@@ -845,3 +846,76 @@ black sidebar slab is gone from seven pages; the permission rows, app rows, Hist
 onboarding row look finished. But no page is restructured: the sidebar, the page order, every form's layout and
 Home's three cards are where they were. That is a polish release, not a 3.0.0 rework.
 
+
+# Round 4 baseline: 2.11.0
+
+*Judge, 2026-12-11. `main` at `aed004b` (2.11.0, PR #86), which landed outside the loop and had not been scored. The
+full audit is `research/audit-round4.md`.*
+
+## How this baseline was judged: from the code, not the pictures
+
+The round-4 CI pictures exist, but the artifact host is blocked from where I work, and the README pictures in
+`docs/images/` are from 2026-12-05, before round 3. **So every round-4 UI score here comes from reading the layout
+code and tokens, and from CI's automated checks** (`scripts/ci/check_snapshots.py`, `test_design_tokens.py`,
+`i18n/check.py`, all green). Round 3 showed that this method reads too kindly (its baseline took 0.049 off round 2's
+token-read scores), so where only a picture could settle a score, I've **held it rather than raised it**, and the one
+layout defect I can establish by arithmetic is scored down. If the orchestrator can get the pictures, the E-scores
+get re-read from them, in either direction.
+
+## Scores that move (all others stay at their round-3 final value)
+
+| Dimension | Weight | Round 3 final | Round 4 baseline | Evidence |
+|---|---:|---:|---:|---|
+| D1 Feature depth | 7 | 7.0 | **7.5** | `opentypeless://` links (10 actions, a switch for the two that open the microphone), Redo clean-up at another strength, Undo last insertion with a verdict, settings export and import. Each has a shared fixture read by both test suites (`testdata/app-link-cases.json`, `insertion-undo-cases.json`, `settings-transfer-cases.json`). |
+| A1 Core loop reliability | 10 | 9.0 | **9.25** | B6 closed: the edit watcher reads on its own queue (`EditWatcher.swift:66, 244-247`). B5 is bounded (`FocusProbe` budgets 0.5 / 0.3 / 0.15 s) but still runs on the main thread, where the event tap lives (audit finding 7), so not more. |
+| E5 Menu-bar panel / tray | 1.5 | 6.5 | **6.75** | The Today line on both, one line of text (`MenuPopover.swift:92-110`, `PopoverWindow.cs:407-427`). Held below 7 because the Windows band draws Undo as ✕ (`PopoverWindow.cs:660`, `Glyphs.Cancel`). |
+| E7 History & Scratchpad | 1 | 7.0 | **6.5** | Redo clean-up is a fourth labelled control in a row that never shrinks (`HistoryPage.swift:508-580`, `HistoryPage.cs:1006-1090`). With a recording, by my arithmetic it pushes Delete out of the card at Windows' default size and truncates labels on macOS at the minimum (and in German at the default). CI's sample dictations have no recordings (`run_snapshots.py:46`), so it is never captured. |
+| J1 Docs accuracy | 2 | 7.5 | **7.25** | DESIGN.md documents `redo-last?strength=` where the parser reads `cleanup=` (`DESIGN.md:230`, `Automation.swift:68`); says Undo reads "off the main thread", which is true only on Windows (`DESIGN.md:228`); describes 2.10's Providers page (`DESIGN.md:237`). The Providers help says the same stale thing in the app. |
+
+**Held, with reasons.**
+
+- **E3 Settings pages 7.5**: the dark switches are fixed with a tested token (`switch.on`, `test_design_tokens.py:347-349`)
+  and Providers is no longer one card on an empty page, but both of 2.11.0's new lists are long and monotone (17
+  identical provider rows; ten link rows, ten cards on Windows), and none of it has ever been captured: CI's pictures
+  are the first screen only. A wash.
+- **F1 IA 7.0**: Add provider is now twice on the page (title button and list), the help is stale, the capsule sends
+  people to "Settings → Shortcuts" (the page is "Shortcut").
+- **F2 Accessibility 5.75**: ten copy buttons all named "Copy link" is a small regression; not enough to move it alone.
+- **H1 8.0, H2 5.0**: `paste-last`, `undo-last` and `redo-last` links are not behind "Let links start dictation". A
+  web page can trigger them after the browser's own prompt. Owner's decision (below), so no move.
+- **I3 Parity 8.0**: new drift (the ✕, the probes on the main thread only on macOS, the import read) offsets new
+  shared fixtures.
+- **B1 7.0, E1 6.5, E2 7.75, I2 8.5**: unchanged in substance.
+
+## Overall
+
+Σ = 660.5 + 3.5 (D1) + 2.5 (A1) + 0.375 (E5) − 0.5 (E7) − 0.5 (J1) = **665.875, 6.659, shown as 6.7**.
+
+## Lowest five now
+
+K1 Reach 2.0 · G2 Trust & distribution 3.0 · E4 Capsule 5.0 (look frozen by the owner) · H2 Key storage 5.0 ·
+G1 First run 5.5. Next: F2 5.75, A2 6.0. K1, G2 and H2 are owner actions (launch, notarisation and signing, the
+Keychain decision), as in rounds 2 and 3; E4 is frozen.
+
+## Round 4 plan, batch 1 (detail in `work-orders/INDEX.md`)
+
+The owner asked for a more refined UI first, then performance and robustness, on both platforms. Three orders, in
+parallel, on disjoint files:
+
+| Order | What | Main dimensions | Expected |
+|---|---|---|---:|
+| WO-19 | 2.11.0's settings additions finished (Providers grouped with marks, Links behind a disclosure, distinct names), and CI made to see below the fold and History's full action row | E3, F1, F2, I2, J1 | +3.75 |
+| WO-20 | History's action row fits at every size and language; one copy-feedback timing and quiet motion on both; Windows Undo glyph; Windows Home stops rebuilding | E7, E5, E2, E1, I3 | +3.0 |
+| WO-21 | Nothing waits on the UI thread: macOS delivery probes off the main thread, History and ledger writes queued on both, macOS import off main with a limit, a stall line in `app.log` | A1, I1, I3, J3 | +5.0 |
+
+If all three are accepted: Σ 665.875 + 11.75 = **677.625, 6.776, shown as 6.8**. Release size: **2.12.0**.
+
+## For the owner (not work orders)
+
+- **Decide: should the links that act without the microphone wait for the switch too?** Today `paste-last` pastes your
+  last dictation into whatever has focus, `undo-last` sends ⌘Z / Ctrl+Z, `redo-last` spends a clean-up request, all
+  from any web page once you click the browser's "Open OpenTypeless?" prompt. My advice: put all three behind "Let
+  links start dictation" (renamed "Let links control OpenTypeless"). It's a one-line change on each platform once you
+  say so; it would change behaviour you just shipped, so I haven't ordered it.
+- Still yours, as before: notarisation and code signing (G2), the WinGet token, the Keychain decision (H2), a
+  VoiceOver and Narrator pass by a person (F2), launch (K1).

@@ -143,6 +143,74 @@ jobs:
           path: test-results/dotnet
           if-no-files-found: warn
 
+  # The UI pictures of this run (macOS arm64 and Windows x64) on the ci-screenshots branch, never on main, so they can
+  # be looked at through Git from places that can't reach the artifact store. One folder per pull request (pr-<n>) or
+  # per branch pushed (main); the branch is a single commit with no history, rewritten each time, and keeps the six
+  # most recent folders, so it doesn't grow. Not part of "CI passed": a picture that can't be pushed fails nothing.
+  screenshots:
+    name: Screenshots to the ci-screenshots branch
+    needs: [macos, windows]
+    if: >-
+      ${{ !cancelled() &&
+          (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    permissions:
+      contents: write
+    concurrency:
+      group: ci-screenshots
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: snapshots-macos-arm64
+          path: shots/macos
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: snapshots-windows-x64
+          path: shots/windows
+      - name: Push the pictures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          FOLDER: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ ! -d shots/macos ] && [ ! -d shots/windows ]; then
+            echo "This run made no pictures."
+            exit 0
+          fi
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git init -q pages
+          cd pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.extraheader "AUTHORIZATION: basic $auth"
+          url="https://github.com/$REPO.git"
+          if git fetch -q --depth 1 "$url" ci-screenshots; then git checkout -q --detach FETCH_HEAD; fi
+          git checkout -q --orphan next
+          rm -rf "$FOLDER"
+          mkdir -p "$FOLDER"
+          cp -R ../shots/. "$FOLDER/"
+          printf 'commit %s\nrun %s\ntime %s\n' "$SHA" "$GITHUB_RUN_ID" "$(date -u +%s)" > "$FOLDER/SOURCE.txt"
+          # The six most recent folders stay.
+          for dir in */; do
+            dir=${dir%/}
+            time=$(sed -n 's/^time //p' "$dir/SOURCE.txt" 2>/dev/null || true)
+            echo "${time:-0} $dir"
+          done | sort -rn | tail -n +7 | while read -r _ old; do rm -rf "$old"; done
+          printf '%s\n' "# CI screenshots" "" \
+            "Every UI page as CI rendered it, one folder per pull request or branch; SOURCE.txt in each names the commit" \
+            "and the run. Made by .github/workflows/ci.yml (job screenshots). This branch is rewritten on every run." > README.md
+          git add -A
+          git commit -q -m "Pictures of $FOLDER at ${SHA:0:7} (run $GITHUB_RUN_ID)"
+          git push -q --force "$url" HEAD:refs/heads/ci-screenshots
+          echo "Pushed to ci-screenshots/$FOLDER"
+
   quality:
     name: Shared checks
     uses: ./.github/workflows/quality.yml

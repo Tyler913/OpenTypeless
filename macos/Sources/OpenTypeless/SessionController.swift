@@ -1278,11 +1278,11 @@ final class SessionController: ObservableObject {
             finish(showing: .error(reason.message), hideAfter: 3)
             return "copied"
         }
-        let outcome = await TextInserter.insert(text, restoreClipboard: settings.restoreClipboard) {
+        let outcome = await TextInserter.insert(text, restoreClipboard: settings.restoreClipboard, shouldPaste: {
             self.isCurrent(generation) && self.deliverByPaste && !self.isLocked
                 && NSWorkspace.shared.frontmostApplication?.processIdentifier == place.pid
                 && SelectedText.InputMark.now() == mark
-        }
+        })
         guard isCurrent(generation) else {
             note("edit → \(outcome), but it was cancelled meanwhile")
             return "cancelled"
@@ -1816,9 +1816,9 @@ final class SessionController: ObservableObject {
                 hud.show(.copied, autoHideAfter: 1.6)
                 return
             }
-            let outcome = await TextInserter.insert(text, restoreClipboard: settings.restoreClipboard) {
+            let outcome = await TextInserter.insert(text, restoreClipboard: settings.restoreClipboard, shouldPaste: {
                 self.pasteLastIsCurrent(id) && self.isInFront(target)
-            }
+            })
             note("paste last dictation → \(outcome) in \(frontmostID)")
             // Esc, the screen locking or a new dictation while it went in: that leaves the HUD and the clipboard alone.
             guard pasteLastIsCurrent(id) else { return }

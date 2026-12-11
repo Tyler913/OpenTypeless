@@ -3,6 +3,7 @@ import SwiftUI
 import TypelessCore
 
 // design-tokens: strict
+// design-spacing: strict
 
 /// The panel shown when clicking the menu-bar icon. It says each thing once: the header's pill only while recording or
 /// processing, what needs fixing only in its banner, and the app's own mark as its status.
@@ -65,7 +66,7 @@ struct MenuPopoverView: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 switch state {
                 case .idle:
-                    HStack(spacing: 5) {
+                    HStack(spacing: Space.xs) {
                         Text(L("按住", "Hold"))
                         KeyCaps(caps: settings.hotkey.keyCaps)
                         Text(L("说话", "and speak"))
@@ -85,7 +86,7 @@ struct MenuPopoverView: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
         }
-        .padding(10)
+        .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
@@ -113,7 +114,7 @@ struct MenuPopoverView: View {
     /// as on Home.
     @ViewBuilder private var spendModule: some View {
         if let month = usage.monthlySpend {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("本月花费", "Spent this month")).textStyle(.body)
                     Spacer(minLength: Space.s)
@@ -122,7 +123,7 @@ struct MenuPopoverView: View {
                 LimitBar(spent: month.spent, limit: month.limit)
             }
             .padding(.horizontal, Space.m)
-            .padding(.vertical, 9)
+            .padding(.vertical, Space.s)
             .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
         }
     }
@@ -173,7 +174,7 @@ struct MenuPopoverView: View {
 
     @ViewBuilder private var recent: some View {
         let records = Array(history.records.filter { !$0.outputText.isEmpty }.prefix(5))
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(L("最近", "Recent"))
                     .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, never another size
@@ -188,6 +189,9 @@ struct MenuPopoverView: View {
                 ForEach(records) { record in
                     Button { copy(record) } label: { RecentRow(record: record, copied: copiedID == record.id) }
                         .buttonStyle(HoverButtonStyle())
+                        // The whole dictation, when, how long and in which app profile: the row shows one line of it.
+                        .help(RecentRow.detail(of: record))
+                        .accessibilityLabel(Text(RecentRow.detail(of: record)))
                         .contextMenu {
                             if RedoMenu.applies(to: record) {
                                 RedoMenuItems(record: record, controller: controller)
@@ -314,36 +318,51 @@ private struct StatusMark: View {
     }
 }
 
+/// A dictation in one line, Maccy-dense: its text truncated at the end and its time at the trailing edge. Under the
+/// pointer (and once copied) the time gives way to the copy glyph (and then the check): "Click to copy" says it for every
+/// row, and the tooltip has the time.
 private struct RecentRow: View {
     let record: DictationRecord
     let copied: Bool
     @State private var hovering = false
 
+    /// The row's tooltip and VoiceOver label: the text (its first 300 characters), then the date, the length and the app
+    /// profile, when one applied.
+    static func detail(of record: DictationRecord) -> String {
+        let text = record.outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = text.count > 300 ? String(text.prefix(300)) + "…" : text
+        var meta = [record.date.appFormatted(date: .abbreviated, time: .shortened), record.duration.durationLabel]
+        if let profile = record.profileName { meta.append(profile) }
+        return shown + "\n" + meta.joined(separator: " · ")
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(record.outputText.onOneLine)
-                    .textStyle(.body)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .foregroundStyle(.primary)
-                Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
-                    .textStyle(.caption)
-                    .foregroundStyle(.tertiary)
+        let glyph = copied || hovering
+        HStack(spacing: Space.s) {
+            Text(record.outputText.onOneLine)
+                .textStyle(.body)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ZStack(alignment: .trailing) {
+                Text(record.date.shortStamp)
+                    .textStyle(.caption, numeric: true)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .opacity(glyph ? 0 : 1)
+                Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
+                    .font(.icon(IconSize.small))
+                    .contentTransition(.symbolEffect(.replace))
+                    .animation(Motion.reduced ? nil : Motion.quick, value: copied)
+                    .foregroundStyle(copied ? Color.green : Color.secondary)
+                    .opacity(glyph ? 1 : 0)
             }
-            Spacer(minLength: Space.xs)
-            // The copy glyph only under the pointer, and the check once copied: "Click to copy" says it for every row.
-            Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                .font(.icon(IconSize.small))
-                .contentTransition(.symbolEffect(.replace))
-                .animation(Motion.reduced ? nil : Motion.quick, value: copied)
-                .foregroundStyle(copied ? Color.green : Color.secondary)
-                .opacity(copied || hovering ? 1 : 0)
-                .padding(.top, 2)
+            .fixedSize()
         }
         .padding(.horizontal, Space.s)
-        .padding(.vertical, 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, Space.xs)
+        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         .onHover { hovering = $0 }
     }
 }
@@ -359,7 +378,7 @@ private struct MenuRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: Space.s) {
                 Image(systemName: symbol)
                     .font(.icon(IconSize.regular))
                     .foregroundStyle(.secondary)
@@ -371,7 +390,7 @@ private struct MenuRow: View {
                 }
             }
             .opacity(isEnabled ? 1 : 0.45)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, Space.s)
             .padding(.vertical, Space.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
         }

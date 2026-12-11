@@ -14,8 +14,8 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
-/// default size and at the minimum, the onboarding, the tray popover, the Scratchpad and each HUD state, and saves them
-/// as PNGs, for checking the UI without clicking through it.
+/// default size (with <c>--bottom</c>, the long ones scrolled to their end too) and at the minimum, the onboarding,
+/// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
 /// </summary>
@@ -40,12 +40,21 @@ public static class UISnapshots
     private static readonly (string Prefix, double Width, double Height)[] SettingsSizes =
         [("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)];
 
+    /// <summary>
+    /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES): with
+    /// <c>--bottom</c> (run_snapshots.py passes it in the English and German scenarios), each is also captured at the
+    /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
+    /// </summary>
+    private static readonly SettingsPage[] BottomPages =
+        [SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Providers, SettingsPage.Style, SettingsPage.Models, SettingsPage.Apps];
+
     public static async Task Run(string directory)
     {
         Active = true;
         AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         var args = Environment.GetCommandLineArgs();
         Permissions.AssumeGranted = args.Contains("--demo");
+        var bottom = args.Contains("--bottom");
         var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         AppLanguage[] languages = Localization.ParseLanguage(lang) is var one and not AppLanguage.System
             ? [one]
@@ -89,6 +98,10 @@ public static class UISnapshots
                         // Only Home's and History's wide pictures are kept: the other pages stop at their form width.
                         if (prefix == "wide" && page is not (SettingsPage.Home or SettingsPage.History)) continue;
                         await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"{prefix}-{name}.png"));
+                        if (prefix == "settings" && bottom && BottomPages.Contains(page))
+                        {
+                            await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
+                        }
                     }
                 }
                 window.CloseForExit();
@@ -172,6 +185,47 @@ public static class UISnapshots
             settings.AppLanguage = original;
             Application.Current.Exit();
         }
+    }
+
+    /// <summary>
+    /// The page in <paramref name="window"/> scrolled to its end, captured to <paramref name="path"/>, then scrolled back
+    /// to the top for the sizes after it. The page's own scroller is its content (<see cref="PageBase"/>); without one,
+    /// the page is captured as it is, and check_snapshots.py reports a picture no different from the first screen.
+    /// </summary>
+    private static async Task CaptureScrolledToEnd(SettingsWindow window, string path, List<string> log)
+    {
+        var root = (FrameworkElement)window.Content;
+        var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
+        if (scroller != null)
+        {
+            scroller.ChangeView(null, scroller.ScrollableHeight, null, true);
+            // A layout pass, then a moment for the rows it brought into view to draw.
+            scroller.UpdateLayout();
+            await Task.Delay(300);
+            log.Add($"{Path.GetFileName(path)}: scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP");
+        }
+        else
+        {
+            log.Add($"{Path.GetFileName(path)}: no page scroller found");
+        }
+        await Capture(root, path);
+        if (scroller != null)
+        {
+            scroller.ChangeView(null, 0, null, true);
+            scroller.UpdateLayout();
+        }
+    }
+
+    /// <summary>The first element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>
+    private static T? Descendant<T>(DependencyObject root) where T : class
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found) return found;
+            if (Descendant<T>(child) is { } deeper) return deeper;
+        }
+        return null;
     }
 
     private static async Task Capture(FrameworkElement element, string path)

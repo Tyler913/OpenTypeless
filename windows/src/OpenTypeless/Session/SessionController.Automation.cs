@@ -292,7 +292,7 @@ public sealed partial class SessionController
         Note($"link → {link}");
         if (link.OpensMicrophone && !_settings.LinksStartDictation)
         {
-            Hud.Show(new HudPhase.Error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcuts")), 3);
+            Hud.Show(new HudPhase.Error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")), 3);
             return;
         }
         switch (link)

@@ -374,8 +374,9 @@ internal sealed class AppProfileCard : UserControl
     /// The stand-in for an app's icon until it's found, or when there's none: a 28 px tile with the app's initial, in
     /// place of the generic Apps glyph that looked like an icon still loading. The key-cap radius, the secondary control
     /// fill, and the name's first character in the headline role. Narrator skips it: the card's button has the name.
+    /// Also the providers' mark (ProvidersPage).
     /// </summary>
-    private static Border Monogram(string name)
+    internal static Border Monogram(string name)
     {
         var letter = Ui.Text(MonogramLetter(name), TextRole.Headline, Ui.Primary);
         letter.HorizontalAlignment = HorizontalAlignment.Center;

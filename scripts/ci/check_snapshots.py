@@ -11,6 +11,10 @@ checked too, so a page that pushes its window taller than it was sized fails.
 The long Settings pages are also captured scrolled to their end (`bottom-*`, at the default size, in English and German,
 not in a live run), and each must differ from the page's first screen, so a capture that didn't scroll fails.
 
+The Shortcut page's links are also captured at the minimum size with the disclosure's header at the top (`links-*`, in
+German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
+Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
+
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
 """
@@ -60,15 +64,28 @@ BOTTOM_LANGUAGES = ("en", "de")
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
 BOTTOM_DIFFERENCE = 2.0
 
+# The Shortcut page's links, at the minimum size, scrolled so the disclosure's header (and its count) is at the top
+# (`links-<lang>.png`, right after `narrow-<lang>-shortcut.png`), in these languages, light and dark, not live: German
+# and French are where a summary or a link would first run out of room (WO-19 R3). Checked against the page's
+# `narrow-*` picture as `bottom-*` is against `settings-*`: the same size, and different by BOTTOM_DIFFERENCE.
+LINKS_PAGE = "shortcut"
+LINKS_LANGUAGES = ("de", "fr")
+
 
 def has_bottom(language, live=False):
     """Whether a scenario of `language` captures the long pages scrolled to their end (`bottom-*`)."""
     return not live and language in BOTTOM_LANGUAGES
 
 
+def has_links(language, live=False):
+    """Whether a scenario of `language` captures the Shortcut page's links at the minimum size (`links-*`)."""
+    return not live and language in LINKS_LANGUAGES
+
+
 def settings_pictures(language, page, live=False):
     """A page's Settings pictures, in reading order: the default size, scrolled to its end (the long pages, in English
-    and German), then the minimum, then wide (Home, History).
+    and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
+    History).
 
     A `--live` run captures the real window at the size it opens at only."""
     names = [f"settings-{language}-{page}.png"]
@@ -76,6 +93,8 @@ def settings_pictures(language, page, live=False):
         names.append(f"bottom-{language}-{page}.png")
     if not live:
         names.append(f"narrow-{language}-{page}.png")
+        if has_links(language, live) and page == LINKS_PAGE:
+            names.append(f"links-{language}.png")
         if page in WIDE_PAGES:
             names.append(f"wide-{language}-{page}.png")
     return names
@@ -166,6 +185,12 @@ def size_errors(widths, language, platform):
             if not low <= narrow <= high:
                 errors.append(f"{narrow_name}: {narrow} px wide, not the minimum ({low}–{high} px at {scale:g}×): "
                               "the window wasn't shrunk to its minimum before the capture")
+        links_name = f"links-{language}.png"
+        if page == LINKS_PAGE and (links := widths.get(links_name)) is not None:
+            low, high = narrow_range(scale, platform)
+            if not low <= links <= high:
+                errors.append(f"{links_name}: {links} px wide, not the minimum ({low}–{high} px at {scale:g}×): "
+                              "the window wasn't at its minimum for the capture")
         wide_name = f"wide-{language}-{page}.png"
         if (wide := widths.get(wide_name)) is not None and wide < (least := wide_minimum(scale, platform)):
             errors.append(f"{wide_name}: {wide} px wide, less than {least} px at {scale:g}×: "
@@ -174,8 +199,8 @@ def size_errors(widths, language, platform):
 
 
 def height_errors(sizes, language, platform):
-    """Each macOS Settings picture (`settings-*`, `bottom-*`, `narrow-*`, `wide-*`) not as tall as its window was sized
-    (see MAC_HEIGHTS). `sizes`: the decoded pictures' (width, height) by name. The scale is read from the page's
+    """Each macOS Settings picture (`settings-*`, `bottom-*`, `narrow-*`, `wide-*`, `links-*`) not as tall as its window
+    was sized (see MAC_HEIGHTS; `links-*` as `narrow-*`). `sizes`: the decoded pictures' (width, height) by name. The scale is read from the page's
     default-size picture. Windows: none."""
     if platform != "macos":
         return []
@@ -185,8 +210,10 @@ def height_errors(sizes, language, platform):
         if default is None:
             continue
         scale = scale_of(default[0])
-        for prefix, height in MAC_HEIGHTS.items():
-            name = f"{prefix}-{language}-{page}.png"
+        pictures = [(f"{prefix}-{language}-{page}.png", height) for prefix, height in MAC_HEIGHTS.items()]
+        if page == LINKS_PAGE:
+            pictures.append((f"links-{language}.png", MAC_HEIGHTS["narrow"]))
+        for name, height in pictures:
             if (size := sizes.get(name)) is None:
                 continue
             expected = round(height * scale)
@@ -228,6 +255,27 @@ def bottom_errors(directory, language, live=False):
     return errors
 
 
+def links_errors(directory, language, live=False):
+    """`links-*` that isn't the Shortcut page scrolled to its links at the minimum size: another size than the page's
+    `narrow-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a capture that didn't scroll).
+    A picture that is missing or can't be read is left to `check`."""
+    if not has_links(language, live):
+        return []
+    top, links = f"narrow-{language}-{LINKS_PAGE}.png", f"links-{language}.png"
+    try:
+        first, scrolled = grey(directory / top), grey(directory / links)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    if first.size != scrolled.size:
+        return [f"{links}: {scrolled.size[0]}×{scrolled.size[1]}, not the size of {top} "
+                f"({first.size[0]}×{first.size[1]}): it isn't the page at its minimum"]
+    difference = ImageStat.Stat(ImageChops.difference(first, scrolled)).mean[0]
+    if difference < BOTTOM_DIFFERENCE:
+        return [f"{links}: differs from {top} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                "the page wasn't scrolled to its links before the capture"]
+    return []
+
+
 def check(directory, language, live=False, platform=None):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
     default the one this runs on."""
@@ -264,7 +312,7 @@ def check(directory, language, live=False, platform=None):
             errors.append(f"{name}: {error}")
     widths = {name: size[0] for name, size in sizes.items()}
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
-            + bottom_errors(directory, language, live))
+            + bottom_errors(directory, language, live) + links_errors(directory, language, live))
 
 
 def main():

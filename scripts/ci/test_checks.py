@@ -19,8 +19,8 @@ import wave
 from PIL import Image
 
 from check_gate import failures
-from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, NOT_KEY, bottom_errors,
-                             check, expected_files, inventory, is_red, PAGES)
+from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, LINKS_LANGUAGES, NOT_KEY,
+                             bottom_errors, check, expected_files, inventory, is_red, links_errors, PAGES)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -43,16 +43,16 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide")
-WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600}
-WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000}
+WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links")
+WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860}
+WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540}
 
 
 def picture(name, width=None, height=None, scale=1):
     """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
     960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; 32 × 32 for
-    the rest (at any scale). A page scrolled to its end (`bottom-*`) has its lower half grey, so it differs from the
-    page's first screen as a scrolled page does."""
+    the rest (at any scale). A page scrolled to its end (`bottom-*`), or to its links at the minimum (`links-*`, 860 ×
+    540), has its lower half grey, so it differs from the page's first screen as a scrolled page does."""
     kind = name.split("-")[0]
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
@@ -60,9 +60,14 @@ def picture(name, width=None, height=None, scale=1):
         height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else 32
     image = Image.new("RGB", (width, height), "white")
     image.putpixel((4, 4), (0, 0, 0))
-    if kind == "bottom":
+    if kind in ("bottom", "links"):
         image.paste((128, 128, 128), (0, height // 2, width, height))
     return image
+
+
+def all_images():
+    """How many pictures the off-screen scenarios take together (German and French take the links too)."""
+    return sum(len(expected_files(language)) for _, language, *_ in run_snapshots.scenarios())
 
 
 class SnapshotChecks(unittest.TestCase):
@@ -278,6 +283,48 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(bottom_errors(self.directory, "zh"), [])
         self.assertEqual(bottom_errors(self.directory, "en", live=True), [])
 
+    def test_the_links_at_the_minimum_must_be_the_page_scrolled_to_them(self):
+        # WO-19 R3: the Shortcut page's links at the minimum size, right after its `narrow-*` picture, in German and
+        # French off screen only.
+        self.assertEqual(LINKS_LANGUAGES, ("de", "fr"))
+        for language in ("en", "zh", "de", "fr"):
+            names = inventory(language)
+            links = [n for n in names if n.startswith("links-")]
+            self.assertEqual(links, [f"links-{language}.png"] if language in LINKS_LANGUAGES else [], language)
+            if links:
+                self.assertEqual(names[names.index(f"narrow-{language}-shortcut.png") + 1], links[0])
+            self.assertFalse([n for n in inventory(language, live=True) if n.startswith("links-")], language)
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for name in expected_files("fr"):
+                picture(name).save(directory / name)
+            # A pair that differs passes, on both platforms; so does what Windows writes (inside an 860 DIP frame).
+            for platform in ("macos", "windows"):
+                self.assertEqual(check(directory, "fr", platform=platform), [])
+            self.assertEqual(links_errors(directory, "fr"), [])
+            links = directory / "links-fr.png"
+            # The same picture as the page at its minimum: the capture didn't scroll.
+            picture("narrow-fr-shortcut.png").save(links)
+            errors = check(directory, "fr")
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-shortcut.png by 0.00"), errors)
+            # Another size than the page at its minimum (the default size): the width check and the pair check say so.
+            picture("settings-fr-shortcut.png").save(links)
+            errors = check(directory, "fr", platform="windows")
+            self.assertEqual(len(errors), 2, errors)
+            self.assertTrue(errors[0].startswith("links-fr.png: 960 px wide, not the minimum"), errors)
+            self.assertIn("not the size of narrow-fr-shortcut.png", errors[1])
+            # macOS: as tall as the minimum window too.
+            picture("links-fr.png", height=660).save(links)
+            self.assertIn("links-fr.png: 660 px tall, not 540 ", " ".join(check(directory, "fr", platform="macos")))
+            # A missing one fails, as missing (and isn't compared).
+            links.unlink()
+            self.assertEqual(check(directory, "fr"), ["missing links-fr.png"])
+            self.assertEqual(links_errors(directory, "fr"), [])
+        # Languages without them neither expect nor compare them.
+        self.assertEqual(links_errors(self.directory, "en"), [])
+        self.assertEqual(links_errors(self.directory, "de", live=True), [])
+
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
         cs = (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text()
@@ -319,6 +366,11 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn('"--bottom"', text)
         self.assertIn('"bottom-" + name', swift)
         self.assertIn('$"bottom-{name}.png"', cs)
+        # Both apps capture the links with `--links`, named as the inventory names them.
+        for text in (swift, cs):
+            self.assertIn('"--links"', text)
+        self.assertIn('"links-\\(language.rawValue).png"', swift)
+        self.assertIn('$"links-{language.RawValue()}.png"', cs)
 
 
 class GateChecks(unittest.TestCase):
@@ -539,7 +591,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertIn(f"en-dark-live: {expected}", not_key)
                 # The off-screen scenarios aren't touched: all written, all passing, nothing about live among them.
                 self.assertNotIn("-live", off_screen)
-                self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", off_screen)
+                self.assertIn(f"All {all_images()} images decoded", off_screen)
                 for scenario, language, *_, live in run_snapshots.scenarios():
                     self.assertEqual(check(out / scenario, language, live), [], scenario)
                 # A bare binary (not in an .app) has no second try; the other live complaints stay best effort.
@@ -719,7 +771,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertTrue((out / f"contact-{run_snapshots.LIGHT_USED}.png").is_file())
             summary = (out / "summary.md").read_text(encoding="utf-8")
             self.assertIn(run_snapshots.LIGHT_USED, summary)
-            self.assertIn(f"All {len(expected_files('en')) * len(run_snapshots.scenarios())} images decoded", summary)
+            self.assertIn(f"All {all_images()} images decoded", summary)
 
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -789,6 +841,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             for command in commands:
                 language, live = command[4], "--live" in command
                 self.assertEqual("--bottom" in command, language in ("en", "de") and not live, command)
+                self.assertEqual("--links" in command, language in ("de", "fr") and not live, command)
 
 
 class EvaluationFixtureChecks(unittest.TestCase):

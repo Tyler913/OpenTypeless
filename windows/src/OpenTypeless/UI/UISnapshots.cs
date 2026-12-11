@@ -14,7 +14,8 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
-/// default size (with <c>--bottom</c>, the long ones scrolled to their end too) and at the minimum, the onboarding,
+/// default size (with <c>--bottom</c>, the long ones scrolled to their end too) and at the minimum (with
+/// <c>--links</c>, the Shortcut page scrolled to its links there too), the onboarding,
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
@@ -55,6 +56,7 @@ public static class UISnapshots
         var args = Environment.GetCommandLineArgs();
         Permissions.AssumeGranted = args.Contains("--demo");
         var bottom = args.Contains("--bottom");
+        var links = args.Contains("--links");
         var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         AppLanguage[] languages = Localization.ParseLanguage(lang) is var one and not AppLanguage.System
             ? [one]
@@ -101,6 +103,10 @@ public static class UISnapshots
                         if (prefix == "settings" && bottom && BottomPages.Contains(page))
                         {
                             await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
+                        }
+                        if (prefix == "narrow" && links && page == SettingsPage.Shortcut)
+                        {
+                            await CaptureLinks(window, Path.Combine(directory, $"links-{language.RawValue()}.png"), sizes);
                         }
                     }
                 }
@@ -207,6 +213,40 @@ public static class UISnapshots
         else
         {
             log.Add($"{Path.GetFileName(path)}: no page scroller found");
+        }
+        await Capture(root, path);
+        if (scroller != null)
+        {
+            scroller.ChangeView(null, 0, null, true);
+            scroller.UpdateLayout();
+        }
+    }
+
+    /// <summary>
+    /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): the Shortcut page at the minimum
+    /// size, scrolled so the links' Expander (its header with the count, then the first rows) is at the top, captured to
+    /// <paramref name="path"/> (WO-19 R3: the header and a row at the narrowest width, in the longest languages), then
+    /// scrolled back. check_snapshots.py checks it differs from the page's <c>narrow-*</c> picture.
+    /// </summary>
+    private static async Task CaptureLinks(SettingsWindow window, string path, List<string> log)
+    {
+        var root = (FrameworkElement)window.Content;
+        var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
+        var expander = scroller == null ? null : Descendant<Expander>(scroller);
+        if (scroller?.Content is UIElement content && expander != null)
+        {
+            // Where the Expander starts in the scrolled content, less a little room above it, as far as the page scrolls.
+            var top = expander.TransformToVisual(content).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            var offset = Math.Clamp(top - Space.L, 0, scroller.ScrollableHeight);
+            scroller.ChangeView(null, offset, null, true);
+            scroller.UpdateLayout();
+            await Task.Delay(300);
+            log.Add($"{Path.GetFileName(path)}: links' header at {top:0} DIP, scrolled to {scroller.VerticalOffset:0} of {scroller.ScrollableHeight:0} DIP; "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+        }
+        else
+        {
+            log.Add($"{Path.GetFileName(path)}: no page scroller or links Expander found");
         }
         await Capture(root, path);
         if (scroller != null)

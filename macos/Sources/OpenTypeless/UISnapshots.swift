@@ -76,6 +76,22 @@ enum UISnapshots {
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
+                    // `--links`: the Shortcut page's links at the minimum size, the disclosure's header (with its count)
+                    // at the top and its rows under it, open as in every snapshot (WO-19 R3). The grouped form lays out
+                    // only what it shows, so the page isn't scrolled to them: the page's scaffold holds the Links section
+                    // alone, at the page's own width beside the sidebar, which is the form that section is in.
+                    if links && page == .shortcut {
+                        let section = HStack(spacing: 0) {
+                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                            Divider()
+                            PageScaffold(page: .shortcut) { LinksSection(settings: AppSettings.shared) }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .background(Color(nsColor: .windowBackgroundColor))
+                        .environment(\.controlActiveState, .key)
+                        try save(NSHostingView(rootView: section), size: settingsMinimum,
+                                 to: dir.appendingPathComponent("links-\(language.rawValue).png"))
+                    }
                 }
             }
             for step in OnboardingStep.allCases {
@@ -196,6 +212,10 @@ enum UISnapshots {
     /// `--bottom` (run_snapshots.py passes it in the English and German scenarios): `bottomPages` are also captured at
     /// the default size scrolled to their end, as `bottom-<lang>-<page>.png`. Not in a `--live` run.
     static var bottom: Bool { CommandLine.arguments.contains("--bottom") && !live }
+
+    /// `--links` (run_snapshots.py passes it in the German and French scenarios): the Shortcut page's links are also
+    /// captured at the minimum size, as `links-<lang>.png`. Not in a `--live` run.
+    static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
     static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .models, .apps]

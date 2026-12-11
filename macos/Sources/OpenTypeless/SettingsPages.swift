@@ -661,7 +661,7 @@ struct ShortcutPage: View {
 
 /// opentypeless:// links (see `AppLink`): whether they may open the microphone, and, folded away under one row, each
 /// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck.
-private struct LinksSection: View {
+struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).

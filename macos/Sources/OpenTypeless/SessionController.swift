@@ -2054,7 +2054,7 @@ final class SessionController: ObservableObject {
     func open(_ link: AppLink) {
         note("link → \(link)")
         if link.opensMicrophone, !settings.linksStartDictation {
-            hud.show(.error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcuts")),
+            hud.show(.error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")),
                      autoHideAfter: 3)
             return
         }

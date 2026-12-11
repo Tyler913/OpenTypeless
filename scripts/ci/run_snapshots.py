@@ -16,10 +16,11 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import NOT_KEY, check, expected_files, inventory
+from check_snapshots import NOT_KEY, check, expected_files, has_bottom, inventory
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
 # is the longest language for about 190 keys).
@@ -43,8 +44,9 @@ PLACEHOLDER_KEY = "sk-or-v1-snapshot-placeholder"
 # History's two panes, the panel's recent list, the Scratchpad) are seen in light too. English, never live.
 LIGHT_USED = "en-light-used"
 
-# What the seeded scenarios' Home, History and panel show: a few dictations (text, no recordings). The other light
-# scenarios start from an empty folder, so both the first-run pages and the pages in use are drawn.
+# What the seeded scenarios' Home, History and panel show: a few dictations, the newest with a recording (`write_silence`),
+# so History's detail shows Re-transcribe and the recording menu as it does for a dictation made in the app. The other
+# light scenarios start from an empty folder, so both the first-run pages and the pages in use are drawn.
 # (hours ago, seconds, the text inserted, what was heard when clean-up changed it: None when it didn't)
 SAMPLE_DICTATIONS = (
     (0.4, 12, "Let's move the launch review to Friday at 3, and invite the design team.",
@@ -61,6 +63,11 @@ SAMPLE_DICTATIONS = (
      None),
 )
 
+# The newest seeded dictation's recording (`audio.wav` beside its session.json, as both apps keep one): silence, in the
+# format both apps record (16 kHz, mono, 16-bit PCM).
+RECORDING_SECONDS = 2
+RECORDING_RATE = 16_000
+
 # The contact sheets: every image of a scenario at half size, its name under it, a few to a row, on neutral grey.
 SHEET_COLUMNS = 4
 SHEET_SCALE = 0.5
@@ -69,9 +76,20 @@ SHEET_GAP = 16
 SHEET_LABEL = 12
 
 
+def write_silence(path, seconds=RECORDING_SECONDS, rate=RECORDING_RATE):
+    """A WAV of `seconds` of silence, mono 16-bit PCM at `rate`, as the apps write their recordings."""
+    with wave.open(str(path), "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(rate)
+        audio.writeframes(b"\0\0" * (seconds * rate))
+
+
 def seed_sample_data(data, now=None):
     """Writes half a year of usage and a few dictations into a scenario's data folder, in the format both apps read
-    (`usage.json`, and `Sessions/<id>/session.json`: see UsageLedger and DictationRecord)."""
+    (`usage.json`, and `Sessions/<id>/session.json`: see UsageLedger and DictationRecord). The newest dictation also has
+    its recording, `audio.wav`: a record has one when that file is there (`hasAudio`, `HasAudio`), nothing in
+    session.json says so."""
     now = now or datetime.now().astimezone()
     data.mkdir(parents=True, exist_ok=True)
     dice = random.Random(7)  # the same picture on every run
@@ -89,6 +107,7 @@ def seed_sample_data(data, now=None):
             "sttCost": round(words * 0.000012, 6), "polishCost": round(words * 0.000007, 6), "unpriced": 0,
         }
     (data / "usage.json").write_text(json.dumps({"version": 1, "days": days}, indent=2), encoding="utf-8")
+    newest = min(hours for hours, *_ in SAMPLE_DICTATIONS)
     for hours, seconds, text, raw in SAMPLE_DICTATIONS:
         date = (now - timedelta(hours=hours)).astimezone(timezone.utc)
         record = date.strftime("%Y%m%d-%H%M%S") + "-demo"
@@ -99,6 +118,8 @@ def seed_sample_data(data, now=None):
             "rawText": raw or text, "polishedText": text, "chunkTexts": {}, "cost": round(seconds * 0.00005, 6),
             "counted": True,
         }, ensure_ascii=False, indent=2), encoding="utf-8")
+        if hours == newest:
+            write_silence(folder / "audio.wav")
 
 
 def scenarios(live=False):
@@ -227,7 +248,8 @@ def report(errors, live_errors, live, not_key=()):
     text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
              f"data the dark ones have); {len(normal)} scenarios, {per_scenario} images each: every Settings "
              "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
-             "captured after resizing one window. "
+             "captured after resizing one window; in English and German the long pages scrolled to their end too "
+             "(`bottom-*`), each checked to differ from its first screen. "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
@@ -282,6 +304,9 @@ def main():
         arguments = ["--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
         if live:
             arguments.append("--live")
+        if has_bottom(language, live):
+            # The long pages scrolled to their end too (`bottom-*`).
+            arguments.append("--bottom")
         env = scenario_env(data, seeded)
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
         check_errors = check(directory, language, live)

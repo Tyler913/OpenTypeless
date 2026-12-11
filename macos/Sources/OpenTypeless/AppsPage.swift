@@ -197,8 +197,9 @@ private final class MenuAction: NSObject {
 
 /// The stand-in for an app's icon until it's found, or when there's none: a tile with the app's initial, as 1Password,
 /// Craft or Notion Calendar show, in place of a grey square that looked like an icon still loading. 28 pt, the key-cap
-/// radius, a faint fill of the text colour, and the name's first character in the headline style.
-private struct AppMonogram: View {
+/// radius, a faint fill of the text colour, and the name's first character in the headline style. Also the providers'
+/// mark (`ProviderMark`, SettingsPages.swift).
+struct AppMonogram: View {
     let name: String
 
     var body: some View {

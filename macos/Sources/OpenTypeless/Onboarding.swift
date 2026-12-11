@@ -553,7 +553,7 @@ private struct TryStep: View {
                     Text(L("你说的话会出现在这里…", "Your words will appear here…"))
                         .textStyle(.body)
                         .foregroundStyle(.tertiary)
-                        .padding(.horizontal, Space.s + 5)
+                        .padding(.horizontal, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                         .padding(.vertical, Space.s)
                         .allowsHitTesting(false)
                 }

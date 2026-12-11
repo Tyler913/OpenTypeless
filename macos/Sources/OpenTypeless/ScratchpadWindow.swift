@@ -398,7 +398,9 @@ struct ScratchpadDetail: View {
             .help(L("删除笔记", "Delete Note"))
             .accessibilityLabel(L("删除笔记", "Delete Note"))
         }
-        .padding(.horizontal, ScratchpadEditor.margin + 5)
+        // 20 pt, as the Windows note header: about where the text starts in a narrow pane (the editor's margin and
+        // the text view's 5 pt line fragment padding, 19 pt).
+        .padding(.horizontal, Space.l + Space.xs)
         .frame(height: 38)
     }
 

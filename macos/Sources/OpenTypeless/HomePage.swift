@@ -244,7 +244,7 @@ private struct TryItCard: View {
                         Text(L("点这里，按住 \(hotkey) 说一句话", "Click here, hold \(hotkey) and say something"))
                             .textStyle(.reading)
                             .foregroundStyle(.tertiary)
-                            .padding(.leading, Space.s + 5)
+                            .padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                             .padding(.top, Space.s)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)

@@ -2116,7 +2116,7 @@ struct NoteEditor: View {
                     Text(placeholder)
                         .textStyle(.body)
                         .foregroundStyle(.tertiary)
-                        .padding(.leading, Space.s + 5)
+                        .padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                         .padding(.trailing, Space.s)
                         .padding(.top, Space.s)
                         .allowsHitTesting(false)
@@ -2395,7 +2395,7 @@ private struct SnippetEditor: View {
                     if expansion.isEmpty {
                         Text(L("替换成的内容，可以多行", "What goes in instead (can be several lines)"))
                             .textStyle(.body).foregroundStyle(.tertiary)
-                            .padding(.horizontal, Space.s + 5).padding(.vertical, Space.s)
+                            .padding(.horizontal, Space.s + 5).padding(.vertical, Space.s) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                             .allowsHitTesting(false)
                     }
                 }

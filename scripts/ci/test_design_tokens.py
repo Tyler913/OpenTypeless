@@ -315,6 +315,12 @@ SPACING_STRICT_FILES = [
 ]
 LITERAL = re.compile(r"-?\d+(?:\.\d+)?")
 CONDITIONAL = re.compile(r"^[^?]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*(-?\d+(?:\.\d+)?)$")
+# A conditional whose branches are anything (`cond ? Space.s + 5 : 0`), for the sums in it.
+ANY_CONDITIONAL = re.compile(r"^[^?]+\?\s*([^?:]+?)\s*:\s*([^?:]+)$")
+# A sum or difference of tokens (`Space.s`, `ScratchpadEditor.margin`, `Self.inset`) and number literals:
+# `Space.s + 5`, `5 + Space.s`, `Space.XS + 1 - edge`. A literal in one is checked as a literal alone is.
+SUM_TERM = r"(?:[A-Za-z_][\w.]*|\d+(?:\.\d+)?)"
+SUM = re.compile(rf"^-?\s*{SUM_TERM}(?:\s*[+-]\s*{SUM_TERM})+$")
 SWIFT_PADDING = re.compile(r"\.(?:padding|rowPadding)\(")
 SWIFT_SPACING = re.compile(r"\bspacing:\s*")
 CS_SPACING = re.compile(r"\b(?:Row|Column)?Spacing\s*=\s*")
@@ -351,13 +357,28 @@ def call_arguments(text, start):
     return arguments
 
 
+def sum_literals(expression):
+    """The number literals added to or taken from a token in `expression` (`Space.s + 5` gives 5); none unless it is a
+    sum or difference with a token in it."""
+    expression = expression.strip()
+    if not SUM.fullmatch(expression) or not re.search(r"[A-Za-z_]", expression):
+        return []
+    return re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])", expression)
+
+
 def literal_values(argument):
-    """The number literals an argument gives: itself if it is one, or both sides of `cond ? a : b`; else none."""
+    """The number literals an argument gives: itself if it is one, both sides of `cond ? a : b`, or the literals added
+    to or taken from a token (`Space.s + 5`, in either branch of a conditional too); else none."""
     argument = re.sub(r"^[A-Za-z_]\w*:\s*", "", argument.strip())  # a Swift label (top: 6)
     if LITERAL.fullmatch(argument):
         return [argument]
     match = CONDITIONAL.match(argument)
-    return list(match.groups()) if match else []
+    if match:
+        return list(match.groups())
+    if (match := ANY_CONDITIONAL.match(argument)):
+        return [value for branch in match.groups()
+                for value in ([branch.strip()] if LITERAL.fullmatch(branch.strip()) else sum_literals(branch))]
+    return sum_literals(argument)
 
 
 def value_until(text, start):
@@ -738,6 +759,40 @@ class Parser(unittest.TestCase):
                "<!-- <Grid Margin=\"7\" /> -->\n"
         problems = lint_spacing(xaml, False, "C.xaml")
         self.assertEqual(["C.xaml:2", "C.xaml:3"], [p.split(": ", 1)[0] for p in problems])
+
+    def test_spacing_lint_flags_a_token_plus_an_off_grid_literal(self):
+        # WO-24 should-fix 1: `Space.s + 5` is 13, off the grid, though no literal stands alone.
+        swift = "// design-spacing: strict\n" \
+                ".padding(.horizontal, Space.s + 5)\n" \
+                ".padding(.leading, ScratchpadEditor.margin + 5).padding(.top, Space.s)\n" \
+                "VStack(spacing: Space.m - 6) {\n" \
+                ".padding(.vertical, compact ? Space.xs + 3 : Space.s)\n" \
+                ".padding(EdgeInsets(top: 3 + Space.xs, leading: Space.l, bottom: 0, trailing: 0))\n" \
+                ".padding(.horizontal, Space.l + 1).padding(.vertical, Space.s - 2).padding(Space.xs + 8)\n" \
+                ".padding(.horizontal, Space.l + Space.xs).padding(.top, -Space.s).padding(.leading, Space.m + 0)\n" \
+                ".padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character\n" \
+                ".padding(.leading, CGFloat(depth) * 12 + 4)\n"
+        problems = lint_spacing(swift, True, "A.swift")
+        self.assertEqual(["A.swift:2", "A.swift:3", "A.swift:4", "A.swift:5", "A.swift:6"],
+                         [p.split(": ", 1)[0] for p in problems])
+        self.assertTrue(all("spacing 5 " in p for p in problems[:2]), problems)
+        self.assertIn("spacing 6 ", problems[2])
+        self.assertIn("spacing 3 ", problems[3])
+        self.assertIn("spacing 3 ", problems[4])
+
+        cs = "// design-spacing: strict\n" \
+             "var a = new Grid { Padding = new Thickness(Space.L, Space.S + 3, Space.L, Space.S + 2) };\n" \
+             "var b = new StackPanel { Spacing = Space.XS + 6 };\n" \
+             "var c = new Border { Padding = new Thickness(Space.XS + 1 - edge, Space.M + 1 - edge, 0, 0) };\n" \
+             "var d = new Border { Margin = new Thickness(Space.XS - 5 + edge, 0, 0, 0) };\n" \
+             "var e = new StackPanel { Spacing = Space.S + 4 };\n"
+        problems = lint_spacing(cs, False, "B.cs")
+        self.assertEqual(["B.cs:2", "B.cs:3", "B.cs:5"], [p.split(": ", 1)[0] for p in problems])
+
+        for value, literals in (("Space.s + 5", ["5"]), ("5 + Space.s", ["5"]), ("-Space.s - 6", ["6"]),
+                                ("Space.XS + 1 - edge", ["1"]), ("Space.s", []), ("12 + 4", []),
+                                ("Space.l + Space.xs", []), ("CGFloat(n) * 12 + 4", []), ("Space.s2 + 1.5", ["1.5"])):
+            self.assertEqual(literals, sum_literals(value), value)
 
     def test_spacing_grid(self):
         for value in ("0", "1", "2", "4", "8", "12", "48", "-4", "-8", "0.0"):

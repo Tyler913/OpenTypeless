@@ -668,6 +668,11 @@ private struct LinksSection: View {
     @State private var linksOpen = UISnapshots.active
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
+    /// Where the disclosure's label starts, measured from its chevron in the pictures (`bottom-*-shortcut.png`: the
+    /// chevron at the row's leading edge, the label 12 pt in): the rows start under the label, not under the chevron.
+    private static let labelInset: CGFloat = Space.m
+    /// CardRow's vertical padding outside a form.
+    private static let rowVerticalPadding: CGFloat = 9
 
     var body: some View {
         CardSection(title: L("链接", "Links"),
@@ -679,10 +684,17 @@ private struct LinksSection: View {
                     isOn: $settings.linksStartDictation)
             CardDivider()
             DisclosureGroup(isExpanded: $linksOpen) {
-                ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
-                    if index > 0 { CardDivider() }
-                    row(link)
+                // A grouped form lays a disclosure's content out as one row of its own, with no separators or padding
+                // between the views in it (CardDivider and rowPadding draw nothing there), so the rows draw a card's:
+                // a hairline between them and CardRow's vertical padding, set in under the disclosure's label.
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
+                        if index > 0 { CardDivider(inset: 0) }
+                        row(link)
+                    }
                 }
+                .environment(\.inSettingsForm, false)
+                .padding(.leading, Self.labelInset)
             } label: {
                 HStack(spacing: Space.s) {
                     Text(L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")).textStyle(.body)
@@ -721,15 +733,17 @@ private struct LinksSection: View {
                     if copied == link { copied = nil }
                 }
             } label: {
-                Image(systemName: copied == link ? "checkmark" : "doc.on.doc")
+                Image(systemName: copied == link ? "checkmark" : "doc.on.doc").frame(width: IconSize.medium)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
+            // Small and bordered, as History's actions: a bare glyph read as decoration, not a button.
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .help(L("复制链接", "Copy link"))
             .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, Space.s)
+        // CardRow's own padding and height outside a form (the form's own rows measure 44 pt and more).
+        .padding(.vertical, Self.rowVerticalPadding)
+        .frame(minHeight: 42)
     }
 
     /// What `link` does, in a few words.

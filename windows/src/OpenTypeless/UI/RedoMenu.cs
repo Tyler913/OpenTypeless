@@ -46,7 +46,7 @@ public static class RedoMenu
         foreach (var item in Items(record, controller)) flyout.Items.Add(item);
         label = Ui.Text(L("重新整理", "Redo clean-up"), TextRole.Body);
         // A margin rather than the panel's spacing, so the icon alone has no gap after it.
-        label.Margin = new Microsoft.UI.Xaml.Thickness(Space.XS + 2, 0, 0, 0);
+        label.Margin = new Microsoft.UI.Xaml.Thickness(Space.XS, 0, 0, 0);
         var button = new DropDownButton
         {
             Content = new StackPanel

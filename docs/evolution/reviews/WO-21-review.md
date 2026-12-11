@@ -105,3 +105,28 @@ I see nothing that should fail to compile.
 | J3 Observability & diagnostics | 3 | 6.5 | **6.75** | A stall is now a line in `app.log` on both, rate-limited and text-free, with failed writes logged by kind. |
 
 Σ +2.5 (A1) + 1.0 (I1) + 0.75 (I3, with finding 1) + 0.75 (J3) = **+5.0** (+4.25 if finding 1 isn't fixed).
+
+---
+
+## Final, by the pictures (CI 48875746168)
+
+*Judge, 2026-12-11. PR #87 at `ab2bac0`.*
+
+**Verdict: ACCEPT.** The condition was green builds and green core suites, and CI run 48875746168 is green on macOS
+arm64/x64 and Windows x64/arm64, `swift test` and `dotnet test` included (with `WriteQueueTests`). The should-fix item
+landed in `5952c64`: `takeBackInsertion` now also checks that the front app is the same one before ⌘Z
+(`SessionController.swift:1925-1926`), as Windows does.
+
+This order has no visual surface. The pictures confirm only what it must not change, and it didn't:
+- The capsule's 16 HUD pictures per platform are as in round 3.
+- The panel, History and Home render the same data as before the write queue.
+- No `--snapshot-ui` picture shows a StallWatch artefact.
+
+The optional notes (stop StallWatch around Windows sleep; label the paste-last closure) carry over to the next round.
+
+**Scores (as reviewed, with finding 1 fixed):**
+- A1 9.25 → **9.5**
+- I1 6.5 → **6.75**
+- J3 6.5 → **6.75**
+- I3: this order's probe and import parity is real. The round's I3 is set in the scorecard at 8.25, because the
+  pictures show new visual drift; see WO-20's final findings and WO-19's R1.

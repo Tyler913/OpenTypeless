@@ -168,12 +168,21 @@ public sealed class ShortcutPage : PageBase
         {
             var preset = Hotkey.Presets[i];
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // The selected one in the headline weight, as the sidebar marks its page: not by the fill alone.
+            var name = Ui.Text(preset.DisplayName, hotkey == preset ? TextRole.Headline : TextRole.Body);
             var chip = new Button
             {
                 HorizontalAlignment = HorizontalAlignment.Stretch,
-                Content = Ui.Text(preset.DisplayName, TextRole.Body),
+                Content = name,
             };
-            if (hotkey == preset) chip.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
+            if (hotkey == preset)
+            {
+                // Selected as the sidebar and macOS's segmented control select: a soft fill, the name in ink. The accent
+                // button was a near-black slab in Light, the heaviest thing on the page (round-4 visual note 8).
+                name.Foreground = Brand.InkBrush;
+                chip.Background = SelectionFill(Brand.ThemeOf(chip));
+                chip.ActualThemeChanged += (sender, _) => ((Button)sender).Background = SelectionFill(Brand.ThemeOf((Button)sender));
+            }
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, preset.DisplayName);
             chip.Click += (_, _) =>
             {
@@ -258,6 +267,13 @@ public sealed class ShortcutPage : PageBase
     /// in one expander (as Windows Settings' expander cards), each link with what it does, to copy into a launcher, a
     /// script or a Stream Deck.
     /// </summary>
+    /// <summary>
+    /// A selected choice's fill: ink at 8 % in Light, white at 16 % in Dark, as the macOS sidebar and Scratchpad draw a
+    /// selection (DESIGN.md §Settings window).
+    /// </summary>
+    private static SolidColorBrush SelectionFill(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Brand.Rgb(0xFFFFFF, 0.16) : Brand.Rgb(Brand.Ink.Light, 0.08));
+
     private FrameworkElement LinksSection()
     {
         var section = new CardSection

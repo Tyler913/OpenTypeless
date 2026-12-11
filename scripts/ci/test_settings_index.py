@@ -158,6 +158,16 @@ class RepositoryIndex(unittest.TestCase):
         problems = misplaced_titles(self.swift, self.pairs)
         self.assertFalse(problems, "\n".join(problems))
 
+    def test_a_selected_result_is_spoken_alike_on_both_platforms(self):
+        # WO-22 should-fix 3: ↓ / ↑ on macOS announce the result as Narrator reads the Windows suggestion: its title,
+        # then its path.
+        swift = read(os.path.join(ROOT, "macos/Sources/OpenTypeless/SettingsWindow.swift"))
+        cs = read(os.path.join(ROOT, "windows/src/OpenTypeless/UI/SettingsWindow.xaml.cs"))
+        self.assertIn('result.path.isEmpty ? result.title : "\\(result.title), \\(result.path)"', swift)
+        self.assertIn('result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title', cs)
+        move = swift[swift.index("func move(by step: Int)"):]
+        self.assertIn("Self.announce(Self.spoken(results[selected]))", move[:move.index("\n    }\n")])
+
 
 class Parser(unittest.TestCase):
     """The parsing above, on small samples."""

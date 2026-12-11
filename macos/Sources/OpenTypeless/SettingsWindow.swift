@@ -147,11 +147,20 @@ final class SettingsSearch: ObservableObject {
 
     func clear() { query = "" }
 
-    /// ↓ and ↑ in the field: the selection moves through the results, the field keeps the focus.
+    /// ↓ and ↑ in the field: the selection moves through the results, the field keeps the focus. VoiceOver, which stays
+    /// on the field, is told the result now selected, its title and where it is ("Test microphone, General ›
+    /// Microphone"), as Narrator reads a suggestion of the Windows search box.
     func move(by step: Int) {
-        let count = results.count
-        guard count > 0 else { return }
-        selected = min(max(selected + step, 0), count - 1)
+        let results = results
+        guard !results.isEmpty else { return }
+        selected = min(max(selected + step, 0), results.count - 1)
+        Self.announce(Self.spoken(results[selected]))
+    }
+
+    /// What a result is called for VoiceOver: its title, then where it is, if anywhere. The same as the Windows
+    /// suggestion's accessible name.
+    static func spoken(_ result: SettingsIndex.Result) -> String {
+        result.path.isEmpty ? result.title : "\(result.title), \(result.path)"
     }
 
     /// Return in the field: opens the selected result.

@@ -674,6 +674,12 @@ struct LinksSection: View {
     /// CardRow's vertical padding outside a form.
     private static let rowVerticalPadding: CGFloat = 9
 
+    /// Spelled out, since the UI snapshots (another file) make one too: a memberwise init can't be relied on to be
+    /// visible there with private state in the struct.
+    init(settings: AppSettings) {
+        self.settings = settings
+    }
+
     var body: some View {
         CardSection(title: L("链接", "Links"),
                     help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",

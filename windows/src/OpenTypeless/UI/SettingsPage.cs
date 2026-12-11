@@ -1,6 +1,9 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Services;
 
 namespace OpenTypeless.UI;
@@ -51,6 +54,13 @@ public static class SettingsPageInfo
         _ => Glyphs.History,
     };
 }
+
+/// <summary>
+/// Where a search result, a Fix or the launch lands (WO-22): a page, a section on it and a row in that section, by the
+/// titles the page shows (in the UI language, as <c>L(…)</c> gives them, so the settings index's pairs and the pages'
+/// agree). A section that isn't a <see cref="CardSection"/>, such as a provider's card, is found by its heading's text.
+/// </summary>
+public sealed record SettingsAnchor(SettingsPage Page, string Section, string? Row = null);
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
@@ -117,6 +127,115 @@ public abstract class PageBase : UserControl
 
     /// <summary>Called when the page leaves the window (navigation, language change, window hidden).</summary>
     protected virtual void OnClosed() { }
+
+    /// <summary>
+    /// Lands on <paramref name="section"/>, or on <paramref name="row"/> in it, once the page is laid out: scrolls it to
+    /// the middle, lights it with the soft selection (<see cref="LandingHighlight"/>; held when <paramref name="hold"/>,
+    /// as in the snapshots), gives the row's control the keyboard focus, and has Narrator say "Section, Row". A row the
+    /// page doesn't show now (a setting that appears only with another on) lands on its section.
+    /// </summary>
+    public void Land(string section, string? row = null, bool hold = false)
+    {
+        if (IsLoaded)
+        {
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            return;
+        }
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+        }
+        Loaded += OnLoaded;
+    }
+
+    private void LandNow(string section, string? row, bool hold)
+    {
+        UpdateLayout();
+        var cards = Descendants<CardSection>(this).Where(s => s.Visibility == Visibility.Visible && s.Title == section).ToList();
+        var rows = row == null ? null
+            : cards.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
+        FrameworkElement? target;
+        Control? focus = null;
+        if (rows != null)
+        {
+            rows.Land(hold);
+            target = rows;
+            focus = rows.TrailingControl;
+        }
+        else if (cards.FirstOrDefault() is { } card)
+        {
+            card.Land(hold);
+            target = card.Heading;
+            focus = Descendants<CardRow>(card).FirstOrDefault(IsShown)?.TrailingControl;
+        }
+        else
+        {
+            // A card of the page's own, such as a provider's: its heading's text, and the card that holds it.
+            var heading = Descendants<TextBlock>(this).FirstOrDefault(t => t.Text == section && IsShown(t));
+            target = heading == null ? null : (FrameworkElement?)Ancestor<UserControl>(heading) ?? heading;
+            if (target != null) focus = Descendants<Control>(target).FirstOrDefault(c => c.IsTabStop && c.IsEnabled && IsShown(c));
+        }
+        if (target == null) return;
+        // The focus first: focusing scrolls too, and the middle is where it should end up.
+        if (!UISnapshots.Active && focus != null && focus.IsEnabled) focus.Focus(FocusState.Programmatic);
+        target.StartBringIntoView(new BringIntoViewOptions
+        {
+            VerticalAlignmentRatio = 0.5,
+            AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+        });
+        if (!UISnapshots.Active) Announce(this, rows != null ? $"{section}, {row}" : section);
+    }
+
+    /// <summary>Whether <paramref name="element"/> and everything above it on the page is visible.</summary>
+    private bool IsShown(FrameworkElement element)
+    {
+        for (DependencyObject? node = element; node != null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed }) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Every element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first, in order.</summary>
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found) yield return found;
+            foreach (var deeper in Descendants<T>(child)) yield return deeper;
+        }
+    }
+
+    /// <summary>The nearest element of type <typeparamref name="T"/> above <paramref name="element"/> on this page.</summary>
+    private T? Ancestor<T>(DependencyObject element) where T : DependencyObject
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node != null && !ReferenceEquals(node, this); node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is T found) return found;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Has Narrator say <paramref name="text"/> now, whatever has the focus: a UI Automation notification, as the
+    /// capsule's (HudWindow.Announce). Never worth an error over.
+    /// </summary>
+    public static void Announce(FrameworkElement from, string text)
+    {
+        try
+        {
+            var peer = FrameworkElementAutomationPeer.FromElement(from) ?? FrameworkElementAutomationPeer.CreatePeerForElement(from);
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent,
+                                         text, "OpenTypeless.Settings");
+        }
+        catch (Exception e)
+        {
+            AppLog.Debug("settings", $"no announcement: {e.Message}");
+        }
+    }
 }
 
 public static class StatusStyle

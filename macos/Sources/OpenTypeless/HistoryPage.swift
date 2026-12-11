@@ -177,11 +177,16 @@ struct HistoryPage: View {
                 "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
     }
 
+    /// ⌘F on this page (the settings window's Find…) puts the focus here, rather than in the sidebar's settings search.
+    @FocusState private var searchFocused: Bool
+
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField(L("搜索听写内容", "Search dictations"), text: $query)
                 .textFieldStyle(.plain)
+                .focused($searchFocused)
+                .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in searchFocused = true }
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)

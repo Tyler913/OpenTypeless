@@ -212,10 +212,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         edit.addItem(withTitle: L("复制", "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
         edit.addItem(withTitle: L("粘贴", "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         edit.addItem(withTitle: L("全选", "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(.separator())
+        // ⌘F: the settings window's search field (History's own search box on History). Sent to the key window's
+        // delegate, so it does nothing (and is dimmed) in the app's other windows.
+        edit.addItem(withTitle: L("查找…", "Find…"), action: #selector(SettingsWindowController.focusSettingsSearch(_:)),
+                     keyEquivalent: "f")
         editItem.submenu = edit
         main.addItem(editItem)
 
+        // The settings pages in the sidebar's order, ⌘1…⌘8, opening the window on the page if it's closed.
+        let viewItem = NSMenuItem()
+        let view = NSMenu(title: L("显示", "View"))
+        for (index, page) in SettingsPage.groups.joined().enumerated() {
+            let item = view.addItem(withTitle: page.title, action: #selector(showPageAction(_:)), keyEquivalent: "\(index + 1)")
+            item.target = self
+            item.representedObject = page.rawValue
+        }
+        viewItem.submenu = view
+        main.addItem(viewItem)
+
         NSApp.mainMenu = main
+    }
+
+    @objc private func showPageAction(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let page = SettingsPage(rawValue: raw) else { return }
+        settingsWindow.show(page: page, landsOnIssue: false)
     }
 
     @objc private func openSettingsAction() { settingsWindow.show() }

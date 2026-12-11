@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
 using OpenTypeless.Session;
@@ -21,6 +22,16 @@ public sealed partial class SettingsWindow : Window
     private SettingsPage _page = SettingsPage.Home;
     private AppLanguage _language;
     private bool _allowClose;
+    /// <summary>
+    /// Find a setting (WO-22): the sidebar's search box, under the app's name. Its suggestions are the settings index's
+    /// results (SettingsIndex), each its title over "Page › Section"; Enter or a click opens one, landing on it.
+    /// </summary>
+    private readonly AutoSuggestBox _search = new()
+    {
+        QueryIcon = Ui.Icon(Glyphs.Search, 12),
+        // The suggestions are views, not text: arrowing through them leaves what was typed in the box.
+        UpdateTextOnSelect = false,
+    };
 
     public nint Hwnd { get; }
 
@@ -55,13 +66,35 @@ public sealed partial class SettingsWindow : Window
         _refresh.Interval = TimeSpan.FromSeconds(1.5);
         _refresh.Tick += (_, _) => UpdateSetupBadges();
         BuildNavigation();
+
+        // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+F gives it the focus (on History, History's
+        // own search box takes it). Ctrl+1…8 open the pages (BuildNavigation).
+        _search.TextChanged += OnSearchTextChanged;
+        _search.QuerySubmitted += OnSearchSubmitted;
+        Nav.AutoSuggestBox = _search;
+        if (Content is UIElement root)
+        {
+            var find = new KeyboardAccelerator { Key = Windows.System.VirtualKey.F, Modifiers = Windows.System.VirtualKeyModifiers.Control };
+            find.Invoked += OnFind;
+            root.KeyboardAccelerators.Add(find);
+            root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        }
     }
 
     public bool IsVisible => AppWindow.IsVisible;
 
-    public void Show(SettingsPage? page = null)
+    /// <summary>
+    /// Shows the window, on <paramref name="page"/> if one is given (else the page it showed last). On a page that fixes a
+    /// current setup issue (the launch, the tray panel's Fix), it lands on the fix (<see cref="SetupIssues.Anchor"/>);
+    /// <paramref name="landsOnIssue"/> false opens the page as a sidebar click does.
+    /// </summary>
+    public void Show(SettingsPage? page = null, bool landsOnIssue = true)
     {
-        if (page is { } p) Navigate(p);
+        if (page is { } p)
+        {
+            if (landsOnIssue && !UISnapshots.Active && SetupIssues.Anchor(_settings, p) is { } anchor) Land(anchor);
+            else Navigate(p);
+        }
         else if (PageHost.Content == null) Navigate(_page);
         AppWindow.Show();
         Activate();
@@ -79,6 +112,7 @@ public sealed partial class SettingsWindow : Window
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
         PageHost.Content = null; // lets pages stop timers and recorders, like SwiftUI's onDisappear
+        ClearSearch();
     }
 
     public void CloseForExit()
@@ -110,6 +144,107 @@ public sealed partial class SettingsWindow : Window
         {
             ShowPage(page);
         }
+    }
+
+    /// <summary>
+    /// Opens the anchor's page and lands on its section or row: scrolled to the middle, lit with the soft selection for a
+    /// moment (held in the snapshots), its control focused (<see cref="PageBase.Land"/>). A sidebar click never lands.
+    /// </summary>
+    public void Land(SettingsAnchor anchor)
+    {
+        Navigate(anchor.Page);
+        (PageHost.Content as PageBase)?.Land(anchor.Section, anchor.Row, hold: UISnapshots.Active);
+    }
+
+    /// <summary>What the search box suggests for <paramref name="text"/>: the matching settings, or a line saying none match.</summary>
+    internal void ShowResults(string text)
+    {
+        var query = text.Trim();
+        if (query.Length == 0)
+        {
+            _search.ItemsSource = null;
+            _search.IsSuggestionListOpen = false;
+            return;
+        }
+        var results = SettingsIndex.Search(text, Localization.Resolved);
+        var items = new List<object>();
+        if (results.Count == 0)
+        {
+            var none = Ui.Text(L($"没有符合「{query}」的设置", $"No settings match “{query}”"), TextRole.Body, Ui.Secondary, wrap: true);
+            none.IsHitTestVisible = false;
+            items.Add(none);
+        }
+        foreach (var result in results) items.Add(SuggestionView(result));
+        _search.ItemsSource = items;
+        _search.IsSuggestionListOpen = true;
+        if (!UISnapshots.Active)
+        {
+            PageBase.Announce(_search, results.Count switch
+            {
+                0 => L($"没有符合「{query}」的设置", $"No settings match “{query}”"),
+                1 => L("找到 1 个设置", "1 setting found"),
+                var count => L($"找到 {count} 个设置", $"{count} settings found"),
+            });
+        }
+    }
+
+    /// <summary>A suggestion: the page's icon, the setting's title, and "Page › Section" under it in the secondary colour.</summary>
+    private static FrameworkElement SuggestionView(SettingsIndex.Result result)
+    {
+        var page = SettingsPageInfo.Parse(result.Entry.Page) ?? SettingsPage.General;
+        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(result.Title, TextRole.Body, wrap: true) } };
+        if (result.Path.Length > 0) text.Children.Add(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary, wrap: true));
+        var icon = Ui.Icon(page.Glyph(), IconSize.Medium, Ui.Secondary);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        var view = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(0, Space.XS, 0, Space.XS), Tag = result };
+        view.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        view.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(text, 1);
+        view.Children.Add(icon);
+        view.Children.Add(text);
+        AutomationProperties.SetName(view, result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title);
+        return view;
+    }
+
+    private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) ShowResults(sender.Text);
+    }
+
+    /// <summary>Enter, or a click on a suggestion: opens the one chosen, or else the best match.</summary>
+    private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        var result = (args.ChosenSuggestion as FrameworkElement)?.Tag as SettingsIndex.Result
+                     ?? SettingsIndex.Search(args.QueryText, Localization.Resolved).FirstOrDefault();
+        if (result == null || SettingsPageInfo.Parse(result.Entry.Page) is not { } page) return;
+        ClearSearch();
+        if (result.SectionTitle is { } section) Land(new SettingsAnchor(page, section, result.RowTitle));
+        else Navigate(page);
+    }
+
+    /// <summary>The snapshots' search: <paramref name="text"/> typed in the box, its suggestions open (UISnapshots).</summary>
+    internal void SearchForSnapshot(string text)
+    {
+        _search.Focus(FocusState.Programmatic);
+        _search.Text = text;
+        ShowResults(text);
+    }
+
+    internal void ClearSearch()
+    {
+        _search.Text = "";
+        _search.ItemsSource = null;
+        _search.IsSuggestionListOpen = false;
+    }
+
+    /// <summary>Ctrl+F: the search box takes the focus; on History, History's own search box does.</summary>
+    private void OnFind(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (_page == SettingsPage.History && _search.Text.Trim().Length == 0 && PageHost.Content is HistoryPage history)
+            history.FocusSearch();
+        else
+            _search.Focus(FocusState.Keyboard);
     }
 
     private void OnSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -160,6 +295,7 @@ public sealed partial class SettingsWindow : Window
     {
         Nav.MenuItems.Clear();
         // In groups with a line between them, without headings: eight pages don't need naming twice.
+        var number = 0;
         foreach (var group in SettingsPageInfo.Groups)
         {
             if (Nav.MenuItems.Count > 0) Nav.MenuItems.Add(new NavigationViewItemSeparator());
@@ -171,10 +307,28 @@ public sealed partial class SettingsWindow : Window
                     Content = page.Title(),
                     // The icon box is 16 px: the 16 px drawing, unscaled.
                     Icon = Ui.Icon(page.Glyph(), IconSize.Medium),
+                    // Its Ctrl+number in the tooltip (WO-22).
+                    KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
                 };
+                // Ctrl+1…8 in the sidebar's order: opens the page as a click does, without landing anywhere.
+                var accelerator = new KeyboardAccelerator
+                {
+                    Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
+                    Modifiers = Windows.System.VirtualKeyModifiers.Control,
+                };
+                accelerator.Invoked += (_, e) =>
+                {
+                    e.Handled = true;
+                    Navigate(page);
+                };
+                item.KeyboardAccelerators.Add(accelerator);
                 Nav.MenuItems.Add(item);
             }
         }
+        var find = L("查找设置", "Find a setting");
+        _search.PlaceholderText = find;
+        AutomationProperties.SetName(_search, find);
+        ClearSearch();
         UpdateNavigationIcons();
         UpdateSetupBadges();
     }

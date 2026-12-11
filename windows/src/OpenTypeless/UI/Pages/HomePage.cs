@@ -260,7 +260,12 @@ public sealed class HomePage : PageBase
         foreach (var (text, page) in SetupIssues.Current(_settings))
         {
             var fix = new Button { Content = L("设置", "Fix") };
-            fix.Click += (_, _) => _window.Navigate(page);
+            // Straight to the setting that fixes it (WO-22): the permission's row, the provider's card, the model's row.
+            fix.Click += (_, _) =>
+            {
+                if (SetupIssues.Anchor(_settings, page) is { } anchor) _window.Land(anchor);
+                else _window.Navigate(page);
+            };
             body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, text, fix));
         }
 
@@ -919,6 +924,25 @@ internal static class SetupIssues
         }
         if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.General));
         return items;
+    }
+
+    /// <summary>
+    /// Where the first current issue on <paramref name="page"/> is fixed (WO-22), or null: on-device recognition's model
+    /// row (Models › Speech to text › Speech model), the provider's card (Providers), the microphone's permission row
+    /// (General › Permissions › Microphone). Home's Fix and opening the window on that page land on it.
+    /// </summary>
+    public static SettingsAnchor? Anchor(AppSettings settings, SettingsPage page)
+    {
+        if (SpeechModel.SetupIssue(settings) is not null)
+        {
+            var anchor = settings.SpeechEngine == SpeechEngine.OnDevice
+                ? new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("语音模型", "Speech model"))
+                : new SettingsAnchor(SettingsPage.Providers, settings.SttProvider.DisplayName());
+            if (anchor.Page == page) return anchor;
+        }
+        if (!Permissions.MicrophoneGranted && page == SettingsPage.General)
+            return new SettingsAnchor(SettingsPage.General, L("权限", "Permissions"), L("麦克风", "Microphone"));
+        return null;
     }
 }
 

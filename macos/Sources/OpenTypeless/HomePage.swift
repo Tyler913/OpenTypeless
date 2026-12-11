@@ -464,6 +464,9 @@ private struct FiguresCard: View {
                     .textStyle(.display, numeric: true)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
+                    // The figure rolls to its new value rather than snapping (WO-20).
+                    .contentTransition(.numericText())
+                    .animation(Motion.reduced ? nil : Motion.standard, value: hero.value)
                 Text(hero.caption)
                     .textStyle(.caption)
                     .foregroundStyle(.secondary)
@@ -580,6 +583,8 @@ private struct StatCell: View {
                 .textStyle(.title2, numeric: true)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
+                .contentTransition(.numericText())
+                .animation(Motion.reduced ? nil : Motion.standard, value: stat.value)
             HStack(spacing: Space.xs) {
                 Text(stat.title)
                     .textStyle(.body)
@@ -636,9 +641,12 @@ private struct RecentDictations: View {
 
     private func copy(_ record: DictationRecord) {
         TextInserter.copyToClipboard(record.outputText)
-        copiedID = record.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            if copiedID == record.id { copiedID = nil }
+        withAnimation(Motion.reduced ? nil : Motion.quick) { copiedID = record.id }
+        // One feedback timing everywhere (WO-20): the check holds as long as History's "Copied".
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
+            if copiedID == record.id {
+                withAnimation(Motion.reduced ? nil : Motion.quick) { copiedID = nil }
+            }
         }
     }
 }
@@ -664,6 +672,7 @@ private struct RecentDictationRow: View {
                 .fixedSize()
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.icon(IconSize.small))
+                .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(copied ? Color.green : Color.secondary)
                 .frame(width: IconSize.regular)
                 .opacity(copied || hovering ? 1 : 0)

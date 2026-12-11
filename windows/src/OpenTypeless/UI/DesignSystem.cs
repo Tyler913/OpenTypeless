@@ -183,6 +183,8 @@ public static class Motion
     public static readonly TimeSpan Standard = TimeSpan.FromMilliseconds(167); // metric: motion.standard
     /// <summary>The capsule appearing and going, an onboarding step changing (with <see cref="EmphasizedEasing"/>).</summary>
     public static readonly TimeSpan Emphasized = TimeSpan.FromMilliseconds(333); // metric: motion.emphasized
+    /// <summary>How long a "Copied" / ✓ stays before the control goes back: History, Home's Recent, the tray, Links.</summary>
+    public static readonly TimeSpan Feedback = TimeSpan.FromMilliseconds(1500); // metric: motion.feedback
     /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
     public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
 

@@ -76,6 +76,8 @@ REQUIRED_METRICS = {
     *(f"icon.{n}" for n in ("small", "regular", "medium", "large", "hero")),
     *(f"text.{n}" for n in ("display", "title", "title2", "headline", "body", "caption", "reading")),
     "radius.control", "radius.keycap", "motion.quick", "motion.standard", "motion.emphasized",
+    # WO-20: how long a "Copied" / ✓ holds, the same on both.
+    "motion.feedback",
 }
 
 TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")

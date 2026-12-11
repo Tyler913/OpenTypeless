@@ -251,9 +251,12 @@ struct MenuPopoverView: View {
 
     private func copy(_ record: DictationRecord) {
         TextInserter.copyToClipboard(record.outputText)
-        copiedID = record.id
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-            if copiedID == record.id { copiedID = nil }
+        withAnimation(Motion.reduced ? nil : Motion.quick) { copiedID = record.id }
+        // One feedback timing everywhere (WO-20): the check holds as long as History's "Copied".
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
+            if copiedID == record.id {
+                withAnimation(Motion.reduced ? nil : Motion.quick) { copiedID = nil }
+            }
         }
     }
 }
@@ -334,6 +337,7 @@ private struct RecentRow: View {
             // The copy glyph only under the pointer, and the check once copied: "Click to copy" says it for every row.
             Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc")
                 .font(.icon(IconSize.small))
+                .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(copied ? Color.green : Color.secondary)
                 .opacity(copied || hovering ? 1 : 0)
                 .padding(.top, 2)

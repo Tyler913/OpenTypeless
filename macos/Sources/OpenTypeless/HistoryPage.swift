@@ -43,13 +43,19 @@ struct HistoryPage: View {
                             list(records, selected: selected)
                         }
                         Rectangle().fill(Theme.hairline)
-                        if let record = records.first(where: { $0.id == selected }) {
-                            HistoryDetail(record: record, controller: controller, history: history, files: files,
-                                          comparisons: comparisons)
-                                .id(record.id)
-                        } else {
-                            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it swaps.
+                        ZStack {
+                            if let record = records.first(where: { $0.id == selected }) {
+                                HistoryDetail(record: record, controller: controller, history: history, files: files,
+                                              comparisons: comparisons)
+                                    .id(record.id)
+                                    .transition(.opacity)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            }
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(Motion.reduced ? nil : Motion.standard, value: selected)
                     }
                 }
                 .frame(maxHeight: .infinity)
@@ -230,7 +236,7 @@ struct HistoryPage: View {
                     return
                 }
                 exported = true
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                try? await Task.sleep(for: .seconds(Motion.feedback))
                 exported = false
             }
         }
@@ -506,73 +512,16 @@ private struct HistoryDetail: View {
 
             CardDivider(inset: 0)
 
-            HStack(spacing: 8) {
-                Button {
-                    TextInserter.copyToClipboard(record.outputText)
-                    copied = true
-                    Task {
-                        try? await Task.sleep(nanoseconds: 1_500_000_000)
-                        copied = false
-                    }
-                } label: {
-                    Label(copied ? L("已复制", "Copied") : L("复制", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
+            // The actions in the widest of three tiers that fits (WO-20): all labelled; Copy and Re-transcribe labelled
+            // and the menus as icons; all icons. Delete stays at the end in every tier, outside them.
+            HStack(spacing: Space.s) {
+                ViewThatFits(in: .horizontal) {
+                    actions(.full)
+                    actions(.primary)
+                    actions(.icons)
                 }
-                .disabled(record.outputText.isEmpty)
-                if files.isActive(record.id) {
-                    Button { files.cancel(record.id) } label: {
-                        Label(L("取消", "Cancel"), systemImage: "xmark.circle")
-                    }
-                } else if record.hasAudio, record.isFile {
-                    // A file goes back through the file queue: a long one mustn't hold up dictating.
-                    Button { files.retry(record) } label: {
-                        Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
-                    }
-                    .help(L("用保存的音频重新转写", "Transcribes the saved audio again"))
-                } else if record.hasAudio, !record.isCommand {
-                    // An edit of a selection can't be run again without its selection, which isn't kept.
-                    Button { controller.retry(record, paste: false) } label: {
-                        Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
-                    }
-                    .help(L("完成后复制到剪贴板", "Copies the result to the clipboard"))
-                }
-                if RedoMenu.applies(to: record) {
-                    RedoMenu(record: record, controller: controller)
-                }
-                if record.hasAudio {
-                    // Showing it in Finder on a click, saving a copy from the arrow: a button of its own would
-                    // squeeze Re-transcribe at the window's usual width.
-                    Menu {
-                        Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
-                        Button(L("将录音另存为…", "Save recording…")) { saveRecording() }
-                            // Still being written while it records; a copy then would stop part way.
-                            .disabled(savingRecording || record.status == .recording || record.status == .processing)
-                    } label: {
-                        Image(systemName: savedRecording ? "checkmark" : "folder")
-                    } primaryAction: {
-                        revealRecording()
-                    }
-                    .fixedSize()
-                    .help(L("在访达中显示录音", "Show recording in Finder"))
-                    .accessibilityLabel(L("在访达中显示录音", "Show recording in Finder"))
-                }
-                Spacer()
-                Button(role: .destructive) {
-                    // Text alone goes straight away; a recording can't be got back, so that asks first.
-                    if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
-                } label: { Image(systemName: "trash") }
-                    .disabled(files.isActive(record.id))
-                    .help(L("删除", "Delete"))
-                    .accessibilityLabel(L("删除", "Delete"))
-                    .confirmationDialog(L("删除这条听写？", "Delete this dictation?"), isPresented: $confirmingDelete) {
-                        Button(L("删除", "Delete"), role: .destructive) { history.delete(record) }
-                        Button(L("取消", "Cancel"), role: .cancel) {}
-                    } message: {
-                        Text(record.status == .failed
-                             ? L("这次听写还没转写成功，删除后录音也会删掉，无法再重试。",
-                                 "It was never transcribed. Its recording is deleted too, so it can't be retried.")
-                             : L("录音也会一起删除，之后无法重新转写。",
-                                 "Its recording is deleted too, so it can't be re-transcribed."))
-                    }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                deleteButton
             }
             .controlSize(.small)
             .padding(.horizontal, 16)
@@ -592,6 +541,109 @@ private struct HistoryDetail: View {
         }
     }
 
+    // MARK: Actions
+
+    /// How much of the action row is labelled (WO-20). Apple Mail's toolbar drops labels before it ever clips a control.
+    private enum ActionTier {
+        /// Every action with its label.
+        case full
+        /// Copy and Re-transcribe (or Cancel) labelled; Redo clean-up and the recording menu as icons.
+        case primary
+        /// Every action as an icon, with its label as the tooltip and the accessible name.
+        case icons
+    }
+
+    /// The row's actions but Delete, labelled as `tier` says.
+    private func actions(_ tier: ActionTier) -> some View {
+        let primaryLabelled = tier != .icons
+        return HStack(spacing: Space.s) {
+            Button {
+                TextInserter.copyToClipboard(record.outputText)
+                withAnimation(Motion.reduced ? nil : Motion.quick) { copied = true }
+                Task {
+                    try? await Task.sleep(for: .seconds(Motion.feedback))
+                    withAnimation(Motion.reduced ? nil : Motion.quick) { copied = false }
+                }
+            } label: {
+                Label {
+                    Text(copyTitle)
+                } icon: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .modifier(ActionLabel(labelled: primaryLabelled, name: copyTitle))
+            .disabled(record.outputText.isEmpty)
+            if files.isActive(record.id) {
+                Button { files.cancel(record.id) } label: {
+                    Label(L("取消", "Cancel"), systemImage: "xmark.circle")
+                }
+                .modifier(ActionLabel(labelled: primaryLabelled, name: L("取消", "Cancel")))
+            } else if record.hasAudio, record.isFile {
+                // A file goes back through the file queue: a long one mustn't hold up dictating.
+                Button { files.retry(record) } label: {
+                    Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
+                }
+                .modifier(ActionLabel(labelled: primaryLabelled, name: L("重新转写", "Re-transcribe"),
+                                      help: L("用保存的音频重新转写", "Transcribes the saved audio again")))
+            } else if record.hasAudio, !record.isCommand {
+                // An edit of a selection can't be run again without its selection, which isn't kept.
+                Button { controller.retry(record, paste: false) } label: {
+                    Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
+                }
+                .modifier(ActionLabel(labelled: primaryLabelled, name: L("重新转写", "Re-transcribe"),
+                                      help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
+            }
+            if RedoMenu.applies(to: record) {
+                RedoMenu(record: record, controller: controller, labelled: tier == .full)
+            }
+            if record.hasAudio {
+                recordingMenu
+            }
+        }
+    }
+
+    private var copyTitle: String { copied ? L("已复制", "Copied") : L("复制", "Copy") }
+
+    /// Showing the recording in Finder on a click, saving a copy from the arrow: an icon in every tier.
+    private var recordingMenu: some View {
+        Menu {
+            Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
+            Button(L("将录音另存为…", "Save recording…")) { saveRecording() }
+                // Still being written while it records; a copy then would stop part way.
+                .disabled(savingRecording || record.status == .recording || record.status == .processing)
+        } label: {
+            Image(systemName: savedRecording ? "checkmark" : "folder")
+                .contentTransition(.symbolEffect(.replace))
+        } primaryAction: {
+            revealRecording()
+        }
+        .fixedSize()
+        .help(L("在访达中显示录音", "Show recording in Finder"))
+        .accessibilityLabel(L("在访达中显示录音", "Show recording in Finder"))
+    }
+
+    /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
+    private var deleteButton: some View {
+        Button(role: .destructive) {
+            if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
+        } label: { Image(systemName: "trash") }
+            .disabled(files.isActive(record.id))
+            .help(L("删除", "Delete"))
+            .accessibilityLabel(L("删除", "Delete"))
+            .fixedSize()
+            .confirmationDialog(L("删除这条听写？", "Delete this dictation?"), isPresented: $confirmingDelete) {
+                Button(L("删除", "Delete"), role: .destructive) { history.delete(record) }
+                Button(L("取消", "Cancel"), role: .cancel) {}
+            } message: {
+                Text(record.status == .failed
+                     ? L("这次听写还没转写成功，删除后录音也会删掉，无法再重试。",
+                         "It was never transcribed. Its recording is deleted too, so it can't be retried.")
+                     : L("录音也会一起删除，之后无法重新转写。",
+                         "Its recording is deleted too, so it can't be re-transcribed."))
+            }
+    }
+
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
     }
@@ -608,9 +660,9 @@ private struct HistoryDetail: View {
                     saveFailure = failure
                     return
                 }
-                savedRecording = true
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                savedRecording = false
+                withAnimation(Motion.reduced ? nil : Motion.quick) { savedRecording = true }
+                try? await Task.sleep(for: .seconds(Motion.feedback))
+                withAnimation(Motion.reduced ? nil : Motion.quick) { savedRecording = false }
             }
         }
     }
@@ -1007,6 +1059,8 @@ private struct FileImportSheet: View {
 struct RedoMenu: View {
     let record: DictationRecord
     let controller: SessionController
+    /// False in History's narrower tiers (WO-20): the icon and its ⌄, with the label as tooltip and accessible name.
+    var labelled = true
 
     /// A finished dictation with a transcript: not a transcribed file, nor an edit of a selection.
     static func applies(to record: DictationRecord) -> Bool {
@@ -1020,9 +1074,32 @@ struct RedoMenu: View {
         } label: {
             Label(L("重新整理", "Redo clean-up"), systemImage: "wand.and.stars")
         }
+        .modifier(ActionLabel(labelled: labelled, name: L("重新整理", "Redo clean-up"),
+                              help: L("换一种整理方式或翻译，只发整理请求，完成后复制到剪贴板",
+                                      "Cleans up or translates the transcript again (one clean-up request) and copies the result")))
         .fixedSize()
-        .help(L("换一种整理方式或翻译，只发整理请求，完成后复制到剪贴板",
-                "Cleans up or translates the transcript again (one clean-up request) and copies the result"))
+    }
+}
+
+/// An action of History's row with its label, or as its icon alone (WO-20). As an icon its label is the tooltip and the
+/// accessible name; labelled, the tooltip is `help`, when there is one.
+private struct ActionLabel: ViewModifier {
+    let labelled: Bool
+    let name: String
+    var help: String? = nil
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if !labelled {
+            content
+                .labelStyle(.iconOnly)
+                .help(name)
+                .accessibilityLabel(name)
+        } else if let help {
+            content.help(help)
+        } else {
+            content
+        }
     }
 }
 

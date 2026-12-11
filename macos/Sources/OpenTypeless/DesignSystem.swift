@@ -197,6 +197,8 @@ enum Motion {
     static let standard = Animation.spring(response: 0.3, dampingFraction: 0.86) // metric: motion.standard
     /// The capsule appearing and going, an onboarding step changing.
     static let emphasized = Animation.spring(response: 0.42, dampingFraction: 0.72) // metric: motion.emphasized
+    /// How long a "Copied" / ✓ stays before the control goes back: History, Home's Recent, the panel, Links.
+    static let feedback: TimeInterval = 1.5 // metric: motion.feedback
 
     /// System Settings → Accessibility → Display → Reduce motion.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }

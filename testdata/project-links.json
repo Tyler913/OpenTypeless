@@ -1,0 +1,6 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps' About section (Settings → General) opens the same pages: ProjectLinks.swift and ProjectLinks.cs.",
+  "repository": "https://github.com/Tyler913/OpenTypeless",
+  "releases": "https://github.com/Tyler913/OpenTypeless/releases",
+  "newIssue": "https://github.com/Tyler913/OpenTypeless/issues/new"
+}

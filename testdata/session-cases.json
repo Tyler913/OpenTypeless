@@ -2,7 +2,7 @@
   "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\". \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code.",
   "phases": ["idle", "recording", "processing"],
   "modes": ["dictation", "translate", "command"],
-  "effects": ["startRecording", "finishRecording", "switchMode:translate", "switchMode:command", "cancel", "cancel:silently", "keepCancelled", "pasteLastDropped", "perform:pasteLastDictation", "perform:openScratchpad"],
+  "effects": ["startRecording", "finishRecording", "switchMode:translate", "switchMode:command", "cancel", "cancel:silently", "keepCancelled", "pasteLastDropped", "perform:pasteLastDictation", "perform:openScratchpad", "perform:undoLastInsertion"],
   "accidentalSeconds": 0.4,
   "accidental": [
     { "seconds": 0, "accidental": true },
@@ -338,8 +338,10 @@
         { "do": "hotkeyUp", "at": 102, "effects": ["finishRecording"] },
         { "do": "processing" },
         { "do": "action", "action": "openScratchpad", "effects": [] },
+        { "do": "action", "action": "undoLastInsertion", "effects": [] },
         { "do": "ended" },
-        { "do": "action", "action": "openScratchpad", "effects": ["perform:openScratchpad"] }
+        { "do": "action", "action": "openScratchpad", "effects": ["perform:openScratchpad"] },
+        { "do": "action", "action": "undoLastInsertion", "effects": ["perform:undoLastInsertion"] }
       ]
     },
     {

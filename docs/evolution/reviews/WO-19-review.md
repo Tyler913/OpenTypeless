@@ -157,3 +157,10 @@ risk the code review raised can't be checked because nothing captures it.
 - F2 stays 5.75, as reviewed.
 - **E3 stays 7.5 until R1 and R2 land, then 7.75.** The grouped, marked list is the improvement the order promised.
   But in Windows light the marks don't show, and the macOS link list is the least finished block on the page.
+
+## Revision confirmed by the pictures (CI 48887140239, commit 6cf0cc9, version 2.12.0)
+
+- R1: the Windows light provider monograms are visible (grey tile, dark letter) in `windows/en-light/settings-en-providers.png`.
+- R2: the macOS link rows are laid out as rows (title, monospaced link, copy button), as on Windows, in `macos/de-light/links-de.png`.
+- R3: `links-de` and `links-fr` are captured at the minimum size on both platforms, with the disclosure's header at the top on Windows and the Links section on macOS; the check passed.
+- Verdict: accept. Round 4 final is 676.25 (6.76). All builds green on both architectures of both apps.

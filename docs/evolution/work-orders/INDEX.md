@@ -379,6 +379,19 @@ If all three are accepted: Σ 676.0 + 4.25 (WO-22) + 2.625 (WO-23) + 3.5 (WO-24)
 menu-bar menu, keyboard page switching, About) and a more finished frame, but nothing is restructured or removed and
 nothing breaks compatibility, so not 3.0.0; it is more than polish on what's there, so not 2.12.1.
 
+### Verdicts (Judge, round 5 final, CI 48892889535, PR #88 at `cf95c69`)
+
+| WO | Verdict | Review | Carried to round 6 |
+|---|---|---|---|
+| WO-22 | **Accept** | `../reviews/WO-22-review.md` | Should-fix:<br>• A mid-page `landed-*` that must differ from `bottom-*-general` (`UISnapshots.swift:241`, `check_snapshots.py:301`).<br>• One identity in `LandingTarget` (`DesignSystem.swift:689`).<br>• Announce ↓/↑ in the macOS results (`SettingsWindow.swift:151`).<br>• Check the macOS search text live (`search-en.png`). |
+| WO-23 | **Accept** | `../reviews/WO-23-review.md` | Nice only:<br>• `RenderKey` uses the text's length.<br>• Exit through the `TrayMenu` host.<br>• macOS sleep pause.<br>• Keycap gap 4 → 8.<br>• Long stamps. |
+| WO-24 | **Accept** | `../reviews/WO-24-review.md` | Should-fix: the lint lets token ± literal through (`SettingsPages.swift:2398`, `Onboarding.swift:556`, `ScratchpadWindow.swift:401`). |
+
+No must-fix: the HUD pictures are pixel-identical to `pr-87`, no feature was removed, and CI is green on both
+architectures of both apps. **Round 5 final: Σ 684.75, 6.848, shown as 6.8** (plan 686.375 on a base of 676.0; see
+`../scorecard.md`, "Round 5 final"). Release 2.13.0. The ten most visible weaknesses left are in
+`../research/visual-notes-round5.md`.
+
 ### Not ordered in batch 1, and why
 
 - **The macOS event tap off the main thread**: the round's one structural optimisation left. It needs the owner's

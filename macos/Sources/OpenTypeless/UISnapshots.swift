@@ -78,6 +78,10 @@ enum UISnapshots {
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
                 }
             }
+            if !live {
+                try captureSearch(language: language, controller: controller, dir: dir)
+                try captureLanded(language: language, controller: controller, dir: dir)
+            }
             for step in OnboardingStep.allCases {
                 let url = dir.appendingPathComponent("onboarding-\(language.rawValue)-\(step.rawValue + 1).png")
                 let view = OnboardingView(controller: controller, step: step, finish: {})
@@ -191,6 +195,58 @@ enum UISnapshots {
                   "| fully on screen:", screen.frame.contains(frame))
         }
         try capture(window, to: dir.appendingPathComponent("popover-live.png"))
+    }
+
+    /// The sidebar beside the page, as the settings pictures draw it off screen.
+    private static func settingsView(_ navigation: SettingsNavigation, controller: SessionController) -> some View {
+        HStack(spacing: 0) {
+            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+            Divider()
+            SettingsDetailView(navigation: navigation, controller: controller)
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .environment(\.controlActiveState, .key)
+    }
+
+    /// `search-<lang>.png` (WO-22): General behind, the sidebar's search field holding the start of the Microphone
+    /// section's title (3 characters, 2 in Chinese, Japanese and Korean), its results in place of the pages.
+    private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        let microphone = L("麦克风", "Microphone")
+        navigation.search.query = String(microphone.prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
+                 to: dir.appendingPathComponent("search-\(language.rawValue).png"))
+    }
+
+    /// `landed-<lang>.png` (WO-22): General landed on Updates › Diagnostics, far down the page, its highlight held.
+    /// Should the page's own scrolling not have reached the row, the page is scrolled to its end, where the row's probe
+    /// centres it (check_snapshots.py checks the picture isn't General's first screen).
+    private static func captureLanded(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        navigation.land(on: SettingsAnchor(page: .general, section: L("更新", "Updates"), row: L("诊断信息", "Diagnostics")))
+        let serial = navigation.landing?.serial ?? 0
+        LandingProbe.centred = 0
+        let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: settingsDefault),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = view
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil) }
+        view.frame = NSRect(origin: .zero, size: settingsDefault)
+        // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
+        settle(view)
+        settle(view)
+        if LandingProbe.centred != serial, let scrollView = pageScrollView(in: view) {
+            print("landed-\(language.rawValue).png: the row wasn't scrolled to; from the page's end")
+            scroll(scrollView, toEnd: true)
+            settle(view)
+            settle(view)
+        }
+        try writeBitmap(of: view, to: dir.appendingPathComponent("landed-\(language.rawValue).png"))
     }
 
     /// `--bottom` (run_snapshots.py passes it in the English and German scenarios): `bottomPages` are also captured at

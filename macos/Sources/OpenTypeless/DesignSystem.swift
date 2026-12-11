@@ -61,6 +61,10 @@ enum Brand {
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
     static let warning = Color.dynamic(light: 0xA87E00, dark: 0xFFD60A) // token: warning
+    /// The soft selection: the selected sidebar row and search result, and the row a search or a Fix lands on. Ink at 8 %
+    /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
+    /// the eye barely finds; 16 % gives about #3A3A3A).
+    static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16) // token: selection.soft
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -521,20 +525,30 @@ struct SectionTitle: View {
     }
 }
 
-/// `help` explains the section; `footer` is for what needs noticing now, such as a warning.
+/// `help` explains the section; `footer` is for what needs noticing now, such as a warning. Its rows know its title (for
+/// landing on one), and a landing on the section itself highlights its title and scrolls to it.
 struct CardSection<Content: View>: View {
     let title: String
     var help: String? = nil
     var footer: String? = nil
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsLanding) private var landing
+
+    /// A landing on this section with no row in it (or none found in it).
+    private var landsHere: Bool { landing?.anchor.section == title && landing?.anchor.row == nil }
+
+    private var heading: some View {
+        SectionTitle(title: title, help: help)
+            .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.sectionScrollID))
+    }
 
     var body: some View {
         if inForm {
             Section {
                 content
             } header: {
-                SectionTitle(title: title, help: help)
+                heading
             } footer: {
                 if let footer {
                     Text(footer)
@@ -542,9 +556,10 @@ struct CardSection<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .environment(\.landingSection, title)
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
-                SectionTitle(title: title, help: help)
+                heading
                 Card { content }
                 if let footer {
                     Text(footer)
@@ -554,6 +569,7 @@ struct CardSection<Content: View>: View {
                         .padding(.horizontal, 4)
                 }
             }
+            .environment(\.landingSection, title)
         }
     }
 }
@@ -565,7 +581,12 @@ struct CardRow<Trailing: View>: View {
     var help: String? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsLanding) private var landing
+    @Environment(\.landingSection) private var section
     @State private var hovering = false
+
+    /// A landing on this row: its section's title and its own, as the page shows them.
+    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -590,6 +611,7 @@ struct CardRow<Trailing: View>: View {
         .frame(minHeight: inForm ? 22 : 42)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 }
 
@@ -597,6 +619,118 @@ extension CardRow where Trailing == RowSwitch {
     /// A row ending in an on/off switch.
     init(icon: String? = nil, title: String, subtitle: String? = nil, help: String? = nil, isOn: Binding<Bool>) {
         self.init(icon: icon, title: title, subtitle: subtitle, help: help) { RowSwitch(title: title, isOn: isOn) }
+    }
+}
+
+// MARK: Landing on a section or a row (WO-22)
+
+private struct SettingsLandingKey: EnvironmentKey {
+    static let defaultValue: SettingsLanding? = nil
+}
+
+private struct LandingSectionKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+extension EnvironmentValues {
+    /// The landing under way on the page shown (`SettingsDetailView` sets it): the section and row to scroll to and
+    /// highlight. Nil on every other page and in every other window.
+    var settingsLanding: SettingsLanding? {
+        get { self[SettingsLandingKey.self] }
+        set { self[SettingsLandingKey.self] = newValue }
+    }
+
+    /// The title of the `CardSection` a row is in, so a row can tell a landing on it from one on a row of the same name
+    /// in another section ("Provider" under Speech to text and under Clean-up).
+    var landingSection: String? {
+        get { self[LandingSectionKey.self] }
+        set { self[LandingSectionKey.self] = newValue }
+    }
+}
+
+/// What a section's title or a row draws while a landing is on it: the identity the page scrolls to, the soft selection
+/// behind it while the landing is lit (edge to edge on a card's row; in a grouped form, out to `Space.xs` from the
+/// section's edge, the form's own row inset being 10 pt), and a probe that centres it in its scroll view should the
+/// page's own scrolling not reach it. Nothing at all without a landing.
+struct LandingTarget: ViewModifier {
+    let landing: SettingsLanding?
+    let scrollID: String
+    @Environment(\.inSettingsForm) private var inForm
+
+    /// How far a grouped form's rows sit in from its sections' edges.
+    private static let formRowInset: CGFloat = 10
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let landing {
+            content
+                .background {
+                    RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
+                        .fill(Brand.selection)
+                        .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : 0)
+                        .padding(.vertical, inForm ? -Space.s : 0)
+                        .opacity(landing.lit ? 1 : 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                .background(LandingProbe(serial: landing.serial).accessibilityHidden(true))
+                .id(scrollID)
+        } else {
+            content
+        }
+    }
+}
+
+/// Centres the view it's behind in the page's scroll view, once per landing, when the view is in a window: for a row
+/// that `ScrollViewReader.scrollTo` didn't bring to the middle (a grouped form's rows are table rows, which SwiftUI may
+/// not scroll to by identity). The scroll view is the nearest one around it, the page's.
+struct LandingProbe: NSViewRepresentable {
+    let serial: Int
+
+    /// The last landing a probe centred, for the snapshots (which scroll to the end and look again when it isn't theirs).
+    @MainActor static var centred = 0
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.serial = serial
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        probe.serial = serial
+        probe.centreSoon()
+    }
+
+    final class Probe: NSView {
+        var serial = 0
+        private var centredSerial = 0
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            centreSoon()
+        }
+
+        /// After the page's own scroll (`PageScaffold`) has had its turn.
+        func centreSoon() {
+            guard window != nil, centredSerial != serial else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.centre() }
+        }
+
+        private func centre() {
+            guard window != nil, centredSerial != serial, let scrollView = enclosingScrollView,
+                  let document = scrollView.documentView else { return }
+            centredSerial = serial
+            LandingProbe.centred = serial
+            let clip = scrollView.contentView
+            let frame = convert(bounds, to: document)
+            let visible = clip.bounds
+            // Already in the middle third: leave it.
+            let third = visible.height / 3
+            if frame.midY >= visible.minY + third && frame.midY <= visible.maxY - third { return }
+            var target = visible
+            target.origin.y = frame.midY - visible.height / 2
+            clip.setBoundsOrigin(clip.constrainBoundsRect(target).origin)
+            scrollView.reflectScrolledClipView(clip)
+        }
     }
 }
 

@@ -6793,5 +6793,68 @@
     "ru": "Ссылки выключены — включите их в «Настройки → Сочетание клавиш»",
     "fr": "Les liens sont désactivés — activez-les dans Réglages → Raccourci",
     "de": "Links sind aus – schalte sie unter Einstellungen → Tastenkürzel ein"
+  },
+  "Search": {
+    "ja": "検索",
+    "ko": "검색",
+    "es": "Buscar",
+    "pt": "Buscar",
+    "ru": "Поиск",
+    "fr": "Rechercher",
+    "de": "Suchen"
+  },
+  "Find a setting": {
+    "ja": "設定を検索",
+    "ko": "설정 찾기",
+    "es": "Buscar un ajuste",
+    "pt": "Encontrar uma configuração",
+    "ru": "Найти параметр",
+    "fr": "Rechercher un réglage",
+    "de": "Einstellung suchen"
+  },
+  "Find…": {
+    "ja": "検索…",
+    "ko": "찾기…",
+    "es": "Buscar…",
+    "pt": "Buscar…",
+    "ru": "Найти…",
+    "fr": "Rechercher…",
+    "de": "Suchen …"
+  },
+  "View": {
+    "ja": "表示",
+    "ko": "보기",
+    "es": "Visualización",
+    "pt": "Visualizar",
+    "ru": "Вид",
+    "fr": "Présentation",
+    "de": "Darstellung"
+  },
+  "No settings match “{0}”": {
+    "ja": "「{0}」に一致する設定はありません",
+    "ko": "‘{0}’와(과) 일치하는 설정이 없습니다",
+    "es": "Ningún ajuste coincide con «{0}»",
+    "pt": "Nenhuma configuração corresponde a “{0}”",
+    "ru": "Нет параметров по запросу «{0}»",
+    "fr": "Aucun réglage ne correspond à « {0} »",
+    "de": "Keine Einstellung passt zu „{0}“"
+  },
+  "1 setting found": {
+    "ja": "1 件の設定が見つかりました",
+    "ko": "설정 1개를 찾았습니다",
+    "es": "1 ajuste encontrado",
+    "pt": "1 configuração encontrada",
+    "ru": "Найден 1 параметр",
+    "fr": "1 réglage trouvé",
+    "de": "1 Einstellung gefunden"
+  },
+  "{0} settings found": {
+    "ja": "{0} 件の設定が見つかりました",
+    "ko": "설정 {0}개를 찾았습니다",
+    "es": "{0} ajustes encontrados",
+    "pt": "{0} configurações encontradas",
+    "ru": "Найдено параметров: {0}",
+    "fr": "{0} réglages trouvés",
+    "de": "{0} Einstellungen gefunden"
   }
 }

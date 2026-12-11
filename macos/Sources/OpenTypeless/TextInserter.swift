@@ -47,10 +47,11 @@ enum TextInserter {
     /// been cancelled, or focus moved, while the clipboard was being prepared). `fallback` is the plain version of `text`,
     /// when that was fitted to the text around the cursor (see InsertionJoiner): what's left on the clipboard whenever
     /// the text stays there, and what's pasted after all when `stillFits`, asked right before ⌘V, says the cursor has
-    /// moved since.
+    /// moved since. `stillFits` is awaited (it asks the other app through Accessibility, off the main thread: see
+    /// FocusProbe); the clipboard is only ever touched here, on the main actor.
     @MainActor
     static func insert(_ text: String, fallback: String? = nil, restoreClipboard: Bool,
-                       shouldPaste: () -> Bool = { true }, stillFits: () -> Bool = { true }) async -> Outcome {
+                       shouldPaste: () -> Bool = { true }, stillFits: () async -> Bool = { true }) async -> Outcome {
         let plain = fallback ?? text
         guard shouldPaste() else { return .skipped }
         guard AXIsProcessTrusted() else {
@@ -70,7 +71,10 @@ enum TextInserter {
         let ourChange = pasteboard.changeCount
 
         await pause(.milliseconds(60))
-        if plain != text, !stillFits() { tracker.text = plain }
+        if plain != text {
+            let fits = await stillFits()
+            if !fits { tracker.text = plain }
+        }
         guard shouldPaste() else {
             if pasteboard.changeCount == ourChange {
                 pasteboard.clearContents()

@@ -24,7 +24,7 @@ final class UsageStore: ObservableObject {
             var record = saved
             if countIfFinished(&record) { history.update(record) }
         }
-        ledger.save(to: Self.fileURL)
+        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
     }
 
     /// Adds a finished dictation's words and speaking time once. Returns whether it was counted now, so the caller
@@ -49,7 +49,7 @@ final class UsageStore: ObservableObject {
         let today = CalendarDay(Date())
         let before = ledger.month(today).cost
         ledger.addCost(on: today, transcription: transcriptionCost, cleanup: cleanupCost, unpriced: unpriced)
-        ledger.save(to: Self.fileURL)
+        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
         return spendReminder(today: today, spentBefore: before)
     }
 
@@ -60,7 +60,7 @@ final class UsageStore: ObservableObject {
         let today = CalendarDay(Date())
         let before = ledger.month(today).cost
         ledger.addCost(on: today, transcription: 0, cleanup: cost, unpriced: unpriced)
-        ledger.save(to: Self.fileURL)
+        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
         return spendReminder(today: today, spentBefore: before)
     }
 

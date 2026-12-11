@@ -36,17 +36,23 @@ public static class RedoMenu
         return [cleanUp, translate];
     }
 
-    /// <summary>History's button: "Redo", opening the menu.</summary>
-    public static DropDownButton Button(DictationRecord record, SessionController controller)
+    /// <summary>
+    /// History's button: "Redo clean-up", opening the menu. <paramref name="label"/> is its text, which History's row
+    /// hides when room runs short, leaving the icon and the chevron (WO-20).
+    /// </summary>
+    public static DropDownButton Button(DictationRecord record, SessionController controller, out TextBlock label)
     {
         var flyout = new MenuFlyout();
         foreach (var item in Items(record, controller)) flyout.Items.Add(item);
+        label = Ui.Text(L("重新整理", "Redo clean-up"), TextRole.Body);
+        // A margin rather than the panel's spacing, so the icon alone has no gap after it.
+        label.Margin = new Microsoft.UI.Xaml.Thickness(Space.XS + 2, 0, 0, 0);
         var button = new DropDownButton
         {
             Content = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS + 2,
-                Children = { Ui.Icon(Glyphs.Wand, IconSize.Regular), Ui.Text(L("重新整理", "Redo clean-up"), TextRole.Body) },
+                Orientation = Orientation.Horizontal,
+                Children = { Ui.Icon(Glyphs.Wand, IconSize.Medium), label },
             },
             Flyout = flyout,
         };

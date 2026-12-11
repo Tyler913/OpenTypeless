@@ -85,6 +85,10 @@ public static class Glyphs
     public const string Play         = "\uE049"; // play
     public const string Pause        = "\uE04A"; // pause
 
+    // Windows' own symbol font (Segoe Fluent Icons), not Assets/Fonts/FluentIcons.ttf: draw these in a FontIcon
+    // with no FontFamily set.
+    public const string Undo         = "\uE7A7"; // Segoe Fluent Icons: Undo
+
     internal const char First = '\uE000';
     internal const char Last = '\uE04A';
     internal const int Size16 = 0x100;

@@ -1113,6 +1113,8 @@ public sealed class HistoryPage : PageBase
         {
             foreach (var action in primaryActions) action.SetLabelled(t < 2);
             foreach (var action in secondaryActions) action.SetLabelled(t < 1);
+            // All icons, as a command bar's: 4 apart rather than 8, so the row fits beside Delete at the window's minimum.
+            leading.Spacing = t < 2 ? Space.S : Space.XS;
         }
         actionsHost.SizeChanged += (_, e) =>
         {
@@ -1225,6 +1227,12 @@ public sealed class HistoryPage : PageBase
             if (_labelled == labelled) return;
             _labelled = labelled;
             _label.Visibility = labelled ? Visibility.Visible : Visibility.Collapsed;
+            // An icon alone is a square-ish button, 8 either side of it, rather than a text button's 11 (ButtonPadding).
+            if (_element is Control control)
+            {
+                if (labelled) control.ClearValue(Control.PaddingProperty);
+                else control.Padding = new Thickness(Space.S, 5, Space.S, 6);
+            }
             Update();
         }
 

@@ -60,11 +60,13 @@ public sealed class HomePage : PageBase
     /// </summary>
     private readonly DispatcherQueueTimer _renderDelay;
     /// <summary>What Home drew last (<see cref="RenderKey"/>): a change that leaves it the same redraws nothing.</summary>
-    private (string Figures, string Rest)? _shownKey;
+    private (string Figures, string Recent, string Rest)? _shownKey;
     /// <summary>A change came while the window was minimised: looked at again when it's back on screen.</summary>
     private bool _stale;
     /// <summary>The four figures as drawn, to update in place when only they changed; null when none are shown.</summary>
     private FigureViews? _figureViews;
+    /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
+    private Border? _recentCard;
 
     public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: 1012, showsTitle: false)
     {
@@ -130,7 +132,8 @@ public sealed class HomePage : PageBase
     /// <summary>
     /// Draws what changed since the last render, and nothing when nothing Home shows did (most of a dictation's history
     /// changes: its record being created, recording and processing). When only the four figures changed (the typing
-    /// speed), their text is set in place; anything else is drawn anew as before, the Try-it card kept.
+    /// speed), their text is set in place; when only the Recent list did (a transcript saved while it's cleaned up), that
+    /// card alone is replaced; anything else is drawn anew as before, the Try-it card kept.
     /// </summary>
     private void RenderIfChanged()
     {
@@ -142,21 +145,36 @@ public sealed class HomePage : PageBase
         _stale = false;
         var key = RenderKey();
         if (_shownKey is not { } shown || key == shown) return;
-        if (key.Rest == shown.Rest && _figureViews is { } views && Figures() is { } figures)
+        if (key.Rest == shown.Rest && key.Recent == shown.Recent && _figureViews is { } views && Figures() is { } figures)
         {
             views.Update(figures.Hero, figures.Stats);
+            _shownKey = key;
+            return;
+        }
+        if (key.Rest == shown.Rest && key.Figures == shown.Figures)
+        {
+            ReplaceRecent();
             _shownKey = key;
             return;
         }
         Render();
     }
 
+    /// <summary>The Recent card drawn anew in its place (it's always last), or added or taken away.</summary>
+    private void ReplaceRecent()
+    {
+        var index = _recentCard is { } old ? Body.Children.IndexOf(old) : -1;
+        if (index >= 0) Body.Children.RemoveAt(index);
+        _recentCard = Recent();
+        if (_recentCard is { } card) Body.Children.Insert(index >= 0 ? index : Body.Children.Count, card);
+    }
+
     /// <summary>
-    /// What Home draws, as text: the four figures apart from the rest (the trend, the activity grid's days, the spend,
-    /// the notices, the Recent list, the language and the theme), so that a change of the figures alone can be drawn in
-    /// place. Equal keys draw the same page.
+    /// What Home draws, as text: the four figures, the Recent list, and the rest (the trend, the activity grid's days,
+    /// the spend, the notices, the language and the theme) apart, so that a change of the figures or of Recent alone can
+    /// be drawn without the rest. Equal keys draw the same page.
     /// </summary>
-    private (string Figures, string Rest) RenderKey()
+    private (string Figures, string Recent, string Rest) RenderKey()
     {
         var ledger = _usage.Ledger;
         var today = UsageStore.Today;
@@ -183,12 +201,13 @@ public sealed class HomePage : PageBase
                 .Append(_settings.ActiveSpendLimit).Append('|').Append(SpendHelp()).Append('|');
             if (shown is { } g) rest.Append(string.Join(",", g.Trend));
         }
+        var recent = new System.Text.StringBuilder();
         foreach (var record in _history.Records.Where(r => r.OutputText.Length > 0).Take(5))
         {
-            rest.Append('|').Append(record.Id).Append('\u001E').Append(record.OutputText).Append('\u001E')
-                .Append(record.Date.ToUnixTimeMilliseconds()).Append('\u001E').Append(record.Duration);
+            recent.Append(record.Id).Append('\u001E').Append(record.OutputText).Append('\u001E')
+                .Append(record.Date.ToUnixTimeMilliseconds()).Append('\u001E').Append(record.Duration).Append('\u001F');
         }
-        return (figures, rest.ToString());
+        return (figures, recent.ToString(), rest.ToString());
     }
 
     /// <summary>A dictation started, or is being processed, or ended: the Try-it card's mark follows.</summary>
@@ -287,7 +306,8 @@ public sealed class HomePage : PageBase
             }
         }
 
-        if (Recent() is { } recent) body.Add(recent);
+        _recentCard = Recent();
+        if (_recentCard is { } recent) body.Add(recent);
     }
 
     /// <summary>

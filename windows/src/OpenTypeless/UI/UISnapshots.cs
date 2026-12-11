@@ -286,10 +286,14 @@ public static class UISnapshots
         window.ClearSearch();
     }
 
-    /// <summary>General landed on Updates › Diagnostics: scrolled to the row, its highlight held.</summary>
+    /// <summary>
+    /// General landed on Preferences › Language, in the middle of the page: scrolled to the row, its highlight held. Far
+    /// enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at the page's
+    /// end (check_snapshots.py checks the picture is neither General's first screen nor its end).
+    /// </summary>
     private static async Task CaptureLanded(SettingsWindow window, string path, List<string> log)
     {
-        window.Land(new SettingsAnchor(SettingsPage.General, L("更新", "Updates"), L("诊断信息", "Diagnostics")));
+        window.Land(new SettingsAnchor(SettingsPage.General, L("偏好", "Preferences"), L("界面语言", "Language")));
         await Task.Delay(900);
         var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
         log.Add($"{Path.GetFileName(path)}: scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");

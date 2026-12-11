@@ -16,8 +16,10 @@ German and French, not in a live run): the header and its rows at the narrowest 
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
 Finding a setting (WO-22) is captured too, not in a live run: `search-<lang>` (General behind the sidebar's search
-with its results) and `landed-<lang>` (General landed on Updates › Diagnostics, far down the page, its highlight held),
-which must differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll fails.
+with its results) and `landed-<lang>` (General landed on Preferences › Language, in the middle of the page, its highlight
+held), which must differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll
+fails, and, where the scenario has `bottom-<lang>-general`, from the page's end the same way, so a landing that only
+scrolled to the end fails too.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
@@ -299,9 +301,11 @@ def links_errors(directory, language, live=False):
 
 
 def landed_errors(directory, language, live=False):
-    """`landed-<lang>.png` if it isn't General scrolled to the row it landed on: another size than General's
-    `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that didn't scroll).
-    A picture that is missing or can't be read is left to `check`."""
+    """`landed-<lang>.png` if it isn't General scrolled to the row it landed on, in the middle of the page: another size
+    than General's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that
+    didn't scroll); or, where the scenario has General's `bottom-*` picture, differing from that by less than
+    BOTTOM_DIFFERENCE (a landing that only scrolled to the page's end). A picture that is missing or can't be read is
+    left to `check`, and a `bottom-*` picture of another size to `bottom_errors`."""
     if live:
         return []
     top, landed = f"settings-{language}-general.png", f"landed-{language}.png"
@@ -316,6 +320,19 @@ def landed_errors(directory, language, live=False):
     if difference < BOTTOM_DIFFERENCE:
         return [f"{landed}: differs from {top} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
                 "the page wasn't scrolled to the row it landed on before the capture"]
+    if not has_bottom(language, live):
+        return []
+    end = f"bottom-{language}-general.png"
+    try:
+        last = grey(directory / end)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    if last.size != there.size:
+        return []
+    difference = ImageStat.Stat(ImageChops.difference(last, there)).mean[0]
+    if difference < BOTTOM_DIFFERENCE:
+        return [f"{landed}: differs from {end} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                "the page was scrolled to its end, not to the row it landed on in its middle"]
     return []
 
 

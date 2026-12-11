@@ -235,13 +235,15 @@ enum UISnapshots {
                  to: dir.appendingPathComponent("search-\(language.rawValue).png"))
     }
 
-    /// `landed-<lang>.png` (WO-22): General landed on Updates › Diagnostics, far down the page, its highlight held.
-    /// Should the page's own scrolling not have reached the row, the page is scrolled to its end, where the row's probe
-    /// centres it (check_snapshots.py checks the picture isn't General's first screen).
+    /// `landed-<lang>.png` (WO-22): General landed on Preferences › Language, in the middle of the page, its highlight
+    /// held: far enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at
+    /// the page's end (check_snapshots.py checks the picture is neither General's first screen nor its end). Should the
+    /// page's own scrolling not have reached the row (a grouped form's rows are laid out as they come into view), the
+    /// page is stepped down half a screen at a time until the row is there and its probe has centred it.
     private static func captureLanded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
         navigation.page = .general
-        navigation.land(on: SettingsAnchor(page: .general, section: L("更新", "Updates"), row: L("诊断信息", "Diagnostics")))
+        navigation.land(on: SettingsAnchor(page: .general, section: L("偏好", "Preferences"), row: L("界面语言", "Language")))
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
@@ -257,10 +259,17 @@ enum UISnapshots {
         settle(view)
         settle(view)
         if LandingProbe.centred != serial, let scrollView = pageScrollView(in: view) {
-            print("landed-\(language.rawValue).png: the row wasn't scrolled to; from the page's end")
-            scroll(scrollView, toEnd: true)
+            print("landed-\(language.rawValue).png: the row wasn't scrolled to; stepping down the page to it")
+            var steps = 0
+            while LandingProbe.centred != serial, steps < 40,
+                  scroll(scrollView, down: scrollView.contentView.bounds.height / 2) {
+                steps += 1
+                settle(view)
+            }
             settle(view)
-            settle(view)
+            if LandingProbe.centred != serial {
+                print("landed-\(language.rawValue).png: the row's probe never centred it")
+            }
         }
         try writeBitmap(of: view, to: dir.appendingPathComponent("landed-\(language.rawValue).png"))
     }
@@ -467,6 +476,21 @@ enum UISnapshots {
                 return document.frame.height > scrollView.contentView.bounds.height + 1
             }
             .max { a, b in a.bounds.width * a.bounds.height < b.bounds.width * b.bounds.height }
+    }
+
+    /// Scrolls down the content by `distance` points, as far as the clip view allows. False when it was at the end.
+    private static func scroll(_ scrollView: NSScrollView, down distance: CGFloat) -> Bool {
+        let clip = scrollView.contentView
+        guard let document = scrollView.documentView else { return false }
+        let before = clip.bounds.origin
+        var target = clip.bounds
+        // A flipped document (SwiftUI's) goes down with y, an unflipped one against it.
+        target.origin.y += document.isFlipped ? distance : -distance
+        let origin = clip.constrainBoundsRect(target).origin
+        guard origin != before else { return false }
+        clip.setBoundsOrigin(origin)
+        scrollView.reflectScrolledClipView(clip)
+        return true
     }
 
     /// Scrolls to the end of the content (`toEnd`) or back to its top, as far as the clip view allows.

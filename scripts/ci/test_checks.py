@@ -54,9 +54,9 @@ WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "
 def picture(name, width=None, height=None, scale=1):
     """A picture with something visible in it, as big as the app draws the one of that name at `scale`: a Settings page
     960 × 660 at the default size (scrolled to its end too), 860 × 540 at the minimum, 1600 × 1000 wide; 32 × 32 for
-    the rest (at any scale). A page scrolled to its end (`bottom-*`), to its links at the minimum (`links-*`, 860 ×
-    540) or landed on a row far down (`landed-*`) has its lower half grey, so it differs from the page's first
-    screen as a scrolled page does."""
+    the rest (at any scale). A page scrolled to its end (`bottom-*`) or to its links at the minimum (`links-*`, 860 ×
+    540) has its lower half grey, so it differs from the page's first screen as a scrolled page does. One landed on a
+    row in the middle (`landed-*`) has its middle half grey, so it differs from both the first screen and the end."""
     kind = name.split("-")[0]
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
@@ -64,8 +64,10 @@ def picture(name, width=None, height=None, scale=1):
         height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else 32
     image = Image.new("RGB", (width, height), "white")
     image.putpixel((4, 4), (0, 0, 0))
-    if kind in ("bottom", "links", "landed"):
+    if kind in ("bottom", "links"):
         image.paste((128, 128, 128), (0, height // 2, width, height))
+    if kind == "landed":
+        image.paste((128, 128, 128), (0, height // 4, width, 3 * height // 4))
     return image
 
 
@@ -375,6 +377,62 @@ class SnapshotChecks(unittest.TestCase):
         landed.unlink()
         self.assertEqual(check(self.directory, "en"), ["missing landed-en.png"])
         self.assertEqual(landed_errors(self.directory, "en", live=True), [])
+
+    def test_a_landing_that_only_scrolled_to_the_end_fails(self):
+        # WO-22 should-fix 1: the row is in the middle of General, so its picture differs from the page's end too,
+        # where the scenario captures the end (English and German).
+        landed = self.directory / "landed-en.png"
+        end = self.directory / "bottom-en-general.png"
+        self.assertEqual(landed_errors(self.directory, "en"), [])
+        # The page's end again: the landing only scrolled to the end.
+        picture("bottom-en-general.png").save(landed)
+        for platform in ("macos", "windows"):
+            errors = check(self.directory, "en", platform=platform)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("landed-en.png: differs from bottom-en-general.png by 0.00"), errors)
+        # The end with only a highlight's worth of difference: still the end. Past the threshold: somewhere else.
+        for rows, ok in ((4, False), (60, True)):
+            image = picture("bottom-en-general.png")
+            image.paste((0, 0, 0), (0, 0, 960, rows))
+            image.save(landed)
+            self.assertEqual(landed_errors(self.directory, "en") == [], ok, rows)
+        # No end to compare with: General's end missing (reported as missing, not compared), of another size (left to
+        # bottom_errors), or not captured in the scenario (Chinese, French, a live run).
+        picture("bottom-en-general.png").save(landed)
+        end.unlink()
+        self.assertEqual(landed_errors(self.directory, "en"), [])
+        self.assertEqual(check(self.directory, "en"), ["missing bottom-en-general.png"])
+        picture("bottom-en-general.png", width=900).save(end)
+        self.assertEqual(landed_errors(self.directory, "en"), [])
+        self.assertTrue(any(e.startswith("bottom-en-general.png:") for e in bottom_errors(self.directory, "en")))
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            for name in expected_files("fr"):
+                picture(name).save(directory / name)
+            picture("bottom-fr-general.png").save(directory / "landed-fr.png")
+            picture("bottom-fr-general.png").save(directory / "bottom-fr-general.png")
+            self.assertEqual(landed_errors(directory, "fr"), [])
+        self.assertEqual(landed_errors(self.directory, "en", live=True), [])
+
+    def test_both_apps_land_on_the_same_row_in_the_middle_of_general(self):
+        # WO-22 should-fix 1: the same anchor on both platforms, a row far enough down that the page has to scroll to
+        # it, with rows enough after it that centring it isn't clamped at the page's end.
+        swift = (ROOT / "macos/Sources/OpenTypeless/UISnapshots.swift").read_text()
+        cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
+        mac = re.search(r'navigation\.land\(on: SettingsAnchor\(page: \.general, section: L\("([^"]+)", "([^"]+)"\), '
+                        r'row: L\("([^"]+)", "([^"]+)"\)\)\)', swift)
+        win = re.search(r'window\.Land\(new SettingsAnchor\(SettingsPage\.General, L\("([^"]+)", "([^"]+)"\), '
+                        r'L\("([^"]+)", "([^"]+)"\)\)\)', cs)
+        self.assertTrue(mac and win)
+        self.assertEqual(mac.groups(), win.groups())
+        self.assertEqual(mac.groups(), ("偏好", "Preferences", "界面语言", "Language"))
+        # Where the row is among General's rows, by the index both platforms share (every row that's on macOS).
+        index = (ROOT / "macos/Sources/TypelessCore/SettingsIndex.swift").read_text()
+        rows = re.findall(r'row\("general", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
+                          index)
+        at = rows.index((mac[2], mac[4]))
+        self.assertGreaterEqual(at, len(rows) // 2, "the row is on General's first screen or near it")
+        self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
 
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()

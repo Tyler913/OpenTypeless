@@ -135,6 +135,7 @@ public static partial class Win32
     public const ushort VK_RETURN = 0x0D;
     public const ushort VK_ESCAPE = 0x1B;
     public const ushort VK_V = 0x56;
+    public const ushort VK_Z = 0x5A;
     public const ushort VK_C = 0x43;
 
     [StructLayout(LayoutKind.Sequential)]

@@ -26,10 +26,13 @@ enum FocusProbe {
         kAXSliderRole, kAXTabGroupRole, kAXDisclosureTriangleRole, kAXLayoutAreaRole,
     ]
 
+    /// What has keyboard focus, in at most half a second however many calls it takes (as the Windows app's probe): an app
+    /// that answers slowly, or not at all, costs that much once and then reads as "can't tell", which still pastes.
     static func focusedTarget() -> Target {
         guard AXIsProcessTrusted() else { return .unknown }
+        let budget = Budget(seconds: 0.5)
         let system = AXUIElementCreateSystemWide()
-        AXUIElementSetMessagingTimeout(system, 0.3)
+        guard budget.allows(system) else { return .unknown }
 
         var value: CFTypeRef?
         let result = AXUIElementCopyAttributeValue(system, kAXFocusedUIElementAttribute as CFString, &value)
@@ -37,22 +40,29 @@ enum FocusProbe {
             // Nothing focused on the desktop / in Finder; elsewhere an error usually means the app
             // simply doesn't expose accessibility, so don't assume.
             let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
-            return front == "com.apple.finder" ? .notEditable : .unknown
+            return front == "com.apple.finder" && result != .cannotComplete ? .notEditable : .unknown
         }
         let element = value as! AXUIElement
-        AXUIElementSetMessagingTimeout(element, 0.3)
 
+        guard budget.allows(element) else { return .unknown }
         let role = string(element, kAXRoleAttribute) ?? ""
         if textRoles.contains(role) { return .editable }
         // Inside editable web content (contenteditable, rich editors) WebKit and Chromium expose these.
-        if has(element, "AXEditableAncestor") || has(element, "AXHighestEditableAncestor") { return .editable }
+        guard budget.allows(element) else { return .unknown }
+        if has(element, "AXEditableAncestor") { return .editable }
+        guard budget.allows(element) else { return .unknown }
+        if has(element, "AXHighestEditableAncestor") { return .editable }
+        guard budget.allows(element) else { return .unknown }
         if isSettable(element, kAXSelectedTextRangeAttribute) { return .editable }
         if nonTextRoles.contains(role) {
             // Browsers and Electron apps often don't expose their page's accessibility tree (Firefox
             // only builds it for assistive tech), and report the window or a scroll area as focused even
             // when the cursor is in a web text box. So a vague answer there means "can't tell".
-            if isWebBased(NSWorkspace.shared.frontmostApplication) || hasWebAreaAncestor(element) { return .unknown }
-            return .notEditable
+            if isWebBased(NSWorkspace.shared.frontmostApplication) { return .unknown }
+            switch hasWebAreaAncestor(element, budget) {
+            case false: return .notEditable
+            case true, nil: return .unknown
+            }
         }
         return .unknown
     }
@@ -73,8 +83,8 @@ enum FocusProbe {
         "io.alacritty", "com.github.wez.wezterm", "com.mitchellh.ghostty", "co.zeit.hyper",
     ]
 
-    /// How long a read of the cursor may keep the main thread waiting in all, however many calls it takes: each call
-    /// into the other app gets what's left (0.2 s at most), and none is made once the time is up.
+    /// How long a probe may keep the main thread waiting in all, however many calls it takes: each call into the other app
+    /// gets what's left (0.2 s at most), and none is made once the time is up.
     private struct Budget {
         let deadline: TimeInterval
         init(seconds: TimeInterval) { deadline = ProcessInfo.processInfo.systemUptime + seconds }
@@ -185,13 +195,16 @@ enum FocusProbe {
         return result
     }
 
-    private static func hasWebAreaAncestor(_ element: AXUIElement) -> Bool {
+    /// Whether a web area holds the element, looking up to 12 levels; nil when the time ran out before it could be told.
+    private static func hasWebAreaAncestor(_ element: AXUIElement, _ budget: Budget) -> Bool? {
         var current = element
         for _ in 0..<12 {
+            guard budget.allows(current) else { return nil }
             var parent: CFTypeRef?
             guard AXUIElementCopyAttributeValue(current, kAXParentAttribute as CFString, &parent) == .success,
                   let parent, CFGetTypeID(parent) == AXUIElementGetTypeID() else { return false }
             current = parent as! AXUIElement
+            guard budget.allows(current) else { return nil }
             if string(current, kAXRoleAttribute) == "AXWebArea" { return true }
         }
         return false

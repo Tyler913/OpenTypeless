@@ -206,6 +206,14 @@ public static class FocusProbe
         : Probe<UIAutomation.CursorContext?>(() => UIAutomation.TextAroundCursor(before: 12, after: 8), null);
 
     /// <summary>
+    /// Up to <paramref name="count"/> characters before the cursor in the focused field, for "Undo last insertion". Null
+    /// in a terminal, or whenever it can't be read for sure in time. UI thread only.
+    /// </summary>
+    internal static Task<string?> TextBeforeCursor(int count) => ForegroundIsTerminal()
+        ? Task.FromResult<string?>(null)
+        : Probe<string?>(() => UIAutomation.TextBeforeCursor(count), null);
+
+    /// <summary>
     /// Whether the cursor is still where <paramref name="context"/> was read (the same field, the same selection): false
     /// when it moved, or when that can't be told in time. UI thread only.
     /// </summary>

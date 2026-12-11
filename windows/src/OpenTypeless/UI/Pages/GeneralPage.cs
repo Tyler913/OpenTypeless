@@ -34,8 +34,12 @@ public sealed class GeneralPage : PageBase
     private bool _readingMicrophones;
     private bool _closed;
 
-    public GeneralPage() : base(SettingsPage.General)
+    private readonly SettingsWindow _window;
+    private readonly CardSection _settingsFile = new() { Title = L("设置文件", "Settings file") };
+
+    public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
     {
+        _window = window;
         // Permissions
         var permissions = new CardSection { Title = L("权限", "Permissions") };
         permissions.Body.Add(new CardRow
@@ -270,6 +274,10 @@ public sealed class GeneralPage : PageBase
         });
         Body.Children.Add(_preferences);
 
+        // Settings file
+        _settingsFile.Body.Add(SettingsFileRow());
+        Body.Children.Add(_settingsFile);
+
         // Updates
         Body.Children.Add(_updates);
         _updater.Changed += RefreshUpdates;
@@ -295,6 +303,76 @@ public sealed class GeneralPage : PageBase
         _tester.Stop();
         _timer.Stop();
         _updater.Changed -= RefreshUpdates;
+    }
+
+    /// <summary>
+    /// Settings to and from a file, for another PC or Mac (see <see cref="SettingsTransfer"/>): everything but API keys.
+    /// An import says what it replaces and asks first.
+    /// </summary>
+    private CardRow SettingsFileRow()
+    {
+        var export = new Button { Content = L("导出…", "Export…") };
+        export.Click += async (_, _) =>
+        {
+            var file = SettingsTransfer.Export(_settings.StoredValues(), SettingsFilePlatform, _updater.CurrentVersion.ToString(), DateTimeOffset.Now);
+            var saved = await Exports.Save(this, _window.Hwnd, L("OpenTypeless 设置", "OpenTypeless settings"), L("JSON 文件", "JSON file"),
+                                           SettingsTransfer.FileExtension, () => System.Text.Encoding.UTF8.GetBytes(file),
+                                           L("未能导出设置", "Couldn't export your settings"));
+            if (saved) _settingsFile.Footer = L("已导出。", "Exported.");
+        };
+        var import = new Button { Content = L("导入…", "Import…") };
+        import.Click += async (_, _) => await ImportSettings();
+        return new CardRow
+        {
+            Glyph = Glyphs.Export, Title = L("导出或导入设置", "Export or import settings"),
+            Help = L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
+                     "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file."),
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { export, import } },
+        };
+    }
+
+    /// <summary>The platform a settings file says it was written on.</summary>
+    private const string SettingsFilePlatform = "Windows";
+
+    private async Task ImportSettings()
+    {
+        if (await Exports.ChooseFile(this, _window.Hwnd, SettingsTransfer.FileExtension) is not { } path) return;
+        SettingsTransfer.Plan? plan;
+        try
+        {
+            // A settings file is a few hundred KB at most; anything bigger was picked by mistake.
+            plan = await Task.Run(() => new FileInfo(path).Length > 20_000_000 ? null : SettingsTransfer.Read(File.ReadAllText(path), SettingsFilePlatform));
+        }
+        catch (Exception e)
+        {
+            AppLog.Debug("settings", $"can't read {path}: {e.GetType().Name}: {e.Message}");
+            _settingsFile.Footer = L("未能读取：", "Couldn't read it: ") + Exports.Message(e);
+            return;
+        }
+        if (plan == null)
+        {
+            _settingsFile.Footer = L("这不是 OpenTypeless 的设置文件。", "That isn't an OpenTypeless settings file.");
+            return;
+        }
+        if (plan.Values.Count == 0)
+        {
+            _settingsFile.Footer = L("这个文件里没有可以导入的设置。", "There's nothing in that file to import.");
+            return;
+        }
+        var count = plan.Values.Count;
+        var summary = L($"文件里的 {count} 项设置会替换现在的。API 密钥不受影响。", $"The {count} settings in the file replace yours. API keys stay as they are.");
+        if (plan.OtherPlatform)
+        {
+            summary += "\n\n" + L($"这个文件来自 {plan.Platform}：快捷键和应用设置保持不变。",
+                                    $"This file is from {plan.Platform}: shortcuts and app settings stay as they are.");
+        }
+        if (!await Exports.ShowDialog(XamlRoot, L("用这个文件替换设置？", "Replace your settings with this file?"), summary, L("导入", "Import"))) return;
+        _settings.Import(plan.Values);
+        AppLog.Info("settings", $"imported {count} settings, {plan.Skipped.Count} skipped");
+        _settingsFile.Footer = plan.Skipped.Count == 0
+            ? L($"已导入 {count} 项设置。", $"Imported {count} settings.")
+            : L($"已导入 {count} 项设置，{plan.Skipped.Count} 项读不懂，保持不变。",
+                $"Imported {count} settings; {plan.Skipped.Count} couldn't be read and stay as they are.");
     }
 
     /// <summary>

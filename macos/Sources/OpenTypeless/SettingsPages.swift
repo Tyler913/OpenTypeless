@@ -190,6 +190,8 @@ struct GeneralPage: View {
                 }
             }
 
+            SettingsFileSection(settings: settings)
+
             UpdatesSection(settings: settings)
         }
         .onAppear { status.setWatching(true) }
@@ -592,6 +594,8 @@ struct ShortcutPage: View {
                 Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: message) { EmptyView() }
             }
 
+            LinksSection(settings: settings)
+
             if hotkey == .fn {
                 // A hint, not a state: the neutral banner with an ink symbol.
                 Banner(symbol: "globe", color: Brand.ink, text: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker")) {
@@ -652,6 +656,66 @@ struct ShortcutPage: View {
             }
         }
         actionRecorder.start()
+    }
+}
+
+/// opentypeless:// links (see `AppLink`): whether they may open the microphone, and each one with what it does, to copy
+/// into Shortcuts, a launcher, a script or a Stream Deck.
+private struct LinksSection: View {
+    @ObservedObject var settings: AppSettings
+    @State private var copied: String?
+
+    var body: some View {
+        CardSection(title: L("链接", "Links"),
+                    help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
+                            "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
+            CardRow(title: L("允许链接开始听写", "Let links start dictation"),
+                    help: L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
+                            "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+                    isOn: $settings.linksStartDictation)
+            ForEach(AppLink.examples, id: \.self) { link in
+                CardDivider()
+                CardRow(title: Self.summary(of: link)) {
+                    HStack(spacing: 8) {
+                        Text(link)
+                            .textStyle(.caption)
+                            .monospaced()
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(link, forType: .string)
+                            copied = link
+                        } label: {
+                            Image(systemName: copied == link ? "checkmark" : "doc.on.doc")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help(L("复制链接", "Copy link"))
+                        .accessibilityLabel(L("复制链接", "Copy link"))
+                    }
+                }
+            }
+        }
+    }
+
+    /// What `link` does, in a few words.
+    static func summary(of link: String) -> String {
+        switch AppLink(link) {
+        case .start: return L("开始听写", "Start dictating")
+        case .toggle: return L("开始或结束听写", "Start or finish dictating")
+        case .stop: return L("结束听写并插入", "Finish and insert")
+        case .cancel: return L("取消听写", "Cancel the dictation")
+        case .pasteLast: return ShortcutAction.pasteLastDictation.title
+        case .undoLast: return ShortcutAction.undoLastInsertion.title
+        case let .redoLast(.cleanUp(strength)):
+            return L("用「\(strength.displayName)」重新整理上一条", "Clean up the last dictation again: \(strength.displayName)")
+        case let .redoLast(.translate(target)):
+            return L("把上一条翻译成\(target.displayName)", "Translate the last dictation into \(target.displayName)")
+        case .scratchpad: return L("打开草稿本", "Open the Scratchpad")
+        case .settings: return L("打开设置", "Open Settings")
+        case nil: return link
+        }
     }
 }
 
@@ -735,6 +799,18 @@ struct ProvidersPage: View {
                     expanded.remove(id)
                 })
             }
+            // The providers not set up yet, under the ones that are, as Internet Accounts lists what you could add: a row
+            // each, with what it does and Add.
+            if !available.isEmpty {
+                CardSection(title: L("其他服务商", "Other providers")) {
+                    ForEach(available) { id in
+                        CardRow(title: id.displayName, subtitle: id.capabilityLine) {
+                            Button(L("添加", "Add")) { add(id) }
+                                .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+                        }
+                    }
+                }
+            }
         }
         .onAppear {
             expanded = [settings.sttProvider, settings.polishProvider]
@@ -746,8 +822,11 @@ struct ProvidersPage: View {
         ProviderID.allCases.filter { shown.contains($0) || settings.isSetUp($0) }
     }
 
+    /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
     private var available: [ProviderID] {
-        ProviderID.allCases.filter { !listed.contains($0) }
+        ProviderGroup.allCases.flatMap { group in
+            ProviderID.allCases.filter { $0.group == group && !listed.contains($0) }
+        }
     }
 
     private var addMenu: some View {
@@ -772,6 +851,15 @@ struct ProvidersPage: View {
         settings.addProvider(id)
         shown.insert(id)
         expanded.insert(id)
+    }
+}
+
+extension ProviderID {
+    /// What the provider can do here, under its name where it isn't in use yet.
+    var capabilityLine: String {
+        if isLocal { return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed") }
+        if supportsSTT && supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
+        return supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
     }
 }
 

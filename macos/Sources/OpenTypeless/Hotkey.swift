@@ -122,6 +122,7 @@ extension ShortcutAction {
         switch self {
         case .pasteLastDictation: return L("粘贴上一次听写", "Paste last dictation")
         case .openScratchpad: return L("打开草稿本", "Open Scratchpad")
+        case .undoLastInsertion: return L("撤销上一次插入", "Undo last insertion")
         }
     }
 
@@ -133,6 +134,9 @@ extension ShortcutAction {
         case .openScratchpad:
             return L("打开一页新笔记，可以直接对着它听写；没有地方输入时的听写也存在这里",
                      "Opens a fresh note to dictate into; dictations with nowhere to go are kept here too")
+        case .undoLastInsertion:
+            return L("用这个 App 自己的撤销，删掉刚插入的那段文字；五分钟内、在同一个 App 里、文字没被改过时才会撤销",
+                     "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged")
         }
     }
 
@@ -140,6 +144,7 @@ extension ShortcutAction {
         switch self {
         case .pasteLastDictation: return "doc.on.clipboard"
         case .openScratchpad: return "square.and.pencil"
+        case .undoLastInsertion: return "arrow.uturn.backward"
         }
     }
 }

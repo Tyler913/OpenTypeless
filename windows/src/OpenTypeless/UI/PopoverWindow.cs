@@ -82,6 +82,7 @@ public sealed class PopoverWindow : Window
         // The Brand brushes are resolved as the content is built, so a theme switch while it's open builds it again.
         _root.ActualThemeChanged += (_, _) => RefreshIfOpen();
         _controller.StateChanged += RefreshIfOpen;
+        _controller.InsertionChanged += RefreshIfOpen;
         _history.Changed += RefreshIfOpen;
         // The on-device model's download: only its start and end change what's shown, not each percent.
         SpeechModel.Shared.Store.Changed += () =>
@@ -199,6 +200,7 @@ public sealed class PopoverWindow : Window
         var stack = new StackPanel { Spacing = Space.M, Padding = new Thickness(Space.L, Space.L, Space.L, Space.M), Width = WidthDips };
         stack.Children.Add(Header());
         stack.Children.Add(StatusModule());
+        if (TodayLine() is { } today) stack.Children.Add(today);
         if (SpendModule() is { } spend) stack.Children.Add(spend);
         if (Warnings() is { } warnings) stack.Children.Add(warnings);
         if (Recent() is { } recent) stack.Children.Add(recent);
@@ -403,6 +405,27 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
+    /// Today in one line, once there has been a dictation today: the words and the time they saved. Text, not a chart,
+    /// so the panel stays as short as a menu.
+    /// </summary>
+    private FrameworkElement? TodayLine()
+    {
+        var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
+        if (UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is not { } summary) return null;
+        var line = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0), ColumnSpacing = Space.S };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var title = Ui.Text(L("今天", "Today"), TextRole.Caption, Ui.Secondary);
+        title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, as "Recent"
+        line.Children.Add(title);
+        var figures = Ui.Text(summary, TextRole.Caption, Ui.Secondary);
+        figures.TextTrimming = TextTrimming.CharacterEllipsis;
+        Grid.SetColumn(figures, 1);
+        line.Children.Add(figures);
+        return line;
+    }
+
+    /// <summary>
     /// This month's spend against the monthly limit, while one is set (see <see cref="SpendLimit"/>): the amount, and the
     /// same bar as on Home.
     /// </summary>
@@ -554,6 +577,13 @@ public sealed class PopoverWindow : Window
             BorderThickness = new Thickness(0),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, record.OutputText);
+        // Right-click: clean it up another way, or translate it (copied, like the row's own click).
+        if (RedoMenu.AppliesTo(record))
+        {
+            var menu = new MenuFlyout();
+            foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
+            button.ContextFlyout = menu;
+        }
         if (!copied)
         {
             void Show(bool shown) => icon.Opacity = shown ? 1 : 0;
@@ -585,13 +615,13 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// The band's five commands, icon-only and evenly spread, each named by its tooltip (with the shortcut, when there
-    /// is one) and for Narrator: Settings, History, Scratchpad, Paste last dictation, Quit.
+    /// The band's six commands, icon-only and evenly spread, each named by its tooltip (with the shortcut, when there
+    /// is one) and for Narrator: Settings, History, Scratchpad, Paste last dictation, Undo last insertion, Quit.
     /// </summary>
     private FrameworkElement Footer()
     {
         var grid = new Grid();
-        for (var i = 0; i < 5; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < 6; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var settings = Command(Glyphs.Settings, L("设置", "Settings"));
         settings.Click += (_, _) =>
@@ -625,10 +655,20 @@ public sealed class PopoverWindow : Window
             _controller.PasteLastDictation(null, _windowBefore);
         };
 
+        // Takes back what the last dictation put in the window that had focus before the panel opened.
+        var undoAction = ShortcutAction.UndoLastInsertion;
+        var undoLast = Command(Glyphs.Cancel, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
+                               enabled: State == SessionPhase.Idle && _controller.LastInsertion != null);
+        undoLast.Click += (_, _) =>
+        {
+            Dismiss();
+            _controller.UndoLastInsertion(null);
+        };
+
         var quit = Command(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"));
         quit.Click += (_, _) => _quit();
 
-        Button[] commands = [settings, history, scratchpad, pasteLast, quit];
+        Button[] commands = [settings, history, scratchpad, pasteLast, undoLast, quit];
         for (var i = 0; i < commands.Length; i++)
         {
             Grid.SetColumn(commands[i], i);

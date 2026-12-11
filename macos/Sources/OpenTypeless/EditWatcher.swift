@@ -12,6 +12,10 @@ import TypelessCore
 /// be read (WeChat, ChatGPT's composer, Firefox here), the keys pressed after the paste are followed instead (see
 /// TypedEdit). A watch ends when the user leaves the field, sends or clears it, starts another dictation,
 /// or after two minutes. Only the state at that point is compared, never a half-finished edit.
+///
+/// The field is read on a queue of its own, never the main thread: the app being read may be slow to answer, and the
+/// main thread carries the hotkey's event tap and the HUD. One read runs at a time; asks that come while it runs are
+/// folded into one more read after it (as the Windows app's watcher does).
 @MainActor
 final class EditWatcher {
     /// Called with the learnable corrections when a watch ends, and whether it ended quietly (a new
@@ -51,13 +55,25 @@ final class EditWatcher {
     private static let pollInterval: TimeInterval = 0.5
     private static let maxDuration: TimeInterval = 120
     /// Big documents and terminal scrollback aren't worth re-reading twice a second.
-    private static let maxFieldLength = 50_000
+    nonisolated private static let maxFieldLength = 50_000
     /// How often, and how far apart, an app that shows no focused field (or not yet the pasted text) is asked again:
     /// about two seconds in all. Chrome builds its tree a while after being asked, which `prepare()` does while the
     /// user is still speaking; waiting much longer would leave the first keys of an edit unfollowed.
     private static let focusAttempts = 8
     private static let focusRetryDelay: TimeInterval = 0.3
     private var generation = 0
+    /// Reads of the watched field, off the main thread.
+    private let reader = DispatchQueue(label: "OpenTypeless.EditWatcher.read", qos: .userInitiated)
+    private var reading = false
+    private var readAgain = false
+
+    /// The field handed to the reading queue (AXUIElement is thread-safe, but not marked so).
+    private struct FieldRef: @unchecked Sendable { let element: AXUIElement }
+    /// What one read found: whether the field still has focus, and its text if so.
+    private struct FieldRead: Sendable {
+        let focused: Bool
+        let value: String?
+    }
 
     /// Asks the app being dictated into to build its accessibility tree now, while the user is still speaking, so its
     /// field can be read by the time the text is pasted.
@@ -215,13 +231,38 @@ final class EditWatcher {
     }
 
     private func poll() {
-        guard var watch else { return }
+        guard let watch else { return }
         if Date().timeIntervalSince(watch.started) > Self.maxDuration { return finish(quiet: false, reason: "2 minutes") }
         guard let field = watch.field else { return }
-        guard let focused = Self.focusedElement(pid: watch.pid), CFEqual(focused, field.element) else {
-            return finish(quiet: false, reason: "focus left the field")
+        guard !reading else {
+            readAgain = true
+            return
         }
-        if let value = Self.value(of: field.element), value != field.latest {
+        reading = true
+        let pid = watch.pid, ref = FieldRef(element: field.element), generation = generation
+        let keysAtRead = field.keysSinceRead
+        reader.async { [weak self] in
+            let focused = Self.focusedElement(pid: pid).map { CFEqual($0, ref.element) } ?? false
+            let read = FieldRead(focused: focused, value: focused ? Self.value(of: ref.element) : nil)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { self?.apply(read, generation: generation, keysAtRead: keysAtRead) }
+            }
+        }
+    }
+
+    /// Takes in a read of the field, unless the watch it was for has ended; `keysAtRead` is how many keys had been
+    /// counted when it started, so keys pressed while it ran still count after it.
+    private func apply(_ read: FieldRead, generation: Int, keysAtRead: Int) {
+        reading = false
+        defer {
+            if readAgain {
+                readAgain = false
+                poll()
+            }
+        }
+        guard generation == self.generation, var watch, let field = watch.field else { return }
+        guard read.focused else { return finish(quiet: false, reason: "focus left the field") }
+        if let value = read.value, value != field.latest {
             // Sent, cleared or rewritten beyond the dictated text: judge the last state that still made sense.
             guard value.count <= Self.maxFieldLength,
                   let region = CorrectionLearner.editedRegion(inserted: watch.inserted, before: field.baseline, after: value,
@@ -235,9 +276,10 @@ final class EditWatcher {
                 if field.returnPressed || field.keysSinceRead == 0 { return finish(quiet: false, reason: "sent or cleared") }
                 return
             }
+            let keysSince = max(0, field.keysSinceRead - keysAtRead)
             watch.field?.latest = value
-            watch.field?.keysSinceRead = 0
-            watch.field?.returnPressed = false
+            watch.field?.keysSinceRead = keysSince
+            watch.field?.returnPressed = keysSince > 0 && field.returnPressed
             self.watch = watch
         }
     }
@@ -352,7 +394,7 @@ final class EditWatcher {
 
     /// The focused element of this app, asked of the app itself (some answer that but not the system-wide query), or
     /// else system-wide.
-    private static func focusedElement(pid: pid_t) -> AXUIElement? {
+    nonisolated private static func focusedElement(pid: pid_t) -> AXUIElement? {
         guard AXIsProcessTrusted() else { return nil }
         for source in [AXUIElementCreateApplication(pid), AXUIElementCreateSystemWide()] {
             AXUIElementSetMessagingTimeout(source, 0.2)
@@ -369,7 +411,7 @@ final class EditWatcher {
     }
 
     /// The field's text: its value, or for editors that have none (rich text, web content), the text of its whole range.
-    private static func value(of element: AXUIElement) -> String? {
+    nonisolated private static func value(of element: AXUIElement) -> String? {
         var value: CFTypeRef?
         if AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success, let text = value as? String {
             return text
@@ -385,13 +427,13 @@ final class EditWatcher {
         return text as? String
     }
 
-    private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
+    nonisolated private static func string(_ element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String
     }
 
-    private static func isSecure(_ element: AXUIElement) -> Bool {
+    nonisolated private static func isSecure(_ element: AXUIElement) -> Bool {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXSubroleAttribute as CFString, &value) == .success else { return false }
         return (value as? String) == kAXSecureTextFieldSubrole

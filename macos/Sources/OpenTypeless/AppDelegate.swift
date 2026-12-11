@@ -144,11 +144,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Audio and video files opened with the app (Finder's Open With, or dropped on its icon): History offers to
-    /// transcribe them.
+    /// opentypeless:// links (see `AppLink`), and audio and video files opened with the app (Finder's Open With, or
+    /// dropped on its icon): History offers to transcribe them.
     func application(_ application: NSApplication, open urls: [URL]) {
+        let links = urls.filter { $0.scheme?.lowercased() == AppLink.scheme }
+        for url in links {
+            if let link = AppLink(url.absoluteString) {
+                controller.open(link)
+            } else {
+                AppLog.info("links", "unknown link ignored")
+            }
+        }
+        let files = urls.filter { $0.isFileURL }
+        guard !files.isEmpty else { return }
         settingsWindow.show(page: .history)
-        controller.files.offer(urls)
+        controller.files.offer(files)
     }
 
     func applicationWillTerminate(_ notification: Notification) {

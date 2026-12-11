@@ -67,6 +67,8 @@ public struct DictationSession: Sendable {
     /// When the hotkey went down, by the key event's own time (see `HotkeyPress`).
     public private(set) var pressedAt: TimeInterval?
     public private(set) var handsFree = false
+    /// The next recording starts hands-free: a link asked for it (see `startRequested`), and no key will be let go of.
+    private var startsHandsFree = false
     /// What the running recording is for; plain dictation at every start.
     public private(set) var mode: RecordingMode = .dictation
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for
@@ -98,6 +100,7 @@ public struct DictationSession: Sendable {
         switch phase {
         case .idle:
             isLocked = false
+            startsHandsFree = false
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree:
             return [.finishRecording]
@@ -126,6 +129,14 @@ public struct DictationSession: Sendable {
         case .cancel: return [.cancel(silently: true)]
         case .ignore: return []
         }
+    }
+
+    /// A link asked for a dictation (see `AppLink`): between dictations one starts as with the hotkey, hands-free from the
+    /// start, since no key will be let go of. Not while the screen is locked, nor while one is under way.
+    public mutating func startRequested() -> [SessionEffect] {
+        guard phase == .idle, !isLocked else { return [] }
+        startsHandsFree = true
+        return dropPasteLast() + [.startRecording]
     }
 
     /// The recording is to end as letting go of the key would end it: the capsule's ↑, the longest recording reached,
@@ -195,7 +206,8 @@ public struct DictationSession: Sendable {
     public mutating func began(pressedAt: TimeInterval) {
         phase = .recording
         self.pressedAt = pressedAt
-        handsFree = false
+        handsFree = startsHandsFree
+        startsHandsFree = false
         sendKey = .off
         mode = .dictation
         deliversByPaste = true
@@ -232,6 +244,7 @@ public struct DictationSession: Sendable {
         phase = .idle
         pressedAt = nil
         handsFree = false
+        startsHandsFree = false
         sendKey = .off
         mode = .dictation
     }

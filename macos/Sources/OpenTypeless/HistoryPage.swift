@@ -535,6 +535,9 @@ private struct HistoryDetail: View {
                     }
                     .help(L("完成后复制到剪贴板", "Copies the result to the clipboard"))
                 }
+                if RedoMenu.applies(to: record) {
+                    RedoMenu(record: record, controller: controller)
+                }
                 if record.hasAudio {
                     // Showing it in Finder on a click, saving a copy from the arrow: a button of its own would
                     // squeeze Re-transcribe at the window's usual width.
@@ -995,5 +998,51 @@ private struct FileImportSheet: View {
         }
         return L("共 \(total)。\(model) 没有按分钟的价格，无法预估费用。",
                  "\(total) in all. \(model) has no per-minute price, so the cost can't be estimated.")
+    }
+}
+
+
+/// "Redo": the dictation's transcript cleaned up again at another strength, or translated, without transcribing the
+/// recording again (see `SessionController.redo`). The result replaces the entry's text and goes to the clipboard.
+struct RedoMenu: View {
+    let record: DictationRecord
+    let controller: SessionController
+
+    /// A finished dictation with a transcript: not a transcribed file, nor an edit of a selection.
+    static func applies(to record: DictationRecord) -> Bool {
+        (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isCommand
+            && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    var body: some View {
+        Menu {
+            RedoMenuItems(record: record, controller: controller)
+        } label: {
+            Label(L("重新整理", "Redo clean-up"), systemImage: "wand.and.stars")
+        }
+        .fixedSize()
+        .help(L("换一种整理方式或翻译，只发整理请求，完成后复制到剪贴板",
+                "Cleans up or translates the transcript again (one clean-up request) and copies the result"))
+    }
+}
+
+/// The choices of `RedoMenu`, also in the context menu of the menu-bar panel's recent dictations.
+struct RedoMenuItems: View {
+    let record: DictationRecord
+    let controller: SessionController
+
+    var body: some View {
+        Section(L("重新整理", "Clean up again")) {
+            ForEach(PolishStrength.allCases) { strength in
+                Button(strength == .off ? L("原始转写", "Raw transcript") : strength.displayName) {
+                    controller.redo(record, as: .cleanUp(strength))
+                }
+            }
+        }
+        Section(L("翻译成", "Translate into")) {
+            ForEach(TranslationLanguage.allCases, id: \.self) { language in
+                Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
+            }
+        }
     }
 }

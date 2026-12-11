@@ -1,0 +1,174 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read a settings file the same way (SettingsTransfer.read / SettingsTransfer.Read). platform is the app reading it; file is the file's JSON. expected is {\"error\": \"notSettings\"} or the names taken (values), the names left out (skipped), and whether the file came from another platform.",
+  "cases": [
+    {
+      "name": "same platform takes everything it knows",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "playSounds": false,
+          "maxRecordingMinutes": 30,
+          "spendLimit": 12.5,
+          "polishModel": "openai/gpt-5-mini",
+          "learnedVocabulary": [
+            {
+              "term": "Ada"
+            }
+          ],
+          "baseURLs": {
+            "ollama": "http://localhost:11434/v1"
+          },
+          "hotkeyV2": {
+            "keyCode": 63
+          },
+          "appProfiles": [],
+          "shortcuts": {}
+        }
+      },
+      "expected": {
+        "values": [
+          "appProfiles",
+          "baseURLs",
+          "hotkeyV2",
+          "learnedVocabulary",
+          "maxRecordingMinutes",
+          "playSounds",
+          "polishModel",
+          "shortcuts",
+          "spendLimit"
+        ],
+        "skipped": [],
+        "otherPlatform": false
+      }
+    },
+    {
+      "name": "from the other platform leaves the hotkey, shortcuts and app settings",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "playSounds": true,
+          "hotkeyV2": {
+            "keyCode": 63
+          },
+          "appProfiles": [],
+          "shortcuts": {},
+          "snippets": []
+        }
+      },
+      "expected": {
+        "values": [
+          "playSounds",
+          "snippets"
+        ],
+        "skipped": [
+          "appProfiles",
+          "hotkeyV2",
+          "shortcuts"
+        ],
+        "otherPlatform": true
+      }
+    },
+    {
+      "name": "wrong kinds and unknown names are left out",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 2,
+        "platform": "Windows",
+        "settings": {
+          "playSounds": 1,
+          "maxRecordingMinutes": 2.5,
+          "typingWordsPerMinute": 40.0,
+          "spendLimit": true,
+          "polishModel": 7,
+          "snippets": {},
+          "baseURLs": [],
+          "apiKeys": {
+            "openrouter": "sk"
+          },
+          "didShowOnboarding": true,
+          "newSetting": "x"
+        }
+      },
+      "expected": {
+        "values": [
+          "typingWordsPerMinute"
+        ],
+        "skipped": [
+          "apiKeys",
+          "baseURLs",
+          "didShowOnboarding",
+          "maxRecordingMinutes",
+          "newSetting",
+          "playSounds",
+          "polishModel",
+          "snippets",
+          "spendLimit"
+        ],
+        "otherPlatform": false
+      }
+    },
+    {
+      "name": "a file with no platform counts as another platform's",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "settings": {
+          "hotkeyV2": {},
+          "vocabulary": "Ada"
+        }
+      },
+      "expected": {
+        "values": [
+          "vocabulary"
+        ],
+        "skipped": [
+          "hotkeyV2"
+        ],
+        "otherPlatform": true
+      }
+    },
+    {
+      "name": "another app's file",
+      "platform": "macOS",
+      "file": {
+        "format": "Something else",
+        "settings": {
+          "playSounds": true
+        }
+      },
+      "expected": {
+        "error": "notSettings"
+      }
+    },
+    {
+      "name": "no settings object",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "settings": []
+      },
+      "expected": {
+        "error": "notSettings"
+      }
+    },
+    {
+      "name": "not an object",
+      "platform": "Windows",
+      "file": [
+        1,
+        2
+      ],
+      "expected": {
+        "error": "notSettings"
+      }
+    }
+  ]
+}

@@ -51,7 +51,7 @@ OPACITY_MAY_DIFFER = {"hud.fill"}
 # AccentColor): AppKit draws white on it (the selected sidebar row, an "on" switch, a checkbox, the default button), so
 # in Dark mode it is a mid grey instead of near-white ink. WinUI takes the text colour on the accent from App.xaml, so
 # Windows keeps ink with onInk and needs no such token.
-PLATFORM_ONLY = {"accent.system": "macOS"}
+PLATFORM_ONLY = {"accent.system": "macOS", "switch.on": "macOS"}
 # The window and a grouped-form row in macOS Dark mode, which an "on" switch track in the dark accent must stand out from.
 MACOS_DARK_WINDOW = 0x1E1E1E
 MACOS_DARK_FORM_ROW = 0x2C2C2E
@@ -342,6 +342,18 @@ class RepositoryTokens(unittest.TestCase):
                          "AccentColor.colorset should be accent.system (light, dark)")
         # Ink in Light mode, as on Windows; only the Dark value is the system accent's own.
         self.assertEqual(self.swift["accent.system"][0][0], self.swift["ink"][0][0], "accent.system in Light should be ink")
+
+    def test_macos_switch_reads_as_on(self):
+        light, dark = self.swift["switch.on"][0]
+        # Ink in Light mode, as the accent there.
+        self.assertEqual(light, self.swift["ink"][0][0], "switch.on in Light should be ink")
+        # In Dark mode clearly lighter than the accent (which reads as off), and well apart from the row it sits on,
+        # while the white knob still stands out on it.
+        accent_dark = self.swift["accent.system"][0][1]
+        white = 0xFFFFFF
+        self.assertGreater(luminance(dark), luminance(accent_dark) * 1.5, f"#{dark:06X} against the accent")
+        self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 4.5, f"#{dark:06X} on a form row")
+        self.assertGreaterEqual(contrast(white, dark), 2.5, f"the white knob on #{dark:06X}")
 
     def test_macos_accent_carries_white(self):
         light, dark = self.swift["accent.system"][0]

@@ -11,14 +11,16 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The providers that are set up (in use, or with a key or address of their own), and an Add button with the rest, grouped
-/// by what they do, so the page stays short however many providers there are.
+/// The providers that are set up (in use, or with a key or address of their own), then the rest under Other providers, a
+/// row each with Add; Add provider at the end of the title has the same, grouped by what they do.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly List<ProviderCard> _cards = new();
     private readonly StackPanel _stack = new() { Spacing = 8 };
+    /// <summary>The providers not set up yet, each with Add.</summary>
+    private readonly StackPanel _others = new();
     private readonly HashSet<ProviderId> _expanded;
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
     private readonly HashSet<ProviderId> _shown;
@@ -31,6 +33,7 @@ public sealed class ProvidersPage : PageBase
         _expanded = [_settings.SttProvider, _settings.PolishProvider];
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).ToHashSet();
         Body.Children.Add(_stack);
+        Body.Children.Add(_others);
         Render();
         _settings.PropertyChanged += OnSettingsChanged;
     }
@@ -60,8 +63,28 @@ public sealed class ProvidersPage : PageBase
             _cards.Add(card);
             _stack.Children.Add(card);
         }
-        var available = ProviderIdExtensions.All.Where(p => !_cards.Any(c => c.Id == p)).ToList();
+        // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
+        var available = Enum.GetValues<ProviderGroup>()
+            .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !_cards.Any(c => c.Id == p)))
+            .ToList();
+        Accessory = available.Count == 0 ? null : AddMenu(available);
+        _others.Children.Clear();
         if (available.Count == 0) return;
+        // Under the ones set up, as Windows Settings lists what you could add: a row each, with what it does and Add.
+        var section = new CardSection { Title = L("其他服务商", "Other providers") };
+        foreach (var id in available)
+        {
+            var add = new Button { Content = L("添加", "Add") };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
+            add.Click += (_, _) => Add(id);
+            section.Body.Add(new CardRow { Title = id.DisplayName(), Subtitle = CapabilityLine(id), Trailing = add });
+        }
+        _others.Children.Add(section);
+    }
+
+    /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
+    private DropDownButton AddMenu(List<ProviderId> available)
+    {
         var label = L("添加服务商", "Add provider");
         var add = new DropDownButton
         {
@@ -71,11 +94,9 @@ public sealed class ProvidersPage : PageBase
                 Spacing = 8,
                 Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), new TextBlock { Text = label } },
             },
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 4, 0, 0),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, label);
-        var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedLeft };
+        var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
         foreach (var group in Enum.GetValues<ProviderGroup>())
         {
             var ids = available.Where(p => p.Group() == group).ToList();
@@ -84,19 +105,29 @@ public sealed class ProvidersPage : PageBase
             foreach (var id in ids)
             {
                 var item = new MenuFlyoutItem { Text = id.DisplayName() };
-                item.Click += (_, _) =>
-                {
-                    _settings.AddProvider(id);
-                    _shown.Add(id);
-                    _expanded.Add(id);
-                    Render();
-                };
+                item.Click += (_, _) => Add(id);
                 sub.Items.Add(item);
             }
             flyout.Items.Add(sub);
         }
         add.Flyout = flyout;
-        _stack.Children.Add(add);
+        return add;
+    }
+
+    private void Add(ProviderId id)
+    {
+        _settings.AddProvider(id);
+        _shown.Add(id);
+        _expanded.Add(id);
+        Render();
+    }
+
+    /// <summary>What the provider can do here, under its name where it isn't in use yet.</summary>
+    internal static string CapabilityLine(ProviderId id)
+    {
+        if (id.IsLocal()) return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed");
+        if (id.SupportsStt() && id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up");
+        return id.SupportsStt() ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only");
     }
 
     /// <summary>The heading of the providers of this group in the Add menu.</summary>

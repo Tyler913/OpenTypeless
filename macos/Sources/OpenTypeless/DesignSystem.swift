@@ -47,6 +47,10 @@ enum Brand {
     /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
     /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
     static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
+    /// An "on" switch's track. Ink in Light mode; in Dark mode lighter than the accent, which has to carry white text and
+    /// so drew "on" as a dim grey that read as off. The knob stays white on it, as on Apple's own graphite switches.
+    /// macOS only: a Windows switch already draws "on" in near-white ink with a dark knob.
+    static let switchOn = Color.dynamic(light: 0x2C2C30, dark: 0x98989D) // token: switch.on
     /// Text and glyphs on an `ink` fill.
     static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
     /// Amber text and icons on the page background (4.7:1 on white).
@@ -601,7 +605,7 @@ struct RowSwitch: View {
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden()
+        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().tint(Brand.switchOn)
     }
 }
 

@@ -1,0 +1,330 @@
+using OpenTypeless.Input;
+using OpenTypeless.Native;
+using OpenTypeless.Services;
+using OpenTypeless.UI;
+using TypelessCore;
+
+namespace OpenTypeless.Session;
+
+/// <summary>"Undo last insertion", redoing a dictation's clean-up, and opentypeless:// links.</summary>
+public sealed partial class SessionController
+{
+    // MARK: - Undo the last insertion
+
+    /// <summary>
+    /// What the last dictation (or "Paste last dictation") put at the cursor, for "Undo last insertion" (see
+    /// <see cref="InsertionUndo"/>); null once it was sent with Enter or the send key, or taken back.
+    /// </summary>
+    public InsertionUndo.Insertion? LastInsertion { get; private set; }
+
+    /// <summary>Raised (on the UI thread) when <see cref="LastInsertion"/> changes, for the tray panel's Undo row.</summary>
+    public event Action? InsertionChanged;
+
+    /// <summary>
+    /// <see cref="HotkeyMonitor.InputCount"/> when <see cref="LastInsertion"/> went in: a key typed since then, in a field
+    /// whose text can't be read, is the only sign that Ctrl+Z would take back the typing rather than the dictation.
+    /// </summary>
+    private long _inputAtInsertion;
+
+    private static double Now => Environment.TickCount64 / 1000.0;
+
+    private void NoteInsertion(string text)
+    {
+        var window = Win32.GetForegroundWindow();
+        if (window == 0)
+        {
+            ForgetInsertion();
+            return;
+        }
+        var at = Now;
+        LastInsertion = new InsertionUndo.Insertion(text, window.ToString(), at);
+        _inputAtInsertion = HotkeyMonitor.Shared.InputCount;
+        InsertionChanged?.Invoke();
+        _ = ForgetLater(at);
+
+        // Past the window it can't be taken back: the tray panel stops offering it.
+        async Task ForgetLater(double insertedAt)
+        {
+            await Task.Delay(InsertionUndo.Window + TimeSpan.FromSeconds(1));
+            if (LastInsertion?.At == insertedAt) ForgetInsertion();
+        }
+    }
+
+    private void ForgetInsertion()
+    {
+        if (LastInsertion == null) return;
+        LastInsertion = null;
+        InsertionChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Takes back the text the last dictation put at the cursor with the app's own Undo (Ctrl+Z), only while it can be
+    /// told that Undo would take back just that: within five minutes, in the same window, with the text before the cursor
+    /// still ending in it (or, where that can't be read, nothing typed since).
+    /// </summary>
+    /// <param name="shortcut">
+    /// The keys that asked for it, let go of first: Ctrl+Z read together with keys still held would be another shortcut.
+    /// Null from the tray panel or a link, which first give focus back to the app.
+    /// </param>
+    public void UndoLastInsertion(Hotkey? shortcut)
+    {
+        _ = Run();
+
+        async Task Run()
+        {
+            try
+            {
+                if (shortcut != null)
+                {
+                    if (!await HotkeyMonitor.Shared.WaitForRelease(shortcut, TimeSpan.FromSeconds(3)))
+                    {
+                        Note("undo last insertion → keys still held");
+                        return;
+                    }
+                }
+                else
+                {
+                    await Task.Delay(300);
+                }
+                await TakeBackInsertion();
+            }
+            catch (Exception error)
+            {
+                AppLog.Debug("session", "undo last insertion failed: " + error);
+            }
+        }
+    }
+
+    private async Task TakeBackInsertion()
+    {
+        if (State != SessionPhase.Idle) return;
+        var last = LastInsertion;
+        var front = Win32.GetForegroundWindow();
+        var before = last is null ? null : await FocusProbe.TextBeforeCursor(Math.Min(last.Text.Length + 64, 4000));
+        // Things may have moved on while the field was read.
+        if (State != SessionPhase.Idle || !ReferenceEquals(last, LastInsertion) || Win32.GetForegroundWindow() != front) return;
+        var verdict = InsertionUndo.Check(last, front == 0 ? null : front.ToString(), Now, before);
+        if (verdict == InsertionUndo.Verdict.Undo && before == null && HotkeyMonitor.Shared.InputCount != _inputAtInsertion)
+        {
+            verdict = InsertionUndo.Verdict.Changed;
+        }
+        Note($"undo last insertion → {verdict.RawValue()}{(before == null ? " (field unreadable)" : "")}");
+        switch (verdict)
+        {
+            case InsertionUndo.Verdict.Undo:
+                ForgetInsertion();
+                TextInserter.PressUndo();
+                break;
+            case InsertionUndo.Verdict.Nothing:
+                Hud.Show(new HudPhase.Error(L("没有可以撤销的插入", "Nothing to undo")), 2);
+                break;
+            case InsertionUndo.Verdict.Expired:
+                ForgetInsertion();
+                Hud.Show(new HudPhase.Error(L("上一次插入已超过五分钟，不再撤销", "The last insertion is more than five minutes old")), 2.5);
+                break;
+            case InsertionUndo.Verdict.OtherApp:
+                Hud.Show(new HudPhase.Error(L("上一次插入在另一个窗口里", "The last insertion was in another window")), 2.5);
+                break;
+            case InsertionUndo.Verdict.Changed:
+                Hud.Show(new HudPhase.Error(L("插入后文字有改动，没有撤销", "The text changed after it went in, so nothing was undone")), 3);
+                break;
+        }
+    }
+
+    // MARK: - Redo a dictation
+
+    /// <summary>A redo is under way: one at a time.</summary>
+    public bool Redoing { get; private set; }
+
+    /// <summary>"Redo last dictation" (a link): the newest finished dictation (see <see cref="LastDictation.Redoable"/>).</summary>
+    public void RedoLast(RedoChoice choice)
+    {
+        var records = _history.Records.ToList();
+        var entries = records.Select(r => new LastDictation.Entry(
+            r.Status.PruningKind(), r.RawText.Trim().Length > 0, false, r.IsCommand, r.IsFile)).ToList();
+        if (LastDictation.Redoable(entries) is not { } index)
+        {
+            Hud.Show(new HudPhase.Error(L("还没有可以重新整理的听写", "No dictation to redo yet")), 2);
+            return;
+        }
+        Redo(records[index], choice);
+    }
+
+    /// <summary>
+    /// Cleans up <paramref name="saved"/>'s transcript again at another strength (Off: the transcript as it was said), or
+    /// translates it, with the settings it was dictated with (its app profile's, while that still exists). The result
+    /// replaces the entry's text in History and goes to the clipboard: never pasted, since the place it went may have
+    /// moved on. Only the clean-up request is sent (and counted); the recording isn't transcribed again.
+    /// </summary>
+    public void Redo(DictationRecord saved, RedoChoice choice)
+    {
+        if (Redoing) return;
+        if (saved.IsFile || saved.IsCommand || saved.RawText.Trim().Length == 0)
+        {
+            Hud.Show(new HudPhase.Error(L("这条记录不能重新整理", "This entry can't be redone")), 2.5);
+            return;
+        }
+        if (choice.UsesCleanUpModel && (_settings.PolishEndpoint == null || !_settings.IsConfigured(_settings.PolishProvider)))
+        {
+            Hud.Show(new HudPhase.Error(L("先在设置里选一个整理模型", "Choose a clean-up model in Settings first")), 3);
+            return;
+        }
+        Redoing = true;
+        Note($"redo {saved.Id} → {choice}");
+        _ = Run();
+
+        async Task Run()
+        {
+            try
+            {
+                await RunRedo(saved, choice);
+            }
+            catch (Exception error)
+            {
+                AppLog.Debug("session", "redo failed: " + error);
+            }
+            finally
+            {
+                Redoing = false;
+            }
+        }
+    }
+
+    private async Task RunRedo(DictationRecord saved, RedoChoice choice)
+    {
+        var layout = LaidOutTranscript(saved.RawText);
+        var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
+        var text = layout.Body;
+        SegmentedPolishResult? result = null;
+        if (choice.UsesCleanUpModel)
+        {
+            if (State == SessionPhase.Idle)
+            {
+                Hud.ShowWorking(polishes: true);
+                Hud.Model.Progress.Reach(new ProcessingProgress.Milestone.Transcribed());
+            }
+            try
+            {
+                result = choice switch
+                {
+                    RedoChoice.CleanUp cleanUp => await Polish(layout.Body, dictation.WithStrength(cleanUp.Strength), null, null, null, null,
+                                                               CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
+                    RedoChoice.Translate translate => await Polish(layout.Body, dictation, translate.Target, null, null, null,
+                                                                   CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
+                    _ => null,
+                };
+            }
+            catch (Exception error)
+            {
+                AppLog.Info("session", $"redo {saved.Id} failed: {AppLog.Kind(error)}");
+                ShowRedoNotice(new HudPhase.Error(L($"未能重新整理：{error.Message}", $"Couldn't redo: {error.Message}")));
+                return;
+            }
+        }
+        // The entry as it is now: History may have changed it meanwhile (its retention, a retry).
+        if (_history.Records.FirstOrDefault(r => r.Id == saved.Id) is not { } current) return;
+        var record = current.Copy();
+        if (result != null)
+        {
+            ChargeRedo(record, result);
+            if (result.Fallbacks.Count >= result.Parts.Count)
+            {
+                _history.Update(record);
+                ShowRedoNotice(new HudPhase.Error(choice is RedoChoice.Translate
+                    ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
+                    : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));
+                return;
+            }
+            text = result.Text;
+        }
+        record.PolishedText = choice is RedoChoice.CleanUp { Strength: PolishStrength.Off } ? null : layout.Around(text);
+        record.Translation = choice.TranslatesInto;
+        record.Status = DictationStatus.Done;
+        record.Error = null;
+        var expanded = SnippetExpander.Expand(text, _settings.Snippets);
+        record.InsertedText = expanded == text ? null : layout.Around(expanded);
+        _history.Update(record);
+        TextInserter.CopyToClipboard(expanded);
+        Note($"redo {saved.Id} → copied");
+        ShowRedoNotice(new HudPhase.Copied());
+    }
+
+    private void ShowRedoNotice(HudPhase phase)
+    {
+        var hideAfter = phase is HudPhase.Copied ? 1.6 : 3;
+        if (State == SessionPhase.Idle)
+        {
+            if (Hud.Model.Phase is HudPhase.Working) Hud.Model.Progress.Reach(new ProcessingProgress.Milestone.Delivered());
+            Hud.Show(phase, hideAfter);
+        }
+        else
+        {
+            Hud.ShowWhenFree(phase, hideAfter);
+        }
+    }
+
+    /// <summary>Adds a redo's clean-up requests to the entry's cost and this month's spend.</summary>
+    private void ChargeRedo(DictationRecord record, SegmentedPolishResult result)
+    {
+        var prices = PriceStore.Shared;
+        var cost = 0.0;
+        var unpriced = 0;
+        void Add(RequestUsage? usage, ProviderId provider, string model)
+        {
+            if (usage is null) return;
+            if (CostEstimator.Chat(usage, prices.Price(provider, model), provider == ProviderId.OpenRouter) is { } price) cost += price;
+            else unpriced++;
+        }
+        foreach (var answer in result.Answers)
+        {
+            Add(answer.Result.Usage, answer.Provider, answer.Model);
+            foreach (var request in answer.Cancelled ?? []) Add(request.Usage, request.Provider, request.Model);
+        }
+        if (cost > 0) record.Cost = (record.Cost ?? 0) + cost;
+        if (UsageStore.Shared.RecordCleanUp(cost, unpriced) is { } reminder) Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
+    }
+
+    // MARK: - Links
+
+    /// <summary>What an opentypeless:// link asks for (see <see cref="AppLink"/>), from a launcher, a script or a web page.</summary>
+    public void Open(AppLink link)
+    {
+        Note($"link → {link}");
+        if (link.OpensMicrophone && !_settings.LinksStartDictation)
+        {
+            Hud.Show(new HudPhase.Error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcuts")), 3);
+            return;
+        }
+        switch (link)
+        {
+            case AppLink.Scratchpad:
+                ScratchpadWindow.Open();
+                break;
+            case AppLink.Settings:
+                OpenSettingsRequested?.Invoke(null);
+                break;
+            case AppLink.Cancel:
+                EscapePressed();
+                break;
+            case AppLink.Stop:
+                FinishPressed();
+                break;
+            case AppLink.RedoLast redo:
+                RedoLast(redo.Choice);
+                break;
+            case AppLink.Start:
+                CarryOut(_session.StartRequested(), Now, "a dictation started");
+                break;
+            case AppLink.Toggle:
+                if (State == SessionPhase.Idle) CarryOut(_session.StartRequested(), Now, "a dictation started");
+                else FinishPressed();
+                break;
+            case AppLink.PasteLast:
+                if (_session.ActionPressed(ShortcutAction.PasteLastDictation).Count > 0) PasteLastDictation(null, Win32.GetForegroundWindow());
+                break;
+            case AppLink.UndoLast:
+                if (_session.ActionPressed(ShortcutAction.UndoLastInsertion).Count > 0) UndoLastInsertion(null);
+                break;
+        }
+    }
+}

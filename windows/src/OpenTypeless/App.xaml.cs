@@ -105,10 +105,13 @@ public partial class App : Application
         {
             if (_onboarding != null) _onboarding.Show(); else ShowSettings(SettingsPage.Home);
         });
+        // An opentypeless:// link opened while the app runs (see LinkProtocol).
+        Program.LinkRequested += link => dispatcher.TryEnqueue(() => FollowLink(link));
 
         _controller.RefreshModelInfo();
         LaunchAtLogin.RefreshPathIfRegistered();
         if (!LaunchAtLogin.IsDevelopmentBuild) InstallerRegistration.SyncVersion(Updater.Shared.CurrentVersion.ToString());
+        LinkProtocol.Register();
         LaunchAtLogin.EnableByDefaultOnce(_settings);
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
         _controller.UpdateWarmMicrophone();
@@ -133,9 +136,18 @@ public partial class App : Application
         // Otherwise ask for what we need up front, so the first dictation just works.
         else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General);
         else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page));
+        // Started by a link: the link is what was asked for, not Home.
+        else if (Program.LaunchLink is { } link) FollowLink(link);
         // A manual launch opens Home (new tray icons start hidden in the overflow area, so it also shows the app is
         // running); starting at sign-in stays in the tray unless the user asked for Home then too.
         else if (!Program.LaunchedAtLogin || _settings.ShowHomeAtLogin) ShowSettings(SettingsPage.Home);
+    }
+
+    /// <summary>Follows an opentypeless:// link (see <see cref="TypelessCore.AppLink"/>); anything else is ignored.</summary>
+    private void FollowLink(string text)
+    {
+        if (TypelessCore.AppLink.Parse(text) is { } link) _controller.Open(link);
+        else AppLog.Info("links", "unknown link ignored");
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)

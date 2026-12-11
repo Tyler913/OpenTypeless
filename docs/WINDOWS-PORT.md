@@ -212,7 +212,7 @@ These follow from how Windows works rather than from missing features:
 
 ## UI parity checklist
 
-- **Popover**: header (tile, name, status pill), setup warnings with Fix, last failed dictation with Retry, 5 recent items (click to copy, check mark; with none yet, "Hold [keys] and speak" and the tip), footer (Settings, History, Paste last dictation, Quit).
+- **Popover**: header (tile, name, status pill), setup warnings with Fix, last failed dictation with Retry, 5 recent items (click to copy, check mark; with none yet, "Hold [keys] and speak" and the tip), footer (Settings, History, Scratchpad, Paste last dictation, Undo last insertion, Quit); a right-click on a recent item offers Redo clean-up.
 - **General**: permissions, language (System or one of the nine UI languages), open at login (+ error / approval footer), restore clipboard, fit spacing and capitalisation to the surrounding text, press Return / Enter after inserting, spoken line breaks, sounds, maximum recording (1–60 min).
 - **Shortcut**: current keys (large key caps), record / cancel, presets, how it works (with "Hold + Shift: translate" while translation mode is on, "Hold + Ctrl: edit the selection" while command mode is), edit selected text by voice (switch; switch key picker, with the clash with translation's named), finish and send (send key picker), more shortcuts (record / change / clear per action, refusal reason), warnings.
 - **Providers**: an expandable card for each provider set up (in use, with a key or address, or added): usage tags, configured pill, API key (password box + Paste), Base URL (+ Reset), get-a-key link, Test connection, what it does and Remove; **Add provider** under the cards, its flyout grouped by what the providers do.

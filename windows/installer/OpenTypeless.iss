@@ -84,6 +84,14 @@ Source: "{#Source}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs cre
 Name: "{autoprograms}\OpenTypeless"; Filename: "{app}\OpenTypeless.exe"
 Name: "{autodesktop}\OpenTypeless"; Filename: "{app}\OpenTypeless.exe"; Tasks: desktopicon
 
+[Registry]
+; opentypeless:// links (see TypelessCore\Automation.cs). The app writes the same keys at launch (Services\LinkProtocol.cs),
+; so a copy updated in place, or unzipped by hand, keeps them pointing at itself.
+Root: HKCU; Subkey: "Software\Classes\opentypeless"; ValueType: string; ValueName: ""; ValueData: "URL:OpenTypeless"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\opentypeless"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\opentypeless\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\OpenTypeless.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\opentypeless\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OpenTypeless.exe"" ""%1"""
+
 [Run]
 Filename: "{app}\OpenTypeless.exe"; Description: "{cm:LaunchProgram,OpenTypeless}"; Flags: nowait postinstall skipifsilent
 

@@ -1071,6 +1071,7 @@ public sealed class HistoryPage : PageBase
             // An edit of a selection can't be run again without its selection, which isn't kept.
             if (!record.IsCommand) leading.Children.Add(retry);
         }
+        if (!active && RedoMenu.AppliesTo(record)) leading.Children.Add(RedoMenu.Button(record, _controller));
         if (record.HasAudio)
         {
             // Showing it in File Explorer on a click, saving a copy from the arrow, as on macOS.

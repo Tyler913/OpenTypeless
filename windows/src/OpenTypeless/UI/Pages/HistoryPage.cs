@@ -27,12 +27,16 @@ namespace OpenTypeless.UI;
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
-    /// <summary>The list's share of the card, and the narrowest and widest it gets (WO-11 R4, the same on macOS).</summary>
-    private const double ListShare = 0.32, MinListWidth = 240, MaxListWidth = 340;
+    /// <summary>
+    /// The list's share of the card, and the narrowest and widest it gets (WO-11 R4, as on macOS but for the narrowest:
+    /// 208 here, 240 there). Windows' card is about 40 DIP narrower at the default size (its page margins) and its
+    /// buttons wider, so at 240 the detail's actions fitted only as icons at the default size (round-4 visual note 1).
+    /// </summary>
+    private const double ListShare = 0.32, MinListWidth = 208, MaxListWidth = 340;
     /// <summary>How wide the detail's text, banners and buttons get, from its leading edge (WO-11 R5, the same on macOS).</summary>
     private const double ReadingWidth = 680;
 
-    /// <summary>The list's width for a card <paramref name="width"/> wide: a third of it, within 240 and 340.</summary>
+    /// <summary>The list's width for a card <paramref name="width"/> wide: a third of it, within 208 and 340.</summary>
     internal static double ListWidth(double width) => Math.Clamp(Math.Round(width * ListShare), MinListWidth, MaxListWidth);
 
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -1030,6 +1034,15 @@ public sealed class HistoryPage : PageBase
         // Copy and Re-transcribe (or Cancel) keep their labels in the first two tiers, the menus in the first only.
         var primaryActions = new List<RowAction>();
         var secondaryActions = new List<RowAction>();
+        // The tier in use, the widths the first two tiers want with Copy's label as it is and as "Copied" (measured once),
+        // the room the row has, and whether the copy confirmation shows: as macOS's ViewThatFits, the tier is chosen
+        // again while "Copied" shows, so the default size keeps its labels and the confirmation never clips the row.
+        var tier = -1;
+        var tierWidths = new double[2];
+        var copiedWidths = new double[2];
+        var measured = false;
+        var copying = false;
+        var room = 0.0;
         var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
         var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: null, out var copyContent);
         var copy = new Button { Content = copyContent, IsEnabled = record.OutputText.Length > 0 };
@@ -1037,12 +1050,16 @@ public sealed class HistoryPage : PageBase
         copy.Click += async (_, _) =>
         {
             TextInserter.CopyToClipboard(record.OutputText);
+            copying = true;
             copyAction.Rename(L("已复制", "Copied"));
             Ui.SetGlyph(copyIcon, Glyphs.CheckMark);
+            ChooseTier();
             // One feedback timing everywhere (WO-20).
             await Task.Delay(Motion.Feedback);
+            copying = false;
             copyAction.Rename(L("复制", "Copy"));
             Ui.SetGlyph(copyIcon, Glyphs.Copy);
+            ChooseTier();
         };
         primaryActions.Add(copyAction);
         leading.Children.Add(copy);
@@ -1088,7 +1105,8 @@ public sealed class HistoryPage : PageBase
         {
             // Showing it in File Explorer on a click, saving a copy from the arrow, as on macOS. An icon in every tier.
             var folderIcon = Ui.Icon(Glyphs.Folder, IconSize.Medium);
-            var folder = new SplitButton { Content = folderIcon };
+            // An icon in every tier, so an icon button's padding, as the tiered actions have.
+            var folder = new SplitButton { Content = folderIcon, Padding = RowAction.ButtonPadding };
             Ui.Label(folder, L("在文件资源管理器中显示录音", "Show recording in File Explorer"));
             folder.Click += (_, _) => RevealRecording(record);
             var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
@@ -1106,9 +1124,6 @@ public sealed class HistoryPage : PageBase
         // The tier is chosen from the room the star column gives: the widths the first two tiers want are measured once,
         // the first time the row is laid out (this detail is rebuilt for another dictation or language), never per pixel.
         var actionsHost = new Border { Child = leading, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var tier = -1;
-        var tierWidths = new double[2];
-        var measured = false;
         void ApplyTier(int t)
         {
             foreach (var action in primaryActions) action.SetLabelled(t < 2);
@@ -1116,31 +1131,45 @@ public sealed class HistoryPage : PageBase
             // All icons, as a command bar's: 4 apart rather than 8, so the row fits beside Delete at the window's minimum.
             leading.Spacing = t < 2 ? Space.S : Space.XS;
         }
-        actionsHost.SizeChanged += (_, e) =>
+        double[] MeasureTiers()
         {
-            if (!measured)
+            var widths = new double[2];
+            for (var t = 0; t < 2; t++)
             {
-                measured = true;
-                // Measured with "Copied", the wider of the copy button's two labels, so its 1.5 s confirmation never
-                // pushes the row past its column.
-                copyAction.Rename(L("已复制", "Copied"));
-                for (var t = 0; t < 2; t++)
-                {
-                    ApplyTier(t);
-                    leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                    tierWidths[t] = leading.DesiredSize.Width;
-                }
-                copyAction.Rename(L("复制", "Copy"));
+                ApplyTier(t);
+                leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+                widths[t] = leading.DesiredSize.Width;
             }
-            var room = e.NewSize.Width;
+            return widths;
+        }
+        void ChooseTier()
+        {
+            if (!measured) return;
+            var widths = copying ? copiedWidths : tierWidths;
             // A wider tier only with 2 DIP to spare, so a width right at a boundary doesn't flicker between two tiers.
-            var next = room >= tierWidths[0] + (tier > 0 ? 2 : 0) ? 0
-                     : room >= tierWidths[1] + (tier > 1 ? 2 : 0) ? 1
+            var next = room >= widths[0] + (tier > 0 ? 2 : 0) ? 0
+                     : room >= widths[1] + (tier > 1 ? 2 : 0) ? 1
                      : 2;
             if (next == tier) return;
             tier = next;
             ApplyTier(tier);
             leading.InvalidateMeasure();
+        }
+        actionsHost.SizeChanged += (_, e) =>
+        {
+            if (!measured)
+            {
+                measured = true;
+                // With "Copy", and with "Copied", the label the confirmation shows for 1.5 s.
+                tierWidths = MeasureTiers();
+                copyAction.Rename(L("已复制", "Copied"));
+                copiedWidths = MeasureTiers();
+                if (!copying) copyAction.Rename(L("复制", "Copy"));
+                // Measuring left the last tier measured applied: make the choice below apply one again.
+                tier = -1;
+            }
+            room = e.NewSize.Width;
+            ChooseTier();
         };
         buttons.Children.Add(actionsHost);
         var delete = new Button { Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)), IsEnabled = !active };
@@ -1200,7 +1229,7 @@ public sealed class HistoryPage : PageBase
         {
             var text = Ui.Text(label, TextRole.Body);
             // A margin rather than the panel's spacing, so the icon alone has no gap after it.
-            text.Margin = new Thickness(Space.XS + 2, 0, 0, 0);
+            text.Margin = new Thickness(Space.XS, 0, 0, 0);
             content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
             return new RowAction(text, help);
         }
@@ -1213,9 +1242,17 @@ public sealed class HistoryPage : PageBase
             return action;
         }
 
+        /// <summary>
+        /// An action's padding, labelled or not: 8 either side rather than a text button's 11 (ButtonPadding), so at the
+        /// default window size Copy and Re-transcribe keep their labels (round-4 visual note 1), and an icon alone is a
+        /// square-ish button.
+        /// </summary>
+        public static Thickness ButtonPadding => new(Space.S, 5, Space.S, 6);
+
         public void Attach(FrameworkElement element)
         {
             _element = element;
+            if (element is Control control) control.Padding = ButtonPadding;
             Update();
         }
 
@@ -1231,12 +1268,6 @@ public sealed class HistoryPage : PageBase
             if (_labelled == labelled) return;
             _labelled = labelled;
             _label.Visibility = labelled ? Visibility.Visible : Visibility.Collapsed;
-            // An icon alone is a square-ish button, 8 either side of it, rather than a text button's 11 (ButtonPadding).
-            if (_element is Control control)
-            {
-                if (labelled) control.ClearValue(Control.PaddingProperty);
-                else control.Padding = new Thickness(Space.S, 5, Space.S, 6);
-            }
             Update();
         }
 

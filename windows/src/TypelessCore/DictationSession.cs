@@ -112,6 +112,8 @@ public sealed class DictationSession
     /// <summary>When the hotkey went down, by the key event's own time (see <see cref="HotkeyPress"/>).</summary>
     public double? PressedAt { get; private set; }
     public bool HandsFree { get; private set; }
+    /// <summary>The next recording starts hands-free: a link asked for it (see <see cref="StartRequested"/>), and no key will be let go of.</summary>
+    private bool _startsHandsFree;
     /// <summary>What the running recording is for; plain dictation at every start.</summary>
     public RecordingMode Mode { get; private set; } = RecordingMode.Dictation;
     /// <summary>
@@ -154,6 +156,7 @@ public sealed class DictationSession
         {
             case SessionPhase.Idle:
                 IsLocked = false;
+                _startsHandsFree = false;
                 var effects = new List<SessionEffect>(DropPasteLast());
                 effects.Add(new SessionEffect.StartRecording());
                 return effects;
@@ -193,6 +196,19 @@ public sealed class DictationSession
             default:
                 return Nothing;
         }
+    }
+
+    /// <summary>
+    /// A link asked for a dictation (see <see cref="AppLink"/>): between dictations one starts as with the hotkey,
+    /// hands-free from the start, since no key will be let go of. Not while the session is locked, nor while one is under way.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> StartRequested()
+    {
+        if (Phase != SessionPhase.Idle || IsLocked) return Nothing;
+        _startsHandsFree = true;
+        var effects = new List<SessionEffect>(DropPasteLast());
+        effects.Add(new SessionEffect.StartRecording());
+        return effects;
     }
 
     /// <summary>
@@ -276,7 +292,8 @@ public sealed class DictationSession
     public void Began(double pressedAt)
     {
         PressedAt = pressedAt;
-        HandsFree = false;
+        HandsFree = _startsHandsFree;
+        _startsHandsFree = false;
         SendKey = SendKey.Off;
         Mode = RecordingMode.Dictation;
         DeliversByPaste = true;
@@ -312,6 +329,7 @@ public sealed class DictationSession
         Generation++;
         PressedAt = null;
         HandsFree = false;
+        _startsHandsFree = false;
         SendKey = SendKey.Off;
         Mode = RecordingMode.Dictation;
         Enter(SessionPhase.Idle);

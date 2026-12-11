@@ -123,6 +123,11 @@ enum TextInserter {
         return true
     }
 
+    /// Presses ⌘Z in the frontmost app: its own Undo, which takes back a paste as one step (see `InsertionUndo`).
+    static func pressUndo() {
+        postKey(CGKeyCode(kVK_ANSI_Z), flags: .maskCommand)
+    }
+
     /// Waits even when the dictation was cancelled meanwhile: a cancelled `Task.sleep` returns at once, which would turn
     /// the wait for the paste into a busy loop on the main thread, and once ⌘V is out the clipboard still has to be put back.
     private static func pause(_ duration: Duration) async {

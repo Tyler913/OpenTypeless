@@ -43,6 +43,9 @@ final class AppSettings: ObservableObject {
     /// A dictation that goes to the clipboard because there's nowhere to type is also added to the Scratchpad (see
     /// `ScratchpadCapture`).
     @AppStorage("saveToScratchpad") var saveToScratchpad: Bool = true
+    /// opentypeless://start and opentypeless://toggle may open the microphone (see `AppLink`). Off until the user turns
+    /// it on, since any web page can offer such a link; the other links work either way.
+    @AppStorage("linksStartDictation") var linksStartDictation: Bool = false
     /// Press Return once the text is pasted, so a chat message or AI prompt is sent without touching the keyboard.
     @AppStorage("pressEnterAfterInsert") var pressEnterAfterInsert: Bool = false
     /// Fit the spacing and capitalisation of pasted text to the text around the cursor (see InsertionJoiner). Safe on by
@@ -163,6 +166,24 @@ final class AppSettings: ObservableObject {
         if appProfiles != savedProfiles { saveAppProfiles() }
         // IDs given to entries that had none (or another's) are kept, so editing or deleting them works next time too.
         if savedSnippets?.repaired == true { saveSnippets() }
+    }
+
+    /// Reads the settings kept outside `@AppStorage` again, after a settings file wrote them (see `SettingsFile`). API keys
+    /// are left as they are: a settings file never holds them.
+    func reloadStoredSettings() {
+        objectWillChange.send()
+        baseURLs = (UserDefaults.standard.dictionary(forKey: "baseURLs") as? [String: String]) ?? [:]
+        addedProviders = UserDefaults.standard.stringArray(forKey: "addedProviders") ?? []
+        learnedTerms = UserDefaults.standard.data(forKey: "learnedVocabulary")
+            .flatMap { try? JSONDecoder().decode([LearnedTerm].self, from: $0) } ?? []
+        forgottenTerms = Set(UserDefaults.standard.stringArray(forKey: "forgottenVocabulary") ?? [])
+        snippets = UserDefaults.standard.data(forKey: "snippets").map(Snippet.list(from:))?.snippets ?? []
+        modelPrices = UserDefaults.standard.data(forKey: "modelPrices")
+            .flatMap { try? JSONDecoder().decode([String: ModelPrice].self, from: $0) } ?? [:]
+        openRouterHosts = (UserDefaults.standard.dictionary(forKey: "openRouterHosts") as? [String: String]) ?? [:]
+        storedShortcuts = UserDefaults.standard.data(forKey: "shortcuts")
+        actionShortcuts = StoredEntries.decode(storedShortcuts, as: Hotkey.self)
+        appProfiles = AppProfile.withUniqueIDs(UserDefaults.standard.data(forKey: "appProfiles").flatMap(AppProfile.list(from:)) ?? [])
     }
 
     // MARK: Hotkey

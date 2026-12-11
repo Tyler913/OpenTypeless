@@ -1,0 +1,168 @@
+import AppKit
+import SwiftUI
+import TypelessCore
+import UniformTypeIdentifiers
+
+/// Settings, vocabulary, snippets and app profiles written to a file and read back (see `SettingsTransfer`), to move to
+/// another Mac or PC or keep a copy. API keys never go in the file: they stay in the Keychain.
+enum SettingsFile {
+    static let platform = "macOS"
+
+    /// The settings kept as JSON data in UserDefaults; the others are kept as they read in JSON (a dictionary, a list, a
+    /// string, a number).
+    private static let dataKeys: Set<String> = ["learnedVocabulary", "snippets", "modelPrices", "shortcuts", "appProfiles",
+                                                "hotkeyV2"]
+
+    /// The file for what's set now. Settings still at their default aren't stored, so they aren't in it either: reading
+    /// it leaves those as they are wherever it's read.
+    static func export(version: String) -> Data {
+        let defaults = UserDefaults.standard
+        var values: [String: Any] = [:]
+        for name in Array(SettingsTransfer.shared.keys) + Array(SettingsTransfer.samePlatform.keys) {
+            guard let value = defaults.object(forKey: name) else { continue }
+            if dataKeys.contains(name) {
+                guard let data = value as? Data, !data.isEmpty,
+                      let json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { continue }
+                values[name] = json
+            } else {
+                values[name] = value
+            }
+        }
+        return SettingsTransfer.export(values, platform: platform, appVersion: version)
+    }
+
+    /// Writes what `plan` holds, setting by setting; one this app can't read (a snippet list in another shape) is left as
+    /// it is and named in the answer.
+    @MainActor
+    static func apply(_ plan: SettingsTransfer.Plan, to settings: AppSettings) -> [String] {
+        let defaults = UserDefaults.standard
+        var refused: [String] = []
+        for (name, value) in plan.values {
+            if dataKeys.contains(name) {
+                guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.fragmentsAllowed]),
+                      reads(data, as: name) else {
+                    refused.append(name)
+                    continue
+                }
+                defaults.set(data, forKey: name)
+            } else {
+                defaults.set(value, forKey: name)
+            }
+        }
+        settings.reloadStoredSettings()
+        return refused.sorted()
+    }
+
+    /// Whether this app reads `data` as setting `name`.
+    private static func reads(_ data: Data, as name: String) -> Bool {
+        let decoder = JSONDecoder()
+        switch name {
+        case "learnedVocabulary": return (try? decoder.decode([LearnedTerm].self, from: data)) != nil
+        case "snippets": return (try? JSONSerialization.jsonObject(with: data)) is [Any]
+        case "modelPrices": return (try? decoder.decode([String: ModelPrice].self, from: data)) != nil
+        case "shortcuts": return (try? JSONSerialization.jsonObject(with: data)) is [String: Any]
+        case "appProfiles": return AppProfile.list(from: data) != nil
+        case "hotkeyV2": return (try? decoder.decode(Hotkey.self, from: data)) != nil
+        default: return false
+        }
+    }
+}
+
+/// The file Export writes.
+struct SettingsFileDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+/// General → "Settings file": export to a file, import from one, with what importing replaces said first.
+struct SettingsFileSection: View {
+    @ObservedObject var settings: AppSettings
+    @State private var exporting = false
+    @State private var importing = false
+    @State private var document = SettingsFileDocument(data: Data())
+    @State private var pending: SettingsTransfer.Plan?
+    @State private var message: String?
+
+    var body: some View {
+        CardSection(title: L("设置文件", "Settings file"), footer: message) {
+            CardRow(title: L("导出或导入设置", "Export or import settings"),
+                    help: L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
+                            "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file.")) {
+                HStack(spacing: 8) {
+                    Button(L("导出…", "Export…")) {
+                        document = SettingsFileDocument(data: SettingsFile.export(version: Updater.shared.currentVersion?.description ?? "dev"))
+                        exporting = true
+                    }
+                    Button(L("导入…", "Import…")) { importing = true }
+                }
+                .controlSize(.small)
+            }
+        }
+        .fileExporter(isPresented: $exporting, document: document, contentType: .json,
+                      defaultFilename: "OpenTypeless settings") { result in
+            if case let .failure(error) = result { message = L("未能导出：", "Couldn't export: ") + error.localizedDescription }
+            else { message = L("已导出。", "Exported.") }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            read(result)
+        }
+        .confirmationDialog(L("用这个文件替换设置？", "Replace your settings with this file?"),
+                            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } })) {
+            Button(L("导入", "Import")) {
+                if let plan = pending { apply(plan) }
+                pending = nil
+            }
+            Button(L("取消", "Cancel"), role: .cancel) { pending = nil }
+        } message: {
+            if let plan = pending { Text(summary(of: plan)) }
+        }
+    }
+
+    private func read(_ result: Result<URL, Error>) {
+        switch result {
+        case let .failure(error):
+            message = L("未能读取：", "Couldn't read it: ") + error.localizedDescription
+        case let .success(url):
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let data = try? Data(contentsOf: url), let plan = try? SettingsTransfer.read(data, platform: SettingsFile.platform) else {
+                message = L("这不是 OpenTypeless 的设置文件。", "That isn't an OpenTypeless settings file.")
+                return
+            }
+            guard !plan.values.isEmpty else {
+                message = L("这个文件里没有可以导入的设置。", "There's nothing in that file to import.")
+                return
+            }
+            pending = plan
+        }
+    }
+
+    private func summary(of plan: SettingsTransfer.Plan) -> String {
+        var lines = [L("文件里的 \(plan.values.count) 项设置会替换现在的。API 密钥不受影响。",
+                       "The \(plan.values.count) settings in the file replace yours. API keys stay as they are.")]
+        if plan.otherPlatform {
+            lines.append(L("这个文件来自 \(plan.platform)：快捷键和应用设置保持不变。",
+                           "This file is from \(plan.platform): shortcuts and app settings stay as they are."))
+        }
+        return lines.joined(separator: "\n\n")
+    }
+
+    private func apply(_ plan: SettingsTransfer.Plan) {
+        let refused = SettingsFile.apply(plan, to: settings)
+        let skipped = plan.skipped.count + refused.count
+        message = skipped == 0
+            ? L("已导入 \(plan.values.count) 项设置。", "Imported \(plan.values.count) settings.")
+            : L("已导入 \(plan.values.count - refused.count) 项设置，\(skipped) 项读不懂，保持不变。",
+                "Imported \(plan.values.count - refused.count) settings; \(skipped) couldn't be read and stay as they are.")
+    }
+}

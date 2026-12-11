@@ -146,6 +146,19 @@ public static class TextInserter
         return true;
     }
 
+    /// <summary>Ctrl+Z in the app in front: its own Undo, which takes back what was just pasted.</summary>
+    public static void PressUndo()
+    {
+        Win32.INPUT[] inputs =
+        [
+            Win32.Key(Win32.VK_CONTROL, up: false),
+            Win32.Key(Win32.VK_Z, up: false),
+            Win32.Key(Win32.VK_Z, up: true),
+            Win32.Key(Win32.VK_CONTROL, up: true),
+        ];
+        Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
+    }
+
     /// <summary>
     /// A native app whose menu bar is active (after a lone Alt tap) swallows Ctrl+V and reports the menu as focused.
     /// Leaves that mode the way the user would, with Esc (twice at most: an open menu, then the menu bar). Context

@@ -82,6 +82,7 @@ public sealed class PopoverWindow : Window
         // The Brand brushes are resolved as the content is built, so a theme switch while it's open builds it again.
         _root.ActualThemeChanged += (_, _) => RefreshIfOpen();
         _controller.StateChanged += RefreshIfOpen;
+        _controller.InsertionChanged += RefreshIfOpen;
         _history.Changed += RefreshIfOpen;
         // The on-device model's download: only its start and end change what's shown, not each percent.
         SpeechModel.Shared.Store.Changed += () =>
@@ -576,6 +577,13 @@ public sealed class PopoverWindow : Window
             BorderThickness = new Thickness(0),
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, record.OutputText);
+        // Right-click: clean it up another way, or translate it (copied, like the row's own click).
+        if (RedoMenu.AppliesTo(record))
+        {
+            var menu = new MenuFlyout();
+            foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
+            button.ContextFlyout = menu;
+        }
         if (!copied)
         {
             void Show(bool shown) => icon.Opacity = shown ? 1 : 0;
@@ -607,13 +615,13 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// The band's five commands, icon-only and evenly spread, each named by its tooltip (with the shortcut, when there
-    /// is one) and for Narrator: Settings, History, Scratchpad, Paste last dictation, Quit.
+    /// The band's six commands, icon-only and evenly spread, each named by its tooltip (with the shortcut, when there
+    /// is one) and for Narrator: Settings, History, Scratchpad, Paste last dictation, Undo last insertion, Quit.
     /// </summary>
     private FrameworkElement Footer()
     {
         var grid = new Grid();
-        for (var i = 0; i < 5; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < 6; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         var settings = Command(Glyphs.Settings, L("设置", "Settings"));
         settings.Click += (_, _) =>
@@ -647,10 +655,20 @@ public sealed class PopoverWindow : Window
             _controller.PasteLastDictation(null, _windowBefore);
         };
 
+        // Takes back what the last dictation put in the window that had focus before the panel opened.
+        var undoAction = ShortcutAction.UndoLastInsertion;
+        var undoLast = Command(Glyphs.Cancel, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
+                               enabled: State == SessionPhase.Idle && _controller.LastInsertion != null);
+        undoLast.Click += (_, _) =>
+        {
+            Dismiss();
+            _controller.UndoLastInsertion(null);
+        };
+
         var quit = Command(Glyphs.Power, L("退出 OpenTypeless", "Quit OpenTypeless"));
         quit.Click += (_, _) => _quit();
 
-        Button[] commands = [settings, history, scratchpad, pasteLast, quit];
+        Button[] commands = [settings, history, scratchpad, pasteLast, undoLast, quit];
         for (var i = 0; i < commands.Length; i++)
         {
             Grid.SetColumn(commands[i], i);

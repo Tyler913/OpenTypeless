@@ -190,6 +190,8 @@ struct GeneralPage: View {
                 }
             }
 
+            SettingsFileSection(settings: settings)
+
             UpdatesSection(settings: settings)
         }
         .onAppear { status.setWatching(true) }
@@ -592,6 +594,8 @@ struct ShortcutPage: View {
                 Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: message) { EmptyView() }
             }
 
+            LinksSection(settings: settings)
+
             if hotkey == .fn {
                 // A hint, not a state: the neutral banner with an ink symbol.
                 Banner(symbol: "globe", color: Brand.ink, text: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker")) {
@@ -652,6 +656,66 @@ struct ShortcutPage: View {
             }
         }
         actionRecorder.start()
+    }
+}
+
+/// opentypeless:// links (see `AppLink`): whether they may open the microphone, and each one with what it does, to copy
+/// into Shortcuts, a launcher, a script or a Stream Deck.
+private struct LinksSection: View {
+    @ObservedObject var settings: AppSettings
+    @State private var copied: String?
+
+    var body: some View {
+        CardSection(title: L("链接", "Links"),
+                    help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
+                            "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
+            CardRow(title: L("允许链接开始听写", "Let links start dictation"),
+                    help: L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
+                            "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+                    isOn: $settings.linksStartDictation)
+            ForEach(AppLink.examples, id: \.self) { link in
+                CardDivider()
+                CardRow(title: Self.summary(of: link)) {
+                    HStack(spacing: 8) {
+                        Text(link)
+                            .textStyle(.caption)
+                            .monospaced()
+                            .foregroundStyle(.secondary)
+                            .textSelection(.enabled)
+                        Button {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(link, forType: .string)
+                            copied = link
+                        } label: {
+                            Image(systemName: copied == link ? "checkmark" : "doc.on.doc")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .help(L("复制链接", "Copy link"))
+                        .accessibilityLabel(L("复制链接", "Copy link"))
+                    }
+                }
+            }
+        }
+    }
+
+    /// What `link` does, in a few words.
+    static func summary(of link: String) -> String {
+        switch AppLink(link) {
+        case .start: return L("开始听写", "Start dictating")
+        case .toggle: return L("开始或结束听写", "Start or finish dictating")
+        case .stop: return L("结束听写并插入", "Finish and insert")
+        case .cancel: return L("取消听写", "Cancel the dictation")
+        case .pasteLast: return ShortcutAction.pasteLastDictation.title
+        case .undoLast: return ShortcutAction.undoLastInsertion.title
+        case let .redoLast(.cleanUp(strength)):
+            return L("用「\(strength.displayName)」重新整理上一条", "Clean up the last dictation again: \(strength.displayName)")
+        case let .redoLast(.translate(target)):
+            return L("把上一条翻译成\(target.displayName)", "Translate the last dictation into \(target.displayName)")
+        case .scratchpad: return L("打开草稿本", "Open the Scratchpad")
+        case .settings: return L("打开设置", "Open Settings")
+        case nil: return link
+        }
     }
 }
 

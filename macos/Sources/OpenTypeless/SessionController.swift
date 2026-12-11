@@ -1540,6 +1540,8 @@ final class SessionController: ObservableObject {
                 hud.finishWorking()
             }
             if settings.learnFromEdits || settings.learnStyle, watchEdits, !sent { editWatcher.watch(inserted: inserted) }
+            // Sent with Return or the send key, it's a message on its way: Undo would only take back what follows it.
+            if sent { forgetInsertion() } else { noteInsertion(inserted) }
             return "pasted"
         case .notPasted:
             let saved = saveToScratchpad(text, after: .notPasted)
@@ -1736,6 +1738,7 @@ final class SessionController: ObservableObject {
         switch action {
         case .pasteLastDictation: pasteLastDictation(releasing: shortcut)
         case .openScratchpad: ScratchpadWindowController.shared.show()
+        case .undoLastInsertion: undoLastInsertion(releasing: shortcut)
         }
     }
 
@@ -1805,7 +1808,7 @@ final class SessionController: ObservableObject {
             guard pasteLastIsCurrent(id) else { return }
             switch outcome {
             case .pasted:
-                break
+                noteInsertion(text)
             case .notPasted:
                 hud.show(.copied, autoHideAfter: 1.6)
             case .skipped:
@@ -1833,6 +1836,268 @@ final class SessionController: ObservableObject {
     private static func otherApp(_ app: NSRunningApplication?) -> pid_t? {
         guard let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         return app.processIdentifier
+    }
+
+    // MARK: - Undo the last insertion
+
+    /// What the last dictation (or "Paste last dictation") put at the cursor, for "Undo last insertion" (see
+    /// `InsertionUndo`); nil once it was sent with Return or the send key, or taken back.
+    @Published private(set) var lastInsertion: InsertionUndo.Insertion?
+    /// Whether a key was typed since `lastInsertion` went in: in a field whose text can't be read, the only sign that
+    /// Undo would take back the typing rather than the dictation.
+    private var typedSinceInsertion = false
+    private var typingMonitor: Any?
+
+    private func noteInsertion(_ text: String) {
+        guard let app = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return forgetInsertion() }
+        let at = ProcessInfo.processInfo.systemUptime
+        lastInsertion = InsertionUndo.Insertion(text: text, app: String(app), at: at)
+        typedSinceInsertion = false
+        if typingMonitor == nil {
+            // Only whether a key was typed, never which. This app's own keys (the paste, Return) don't count.
+            typingMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                guard event.cgEvent?.getIntegerValueField(.eventSourceUserData) != TextInserter.eventSignature else { return }
+                MainActor.assumeIsolated { self?.typedSinceInsertion = true }
+            }
+        }
+        // Past the window it can't be taken back: nothing more to watch for.
+        DispatchQueue.main.asyncAfter(deadline: .now() + InsertionUndo.window + 1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.lastInsertion?.at == at else { return }
+                self.forgetInsertion()
+            }
+        }
+    }
+
+    private func forgetInsertion() {
+        lastInsertion = nil
+        typedSinceInsertion = false
+        if let typingMonitor { NSEvent.removeMonitor(typingMonitor) }
+        typingMonitor = nil
+    }
+
+    /// Takes back the text the last dictation put at the cursor with the app's own Undo (⌘Z), only while it can be told
+    /// that Undo would take back just that: within five minutes, in the same app, with the text before the cursor still
+    /// ending in it (or, where that can't be read, nothing typed since). `shortcut`: the keys that asked for it, let go
+    /// of first, since ⌘Z read together with keys still held would be another shortcut. nil from the menu-bar panel or a
+    /// link, which first give focus back to the app.
+    func undoLastInsertion(releasing shortcut: Hotkey?) {
+        Task { [weak self] in
+            if let shortcut {
+                guard await HotkeyMonitor.waitForRelease(of: shortcut) else {
+                    self?.note("undo last insertion → keys still held")
+                    return
+                }
+            } else {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+            }
+            self?.takeBackInsertion()
+        }
+    }
+
+    private func takeBackInsertion() {
+        guard state == .idle else { return }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let before = lastInsertion.flatMap {
+            FocusProbe.textAroundCursor(before: min($0.text.utf16.count + 64, 4000), after: 0)?.before
+        }
+        var verdict = InsertionUndo.check(lastInsertion, frontApp: front.map { String($0) },
+                                          now: ProcessInfo.processInfo.systemUptime, textBeforeCursor: before)
+        if verdict == .undo, before == nil, typedSinceInsertion { verdict = .changed }
+        note("undo last insertion → \(verdict.rawValue)\(before == nil ? " (field unreadable)" : "")")
+        switch verdict {
+        case .undo:
+            forgetInsertion()
+            TextInserter.pressUndo()
+        case .nothing:
+            hud.show(.error(L("没有可以撤销的插入", "Nothing to undo")), autoHideAfter: 2)
+        case .expired:
+            forgetInsertion()
+            hud.show(.error(L("上一次插入已超过五分钟，不再撤销", "The last insertion is more than five minutes old")),
+                     autoHideAfter: 2.5)
+        case .otherApp:
+            hud.show(.error(L("上一次插入在另一个 App 里", "The last insertion was in another app")), autoHideAfter: 2.5)
+        case .changed:
+            hud.show(.error(L("插入后文字有改动，没有撤销", "The text changed after it went in, so nothing was undone")),
+                     autoHideAfter: 3)
+        }
+    }
+
+    // MARK: - Redo a dictation
+
+    /// A redo is under way: one at a time.
+    @Published private(set) var redoing = false
+
+    /// "Redo last dictation" (a link, the menu-bar panel): the newest finished dictation (see `LastDictation.redoable`).
+    func redoLast(_ choice: RedoChoice) {
+        let records = history.records
+        let entries = records.map {
+            LastDictation.Entry(kind: $0.status.pruningKind,
+                                hasText: !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                hasAudio: false, isCommand: $0.isCommand, isFile: $0.isFile)
+        }
+        guard let index = LastDictation.redoable(entries) else {
+            hud.show(.error(L("还没有可以重新整理的听写", "No dictation to redo yet")), autoHideAfter: 2)
+            return
+        }
+        redo(records[index], as: choice)
+    }
+
+    /// Cleans up `saved`'s transcript again at another strength (`.off`: the transcript as it was said), or translates
+    /// it, with the settings it was dictated with (its app profile's, while that still exists). The result replaces the
+    /// entry's text in History and goes to the clipboard: never pasted, since the place it went may have moved on. Only
+    /// the clean-up request is sent (and counted); the recording isn't transcribed again.
+    func redo(_ saved: DictationRecord, as choice: RedoChoice) {
+        guard !redoing else { return }
+        guard !saved.isFile, !saved.isCommand,
+              !saved.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            hud.show(.error(L("这条记录不能重新整理", "This entry can't be redone")), autoHideAfter: 2.5)
+            return
+        }
+        if choice.usesCleanUpModel, settings.polishEndpoint == nil || !settings.isConfigured(settings.polishProvider) {
+            hud.show(.error(L("先在设置里选一个整理模型", "Choose a clean-up model in Settings first")), autoHideAfter: 3)
+            return
+        }
+        redoing = true
+        note("redo \(saved.id) → \(choice)")
+        Task { [weak self] in
+            await self?.runRedo(saved, choice: choice)
+            self?.redoing = false
+        }
+    }
+
+    private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
+        let layout = laidOutTranscript(saved.rawText)
+        let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
+        var text = layout.body
+        var result: SegmentedPolishResult?
+        if choice.usesCleanUpModel {
+            if state == .idle {
+                hud.showWorking(polishes: true)
+                hud.model.bar.reach(.transcribed)
+            }
+            do {
+                switch choice {
+                case let .cleanUp(strength):
+                    result = try await polish(layout.body, with: dictation.withStrength(strength),
+                                              dictatedLineBreaks: layout.dictatedBreaks)
+                case let .translate(target):
+                    result = try await polish(layout.body, with: dictation, translation: target,
+                                              dictatedLineBreaks: layout.dictatedBreaks)
+                }
+            } catch {
+                AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
+                showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
+                return
+            }
+        }
+        // The entry as it is now: History may have changed it meanwhile (its retention, a retry).
+        guard var record = history.records.first(where: { $0.id == saved.id }) else { return }
+        if let result {
+            chargeRedo(&record, result)
+            guard result.fallbacks.count < result.parts.count else {
+                history.update(record)
+                showRedoNotice(.error(choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
+                                                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
+                return
+            }
+            text = result.text
+        }
+        record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
+        record.translation = choice.translationTarget
+        record.status = .done
+        record.error = nil
+        let expanded = SnippetExpander.expand(text, with: settings.snippets)
+        record.insertedText = expanded.unicodeScalars.elementsEqual(text.unicodeScalars) ? nil : layout.around(expanded)
+        history.update(record)
+        TextInserter.copyToClipboard(expanded)
+        note("redo \(saved.id) → copied")
+        showRedoNotice(.copied)
+    }
+
+    private func showRedoNotice(_ phase: HUDModel.Phase) {
+        let hideAfter = phase == .copied ? 1.6 : 3
+        if state == .idle {
+            if hud.model.phase == .working { hud.model.bar.reach(.delivered) }
+            hud.show(phase, autoHideAfter: hideAfter)
+        } else {
+            hud.showWhenFree(phase, autoHideAfter: hideAfter)
+        }
+    }
+
+    /// Adds a redo's clean-up requests to the entry's cost and this month's spend.
+    private func chargeRedo(_ record: inout DictationRecord, _ result: SegmentedPolishResult) {
+        let prices = PriceStore.shared
+        var cost = 0.0
+        var unpriced = 0
+        func add(_ usage: RequestUsage?, provider: ProviderID, model: String) {
+            guard let usage else { return }
+            if let price = CostEstimator.chat(usage, price: prices.price(provider, model), preferReported: provider == .openrouter) {
+                cost += price
+            } else {
+                unpriced += 1
+            }
+        }
+        for answer in result.answers {
+            add(answer.result.usage, provider: answer.provider, model: answer.model)
+            for request in answer.cancelled { add(request.usage, provider: request.provider, model: request.model) }
+        }
+        if cost > 0 { record.cost = (record.cost ?? 0) + cost }
+        if let reminder = UsageStore.shared.recordCleanUp(cost: cost, unpriced: unpriced) {
+            hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
+        }
+    }
+
+    // MARK: - Links
+
+    /// What an opentypeless:// link asks for (see `AppLink`), from Shortcuts, a launcher, a script or a web page.
+    func open(_ link: AppLink) {
+        note("link → \(link)")
+        if link.opensMicrophone, !settings.linksStartDictation {
+            hud.show(.error(L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcuts")),
+                     autoHideAfter: 3)
+            return
+        }
+        switch link {
+        case .scratchpad:
+            ScratchpadWindowController.shared.show()
+        case .settings:
+            NotificationCenter.default.post(name: .openSettings, object: nil)
+        case .cancel:
+            escapePressed()
+        case .stop:
+            finishPressed()
+        case let .redoLast(choice):
+            redoLast(choice)
+        case .start, .toggle, .pasteLast, .undoLast:
+            // Opening the link may have brought this app to the front: the text belongs to the app the user was in.
+            if NSApp.isActive, let pid = lastOtherApp, let app = NSRunningApplication(processIdentifier: pid) {
+                app.activate()
+            }
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                self?.carryOutLink(link)
+            }
+        }
+    }
+
+    private func carryOutLink(_ link: AppLink) {
+        switch link {
+        case .start:
+            carryOut(session.startRequested(), because: "a dictation started")
+        case .toggle:
+            if state == .idle {
+                carryOut(session.startRequested(), because: "a dictation started")
+            } else {
+                finishPressed()
+            }
+        case .pasteLast:
+            perform(.pasteLastDictation, shortcut: nil)
+        case .undoLast:
+            perform(.undoLastInsertion, shortcut: nil)
+        default:
+            break
+        }
     }
 
     // MARK: - Retry / cancel

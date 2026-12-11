@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-VERSION="2.10.0"
+VERSION="2.11.0"
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"
@@ -97,6 +97,14 @@ cat > "$STAGED/Contents/Info.plist" <<PLIST
     <string>OpenTypeless records your voice to turn it into text.</string>
     <key>NSSpeechRecognitionUsageDescription</key>
     <string>OpenTypeless recognises your speech on this Mac for on-device dictation and the live preview.</string>
+    <!-- opentypeless:// links (see AppLink), for Shortcuts, launchers and scripts. -->
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>OpenTypeless link</string>
+            <key>CFBundleURLSchemes</key><array><string>opentypeless</string></array>
+        </dict>
+    </array>
     <!-- "Open With" for audio and video files, which History offers to transcribe; never the default app for them. -->
     <key>CFBundleDocumentTypes</key>
     <array>

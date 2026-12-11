@@ -1,0 +1,157 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps decide the same way whether \"Undo last insertion\" presses the app's Undo (InsertionUndo.check / InsertionUndo.Check). last is the insertion (text, app, at in seconds) or null; textBeforeCursor is null where the field can't be read. expected is undo, nothing, expired, otherApp or changed.",
+  "cases": [
+    {
+      "name": "just pasted, cursor after it",
+      "last": {
+        "text": "See you at 3.",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 104,
+      "textBeforeCursor": "Hi Sam. See you at 3.",
+      "expected": "undo"
+    },
+    {
+      "name": "field can't be read: the app's Undo is trusted",
+      "last": {
+        "text": "See you at 3.",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 104,
+      "textBeforeCursor": null,
+      "expected": "undo"
+    },
+    {
+      "name": "line breaks and spaces read differently",
+      "last": {
+        "text": "First line\nsecond line ",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 101,
+      "textBeforeCursor": "Notes:\r\nFirst line\r\n second line",
+      "expected": "undo"
+    },
+    {
+      "name": "Chinese text",
+      "last": {
+        "text": "明天下午三点见。",
+        "app": "7",
+        "at": 10
+      },
+      "frontApp": "7",
+      "now": 20,
+      "textBeforeCursor": "好的，明天下午三点见。",
+      "expected": "undo"
+    },
+    {
+      "name": "nothing went in yet",
+      "last": null,
+      "frontApp": "42",
+      "now": 104,
+      "textBeforeCursor": "anything",
+      "expected": "nothing"
+    },
+    {
+      "name": "five minutes later still works",
+      "last": {
+        "text": "ok",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 400,
+      "textBeforeCursor": null,
+      "expected": "undo"
+    },
+    {
+      "name": "longer than five minutes",
+      "last": {
+        "text": "ok",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 401,
+      "textBeforeCursor": null,
+      "expected": "expired"
+    },
+    {
+      "name": "clock went backwards",
+      "last": {
+        "text": "ok",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 50,
+      "textBeforeCursor": null,
+      "expected": "expired"
+    },
+    {
+      "name": "another app in front",
+      "last": {
+        "text": "ok",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "43",
+      "now": 101,
+      "textBeforeCursor": "ok",
+      "expected": "otherApp"
+    },
+    {
+      "name": "no app in front",
+      "last": {
+        "text": "ok",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": null,
+      "now": 101,
+      "textBeforeCursor": null,
+      "expected": "otherApp"
+    },
+    {
+      "name": "typed after it",
+      "last": {
+        "text": "See you at 3.",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 110,
+      "textBeforeCursor": "See you at 3. Bring the slides",
+      "expected": "changed"
+    },
+    {
+      "name": "edited inside it",
+      "last": {
+        "text": "See you at 3.",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 110,
+      "textBeforeCursor": "See you at 4.",
+      "expected": "changed"
+    },
+    {
+      "name": "cursor moved to an empty line",
+      "last": {
+        "text": "See you at 3.",
+        "app": "42",
+        "at": 100
+      },
+      "frontApp": "42",
+      "now": 110,
+      "textBeforeCursor": "",
+      "expected": "changed"
+    }
+  ]
+}

@@ -81,7 +81,7 @@ internal static class CommandText
 /// shared test cases); this class tells it what happened and carries out what it answers, with the microphone, the
 /// capsule, History and the paste.
 /// </summary>
-public sealed class SessionController
+public sealed partial class SessionController
 {
     public event Action? StateChanged;
     /// <summary>Asks the app to open the settings window (on a page, or null for the current one).</summary>
@@ -1698,6 +1698,8 @@ public sealed class SessionController
                     Hud.FinishWorking();
                 }
                 if ((_settings.LearnFromEdits || _settings.LearnStyle) && watchEdits && !sent) _editWatcher.Watch(inserted);
+                // Sent, it's no longer in the field to take back.
+                if (sent) ForgetInsertion(); else NoteInsertion(inserted);
                 return "pasted";
             case TextInserter.Outcome.Skipped:
                 // The screen locked or another window came to the front just as Ctrl+V was due.
@@ -1929,6 +1931,9 @@ public sealed class SessionController
             case ShortcutAction.OpenScratchpad:
                 ScratchpadWindow.Open();
                 break;
+            case ShortcutAction.UndoLastInsertion:
+                UndoLastInsertion(shortcut);
+                break;
         }
     }
 
@@ -2014,6 +2019,9 @@ public sealed class SessionController
                 if (!PasteLastIsCurrent(id)) return;
                 switch (outcome)
                 {
+                    case TextInserter.Outcome.Pasted:
+                        NoteInsertion(text);
+                        break;
                     case TextInserter.Outcome.NotPasted:
                         Hud.Show(new HudPhase.Copied(), 1.6);
                         break;

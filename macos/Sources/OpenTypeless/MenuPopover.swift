@@ -188,6 +188,11 @@ struct MenuPopoverView: View {
                 ForEach(records) { record in
                     Button { copy(record) } label: { RecentRow(record: record, copied: copiedID == record.id) }
                         .buttonStyle(HoverButtonStyle())
+                        .contextMenu {
+                            if RedoMenu.applies(to: record) {
+                                RedoMenuItems(record: record, controller: controller)
+                            }
+                        }
                 }
             }
         }
@@ -204,6 +209,7 @@ struct MenuPopoverView: View {
                 ScratchpadWindowController.shared.show()
             }
             pasteLastButton
+            undoLastButton
             Divider().padding(.vertical, Space.xs)
             MenuRow(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
         }
@@ -218,6 +224,17 @@ struct MenuPopoverView: View {
             controller.pasteLastDictation(releasing: nil)
         }
         .disabled(state != .idle || history.records.isEmpty)
+    }
+
+    /// Takes back what the last dictation put at the cursor of the app that had focus before the panel opened (see
+    /// `SessionController.undoLastInsertion`).
+    private var undoLastButton: some View {
+        let action = ShortcutAction.undoLastInsertion
+        return MenuRow(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+            close()
+            controller.undoLastInsertion(releasing: nil)
+        }
+        .disabled(state != .idle || controller.lastInsertion == nil)
     }
 
     // MARK: Helpers

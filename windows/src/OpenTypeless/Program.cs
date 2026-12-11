@@ -19,6 +19,12 @@ public static class Program
     /// <summary>Raised (on a background thread) when a second copy of the app is launched.</summary>
     public static event Action? ActivationRequested;
 
+    /// <summary>Raised (on a background thread) with an opentypeless:// link that a later launch handed over (see <see cref="Services.LinkProtocol"/>).</summary>
+    public static event Action<string>? LinkRequested;
+
+    /// <summary>The opentypeless:// link this copy was launched with, for the app to follow once it's up.</summary>
+    public static string? LaunchLink { get; private set; }
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -30,6 +36,7 @@ public static class Program
         var snapshot = Array.IndexOf(args, "--snapshot-ui");
         if (snapshot >= 0 && snapshot + 1 < args.Length) SnapshotDirectory = Path.GetFullPath(args[snapshot + 1]);
         LaunchedAtLogin = args.Contains("--autostart");
+        LaunchLink = Services.LinkProtocol.LinkIn(args);
 
         Mutex? mutex = null;
         if (SnapshotDirectory == null)
@@ -38,6 +45,8 @@ public static class Program
             mutex = new Mutex(true, MutexName, out var created);
             if (!created)
             {
+                // A link goes to the running copy, which follows it without coming to the front.
+                if (LaunchLink is { } link && Services.LinkProtocol.Forward(link)) return 0;
                 try
                 {
                     using var activate = EventWaitHandle.OpenExisting(ActivateEventName);
@@ -51,6 +60,7 @@ public static class Program
             {
                 while (signal.WaitOne()) ActivationRequested?.Invoke();
             }) { IsBackground = true, Name = "OpenTypeless activation" }.Start();
+            Services.LinkProtocol.Listen(link => LinkRequested?.Invoke(link));
             // app.log's launch line, and the previous run's marker if it didn't quit normally (see AppLog). Only the copy
             // that runs: a second launch that just activates this one mustn't touch the marker.
             Services.AppLog.Launched();

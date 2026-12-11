@@ -152,6 +152,32 @@ internal static class UIAutomation
         }
     }
 
+    /// <summary>
+    /// Up to <paramref name="count"/> characters just before the cursor (or the selection) in the focused element, for
+    /// telling whether text that went in is still the last thing there (see <c>InsertionUndo</c>). Null unless the element
+    /// says it isn't a password field and has one selection, and the read adds up.
+    /// </summary>
+    public static string? TextBeforeCursor(int count)
+    {
+        var limit = count * 2 + 8;
+        try
+        {
+            if (FocusedElement() is not { } element || IsPasswordField(element) != false || Selection(element) is not { } selection) return null;
+            if (selection.Clone(out var head) != 0 || head == null
+                || head.MoveEndpointByRange(TextPatternRangeEndpoint_End, selection, TextPatternRangeEndpoint_Start) != 0
+                || head.MoveEndpointByUnit(TextPatternRangeEndpoint_Start, TextUnit_Character, -count, out var back) != 0
+                || head.GetText(limit, out var text) != 0 || !Plausible(text, back, count, limit))
+            {
+                return null;
+            }
+            return text;
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Whether the cursor is still where <paramref name="context"/> was read: the same focused element, with the same selection.</summary>
     public static bool CursorStillAt(CursorContext context)
     {
@@ -185,9 +211,9 @@ internal static class UIAutomation
     /// cut off by the read limit, and it's as many characters as the endpoint moved (counted as UTF-16 units or as
     /// graphemes). A provider without a character unit moves by words or lines instead, which this rejects.
     /// </summary>
-    private static bool Plausible([NotNullWhen(true)] string? text, int moved, int asked)
+    private static bool Plausible([NotNullWhen(true)] string? text, int moved, int asked, int limit = ReadLimit)
     {
-        if (text == null || text.Length >= ReadLimit) return false;
+        if (text == null || text.Length >= limit) return false;
         var count = Math.Abs(moved);
         if (count > asked) return false;
         return count == 0 ? text.Length == 0 : new StringInfo(text).LengthInTextElements <= count && count <= text.Length;

@@ -146,7 +146,7 @@ public sealed partial class SettingsWindow : Window
         PageHost.Content = page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
-            SettingsPage.General => new GeneralPage(),
+            SettingsPage.General => new GeneralPage(this),
             SettingsPage.Shortcut => new ShortcutPage(this),
             SettingsPage.Providers => new ProvidersPage(),
             SettingsPage.Models => new ModelsPage(this, _controller),

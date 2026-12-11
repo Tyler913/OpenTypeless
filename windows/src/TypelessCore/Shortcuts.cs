@@ -11,6 +11,8 @@ public enum ShortcutAction
     PasteLastDictation,
     /// <summary>Brings up the Scratchpad, to dictate a note when there's no text field to dictate into.</summary>
     OpenScratchpad,
+    /// <summary>Takes back the newest text put at a cursor, with the app's own Undo (see <see cref="InsertionUndo"/>).</summary>
+    UndoLastInsertion,
 }
 
 public static class ShortcutActions
@@ -22,6 +24,7 @@ public static class ShortcutActions
     {
         ShortcutAction.PasteLastDictation => "pasteLastDictation",
         ShortcutAction.OpenScratchpad => "openScratchpad",
+        ShortcutAction.UndoLastInsertion => "undoLastInsertion",
         _ => action.ToString(),
     };
 
@@ -155,5 +158,20 @@ public static class LastDictation
             if (entry.Kind == HistoryPruning.Kind.Failed && entry.HasAudio) return new Choice.Retry(index);
         }
         return new Choice.Nothing();
+    }
+
+    /// <summary>
+    /// The entry "Redo last dictation" works on, of <paramref name="entries"/> (newest first, as History keeps them): the
+    /// newest dictation that finished with a transcript (<c>HasText</c> is the transcript's here, not the text that went
+    /// in). Edits of a selection and transcribed files are passed over, as are dictations under way, failed or cancelled.
+    /// </summary>
+    public static int? Redoable(IReadOnlyList<Entry> entries)
+    {
+        for (var index = 0; index < entries.Count; index++)
+        {
+            var entry = entries[index];
+            if (!entry.IsCommand && !entry.IsFile && entry.Kind == HistoryPruning.Kind.Finished && entry.HasText) return index;
+        }
+        return null;
     }
 }

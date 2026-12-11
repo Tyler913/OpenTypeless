@@ -6325,5 +6325,428 @@
     "ru": "Слов: {0} · сэкономлено {1}",
     "fr": "{0} mots · {1} gagnées",
     "de": "{0} Wörter · {1} gespart"
+  },
+  "Cancel the dictation": {
+    "ja": "音声入力をキャンセル",
+    "ko": "받아쓰기 취소",
+    "es": "Cancelar el dictado",
+    "pt": "Cancelar o ditado",
+    "ru": "Отменить диктовку",
+    "fr": "Annuler la dictée",
+    "de": "Diktat abbrechen"
+  },
+  "Choose a clean-up model in Settings first": {
+    "ja": "先に設定で整形モデルを選んでください",
+    "ko": "먼저 설정에서 다듬기 모델을 선택하세요",
+    "es": "Primero elige un modelo de limpieza en Ajustes",
+    "pt": "Primeiro escolha um modelo de limpeza nas Configurações",
+    "ru": "Сначала выберите модель очистки в настройках",
+    "fr": "Choisissez d’abord un modèle de nettoyage dans les réglages",
+    "de": "Wähle zuerst in den Einstellungen ein Modell zum Bereinigen"
+  },
+  "Clean up again": {
+    "ja": "もう一度整形",
+    "ko": "다시 다듬기",
+    "es": "Limpiar de nuevo",
+    "pt": "Limpar de novo",
+    "ru": "Очистить заново",
+    "fr": "Nettoyer à nouveau",
+    "de": "Erneut bereinigen"
+  },
+  "Clean up the last dictation again: {0}": {
+    "ja": "前回の音声入力を整形し直す：{0}",
+    "ko": "마지막 받아쓰기 다시 다듬기: {0}",
+    "es": "Volver a limpiar el último dictado: {0}",
+    "pt": "Limpar o último ditado de novo: {0}",
+    "ru": "Заново очистить последнюю диктовку: {0}",
+    "fr": "Nettoyer à nouveau la dernière dictée : {0}",
+    "de": "Letztes Diktat erneut bereinigen: {0}"
+  },
+  "Cleans up or translates the transcript again (one clean-up request) and copies the result": {
+    "ja": "文字起こしをもう一度整形または翻訳し（整形リクエスト1回分）、結果をコピーします",
+    "ko": "받아쓴 원문을 다시 다듬거나 번역하고(다듬기 요청 1회) 결과를 복사합니다",
+    "es": "Vuelve a limpiar o traduce la transcripción (una solicitud de limpieza) y copia el resultado",
+    "pt": "Limpa de novo ou traduz a transcrição (uma solicitação de limpeza) e copia o resultado",
+    "ru": "Заново очищает или переводит расшифровку (один запрос очистки) и копирует результат",
+    "fr": "Nettoie à nouveau ou traduit la transcription (une requête de nettoyage) et copie le résultat",
+    "de": "Bereinigt oder übersetzt die Transkription erneut (eine Bereinigungsanfrage) und kopiert das Ergebnis"
+  },
+  "Copy link": {
+    "ja": "リンクをコピー",
+    "ko": "링크 복사",
+    "es": "Copiar enlace",
+    "pt": "Copiar link",
+    "ru": "Копировать ссылку",
+    "fr": "Copier le lien",
+    "de": "Link kopieren"
+  },
+  "Couldn't clean up — the entry is unchanged": {
+    "ja": "整形できませんでした。記録は変更されていません",
+    "ko": "다듬지 못했습니다. 기록은 바뀌지 않았습니다",
+    "es": "No se pudo limpiar; la entrada no ha cambiado",
+    "pt": "Não foi possível limpar; o registro não mudou",
+    "ru": "Не удалось очистить — запись не изменилась",
+    "fr": "Nettoyage impossible — l’entrée est inchangée",
+    "de": "Bereinigen nicht möglich – der Eintrag bleibt unverändert"
+  },
+  "Couldn't export your settings": {
+    "ja": "設定を書き出せませんでした",
+    "ko": "설정을 내보내지 못했습니다",
+    "es": "No se pudieron exportar los ajustes",
+    "pt": "Não foi possível exportar as configurações",
+    "ru": "Не удалось экспортировать настройки",
+    "fr": "Impossible d’exporter vos réglages",
+    "de": "Einstellungen konnten nicht exportiert werden"
+  },
+  "Couldn't export: ": {
+    "ja": "書き出せませんでした：",
+    "ko": "내보내지 못했습니다: ",
+    "es": "No se pudo exportar: ",
+    "pt": "Não foi possível exportar: ",
+    "ru": "Не удалось экспортировать: ",
+    "fr": "Exportation impossible : ",
+    "de": "Export fehlgeschlagen: "
+  },
+  "Couldn't read it: ": {
+    "ja": "読み込めませんでした：",
+    "ko": "읽지 못했습니다: ",
+    "es": "No se pudo leer: ",
+    "pt": "Não foi possível ler: ",
+    "ru": "Не удалось прочитать: ",
+    "fr": "Lecture impossible : ",
+    "de": "Konnte nicht gelesen werden: "
+  },
+  "Couldn't redo: {0}": {
+    "ja": "整形し直せませんでした：{0}",
+    "ko": "다시 다듬지 못했습니다: {0}",
+    "es": "No se pudo rehacer: {0}",
+    "pt": "Não foi possível refazer: {0}",
+    "ru": "Не удалось очистить заново: {0}",
+    "fr": "Impossible de refaire : {0}",
+    "de": "Erneutes Bereinigen fehlgeschlagen: {0}"
+  },
+  "Couldn't translate — the entry is unchanged": {
+    "ja": "翻訳できませんでした。記録は変更されていません",
+    "ko": "번역하지 못했습니다. 기록은 바뀌지 않았습니다",
+    "es": "No se pudo traducir; la entrada no ha cambiado",
+    "pt": "Não foi possível traduzir; o registro não mudou",
+    "ru": "Не удалось перевести — запись не изменилась",
+    "fr": "Traduction impossible — l’entrée est inchangée",
+    "de": "Übersetzen nicht möglich – der Eintrag bleibt unverändert"
+  },
+  "Export or import settings": {
+    "ja": "設定の書き出し・読み込み",
+    "ko": "설정 내보내기 또는 가져오기",
+    "es": "Exportar o importar ajustes",
+    "pt": "Exportar ou importar configurações",
+    "ru": "Экспорт и импорт настроек",
+    "fr": "Exporter ou importer les réglages",
+    "de": "Einstellungen exportieren oder importieren"
+  },
+  "Exported.": {
+    "ja": "書き出しました。",
+    "ko": "내보냈습니다.",
+    "es": "Exportado.",
+    "pt": "Exportado.",
+    "ru": "Экспортировано.",
+    "fr": "Exporté.",
+    "de": "Exportiert."
+  },
+  "Export…": {
+    "ja": "書き出す…",
+    "ko": "내보내기…",
+    "es": "Exportar…",
+    "pt": "Exportar…",
+    "ru": "Экспорт…",
+    "fr": "Exporter…",
+    "de": "Exportieren…"
+  },
+  "Finish and insert": {
+    "ja": "終了して挿入",
+    "ko": "끝내고 삽입",
+    "es": "Terminar e insertar",
+    "pt": "Terminar e inserir",
+    "ru": "Завершить и вставить",
+    "fr": "Terminer et insérer",
+    "de": "Beenden und einfügen"
+  },
+  "Imported {0} settings.": {
+    "ja": "{0} 件の設定を読み込みました。",
+    "ko": "설정 {0}개를 가져왔습니다.",
+    "es": "Se importaron {0} ajustes.",
+    "pt": "{0} configurações importadas.",
+    "ru": "Импортировано настроек: {0}.",
+    "fr": "{0} réglages importés.",
+    "de": "{0} Einstellungen importiert."
+  },
+  "Imported {0} settings; {1} couldn't be read and stay as they are.": {
+    "ja": "{0} 件の設定を読み込みました。{1} 件は読み取れなかったため、そのままです。",
+    "ko": "설정 {0}개를 가져왔습니다. {1}개는 읽을 수 없어 그대로 둡니다.",
+    "es": "Se importaron {0} ajustes; {1} no se pudieron leer y quedan como estaban.",
+    "pt": "{0} configurações importadas; {1} não puderam ser lidas e ficam como estavam.",
+    "ru": "Импортировано настроек: {0}; {1} не удалось прочитать, они не изменились.",
+    "fr": "{0} réglages importés ; {1} n’ont pas pu être lus et restent inchangés.",
+    "de": "{0} Einstellungen importiert; {1} konnten nicht gelesen werden und bleiben unverändert."
+  },
+  "JSON file": {
+    "ja": "JSON ファイル",
+    "ko": "JSON 파일",
+    "es": "Archivo JSON",
+    "pt": "Arquivo JSON",
+    "ru": "Файл JSON",
+    "fr": "Fichier JSON",
+    "de": "JSON-Datei"
+  },
+  "Let links start dictation": {
+    "ja": "リンクから音声入力を開始できるようにする",
+    "ko": "링크로 받아쓰기 시작 허용",
+    "es": "Permitir que los enlaces inicien el dictado",
+    "pt": "Permitir que links iniciem o ditado",
+    "ru": "Разрешить ссылкам начинать диктовку",
+    "fr": "Autoriser les liens à lancer la dictée",
+    "de": "Links dürfen das Diktat starten"
+  },
+  "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work.": {
+    "ja": "start と toggle のリンクでマイクを開けるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。ほかのリンクは常に使えます。",
+    "ko": "start와 toggle 링크가 마이크를 켤 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 다른 링크는 항상 작동합니다.",
+    "es": "Permite que los enlaces start y toggle abran el micrófono. Cualquier página web puede ofrecer un enlace así, por eso está desactivado hasta que lo actives. Los demás enlaces siempre funcionan.",
+    "pt": "Permite que os links start e toggle abram o microfone. Qualquer página da web pode oferecer um link assim, então fica desativado até você ativar. Os outros links sempre funcionam.",
+    "ru": "Разрешает ссылкам start и toggle включать микрофон. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остальные ссылки работают всегда.",
+    "fr": "Permet aux liens start et toggle d’ouvrir le micro. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Les autres liens fonctionnent toujours.",
+    "de": "Erlaubt den Links start und toggle, das Mikrofon zu öffnen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Die anderen Links funktionieren immer."
+  },
+  "Links": {
+    "ja": "リンク",
+    "ko": "링크",
+    "es": "Enlaces",
+    "pt": "Links",
+    "ru": "Ссылки",
+    "fr": "Liens",
+    "de": "Links"
+  },
+  "Links can't start dictation — turn it on in Settings → Shortcuts": {
+    "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
+    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 단축키에서 켜세요",
+    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Atajos",
+    "pt": "Links não podem iniciar o ditado; ative em Configurações → Atalhos",
+    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Сочетания клавиш»",
+    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Raccourcis",
+    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Kurzbefehle ein"
+  },
+  "No dictation to redo yet": {
+    "ja": "整形し直せる音声入力はまだありません",
+    "ko": "다시 다듬을 받아쓰기가 아직 없습니다",
+    "es": "Aún no hay ningún dictado que rehacer",
+    "pt": "Ainda não há ditado para refazer",
+    "ru": "Пока нет диктовки для повторной очистки",
+    "fr": "Aucune dictée à refaire pour l’instant",
+    "de": "Noch kein Diktat zum erneuten Bereinigen"
+  },
+  "Nothing to undo": {
+    "ja": "取り消せる挿入はありません",
+    "ko": "실행 취소할 삽입이 없습니다",
+    "es": "No hay nada que deshacer",
+    "pt": "Nada para desfazer",
+    "ru": "Нечего отменять",
+    "fr": "Rien à annuler",
+    "de": "Nichts rückgängig zu machen"
+  },
+  "Open Settings": {
+    "ja": "設定を開く",
+    "ko": "설정 열기",
+    "es": "Abrir Ajustes",
+    "pt": "Abrir Configurações",
+    "ru": "Открыть настройки",
+    "fr": "Ouvrir les réglages",
+    "de": "Einstellungen öffnen"
+  },
+  "Open the Scratchpad": {
+    "ja": "スクラッチパッドを開く",
+    "ko": "스크래치패드 열기",
+    "es": "Abrir el bloc de notas",
+    "pt": "Abrir o bloco de rascunho",
+    "ru": "Открыть черновик",
+    "fr": "Ouvrir le bloc-notes",
+    "de": "Notizblock öffnen"
+  },
+  "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.": {
+    "ja": "ショートカット、ランチャー、スクリプト、Stream Deck からこれらのリンクを開くと、OpenTypeless がその操作を行います。",
+    "ko": "단축어, 런처, 스크립트, Stream Deck에서 이 링크를 열면 OpenTypeless가 해당 동작을 합니다.",
+    "es": "Abre estos enlaces desde Atajos, un lanzador, un script o un Stream Deck, y OpenTypeless hará lo que indican.",
+    "pt": "Abra estes links pelo Atalhos, um iniciador, um script ou um Stream Deck, e o OpenTypeless faz o que eles dizem.",
+    "ru": "Откройте эти ссылки из «Быстрых команд», лаунчера, скрипта или Stream Deck — и OpenTypeless выполнит указанное действие.",
+    "fr": "Ouvrez ces liens depuis Raccourcis, un lanceur, un script ou un Stream Deck, et OpenTypeless fait ce qu’ils indiquent.",
+    "de": "Öffne diese Links aus Kurzbefehlen, einem Launcher, einem Skript oder einem Stream Deck, und OpenTypeless tut, was sie sagen."
+  },
+  "Open these links from a launcher, a script, a Stream Deck or the Run dialog, and OpenTypeless does what they say.": {
+    "ja": "ランチャー、スクリプト、Stream Deck、「ファイル名を指定して実行」からこれらのリンクを開くと、OpenTypeless がその操作を行います。",
+    "ko": "런처, 스크립트, Stream Deck, 실행 대화 상자에서 이 링크를 열면 OpenTypeless가 해당 동작을 합니다.",
+    "es": "Abre estos enlaces desde un lanzador, un script, un Stream Deck o el cuadro Ejecutar, y OpenTypeless hará lo que indican.",
+    "pt": "Abra estes links por um iniciador, um script, um Stream Deck ou a caixa Executar, e o OpenTypeless faz o que eles dizem.",
+    "ru": "Откройте эти ссылки из лаунчера, скрипта, Stream Deck или окна «Выполнить» — и OpenTypeless выполнит указанное действие.",
+    "fr": "Ouvrez ces liens depuis un lanceur, un script, un Stream Deck ou la boîte Exécuter, et OpenTypeless fait ce qu’ils indiquent.",
+    "de": "Öffne diese Links aus einem Launcher, einem Skript, einem Stream Deck oder dem Ausführen-Dialog, und OpenTypeless tut, was sie sagen."
+  },
+  "OpenTypeless settings": {
+    "ja": "OpenTypeless 設定",
+    "ko": "OpenTypeless 설정",
+    "es": "Ajustes de OpenTypeless",
+    "pt": "Configurações do OpenTypeless",
+    "ru": "Настройки OpenTypeless",
+    "fr": "Réglages OpenTypeless",
+    "de": "OpenTypeless-Einstellungen"
+  },
+  "Replace your settings with this file?": {
+    "ja": "このファイルで設定を置き換えますか？",
+    "ko": "이 파일로 설정을 바꿀까요?",
+    "es": "¿Reemplazar tus ajustes con este archivo?",
+    "pt": "Substituir suas configurações por este arquivo?",
+    "ru": "Заменить настройки содержимым этого файла?",
+    "fr": "Remplacer vos réglages par ce fichier ?",
+    "de": "Einstellungen durch diese Datei ersetzen?"
+  },
+  "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file.": {
+    "ja": "設定、用語集、スニペット、アプリごとの設定を 1 つのファイルに保存し、別の Mac や PC で読み込めます。API キーはファイルに含まれません。",
+    "ko": "설정, 어휘, 스니펫, 앱별 설정을 파일 하나로 저장해 다른 Mac이나 PC에서 가져올 수 있습니다. API 키는 파일에 들어가지 않습니다.",
+    "es": "Guarda tus ajustes, vocabulario, fragmentos y ajustes por app en un archivo que puedes importar en otro Mac o PC. Las claves de API nunca van en el archivo.",
+    "pt": "Salva suas configurações, vocabulário, trechos e configurações por app em um arquivo que você pode importar em outro Mac ou PC. As chaves de API nunca vão no arquivo.",
+    "ru": "Сохраняет настройки, словарь, фрагменты и настройки приложений в файл, который можно импортировать на другом Mac или ПК. Ключи API в файл не попадают.",
+    "fr": "Enregistre vos réglages, votre vocabulaire, vos extraits et vos réglages par app dans un fichier à importer sur un autre Mac ou PC. Les clés d’API n’y figurent jamais.",
+    "de": "Speichert Einstellungen, Vokabular, Textbausteine und App-Einstellungen in einer Datei, die du auf einem anderen Mac oder PC importieren kannst. API-Schlüssel stehen nie in der Datei."
+  },
+  "Settings file": {
+    "ja": "設定ファイル",
+    "ko": "설정 파일",
+    "es": "Archivo de ajustes",
+    "pt": "Arquivo de configurações",
+    "ru": "Файл настроек",
+    "fr": "Fichier de réglages",
+    "de": "Einstellungsdatei"
+  },
+  "Start or finish dictating": {
+    "ja": "音声入力を開始または終了",
+    "ko": "받아쓰기 시작 또는 끝내기",
+    "es": "Iniciar o terminar el dictado",
+    "pt": "Iniciar ou terminar o ditado",
+    "ru": "Начать или завершить диктовку",
+    "fr": "Lancer ou terminer la dictée",
+    "de": "Diktat starten oder beenden"
+  },
+  "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged": {
+    "ja": "アプリ自身の「元に戻す」で、挿入したばかりのテキストを取り消します。5 分以内、同じアプリで、変更されていない場合のみ",
+    "ko": "앱 자체의 실행 취소로 방금 넣은 텍스트를 되돌립니다. 5분 이내, 같은 앱에서, 바뀌지 않았을 때만",
+    "es": "Retira el texto que acaba de entrar con el Deshacer de la propia app: en cinco minutos, en la misma app y si no ha cambiado",
+    "pt": "Desfaz o texto que acabou de entrar com o Desfazer do próprio app: em até cinco minutos, no mesmo app e se não mudou",
+    "ru": "Убирает только что вставленный текст командой «Отменить» самого приложения: в течение пяти минут, в том же приложении и если текст не менялся",
+    "fr": "Retire le texte qui vient d’être inséré avec l’annulation de l’app : dans les cinq minutes, dans la même app, s’il n’a pas changé",
+    "de": "Nimmt den gerade eingefügten Text mit dem Widerrufen der App zurück: innerhalb von fünf Minuten, in derselben App und solange er unverändert ist"
+  },
+  "That isn't an OpenTypeless settings file.": {
+    "ja": "OpenTypeless の設定ファイルではありません。",
+    "ko": "OpenTypeless 설정 파일이 아닙니다.",
+    "es": "Ese no es un archivo de ajustes de OpenTypeless.",
+    "pt": "Esse não é um arquivo de configurações do OpenTypeless.",
+    "ru": "Это не файл настроек OpenTypeless.",
+    "fr": "Ce n’est pas un fichier de réglages OpenTypeless.",
+    "de": "Das ist keine OpenTypeless-Einstellungsdatei."
+  },
+  "The last insertion is more than five minutes old": {
+    "ja": "直前の挿入から 5 分以上たっています",
+    "ko": "마지막 삽입 후 5분이 넘게 지났습니다",
+    "es": "La última inserción tiene más de cinco minutos",
+    "pt": "A última inserção tem mais de cinco minutos",
+    "ru": "Последняя вставка была больше пяти минут назад",
+    "fr": "La dernière insertion date de plus de cinq minutes",
+    "de": "Die letzte Einfügung ist älter als fünf Minuten"
+  },
+  "The last insertion was in another app": {
+    "ja": "直前の挿入は別のアプリで行われました",
+    "ko": "마지막 삽입은 다른 앱에서 했습니다",
+    "es": "La última inserción fue en otra app",
+    "pt": "A última inserção foi em outro app",
+    "ru": "Последняя вставка была в другом приложении",
+    "fr": "La dernière insertion était dans une autre app",
+    "de": "Die letzte Einfügung war in einer anderen App"
+  },
+  "The last insertion was in another window": {
+    "ja": "直前の挿入は別のウインドウで行われました",
+    "ko": "마지막 삽입은 다른 창에서 했습니다",
+    "es": "La última inserción fue en otra ventana",
+    "pt": "A última inserção foi em outra janela",
+    "ru": "Последняя вставка была в другом окне",
+    "fr": "La dernière insertion était dans une autre fenêtre",
+    "de": "Die letzte Einfügung war in einem anderen Fenster"
+  },
+  "The text changed after it went in, so nothing was undone": {
+    "ja": "挿入後にテキストが変更されたため、取り消しませんでした",
+    "ko": "삽입 후 텍스트가 바뀌어 실행 취소하지 않았습니다",
+    "es": "El texto cambió después de entrar, así que no se deshizo nada",
+    "pt": "O texto mudou depois de entrar, então nada foi desfeito",
+    "ru": "Текст изменился после вставки, поэтому ничего не отменено",
+    "fr": "Le texte a changé après l’insertion, rien n’a donc été annulé",
+    "de": "Der Text hat sich nach dem Einfügen geändert, daher wurde nichts rückgängig gemacht"
+  },
+  "The {0} settings in the file replace yours. API keys stay as they are.": {
+    "ja": "ファイル内の {0} 件の設定で現在の設定を置き換えます。API キーはそのままです。",
+    "ko": "파일의 설정 {0}개가 현재 설정을 바꿉니다. API 키는 그대로 둡니다.",
+    "es": "Los {0} ajustes del archivo reemplazan los tuyos. Las claves de API no cambian.",
+    "pt": "As {0} configurações do arquivo substituem as suas. As chaves de API ficam como estão.",
+    "ru": "Настройки из файла ({0}) заменят текущие. Ключи API не изменятся.",
+    "fr": "Les {0} réglages du fichier remplacent les vôtres. Les clés d’API restent inchangées.",
+    "de": "Die {0} Einstellungen in der Datei ersetzen deine. API-Schlüssel bleiben, wie sie sind."
+  },
+  "There's nothing in that file to import.": {
+    "ja": "このファイルには読み込める設定がありません。",
+    "ko": "이 파일에는 가져올 설정이 없습니다.",
+    "es": "Ese archivo no tiene nada que importar.",
+    "pt": "Não há nada para importar nesse arquivo.",
+    "ru": "В этом файле нечего импортировать.",
+    "fr": "Ce fichier ne contient rien à importer.",
+    "de": "In dieser Datei gibt es nichts zu importieren."
+  },
+  "This entry can't be redone": {
+    "ja": "この記録は整形し直せません",
+    "ko": "이 기록은 다시 다듬을 수 없습니다",
+    "es": "Esta entrada no se puede rehacer",
+    "pt": "Este registro não pode ser refeito",
+    "ru": "Эту запись нельзя очистить заново",
+    "fr": "Cette entrée ne peut pas être refaite",
+    "de": "Dieser Eintrag kann nicht erneut bereinigt werden"
+  },
+  "This file is from {0}: shortcuts and app settings stay as they are.": {
+    "ja": "このファイルは {0} のものです。ショートカットとアプリごとの設定はそのままです。",
+    "ko": "이 파일은 {0}에서 만든 것입니다. 단축키와 앱별 설정은 그대로 둡니다.",
+    "es": "Este archivo es de {0}: los atajos y los ajustes por app no cambian.",
+    "pt": "Este arquivo é do {0}: atalhos e configurações por app ficam como estão.",
+    "ru": "Этот файл из {0}: сочетания клавиш и настройки приложений не изменятся.",
+    "fr": "Ce fichier provient de {0} : les raccourcis et les réglages par app restent inchangés.",
+    "de": "Diese Datei stammt von {0}: Kurzbefehle und App-Einstellungen bleiben, wie sie sind."
+  },
+  "Translate the last dictation into {0}": {
+    "ja": "前回の音声入力を{0}に翻訳",
+    "ko": "마지막 받아쓰기를 {0}(으)로 번역",
+    "es": "Traducir el último dictado a {0}",
+    "pt": "Traduzir o último ditado para {0}",
+    "ru": "Перевести последнюю диктовку: {0}",
+    "fr": "Traduire la dernière dictée en {0}",
+    "de": "Letztes Diktat übersetzen in: {0}"
+  },
+  "Undo last insertion": {
+    "ja": "直前の挿入を取り消す",
+    "ko": "마지막 삽입 실행 취소",
+    "es": "Deshacer la última inserción",
+    "pt": "Desfazer a última inserção",
+    "ru": "Отменить последнюю вставку",
+    "fr": "Annuler la dernière insertion",
+    "de": "Letzte Einfügung widerrufen"
+  },
+  "Redo clean-up": {
+    "ja": "整形し直す",
+    "ko": "다시 다듬기",
+    "es": "Rehacer limpieza",
+    "pt": "Refazer limpeza",
+    "ru": "Очистить заново",
+    "fr": "Refaire le nettoyage",
+    "de": "Erneut bereinigen"
   }
 }

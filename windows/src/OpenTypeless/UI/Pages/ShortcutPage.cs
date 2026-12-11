@@ -225,6 +225,7 @@ public sealed class ShortcutPage : PageBase
         }
         Body.Children.Add(actions);
         if (_actionRecorder.Message is { } actionMessage) Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, actionMessage));
+        Body.Children.Add(LinksSection());
         var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
 
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
@@ -245,6 +246,72 @@ public sealed class ShortcutPage : PageBase
                 L("这个组合会在所有应用里覆盖同名的快捷键。", "This combination overrides the same shortcut in every app.")));
         }
     }
+
+    /// <summary>
+    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and each one, to copy into a
+    /// launcher, a script or a Stream Deck.
+    /// </summary>
+    private CardSection LinksSection()
+    {
+        var section = new CardSection
+        {
+            Title = L("链接", "Links"),
+            Help = L("在启动器、脚本、Stream Deck 或“运行”对话框里打开这些链接，OpenTypeless 就会做对应的事。",
+                     "Open these links from a launcher, a script, a Stream Deck or the Run dialog, and OpenTypeless does what they say."),
+        };
+        var allowed = new ToggleSwitch { IsOn = _settings.LinksStartDictation, OnContent = "", OffContent = "", MinWidth = 0 };
+        allowed.Toggled += (_, _) => _settings.LinksStartDictation = allowed.IsOn;
+        section.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Microphone, Title = L("允许链接开始听写", "Let links start dictation"),
+            Help = L("打开后，start 和 toggle 链接可以打开麦克风。任何网页都能放这样的链接，所以默认关闭；其他链接不受影响。",
+                     "Lets the start and toggle links open the microphone. Any web page can offer such a link, so it's off until you turn it on. The other links always work."),
+            Trailing = allowed,
+        });
+        foreach (var link in AppLink.Examples)
+        {
+            section.Body.Add(new CardDivider());
+            var text = Ui.Text(link, TextRole.Caption, Ui.Secondary);
+            text.FontFamily = new FontFamily("Cascadia Mono,Consolas");
+            text.IsTextSelectionEnabled = true;
+            text.VerticalAlignment = VerticalAlignment.Center;
+            var icon = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
+            var copy = new Button { Content = icon, Padding = new Thickness(Space.S) };
+            Ui.Label(copy, L("复制链接", "Copy link"));
+            ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
+            copy.Click += async (_, _) =>
+            {
+                TextInserter.CopyToClipboard(link);
+                Ui.SetGlyph(icon, Glyphs.CheckMark);
+                await Task.Delay(1500);
+                Ui.SetGlyph(icon, Glyphs.Copy);
+            };
+            section.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.OpenInNew, Title = Summary(link),
+                Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { text, copy } },
+            });
+        }
+        return section;
+    }
+
+    /// <summary>What <paramref name="link"/> does, in a few words.</summary>
+    internal static string Summary(string link) => AppLink.Parse(link) switch
+    {
+        AppLink.Start => L("开始听写", "Start dictating"),
+        AppLink.Toggle => L("开始或结束听写", "Start or finish dictating"),
+        AppLink.Stop => L("结束听写并插入", "Finish and insert"),
+        AppLink.Cancel => L("取消听写", "Cancel the dictation"),
+        AppLink.PasteLast => ShortcutAction.PasteLastDictation.Title(),
+        AppLink.UndoLast => ShortcutAction.UndoLastInsertion.Title(),
+        AppLink.RedoLast { Choice: RedoChoice.CleanUp cleanUp } =>
+            L($"用「{cleanUp.Strength.DisplayName()}」重新整理上一条", $"Clean up the last dictation again: {cleanUp.Strength.DisplayName()}"),
+        AppLink.RedoLast { Choice: RedoChoice.Translate translate } =>
+            L($"把上一条翻译成{translate.Target.DisplayName}", $"Translate the last dictation into {translate.Target.DisplayName}"),
+        AppLink.Scratchpad => L("打开草稿本", "Open the Scratchpad"),
+        AppLink.Settings => L("打开设置", "Open Settings"),
+        _ => link,
+    };
 
     /// <summary>An action's shortcut, and buttons to record or clear it.</summary>
     private FrameworkElement ActionControls(ShortcutAction action)

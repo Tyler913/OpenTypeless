@@ -268,6 +268,16 @@ public sealed class AppSettings : INotifyPropertyChanged
         set => SetValue("playSounds", value);
     }
 
+    /// <summary>
+    /// Whether an opentypeless:// link may start a dictation (see <see cref="AppLink"/>). Off until the user turns it on:
+    /// any web page can open a link, and one that turns the microphone on mustn't work unasked.
+    /// </summary>
+    public bool LinksStartDictation
+    {
+        get => GetBool("linksStartDictation", false);
+        set => SetValue("linksStartDictation", value);
+    }
+
     public bool RestoreClipboard
     {
         get => GetBool("restoreClipboard", true);
@@ -1121,6 +1131,36 @@ public sealed class AppSettings : INotifyPropertyChanged
     }
 
     public void DeleteSnippet(Snippet snippet) => Snippets = Snippets.Where(s => s.Id != snippet.Id).ToList();
+
+    // MARK: Settings file
+
+    /// <summary>A copy of every saved setting, by name, for a settings file (see <see cref="SettingsTransfer"/>). API keys aren't in here.</summary>
+    public IReadOnlyDictionary<string, JsonNode?> StoredValues()
+    {
+        lock (_lock) return _store.ToDictionary(pair => pair.Key, pair => pair.Value?.DeepClone());
+    }
+
+    /// <summary>
+    /// Takes the settings a file holds (see <see cref="SettingsTransfer.Read"/>), saved at once, and tells everything that
+    /// watches the settings: each changed one by its property, then all of them.
+    /// </summary>
+    public void Import(IReadOnlyDictionary<string, JsonNode> values)
+    {
+        var changed = new List<string>();
+        lock (_lock)
+        {
+            foreach (var (key, value) in values)
+            {
+                if (JsonNode.DeepEquals(_store[key], value)) continue;
+                _store[key] = value.DeepClone();
+                changed.Add(key);
+            }
+            if (changed.Count > 0) Save();
+        }
+        // Stored under the property's name in camel case (playSounds → PlaySounds, hotkey → Hotkey, shortcuts → Shortcuts).
+        foreach (var key in changed) Raise(char.ToUpperInvariant(key[0]) + key[1..]);
+        if (changed.Count > 0) Raise("");
+    }
 
     // MARK: Storage
 

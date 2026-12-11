@@ -297,6 +297,10 @@ SPACING_STRICT = "design-spacing: strict"
 SPACING_EXEMPT = "spacing-exempt"
 # Files that must be marked `design-spacing: strict` (WO-24, and WO-23's two); others may be marked too.
 SPACING_STRICT_FILES = [
+    "macos/Sources/OpenTypeless/SettingsPages.swift",
+    "macos/Sources/OpenTypeless/AppsPage.swift",
+    "macos/Sources/OpenTypeless/Onboarding.swift",
+    "macos/Sources/OpenTypeless/ScratchpadWindow.swift",
     "macos/Sources/OpenTypeless/MenuPopover.swift",
     "windows/src/OpenTypeless/UI/PopoverWindow.cs",
 ]

@@ -6862,6 +6862,87 @@ extension Translations {
     "ru": "Найдено параметров: {0}",
     "fr": "{0} réglages trouvés",
     "de": "{0} Einstellungen gefunden"
+  },
+  "About": {
+    "ja": "情報",
+    "ko": "정보",
+    "es": "Acerca de",
+    "pt": "Sobre",
+    "ru": "О программе",
+    "fr": "À propos",
+    "de": "Info"
+  },
+  "Project page": {
+    "ja": "プロジェクトページ",
+    "ko": "프로젝트 페이지",
+    "es": "Página del proyecto",
+    "pt": "Página do projeto",
+    "ru": "Страница проекта",
+    "fr": "Page du projet",
+    "de": "Projektseite"
+  },
+  "Open source, MIT licence": {
+    "ja": "オープンソース、MIT ライセンス",
+    "ko": "오픈 소스, MIT 라이선스",
+    "es": "Código abierto, licencia MIT",
+    "pt": "Código aberto, licença MIT",
+    "ru": "Открытый код, лицензия MIT",
+    "fr": "Open source, licence MIT",
+    "de": "Open Source, MIT-Lizenz"
+  },
+  "Open the project page": {
+    "ja": "プロジェクトページを開く",
+    "ko": "프로젝트 페이지 열기",
+    "es": "Abrir la página del proyecto",
+    "pt": "Abrir a página do projeto",
+    "ru": "Открыть страницу проекта",
+    "fr": "Ouvrir la page du projet",
+    "de": "Projektseite öffnen"
+  },
+  "All releases": {
+    "ja": "すべてのリリース",
+    "ko": "모든 릴리스",
+    "es": "Todas las versiones",
+    "pt": "Todas as versões",
+    "ru": "Все выпуски",
+    "fr": "Toutes les versions",
+    "de": "Alle Versionen"
+  },
+  "Every version and what changed": {
+    "ja": "各バージョンと変更点",
+    "ko": "모든 버전과 변경 사항",
+    "es": "Cada versión y sus cambios",
+    "pt": "Cada versão e o que mudou",
+    "ru": "Все версии и что в них изменилось",
+    "fr": "Chaque version et ses changements",
+    "de": "Jede Version und was sich geändert hat"
+  },
+  "Open all releases": {
+    "ja": "すべてのリリースを開く",
+    "ko": "모든 릴리스 열기",
+    "es": "Abrir todas las versiones",
+    "pt": "Abrir todas as versões",
+    "ru": "Открыть все выпуски",
+    "fr": "Ouvrir toutes les versions",
+    "de": "Alle Versionen öffnen"
+  },
+  "Report an issue": {
+    "ja": "問題を報告",
+    "ko": "문제 신고",
+    "es": "Informar de un problema",
+    "pt": "Relatar um problema",
+    "ru": "Сообщить о проблеме",
+    "fr": "Signaler un problème",
+    "de": "Problem melden"
+  },
+  "Copy diagnostics first, under Updates": {
+    "ja": "先に「アップデート」で診断情報をコピー",
+    "ko": "먼저 '업데이트'에서 진단 정보를 복사하세요",
+    "es": "Copia antes el diagnóstico, en Actualizaciones",
+    "pt": "Copie antes o diagnóstico, em Atualizações",
+    "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
+    "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
+    "de": "Zuerst unter „Updates“ die Diagnose kopieren"
   }
 }
 

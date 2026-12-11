@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -275,7 +276,7 @@ struct ScratchpadSidebar: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            .padding(.bottom, 10)
+            .padding(.bottom, Space.s)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let deleted = model.deletedID {
@@ -290,7 +291,7 @@ struct ScratchpadSidebar: View {
                     .controlSize(.small)
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.vertical, Space.s)
             }
         }
     }
@@ -322,7 +323,7 @@ struct ScratchpadSidebar: View {
         .listRowBackground(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(selected ? Self.selectionFill : Color.clear)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 10) // spacing-exempt: the settings sidebar's selection inset (DESIGN.md, Scratchpad)
         )
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -371,7 +372,7 @@ struct ScratchpadDetail: View {
     }
 
     private func header(_ note: ScratchpadNote) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Text(L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)"))
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
@@ -397,7 +398,7 @@ struct ScratchpadDetail: View {
             .help(L("删除笔记", "Delete Note"))
             .accessibilityLabel(L("删除笔记", "Delete Note"))
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, ScratchpadEditor.margin + 5)
         .frame(height: 38)
     }
 

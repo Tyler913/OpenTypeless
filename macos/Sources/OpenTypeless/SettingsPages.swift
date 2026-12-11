@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 import AppKit
 import Combine
 import SwiftUI
@@ -121,7 +122,7 @@ struct GeneralPage: View {
                 CardDivider()
                 CardRow(title: L("测试麦克风", "Test microphone"),
                         subtitle: tester.isRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : nil) {
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.s) {
                         if tester.isRunning { LevelMeter(level: tester.level, peak: tester.peak).frame(width: 130) }
                         Button(tester.isRunning ? L("停止", "Stop") : L("测试", "Test")) {
                             if tester.isRunning { tester.stop() } else { tester.start(deviceUID: selectedMicrophoneUID) }
@@ -193,6 +194,8 @@ struct GeneralPage: View {
             SettingsFileSection(settings: settings)
 
             UpdatesSection(settings: settings)
+
+            AboutSection()
         }
         .onAppear { status.setWatching(true) }
         .onDisappear {
@@ -321,6 +324,51 @@ private struct UpdatesSection: View {
     }
 }
 
+/// Where the app comes from (WO-24), last on General as in settings-window apps: the repository and its licence, every
+/// release, and where to report a problem. The addresses are `ProjectLinks`'.
+private struct AboutSection: View {
+    var body: some View {
+        CardSection(title: L("关于", "About")) {
+            AboutRow(title: L("项目主页", "Project page"),
+                     subtitle: L("开源，MIT 许可证", "Open source, MIT licence"),
+                     action: L("打开项目主页", "Open the project page"),
+                     url: ProjectLinks.repository)
+            CardDivider()
+            AboutRow(title: L("所有版本", "All releases"),
+                     subtitle: L("每个版本及其改动", "Every version and what changed"),
+                     action: L("打开所有版本", "Open all releases"),
+                     url: ProjectLinks.releases)
+            CardDivider()
+            AboutRow(title: L("报告问题", "Report an issue"),
+                     subtitle: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+                     action: L("报告问题", "Report an issue"),
+                     url: ProjectLinks.newIssue)
+        }
+    }
+}
+
+/// A row of About: what the page is, a line under it, and an icon-only button that opens it in the browser, named (and
+/// with a tooltip saying) what it does.
+private struct AboutRow: View {
+    let title: String
+    let subtitle: String
+    let action: String
+    let url: URL
+
+    var body: some View {
+        CardRow(title: title, subtitle: subtitle) {
+            Button { NSWorkspace.shared.open(url) } label: {
+                Image(systemName: "arrow.up.right.square").frame(width: IconSize.medium)
+            }
+            // Small and bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help(action)
+            .accessibilityLabel(action)
+        }
+    }
+}
+
 /// A number and the stepper that changes it, side by side (a form would otherwise put the number at the row's start).
 private struct ValueStepper: View {
     let text: String
@@ -329,7 +377,7 @@ private struct ValueStepper: View {
     var step = 1
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.xs) {
             Text(text).monospacedDigit()
             Stepper(text, value: $value, in: range, step: step).labelsHidden()
         }
@@ -499,7 +547,7 @@ struct ShortcutPage: View {
         let hotkey = settings.hotkey
         PageScaffold(page: .shortcut) {
             CardSection(title: L("听写快捷键", "Dictation shortcut"), help: hotkeyHelp) {
-                HStack(spacing: 14) {
+                HStack(spacing: Space.m) {
                     if recorder.isRecording {
                         RecordingPlaceholder()
                     } else {
@@ -535,14 +583,14 @@ struct ShortcutPage: View {
                         .controlSize(.small)
                     }
                 }
-                .rowPadding(.all, 14)
+                .rowPadding(.all, Space.l)
                 if let message = recorder.message {
                     Text(message)
                         .textStyle(.caption)
                         .foregroundStyle(.orange)
                         .fixedSize(horizontal: false, vertical: true)
-                        .rowPadding(.horizontal, 14)
-                        .rowPadding(.bottom, 10)
+                        .rowPadding(.horizontal, Space.l)
+                        .rowPadding(.bottom, Space.s)
                 }
                 CardDivider()
                 // The common choices, one click each; a recorded shortcut selects none of them.
@@ -560,7 +608,7 @@ struct ShortcutPage: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .rowPadding(.all, 10)
+                .rowPadding(.all, Space.m)
             }
 
             CommandModeSection(settings: settings)
@@ -1031,7 +1079,7 @@ private struct ProviderCard: View {
                             Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                         }
                     }
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.m) {
                         if let url = id.keysURL {
                             Link(destination: url) {
                                 Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
@@ -1069,7 +1117,7 @@ private struct ProviderCard: View {
                             .disabled(testing || settings.endpoint(for: id) == nil)
                     }
                 }
-                .rowPadding(.all, 14)
+                .rowPadding(.all, Space.l)
             }
         }
     }
@@ -1395,7 +1443,7 @@ private struct OnDeviceModelRow: View {
             } else if let locale, let status = models.statuses[locale] {
                 switch status {
                 case let .downloading(fraction):
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.s) {
                         Text(L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%"))
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
@@ -1405,7 +1453,7 @@ private struct OnDeviceModelRow: View {
                     }
                     .padding(.vertical, 2)
                 case let .failed(message):
-                    HStack(spacing: 10) {
+                    HStack(spacing: Space.s) {
                         Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                         Text(L("语音模型下载失败", "Couldn't download the speech model"))
                             .textStyle(.body)
@@ -1596,13 +1644,13 @@ private struct PriceRow: View {
             if provider == .openrouter {
                 Text(openRouterPrice).textStyle(.caption).foregroundStyle(.secondary)
             } else if speech {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.xs) {
                     field(\.perMinute)
                     Text(L("美元/分钟", "$/min")).textStyle(.caption).foregroundStyle(.secondary)
                 }
                 .disabled(trimmedModel.isEmpty)
             } else {
-                HStack(spacing: 6) {
+                HStack(spacing: Space.xs) {
                     Text(L("输入", "In")).textStyle(.caption).foregroundStyle(.secondary)
                     field(\.inputPerMillion)
                     Text(L("输出", "Out")).textStyle(.caption).foregroundStyle(.secondary)
@@ -1667,7 +1715,7 @@ private struct SpendLimitSection: View {
             if settings.spendLimitEnabled {
                 CardDivider()
                 CardRow(title: L("上限", "Limit"), subtitle: spentLine) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.xs) {
                         TextField("$", value: Binding<Double>(
                             get: { settings.monthlySpendLimit },
                             set: { settings.monthlySpendLimit = $0.isFinite ? max(0, $0) : 0 }
@@ -1702,7 +1750,7 @@ private struct ModelField: View {
     let models: [APIClient.ModelInfo]
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             TextField(L("模型 ID", "Model ID"), text: $text, prompt: Text(L("模型 ID", "Model ID")))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
@@ -1812,8 +1860,8 @@ struct StylePage: View {
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .rowPadding(.horizontal, 14)
-                            .rowPadding(.vertical, 9)
+                            .rowPadding(.horizontal, Space.l)
+                            .rowPadding(.vertical, Space.s)
                     }
                     .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
                 }
@@ -2080,11 +2128,11 @@ struct NoteEditor: View {
                 // The halo, just outside the field.
                 RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
                     .strokeBorder(Brand.ink.opacity(focused ? 0.08 : 0), lineWidth: 3)
-                    .padding(-3)
+                    .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
                     .allowsHitTesting(false)
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
-            .rowPadding(.all, 10)
+            .rowPadding(.all, Space.m)
     }
 }
 
@@ -2168,7 +2216,7 @@ private struct VocabularyChips: View {
                 Text(message).textStyle(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .rowPadding(.horizontal, 14)
+        .rowPadding(.horizontal, Space.l)
         .rowPadding(.vertical, 12)
     }
 
@@ -2222,9 +2270,9 @@ private struct VocabularyChip: View {
             .help(L("移除 \(term)", "Remove \(term)"))
             .accessibilityLabel(L("移除 \(term)", "Remove \(term)"))
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 6)
-        .padding(.vertical, 3)
+        .padding(.leading, Space.m)
+        .padding(.trailing, Space.xs)
+        .padding(.vertical, Space.xs)
         .overlay(Capsule().strokeBorder(Brand.ink.opacity(0.4)))
         .accessibilityElement(children: .contain)
     }
@@ -2262,8 +2310,8 @@ private struct SnippetList: View {
                 Button { editing = Snippet(trigger: "", expansion: "") } label: {
                     Label(L("添加快捷短语", "Add Snippet"), systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .rowPadding(.horizontal, 14)
-                        .rowPadding(.vertical, 10)
+                        .rowPadding(.horizontal, Space.l)
+                        .rowPadding(.vertical, Space.s)
                 }
                 .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
             }
@@ -2277,7 +2325,7 @@ private struct SnippetRow: View {
     let onDelete: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.m) {
             Button(action: onEdit) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(snippet.trigger).textStyle(.headline)
@@ -2297,7 +2345,7 @@ private struct SnippetRow: View {
                 .help(L("删除", "Delete"))
                 .accessibilityLabel(L("删除", "Delete"))
         }
-        .rowPadding(.horizontal, 14)
+        .rowPadding(.horizontal, Space.l)
         .rowPadding(.vertical, 8)
     }
 }
@@ -2340,14 +2388,14 @@ private struct SnippetEditor: View {
             TextEditor(text: $expansion)
                 .textStyle(.body)
                 .scrollContentBackground(.hidden)
-                .padding(6)
+                .padding(Space.s)
                 .frame(height: 100)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
                 .overlay(alignment: .topLeading) {
                     if expansion.isEmpty {
                         Text(L("替换成的内容，可以多行", "What goes in instead (can be several lines)"))
                             .textStyle(.body).foregroundStyle(.tertiary)
-                            .padding(.horizontal, 11).padding(.vertical, 6)
+                            .padding(.horizontal, Space.s + 5).padding(.vertical, Space.s)
                             .allowsHitTesting(false)
                     }
                 }
@@ -2373,8 +2421,8 @@ private struct SnippetEditor: View {
             }
             .controlSize(.small)
         }
-        .rowPadding(.horizontal, 14)
-        .rowPadding(.vertical, 10)
+        .rowPadding(.horizontal, Space.l)
+        .rowPadding(.vertical, Space.s)
     }
 }
 
@@ -2383,7 +2431,7 @@ private struct LearnedTermRow: View {
     let onForget: () -> Void
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Text(learned.term).textStyle(.headline)
             Text(L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", ")))
                 .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
@@ -2393,7 +2441,7 @@ private struct LearnedTermRow: View {
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
                 .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
         }
-        .rowPadding(.horizontal, 14)
+        .rowPadding(.horizontal, Space.l)
         .rowPadding(.vertical, 8)
     }
 }

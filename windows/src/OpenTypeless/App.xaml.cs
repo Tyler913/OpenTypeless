@@ -70,8 +70,8 @@ public partial class App : Application
         AppLog.ShowCopied = () => _controller.Hud.Show(new HudPhase.Copied(), 1.6);
         _tray = new TrayIcon();
         TextInserter.ClipboardOwner = _tray.Hwnd;
-        _popover = new PopoverWindow(_controller, page => ShowSettings(page), Quit);
-        _trayMenu = new TrayMenu(_controller, page => ShowSettings(page), Quit);
+        _popover = new PopoverWindow(_controller, page => ShowSettings(page, SettingsOpenSource.Popover), Quit);
+        _trayMenu = new TrayMenu(_controller, page => ShowSettings(page, SettingsOpenSource.Menu), Quit);
         _tray.Clicked += rect => _popover.Toggle(rect);
         // The secondary click (and Shift+F10 or the Menu key) shows the command menu; an open panel closes first.
         _tray.ContextMenuRequested += point =>
@@ -108,13 +108,13 @@ public partial class App : Application
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
-        _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page));
+        _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
         // Launching the app again (Start menu, Explorer) shows Home, like reopening it on macOS.
         Program.ActivationRequested += () => dispatcher.TryEnqueue(() =>
         {
-            if (_onboarding != null) _onboarding.Show(); else ShowSettings(SettingsPage.Home);
+            if (_onboarding != null) _onboarding.Show(); else ShowSettings(SettingsPage.Home, SettingsOpenSource.Dock);
         });
         // An opentypeless:// link opened while the app runs (see LinkProtocol).
         Program.LinkRequested += link => dispatcher.TryEnqueue(() => FollowLink(link));
@@ -150,13 +150,13 @@ public partial class App : Application
             _onboarding.Show();
         }
         // Otherwise ask for what we need up front, so the first dictation just works.
-        else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General);
-        else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page));
+        else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General, SettingsOpenSource.Launch);
+        else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
         // Started by a link: the link is what was asked for, not Home.
         else if (Program.LaunchLink is { } link) FollowLink(link);
         // A manual launch opens Home (new tray icons start hidden in the overflow area, so it also shows the app is
         // running); starting at sign-in stays in the tray unless the user asked for Home then too.
-        else if (!Program.LaunchedAtLogin || _settings.ShowHomeAtLogin) ShowSettings(SettingsPage.Home);
+        else if (!Program.LaunchedAtLogin || _settings.ShowHomeAtLogin) ShowSettings(SettingsPage.Home, SettingsOpenSource.Launch);
     }
 
     /// <summary>Follows an opentypeless:// link (see <see cref="TypelessCore.AppLink"/>); anything else is ignored.</summary>
@@ -197,15 +197,15 @@ public partial class App : Application
     /// <summary>After the guide: the page for whatever is still missing, or Home.</summary>
     private void ShowSetupOrHome()
     {
-        if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General);
-        else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page));
-        else ShowSettings(SettingsPage.Home);
+        if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General, SettingsOpenSource.Launch);
+        else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
+        else ShowSettings(SettingsPage.Home, SettingsOpenSource.Launch);
     }
 
-    private void ShowSettings(SettingsPage? page)
+    private void ShowSettings(SettingsPage? page, SettingsOpenSource from)
     {
         _settingsWindow ??= new SettingsWindow(_controller);
-        _settingsWindow.Show(page);
+        _settingsWindow.Show(page, from: from);
     }
 
     private void Quit()

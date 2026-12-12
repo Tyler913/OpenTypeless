@@ -7018,5 +7018,23 @@
     "ru": "Свёрнуто",
     "fr": "Réduit",
     "de": "Zugeklappt"
+  },
+  "1 file skipped: not audio or video": {
+    "ja": "1 個のファイルをスキップしました：音声でも動画でもありません",
+    "ko": "파일 1개를 건너뛰었습니다: 오디오나 동영상이 아닙니다",
+    "es": "Se omitió 1 archivo: no es audio ni vídeo",
+    "pt": "1 arquivo ignorado: não é áudio nem vídeo",
+    "ru": "Пропущен 1 файл: это не аудио и не видео",
+    "fr": "1 fichier ignoré : ni audio ni vidéo",
+    "de": "1 Datei übersprungen: weder Audio noch Video"
+  },
+  "{0} files skipped: not audio or video": {
+    "ja": "{0} 個のファイルをスキップしました：音声でも動画でもありません",
+    "ko": "파일 {0}개를 건너뛰었습니다: 오디오나 동영상이 아닙니다",
+    "es": "Se omitieron {0} archivos: no son audio ni vídeo",
+    "pt": "{0} arquivos ignorados: não são áudio nem vídeo",
+    "ru": "Пропущено файлов: {0} — это не аудио и не видео",
+    "fr": "{0} fichiers ignorés : ni audio ni vidéo",
+    "de": "{0} Dateien übersprungen: weder Audio noch Video"
   }
 }

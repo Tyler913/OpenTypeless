@@ -89,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
             let page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:))
-            Task { @MainActor in self?.settingsWindow.show(page: page) }
+            Task { @MainActor in self?.settingsWindow.show(page: page, from: .link) }
         }
 
         controller.refreshModelInfo()
@@ -120,12 +120,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.microphoneGranted { Permissions.requestMicrophone { _ in } }
         if !Permissions.accessibilityGranted {
             Permissions.promptAccessibility()
-            settingsWindow.show(page: .general)
+            settingsWindow.show(page: .general, from: .launch)
         } else if !settings.speechReady {
-            settingsWindow.show(page: .providers)
+            settingsWindow.show(page: .providers, from: .launch)
         } else if !(launchedAtLogin || LaunchAtLogin.wasLaunchedAtLogin()) || settings.showHomeAtLogin {
             // A manual launch opens Home; starting at login stays in the menu bar unless the user asked for Home then too.
-            settingsWindow.show(page: .home)
+            settingsWindow.show(page: .home, from: .launch)
         }
     }
 
@@ -138,11 +138,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// After the guide: the page for whatever is still missing, or Home.
     private func showSetupOrHome() {
         if !Permissions.accessibilityGranted {
-            settingsWindow.show(page: .general)
+            settingsWindow.show(page: .general, from: .launch)
         } else if !settings.speechReady {
-            settingsWindow.show(page: .providers)
+            settingsWindow.show(page: .providers, from: .launch)
         } else {
-            settingsWindow.show(page: .home)
+            settingsWindow.show(page: .home, from: .launch)
         }
     }
 
@@ -159,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let files = urls.filter { $0.isFileURL }
         guard !files.isEmpty else { return }
-        settingsWindow.show(page: .history)
+        settingsWindow.show(page: .history, from: .link)
         controller.files.offer(files)
     }
 
@@ -181,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Opening the app again from Finder/Spotlight shows Home (or the guide, while it's open).
-        if onboarding.isShown { onboarding.bringToFront() } else { settingsWindow.show(page: .home) }
+        if onboarding.isShown { onboarding.bringToFront() } else { settingsWindow.show(page: .home, from: .dock) }
         return false
     }
 
@@ -236,10 +236,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showPageAction(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String, let page = SettingsPage(rawValue: raw) else { return }
-        settingsWindow.show(page: page, landsOnIssue: false)
+        settingsWindow.show(page: page, landsOnIssue: false, from: .menu)
     }
 
-    @objc private func openSettingsAction() { settingsWindow.show() }
+    @objc private func openSettingsAction() { settingsWindow.show(from: .menu) }
 
     // MARK: - Status item + popover
 
@@ -252,9 +252,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         popover = StatusPopover(rootView: MenuPopoverView(
             controller: controller,
-            openSettings: { [weak self] page in self?.settingsWindow.show(page: page) },
+            openSettings: { [weak self] page in self?.openSettingsFromPopover(page) },
             close: { [weak self] in self?.popover.close() }
         ))
+    }
+
+    /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
+    /// the next turn of the run loop, once the panel's window has given up the key status, so the app is activated and
+    /// the window made key once.
+    private func openSettingsFromPopover(_ page: SettingsPage?) {
+        popover.closeAtOnce()
+        DispatchQueue.main.async { [weak self] in self?.settingsWindow.show(page: page, from: .popover) }
     }
 
     /// A left click opens or closes the panel; a right click, or a left click with Control held, shows the command menu
@@ -305,8 +313,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return menu
     }
 
-    @objc private func menuOpenSettings() { settingsWindow.show(page: nil) }
-    @objc private func menuOpenHistory() { settingsWindow.show(page: .history) }
+    @objc private func menuOpenSettings() { settingsWindow.show(page: nil, from: .menu) }
+    @objc private func menuOpenHistory() { settingsWindow.show(page: .history, from: .menu) }
     @objc private func menuOpenScratchpad() { ScratchpadWindowController.shared.show() }
     /// Into the app in front, which a status item's menu doesn't take focus from (see `SessionController.pasteLastDictation`).
     @objc private func menuPasteLast() { controller.pasteLastDictation(releasing: nil) }

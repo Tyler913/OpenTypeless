@@ -792,6 +792,14 @@ extension PageScaffold where Accessory == EmptyView {
     }
 }
 
+/// Where an opening of the settings window came from, for its `app.log` line (`settings-open from=…`): the menu-bar
+/// panel, a menu (the status item's command menu, the app menu, ⌘1…⌘8), the Dock or Finder opening the app again, a
+/// link or a request from inside the app (opentypeless://, a file opened with the app, a Fix), or the launch itself.
+/// The same names as on Windows.
+enum SettingsOpenSource: String {
+    case popover, menu, dock, link, launch
+}
+
 /// Opens / focuses the settings window.
 @MainActor
 final class SettingsWindowController: NSObject, NSWindowDelegate {
@@ -807,9 +815,17 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// Opens the window, on `page` if one is given (with none, on the page it showed last). On a page that fixes a
     /// current setup issue (the launch, the panel's and Home's Fix), it lands on the fix: the permission's row, the
     /// provider's card. `landsOnIssue` false (⌘1…⌘8) opens the page as a sidebar click does.
-    func show(page: SettingsPage? = nil, landsOnIssue: Bool = true) {
-        if let page { navigation.page = page }
-        navigation.isWindowOpen = true
+    ///
+    /// One step, so the sidebar draws once (WO-28: its material flickered dark and grey when it opened from the panel):
+    /// only values that change are published (each write redraws the sidebar, equal or not), the app is activated and
+    /// the window made key once, and nothing here gives the search field the focus (only ⌘F does).
+    func show(page: SettingsPage? = nil, landsOnIssue: Bool = true, from source: SettingsOpenSource = .link) {
+        // An opening, not a page switch in the window already in front: logged once.
+        let opening = !(NSApp.isActive && window?.isVisible == true && window?.isKeyWindow == true)
+        if opening { AppLog.info("settings", "settings-open from=\(source.rawValue)") }
+        let appearing = window?.isVisible != true
+        if let page, navigation.page != page { navigation.page = page }
+        if !navigation.isWindowOpen { navigation.isWindowOpen = true }
         PermissionsMonitor.shared.setWatching(true, by: .settingsWindow)
         if window == nil {
             let window = Self.makeWindow(navigation: navigation, controller: controller)
@@ -825,8 +841,18 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         if let page, landsOnIssue, let anchor = Self.issueAnchor(on: page) { navigation.land(on: anchor) }
         updateTitle()
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+        guard let window = window else { return }
+        if !(window.isVisible && window.isKeyWindow) { window.makeKeyAndOrderFront(nil) }
+        if appearing { keepSearchFieldUnfocused(in: window) }
+    }
+
+    /// A window coming on screen may give the first control that takes typing the focus on its own: here the sidebar's
+    /// search field, which the sidebar's list can then take back, two changes of focus that each redraw the sidebar as
+    /// it opens. Taken back in the same turn, before anything is drawn; ⌘F (`focusSettingsSearch`) still gives it the focus.
+    private func keepSearchFieldUnfocused(in window: NSWindow) {
+        guard let editor = window.firstResponder as? NSTextView, editor.delegate is NSSearchField else { return }
+        window.makeFirstResponder(nil)
     }
 
     /// The first current setup issue's fix on `page`, if any.

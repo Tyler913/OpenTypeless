@@ -47,12 +47,23 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
         self.button = button
         PermissionsMonitor.shared.setWatching(true, by: .popover)
         popover.contentSize = fittingSize()
+        // Its fade back, after `closeAtOnce` turned it off.
+        popover.animates = true
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         host.view.window?.makeKey()
     }
 
     func close() {
         popover.performClose(nil)
+    }
+
+    /// Gone at once, with no fade (WO-28), before the settings window opens: a popover fading out still has its window
+    /// on screen, and key, so the settings window's sidebar was drawn as inactive, active and inactive again while the
+    /// two windows passed the key status between them.
+    func closeAtOnce() {
+        guard popover.isShown else { return }
+        popover.animates = false
+        popover.close()
     }
 
     func popoverDidShow(_ notification: Notification) {

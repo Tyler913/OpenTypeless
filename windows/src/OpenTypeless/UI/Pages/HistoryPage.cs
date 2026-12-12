@@ -1409,8 +1409,12 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private async Task OfferFiles(IEnumerable<string> paths)
     {
-        var media = paths.Where(AudioLoader.IsMedia).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        // Every file dropped or picked at once; the ones that aren't audio or video are said once, as a count (WO-28).
+        var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var media = files.Where(AudioLoader.IsMedia).ToList();
+        var skipped = files.Count - media.Count;
         if (media.Count == 0 || _confirming || XamlRoot == null) return;
+        if (files.Count > 1) AppLog.Info("files", $"offered {media.Count}, skipped {skipped}");
         _confirming = true;
         try
         {
@@ -1439,6 +1443,7 @@ public sealed class HistoryPage : PageBase
                 list.Children.Add(row);
             }
             var estimate = Ui.Text(L("正在读取文件长度…", "Reading how long the files are…"), TextRole.Caption, Ui.Secondary, wrap: true);
+            var skippedLine = skipped > 0 ? Ui.Text(SkippedLine(skipped), TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true) : null;
             var cleanUp = new ToggleSwitch
             {
                 IsOn = cleansUp && _settings.FileCleanUp, IsEnabled = cleansUp,
@@ -1463,6 +1468,8 @@ public sealed class HistoryPage : PageBase
                     }),
                 },
             };
+            // Under the files, above the estimate, as on macOS.
+            if (skippedLine != null) content.Children.Insert(1, skippedLine);
             if (issue is { } missing) content.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, missing.Message));
             content.Children.Add(Ui.Text(L("结果保存在历史记录里，不会粘贴。", "The text is kept in History; nothing is pasted."), TextRole.Caption,
                                          Ui.Tertiary, wrap: true));
@@ -1527,6 +1534,11 @@ public sealed class HistoryPage : PageBase
             _confirming = false;
         }
     }
+
+    /// <summary>"2 files skipped: not audio or video", once for all of them.</summary>
+    private static string SkippedLine(int count) => count == 1
+        ? L("已跳过 1 个文件：不是音频或视频", "1 file skipped: not audio or video")
+        : L($"已跳过 {count} 个文件：不是音频或视频", $"{count} files skipped: not audio or video");
 
     /// <summary>"1 h 12 min in all; speech-to-text should cost about $0.43 (whisper-1 at $0.006/min). Silence isn't sent."</summary>
     private string Estimate(double seconds)

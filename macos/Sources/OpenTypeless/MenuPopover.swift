@@ -14,6 +14,7 @@ struct MenuPopoverView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var permissions = PermissionsMonitor.shared
     @ObservedObject var usage = UsageStore.shared
+    /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
     let close: () -> Void
     /// Snapshots only (`UISnapshots`): the state to draw instead of the controller's, held still as with Reduce Motion,
@@ -138,7 +139,7 @@ struct MenuPopoverView: View {
                 ForEach(items, id: \.text) { item in
                     // The triangle in the system's own yellow (multicolor, see `Banner`).
                     Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
-                        Button(L("设置", "Fix")) { close(); openSettings(item.page) }.controlSize(.small)
+                        Button(L("设置", "Fix")) { openSettings(item.page) }.controlSize(.small)
                     }
                 }
                 if let failed = failedRecord {
@@ -206,8 +207,8 @@ struct MenuPopoverView: View {
     /// The panel's commands, as rows like a menu-bar extra's (Wi-Fi, Bluetooth): an outline symbol and a title.
     private var footer: some View {
         VStack(spacing: 0) {
-            MenuRow(symbol: "gearshape", title: L("设置", "Settings")) { close(); openSettings(nil) }
-            MenuRow(symbol: "clock", title: L("历史", "History")) { close(); openSettings(.history) }
+            MenuRow(symbol: "gearshape", title: L("设置", "Settings")) { openSettings(nil) }
+            MenuRow(symbol: "clock", title: L("历史", "History")) { openSettings(.history) }
             MenuRow(symbol: ShortcutAction.openScratchpad.symbol, title: L("草稿本", "Scratchpad"),
                     shortcut: settings.shortcut(for: .openScratchpad)?.displayName) {
                 close()

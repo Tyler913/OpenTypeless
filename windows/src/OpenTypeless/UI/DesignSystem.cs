@@ -37,6 +37,16 @@ public static class Brand
     public static readonly (uint Light, uint Dark) Voice = (0xA86400, 0xFFB020); // token: voice
     /// <summary>Amber fills: the heatmap, level bars, the recording state, the onboarding wash.</summary>
     public static readonly (uint Light, uint Dark) VoiceFill = (0xFFA000, 0xFFB020); // token: voiceFill
+    /// <summary>
+    /// The heatmap's in-between levels (1–3; level 4 is <see cref="VoiceFill"/>) and the 30-day chart's past days
+    /// (<see cref="Heat2"/>). Opaque, so that in Dark they stay amber: voiceFill faded over the grey card lost its
+    /// saturation and read as brown. Light: what voiceFill at 30, 50 and 75 % made on the light card. Dark: a ramp from
+    /// ember (redder and darker) up toward voiceFill, every level at hue 30–42° and HSV saturation at least 0.85, level 1
+    /// at least 1.8:1 on the card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py).
+    /// </summary>
+    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0xA75C0D); // token: heat.1
+    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0xC07613); // token: heat.2
+    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xDB931A); // token: heat.3
     /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>

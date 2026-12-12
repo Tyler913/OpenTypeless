@@ -57,6 +57,14 @@ enum Brand {
     static let voice = Color.dynamic(light: 0xA86400, dark: 0xFFB020) // token: voice
     /// Amber fills: the heatmap, level bars, the recording state, the onboarding wash.
     static let voiceFill = Color.dynamic(light: 0xFFA000, dark: 0xFFB020) // token: voiceFill
+    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`) and the 30-day chart's past days (`heat2`). Opaque,
+    /// so that in Dark mode they stay amber: `voiceFill` faded over the grey card lost its saturation and read as brown.
+    /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
+    /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
+    /// card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py checks it).
+    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0xA75C0D) // token: heat.1
+    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0xC07613) // token: heat.2
+    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xDB931A) // token: heat.3
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.

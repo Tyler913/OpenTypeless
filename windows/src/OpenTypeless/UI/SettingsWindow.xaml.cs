@@ -15,6 +15,13 @@ namespace OpenTypeless.UI;
 
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
+/// <summary>
+/// Where an opening of the settings window came from, for its app.log line (<c>settings-open from=…</c>): the tray
+/// panel, the tray icon's menu, the app launched again (Start, Explorer: the Dock's counterpart), a link or a request from
+/// inside the app (opentypeless://, a Fix), or the launch itself. The same names as on macOS.
+/// </summary>
+public enum SettingsOpenSource { Popover, Menu, Dock, Link, Launch }
+
 /// <summary>The settings window: a Mica window with a sidebar of eight pages, kept alive while hidden.</summary>
 public sealed partial class SettingsWindow : Window
 {
@@ -112,21 +119,32 @@ public sealed partial class SettingsWindow : Window
     /// Shows the window, on <paramref name="page"/> if one is given (else the page it showed last). On a page that fixes a
     /// current setup issue (the launch, the tray panel's Fix), it lands on the fix (<see cref="SetupIssues.Anchor"/>);
     /// <paramref name="landsOnIssue"/> false opens the page as a sidebar click does.
+    /// <para>
+    /// One step, as on macOS (WO-28): the page shown already isn't built again, the window is shown and activated only
+    /// when it isn't the window in front already, and the sidebar's item takes the focus only then, so the NavigationView
+    /// isn't selected or focused again on an activation. One app.log line per opening (<paramref name="from"/>).
+    /// </para>
     /// </summary>
-    public void Show(SettingsPage? page = null, bool landsOnIssue = true)
+    public void Show(SettingsPage? page = null, bool landsOnIssue = true, SettingsOpenSource from = SettingsOpenSource.Link)
     {
+        // An opening, not a page switch in the window already in front.
+        var opening = !AppWindow.IsVisible || Win32.GetForegroundWindow() != Hwnd;
+        if (opening) AppLog.Info("settings", "settings-open from=" + from.ToString().ToLowerInvariant());
         if (page is { } p)
         {
             if (landsOnIssue && !UISnapshots.Active && SetupIssues.Anchor(_settings, p) is { } anchor) Land(anchor);
-            else Navigate(p);
+            else if (!Shows(p)) Navigate(p);
         }
         else if (PageHost.Content == null) Navigate(_page);
-        AppWindow.Show();
-        Activate();
-        ForegroundHelper.Bring(Hwnd);
-        // Programmatic focus on the selected page's item: no keyboard focus rectangle on the first item.
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
-            () => (Nav.SelectedItem as Control)?.Focus(FocusState.Programmatic));
+        if (opening)
+        {
+            AppWindow.Show();
+            Activate();
+            ForegroundHelper.Bring(Hwnd);
+            // Programmatic focus on the selected page's item: no keyboard focus rectangle on the first item.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () => (Nav.SelectedItem as Control)?.Focus(FocusState.Programmatic));
+        }
         _refresh.Start();
         UpdateSetupBadges();
     }

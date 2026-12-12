@@ -1,5 +1,71 @@
 # Handoff: continuing the self-evolution loop
 
+*Updated 2026-12-12 at the pause after 2.13.0, at the owner's request. Round 6 was planned and its three orders were
+written, but nothing of round 6 is merged, built or judged.*
+
+Read [README.md](README.md) first (the roles and the loop), then this page.
+
+## Where things stand
+
+**Released:** 2.12.0 (round 4, PR #87) and 2.13.0 (round 5, PR #88) are merged into `main` and tagged by the owner.
+
+| Point | Σ | Score |
+|---|---:|---:|
+| 2.11.0 baseline (round 4 start) | 665.875 | 6.66 |
+| Round 4 final, 2.12.0 | 676.25 | 6.76 |
+| Round 5 final, 2.13.0 | 684.75 | 6.85 |
+| Round 6 plan (expected, not reached) | 694.375 | 6.94 |
+
+Details are in [scorecard.md](scorecard.md) ("Round 4 final", "Round 5 final", "Round 6 plan") and the reviews in
+[reviews/](reviews/).
+
+## Round 6: where it stopped
+
+Plan: branch **`claude/evolution-round-6`** (plan commit `0078123`, then main merged in at `569b0ac`).
+Orders and merge rules: [work-orders/INDEX.md](work-orders/INDEX.md), "Round 6".
+
+Each order was done by a worker on its own branch, pushed and **not merged, not built in CI, not judged**:
+
+| WO | Title | Branch, head | Worker's notes |
+|---|---|---|---|
+| WO-25 | Type and colour (CJK headings on Windows, opaque dark amber ramp, Windows keycap edge, Home strict) | `claude/wo-25`, `fa83e88` | All 3 local checks pass. Risks: a comma-separated FontFamily list set in code, `ContentControlThemeFontFamily` at runtime. |
+| WO-26 | Settings frame finished (macOS title hairline, sidebar edges, search text colour, landing focus; Windows one-line results, no rebuild, no notch; live search/landing pictures) | `claude/wo-26`, `42fbaeb` | All 3 local checks pass. Risks: VoiceOver focus on a row container, the popup widening walk, `IsTextTrimmedChanged`. |
+| WO-27 | Lists at a glance (shared RecentStamp rule and fixture, keycap room, Windows Scratchpad New Note row, History on the grid, small parity items) | `claude/wo-27`, `9de2ccd` | One planned local failure, `test_spacing_strict_files_are_marked`, until WO-25 and WO-26 are merged. |
+
+Each worker's full report is `docs/evolution/reports/WO-2x-report.md` on its own branch.
+
+## What the next session should do
+
+1. Make a fresh worktree of `claude/evolution-round-6`, merge `claude/wo-25`, then `claude/wo-26`, then `claude/wo-27`
+   (last). Run `python3 i18n/check.py`, `python3 scripts/ci/test_design_tokens.py` and
+   `(cd scripts/ci && python3 -m unittest discover -p 'test_*.py')`; all must pass after the third merge.
+2. Push, open a draft PR into `main`, get CI green on both architectures of both apps. CI pushes the pictures to the
+   `ci-screenshots` branch (folder `pr-<n>`); judge from those, never from the workers' reports.
+3. A fresh Judge reviews code and pictures, writes `reviews/WO-25..27-review.md` and "# Round 6 final" in the scorecard.
+   Fix must-fixes, then decide the version with the owner's rule (bug fixes 2.x.1, bigger changes 2.(x+1).0; the plan
+   suggests 2.13.1 because nothing is added or removed, 2.14.0 is also defensible).
+4. Merge the PR. The tag push from this environment is refused (HTTP 403), so the owner pushes the tag; release.yml
+   then drafts the release for the owner to publish.
+
+## Owner proposals waiting (not ordered)
+
+From the round 6 plan: provider marks instead of letter monograms (a brand decision), `opentypeless://settings/<page>`
+links, a self-ticking Getting started checklist on Home, starting a dictation on Windows while the on-device model
+downloads, moving the macOS event tap off the main thread once real stall data (`[perf]` lines in app.log) points there.
+
+## Standing constraints
+
+- macOS SwiftUI and Windows WinUI 3 change together and stay in sync.
+- The HUD capsule's look is frozen; `hud-*` pictures must stay pixel-identical.
+- PR #85 (AirPods warm mic) belongs to another task: don't touch it, `AudioRecorder*`, or SessionController.swift ~150–900.
+- No feature is removed to raise a score; new features go to the owner as proposals.
+- Commit often and keep these records current.
+
+---
+
+# Earlier handoff (round 2)
+
+
 *Updated 2026-12-05 by the Judge at the close of round 2. Everything is on branch **`claude/evolution-round-2`**
 (head `840a796`). Nothing from round 2 is on `main` yet.*
 

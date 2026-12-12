@@ -73,16 +73,17 @@ struct HistoryPage: View {
                     .allowsHitTesting(false)
             }
         }
+        // Every file dropped at once is offered; the others are counted as skipped in the import sheet (WO-28).
         .dropDestination(for: URL.self) { urls, _ in
-            let media = urls.filter(FileTranscriber.isMedia)
-            files.offer(media)
-            return !media.isEmpty
+            let anyMedia = urls.contains(where: FileTranscriber.isMedia)
+            files.offer(urls)
+            return anyMedia
         } isTargeted: { dropTargeted = $0 }
         .fileImporter(isPresented: $picking, allowedContentTypes: FileTranscriber.contentTypes, allowsMultipleSelection: true) { result in
             if case let .success(urls) = result { files.offer(urls) }
         }
         .sheet(isPresented: Binding(get: { !files.offered.isEmpty }, set: { if !$0 { files.offered = [] } })) {
-            FileImportSheet(urls: files.offered, settings: settings) {
+            FileImportSheet(urls: files.offered, skipped: files.skipped, settings: settings) {
                 files.transcribe(files.offered, cleanUp: settings.fileCleanUp)
                 // The newest record is the last file's: show it.
                 selection = nil
@@ -955,6 +956,8 @@ private struct FileProgressBar: View {
 /// per-minute price, and whether to clean the text up.
 private struct FileImportSheet: View {
     let urls: [URL]
+    /// How many files that came with them aren't audio or video.
+    let skipped: Int
     @ObservedObject var settings: AppSettings
     let start: () -> Void
     let cancel: () -> Void
@@ -977,6 +980,12 @@ private struct FileImportSheet: View {
                 }
                 .frame(maxHeight: 200)
                 .fixedSize(horizontal: false, vertical: true)
+            }
+            if skipped > 0 {
+                Text(Self.skippedLine(skipped))
+                    .textStyle(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(estimate)
                 .textStyle(.caption)
@@ -1034,6 +1043,12 @@ private struct FileImportSheet: View {
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
+    }
+
+    /// "2 files skipped: not audio or video", once for all of them.
+    static func skippedLine(_ count: Int) -> String {
+        count == 1 ? L("已跳过 1 个文件：不是音频或视频", "1 file skipped: not audio or video")
+            : L("已跳过 \(count) 个文件：不是音频或视频", "\(count) files skipped: not audio or video")
     }
 
     /// "1 h 12 min in all; speech-to-text should cost about $0.43 (whisper-1 at $0.006/min). Silence isn't sent."

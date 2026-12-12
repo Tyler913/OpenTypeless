@@ -13,7 +13,11 @@ final class FileTranscriber: ObservableObject {
     /// Where each file being transcribed, or waiting to be, has got to, by record ID.
     @Published private(set) var progress: [String: FileTranscription.Progress] = [:]
     /// Files dropped on History, picked, or opened with the app, waiting in the import sheet for the user to start them.
-    @Published var offered: [URL] = []
+    @Published var offered: [URL] = [] {
+        didSet { if offered.isEmpty, skipped != 0 { skipped = 0 } }
+    }
+    /// How many of the files offered with them aren't audio or video, said once in the import sheet ("2 files skipped").
+    @Published private(set) var skipped = 0
 
     /// The types the file picker offers and drops are accepted as: anything with sound or pictures; one without an
     /// audio track AVFoundation can read is turned down with the reason.
@@ -59,11 +63,20 @@ final class FileTranscriber: ObservableObject {
     /// Whether this record is a file being transcribed or waiting to be.
     func isActive(_ id: String) -> Bool { progress[id] != nil }
 
-    /// Offers the audio and video files among `urls` for transcribing: the import sheet shows them.
+    /// Offers the audio and video files among `urls` for transcribing, as many as there are: the import sheet shows them,
+    /// and how many of the others it skipped (folders aren't counted, as on Windows, where a drop never holds one).
     func offer(_ urls: [URL]) {
-        let media = urls.filter(Self.isMedia)
+        let files = urls.filter { !Self.isFolder($0) }
+        let media = files.filter(Self.isMedia)
         guard !media.isEmpty else { return }
-        offered += media.filter { !offered.contains($0) }
+        let added = media.filter { !offered.contains($0) }
+        skipped += files.count - media.count
+        offered += added
+        if files.count > 1 { AppLog.info("files", "offered \(added.count), skipped \(files.count - media.count)") }
+    }
+
+    private static func isFolder(_ url: URL) -> Bool {
+        (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
     }
 
     static func isMedia(_ url: URL) -> Bool {

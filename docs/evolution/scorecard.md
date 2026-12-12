@@ -1209,3 +1209,86 @@ the rest of H2 and F2's cap are owner actions.
 - a self-ticking "Getting started" on Home;
 - dictating while the Windows on-device model downloads (G1);
 - the macOS event tap off the main thread, once stall data shows it.
+
+# Round 7 (2.14.0 candidate)
+
+*Judge, 2026-12-12. Rounds 6 and 7 judged together: `claude/evolution-round-6` at `1aef622`, CI 49027380672 green on
+macOS arm64/x64 and Windows x64/arm64. Judged from the diff against 2.13.0 (`a6f8364`), and from the pictures in
+`ci-screenshots:pr-89/` beside `pr-88/`. Base: round 5 final, **Σ 684.75, 6.848**. The verdicts and findings are in
+`reviews/round-7-review.md`.*
+
+**Verdicts.**
+- Accepted: WO-25, WO-26, WO-27, WO-28 (needs a Mac to confirm the flicker is gone), WO-29 and WO-30.
+- WO-31: revise (small).
+
+**Two must-fixes.**
+1. The longer hero caption drops the 30-day bars at the minimum size. This happens in German on both platforms, and in
+   French on Windows only.
+2. `money` and `rate` round an exact half differently on the two platforms ("Out $4.12" against "$4.13" on the Models
+   caption).
+
+**The capsule and the rules.**
+- All 160 `hud-*` pictures are pixel-identical to `pr-88`.
+- No setting or feature was lost.
+- The frozen files are untouched.
+
+## Scores that moved (all others keep their round-5-final value)
+
+| Dimension | Weight | Round 5 final | Round 7 | Why |
+|---|---:|---:|---:|---|
+| E1 Visual identity & design system | 3 | 7.0 | **7.5** | Dark amber reads amber on the heat ramp and the bars on both platforms. Chinese headings on Windows are one bold weight. The keycap has an edge in the dark. The two faults that held E1 back are gone. |
+| E2 Home | 2.5 | 7.75 | **8.0** | Amber in the dark, a quieter stats row, compact Spend, Recent on the grid, and stacking when narrow, alike on both platforms. Not 8.25: the German and French bars drop at the minimum (must-fix 1), and Spend has an empty middle. |
+| E3 Settings pages | 2 | 8.0 | **8.5** | Models goes from 12 equal rows to 7 on screen, with the backups folded, on both platforms. The macOS title edge, one-line Windows results, and no notch. |
+| E5 Menu-bar panel / tray | 1.5 | 7.5 | **8.0** | Recent rows show the dictation, not the date ("Yesterday", the time today), and the keycap breathes. Same on both platforms. |
+| E7 History & Scratchpad | 1 | 7.25 | **7.5** | The Windows Scratchpad starts with New Note. A mixed drop says once how many files it skipped. |
+| F1 IA & copy | 4 | 7.75 | **8.25** | Round 5's held quarter is released by the mid-page landing pictures on both platforms. Models leads with its two real choices, and search still lands inside a closed group. Time saved now says what it counts. |
+| I1 Architecture & maintainability | 4 | 7.0 | **7.25** | Seven more files are held to the spacing grid. There is one `RecentStamp` and one `UiFonts` in the core, and the busy-time rule is in one function per core. |
+| I2 Test coverage | 3 | 9.0 | **9.25** | Live pictures of a typed query and of a mid-page landing. Dark- and light-ramp tests, a 245-line stamp fixture, a usage-busy fixture and the `UiFonts` tests. No picture yet of a landing inside a folded group. |
+| I3 Cross-platform parity | 3 | 8.5 | **8.75** | One stamp rule and fixture. The sleep pause is on both platforms. Windows gains the Engine row. One landing announcement. The open path is one step, with the same log line. Not 9.0: the rounding gap is now on screen, and the French bars differ (must-fixes 1 and 2). |
+| J2 Localization | 2 | 7.75 | **8.0** | Chinese, Japanese and Korean headings on Windows as a native app draws them. |
+| J3 Observability & diagnostics | 3 | 7.0 | **7.25** | No false stall after a short sleep on macOS either. A `settings-open from=` line per opening and a `files offered/skipped` line, on both platforms. |
+
+**Unchanged:**
+- A1 9.5, A2 6.0, B1 7.0, C1 7.5.
+- D1 7.5: time saved is more honest, but it is not a new feature, and several files already worked.
+- E4 5.0 (frozen, pixel-identical), E6 7.25.
+- F2 6.0: capped until a person's screen-reader pass.
+- G1 5.5, G2 3.0, H1 8.0, H2 5.25, J1 7.5, K1 2.0.
+
+## Overall
+
+Σ = 684.75 + 1.5 (E1) + 0.625 (E2) + 1.0 (E3) + 0.75 (E5) + 0.25 (E7) + 2.0 (F1) + 1.0 (I1) + 0.75 (I2) + 0.75 (I3)
++ 0.5 (J2) + 0.75 (J3) = **694.625, 6.946, shown as 6.9** (from 6.848).
+
+With the two must-fixes landed and seen in a picture:
+- E2 goes to 8.25 (+0.625).
+- I3 goes to 9.0 (+0.75).
+- That gives **696.0, 6.96**.
+
+Against the plans:
+- Round 6's plan alone expected 694.375. This total includes round 7 too.
+- Round 7 added +2.0 on E3 and F1, but gave back what the plan hoped for on E2 and I3, both held by the must-fixes.
+
+The E dimensions (14 of 100 weight points) go from 7.02 to 7.31 weighted.
+
+## Release
+
+**2.14.0**, as targeted. There are two reasons:
+- Time saved now measures something different: the whole wait. The figure will drop for users whose ledger gains
+  `busy` days.
+- Models is restructured: same settings, new places.
+
+Both are visible changes a user should read about, so the release notes must say:
+- what time saved now counts;
+- where the backup and offline switches went (Models → Fallbacks, and Backup when slow or failing).
+
+Land the two must-fixes before tagging.
+
+## Lowest now
+
+K1 2.0 · G2 3.0 · E4 5.0 (frozen) · H2 5.25 · G1 5.5 · A2 6.0 · F2 6.0. All are owner actions or frozen:
+- launch;
+- signing and notarisation;
+- the Keychain decision;
+- a person's screen-reader pass;
+- the capsule.

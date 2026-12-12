@@ -312,6 +312,14 @@ SPACING_STRICT_FILES = [
     "windows/src/OpenTypeless/UI/ScratchpadWindow.cs",
     "windows/src/OpenTypeless/UI/SettingsWindow.xaml",
     "windows/src/OpenTypeless/UI/PopoverWindow.cs",
+    # WO-27 (round 6): History here; Home marked by WO-25, the settings window's files by WO-26.
+    "macos/Sources/OpenTypeless/HistoryPage.swift",
+    "windows/src/OpenTypeless/UI/Pages/HistoryPage.cs",
+    "macos/Sources/OpenTypeless/HomePage.swift",
+    "windows/src/OpenTypeless/UI/Pages/HomePage.cs",
+    "macos/Sources/OpenTypeless/SettingsWindow.swift",
+    "windows/src/OpenTypeless/UI/SettingsPage.cs",
+    "windows/src/OpenTypeless/UI/SettingsWindow.xaml.cs",
 ]
 LITERAL = re.compile(r"-?\d+(?:\.\d+)?")
 CONDITIONAL = re.compile(r"^[^?]+\?\s*(-?\d+(?:\.\d+)?)\s*:\s*(-?\d+(?:\.\d+)?)$")

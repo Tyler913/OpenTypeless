@@ -27,10 +27,15 @@
    `RowSpacing = N`, `ColumnSpacing = N`, `new Thickness(…)` set as a `Padding` or `Margin`; XAML `Padding`, `Margin`,
    `Spacing`, `RowSpacing` and `ColumnSpacing` attributes. Only bare number literals (or a condition choosing between
    two) are read: tokens (`Space.m`, `Space.M`) and expressions pass.
+6. The heat ramp (WO-25). The heatmap's in-between levels `heat.1`…`heat.3` are opaque. In Dark mode each is amber
+   (hue 30–42°, HSV saturation at least 0.85), level 1 stands 1.8:1 off the dark card, and each level, `voiceFill` last,
+   is at least 1.3:1 above the one before. In Light mode they are what `voiceFill` at 30, 50 and 75 % made on the light
+   card, within 2 per channel.
 
     python3 scripts/ci/test_design_tokens.py        (or: python -m unittest discover -s scripts/ci -p 'test_*.py')
 """
 
+import colorsys
 import json
 import os
 import re
@@ -52,6 +57,8 @@ REQUIRED_TOKENS = {
     "hud.danger",
     "keycap.face", "keycap.border", "keycap.lip",
     "selection.soft",
+    # WO-25: the heatmap's in-between levels, opaque, so that they stay amber in Dark mode.
+    "heat.1", "heat.2", "heat.3",
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}
@@ -212,6 +219,50 @@ def contrast(a, b):
     """WCAG contrast ratio of two 0xRRGGBB colours."""
     high, low = sorted((luminance(a), luminance(b)), reverse=True)
     return (high + 0.05) / (low + 0.05)
+
+
+# WO-25: the heat ramp. Its levels, lowest first (level 4 is voiceFill), and the cards the heatmap sits on in each mode.
+HEAT_LEVELS = ("heat.1", "heat.2", "heat.3")
+DARK_CARDS = {"macOS": 0x2E2E2E, "Windows": 0x2B2B2B}
+LIGHT_CARDS = {"macOS": 0xF7F7F7, "Windows": 0xFBFBFB}
+# What the levels were before: voiceFill at these opacities over the card.
+HEAT_OPACITIES = (0.3, 0.5, 0.75)
+
+
+def hsv(rgb):
+    """(hue in degrees, HSV saturation, value) of 0xRRGGBB."""
+    h, s, v = colorsys.rgb_to_hsv(*((rgb >> shift & 0xFF) / 255 for shift in (16, 8, 0)))
+    return h * 360, s, v
+
+
+def blend(rgb, opacity, under):
+    """0xRRGGBB at `opacity` over the opaque `under`, rounded to the byte."""
+    channels = (round((rgb >> shift & 0xFF) * opacity + (under >> shift & 0xFF) * (1 - opacity)) for shift in (16, 8, 0))
+    r, g, b = channels
+    return r << 16 | g << 8 | b
+
+
+def dark_heat_problems(levels, top, cards):
+    """Why a Dark heat ramp wouldn't read as amber, as messages (empty when it does).
+
+    levels: the three in-between levels' 0xRRGGBB, lowest first; top: voiceFill's; cards: {platform: card 0xRRGGBB}."""
+    problems = []
+    for name, rgb in zip(HEAT_LEVELS, levels):
+        hue, saturation, _ = hsv(rgb)
+        if not 30 <= hue <= 42:
+            problems.append(f"{name} #{rgb:06X}: hue {hue:.1f}°, not amber (30–42°)")
+        if saturation < 0.85:
+            problems.append(f"{name} #{rgb:06X}: saturation {saturation:.2f} under 0.85 (it reads as brown)")
+    for platform, card in cards.items():
+        if contrast(levels[0], card) < 1.8:
+            problems.append(f"{HEAT_LEVELS[0]} #{levels[0]:06X}: {contrast(levels[0], card):.2f}:1 on the {platform} "
+                            f"card #{card:06X}, under 1.8:1")
+    steps = list(zip((*HEAT_LEVELS, "voiceFill"), (*levels, top)))
+    for (low, low_rgb), (high, high_rgb) in zip(steps, steps[1:]):
+        if luminance(high_rgb) <= luminance(low_rgb) or contrast(high_rgb, low_rgb) < 1.3:
+            problems.append(f"{high} #{high_rgb:06X} isn't 1.3:1 above {low} #{low_rgb:06X} "
+                            f"({contrast(high_rgb, low_rgb):.2f}:1)")
+    return problems
 
 
 def parse_xaml_themes(text):
@@ -528,6 +579,26 @@ class RepositoryTokens(unittest.TestCase):
         self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 3.0, f"#{dark:06X} on a form row")
         self.assertGreaterEqual(contrast(dark, MACOS_DARK_WINDOW), 3.0, f"#{dark:06X} on the window")
 
+    def test_heat_ramp_stays_amber_in_the_dark(self):
+        # Equal on both platforms (test_both_platforms_have_the_same_values), so macOS' values stand for both.
+        levels = tuple(self.swift[name][0][1] for name in HEAT_LEVELS)
+        for name in HEAT_LEVELS:
+            self.assertEqual((1.0, 1.0), self.swift[name][1], f"{name} should be opaque")
+        problems = dark_heat_problems(levels, self.swift["voiceFill"][0][1], DARK_CARDS)
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_heat_ramp_looks_as_before_in_light(self):
+        fill = self.swift["voiceFill"][0][0]
+        problems = []
+        for name, opacity in zip(HEAT_LEVELS, HEAT_OPACITIES):
+            token = self.swift[name][0][0]
+            for platform, card in LIGHT_CARDS.items():
+                before = blend(fill, opacity, card)
+                if max(abs((token >> shift & 0xFF) - (before >> shift & 0xFF)) for shift in (16, 8, 0)) > 2:
+                    problems.append(f"{name} #{token:06X} is more than 2 off #{before:06X}, voiceFill at {opacity:g} "
+                                    f"on the {platform} card")
+        self.assertFalse(problems, "\n".join(problems))
+
     def test_both_platforms_have_the_same_numbers(self):
         swift = parse_metrics(read(SWIFT_TOKENS), relative(SWIFT_TOKENS))
         cs = parse_metrics(read(CS_TOKENS), relative(CS_TOKENS))
@@ -613,6 +684,25 @@ class Parser(unittest.TestCase):
         self.assertAlmostEqual(4.59, contrast(0xFFFFFF, 0x757579), places=2)
         self.assertAlmostEqual(3.04, contrast(0x757579, 0x2C2C2E), delta=0.01)
         self.assertLess(contrast(0xFFFFFF, 0xE6E6EA), 1.3)
+
+    def test_dark_heat_ramp_rules(self):
+        top = 0xFFB020
+        # The ramp before WO-25, voiceFill faded over the macOS card; CI measured #6C552A, #966F27 and #CB9024.
+        faded = tuple(blend(top, opacity, DARK_CARDS["macOS"]) for opacity in HEAT_OPACITIES)
+        for rgb, measured in zip(faded, (0x6C552A, 0x966F27, 0xCB9024)):
+            self.assertLessEqual(max(abs((rgb >> k & 0xFF) - (measured >> k & 0xFF)) for k in (16, 8, 0)), 1)
+        problems = dark_heat_problems(faded, top, DARK_CARDS)
+        self.assertTrue(any("heat.1" in p and "saturation" in p for p in problems), problems)
+        self.assertTrue(any("heat.2" in p and "saturation" in p for p in problems), problems)
+        self.assertTrue(any("heat.3" in p and "saturation" in p for p in problems), problems)
+        # A good ramp passes; each rule fails on its own.
+        good = (0xA75C0D, 0xC07613, 0xDB931A)
+        self.assertEqual([], dark_heat_problems(good, top, DARK_CARDS))
+        self.assertIn("hue", " ".join(dark_heat_problems((0xA73A0D, *good[1:]), top, DARK_CARDS)))
+        self.assertIn("1.8:1", " ".join(dark_heat_problems((0x5A320A, *good[1:]), top, DARK_CARDS)))
+        flat = (good[0], 0xAD6A11, good[2])
+        self.assertIn("isn't 1.3:1 above heat.1", " ".join(dark_heat_problems(flat, top, DARK_CARDS)))
+        self.assertIn("voiceFill", " ".join(dark_heat_problems((*good[:2], 0xF0A21E), top, DARK_CARDS)))
 
     def test_hud_fill_opacity_may_differ(self):
         swift = parse_tokens("static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill\n")

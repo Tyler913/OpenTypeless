@@ -63,6 +63,10 @@ struct HomePage: View {
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
+    /// The page width under which Spend goes under Activity rather than beside it: below it the third left for Spend
+    /// would be under about 190 pt, too narrow for "This month" and its amount on one line in every language.
+    static let activityStacksBelow: CGFloat = 600
+
     /// What the empty activity grid is for, after its title and as its summary for VoiceOver.
     private static var firstRunCaption: String {
         L("你每听写一天，就会填满一个方格。", "Each day you dictate fills a square.")
@@ -75,13 +79,15 @@ struct HomePage: View {
         // Words per day over the last 30 days, oldest first: the last is today.
         let trend = (0..<TrendChart.days).map { ledger.day(today.adding(days: $0 - (TrendChart.days - 1)))?.words ?? 0 }
         FiguresCard(
+            // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and
+            // then waiting for the text.
             hero: Stat(title: L("节省的时间", "Time saved"),
                        help: all.words > 0
-                           ? L("说这 \(UsageFormat.count(all.words)) 个字用了 \(UsageFormat.duration(all.speakingSeconds))；按每分钟 \(wpm) 字打出来要 \(UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm))))。打字速度可以在「通用」里修改。",
-                               "Saying these \(UsageFormat.count(all.words)) words took \(UsageFormat.duration(all.speakingSeconds)); typing them at \(wpm) wpm would take \(UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))). Change the typing speed under General.")
+                           ? L("按每分钟 \(wpm) 字打出这 \(UsageFormat.count(all.words)) 个字要 \(UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm))))，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
+                               "Typing these \(UsageFormat.count(all.words)) words at \(wpm) wpm would take \(UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
                            : nil,
                        value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))),
-                       caption: L("按每分钟打 \(wpm) 字算", "vs. typing at \(wpm) wpm")),
+                       caption: L("已算上说话和等待 · 按每分钟打 \(wpm) 字算", "speaking and waiting counted · vs. typing at \(wpm) wpm")),
             trend: trend,
             stats: [
                 Stat(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
@@ -100,19 +106,17 @@ struct HomePage: View {
                          : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")),
             ])
 
-        // The activity grid takes two thirds of the width, the spend the rest; each card opens on its own title.
-        ProportionalRow(ratios: [2, 1], spacing: Space.l) {
+        // The activity grid takes two thirds of the width, the spend the rest, both as tall as the taller; where the
+        // page is narrower than `stacksBelow` (the window near its minimum) the spend goes under the grid, full width.
+        // Each card opens on its own title.
+        ProportionalRow(ratios: [2, 1], spacing: Space.l, stacksBelow: Self.activityStacksBelow) {
             SectionCard(title: L("活跃度", "Activity")) {
                 ActivityHeatmap(ledger: ledger, today: today)
                     .padding(.horizontal, Space.l)
                     .padding(.bottom, Space.l)
             }
             SectionCard(title: L("花费", "Spend"), help: spendHelp) {
-                SpendLine(title: L("今天", "Today"), totals: todayTotals)
-                CardDivider(inset: Space.l)
-                SpendLine(title: L("本月", "This month"), totals: month, limit: settings.activeSpendLimit)
-                CardDivider(inset: Space.l)
-                SpendLine(title: L("累计", "All time"), totals: all, showsSplit: true)
+                SpendSummary(today: todayTotals, month: month, all: all, limit: settings.activeSpendLimit)
             }
         }
         if all.unpriced > 0 {
@@ -166,13 +170,14 @@ struct SetupIssue: Identifiable {
     }
 }
 
-/// Home's title: how to dictate, with the shortcut's keys as they are on the keyboard, and the Scratchpad to try it in.
+/// Home's title: how to dictate, with the shortcut's keys as they are on the keyboard, and the Scratchpad to try it in
+/// at the top right, centred on the headline's line (WO-31); the hands-free and Esc line under both.
 private struct HomeHeadline: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.l) {
-            VStack(alignment: .leading, spacing: Space.s) {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(alignment: .center, spacing: Space.l) {
                 HStack(spacing: Space.s) {
                     Text(L("按住", "Hold"))
                     KeyCaps(caps: settings.hotkey.keyCaps, large: true)
@@ -183,15 +188,16 @@ private struct HomeHeadline: View {
                 .minimumScaleFactor(0.7)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                    .textStyle(.body)
-                    .foregroundStyle(.secondary)
+                Spacer(minLength: Space.m)
+                Button { ScratchpadWindowController.shared.show() } label: {
+                    Label(L("打开草稿本", "Open Scratchpad"), systemImage: ShortcutAction.openScratchpad.symbol)
+                }
+                .controlSize(.large)
             }
-            Spacer(minLength: Space.m)
-            Button { ScratchpadWindowController.shared.show() } label: {
-                Label(L("打开草稿本", "Open Scratchpad"), systemImage: ShortcutAction.openScratchpad.symbol)
-            }
-            .controlSize(.large)
+            Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
+                .textStyle(.body)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -586,25 +592,28 @@ private struct TrendChart: View {
     }
 }
 
-/// One of the smaller figures: the number, what it counts, and a line of context.
+/// One of the smaller figures, in the hero's order but a step quieter (WO-31): what it counts in `body` in the
+/// secondary colour, the number in `title2` (the hero's is `display`), and a line of context. The three cells have the
+/// same lines, so their numbers stand on one baseline.
 private struct StatCell: View {
     let stat: Stat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Space.xs) {
+                Text(stat.title)
+                    .textStyle(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                if let help = stat.help { HelpTip(text: help, topic: stat.title) }
+            }
             Text(stat.value)
                 .textStyle(.title2, numeric: true)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .contentTransition(.numericText())
                 .animation(Motion.reduced ? nil : Motion.standard, value: stat.value)
-            HStack(spacing: Space.xs) {
-                Text(stat.title)
-                    .textStyle(.body)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                if let help = stat.help { HelpTip(text: help, topic: stat.title) }
-            }
             Text(stat.caption)
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
@@ -668,19 +677,15 @@ private struct RecentDictationRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.m) {
-            // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
+        HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+            // The text leads; when it was said and how long it took end the line, flush with the title's "History ›"
+            // (WO-31), so they line up down the card; the copy glyph waits just before them.
             Text(record.outputText.onOneLine)
                 .textStyle(.body)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
-                .textStyle(.caption, numeric: true)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .fixedSize()
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
                 .font(.icon(IconSize.small))
                 .contentTransition(.symbolEffect(.replace))
@@ -689,26 +694,71 @@ private struct RecentDictationRow: View {
                 .frame(width: IconSize.regular)
                 .opacity(copied || hovering ? 1 : 0)
                 .accessibilityHidden(true)
+            Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")
+                .textStyle(.caption, numeric: true)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
         }
         .padding(.horizontal, Space.l)
-        .padding(.vertical, Space.s + 2)
+        .padding(.vertical, Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onHover { hovering = $0 }
     }
 }
 
-/// One line of the Spend card: label and amount, with the split between the two steps on a tooltip, or under it.
+/// The Spend card, compact (WO-31): this month's spend as its one figure, with the limit's bar while a limit is set,
+/// and under it in `caption`, at the card's foot, today and all time, then all time's split between the two steps.
+/// Every figure the three lines showed is still here: the month's split and today's on a tooltip, as before.
+private struct SpendSummary: View {
+    let today: UsageTotals
+    let month: UsageTotals
+    let all: UsageTotals
+    /// The monthly spending limit, while one is set.
+    let limit: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SpendLine(title: L("本月", "This month"), totals: month, limit: limit)
+            // As tall as the activity grid beside it: the month at the top, the rest at the foot, like the grid's legend.
+            Spacer(minLength: Space.s)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(SpendLine.keepingPartsTogether(
+                    L("今天 \(UsageFormat.spend(today.cost)) · 累计 \(UsageFormat.spend(all.cost))",
+                      "Today \(UsageFormat.spend(today.cost)) · All time \(UsageFormat.spend(all.cost))")))
+                    .textStyle(.caption, numeric: true)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .help(today.cost > 0 ? L("今天：\(SpendLine.splitText(today))", "Today: \(SpendLine.splitText(today))") : "")
+                if all.cost > 0 {
+                    Text(SpendLine.keepingPartsTogether(SpendLine.splitText(all)))
+                        .textStyle(.caption)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.horizontal, Space.l)
+            .padding(.bottom, Space.l)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// This month's line of the Spend card: label and amount, with the split between the two steps on a tooltip, and the
+/// limit's bar under it while one is set.
 private struct SpendLine: View {
     let title: String
     let totals: UsageTotals
-    var showsSplit = false
     /// The monthly spending limit, for this month's line: how much of it is spent, as a bar.
     var limit: Double? = nil
 
-    private var split: String {
+    /// "Speech $2.12 · Clean-up $2.55": what the two steps cost of `totals`.
+    static func splitText(_ totals: UsageTotals) -> String {
         L("转写 \(UsageFormat.spend(totals.transcriptionCost)) · 整理 \(UsageFormat.spend(totals.cleanupCost))",
           "Speech \(UsageFormat.spend(totals.transcriptionCost)) · Clean-up \(UsageFormat.spend(totals.cleanupCost))")
     }
+
+    private var split: String { Self.splitText(totals) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -724,12 +774,6 @@ private struct SpendLine: View {
                     label.fixedSize(horizontal: false, vertical: true)
                     amount
                 }
-            }
-            if showsSplit, totals.cost > 0 {
-                Text(SpendLine.keepingPartsTogether(split))
-                    .textStyle(.caption)
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             if let limit { LimitBar(spent: totals.cost, limit: limit).padding(.top, Space.xs) }
         }
@@ -832,10 +876,15 @@ extension SectionCard where Trailing == EmptyView {
     }
 }
 
-/// Children side by side with widths in proportion (1 : 2 gives a third and two thirds), all as tall as the tallest.
+/// Children side by side with widths in proportion (1 : 2 gives a third and two thirds), all as tall as the tallest;
+/// narrower than `stacksBelow`, one under another at the full width, each its own height, `spacing` apart.
 struct ProportionalRow: Layout {
     var ratios: [CGFloat]
     var spacing: CGFloat
+    /// The width under which the children stack; 0 keeps them side by side at any width.
+    var stacksBelow: CGFloat = 0
+
+    private func stacks(_ width: CGFloat) -> Bool { width < stacksBelow }
 
     private func widths(_ total: CGFloat, count: Int) -> [CGFloat] {
         guard count > 0 else { return [] }
@@ -847,6 +896,11 @@ struct ProportionalRow: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width ?? 600
+        if stacks(width) {
+            let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+            let total = heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
+            return CGSize(width: width, height: total)
+        }
         let heights = zip(subviews, widths(width, count: subviews.count)).map { subview, width in
             subview.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
         }
@@ -854,6 +908,16 @@ struct ProportionalRow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if stacks(bounds.width) {
+            var y = bounds.minY
+            for subview in subviews {
+                let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: bounds.width, height: height))
+                y += height + spacing
+            }
+            return
+        }
         var x = bounds.minX
         for (subview, width) in zip(subviews, widths(bounds.width, count: subviews.count)) {
             subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,

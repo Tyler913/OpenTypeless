@@ -359,15 +359,6 @@
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
-  "Saying these {0} words took {1}; typing them at {2} wpm would take {3}. Change the typing speed under General.": {
-    "ja": "この {0} 字を話すのにかかったのは {1}。毎分 {2} 字でタイピングすると {3} かかります。タイピング速度は「一般」で変更できます。",
-    "ko": "이 {0}단어를 말하는 데 걸린 시간은 {1}, 분당 {2}단어로 타이핑하면 {3}입니다. 타이핑 속도는 ‘일반’에서 바꿀 수 있습니다.",
-    "es": "Decir estas {0} palabras llevó {1}; teclearlas a {2} ppm llevaría {3}. Cambia la velocidad de escritura en General.",
-    "pt": "Falar estas {0} palavras levou {1}; digitá-las a {2} ppm levaria {3}. Altere a velocidade de digitação em Geral.",
-    "ru": "Произнести эти слова ({0}) заняло {1}; набор со скоростью {2} сл/мин занял бы {3}. Скорость набора меняется в разделе «Общие».",
-    "fr": "Dire ces {0} mots a pris {1} ; les taper à {2} mots/min prendrait {3}. Modifiez la vitesse de frappe dans Général.",
-    "de": "Diese {0} Wörter zu sprechen dauerte {1}; sie mit {2} Wörtern/Min. zu tippen, würde {3} dauern. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
-  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",
@@ -394,15 +385,6 @@
     "ru": "В этом месяце",
     "fr": "Ce mois-ci",
     "de": "Diesen Monat"
-  },
-  "All time": {
-    "ja": "累計",
-    "ko": "전체",
-    "es": "Total",
-    "pt": "Total",
-    "ru": "За всё время",
-    "fr": "Total",
-    "de": "Insgesamt"
   },
   "{0} requests used a model with no price, so they aren't in the spend.": {
     "ja": "価格が未設定のモデルを使ったリクエストが {0} 件あり、費用に含まれていません。",
@@ -5372,15 +5354,6 @@
     "fr": "Fn peut ouvrir le sélecteur d’emoji",
     "de": "Fn kann die Emoji-Auswahl öffnen"
   },
-  "vs. typing at {0} wpm": {
-    "ja": "毎分 {0} 字のタイピング比",
-    "ko": "분당 {0}단어 타이핑 대비",
-    "es": "frente a teclear a {0} ppm",
-    "pt": "comparado a digitar a {0} ppm",
-    "ru": "против набора {0} сл/мин",
-    "fr": "contre {0} mots/min au clavier",
-    "de": "ggü. Tippen mit {0} Wörtern/Min."
-  },
   "{0} this month": {
     "ja": "今月 {0}",
     "ko": "이번 달 {0}",
@@ -6937,5 +6910,41 @@
     "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
     "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
     "de": "Zuerst unter „Updates“ die Diagnose kopieren"
+  },
+  "speaking and waiting counted · vs. typing at {0} wpm": {
+    "ja": "話す時間と待ち時間を含む · 毎分 {0} 字のタイピング比",
+    "ko": "말하기와 대기 시간 포함 · 분당 {0}단어 타이핑 대비",
+    "es": "contando lo que hablas y esperas · frente a teclear a {0} ppm",
+    "pt": "contando fala e espera · comparado a digitar a {0} ppm",
+    "ru": "с учётом речи и ожидания · против набора {0} сл/мин",
+    "fr": "parole et attente comprises · contre {0} mots/min au clavier",
+    "de": "Sprechen und Warten mitgezählt · ggü. Tippen mit {0} Wörtern/Min."
+  },
+  "Typing these {0} words at {1} wpm would take {2}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.": {
+    "ja": "この {0} 字を毎分 {1} 字でタイピングすると {2} かかります。節約した時間は、そこから音声入力にかかった時間全体（話す時間と、テキストが届くまでの待ち時間）を引いたものです。タイピング速度は「一般」で変更できます。",
+    "ko": "이 {0}단어를 분당 {1}단어로 타이핑하면 {2}이(가) 걸립니다. 절약한 시간은 여기서 받아쓰기에 든 전체 시간(말하는 시간과 텍스트를 기다리는 시간)을 뺀 것입니다. 타이핑 속도는 ‘일반’에서 바꿀 수 있습니다.",
+    "es": "Teclear estas {0} palabras a {1} ppm llevaría {2}; el tiempo ahorrado le resta todo lo que llevó dictar: hablar y luego esperar el texto. Cambia la velocidad de escritura en General.",
+    "pt": "Digitar estas {0} palavras a {1} ppm levaria {2}; o tempo economizado desconta todo o tempo do ditado: falar e depois esperar o texto. Altere a velocidade de digitação em Geral.",
+    "ru": "Набор этих слов ({0}) со скоростью {1} сл/мин занял бы {2}; из этого вычитается всё время диктовки: речь и ожидание текста. Скорость набора меняется в разделе «Общие».",
+    "fr": "Taper ces {0} mots à {1} mots/min prendrait {2} ; le temps gagné en retire tout le temps de la dictée : parler, puis attendre le texte. Modifiez la vitesse de frappe dans Général.",
+    "de": "Diese {0} Wörter mit {1} Wörtern/Min. zu tippen, würde {2} dauern; die gesparte Zeit zieht davon die ganze Zeit des Diktierens ab: Sprechen und dann Warten auf den Text. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
+  },
+  "Today {0} · All time {1}": {
+    "ja": "今日 {0} · 累計 {1}",
+    "ko": "오늘 {0} · 전체 {1}",
+    "es": "Hoy {0} · Total {1}",
+    "pt": "Hoje {0} · Total {1}",
+    "ru": "Сегодня {0} · За всё время {1}",
+    "fr": "Aujourd’hui {0} · Total {1}",
+    "de": "Heute {0} · Insgesamt {1}"
+  },
+  "Today: {0}": {
+    "ja": "今日：{0}",
+    "ko": "오늘: {0}",
+    "es": "Hoy: {0}",
+    "pt": "Hoje: {0}",
+    "ru": "Сегодня: {0}",
+    "fr": "Aujourd’hui : {0}",
+    "de": "Heute: {0}"
   }
 }

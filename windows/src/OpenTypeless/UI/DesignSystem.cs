@@ -326,15 +326,80 @@ public static class Ui
             TextRole.Caption => 12, // metric: text.caption
             _ => 15, // metric: text.reading
         };
-        block.FontWeight = role is TextRole.Display or TextRole.Title or TextRole.Title2 or TextRole.Headline
-            ? FontWeights.SemiBold
-            : FontWeights.Normal;
-        // Windows 10 has no Segoe UI Variable and falls back to Segoe UI by itself.
-        if (role is TextRole.Display or TextRole.Title) block.FontFamily = new FontFamily("Segoe UI Variable Display");
+        StyleFont(block, role);
         if (role == TextRole.Reading)
         {
             block.LineHeight = 22;
             block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        }
+    }
+
+    /// <summary>
+    /// Gives <paramref name="block"/> the role's face and weight in the UI language (<c>TypelessCore.UiFonts</c>). In
+    /// Chinese, Japanese and Korean every role names that language's Windows face after the Segoe face, and headings are
+    /// Bold, which those faces have; otherwise headings are SemiBold and only Display and Title name a face (Segoe UI
+    /// Variable Display). Windows 10 has no Segoe UI Variable and falls back to Segoe UI by itself.
+    /// </summary>
+    public static void StyleFont(TextBlock block, TextRole role)
+    {
+        var language = TypelessCore.Localization.Resolved;
+        FollowLanguage(language);
+        var font = TypelessCore.UiFonts.For(language, FontRoleOf(role));
+        block.FontWeight = font.Weight switch
+        {
+            TypelessCore.UiFontWeight.Bold => FontWeights.Bold,
+            TypelessCore.UiFontWeight.SemiBold => FontWeights.SemiBold,
+            _ => FontWeights.Normal,
+        };
+        if (font.Family is { } family) block.FontFamily = new FontFamily(family);
+    }
+
+    private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
+    {
+        TextRole.Display => TypelessCore.UiFontRole.Display,
+        TextRole.Title => TypelessCore.UiFontRole.Title,
+        TextRole.Title2 => TypelessCore.UiFontRole.Title2,
+        TextRole.Headline => TypelessCore.UiFontRole.Headline,
+        TextRole.Body => TypelessCore.UiFontRole.Body,
+        TextRole.Caption => TypelessCore.UiFontRole.Caption,
+        _ => TypelessCore.UiFontRole.Reading,
+    };
+
+    /// <summary>The UI language the controls' face was last set for; null before the first text is styled.</summary>
+    private static TypelessCore.AppLanguage? _controlFontLanguage;
+    /// <summary>Whether <see cref="FollowLanguage"/> set the controls' face (a Latin language then gives WinUI's back).</summary>
+    private static bool _controlFontSet;
+
+    /// <summary>
+    /// The controls the app doesn't style through a role (navigation items, buttons, boxes, menus) take their face from
+    /// WinUI's <c>ContentControlThemeFontFamily</c>. In Chinese, Japanese and Korean it becomes the text roles' family,
+    /// so those controls don't fall back character by character either; Latin languages keep WinUI's own. It is set when
+    /// the first text in a new UI language is styled. A language change rebuilds the settings window's navigation and
+    /// page (<c>SettingsWindow.OnSettingsChanged</c>), and the Scratchpad builds itself again when it's shown, so their
+    /// new controls take it; a control built before the change (the settings search box) keeps its face until restart.
+    /// </summary>
+    private static void FollowLanguage(TypelessCore.AppLanguage language)
+    {
+        if (_controlFontLanguage == language) return;
+        if (Application.Current?.Resources is not { } resources) return;
+        _controlFontLanguage = language;
+        const string key = "ContentControlThemeFontFamily";
+        try
+        {
+            if (TypelessCore.UiFonts.ControlFamily(language) is { } family)
+            {
+                resources[key] = new FontFamily(family);
+                _controlFontSet = true;
+            }
+            else if (_controlFontSet)
+            {
+                resources.Remove(key);
+                _controlFontSet = false;
+            }
+        }
+        catch (Exception)
+        {
+            // The controls keep WinUI's face; the text roles still name theirs.
         }
     }
 

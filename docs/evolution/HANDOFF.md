@@ -1,5 +1,25 @@
 # Handoff: continuing the self-evolution loop
 
+*Updated 2026-12-12 after round 7. Rounds 6 and 7 are merged on `claude/evolution-round-6` (PR #89), built green in CI on
+both platforms, judged (Σ 694.625, 6.946; about 6.96 with the must-fixes, which landed in `d8087b9`) and bumped to
+**2.14.0**. Next: merge PR #89 into `main`; the owner pushes the `2.14.0` tag.*
+
+## Round 7 in one table (the owner's notes of Dec 12)
+
+| Note | Order | What landed |
+|---|---|---|
+| Sidebar flickers when the window opens from the menu bar | WO-28 | The panel closes at once and Settings opens on the next run-loop turn, activated and made key once; equal state no longer re-published; `settings-open from=…` log line on both. Needs a person on a Mac to confirm. |
+| Models page cluttered | WO-29 | One card per job; provider and model together; price as a caption; backups, offline and the model download folded into groups with a summary; every setting kept and searchable on both. |
+| Time saved should count the whole wait | WO-30 | Busy time = recording + wait to delivery, kept per day as `busy`; saved = typing − busy; old days estimated; shared fixture. |
+| Transcribe file multi-select | WO-28 | Already worked (pickers and drops); now reports how many dropped files were skipped. |
+| Better-looking UI, Home open to a refresh | WO-31 | Calmer Home: quieter stats row, compact Spend, two-line caption for the new rule, stacks when narrow. |
+
+Should-fix items from the review are in `reviews/round-7-review.md` for round 8.
+
+---
+
+## Earlier state (kept for history)
+
 *Updated 2026-12-12 at the pause after 2.13.0, at the owner's request. Round 6 was planned and its three orders were
 written, but nothing of round 6 is merged, built or judged.*
 

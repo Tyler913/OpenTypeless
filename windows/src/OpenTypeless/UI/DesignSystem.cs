@@ -1141,6 +1141,16 @@ public sealed class KeyCaps : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var cap in _caps)
         {
+            var label = new TextBlock
+            {
+                Text = cap,
+                FontSize = _large ? 17 : 12, // token-exempt: keycap glyph
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            // A heading's face and weight: SemiBold, and in Chinese, Japanese and Korean Bold in that language's face, so
+            // "右 Alt" is one weight.
+            Ui.StyleFont(label, TextRole.Headline);
             var face = new Border
             {
                 MinWidth = _large ? 44 : 24,
@@ -1150,14 +1160,13 @@ public sealed class KeyCaps : UserControl
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = cap,
-                    FontSize = _large ? 17 : 12, // token-exempt: keycap glyph
-                    FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                // In Dark the hairline lies on the face, as on macOS (#4E4E52 there). Inside the border (WinUI's default)
+                // its white at 10 % fell on the lip's black at 45 % and came out as the module's own grey: no edge at
+                // all. Light keeps the default, where the lip under the hairline is what gives the key its edge.
+                BackgroundSizing = theme == ElementTheme.Dark && !highContrast
+                    ? Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge
+                    : Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge,
+                Child = label,
             };
             // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
             row.Children.Add(new Border

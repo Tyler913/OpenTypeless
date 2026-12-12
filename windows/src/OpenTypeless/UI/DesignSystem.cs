@@ -848,8 +848,12 @@ public sealed class CardRow : UserControl
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
-    /// <summary>The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.</summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), Card.Radius);
+    /// <summary>
+    /// The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.
+    /// It sits inside the card's 1 px border, so its corners are the border's inner curve (<see cref="LandingHighlight.Inside"/>),
+    /// not the card's outer one, which left a sliver of the card showing at a corner (WO-26).
+    /// </summary>
+    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), LandingHighlight.Inside(Card.Radius));
 
     public CardRow()
     {
@@ -966,6 +970,14 @@ public sealed class LandingHighlight
     public Border Fill { get; }
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _timer;
     private Microsoft.UI.Xaml.Media.Animation.Storyboard? _fade;
+
+    /// <summary>
+    /// The corners of a fill that lines the inside of a card's border: each of the card's own <paramref name="outer"/>
+    /// corners less the border's <paramref name="border"/> thickness, so the fill's edge follows the border's inner curve.
+    /// </summary>
+    public static CornerRadius Inside(CornerRadius outer, double border = 1) => new(
+        Math.Max(0, outer.TopLeft - border), Math.Max(0, outer.TopRight - border),
+        Math.Max(0, outer.BottomRight - border), Math.Max(0, outer.BottomLeft - border));
 
     /// <param name="bleed">How far past the element's own box it reaches (negative margins).</param>
     /// <param name="radius">Its corners.</param>

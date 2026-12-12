@@ -13,12 +13,16 @@ using Windows.Graphics;
 
 namespace OpenTypeless.UI;
 
+// design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
+
 /// <summary>The settings window: a Mica window with a sidebar of eight pages, kept alive while hidden.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly SessionController _controller;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly DispatcherQueueTimer _refresh;
+    /// <summary>The result count's announcement, waiting for typing to pause (<see cref="AnnounceDelay"/>).</summary>
+    private readonly DispatcherQueueTimer _announce;
     private SettingsPage _page = SettingsPage.Home;
     private AppLanguage _language;
     private bool _allowClose;
@@ -28,10 +32,22 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     private readonly AutoSuggestBox _search = new()
     {
-        QueryIcon = Ui.Icon(Glyphs.Search, 12),
+        // The small icon size, as the search glyph in Windows' own boxes (WO-26).
+        QueryIcon = Ui.Icon(Glyphs.Search, IconSize.Small),
         // The suggestions are views, not text: arrowing through them leaves what was typed in the box.
         UpdateTextOnSelect = false,
     };
+
+    /// <summary>
+    /// How wide the suggestions are, at least, from the box's left edge (WO-26): the box is the sidebar's width, which
+    /// broke a result's title and path over several lines. The longest titles and paths in the settings index fit on one
+    /// line each at this width (the report gives their measured widths); a longer one ends in an ellipsis, and its
+    /// suggestion's tooltip gives it whole.
+    /// </summary>
+    private const double ResultsWidth = 432;
+
+    /// <summary>How long after the last keystroke the result count is said: each keystroke's own announcement cut off Narrator's echo of the letter typed.</summary>
+    private static readonly TimeSpan AnnounceDelay = TimeSpan.FromMilliseconds(300);
 
     public nint Hwnd { get; }
 
@@ -65,12 +81,21 @@ public sealed partial class SettingsWindow : Window
         _refresh = DispatcherQueue.CreateTimer();
         _refresh.Interval = TimeSpan.FromSeconds(1.5);
         _refresh.Tick += (_, _) => UpdateSetupBadges();
+        _announce = DispatcherQueue.CreateTimer();
+        _announce.Interval = AnnounceDelay;
+        _announce.IsRepeating = false;
+        _announce.Tick += (timer, _) =>
+        {
+            timer.Stop();
+            AnnounceResults();
+        };
         BuildNavigation();
 
         // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+F gives it the focus (on History, History's
         // own search box takes it). Ctrl+1…8 open the pages (BuildNavigation).
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
+        _search.Loaded += (_, _) => WidenSuggestions();
         Nav.AutoSuggestBox = _search;
         if (Content is UIElement root)
         {
@@ -149,17 +174,22 @@ public sealed partial class SettingsWindow : Window
     /// <summary>
     /// Opens the anchor's page and lands on its section or row: scrolled to the middle, lit with the soft selection for a
     /// moment (held in the snapshots), its control focused (<see cref="PageBase.Land"/>). A sidebar click never lands.
+    /// On the page already shown, it lands there, scrolling from where the page is, without building it again (WO-26).
     /// </summary>
     public void Land(SettingsAnchor anchor)
     {
-        Navigate(anchor.Page);
+        if (!Shows(anchor.Page)) Navigate(anchor.Page);
         (PageHost.Content as PageBase)?.Land(anchor.Section, anchor.Row, hold: UISnapshots.Active);
     }
+
+    /// <summary>Whether <paramref name="page"/> is the page selected and shown now, built and in the window.</summary>
+    private bool Shows(SettingsPage page) => _page == page && PageHost.Content is PageBase { PageId: var shown } && shown == page;
 
     /// <summary>What the search box suggests for <paramref name="text"/>: the matching settings, or a line saying none match.</summary>
     internal void ShowResults(string text)
     {
         var query = text.Trim();
+        _announce.Stop();
         if (query.Length == 0)
         {
             _search.ItemsSource = null;
@@ -176,24 +206,61 @@ public sealed partial class SettingsWindow : Window
         }
         foreach (var result in results) items.Add(SuggestionView(result));
         _search.ItemsSource = items;
+        WidenSuggestions();
         _search.IsSuggestionListOpen = true;
-        if (!UISnapshots.Active)
+        if (!UISnapshots.Active) _announce.Start();
+    }
+
+    /// <summary>
+    /// "{n} settings found", or that none match, once typing pauses (<see cref="AnnounceDelay"/> after the last change),
+    /// in its turn rather than over what Narrator is saying, so it never cuts off the echo of a letter. Arrowing through
+    /// the suggestions is said by the box itself, at once.
+    /// </summary>
+    private void AnnounceResults()
+    {
+        var query = _search.Text.Trim();
+        if (query.Length == 0 || UISnapshots.Active) return;
+        var count = SettingsIndex.Search(_search.Text, Localization.Resolved).Count;
+        PageBase.Announce(_search, count switch
         {
-            PageBase.Announce(_search, results.Count switch
-            {
-                0 => L($"没有符合「{query}」的设置", $"No settings match “{query}”"),
-                1 => L("找到 1 个设置", "1 setting found"),
-                var count => L($"找到 {count} 个设置", $"{count} settings found"),
-            });
+            0 => L($"没有符合「{query}」的设置", $"No settings match “{query}”"),
+            1 => L("找到 1 个设置", "1 setting found"),
+            _ => L($"找到 {count} 个设置", $"{count} settings found"),
+        }, important: false);
+    }
+
+    /// <summary>
+    /// Gives the suggestions' panel (the child of the box's own popup) and the list in it at least <see cref="ResultsWidth"/>:
+    /// the box sizes them to its own width, and a minimum width outranks a width in layout, so the panel keeps its left
+    /// edge under the box's and grows to the right, over the page. If the box's template has no popup there, nothing
+    /// changes and each line ends in an ellipsis instead (<see cref="SuggestionView"/>).
+    /// </summary>
+    private void WidenSuggestions()
+    {
+        foreach (var popup in PageBase.Descendants<Microsoft.UI.Xaml.Controls.Primitives.Popup>(_search))
+        {
+            if (popup.Child is not FrameworkElement panel) continue;
+            panel.MinWidth = Math.Max(panel.MinWidth, ResultsWidth);
+            // The list inside, less the panel's own border and padding, in case the box sizes the list rather than the panel.
+            var inset = panel is Border border
+                ? border.BorderThickness.Left + border.BorderThickness.Right + border.Padding.Left + border.Padding.Right
+                : 0;
+            foreach (var list in PageBase.Descendants<ListView>(panel)) list.MinWidth = Math.Max(list.MinWidth, ResultsWidth - inset);
         }
     }
 
-    /// <summary>A suggestion: the page's icon, the setting's title, and "Page › Section" under it in the secondary colour.</summary>
+    /// <summary>
+    /// A suggestion: the page's icon, the setting's title, and "Page › Section" under it in the secondary colour, each on
+    /// one line (WO-26). A line too long for the suggestions' width ends in an ellipsis, and the suggestion's tooltip then
+    /// gives the title and path whole.
+    /// </summary>
     private static FrameworkElement SuggestionView(SettingsIndex.Result result)
     {
         var page = SettingsPageInfo.Parse(result.Entry.Page) ?? SettingsPage.General;
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(result.Title, TextRole.Body, wrap: true) } };
-        if (result.Path.Length > 0) text.Children.Add(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary, wrap: true));
+        var title = OneLine(Ui.Text(result.Title, TextRole.Body));
+        var path = result.Path.Length > 0 ? OneLine(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary)) : null;
+        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { title } };
+        if (path != null) text.Children.Add(path);
         var icon = Ui.Icon(page.Glyph(), IconSize.Medium, Ui.Secondary);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var view = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(0, Space.XS, 0, Space.XS), Tag = result };
@@ -202,8 +269,20 @@ public sealed partial class SettingsWindow : Window
         Grid.SetColumn(text, 1);
         view.Children.Add(icon);
         view.Children.Add(text);
-        AutomationProperties.SetName(view, result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title);
+        var name = result.Path.Length > 0 ? $"{result.Title}, {result.Path}" : result.Title;
+        AutomationProperties.SetName(view, name);
+        void UpdateTip() => ToolTipService.SetToolTip(view, title.IsTextTrimmed || path is { IsTextTrimmed: true } ? name : null);
+        title.IsTextTrimmedChanged += (_, _) => UpdateTip();
+        if (path != null) path.IsTextTrimmedChanged += (_, _) => UpdateTip();
         return view;
+    }
+
+    /// <summary><paramref name="block"/> on one line, ending in an ellipsis where it doesn't fit.</summary>
+    private static TextBlock OneLine(TextBlock block)
+    {
+        block.TextWrapping = TextWrapping.NoWrap;
+        block.TextTrimming = TextTrimming.CharacterEllipsis;
+        return block;
     }
 
     private void OnSearchTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
@@ -232,6 +311,7 @@ public sealed partial class SettingsWindow : Window
 
     internal void ClearSearch()
     {
+        _announce.Stop();
         _search.Text = "";
         _search.ItemsSource = null;
         _search.IsSuggestionListOpen = false;
@@ -310,7 +390,8 @@ public sealed partial class SettingsWindow : Window
                     // Its Ctrl+number in the tooltip (WO-22).
                     KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
                 };
-                // Ctrl+1…8 in the sidebar's order: opens the page as a click does, without landing anywhere.
+                // Ctrl+1…8 in the sidebar's order: opens the page as a click does, without landing anywhere; on the
+                // page already shown, nothing happens (it isn't built again, WO-26).
                 var accelerator = new KeyboardAccelerator
                 {
                     Key = (Windows.System.VirtualKey)((int)Windows.System.VirtualKey.Number1 + number++),
@@ -319,7 +400,7 @@ public sealed partial class SettingsWindow : Window
                 accelerator.Invoked += (_, e) =>
                 {
                     e.Handled = true;
-                    Navigate(page);
+                    if (!Shows(page)) Navigate(page);
                 };
                 item.KeyboardAccelerators.Add(accelerator);
                 Nav.MenuItems.Add(item);

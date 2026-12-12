@@ -4,6 +4,7 @@ import SwiftUI
 import TypelessCore
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextStyle)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
 enum SettingsPage: String, CaseIterable, Identifiable {
     case home, general, shortcut, providers, models, style, apps, history
@@ -61,6 +62,9 @@ struct SettingsLanding: Equatable {
     static let rowScrollID = "settings.landing.row"
     /// How long after the page appears it scrolls: the page's rows are laid out by then.
     static let scrollDelay: TimeInterval = 0.15
+    /// How long after the scroll a landed row or section has to take VoiceOver's focus (`LandingTarget`) before the
+    /// landing is announced instead: its row comes into view, and is laid out, within this.
+    static let focusWait: TimeInterval = 0.5
 }
 
 @MainActor
@@ -87,14 +91,22 @@ final class SettingsNavigation: ObservableObject {
 
     /// Opens the anchor's page, scrolls its row (or section) to the middle and highlights it: the soft selection for
     /// `Motion.feedback`, then fading over `Motion.standard` (gone at once with Reduce Motion). Held in the snapshots.
+    /// The row (or section title) takes VoiceOver's focus (`LandingTarget`), and VoiceOver reads it there, as Narrator
+    /// reads the control a Windows landing focuses; the keyboard focus stays where it was, since a grouped form gives no
+    /// reliable way to move it to a row. Only a landing nothing took the focus for (a provider's card, which the page
+    /// lists by identity; a row the page doesn't show now) is announced, "Section, Row", once.
     func land(on anchor: SettingsAnchor) {
         landings += 1
         fade?.cancel()
         landing = SettingsLanding(anchor: anchor, lit: true, serial: landings)
         page = anchor.page
-        SettingsSearch.announce(anchor.row.map { "\(anchor.section), \($0)" } ?? anchor.section)
         guard !UISnapshots.active else { return }
         let serial = landings
+        let spoken = anchor.row.map { "\(anchor.section), \($0)" } ?? anchor.section
+        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsLanding.scrollDelay + SettingsLanding.focusWait) { [weak self] in
+            guard let self, self.landing?.serial == serial, LandingTarget.focused != serial else { return }
+            SettingsSearch.announce(spoken)
+        }
         let work = DispatchWorkItem { [weak self] in
             guard let self, self.landing?.serial == serial else { return }
             withAnimation(Motion.reduced ? nil : Motion.standard) { self.landing?.lit = false }
@@ -137,6 +149,12 @@ final class SettingsSearch: ObservableObject {
     @Published var selected = 0
     @Published var focusRequest = 0
     weak var navigation: SettingsNavigation?
+    /// The result count's announcement, waiting for typing to pause (`announceResults`).
+    private var pendingAnnouncement: DispatchWorkItem?
+
+    /// How long after the last keystroke the result count is announced: each keystroke's own announcement cut off
+    /// VoiceOver's echo of the letter typed.
+    static let announceDelay: TimeInterval = 0.3
 
     var isSearching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
@@ -175,19 +193,30 @@ final class SettingsSearch: ObservableObject {
         L("没有符合「\(query)」的设置", "No settings match “\(query)”")
     }
 
-    /// "{n} settings found", or that none match, once after each change of the results.
+    /// "{n} settings found", or that none match, once typing pauses (`announceDelay` after the last change of the
+    /// query), at the normal priority, so it never cuts off VoiceOver's echo of a letter. ↓ and ↑ are still said at once.
     private func announceResults() {
-        guard isSearching else { return }
-        let count = results.count
-        Self.announce(count == 0 ? Self.noMatch(query.trimmingCharacters(in: .whitespacesAndNewlines))
-                      : count == 1 ? L("找到 1 个设置", "1 setting found") : L("找到 \(count) 个设置", "\(count) settings found"))
+        pendingAnnouncement?.cancel()
+        pendingAnnouncement = nil
+        guard isSearching, !UISnapshots.active else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.isSearching else { return }
+            let count = self.results.count
+            let query = self.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            SettingsSearch.announce(count == 0 ? SettingsSearch.noMatch(query)
+                                    : count == 1 ? L("找到 1 个设置", "1 setting found") : L("找到 \(count) 个设置", "\(count) settings found"),
+                                    priority: .medium)
+        }
+        pendingAnnouncement = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.announceDelay, execute: work)
     }
 
-    /// Says `text` once with VoiceOver, as the capsule's announcements.
-    static func announce(_ text: String) {
+    /// Says `text` once with VoiceOver, as the capsule's announcements: at once and over what VoiceOver is saying
+    /// (`.high`), or after it (`.medium`).
+    static func announce(_ text: String, priority: NSAccessibilityPriorityLevel = .high) {
         guard !UISnapshots.active else { return }
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
-                             userInfo: [.announcement: text, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+                             userInfo: [.announcement: text, .priority: priority.rawValue])
     }
 }
 
@@ -322,13 +351,20 @@ struct SettingsSidebar: View {
         .id(settings.appLanguage)
     }
 
-    /// A native search field, the sidebar's width less its margins: no row insets, as the header has none.
+    /// A native search field, edge to edge with the selection below it (WO-26): no row insets, as the header has none,
+    /// and out past the sidebar's own row margin, which leaves even an inset-less row 5 pt inside the selection's 10 pt
+    /// on either side, so the field and the selected page share one left edge (and one right edge).
     private var searchField: some View {
         SidebarSearchField(search: search)
+            .padding(.horizontal, SidebarSelection.inset - Self.rowMargin) // spacing-exempt: the sidebar's own row margin
             .padding(.bottom, Space.s)
             .listRowInsets(EdgeInsets())
             .selectionDisabled()
     }
+
+    /// How far in from the row's edges the sidebar lays out an inset-less row's content (measured in the snapshots: the
+    /// field drew at 15 pt, the selection at 10 pt).
+    private static let rowMargin: CGFloat = 15
 
     /// The results: each with its page's symbol, the row's title and "Page › Section" under it; the one ↓ and ↑ have
     /// selected on the soft fill. A click or Return opens it.
@@ -377,14 +413,14 @@ struct SettingsSidebar: View {
     /// The app's name above the pages: a row without a tag, so it is never selected or highlighted. Its own padding,
     /// as when it sat above the list, in place of the row's insets, so the pages below keep their place.
     private func header(current: SettingsPage) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             AppTile(size: 28)
             Text("OpenTypeless").textStyle(.headline)
             Spacer()
         }
         // The sidebar keeps its own row margin even with zero insets (the tile sat 10 pt right of the row icons at
         // Space.l, WO-09 review K3), so 6 pt more lines the tile's left edge up with the icons'.
-        .padding(.leading, 6)
+        .padding(.leading, 6) // spacing-exempt: lines the tile up with the page icons past the sidebar's row margin
         .padding(.trailing, Space.l)
         .padding(.top, Space.s)
         .padding(.bottom, Space.m)
@@ -403,10 +439,13 @@ struct SettingsSidebar: View {
 private struct SidebarSelection: View {
     let isSelected: Bool
 
+    /// The system selection's own inset from the row's edges, which the search field lines up with too.
+    static let inset: CGFloat = 10
+
     var body: some View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
             .fill(isSelected ? Brand.selection : Color.clear)
-            .padding(.horizontal, 10)
+            .padding(.horizontal, Self.inset) // spacing-exempt: the system selection's own inset
     }
 }
 
@@ -470,6 +509,9 @@ private struct SidebarSearchField: NSViewRepresentable {
         let placeholder = L("搜索", "Search")
         field.placeholderString = placeholder
         field.setAccessibilityLabel(placeholder)
+        // The label colour, as any text being typed (WO-26: the off-screen picture drew the query fainter than the
+        // placeholder; the live picture of a query typed into the focused field is the check).
+        field.textColor = .labelColor
         field.controlSize = .regular
         field.sendsSearchStringImmediately = true
         field.delegate = context.coordinator
@@ -523,7 +565,9 @@ private struct SidebarSearchField: NSViewRepresentable {
 
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
 /// Shared by every page. A page of settings is a grouped `Form`, drawn by the system as in System Settings; Home and
-/// History lay out their own content.
+/// History lay out their own content. Over a grouped form the title stays put while the form scrolls under it, and
+/// once the form is scrolled down from its top a hairline marks the edge it passes under (WO-26), as System Settings
+/// marks it under its toolbar; at the top there is none.
 struct PageScaffold<Accessory: View, Content: View>: View {
     let page: SettingsPage
     var help: String? = nil
@@ -538,7 +582,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     @ViewBuilder var content: Content
 
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             Text(page.title)
                 .textStyle(.title)
                 .lineLimit(1)
@@ -552,6 +596,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
     /// A landing on this page (`SettingsNavigation.land(on:)`): scrolled to once the page is up.
     @Environment(\.settingsLanding) private var landing
+    /// Whether the grouped form is scrolled down from its top (`FormScrollProbe`): the hairline under the title shows.
+    @State private var scrolled = false
 
     var body: some View {
         if scrolls, form, let maxWidth {
@@ -567,9 +613,14 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                         .scrollContentBackground(.hidden)
                         .environment(\.inSettingsForm, true)
                         .frame(maxWidth: maxWidth + 40)
+                        .background(FormScrollProbe(scrolled: $scrolled).allowsHitTesting(false).accessibilityHidden(true))
                         .onAppear { scroll(proxy) }
                         .onChange(of: landing?.serial) { scroll(proxy) }
                 }
+                // Across the page, along the form's top edge: where the scrolled rows pass under the title. It takes no
+                // room, so a page at its top is laid out exactly as without it.
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .top) { TitleEdge(shown: scrolled) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
@@ -610,6 +661,125 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 }
             }
             if Motion.reduced || UISnapshots.active { move() } else { withAnimation(Motion.standard) { move() } }
+        }
+    }
+}
+
+/// The hairline under a page's title while its form is scrolled (WO-26): `Theme.hairline`, the design system's line,
+/// fading in and out on `Motion.quick` (at once with Reduce Motion, and in the snapshots, which capture a still page).
+private struct TitleEdge: View {
+    let shown: Bool
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.hairline)
+            .frame(height: 1)
+            .opacity(shown ? 1 : 0)
+            .animation(Motion.reduced || UISnapshots.active ? nil : Motion.quick, value: shown)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Tells whether a page's grouped form is scrolled down from its top. It sits behind the form, finds the form's own
+/// scroll view (of the scroll views in the window under the probe's middle, the largest) and watches its clip view's
+/// bounds, so it sees the reader's scrolling, a landing's and the snapshots' alike: a grouped form is an AppKit
+/// scroll view that SwiftUI's own scroll-geometry modifiers aren't documented to report for.
+private struct FormScrollProbe: NSViewRepresentable {
+    @Binding var scrolled: Bool
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        let binding = $scrolled
+        probe.onChange = { binding.wrappedValue = $0 }
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        let binding = $scrolled
+        probe.onChange = { binding.wrappedValue = $0 }
+        probe.attachSoon()
+    }
+
+    final class Probe: NSView {
+        var onChange: ((Bool) -> Void)?
+        private weak var clip: NSClipView?
+        private var reported: Bool?
+        private var attempts = 0
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if window == nil { detach() } else { attachSoon() }
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        /// On the next turn of the run loop: the form's scroll view is in the window by then, or soon after.
+        func attachSoon() {
+            guard window != nil, clip == nil else { return }
+            DispatchQueue.main.async { [weak self] in self?.attach() }
+        }
+
+        private func attach() {
+            guard let window, clip == nil else { return }
+            guard let scrollView = formScrollView(in: window) else {
+                // Laid out a moment later: look again, a few times.
+                attempts += 1
+                if attempts < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.attach() }
+                }
+                return
+            }
+            let clip = scrollView.contentView
+            self.clip = clip
+            clip.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(boundsChanged(_:)),
+                                                   name: NSView.boundsDidChangeNotification, object: clip)
+            update()
+        }
+
+        private func detach() {
+            NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
+            clip = nil
+            attempts = 0
+        }
+
+        @objc private func boundsChanged(_ notification: Notification) { update() }
+
+        /// How far the form is scrolled down from its top, from the clip view (SwiftUI's documents are flipped: their
+        /// top is the clip's least y), reported when it goes from none to some or back.
+        private func update() {
+            guard let clip, let document = clip.documentView else { return }
+            let inset = clip.contentInsets.top
+            let offset = document.isFlipped ? clip.bounds.minY + inset : document.frame.maxY + inset - clip.bounds.maxY
+            let scrolled = offset > 0.5
+            guard scrolled != reported else { return }
+            reported = scrolled
+            // Not during the update that moved the clip view.
+            let onChange = onChange
+            DispatchQueue.main.async { onChange?(scrolled) }
+        }
+
+        /// The form's scroll view: of the scroll views in the window whose frame holds this probe's middle, the largest
+        /// (a text editor inside the form is smaller; the sidebar's list is beside it).
+        private func formScrollView(in window: NSWindow) -> NSScrollView? {
+            guard let root = window.contentView else { return nil }
+            let middle = convert(NSPoint(x: bounds.midX, y: bounds.midY), to: nil)
+            var best: NSScrollView?
+            var bestArea: CGFloat = 0
+            func visit(_ view: NSView) {
+                if let scrollView = view as? NSScrollView, !scrollView.isHiddenOrHasHiddenAncestor {
+                    let frame = scrollView.convert(scrollView.bounds, to: nil)
+                    let area = frame.width * frame.height
+                    if frame.contains(middle), area > bestArea {
+                        best = scrollView
+                        bestArea = area
+                    }
+                }
+                view.subviews.forEach(visit)
+            }
+            visit(root)
+            return best
         }
     }
 }

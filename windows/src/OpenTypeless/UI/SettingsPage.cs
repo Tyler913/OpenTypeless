@@ -9,6 +9,7 @@ using OpenTypeless.Services;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
 public enum SettingsPage { Home, General, Shortcut, Providers, Models, Style, Apps, History }
 
@@ -77,6 +78,9 @@ public abstract class PageBase : UserControl
     protected readonly Grid Fill = new();
     private readonly ContentPresenter _accessory = new() { VerticalAlignment = VerticalAlignment.Center };
 
+    /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
+    public SettingsPage PageId { get; }
+
     /// <param name="page">The page.</param>
     /// <param name="help">What the title's "?" explains.</param>
     /// <param name="scrolls">Whether the content scrolls.</param>
@@ -86,9 +90,10 @@ public abstract class PageBase : UserControl
     protected PageBase(SettingsPage page, string? help = null, bool scrolls = true, bool formWidth = true, double? maxWidth = null,
                        bool showsTitle = true)
     {
+        PageId = page;
         var title = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 6,
+            Orientation = Orientation.Horizontal, Spacing = Space.S,
             // The Title role: Windows' TitleTextBlockStyle, as Settings' page titles.
             Children = { Ui.Text(page.Title(), TextRole.Title) },
         };
@@ -101,7 +106,7 @@ public abstract class PageBase : UserControl
         header.Children.Add(_accessory);
         if (scrolls)
         {
-            var stack = new StackPanel { Spacing = 24, Padding = new Thickness(36, showsTitle ? 6 : 14, 36, 36) };
+            var stack = new StackPanel { Spacing = 24, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
             if (showsTitle) stack.Children.Add(header);
             stack.Children.Add(Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
@@ -111,7 +116,7 @@ public abstract class PageBase : UserControl
         }
         else
         {
-            var grid = new Grid { Padding = new Thickness(36, 6, 36, 28), RowSpacing = 20 };
+            var grid = new Grid { Padding = new Thickness(36, Space.S, 36, 28), RowSpacing = 20 };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetRow(Fill, 1);
@@ -131,8 +136,10 @@ public abstract class PageBase : UserControl
     /// <summary>
     /// Lands on <paramref name="section"/>, or on <paramref name="row"/> in it, once the page is laid out: scrolls it to
     /// the middle, lights it with the soft selection (<see cref="LandingHighlight"/>; held when <paramref name="hold"/>,
-    /// as in the snapshots), gives the row's control the keyboard focus, and has Narrator say "Section, Row". A row the
-    /// page doesn't show now (a setting that appears only with another on) lands on its section.
+    /// as in the snapshots) and gives the row's control the keyboard focus, which Narrator reads with the row's title. Only
+    /// when nothing took the focus (a section with no control, a disabled one) does Narrator hear "Section, Row" instead,
+    /// so a landing is said once, not twice (WO-26). A row the page doesn't show now (a setting that appears only with
+    /// another on) lands on its section.
     /// </summary>
     public void Land(string section, string? row = null, bool hold = false)
     {
@@ -178,13 +185,13 @@ public abstract class PageBase : UserControl
         }
         if (target == null) return;
         // The focus first: focusing scrolls too, and the middle is where it should end up.
-        if (!UISnapshots.Active && focus != null && focus.IsEnabled) focus.Focus(FocusState.Programmatic);
+        var focused = !UISnapshots.Active && focus != null && focus.IsEnabled && focus.Focus(FocusState.Programmatic);
         target.StartBringIntoView(new BringIntoViewOptions
         {
             VerticalAlignmentRatio = 0.5,
             AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
         });
-        if (!UISnapshots.Active) Announce(this, rows != null ? $"{section}, {row}" : section);
+        if (!UISnapshots.Active && !focused) Announce(this, rows != null ? $"{section}, {row}" : section);
     }
 
     /// <summary>Whether <paramref name="element"/> and everything above it on the page is visible.</summary>
@@ -220,15 +227,17 @@ public abstract class PageBase : UserControl
     }
 
     /// <summary>
-    /// Has Narrator say <paramref name="text"/> now, whatever has the focus: a UI Automation notification, as the
-    /// capsule's (HudWindow.Announce). Never worth an error over.
+    /// Has Narrator say <paramref name="text"/>, whatever has the focus: a UI Automation notification, as the capsule's
+    /// (HudWindow.Announce). <paramref name="important"/> says it at once, over what Narrator is saying; otherwise it's
+    /// said in its turn (a result count, which shouldn't cut off the letter just typed). Never worth an error over.
     /// </summary>
-    public static void Announce(FrameworkElement from, string text)
+    public static void Announce(FrameworkElement from, string text, bool important = true)
     {
         try
         {
             var peer = FrameworkElementAutomationPeer.FromElement(from) ?? FrameworkElementAutomationPeer.CreatePeerForElement(from);
-            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other, AutomationNotificationProcessing.ImportantMostRecent,
+            peer?.RaiseNotificationEvent(AutomationNotificationKind.Other,
+                                         important ? AutomationNotificationProcessing.ImportantMostRecent : AutomationNotificationProcessing.MostRecent,
                                          text, "OpenTypeless.Settings");
         }
         catch (Exception e)

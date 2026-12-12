@@ -7016,15 +7016,6 @@ extension Translations {
     "fr": "{0} fichiers ignorés : ni audio ni vidéo",
     "de": "{0} Dateien übersprungen: weder Audio noch Video"
   },
-  "speaking and waiting counted · vs. typing at {0} wpm": {
-    "ja": "話す時間と待ち時間を含む · 毎分 {0} 字のタイピング比",
-    "ko": "말하기와 대기 시간 포함 · 분당 {0}단어 타이핑 대비",
-    "es": "contando lo que hablas y esperas · frente a teclear a {0} ppm",
-    "pt": "contando fala e espera · comparado a digitar a {0} ppm",
-    "ru": "с учётом речи и ожидания · против набора {0} сл/мин",
-    "fr": "parole et attente comprises · contre {0} mots/min au clavier",
-    "de": "Sprechen und Warten mitgezählt · ggü. Tippen mit {0} Wörtern/Min."
-  },
   "Typing these {0} words at {1} wpm would take {2}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.": {
     "ja": "この {0} 字を毎分 {1} 字でタイピングすると {2} かかります。節約した時間は、そこから音声入力にかかった時間全体（話す時間と、テキストが届くまでの待ち時間）を引いたものです。タイピング速度は「一般」で変更できます。",
     "ko": "이 {0}단어를 분당 {1}단어로 타이핑하면 {2}이(가) 걸립니다. 절약한 시간은 여기서 받아쓰기에 든 전체 시간(말하는 시간과 텍스트를 기다리는 시간)을 뺀 것입니다. 타이핑 속도는 ‘일반’에서 바꿀 수 있습니다.",
@@ -7051,6 +7042,24 @@ extension Translations {
     "ru": "Сегодня: {0}",
     "fr": "Aujourd’hui : {0}",
     "de": "Heute: {0}"
+  },
+  "speaking and waiting counted": {
+    "ja": "話す時間と待ち時間を含む",
+    "ko": "말하기와 대기 시간 포함",
+    "es": "contando lo que hablas y esperas",
+    "pt": "contando fala e espera",
+    "ru": "с учётом речи и ожидания",
+    "fr": "parole et attente comprises",
+    "de": "Sprechen und Warten mitgezählt"
+  },
+  "vs. typing at {0} wpm": {
+    "ja": "毎分 {0} 字のタイピング比",
+    "ko": "분당 {0}단어 타이핑 대비",
+    "es": "frente a teclear a {0} ppm",
+    "pt": "comparado a digitar a {0} ppm",
+    "ru": "против набора {0} сл/мин",
+    "fr": "contre {0} mots/min au clavier",
+    "de": "ggü. Tippen mit {0} Wörtern/Min."
   }
 }
 

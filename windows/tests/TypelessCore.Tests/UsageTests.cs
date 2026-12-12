@@ -124,6 +124,16 @@ public class UsageTests
     [MemberData(nameof(SpendCases))]
     public void SpendMatchesSharedCases(double usd, string text) => Assert.Equal(text, UsageFormat.Spend(usd));
 
+    /// <summary>The "rates" and "money" cases: both apps round half away from zero ("$4.13", not "$4.12" on one).</summary>
+    public static IEnumerable<object[]> RateAndMoneyCases() =>
+        new[] { "rates", "money" }.SelectMany(key => Cases()[key]!.AsArray()
+            .Select(node => new object[] { key, (double)node!["usd"]!, (string)node["text"]! }));
+
+    [Theory]
+    [MemberData(nameof(RateAndMoneyCases))]
+    public void RatesAndMoneyMatchSharedCases(string key, double usd, string text) =>
+        Assert.Equal(text, key == "rates" ? UsageFormat.Rate(usd) : UsageFormat.Money(usd));
+
     [Fact]
     public void SpendRoundsToCentsWhereMoneyKeepsPrecision()
     {

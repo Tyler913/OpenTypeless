@@ -87,7 +87,8 @@ struct HomePage: View {
                                "Typing these \(UsageFormat.count(all.words)) words at \(wpm) wpm would take \(UsageFormat.duration(all.typingSeconds(wordsPerMinute: Double(wpm)))); time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.")
                            : nil,
                        value: UsageFormat.duration(all.savedSeconds(wordsPerMinute: Double(wpm))),
-                       caption: L("已算上说话和等待 · 按每分钟打 \(wpm) 字算", "speaking and waiting counted · vs. typing at \(wpm) wpm")),
+                       // Two lines, so the 30-day bars keep their room at the smallest window in every language.
+                       caption: L("已算上说话和等待", "speaking and waiting counted") + "\n" + L("按每分钟打 \(wpm) 字算", "vs. typing at \(wpm) wpm")),
             trend: trend,
             stats: [
                 Stat(title: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
@@ -489,7 +490,7 @@ private struct FiguresCard: View {
                 Text(hero.caption)
                     .textStyle(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.75)
             }
             .accessibilityElement(children: .combine)

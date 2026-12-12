@@ -357,7 +357,8 @@ public sealed class HomePage : PageBase
         // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
         // waiting for the text.
         var hero = new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)),
-                            L($"已算上说话和等待 · 按每分钟打 {wpm} 字算", $"speaking and waiting counted · vs. typing at {wpm} wpm"),
+                            // Two lines, so the 30-day bars keep their room at the smallest window in every language.
+                            L("已算上说话和等待", "speaking and waiting counted") + "\n" + L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
                             Help: all.Words == 0 ? null : L(
                                 $"按每分钟 {wpm} 字打出这 {UsageFormat.Count(all.Words)} 个字要 {UsageFormat.Duration(all.TypingSeconds(wpm))}，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
                                 $"Typing these {UsageFormat.Count(all.Words)} words at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General."));
@@ -604,6 +605,7 @@ public sealed class HomePage : PageBase
         // What the figure is measured against, under it.
         var heroCaption = Ui.Text(hero.Caption, TextRole.Caption, foreground: Ui.Secondary);
         heroCaption.TextTrimming = TextTrimming.CharacterEllipsis;
+        heroCaption.MaxLines = 2;
         // The caret rule, 24 × 3: the mark's caret laid on its side.
         var caret = new Border
         {

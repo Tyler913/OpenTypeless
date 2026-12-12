@@ -120,6 +120,18 @@ import Testing
         #expect(UsageFormat.money(0.175) == "$0.175")
     }
 
+    /// Rates and single costs round half away from zero on both apps ("Out $4.13 / 1M tokens", not $4.12 on one).
+    @Test func ratesAndMoneyMatchSharedCases() throws {
+        for (key, write) in [("rates", UsageFormat.rate), ("money", UsageFormat.money)] as [(String, (Double) -> String)] {
+            let cases = try Self.cases()[key] as! [[String: Any]]
+            #expect(!cases.isEmpty)
+            for item in cases {
+                let usd = (item["usd"] as! NSNumber).doubleValue
+                #expect(write(usd) == item["text"] as! String, "\(key) \(usd)")
+            }
+        }
+    }
+
     private func json(_ text: String) -> Any { try! JSONSerialization.jsonObject(with: Data(text.utf8)) }
 
     @Test func parsesUsageFromTranscriptionsAndChat() {

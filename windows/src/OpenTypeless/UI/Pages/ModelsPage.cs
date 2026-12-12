@@ -39,6 +39,12 @@ public sealed class ModelsPage : PageBase
     private CardRow? _modelRow;
     private ProgressBar? _modelBar;
     private Type? _modelShown;
+    /// <summary>
+    /// Speech to text's Fallbacks and clean-up's backup, each folded under one row (WO-29), and whether each is open: null
+    /// follows the backup's switch (open while it's on) until the chevron, or a landing on a row inside, sets it.
+    /// </summary>
+    private FoldGroup? _sttFallbacks, _polishBackup;
+    private bool? _sttFallbacksOpen, _polishBackupOpen;
 
     public ModelsPage(SettingsWindow window, SessionController controller) : base(SettingsPage.Models)
     {
@@ -49,7 +55,6 @@ public sealed class ModelsPage : PageBase
             _settings.SttModel = text;
             _sttPrice.Show(_settings.SttProvider, text);
             _sttHost.Show(_settings.SttProvider, text);
-            if (_sttRow != null) _sttRow.Help = VocabularyHintNote();
         };
         _chatField.TextChanged = text =>
         {
@@ -62,12 +67,14 @@ public sealed class ModelsPage : PageBase
         {
             _settings.SttBackupModel = text;
             _sttBackupPrice.Show(_settings.SttBackupProvider, text);
+            ShowSummaries();
         };
         _backupField.TextChanged = text =>
         {
             _settings.PolishBackupModel = text;
             _backupPrice.Show(_settings.PolishBackupProvider, text);
             _backupHost.Show(_settings.PolishBackupProvider, text);
+            ShowSummaries();
             _controller.RefreshModelInfo();
         };
         _settings.PropertyChanged += OnSettingsChanged;
@@ -84,7 +91,11 @@ public sealed class ModelsPage : PageBase
         SpeechModel.Shared.Store.Changed -= OnModelChanged;
     }
 
-    private void OnModelChanged() => DispatcherQueue.TryEnqueue(ShowModel);
+    private void OnModelChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        ShowModel();
+        ShowSummaries();
+    });
 
     private void OnPricesChanged() => DispatcherQueue.TryEnqueue(ShowPrices);
 
@@ -108,23 +119,88 @@ public sealed class ModelsPage : PageBase
         if (e.PropertyName is { } name && StructuralProperties.Contains(name)) DispatcherQueue.TryEnqueue(Render);
     }
 
+    private static string FallbacksTitle => L("备用与离线", "Fallbacks");
+    private static string BackupTitle => L("太慢或失败时用备用", "Backup when slow or failing");
+
+    /// <summary>The rows inside each folded group, by title: a landing on one of them opens its group first (WO-29).</summary>
+    private static string[] SttFallbackRows =>
+        [BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID"),
+         L("离线时用本机识别", "Use on-device recognition when offline"), L("语音模型", "Speech model")];
+
+    private static string[] PolishBackupRows => [L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")];
+
+    protected override bool RevealForLanding(string section, string? row)
+    {
+        if (row == null) return false;
+        var group = section == L("语音转文字", "Speech to text") && SttFallbackRows.Contains(row) ? _sttFallbacks
+            : section == L("文字整理", "Clean-up") && PolishBackupRows.Contains(row) ? _polishBackup
+            : null;
+        if (group is not { IsOpen: false }) return false;
+        group.IsOpen = true;
+        return true;
+    }
+
+    /// <summary>The model's ID, or the provider's name while there's none.</summary>
+    private static string ModelName(ProviderId provider, string model) => model.Trim() is { Length: > 0 } id ? id : provider.DisplayName();
+
+    /// <summary>What each folded group says while it's closed: the backup's model or that there's none, and offline recognition.</summary>
+    private void ShowSummaries()
+    {
+        if (_sttFallbacks != null)
+        {
+            var parts = new List<string>
+            {
+                _settings.SttBackupEnabled
+                    ? L($"备用：{ModelName(_settings.SttBackupProvider, _settings.SttBackupModel)}",
+                        $"Backup: {ModelName(_settings.SttBackupProvider, _settings.SttBackupModel)}")
+                    : L("无备用", "No backup"),
+            };
+            if (_settings.OnDeviceWhenOffline)
+            {
+                parts.Add(SpeechModel.Shared.Store.State is ModelState.Ready
+                    ? L("离线时用本机识别", "On-device when offline")
+                    : L("离线识别需下载语音模型", "Offline needs the speech model"));
+            }
+            _sttFallbacks.Summary = string.Join(" · ", parts);
+        }
+        if (_polishBackup != null)
+        {
+            _polishBackup.Summary = _settings.PolishBackupEnabled
+                ? L($"开 · {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}",
+                    $"On · {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}")
+                : L("关", "Off");
+        }
+    }
+
+    /// <summary>A step's provider over its model's field (WO-29): the two together, at the end of the model's row.</summary>
+    private static StackPanel ProviderAndModel(DropDownButton provider, ModelField model)
+    {
+        provider.HorizontalAlignment = HorizontalAlignment.Right;
+        return new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
+    }
+
     private void Render()
     {
         Body.Children.Clear();
         // The model fields survive re-renders (they keep focus and caret); release them from their old rows first.
-        if (_sttRow != null) _sttRow.Trailing = null;
-        if (_chatRow != null) _chatRow.Trailing = null;
-        if (_backupRow != null) _backupRow.Trailing = null;
-        if (_sttBackupRow != null) _sttBackupRow.Trailing = null;
+        foreach (var row in new[] { _sttRow, _chatRow, _backupRow, _sttBackupRow })
+        {
+            if (row?.Trailing is StackPanel panel) panel.Children.Clear();
+            if (row != null) row.Trailing = null;
+        }
+        _sttRow = null;
         _sttBackupRow = null;
         foreach (var editor in new[] { _sttPrice, _chatPrice, _backupPrice, _sttBackupPrice })
         {
             if (editor.Row != null) editor.Row.Trailing = null;
             editor.Row = null;
+            editor.ModelRow = null;
         }
         foreach (var picker in new[] { _sttHost, _chatHost, _backupHost }) picker.Detach();
         _chatRow = null;
         _backupRow = null;
+        _sttFallbacks = null;
+        _polishBackup = null;
         _sttField.Text = _settings.SttModel;
         _chatField.Text = _settings.PolishModel;
         _backupField.Text = _settings.PolishBackupModel;
@@ -136,26 +212,33 @@ public sealed class ModelsPage : PageBase
             Help = L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
                      "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure."),
         };
-        // On-device recognition is a choice beside the providers: no key, no model ID, price or backup.
+        // On-device recognition is an engine beside the providers: no key, no model ID, price or backup.
         var onDevice = _settings.SpeechEngine == SpeechEngine.OnDevice;
         _modelRow = null;
         _modelBar = null;
         _modelShown = null;
+        var engine = new ComboBox { MinWidth = 140 };
+        engine.Items.Add(L("服务商", "Provider"));
+        engine.Items.Add(L("本机", "On-device"));
+        engine.SelectedIndex = onDevice ? 1 : 0;
+        engine.SelectionChanged += (_, _) =>
+        {
+            if (engine.SelectedIndex == 1)
+            {
+                _settings.SpeechEngine = SpeechEngine.OnDevice;
+                return;
+            }
+            _settings.SpeechEngine = SpeechEngine.Provider;
+            // The model's memory is freed until on-device is chosen again.
+            _ = SpeechModel.Shared.Transcriber.Unload();
+        };
         stt.Body.Add(new CardRow
         {
-            Glyph = onDevice ? Glyphs.Shield : Glyphs.Cloud, Title = L("服务商", "Provider"),
+            Glyph = Glyphs.Speech, Title = L("转写方式", "Engine"),
             Subtitle = onDevice ? L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models.") : null,
-            Help = onDevice
-                ? L("在这台电脑上识别中文、英语、日语、韩语和粤语：不需要 API Key，录音不会离开电脑。文字整理仍然用下面的服务商；没有配置的话，文字按原话插入。",
-                    "Recognises Chinese, English, Japanese, Korean and Cantonese on this PC: no API key, and your recordings never leave it. Clean-up still uses the provider below; without one, your words go in as spoken.")
-                : null,
-            Trailing = ProviderPicker(_settings.SttProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), id =>
-            {
-                _settings.SpeechEngine = SpeechEngine.Provider;
-                _settings.SelectSttProvider(id);
-                // The model's memory is freed until on-device is chosen again.
-                _ = SpeechModel.Shared.Transcriber.Unload();
-            }, (L("本机", "On-device"), onDevice, new Action(() => _settings.SpeechEngine = SpeechEngine.OnDevice))),
+            Help = L("在这台电脑上识别中文、英语、日语、韩语和粤语：不需要 API Key，录音不会离开电脑。文字整理仍然用下面的服务商；没有配置的话，文字按原话插入。",
+                     "Recognises Chinese, English, Japanese, Korean and Cantonese on this PC: no API key, and your recordings never leave it. Clean-up still uses the provider below; without one, your words go in as spoken."),
+            Trailing = engine,
         });
         stt.Body.Add(new CardDivider());
         if (onDevice)
@@ -171,13 +254,20 @@ public sealed class ModelsPage : PageBase
         }
         else
         {
-            _sttRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Help = VocabularyHintNote(), Trailing = _sttField };
+            // The provider and the model in one row, the price under the model (WO-29).
+            var sttProvider = ProviderPicker(_settings.SttProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), _settings.SelectSttProvider);
+            _sttRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = ProviderAndModel(sttProvider, _sttField) };
+            _sttPrice.ModelRow = _sttRow;
+            _sttPrice.ModelHelp = VocabularyHintNote;
             stt.Body.Add(_sttRow);
             _sttHost.AddTo(stt.Body);
-            stt.Body.Add(new CardDivider());
-            var sttPriceRow = PriceRow(_sttPrice);
-            _sttPrice.Row = sttPriceRow;
-            stt.Body.Add(sttPriceRow);
+            if (_settings.SttProvider != ProviderId.OpenRouter)
+            {
+                stt.Body.Add(new CardDivider());
+                var sttPriceRow = PriceRow(_sttPrice);
+                _sttPrice.Row = sttPriceRow;
+                stt.Body.Add(sttPriceRow);
+            }
         }
         stt.Body.Add(new CardDivider());
         var language = new ComboBox { MinWidth = 140 };
@@ -205,64 +295,10 @@ public sealed class ModelsPage : PageBase
             NoteLanguage();
         };
         stt.Body.Add(languageRow);
-        if (!onDevice) stt.Body.Add(new CardDivider());
-        var sttBackup = new ToggleSwitch { IsOn = _settings.SttBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
-        sttBackup.Toggled += (_, _) => _settings.SttBackupEnabled = sttBackup.IsOn;
-        if (!onDevice) stt.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Backup, Title = L("备用语音转文字", "Backup speech-to-text"),
-            Subtitle = L("太慢或失败时同时请求备用，用先返回的", "Asked too when a request is slow or fails"),
-            Help = L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
-                     "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
-            Trailing = sttBackup,
-        });
-        if (_settings.SttBackupEnabled && !onDevice)
-        {
-            stt.Body.Add(new CardDivider());
-            stt.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
-                Trailing = ProviderPicker(_settings.SttBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), _settings.SelectSttBackupProvider),
-            });
-            stt.Body.Add(new CardDivider());
-            _sttBackupRow = new CardRow
-            {
-                Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"),
-                Help = L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
-                Trailing = _sttBackupField,
-            };
-            stt.Body.Add(_sttBackupRow);
-            stt.Body.Add(new CardDivider());
-            var sttBackupPriceRow = PriceRow(_sttBackupPrice);
-            _sttBackupPrice.Row = sttBackupPriceRow;
-            stt.Body.Add(sttBackupPriceRow);
-        }
         if (!onDevice)
         {
-            // The model on this PC standing in while the network is down (see OfflineFallback), with the model's own row
-            // (Download, its progress, Remove) while the switch is on.
             stt.Body.Add(new CardDivider());
-            var offline = new ToggleSwitch { IsOn = _settings.OnDeviceWhenOffline, OnContent = "", OffContent = "", MinWidth = 0 };
-            offline.Toggled += (_, _) => _settings.OnDeviceWhenOffline = offline.IsOn;
-            stt.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.Shield, Title = L("离线时用本机识别", "Use on-device recognition when offline"),
-                Help = L("网络断开时，在这台电脑上用本机模型转写，听写照样出字。准确率不如云端模型，并且要先下载本机语音模型（SenseVoice Small，支持中文、英语、日语、韩语和粤语）。文字整理也需要网络：离线时文字按识别结果直接插入。",
-                         "When the network is down, speech is recognised on this PC with the on-device model, so dictation still gives you text. It's less accurate than cloud models and needs the on-device speech model downloaded first (SenseVoice Small: Chinese, English, Japanese, Korean and Cantonese). Clean-up needs the network too: offline, the text goes in as recognised."),
-                Trailing = offline,
-            });
-            if (_settings.OnDeviceWhenOffline)
-            {
-                stt.Body.Add(new CardDivider());
-                _modelRow = new CardRow
-                {
-                    Glyph = Glyphs.Download, Title = L("语音模型", "Speech model"),
-                    Help = L("第一次使用前从 Hugging Face 下载一次，校验后保存在这台电脑上，随时可以移除。模型：SenseVoice Small（FunAudioLLM / 阿里巴巴，FunASR 模型许可）。",
-                             "Downloaded once from Hugging Face, checked and kept on this PC; remove it any time. Model: SenseVoice Small by FunAudioLLM (Alibaba), FunASR Model License."),
-                };
-                ShowModel();
-                stt.Body.Add(_modelRow);
-            }
+            stt.Body.Add(SttFallbacks());
         }
         Body.Children.Add(stt);
         if (onDevice) { }
@@ -286,74 +322,30 @@ public sealed class ModelsPage : PageBase
             Help = StrengthHelp,
             Trailing = strengthPicker,
         });
+        // Off: the provider, the model and the backup are hidden, and keep their values.
         if (_settings.PolishEnabled)
         {
             polish.Body.Add(new CardDivider());
-            polish.Body.Add(new CardRow
+            var chatProvider = ProviderPicker(_settings.PolishProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
             {
-                Glyph = Glyphs.Cloud, Title = L("服务商", "Provider"),
-                Trailing = ProviderPicker(_settings.PolishProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
-                {
-                    _settings.SelectPolishProvider(id);
-                    _controller.RefreshModelInfo();
-                }),
+                _settings.SelectPolishProvider(id);
+                _controller.RefreshModelInfo();
             });
-            polish.Body.Add(new CardDivider());
-            _chatRow = new CardRow
-            {
-                Glyph = Glyphs.Brain, Title = L("模型", "Model"),
-                Help = _settings.PolishProvider.MinimisesReasoning() ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : null,
-                Trailing = _chatField,
-            };
+            _chatRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = ProviderAndModel(chatProvider, _chatField) };
+            _chatPrice.ModelRow = _chatRow;
+            _chatPrice.ModelHelp = () => _settings.PolishProvider.MinimisesReasoning()
+                ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : null;
             polish.Body.Add(_chatRow);
             _chatHost.AddTo(polish.Body);
-            polish.Body.Add(new CardDivider());
-            var chatPriceRow = PriceRow(_chatPrice);
-            _chatPrice.Row = chatPriceRow;
-            polish.Body.Add(chatPriceRow);
-
-            polish.Body.Add(new CardDivider());
-            var backup = new ToggleSwitch { IsOn = _settings.PolishBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
-            backup.Toggled += (_, _) =>
-            {
-                _settings.PolishBackupEnabled = backup.IsOn;
-                _controller.RefreshModelInfo();
-            };
-            var delay = HedgedPolish.DefaultHedgeDelay.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + L(" 秒", " s");
-            polish.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.Backup, Title = L("备用模型", "Backup model"),
-                Subtitle = L("太慢或失败时同时请求备用，用先返回的", "Asked too when a request is slow or fails"),
-                Help = L($"首选模型 {delay} 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                         $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins"),
-                Trailing = backup,
-            });
-            if (_settings.PolishBackupEnabled)
+            if (_settings.PolishProvider != ProviderId.OpenRouter)
             {
                 polish.Body.Add(new CardDivider());
-                polish.Body.Add(new CardRow
-                {
-                    Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
-                    Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
-                    {
-                        _settings.SelectPolishBackupProvider(id);
-                        _controller.RefreshModelInfo();
-                    }),
-                });
-                polish.Body.Add(new CardDivider());
-                _backupRow = new CardRow
-                {
-                    Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"),
-                    Help = L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
-                    Trailing = _backupField,
-                };
-                polish.Body.Add(_backupRow);
-                _backupHost.AddTo(polish.Body);
-                polish.Body.Add(new CardDivider());
-                var backupPriceRow = PriceRow(_backupPrice);
-                _backupPrice.Row = backupPriceRow;
-                polish.Body.Add(backupPriceRow);
+                var chatPriceRow = PriceRow(_chatPrice);
+                _chatPrice.Row = chatPriceRow;
+                polish.Body.Add(chatPriceRow);
             }
+            polish.Body.Add(new CardDivider());
+            polish.Body.Add(PolishBackup());
         }
         Body.Children.Add(polish);
         if (_settings.PolishEnabled && !_settings.IsConfigured(_settings.PolishProvider))
@@ -369,10 +361,124 @@ public sealed class ModelsPage : PageBase
         Body.Children.Add(SpendLimitSection());
 
         ShowPrices();
+        ShowSummaries();
         _sttHost.Show(_settings.SttProvider, _settings.SttModel);
         if (_settings.PolishEnabled) _chatHost.Show(_settings.PolishProvider, _settings.PolishModel);
-        if (_settings.PolishEnabled && _settings.PolishBackupEnabled) _backupHost.Show(_settings.PolishBackupProvider, _settings.PolishBackupModel);
+        if (_settings.PolishEnabled) _backupHost.Show(_settings.PolishBackupProvider, _settings.PolishBackupModel);
         LoadModelsIfNeeded();
+    }
+
+    /// <summary>
+    /// Speech to text's fallbacks, folded under one row (WO-29): the backup asked when a segment is slow or fails, and
+    /// on-device recognition standing in while the network is down (see OfflineFallback), with the model's own row
+    /// (Download, its progress, Remove) while that's on.
+    /// </summary>
+    private FoldGroup SttFallbacks()
+    {
+        var group = new FoldGroup(new CardRow
+        {
+            Glyph = Glyphs.Shield, Title = FallbacksTitle,
+            Help = L("请求太慢或失败时，同时请求备用服务商；断网时，在本机识别。", "A backup provider for when a request is slow or fails, and on-device recognition while the network is down."),
+        });
+        var sttBackup = new ToggleSwitch { IsOn = _settings.SttBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
+        sttBackup.Toggled += (_, _) =>
+        {
+            // Turning the backup on keeps the group open, to show what it will use.
+            if (sttBackup.IsOn) _sttFallbacksOpen = true;
+            _settings.SttBackupEnabled = sttBackup.IsOn;
+        };
+        group.Add(new CardRow
+        {
+            Glyph = Glyphs.Backup, Title = BackupTitle,
+            Help = L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
+                     "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
+            Trailing = sttBackup,
+        });
+        if (_settings.SttBackupEnabled)
+        {
+            group.Add(new CardRow
+            {
+                Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
+                Trailing = ProviderPicker(_settings.SttBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), _settings.SelectSttBackupProvider),
+            });
+            _sttBackupRow = new CardRow { Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"), Trailing = _sttBackupField };
+            _sttBackupPrice.ModelRow = _sttBackupRow;
+            _sttBackupPrice.ModelHelp = () => L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once");
+            group.Add(_sttBackupRow);
+            if (_settings.SttBackupProvider != ProviderId.OpenRouter)
+            {
+                var sttBackupPriceRow = PriceRow(_sttBackupPrice);
+                _sttBackupPrice.Row = sttBackupPriceRow;
+                group.Add(sttBackupPriceRow);
+            }
+        }
+        var offline = new ToggleSwitch { IsOn = _settings.OnDeviceWhenOffline, OnContent = "", OffContent = "", MinWidth = 0 };
+        offline.Toggled += (_, _) => _settings.OnDeviceWhenOffline = offline.IsOn;
+        group.Add(new CardRow
+        {
+            Glyph = Glyphs.Shield, Title = L("离线时用本机识别", "Use on-device recognition when offline"),
+            Help = L("网络断开时，在这台电脑上用本机模型转写，听写照样出字。准确率不如云端模型，并且要先下载本机语音模型（SenseVoice Small，支持中文、英语、日语、韩语和粤语）。文字整理也需要网络：离线时文字按识别结果直接插入。",
+                     "When the network is down, speech is recognised on this PC with the on-device model, so dictation still gives you text. It's less accurate than cloud models and needs the on-device speech model downloaded first (SenseVoice Small: Chinese, English, Japanese, Korean and Cantonese). Clean-up needs the network too: offline, the text goes in as recognised."),
+            Trailing = offline,
+        });
+        if (_settings.OnDeviceWhenOffline)
+        {
+            _modelRow = new CardRow
+            {
+                Glyph = Glyphs.Download, Title = L("语音模型", "Speech model"),
+                Help = L("第一次使用前从 Hugging Face 下载一次，校验后保存在这台电脑上，随时可以移除。模型：SenseVoice Small（FunAudioLLM / 阿里巴巴，FunASR 模型许可）。",
+                         "Downloaded once from Hugging Face, checked and kept on this PC; remove it any time. Model: SenseVoice Small by FunAudioLLM (Alibaba), FunASR Model License."),
+            };
+            ShowModel();
+            group.Add(_modelRow);
+        }
+        group.IsOpen = _sttFallbacksOpen ?? _settings.SttBackupEnabled;
+        group.OpenChanged = open => _sttFallbacksOpen = open;
+        _sttFallbacks = group;
+        return group;
+    }
+
+    /// <summary>Clean-up's backup model, folded under its switch (WO-29): opening it (or turning it on) shows what it uses.</summary>
+    private FoldGroup PolishBackup()
+    {
+        var backup = new ToggleSwitch { IsOn = _settings.PolishBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
+        backup.Toggled += (_, _) =>
+        {
+            if (backup.IsOn) _polishBackupOpen = true;
+            _settings.PolishBackupEnabled = backup.IsOn;
+            _controller.RefreshModelInfo();
+        };
+        var delay = HedgedPolish.DefaultHedgeDelay.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + L(" 秒", " s");
+        var group = new FoldGroup(new CardRow
+        {
+            Glyph = Glyphs.Backup, Title = BackupTitle,
+            Help = L($"首选模型 {delay} 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
+                     $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins"),
+        }, backup);
+        group.Add(new CardRow
+        {
+            Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
+            Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
+            {
+                _settings.SelectPolishBackupProvider(id);
+                _controller.RefreshModelInfo();
+            }),
+        });
+        _backupRow = new CardRow { Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
+        _backupPrice.ModelRow = _backupRow;
+        _backupPrice.ModelHelp = () => L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once");
+        group.Add(_backupRow);
+        _backupHost.AddTo(group);
+        if (_settings.PolishBackupProvider != ProviderId.OpenRouter)
+        {
+            var backupPriceRow = PriceRow(_backupPrice);
+            _backupPrice.Row = backupPriceRow;
+            group.Add(backupPriceRow);
+        }
+        group.IsOpen = _polishBackupOpen ?? _settings.PolishBackupEnabled;
+        group.OpenChanged = open => _polishBackupOpen = open;
+        _polishBackup = group;
+        return group;
     }
 
     /// <summary>
@@ -434,7 +540,6 @@ public sealed class ModelsPage : PageBase
         return new NoticeBar(Glyphs.Warning, Tint.Orange, L($"{id.DisplayName()} 还没有配置 API Key", $"{id.DisplayName()} has no API key yet"), button);
     }
 
-    /// <param name="extra">A choice above the providers (on-device recognition), and whether it's the one made.</param>
     /// <summary>What the clean-up does at <paramref name="strength"/>, in a line.</summary>
     private static string StrengthSubtitle(PolishStrength strength) => strength switch
     {
@@ -448,18 +553,9 @@ public sealed class ModelsPage : PageBase
         L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
           "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
 
-    private DropDownButton ProviderPicker(ProviderId selection, IEnumerable<ProviderId> options, Action<ProviderId> onSelect,
-                                          (string Label, bool Chosen, Action Choose)? extra = null)
+    private DropDownButton ProviderPicker(ProviderId selection, IEnumerable<ProviderId> options, Action<ProviderId> onSelect)
     {
         var flyout = new MenuFlyout();
-        if (extra is { } choice)
-        {
-            var first = new ToggleMenuFlyoutItem { Text = choice.Label, IsChecked = choice.Chosen };
-            first.Click += (_, _) => choice.Choose();
-            flyout.Items.Add(first);
-            flyout.Items.Add(new MenuFlyoutSeparator());
-        }
-        var providerChosen = extra is not { Chosen: true };
         // The providers set up on the Providers page first; the others, which need a key, after them.
         var list = options.ToList();
         var setUp = list.Where(id => id == selection || _settings.IsSetUp(id)).ToList();
@@ -470,12 +566,12 @@ public sealed class ModelsPage : PageBase
             var item = new ToggleMenuFlyoutItem
             {
                 Text = id == selection || _settings.IsConfigured(id) ? id.DisplayName() : id.DisplayName() + L("（未配置）", " (not set)"),
-                IsChecked = providerChosen && id == selection,
+                IsChecked = id == selection,
             };
             item.Click += (_, _) => onSelect(id);
             flyout.Items.Add(item);
         }
-        return new DropDownButton { Content = extra is { Chosen: true } made ? made.Label : selection.DisplayName(), Flyout = flyout };
+        return new DropDownButton { Content = selection.DisplayName(), Flyout = flyout };
     }
 
     /// <summary>
@@ -561,7 +657,7 @@ public sealed class ModelsPage : PageBase
             _ = Load(_settings.SttBackupProvider, true, sttBackupKey, () => _sttBackupKey, _sttBackupField);
         }
         var backupKey = $"{_settings.PolishBackupProvider.RawValue()}|{_settings.ApiKey(_settings.PolishBackupProvider).Length}|{_settings.BaseUrl(_settings.PolishBackupProvider)}";
-        if (_settings.PolishBackupEnabled && backupKey != _backupKey)
+        if (_settings.PolishEnabled && backupKey != _backupKey)
         {
             _backupKey = backupKey;
             _backupField.SetModels([]);
@@ -726,8 +822,8 @@ internal sealed class ModelField : UserControl
 }
 
 /// <summary>
-/// A model's price, next to where it's chosen: OpenRouter's live price (read-only), or fields to enter the price
-/// for any other provider, so the Home page can count what it costs.
+/// A model's price, next to where it's chosen: OpenRouter's live price as the caption under its model (WO-29), or fields
+/// to enter the price for any other provider, in a row of their own, so the Home page can count what it costs.
 /// </summary>
 internal sealed class PriceEditor : UserControl
 {
@@ -748,6 +844,29 @@ internal sealed class PriceEditor : UserControl
 
     private CardRow? _row;
 
+    /// <summary>
+    /// The model's row: an OpenRouter model's price is the caption under it, and where that price comes from joins the
+    /// row's "?" after <see cref="ModelHelp"/>.
+    /// </summary>
+    public CardRow? ModelRow
+    {
+        get => _modelRow;
+        set
+        {
+            _modelRow = value;
+            _shown = null;
+        }
+    }
+
+    private CardRow? _modelRow;
+
+    /// <summary>What the model's row's "?" says before the price's note.</summary>
+    public Func<string?>? ModelHelp;
+
+    /// <summary>Two explanations as one "?", a blank line between them.</summary>
+    private static string? Joined(string? first, string? second) =>
+        first is { Length: > 0 } && second is { Length: > 0 } ? first + "\n\n" + second : first is { Length: > 0 } ? first : second;
+
     public PriceEditor(bool speech)
     {
         _speech = speech;
@@ -764,22 +883,31 @@ internal sealed class PriceEditor : UserControl
         if (provider == ProviderId.OpenRouter)
         {
             var price = catalog.Price(model);
-            if (Row != null)
-            {
-                Row.Help = catalog.IsEmpty
-                    ? L("正在从 OpenRouter 获取最新价格…", "Getting the latest prices from OpenRouter…")
-                    : L($"OpenRouter 实时价格，更新于 {Formatting.ShortStamp(catalog.FetchedAt)}。实际按每次请求的扣费计算。",
-                        $"Live from OpenRouter, updated {Formatting.ShortStamp(catalog.FetchedAt)}. Each request counts what OpenRouter billed.");
-            }
-            string text;
+            var help = catalog.IsEmpty
+                ? L("正在从 OpenRouter 获取最新价格…", "Getting the latest prices from OpenRouter…")
+                : L($"OpenRouter 实时价格，更新于 {Formatting.ShortStamp(catalog.FetchedAt)}。实际按每次请求的扣费计算。",
+                    $"Live from OpenRouter, updated {Formatting.ShortStamp(catalog.FetchedAt)}. Each request counts what OpenRouter billed.");
+            if (Row != null) Row.Help = help;
+            string? text;
             if (_speech) text = L("按实际扣费", "As billed");
             else if (price is { } p)
                 text = L($"输入 {UsageFormat.Rate(p.InputPerMillion ?? 0)} · 输出 {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 百万 token",
                          $"In {UsageFormat.Rate(p.InputPerMillion ?? 0)} · Out {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 1M tokens");
-            else text = model.Length == 0 ? "—" : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter");
-            Content = Ui.Text(text, TextRole.Caption, Ui.Secondary);
+            else text = model.Length == 0 ? null : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter");
+            if (ModelRow != null)
+            {
+                ModelRow.Subtitle = text;
+                ModelRow.Help = Joined(ModelHelp?.Invoke(), help);
+            }
+            Content = Ui.Text(text ?? "—", TextRole.Caption, Ui.Secondary);
             IsEnabled = true;
             return;
+        }
+
+        if (ModelRow != null)
+        {
+            ModelRow.Subtitle = null;
+            ModelRow.Help = ModelHelp?.Invoke();
         }
 
         if (Row != null)
@@ -866,23 +994,35 @@ internal sealed class HostPicker
         SetVisible(false);
     }
 
-    private SectionBody? _body;
+    /// <summary>Takes the row out of where it was put (a section's body or a folded group).</summary>
+    private Action? _remove;
 
     /// <summary>Puts the divider and row at the end of a card (after the model row).</summary>
     public void AddTo(SectionBody body)
     {
         Detach();
-        _body = body;
         body.Add(_divider);
         body.Add(_row);
+        _remove = () =>
+        {
+            body.Remove(_divider);
+            body.Remove(_row);
+        };
+    }
+
+    /// <summary>Puts the row at the end of a folded group (WO-29), which draws the hairline above it.</summary>
+    public void AddTo(FoldGroup group)
+    {
+        Detach();
+        group.Add(_row);
+        _remove = () => group.Remove(_row);
     }
 
     /// <summary>Takes the divider and row out of the card a previous render put them in, so they can be reused.</summary>
     public void Detach()
     {
-        _body?.Remove(_divider);
-        _body?.Remove(_row);
-        _body = null;
+        _remove?.Invoke();
+        _remove = null;
     }
 
     public void Show(ProviderId provider, string model)
@@ -980,5 +1120,102 @@ internal sealed class HostPicker
     private void SetVisible(bool visible)
     {
         _divider.Visibility = _row.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+    }
+}
+
+/// <summary>
+/// A group of settings folded under one row (WO-29), on one card as a SettingsExpander is: the header row (its title, a
+/// one-line summary while closed, an optional switch, and a chevron that opens and closes the group), then its rows,
+/// set in under the header's title with a hairline between them. The rows stay in the tree while closed (hidden), so a
+/// landing can open the group and find its row (<see cref="PageBase.Land"/>).
+/// </summary>
+internal sealed class FoldGroup : UserControl
+{
+    private readonly CardRow _header;
+    private readonly StackPanel _rows = new() { Padding = new Thickness(36, 0, 0, 0) };
+    private readonly FontIcon _glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Ui.Secondary);
+    private readonly RotateTransform _turn = new();
+    private readonly Button _chevron;
+    private readonly Dictionary<UIElement, CardDivider> _dividers = new();
+    private string? _summary;
+    private bool _open;
+
+    /// <summary>Told when the chevron (or a landing) opens or closes the group.</summary>
+    public Action<bool>? OpenChanged;
+
+    /// <param name="header">The header row; its trailing content is set here.</param>
+    /// <param name="control">What the header holds before the chevron (the group's switch), if anything.</param>
+    public FoldGroup(CardRow header, Control? control = null)
+    {
+        _header = header;
+        _glyph.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        _glyph.RenderTransform = _turn;
+        _chevron = new Button
+        {
+            Content = _glyph,
+            Padding = new Thickness(Space.S),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_chevron, header.Title);
+        _chevron.Click += (_, _) => IsOpen = !IsOpen;
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, VerticalAlignment = VerticalAlignment.Center };
+        if (control != null) trailing.Children.Add(control);
+        trailing.Children.Add(_chevron);
+        header.Trailing = trailing;
+        Content = new StackPanel { Children = { header, _rows } };
+        Apply();
+    }
+
+    public bool IsOpen
+    {
+        get => _open;
+        set
+        {
+            if (_open == value) return;
+            _open = value;
+            Apply();
+            OpenChanged?.Invoke(value);
+        }
+    }
+
+    /// <summary>The header's line while the group is closed.</summary>
+    public string? Summary
+    {
+        get => _summary;
+        set
+        {
+            _summary = value;
+            if (!_open) _header.Subtitle = value;
+        }
+    }
+
+    /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>
+    public void Add(UIElement element)
+    {
+        var divider = new CardDivider { Inset = 0, Visibility = element.Visibility };
+        element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) => divider.Visibility = ((UIElement)sender).Visibility);
+        _dividers[element] = divider;
+        _rows.Children.Add(divider);
+        _rows.Children.Add(element);
+    }
+
+    /// <summary>Takes a row (and its hairline) out, so it can go in another group after a re-render.</summary>
+    public void Remove(UIElement element)
+    {
+        if (_dividers.Remove(element, out var divider)) _rows.Children.Remove(divider);
+        _rows.Children.Remove(element);
+    }
+
+    private void Apply()
+    {
+        _rows.Visibility = _open ? Visibility.Visible : Visibility.Collapsed;
+        _turn.Angle = _open ? 90 : 0;
+        _header.Subtitle = _open ? null : _summary;
+        ToolTipService.SetToolTip(_chevron, _open ? L("收起", "Collapse") : L("展开", "Expand"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_chevron, _open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
     }
 }

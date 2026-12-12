@@ -1646,15 +1646,6 @@
     "fr": "Le raisonnement est désactivé ou réduit au minimum pour la vitesse",
     "de": "Reasoning wird für mehr Tempo abgeschaltet oder minimiert"
   },
-  "Backup model": {
-    "ja": "予備モデル",
-    "ko": "백업 모델",
-    "es": "Modelo de respaldo",
-    "pt": "Modelo reserva",
-    "ru": "Резервная модель",
-    "fr": "Modèle de secours",
-    "de": "Backup-Modell"
-  },
   "If the main model hasn't started answering within {0}, or fails, the backup is asked too and the first to answer wins": {
     "ja": "メインのモデルが {0} 以内に応答を始めないか失敗した場合、予備モデルにも同時に依頼し、先に応答した方を使います",
     "ko": "기본 모델이 {0} 안에 응답을 시작하지 않거나 실패하면 백업 모델에도 요청하고, 먼저 응답한 쪽을 사용합니다",
@@ -2923,15 +2914,6 @@
     "ru": "Проверяет ключ API и измеряет три запроса туда и обратно (медиана)",
     "fr": "Vérifie la clé d'API et mesure trois allers-retours (médiane)",
     "de": "Prüft den API-Schlüssel und misst drei Round-Trips (Median)"
-  },
-  "Backup speech-to-text": {
-    "ja": "予備の音声認識",
-    "ko": "백업 음성 인식",
-    "es": "Voz a texto de respaldo",
-    "pt": "Fala para texto de reserva",
-    "ru": "Резервное распознавание речи",
-    "fr": "Transcription de secours",
-    "de": "Ersatz-Spracherkennung"
   },
   "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins": {
     "ja": "区間の処理がいつもよりかなり遅い（長さと最近の速度から判断）か失敗した場合、予備にも依頼し、先に返ってきた結果を使います",
@@ -5156,15 +5138,6 @@
     "fr": "Ajuste les espaces et les majuscules au curseur",
     "de": "Passt Leerzeichen und Großschreibung am Cursor an"
   },
-  "Asked too when a request is slow or fails": {
-    "ja": "遅いときや失敗したときに同時に問い合わせます",
-    "ko": "느리거나 실패하면 함께 요청합니다",
-    "es": "También se consulta si una petición tarda o falla",
-    "pt": "Também é consultado se um pedido demorar ou falhar",
-    "ru": "Подключается, если запрос тормозит или не удался",
-    "fr": "Aussi sollicité si une requête traîne ou échoue",
-    "de": "Wird mitgefragt, wenn eine Anfrage hängt oder fehlschlägt"
-  },
   "Dictation shortcut": {
     "ja": "音声入力のショートカット",
     "ko": "받아쓰기 단축키",
@@ -6937,5 +6910,113 @@
     "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
     "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
     "de": "Zuerst unter „Updates“ die Diagnose kopieren"
+  },
+  "Fallbacks": {
+    "ja": "フォールバック",
+    "ko": "대체 수단",
+    "es": "Alternativas",
+    "pt": "Alternativas",
+    "ru": "Резервные варианты",
+    "fr": "Solutions de repli",
+    "de": "Ausweichlösungen"
+  },
+  "Backup when slow or failing": {
+    "ja": "遅いときや失敗時の予備",
+    "ko": "느리거나 실패할 때 백업 사용",
+    "es": "Respaldo si va lento o falla",
+    "pt": "Reserva quando lento ou com falha",
+    "ru": "Резерв при задержке или сбое",
+    "fr": "Secours si lent ou en échec",
+    "de": "Backup, wenn langsam oder fehlerhaft"
+  },
+  "A backup provider for when a request is slow or fails, and on-device recognition while the network is down.": {
+    "ja": "リクエストが遅いときや失敗したときの予備のプロバイダと、ネットワークが切れているあいだのデバイス上の認識。",
+    "ko": "요청이 느리거나 실패할 때 쓸 백업 제공자, 그리고 네트워크가 끊겼을 때의 기기 내 인식.",
+    "es": "Un proveedor de respaldo para cuando una solicitud va lenta o falla, y reconocimiento en el dispositivo mientras no hay red.",
+    "pt": "Um provedor de reserva para quando uma solicitação está lenta ou falha, e reconhecimento no dispositivo enquanto a rede está fora.",
+    "ru": "Резервный провайдер на случай, если запрос медленный или не удался, и распознавание на устройстве, пока нет сети.",
+    "fr": "Un fournisseur de secours quand une requête est lente ou échoue, et la reconnaissance sur l’appareil quand le réseau est coupé.",
+    "de": "Ein Backup-Anbieter, wenn eine Anfrage langsam ist oder fehlschlägt, und Erkennung auf dem Gerät, solange das Netz weg ist."
+  },
+  "Backup: {0}": {
+    "ja": "予備: {0}",
+    "ko": "백업: {0}",
+    "es": "Respaldo: {0}",
+    "pt": "Reserva: {0}",
+    "ru": "Резерв: {0}",
+    "fr": "Secours : {0}",
+    "de": "Backup: {0}"
+  },
+  "No backup": {
+    "ja": "予備なし",
+    "ko": "백업 없음",
+    "es": "Sin respaldo",
+    "pt": "Sem reserva",
+    "ru": "Без резерва",
+    "fr": "Pas de secours",
+    "de": "Kein Backup"
+  },
+  "On-device when offline": {
+    "ja": "オフライン時はデバイス上で認識",
+    "ko": "오프라인일 때 기기 내 인식",
+    "es": "En el dispositivo sin conexión",
+    "pt": "No dispositivo quando offline",
+    "ru": "На устройстве без сети",
+    "fr": "Sur l’appareil hors ligne",
+    "de": "Offline auf dem Gerät"
+  },
+  "Offline needs the speech model": {
+    "ja": "オフライン認識には音声モデルが必要",
+    "ko": "오프라인 인식에 음성 모델 필요",
+    "es": "Sin conexión requiere el modelo de voz",
+    "pt": "Offline requer o modelo de fala",
+    "ru": "Для работы без сети нужна речевая модель",
+    "fr": "Le mode hors ligne requiert le modèle vocal",
+    "de": "Offline braucht das Sprachmodell"
+  },
+  "On · {0}": {
+    "ja": "オン · {0}",
+    "ko": "켬 · {0}",
+    "es": "Activado · {0}",
+    "pt": "Ligado · {0}",
+    "ru": "Вкл. · {0}",
+    "fr": "Activé · {0}",
+    "de": "An · {0}"
+  },
+  "Expand": {
+    "ja": "展開",
+    "ko": "펼치기",
+    "es": "Expandir",
+    "pt": "Expandir",
+    "ru": "Развернуть",
+    "fr": "Développer",
+    "de": "Aufklappen"
+  },
+  "Collapse": {
+    "ja": "折りたたむ",
+    "ko": "접기",
+    "es": "Contraer",
+    "pt": "Recolher",
+    "ru": "Свернуть",
+    "fr": "Réduire",
+    "de": "Zuklappen"
+  },
+  "Expanded": {
+    "ja": "展開",
+    "ko": "펼쳐짐",
+    "es": "Expandido",
+    "pt": "Expandido",
+    "ru": "Развёрнуто",
+    "fr": "Développé",
+    "de": "Aufgeklappt"
+  },
+  "Collapsed": {
+    "ja": "折りたたみ",
+    "ko": "접힘",
+    "es": "Contraído",
+    "pt": "Recolhido",
+    "ru": "Свёрнуто",
+    "fr": "Réduit",
+    "de": "Zugeklappt"
   }
 }

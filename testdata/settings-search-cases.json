@@ -195,20 +195,18 @@
       "count": 1
     },
     {
-      "name": "macOS' Engine row",
+      "name": "The Engine row, on both platforms since WO-29",
       "query": "engine",
       "language": "en",
-      "platform": "macOS",
       "first": "models/Speech to text/Engine",
       "count": 1
     },
     {
-      "name": "No engine row on Windows",
-      "query": "engine",
+      "name": "The Fallbacks group's header (WO-29)",
+      "query": "fallbacks",
       "language": "en",
-      "platform": "windows",
-      "first": null,
-      "count": 0
+      "first": "models/Speech to text/Fallbacks",
+      "count": 1
     },
     {
       "name": "A word starting inside another word doesn't match",

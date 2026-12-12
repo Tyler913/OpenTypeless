@@ -15,11 +15,12 @@ The Shortcut page's links are also captured at the minimum size with the disclos
 German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
-Finding a setting (WO-22) is captured too, not in a live run: `search-<lang>` (General behind the sidebar's search
-with its results) and `landed-<lang>` (General landed on Preferences › Language, in the middle of the page, its highlight
-held), which must differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll
-fails, and, where the scenario has `bottom-<lang>-general`, from the page's end the same way, so a landing that only
-scrolled to the end fails too.
+Finding a setting (WO-22) is captured too: `search-<lang>` (General behind the sidebar's search with its results) and
+`landed-<lang>` (General landed on Preferences › Language, in the middle of the page, its highlight held), which must
+differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll fails, and, where the
+scenario has `bottom-<lang>-general`, from the page's end the same way, so a landing that only scrolled to the end fails
+too. A macOS `--live` run takes both from the real Settings window (WO-26): the query typed into the sidebar's search
+field while it has the focus, and the landing; its `landed-*` is compared with its own `settings-*-general` the same way.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background).
@@ -60,7 +61,8 @@ WINDOWS_WIDE_WIDTH = 1000
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
 MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000}
-# The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size.
+# The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
+# too (WO-26), from the real window.
 FIND_PICTURES = ("search", "landed")
 MAC_FIND_HEIGHT = 660
 
@@ -110,8 +112,9 @@ def settings_pictures(language, page, live=False):
 
 
 def find_pictures(language, live=False):
-    """Finding a setting (WO-22): the search with its results, then a landing. Not in a live run."""
-    return [] if live else [f"{name}-{language}.png" for name in FIND_PICTURES]
+    """Finding a setting (WO-22): the search with its results, then a landing. A live run (WO-26) takes both from the
+    real Settings window: the query typed into the focused search field, and the landing."""
+    return [f"{name}-{language}.png" for name in FIND_PICTURES]
 
 
 def inventory(language, live=False):
@@ -119,8 +122,8 @@ def inventory(language, live=False):
     platforms.
 
     `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` and `wide-*` pictures
-    (a real window at the size it opens at) and also opens the real menu-bar panel from a status item
-    (`popover-live.png`)."""
+    (a real window at the size it opens at; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar
+    panel from a status item (`popover-live.png`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
@@ -304,10 +307,9 @@ def landed_errors(directory, language, live=False):
     """`landed-<lang>.png` if it isn't General scrolled to the row it landed on, in the middle of the page: another size
     than General's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that
     didn't scroll); or, where the scenario has General's `bottom-*` picture, differing from that by less than
-    BOTTOM_DIFFERENCE (a landing that only scrolled to the page's end). A picture that is missing or can't be read is
-    left to `check`, and a `bottom-*` picture of another size to `bottom_errors`."""
-    if live:
-        return []
+    BOTTOM_DIFFERENCE (a landing that only scrolled to the page's end). A live run (WO-26) is checked against its own
+    `settings-*-general` picture; it has no `bottom-*`. A picture that is missing or can't be read is left to `check`,
+    and a `bottom-*` picture of another size to `bottom_errors`."""
     top, landed = f"settings-{language}-general.png", f"landed-{language}.png"
     try:
         first, there = grey(directory / top), grey(directory / landed)

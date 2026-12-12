@@ -15,6 +15,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
 /// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved beside the
@@ -1127,6 +1128,8 @@ internal sealed class ActivityHeatmap : UserControl
         var today = UsageStore.Today;
         var columns = _ledger.Heatmap(today, weeks, firstWeekday);
         var radius = new CornerRadius(cellSize / 4);
+        var theme = Brand.ThemeOf(this);
+        var highContrast = Brand.HighContrast;
 
         var grid = new Grid { ColumnSpacing = Gap, RowSpacing = Gap };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth - Gap) });
@@ -1163,7 +1166,7 @@ internal sealed class ActivityHeatmap : UserControl
             {
                 var cell = columns[week][day];
                 if (cell.IsFuture) continue;
-                var square = new Border { CornerRadius = radius, Background = Shade(cell.Level) };
+                var square = new Border { CornerRadius = radius, Background = Shade(cell.Level, theme, highContrast) };
                 if (cell.Date == today)
                 {
                     // Today: a 1.5 px crimson ring inside the square, whatever its shade.
@@ -1195,7 +1198,7 @@ internal sealed class ActivityHeatmap : UserControl
         {
             legend.Children.Add(new Border
             {
-                Width = cellSize, Height = cellSize, CornerRadius = radius, Background = Shade(level),
+                Width = cellSize, Height = cellSize, CornerRadius = radius, Background = Shade(level, theme, highContrast),
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
@@ -1325,13 +1328,17 @@ internal sealed class ActivityHeatmap : UserControl
             : L($"{date}：{cell.Dictations} 次听写 · {words} 字", $"{date}: {cell.Dictations} dictations · {words} words");
     }
 
-    /// <summary>Empty days a faint neutral, busier days deeper shades of amber, the voice colour.</summary>
-    public static Brush Shade(int level) => level switch
+    /// <summary>
+    /// Empty days a faint neutral, busier days the amber ramp (<see cref="Brand.Heat1"/>…<see cref="Brand.Heat3"/> in
+    /// <paramref name="theme"/>, opaque so that they stay amber in Dark) up to the voice colour itself. The legend draws
+    /// the same five. High contrast has no Brand colours: there the levels stay the system's colour, faded, as before.
+    /// </summary>
+    public static Brush Shade(int level, ElementTheme theme, bool highContrast) => level switch
     {
         0 => Faded(Ui.Primary, 0.07),
-        1 => Faded(Brand.VoiceFillBrush, 0.3),
-        2 => Faded(Brand.VoiceFillBrush, 0.5),
-        3 => Faded(Brand.VoiceFillBrush, 0.75),
+        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : Brand.Brush(Brand.Heat1, theme),
+        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : Brand.Brush(Brand.Heat2, theme),
+        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : Brand.Brush(Brand.Heat3, theme),
         _ => Faded(Brand.VoiceFillBrush, 1),
     };
 
@@ -1351,10 +1358,11 @@ internal sealed class ActivityHeatmap : UserControl
 
 /// <summary>
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in amber at 50 %, today in full amber (the heatmap's top shade), a day without a 2 px stub so the baseline
-/// reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days" under it.
-/// Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The numbers are written here rather
-/// than as design tokens (WO-16): 56 px tall, 3 px gaps, bars at most 10 px wide with Fluent's smallest radius (2).
+/// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
+/// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
+/// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
+/// numbers are written here rather than as design tokens (WO-16): 56 px tall, 3 px gaps, bars at most 10 px wide with
+/// Fluent's smallest radius (2).
 /// </summary>
 internal sealed class TrendChart : UserControl
 {
@@ -1399,6 +1407,8 @@ internal sealed class TrendChart : UserControl
         var left = Math.Max(0, width - span);
         var busiest = Math.Max(1, _words.Max());
         var radius = Math.Min(BarRadius, bar / 2);
+        var theme = Brand.ThemeOf(this);
+        var highContrast = Brand.HighContrast;
         for (var i = 0; i < count; i++)
         {
             var words = _words[i];
@@ -1412,8 +1422,8 @@ internal sealed class TrendChart : UserControl
                 // A day without words in the heatmap's empty shade (the primary text colour at 7 %): Fluent's tertiary
                 // control fill is all but invisible on a card.
                 Fill = words <= 0 ? ActivityHeatmap.Faded(Ui.Primary, 0.07)
-                    : i == count - 1 ? ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1)
-                    : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 0.5),
+                    : i == count - 1 ? ActivityHeatmap.Shade(4, theme, highContrast)
+                    : ActivityHeatmap.Shade(2, theme, highContrast),
             };
             Canvas.SetLeft(rectangle, left + i * (bar + Gap));
             Canvas.SetTop(rectangle, ChartHeight - height);

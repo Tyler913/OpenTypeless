@@ -2422,7 +2422,7 @@ private struct SnippetEditor: View {
             .controlSize(.small)
         }
         .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, Space.s)
+        .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 }
 

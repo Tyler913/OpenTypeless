@@ -57,6 +57,14 @@ enum Brand {
     static let voice = Color.dynamic(light: 0xA86400, dark: 0xFFB020) // token: voice
     /// Amber fills: the heatmap, level bars, the recording state, the onboarding wash.
     static let voiceFill = Color.dynamic(light: 0xFFA000, dark: 0xFFB020) // token: voiceFill
+    /// The heatmap's in-between levels (1–3; level 4 is `voiceFill`) and the 30-day chart's past days (`heat2`). Opaque,
+    /// so that in Dark mode they stay amber: `voiceFill` faded over the grey card lost its saturation and read as brown.
+    /// Light: what `voiceFill` at 30, 50 and 75 % made on the light card. Dark: a ramp from ember (redder and darker) up
+    /// toward `voiceFill`, every level at hue 30–42° and HSV saturation at least 0.85, level 1 at least 1.8:1 on the
+    /// card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py checks it).
+    static let heat1 = Color.dynamic(light: 0xFADEAE, dark: 0xA75C0D) // token: heat.1
+    static let heat2 = Color.dynamic(light: 0xFBCC7C, dark: 0xC07613) // token: heat.2
+    static let heat3 = Color.dynamic(light: 0xFEB63E, dark: 0xDB931A) // token: heat.3
     /// Crimson: "text lands here", the processing ring, the Home hero rule.
     static let caret = Color.dynamic(light: 0xD41239, dark: 0xFF4D6A) // token: caret
     /// The setup-warning dot, and the triangle's tint where the system symbol isn't multicolor.
@@ -680,17 +688,27 @@ extension EnvironmentValues {
 /// should the page's own scrolling not reach it. The content itself is the same view with or without a landing, so a
 /// landing starting or ending never rebuilds the row under the pointer (its hover, an open field's editing, a shortcut
 /// being recorded): the fill is always there, only its opacity changes, and the identity and the probe go on a view of
-/// their own behind it.
+/// their own behind it. A landing also gives the row or title VoiceOver's focus, once (WO-26), so a VoiceOver user lands
+/// where a sighted one does and hears it read there; the keyboard focus isn't moved (a grouped form gives no reliable
+/// way to move it to a row).
 struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
     @Environment(\.inSettingsForm) private var inForm
+    @AccessibilityFocusState private var voiceOverFocus: Bool
 
     /// How far a grouped form's rows sit in from its sections' edges.
     private static let formRowInset: CGFloat = 10
 
+    /// The last landing whose row or section took VoiceOver's focus: `SettingsNavigation.land(on:)` announces a
+    /// landing only when none did. Only read and written on the main thread (view updates, the main queue).
+    nonisolated(unsafe) static var focused = 0
+
     func body(content: Content) -> some View {
         content
+            .accessibilityFocused($voiceOverFocus)
+            .onAppear { takeFocus() }
+            .onChange(of: landing?.serial) { takeFocus() }
             .background {
                 RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
                     .fill(Brand.selection)
@@ -708,6 +726,14 @@ struct LandingTarget: ViewModifier {
                         .accessibilityHidden(true)
                 }
             }
+    }
+
+    /// Moves VoiceOver's focus here for a landing on this row or title, once per landing: when it appears (a grouped
+    /// form lays a row out as it comes into view) or when a new landing arrives. Not in the snapshots.
+    private func takeFocus() {
+        guard let landing, !UISnapshots.active, Self.focused != landing.serial else { return }
+        Self.focused = landing.serial
+        voiceOverFocus = true
     }
 }
 

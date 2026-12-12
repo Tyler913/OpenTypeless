@@ -37,6 +37,16 @@ public static class Brand
     public static readonly (uint Light, uint Dark) Voice = (0xA86400, 0xFFB020); // token: voice
     /// <summary>Amber fills: the heatmap, level bars, the recording state, the onboarding wash.</summary>
     public static readonly (uint Light, uint Dark) VoiceFill = (0xFFA000, 0xFFB020); // token: voiceFill
+    /// <summary>
+    /// The heatmap's in-between levels (1–3; level 4 is <see cref="VoiceFill"/>) and the 30-day chart's past days
+    /// (<see cref="Heat2"/>). Opaque, so that in Dark they stay amber: voiceFill faded over the grey card lost its
+    /// saturation and read as brown. Light: what voiceFill at 30, 50 and 75 % made on the light card. Dark: a ramp from
+    /// ember (redder and darker) up toward voiceFill, every level at hue 30–42° and HSV saturation at least 0.85, level 1
+    /// at least 1.8:1 on the card and each level at least 1.3:1 above the one before (scripts/ci/test_design_tokens.py).
+    /// </summary>
+    public static readonly (uint Light, uint Dark) Heat1 = (0xFADEAE, 0xA75C0D); // token: heat.1
+    public static readonly (uint Light, uint Dark) Heat2 = (0xFBCC7C, 0xC07613); // token: heat.2
+    public static readonly (uint Light, uint Dark) Heat3 = (0xFEB63E, 0xDB931A); // token: heat.3
     /// <summary>Crimson: "text lands here", the processing ring, the Home hero rule.</summary>
     public static readonly (uint Light, uint Dark) Caret = (0xD41239, 0xFF4D6A); // token: caret
     /// <summary>The setup-warning dot, and a warning glyph's tint.</summary>
@@ -326,15 +336,80 @@ public static class Ui
             TextRole.Caption => 12, // metric: text.caption
             _ => 15, // metric: text.reading
         };
-        block.FontWeight = role is TextRole.Display or TextRole.Title or TextRole.Title2 or TextRole.Headline
-            ? FontWeights.SemiBold
-            : FontWeights.Normal;
-        // Windows 10 has no Segoe UI Variable and falls back to Segoe UI by itself.
-        if (role is TextRole.Display or TextRole.Title) block.FontFamily = new FontFamily("Segoe UI Variable Display");
+        StyleFont(block, role);
         if (role == TextRole.Reading)
         {
             block.LineHeight = 22;
             block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        }
+    }
+
+    /// <summary>
+    /// Gives <paramref name="block"/> the role's face and weight in the UI language (<c>TypelessCore.UiFonts</c>). In
+    /// Chinese, Japanese and Korean every role names that language's Windows face after the Segoe face, and headings are
+    /// Bold, which those faces have; otherwise headings are SemiBold and only Display and Title name a face (Segoe UI
+    /// Variable Display). Windows 10 has no Segoe UI Variable and falls back to Segoe UI by itself.
+    /// </summary>
+    public static void StyleFont(TextBlock block, TextRole role)
+    {
+        var language = TypelessCore.Localization.Resolved;
+        FollowLanguage(language);
+        var font = TypelessCore.UiFonts.For(language, FontRoleOf(role));
+        block.FontWeight = font.Weight switch
+        {
+            TypelessCore.UiFontWeight.Bold => FontWeights.Bold,
+            TypelessCore.UiFontWeight.SemiBold => FontWeights.SemiBold,
+            _ => FontWeights.Normal,
+        };
+        if (font.Family is { } family) block.FontFamily = new FontFamily(family);
+    }
+
+    private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
+    {
+        TextRole.Display => TypelessCore.UiFontRole.Display,
+        TextRole.Title => TypelessCore.UiFontRole.Title,
+        TextRole.Title2 => TypelessCore.UiFontRole.Title2,
+        TextRole.Headline => TypelessCore.UiFontRole.Headline,
+        TextRole.Body => TypelessCore.UiFontRole.Body,
+        TextRole.Caption => TypelessCore.UiFontRole.Caption,
+        _ => TypelessCore.UiFontRole.Reading,
+    };
+
+    /// <summary>The UI language the controls' face was last set for; null before the first text is styled.</summary>
+    private static TypelessCore.AppLanguage? _controlFontLanguage;
+    /// <summary>Whether <see cref="FollowLanguage"/> set the controls' face (a Latin language then gives WinUI's back).</summary>
+    private static bool _controlFontSet;
+
+    /// <summary>
+    /// The controls the app doesn't style through a role (navigation items, buttons, boxes, menus) take their face from
+    /// WinUI's <c>ContentControlThemeFontFamily</c>. In Chinese, Japanese and Korean it becomes the text roles' family,
+    /// so those controls don't fall back character by character either; Latin languages keep WinUI's own. It is set when
+    /// the first text in a new UI language is styled. A language change rebuilds the settings window's navigation and
+    /// page (<c>SettingsWindow.OnSettingsChanged</c>), and the Scratchpad builds itself again when it's shown, so their
+    /// new controls take it; a control built before the change (the settings search box) keeps its face until restart.
+    /// </summary>
+    private static void FollowLanguage(TypelessCore.AppLanguage language)
+    {
+        if (_controlFontLanguage == language) return;
+        if (Application.Current?.Resources is not { } resources) return;
+        _controlFontLanguage = language;
+        const string key = "ContentControlThemeFontFamily";
+        try
+        {
+            if (TypelessCore.UiFonts.ControlFamily(language) is { } family)
+            {
+                resources[key] = new FontFamily(family);
+                _controlFontSet = true;
+            }
+            else if (_controlFontSet)
+            {
+                resources.Remove(key);
+                _controlFontSet = false;
+            }
+        }
+        catch (Exception)
+        {
+            // The controls keep WinUI's face; the text roles still name theirs.
         }
     }
 
@@ -773,8 +848,12 @@ public sealed class CardRow : UserControl
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
-    /// <summary>The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.</summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), Card.Radius);
+    /// <summary>
+    /// The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.
+    /// It sits inside the card's 1 px border, so its corners are the border's inner curve (<see cref="LandingHighlight.Inside"/>),
+    /// not the card's outer one, which left a sliver of the card showing at a corner (WO-26).
+    /// </summary>
+    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), LandingHighlight.Inside(Card.Radius));
 
     public CardRow()
     {
@@ -891,6 +970,14 @@ public sealed class LandingHighlight
     public Border Fill { get; }
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _timer;
     private Microsoft.UI.Xaml.Media.Animation.Storyboard? _fade;
+
+    /// <summary>
+    /// The corners of a fill that lines the inside of a card's border: each of the card's own <paramref name="outer"/>
+    /// corners less the border's <paramref name="border"/> thickness, so the fill's edge follows the border's inner curve.
+    /// </summary>
+    public static CornerRadius Inside(CornerRadius outer, double border = 1) => new(
+        Math.Max(0, outer.TopLeft - border), Math.Max(0, outer.TopRight - border),
+        Math.Max(0, outer.BottomRight - border), Math.Max(0, outer.BottomLeft - border));
 
     /// <param name="bleed">How far past the element's own box it reaches (negative margins).</param>
     /// <param name="radius">Its corners.</param>
@@ -1066,6 +1153,16 @@ public sealed class KeyCaps : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = _large ? Space.S : Space.XS, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var cap in _caps)
         {
+            var label = new TextBlock
+            {
+                Text = cap,
+                FontSize = _large ? 17 : 12, // token-exempt: keycap glyph
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            // A heading's face and weight: SemiBold, and in Chinese, Japanese and Korean Bold in that language's face, so
+            // "右 Alt" is one weight.
+            Ui.StyleFont(label, TextRole.Headline);
             var face = new Border
             {
                 MinWidth = _large ? 44 : 24,
@@ -1075,14 +1172,13 @@ public sealed class KeyCaps : UserControl
                 Background = highContrast ? Palette.Theme("ControlFillColorDefaultBrush") : Brand.Brush(KeyCapColors.Face, theme),
                 BorderBrush = highContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : KeyCapColors.Brush(KeyCapColors.Border, theme),
                 BorderThickness = new Thickness(1),
-                Child = new TextBlock
-                {
-                    Text = cap,
-                    FontSize = _large ? 17 : 12, // token-exempt: keycap glyph
-                    FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                // In Dark the hairline lies on the face, as on macOS (#4E4E52 there). Inside the border (WinUI's default)
+                // its white at 10 % fell on the lip's black at 45 % and came out as the module's own grey: no edge at
+                // all. Light keeps the default, where the lip under the hairline is what gives the key its edge.
+                BackgroundSizing = theme == ElementTheme.Dark && !highContrast
+                    ? Microsoft.UI.Xaml.Controls.BackgroundSizing.OuterBorderEdge
+                    : Microsoft.UI.Xaml.Controls.BackgroundSizing.InnerBorderEdge,
+                Child = label,
             };
             // The lip: the key's own shape 1.5 px lower, showing under the face's bottom edge.
             row.Children.Add(new Border

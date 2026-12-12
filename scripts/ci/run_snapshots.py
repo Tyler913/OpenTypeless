@@ -2,7 +2,8 @@
 """Run the packaged native app in isolated rendering scenarios (each language × light/dark), with a hard timeout.
 
 `--live` (the macOS Apple silicon run) also renders en-light and en-dark through the window server (the app's own
-`--live`), which shows Liquid Glass as it really looks. Every titled window (Settings, onboarding, the Scratchpad) must be
+`--live`), which shows Liquid Glass as it really looks, a query typed into the real search field (`search-en.png`) and
+a landing in the real window (`landed-en.png`). Every titled window (Settings, onboarding, the Scratchpad) must be
 the key window of the active app when it is captured: the app waits for that and stops, naming the window, if it doesn't
 happen, and the check wants a red close button in every Settings picture. A window that isn't key fails the run (when
 the bare binary's aren't, the scenario is first tried again through LaunchServices, `open`). Every other live failure (no
@@ -267,8 +268,12 @@ def report(errors, live_errors, live, not_key=()):
         text += (f"{', '.join(live_runs)}: captured by the window server, {per_live} images each: real Liquid Glass, and "
                  "every titled window (Settings, onboarding, the Scratchpad) as the key window of the active app. The app "
                  "waits for that before each capture, and every Settings picture must have a red close button. The HUD "
-                 "is borderless and never key; `popover-live.png` is the real panel under a status item. A window that "
-                 "isn't key fails the run; anything else here is reported, not required.\n\n")
+                 "is borderless and never key; `popover-live.png` is the real panel under a status item; `search-"
+                 f"{LIVE_LANGUAGE}.png` is a query typed into the real window's search field while it has the focus, "
+                 f"and `landed-{LIVE_LANGUAGE}.png` that window landed on Preferences › Language (checked to differ "
+                 "from General's first screen); the app leaves either out, reported missing here, rather than capture "
+                 "it in the background. A window that isn't key fails the run; anything else here is reported, not "
+                 "required.\n\n")
         if not_key:
             text += "**Not key (fails the run):**\n\n" + "\n".join(f"- {error}" for error in not_key) + "\n\n"
         if live_errors:

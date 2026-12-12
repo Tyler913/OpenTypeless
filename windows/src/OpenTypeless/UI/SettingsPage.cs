@@ -156,8 +156,19 @@ public abstract class PageBase : UserControl
         Loaded += OnLoaded;
     }
 
+    /// <summary>
+    /// Before a landing looks for its row: a page opens what hides the row (a folded group, WO-29) and says so, and the
+    /// landing looks again once that's laid out.
+    /// </summary>
+    protected virtual bool RevealForLanding(string section, string? row) => false;
+
     private void LandNow(string section, string? row, bool hold)
     {
+        if (RevealForLanding(section, row))
+        {
+            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));
+            return;
+        }
         UpdateLayout();
         var cards = Descendants<CardSection>(this).Where(s => s.Visibility == Visibility.Visible && s.Title == section).ToList();
         var rows = row == null ? null

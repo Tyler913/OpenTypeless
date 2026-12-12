@@ -1,0 +1,36 @@
+de: work area 1024 × 720 px at (0, 0), scale 1
+wide-de-home: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-general: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-general.png: scrolled to 1307 of 1307 DIP
+narrow-de-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-shortcut: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-shortcut: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-shortcut.png: scrolled to 1007 of 1007 DIP
+narrow-de-shortcut: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+links-de.png: links' header at 853 DIP, scrolled to 837 of 1157 DIP; client 844 × 532 px
+wide-de-providers: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-providers: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-providers.png: scrolled to 1053 of 1053 DIP
+narrow-de-providers: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-models: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-models: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-models.png: scrolled to 987 of 987 DIP
+narrow-de-models: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-style: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-style: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-style.png: scrolled to 373 of 373 DIP
+narrow-de-style: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-apps: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+bottom-de-apps.png: scrolled to 472 of 472 DIP
+narrow-de-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-de-history: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-de-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-de-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+onboarding-de-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-de-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP

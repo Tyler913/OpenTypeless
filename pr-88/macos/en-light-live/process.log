@@ -1,0 +1,3 @@
+icon midX 780, bottom 742 | popover x 597–963, y 334–742 | screen top 768, menu bar bottom 737
+popover under icon: true | below menu bar: true | fully on screen: true
+✓ snapshots in /Users/runner/work/_temp/snapshots/en-light-live

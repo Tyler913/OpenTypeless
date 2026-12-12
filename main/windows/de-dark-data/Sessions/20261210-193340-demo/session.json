@@ -1,0 +1,11 @@
+{
+  "id": "20261210-193340-demo",
+  "date": "2026-12-10T19:33:40Z",
+  "duration": 23,
+  "status": "done",
+  "rawText": "Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?",
+  "polishedText": "Can you refactor the handleSubmit function, pull the validation logic out, and add tests for the empty case?",
+  "chunkTexts": {},
+  "cost": 0.00115,
+  "counted": true
+}

@@ -1,0 +1,1141 @@
+{
+  "version": 1,
+  "days": {
+    "2026-12-12": {
+      "words": 433,
+      "dictations": 6,
+      "seconds": 173.8,
+      "sttCost": 0.005196,
+      "polishCost": 0.003031,
+      "unpriced": 0
+    },
+    "2026-12-11": {
+      "words": 555,
+      "dictations": 8,
+      "seconds": 230.1,
+      "sttCost": 0.00666,
+      "polishCost": 0.003885,
+      "unpriced": 0
+    },
+    "2026-12-10": {
+      "words": 557,
+      "dictations": 5,
+      "seconds": 232.2,
+      "sttCost": 0.006684,
+      "polishCost": 0.003899,
+      "unpriced": 0
+    },
+    "2026-12-09": {
+      "words": 274,
+      "dictations": 3,
+      "seconds": 113.7,
+      "sttCost": 0.003288,
+      "polishCost": 0.001918,
+      "unpriced": 0
+    },
+    "2026-12-08": {
+      "words": 2001,
+      "dictations": 20,
+      "seconds": 751.8,
+      "sttCost": 0.024012,
+      "polishCost": 0.014007,
+      "unpriced": 0
+    },
+    "2026-12-07": {
+      "words": 884,
+      "dictations": 9,
+      "seconds": 377.1,
+      "sttCost": 0.010608,
+      "polishCost": 0.006188,
+      "unpriced": 0
+    },
+    "2026-12-06": {
+      "words": 445,
+      "dictations": 5,
+      "seconds": 166.9,
+      "sttCost": 0.00534,
+      "polishCost": 0.003115,
+      "unpriced": 0
+    },
+    "2026-12-04": {
+      "words": 487,
+      "dictations": 4,
+      "seconds": 191.2,
+      "sttCost": 0.005844,
+      "polishCost": 0.003409,
+      "unpriced": 0
+    },
+    "2026-12-03": {
+      "words": 1561,
+      "dictations": 20,
+      "seconds": 676.0,
+      "sttCost": 0.018732,
+      "polishCost": 0.010927,
+      "unpriced": 0
+    },
+    "2026-12-02": {
+      "words": 2052,
+      "dictations": 25,
+      "seconds": 840.1,
+      "sttCost": 0.024624,
+      "polishCost": 0.014364,
+      "unpriced": 0
+    },
+    "2026-12-01": {
+      "words": 915,
+      "dictations": 10,
+      "seconds": 342.0,
+      "sttCost": 0.01098,
+      "polishCost": 0.006405,
+      "unpriced": 0
+    },
+    "2026-11-30": {
+      "words": 1911,
+      "dictations": 25,
+      "seconds": 714.5,
+      "sttCost": 0.022932,
+      "polishCost": 0.013377,
+      "unpriced": 0
+    },
+    "2026-11-29": {
+      "words": 283,
+      "dictations": 4,
+      "seconds": 105.7,
+      "sttCost": 0.003396,
+      "polishCost": 0.001981,
+      "unpriced": 0
+    },
+    "2026-11-28": {
+      "words": 1352,
+      "dictations": 17,
+      "seconds": 505.3,
+      "sttCost": 0.016224,
+      "polishCost": 0.009464,
+      "unpriced": 0
+    },
+    "2026-11-27": {
+      "words": 493,
+      "dictations": 6,
+      "seconds": 200.5,
+      "sttCost": 0.005916,
+      "polishCost": 0.003451,
+      "unpriced": 0
+    },
+    "2026-11-26": {
+      "words": 1283,
+      "dictations": 13,
+      "seconds": 539.6,
+      "sttCost": 0.015396,
+      "polishCost": 0.008981,
+      "unpriced": 0
+    },
+    "2026-11-23": {
+      "words": 793,
+      "dictations": 10,
+      "seconds": 345.0,
+      "sttCost": 0.009516,
+      "polishCost": 0.005551,
+      "unpriced": 0
+    },
+    "2026-11-21": {
+      "words": 1466,
+      "dictations": 21,
+      "seconds": 587.5,
+      "sttCost": 0.017592,
+      "polishCost": 0.010262,
+      "unpriced": 0
+    },
+    "2026-11-20": {
+      "words": 1732,
+      "dictations": 22,
+      "seconds": 670.8,
+      "sttCost": 0.020784,
+      "polishCost": 0.012124,
+      "unpriced": 0
+    },
+    "2026-11-19": {
+      "words": 1702,
+      "dictations": 19,
+      "seconds": 744.5,
+      "sttCost": 0.020424,
+      "polishCost": 0.011914,
+      "unpriced": 0
+    },
+    "2026-11-18": {
+      "words": 2268,
+      "dictations": 25,
+      "seconds": 986.2,
+      "sttCost": 0.027216,
+      "polishCost": 0.015876,
+      "unpriced": 0
+    },
+    "2026-11-17": {
+      "words": 1754,
+      "dictations": 18,
+      "seconds": 784.2,
+      "sttCost": 0.021048,
+      "polishCost": 0.012278,
+      "unpriced": 0
+    },
+    "2026-11-16": {
+      "words": 2183,
+      "dictations": 27,
+      "seconds": 898.6,
+      "sttCost": 0.026196,
+      "polishCost": 0.015281,
+      "unpriced": 0
+    },
+    "2026-11-15": {
+      "words": 944,
+      "dictations": 14,
+      "seconds": 366.2,
+      "sttCost": 0.011328,
+      "polishCost": 0.006608,
+      "unpriced": 0
+    },
+    "2026-11-14": {
+      "words": 1645,
+      "dictations": 23,
+      "seconds": 677.8,
+      "sttCost": 0.01974,
+      "polishCost": 0.011515,
+      "unpriced": 0
+    },
+    "2026-11-13": {
+      "words": 1470,
+      "dictations": 19,
+      "seconds": 579.6,
+      "sttCost": 0.01764,
+      "polishCost": 0.01029,
+      "unpriced": 0
+    },
+    "2026-11-12": {
+      "words": 2244,
+      "dictations": 27,
+      "seconds": 857.0,
+      "sttCost": 0.026928,
+      "polishCost": 0.015708,
+      "unpriced": 0
+    },
+    "2026-11-10": {
+      "words": 712,
+      "dictations": 10,
+      "seconds": 293.0,
+      "sttCost": 0.008544,
+      "polishCost": 0.004984,
+      "unpriced": 0
+    },
+    "2026-11-09": {
+      "words": 1138,
+      "dictations": 16,
+      "seconds": 466.9,
+      "sttCost": 0.013656,
+      "polishCost": 0.007966,
+      "unpriced": 0
+    },
+    "2026-11-06": {
+      "words": 106,
+      "dictations": 2,
+      "seconds": 40.6,
+      "sttCost": 0.001272,
+      "polishCost": 0.000742,
+      "unpriced": 0
+    },
+    "2026-11-05": {
+      "words": 1689,
+      "dictations": 20,
+      "seconds": 658.0,
+      "sttCost": 0.020268,
+      "polishCost": 0.011823,
+      "unpriced": 0
+    },
+    "2026-11-04": {
+      "words": 667,
+      "dictations": 6,
+      "seconds": 297.4,
+      "sttCost": 0.008004,
+      "polishCost": 0.004669,
+      "unpriced": 0
+    },
+    "2026-11-02": {
+      "words": 409,
+      "dictations": 5,
+      "seconds": 162.7,
+      "sttCost": 0.004908,
+      "polishCost": 0.002863,
+      "unpriced": 0
+    },
+    "2026-11-01": {
+      "words": 1333,
+      "dictations": 17,
+      "seconds": 544.8,
+      "sttCost": 0.015996,
+      "polishCost": 0.009331,
+      "unpriced": 0
+    },
+    "2026-10-30": {
+      "words": 1833,
+      "dictations": 23,
+      "seconds": 753.3,
+      "sttCost": 0.021996,
+      "polishCost": 0.012831,
+      "unpriced": 0
+    },
+    "2026-10-28": {
+      "words": 628,
+      "dictations": 8,
+      "seconds": 234.0,
+      "sttCost": 0.007536,
+      "polishCost": 0.004396,
+      "unpriced": 0
+    },
+    "2026-10-27": {
+      "words": 804,
+      "dictations": 10,
+      "seconds": 354.8,
+      "sttCost": 0.009648,
+      "polishCost": 0.005628,
+      "unpriced": 0
+    },
+    "2026-10-26": {
+      "words": 1538,
+      "dictations": 18,
+      "seconds": 652.2,
+      "sttCost": 0.018456,
+      "polishCost": 0.010766,
+      "unpriced": 0
+    },
+    "2026-10-25": {
+      "words": 185,
+      "dictations": 2,
+      "seconds": 70.6,
+      "sttCost": 0.00222,
+      "polishCost": 0.001295,
+      "unpriced": 0
+    },
+    "2026-10-23": {
+      "words": 1816,
+      "dictations": 24,
+      "seconds": 702.1,
+      "sttCost": 0.021792,
+      "polishCost": 0.012712,
+      "unpriced": 0
+    },
+    "2026-10-22": {
+      "words": 1230,
+      "dictations": 15,
+      "seconds": 538.2,
+      "sttCost": 0.01476,
+      "polishCost": 0.00861,
+      "unpriced": 0
+    },
+    "2026-10-21": {
+      "words": 973,
+      "dictations": 11,
+      "seconds": 385.9,
+      "sttCost": 0.011676,
+      "polishCost": 0.006811,
+      "unpriced": 0
+    },
+    "2026-10-19": {
+      "words": 2513,
+      "dictations": 27,
+      "seconds": 1090.2,
+      "sttCost": 0.030156,
+      "polishCost": 0.017591,
+      "unpriced": 0
+    },
+    "2026-10-17": {
+      "words": 1491,
+      "dictations": 17,
+      "seconds": 672.8,
+      "sttCost": 0.017892,
+      "polishCost": 0.010437,
+      "unpriced": 0
+    },
+    "2026-10-16": {
+      "words": 2125,
+      "dictations": 27,
+      "seconds": 845.5,
+      "sttCost": 0.0255,
+      "polishCost": 0.014875,
+      "unpriced": 0
+    },
+    "2026-10-15": {
+      "words": 1154,
+      "dictations": 15,
+      "seconds": 493.3,
+      "sttCost": 0.013848,
+      "polishCost": 0.008078,
+      "unpriced": 0
+    },
+    "2026-10-14": {
+      "words": 2270,
+      "dictations": 28,
+      "seconds": 873.6,
+      "sttCost": 0.02724,
+      "polishCost": 0.01589,
+      "unpriced": 0
+    },
+    "2026-10-13": {
+      "words": 1395,
+      "dictations": 18,
+      "seconds": 521.6,
+      "sttCost": 0.01674,
+      "polishCost": 0.009765,
+      "unpriced": 0
+    },
+    "2026-10-12": {
+      "words": 897,
+      "dictations": 14,
+      "seconds": 336.5,
+      "sttCost": 0.010764,
+      "polishCost": 0.006279,
+      "unpriced": 0
+    },
+    "2026-10-09": {
+      "words": 1930,
+      "dictations": 25,
+      "seconds": 839.9,
+      "sttCost": 0.02316,
+      "polishCost": 0.01351,
+      "unpriced": 0
+    },
+    "2026-10-08": {
+      "words": 1128,
+      "dictations": 16,
+      "seconds": 438.3,
+      "sttCost": 0.013536,
+      "polishCost": 0.007896,
+      "unpriced": 0
+    },
+    "2026-10-07": {
+      "words": 821,
+      "dictations": 12,
+      "seconds": 314.2,
+      "sttCost": 0.009852,
+      "polishCost": 0.005747,
+      "unpriced": 0
+    },
+    "2026-10-05": {
+      "words": 1434,
+      "dictations": 16,
+      "seconds": 640.3,
+      "sttCost": 0.017208,
+      "polishCost": 0.010038,
+      "unpriced": 0
+    },
+    "2026-10-03": {
+      "words": 836,
+      "dictations": 9,
+      "seconds": 316.5,
+      "sttCost": 0.010032,
+      "polishCost": 0.005852,
+      "unpriced": 0
+    },
+    "2026-10-02": {
+      "words": 769,
+      "dictations": 10,
+      "seconds": 316.4,
+      "sttCost": 0.009228,
+      "polishCost": 0.005383,
+      "unpriced": 0
+    },
+    "2026-10-01": {
+      "words": 834,
+      "dictations": 9,
+      "seconds": 324.6,
+      "sttCost": 0.010008,
+      "polishCost": 0.005838,
+      "unpriced": 0
+    },
+    "2026-09-30": {
+      "words": 647,
+      "dictations": 9,
+      "seconds": 269.8,
+      "sttCost": 0.007764,
+      "polishCost": 0.004529,
+      "unpriced": 0
+    },
+    "2026-09-29": {
+      "words": 1288,
+      "dictations": 18,
+      "seconds": 560.7,
+      "sttCost": 0.015456,
+      "polishCost": 0.009016,
+      "unpriced": 0
+    },
+    "2026-09-25": {
+      "words": 1825,
+      "dictations": 26,
+      "seconds": 817.8,
+      "sttCost": 0.0219,
+      "polishCost": 0.012775,
+      "unpriced": 0
+    },
+    "2026-09-23": {
+      "words": 1608,
+      "dictations": 19,
+      "seconds": 671.3,
+      "sttCost": 0.019296,
+      "polishCost": 0.011256,
+      "unpriced": 0
+    },
+    "2026-09-22": {
+      "words": 167,
+      "dictations": 2,
+      "seconds": 69.2,
+      "sttCost": 0.002004,
+      "polishCost": 0.001169,
+      "unpriced": 0
+    },
+    "2026-09-21": {
+      "words": 1228,
+      "dictations": 14,
+      "seconds": 537.2,
+      "sttCost": 0.014736,
+      "polishCost": 0.008596,
+      "unpriced": 0
+    },
+    "2026-09-18": {
+      "words": 332,
+      "dictations": 4,
+      "seconds": 141.2,
+      "sttCost": 0.003984,
+      "polishCost": 0.002324,
+      "unpriced": 0
+    },
+    "2026-09-17": {
+      "words": 240,
+      "dictations": 3,
+      "seconds": 95.9,
+      "sttCost": 0.00288,
+      "polishCost": 0.00168,
+      "unpriced": 0
+    },
+    "2026-09-16": {
+      "words": 282,
+      "dictations": 4,
+      "seconds": 107.9,
+      "sttCost": 0.003384,
+      "polishCost": 0.001974,
+      "unpriced": 0
+    },
+    "2026-09-15": {
+      "words": 606,
+      "dictations": 8,
+      "seconds": 260.8,
+      "sttCost": 0.007272,
+      "polishCost": 0.004242,
+      "unpriced": 0
+    },
+    "2026-09-14": {
+      "words": 693,
+      "dictations": 8,
+      "seconds": 264.0,
+      "sttCost": 0.008316,
+      "polishCost": 0.004851,
+      "unpriced": 0
+    },
+    "2026-09-13": {
+      "words": 2108,
+      "dictations": 22,
+      "seconds": 943.8,
+      "sttCost": 0.025296,
+      "polishCost": 0.014756,
+      "unpriced": 0
+    },
+    "2026-09-11": {
+      "words": 1801,
+      "dictations": 27,
+      "seconds": 762.5,
+      "sttCost": 0.021612,
+      "polishCost": 0.012607,
+      "unpriced": 0
+    },
+    "2026-09-10": {
+      "words": 2461,
+      "dictations": 28,
+      "seconds": 1000.1,
+      "sttCost": 0.029532,
+      "polishCost": 0.017227,
+      "unpriced": 0
+    },
+    "2026-09-09": {
+      "words": 503,
+      "dictations": 5,
+      "seconds": 210.6,
+      "sttCost": 0.006036,
+      "polishCost": 0.003521,
+      "unpriced": 0
+    },
+    "2026-09-08": {
+      "words": 460,
+      "dictations": 6,
+      "seconds": 183.4,
+      "sttCost": 0.00552,
+      "polishCost": 0.00322,
+      "unpriced": 0
+    },
+    "2026-09-07": {
+      "words": 878,
+      "dictations": 11,
+      "seconds": 364.5,
+      "sttCost": 0.010536,
+      "polishCost": 0.006146,
+      "unpriced": 0
+    },
+    "2026-09-04": {
+      "words": 1774,
+      "dictations": 21,
+      "seconds": 782.4,
+      "sttCost": 0.021288,
+      "polishCost": 0.012418,
+      "unpriced": 0
+    },
+    "2026-09-03": {
+      "words": 542,
+      "dictations": 9,
+      "seconds": 243.3,
+      "sttCost": 0.006504,
+      "polishCost": 0.003794,
+      "unpriced": 0
+    },
+    "2026-09-02": {
+      "words": 1151,
+      "dictations": 13,
+      "seconds": 502.0,
+      "sttCost": 0.013812,
+      "polishCost": 0.008057,
+      "unpriced": 0
+    },
+    "2026-09-01": {
+      "words": 2166,
+      "dictations": 26,
+      "seconds": 802.7,
+      "sttCost": 0.025992,
+      "polishCost": 0.015162,
+      "unpriced": 0
+    },
+    "2026-08-31": {
+      "words": 1576,
+      "dictations": 22,
+      "seconds": 597.0,
+      "sttCost": 0.018912,
+      "polishCost": 0.011032,
+      "unpriced": 0
+    },
+    "2026-08-28": {
+      "words": 1745,
+      "dictations": 22,
+      "seconds": 735.5,
+      "sttCost": 0.02094,
+      "polishCost": 0.012215,
+      "unpriced": 0
+    },
+    "2026-08-27": {
+      "words": 33,
+      "dictations": 2,
+      "seconds": 14.5,
+      "sttCost": 0.000396,
+      "polishCost": 0.000231,
+      "unpriced": 0
+    },
+    "2026-08-26": {
+      "words": 68,
+      "dictations": 3,
+      "seconds": 25.9,
+      "sttCost": 0.000816,
+      "polishCost": 0.000476,
+      "unpriced": 0
+    },
+    "2026-08-25": {
+      "words": 536,
+      "dictations": 8,
+      "seconds": 241.8,
+      "sttCost": 0.006432,
+      "polishCost": 0.003752,
+      "unpriced": 0
+    },
+    "2026-08-24": {
+      "words": 2087,
+      "dictations": 27,
+      "seconds": 806.9,
+      "sttCost": 0.025044,
+      "polishCost": 0.014609,
+      "unpriced": 0
+    },
+    "2026-08-22": {
+      "words": 1556,
+      "dictations": 19,
+      "seconds": 623.3,
+      "sttCost": 0.018672,
+      "polishCost": 0.010892,
+      "unpriced": 0
+    },
+    "2026-08-21": {
+      "words": 1494,
+      "dictations": 18,
+      "seconds": 564.6,
+      "sttCost": 0.017928,
+      "polishCost": 0.010458,
+      "unpriced": 0
+    },
+    "2026-08-20": {
+      "words": 1429,
+      "dictations": 15,
+      "seconds": 554.5,
+      "sttCost": 0.017148,
+      "polishCost": 0.010003,
+      "unpriced": 0
+    },
+    "2026-08-19": {
+      "words": 2100,
+      "dictations": 22,
+      "seconds": 893.3,
+      "sttCost": 0.0252,
+      "polishCost": 0.0147,
+      "unpriced": 0
+    },
+    "2026-08-18": {
+      "words": 1945,
+      "dictations": 28,
+      "seconds": 799.8,
+      "sttCost": 0.02334,
+      "polishCost": 0.013615,
+      "unpriced": 0
+    },
+    "2026-08-16": {
+      "words": 1340,
+      "dictations": 15,
+      "seconds": 528.8,
+      "sttCost": 0.01608,
+      "polishCost": 0.00938,
+      "unpriced": 0
+    },
+    "2026-08-15": {
+      "words": 2234,
+      "dictations": 26,
+      "seconds": 1006.7,
+      "sttCost": 0.026808,
+      "polishCost": 0.015638,
+      "unpriced": 0
+    },
+    "2026-08-14": {
+      "words": 754,
+      "dictations": 7,
+      "seconds": 327.5,
+      "sttCost": 0.009048,
+      "polishCost": 0.005278,
+      "unpriced": 0
+    },
+    "2026-08-13": {
+      "words": 243,
+      "dictations": 2,
+      "seconds": 102.5,
+      "sttCost": 0.002916,
+      "polishCost": 0.001701,
+      "unpriced": 0
+    },
+    "2026-08-12": {
+      "words": 1179,
+      "dictations": 16,
+      "seconds": 468.9,
+      "sttCost": 0.014148,
+      "polishCost": 0.008253,
+      "unpriced": 0
+    },
+    "2026-08-11": {
+      "words": 1645,
+      "dictations": 20,
+      "seconds": 675.8,
+      "sttCost": 0.01974,
+      "polishCost": 0.011515,
+      "unpriced": 0
+    },
+    "2026-08-10": {
+      "words": 1697,
+      "dictations": 19,
+      "seconds": 675.6,
+      "sttCost": 0.020364,
+      "polishCost": 0.011879,
+      "unpriced": 0
+    },
+    "2026-08-08": {
+      "words": 485,
+      "dictations": 6,
+      "seconds": 187.1,
+      "sttCost": 0.00582,
+      "polishCost": 0.003395,
+      "unpriced": 0
+    },
+    "2026-08-07": {
+      "words": 2191,
+      "dictations": 28,
+      "seconds": 852.2,
+      "sttCost": 0.026292,
+      "polishCost": 0.015337,
+      "unpriced": 0
+    },
+    "2026-08-06": {
+      "words": 445,
+      "dictations": 5,
+      "seconds": 170.3,
+      "sttCost": 0.00534,
+      "polishCost": 0.003115,
+      "unpriced": 0
+    },
+    "2026-08-05": {
+      "words": 1851,
+      "dictations": 19,
+      "seconds": 768.2,
+      "sttCost": 0.022212,
+      "polishCost": 0.012957,
+      "unpriced": 0
+    },
+    "2026-08-04": {
+      "words": 182,
+      "dictations": 4,
+      "seconds": 72.7,
+      "sttCost": 0.002184,
+      "polishCost": 0.001274,
+      "unpriced": 0
+    },
+    "2026-08-03": {
+      "words": 936,
+      "dictations": 12,
+      "seconds": 394.8,
+      "sttCost": 0.011232,
+      "polishCost": 0.006552,
+      "unpriced": 0
+    },
+    "2026-08-02": {
+      "words": 1819,
+      "dictations": 19,
+      "seconds": 719.7,
+      "sttCost": 0.021828,
+      "polishCost": 0.012733,
+      "unpriced": 0
+    },
+    "2026-08-01": {
+      "words": 1147,
+      "dictations": 12,
+      "seconds": 515.5,
+      "sttCost": 0.013764,
+      "polishCost": 0.008029,
+      "unpriced": 0
+    },
+    "2026-07-31": {
+      "words": 75,
+      "dictations": 2,
+      "seconds": 28.7,
+      "sttCost": 0.0009,
+      "polishCost": 0.000525,
+      "unpriced": 0
+    },
+    "2026-07-30": {
+      "words": 1892,
+      "dictations": 26,
+      "seconds": 802.0,
+      "sttCost": 0.022704,
+      "polishCost": 0.013244,
+      "unpriced": 0
+    },
+    "2026-07-29": {
+      "words": 2127,
+      "dictations": 22,
+      "seconds": 843.3,
+      "sttCost": 0.025524,
+      "polishCost": 0.014889,
+      "unpriced": 0
+    },
+    "2026-07-28": {
+      "words": 216,
+      "dictations": 6,
+      "seconds": 93.5,
+      "sttCost": 0.002592,
+      "polishCost": 0.001512,
+      "unpriced": 0
+    },
+    "2026-07-27": {
+      "words": 1289,
+      "dictations": 17,
+      "seconds": 584.4,
+      "sttCost": 0.015468,
+      "polishCost": 0.009023,
+      "unpriced": 0
+    },
+    "2026-07-25": {
+      "words": 2461,
+      "dictations": 28,
+      "seconds": 934.0,
+      "sttCost": 0.029532,
+      "polishCost": 0.017227,
+      "unpriced": 0
+    },
+    "2026-07-24": {
+      "words": 133,
+      "dictations": 2,
+      "seconds": 53.4,
+      "sttCost": 0.001596,
+      "polishCost": 0.000931,
+      "unpriced": 0
+    },
+    "2026-07-23": {
+      "words": 758,
+      "dictations": 9,
+      "seconds": 324.8,
+      "sttCost": 0.009096,
+      "polishCost": 0.005306,
+      "unpriced": 0
+    },
+    "2026-07-22": {
+      "words": 2653,
+      "dictations": 28,
+      "seconds": 1182.3,
+      "sttCost": 0.031836,
+      "polishCost": 0.018571,
+      "unpriced": 0
+    },
+    "2026-07-21": {
+      "words": 2502,
+      "dictations": 26,
+      "seconds": 1125.9,
+      "sttCost": 0.030024,
+      "polishCost": 0.017514,
+      "unpriced": 0
+    },
+    "2026-07-20": {
+      "words": 962,
+      "dictations": 13,
+      "seconds": 434.0,
+      "sttCost": 0.011544,
+      "polishCost": 0.006734,
+      "unpriced": 0
+    },
+    "2026-07-19": {
+      "words": 1595,
+      "dictations": 20,
+      "seconds": 719.3,
+      "sttCost": 0.01914,
+      "polishCost": 0.011165,
+      "unpriced": 0
+    },
+    "2026-07-17": {
+      "words": 1316,
+      "dictations": 17,
+      "seconds": 575.7,
+      "sttCost": 0.015792,
+      "polishCost": 0.009212,
+      "unpriced": 0
+    },
+    "2026-07-16": {
+      "words": 807,
+      "dictations": 13,
+      "seconds": 317.9,
+      "sttCost": 0.009684,
+      "polishCost": 0.005649,
+      "unpriced": 0
+    },
+    "2026-07-15": {
+      "words": 1577,
+      "dictations": 20,
+      "seconds": 592.0,
+      "sttCost": 0.018924,
+      "polishCost": 0.011039,
+      "unpriced": 0
+    },
+    "2026-07-14": {
+      "words": 1636,
+      "dictations": 21,
+      "seconds": 618.6,
+      "sttCost": 0.019632,
+      "polishCost": 0.011452,
+      "unpriced": 0
+    },
+    "2026-07-13": {
+      "words": 436,
+      "dictations": 6,
+      "seconds": 186.7,
+      "sttCost": 0.005232,
+      "polishCost": 0.003052,
+      "unpriced": 0
+    },
+    "2026-07-12": {
+      "words": 943,
+      "dictations": 12,
+      "seconds": 380.2,
+      "sttCost": 0.011316,
+      "polishCost": 0.006601,
+      "unpriced": 0
+    },
+    "2026-07-11": {
+      "words": 425,
+      "dictations": 5,
+      "seconds": 157.5,
+      "sttCost": 0.0051,
+      "polishCost": 0.002975,
+      "unpriced": 0
+    },
+    "2026-07-10": {
+      "words": 374,
+      "dictations": 5,
+      "seconds": 143.0,
+      "sttCost": 0.004488,
+      "polishCost": 0.002618,
+      "unpriced": 0
+    },
+    "2026-07-09": {
+      "words": 546,
+      "dictations": 6,
+      "seconds": 225.5,
+      "sttCost": 0.006552,
+      "polishCost": 0.003822,
+      "unpriced": 0
+    },
+    "2026-07-08": {
+      "words": 1306,
+      "dictations": 18,
+      "seconds": 493.8,
+      "sttCost": 0.015672,
+      "polishCost": 0.009142,
+      "unpriced": 0
+    },
+    "2026-07-07": {
+      "words": 1972,
+      "dictations": 26,
+      "seconds": 794.7,
+      "sttCost": 0.023664,
+      "polishCost": 0.013804,
+      "unpriced": 0
+    },
+    "2026-07-06": {
+      "words": 307,
+      "dictations": 3,
+      "seconds": 122.9,
+      "sttCost": 0.003684,
+      "polishCost": 0.002149,
+      "unpriced": 0
+    },
+    "2026-07-03": {
+      "words": 1475,
+      "dictations": 18,
+      "seconds": 635.3,
+      "sttCost": 0.0177,
+      "polishCost": 0.010325,
+      "unpriced": 0
+    },
+    "2026-07-01": {
+      "words": 402,
+      "dictations": 7,
+      "seconds": 150.9,
+      "sttCost": 0.004824,
+      "polishCost": 0.002814,
+      "unpriced": 0
+    },
+    "2026-06-30": {
+      "words": 840,
+      "dictations": 10,
+      "seconds": 377.9,
+      "sttCost": 0.01008,
+      "polishCost": 0.00588,
+      "unpriced": 0
+    },
+    "2026-06-29": {
+      "words": 1561,
+      "dictations": 17,
+      "seconds": 583.7,
+      "sttCost": 0.018732,
+      "polishCost": 0.010927,
+      "unpriced": 0
+    },
+    "2026-06-27": {
+      "words": 2244,
+      "dictations": 24,
+      "seconds": 942.0,
+      "sttCost": 0.026928,
+      "polishCost": 0.015708,
+      "unpriced": 0
+    },
+    "2026-06-26": {
+      "words": 405,
+      "dictations": 4,
+      "seconds": 159.8,
+      "sttCost": 0.00486,
+      "polishCost": 0.002835,
+      "unpriced": 0
+    },
+    "2026-06-25": {
+      "words": 1017,
+      "dictations": 15,
+      "seconds": 438.7,
+      "sttCost": 0.012204,
+      "polishCost": 0.007119,
+      "unpriced": 0
+    },
+    "2026-06-22": {
+      "words": 592,
+      "dictations": 7,
+      "seconds": 237.3,
+      "sttCost": 0.007104,
+      "polishCost": 0.004144,
+      "unpriced": 0
+    },
+    "2026-06-21": {
+      "words": 1502,
+      "dictations": 16,
+      "seconds": 652.9,
+      "sttCost": 0.018024,
+      "polishCost": 0.010514,
+      "unpriced": 0
+    },
+    "2026-06-20": {
+      "words": 1545,
+      "dictations": 16,
+      "seconds": 580.4,
+      "sttCost": 0.01854,
+      "polishCost": 0.010815,
+      "unpriced": 0
+    },
+    "2026-06-19": {
+      "words": 789,
+      "dictations": 9,
+      "seconds": 305.1,
+      "sttCost": 0.009468,
+      "polishCost": 0.005523,
+      "unpriced": 0
+    },
+    "2026-06-18": {
+      "words": 380,
+      "dictations": 4,
+      "seconds": 158.7,
+      "sttCost": 0.00456,
+      "polishCost": 0.00266,
+      "unpriced": 0
+    },
+    "2026-06-17": {
+      "words": 2201,
+      "dictations": 25,
+      "seconds": 967.6,
+      "sttCost": 0.026412,
+      "polishCost": 0.015407,
+      "unpriced": 0
+    },
+    "2026-06-16": {
+      "words": 998,
+      "dictations": 10,
+      "seconds": 402.8,
+      "sttCost": 0.011976,
+      "polishCost": 0.006986,
+      "unpriced": 0
+    },
+    "2026-06-15": {
+      "words": 1162,
+      "dictations": 12,
+      "seconds": 466.5,
+      "sttCost": 0.013944,
+      "polishCost": 0.008134,
+      "unpriced": 0
+    }
+  }
+}

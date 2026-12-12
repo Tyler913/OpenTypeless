@@ -1,0 +1,3 @@
+icon midX 780, bottom 742 | popover x 0–366, y -4–567 | screen top 768, menu bar bottom 737
+popover under icon: false | below menu bar: true | fully on screen: false
+✓ snapshots in /Users/runner/work/_temp/snapshots/en-dark-live

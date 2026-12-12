@@ -1,0 +1,31 @@
+fr: work area 1024 × 720 px at (0, 0), scale 1
+wide-fr-home: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-home: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-home: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-general: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-general: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-general: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-shortcut: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-shortcut: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-shortcut: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+links-fr.png: links' header at 853 DIP, scrolled to 837 of 1157 DIP; client 844 × 532 px
+wide-fr-providers: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-providers: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-providers: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-models: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-models: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-models: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-style: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-style: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-style: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-apps: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-apps: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-apps: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+wide-fr-history: asked 1600 × 1000 DIP; window 1044 × 788 px, client 1028 × 780 px
+settings-fr-history: asked 960 × 660 DIP; window 960 × 660 px, client 944 × 652 px
+narrow-fr-history: asked 860 × 540 DIP; window 860 × 540 px, client 844 × 532 px
+onboarding-fr-1.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-2.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-3.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+onboarding-fr-4.png: window 640 × 620 px, client 624 × 612 px, content 624 × 611 DIP
+? snapshots in D:\a\_temp\snapshots\fr-dark

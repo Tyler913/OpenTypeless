@@ -66,7 +66,8 @@ struct MenuPopoverView: View {
             VStack(alignment: .leading, spacing: Space.xs) {
                 switch state {
                 case .idle:
-                    HStack(spacing: Space.xs) {
+                    // Space.s each side of the keycap, so it reads as a key in the sentence rather than crowding it.
+                    HStack(spacing: Space.s) {
                         Text(L("按住", "Hold"))
                         KeyCaps(caps: settings.hotkey.keyCaps)
                         Text(L("说话", "and speak"))
@@ -105,7 +106,7 @@ struct MenuPopoverView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            .padding(.horizontal, Space.xs)
+            .padding(.horizontal, Space.s) // the Recent rows' inset, so the label and the rows' text share one edge
             .accessibilityElement(children: .combine)
         }
     }
@@ -184,7 +185,7 @@ struct MenuPopoverView: View {
                     Text(L("点击复制", "Click to copy")).textStyle(.caption).foregroundStyle(.tertiary)
                 }
             }
-            .padding(.horizontal, Space.xs)
+            .padding(.horizontal, Space.s) // the rows' own inset: the label's edge is the rows' text's edge
             VStack(spacing: 1) {
                 ForEach(records) { record in
                     Button { copy(record) } label: { RecentRow(record: record, copied: copiedID == record.id) }
@@ -318,9 +319,10 @@ private struct StatusMark: View {
     }
 }
 
-/// A dictation in one line, Maccy-dense: its text truncated at the end and its time at the trailing edge. Under the
-/// pointer (and once copied) the time gives way to the copy glyph (and then the check): "Click to copy" says it for every
-/// row, and the tooltip has the time.
+/// A dictation in one line, Maccy-dense: its text truncated at the end and a short stamp at the trailing edge
+/// (`RecentStamp`: the time today, "Yesterday", the weekday this week, else the date), so the text keeps the room. Under
+/// the pointer (and once copied) the stamp gives way to the copy glyph (and then the check): "Click to copy" says it for
+/// every row, and the tooltip has the full date and time.
 private struct RecentRow: View {
     let record: DictationRecord
     let copied: Bool
@@ -336,6 +338,19 @@ private struct RecentRow: View {
         return shown + "\n" + meta.joined(separator: " · ")
     }
 
+    /// The row's short stamp in the app's language (see `Locale.app`): "9:04 PM", "Yesterday", "Wed", "Dec 4",
+    /// "Dec 25, 2025"; in German "21:04", "Gestern", "Mi.", "4. Dez.", in Chinese "21:04", "昨天", "周三", "12月4日".
+    static func stamp(of date: Date, now: Date = Date()) -> String {
+        let stamp = RecentStamp(date, now: now, calendar: .current)
+        switch stamp.kind {
+        case .time: return date.appFormatted(time: .shortened)
+        case .yesterday: return L("昨天", "Yesterday")
+        case .weekday: return date.formatted(.dateTime.weekday(.abbreviated).locale(.app))
+        case .monthDay: return date.formatted(.dateTime.month(.abbreviated).day().locale(.app))
+        case .monthDayYear: return date.formatted(.dateTime.year().month(.abbreviated).day().locale(.app))
+        }
+    }
+
     var body: some View {
         let glyph = copied || hovering
         HStack(spacing: Space.s) {
@@ -346,7 +361,7 @@ private struct RecentRow: View {
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: .trailing) {
-                Text(record.date.shortStamp)
+                Text(Self.stamp(of: record.date))
                     .textStyle(.caption, numeric: true)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

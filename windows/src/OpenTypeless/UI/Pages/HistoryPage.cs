@@ -19,6 +19,7 @@ using Windows.Storage.Pickers;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
 /// Every dictation, newest first and grouped by day, under a search box; the selected one's text, details and actions on
@@ -52,7 +53,7 @@ public sealed class HistoryPage : PageBase
     {
         PlaceholderText = L("搜索听写内容", "Search dictations"),
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
-        Margin = new Thickness(10, 10, 10, 4),
+        Margin = new Thickness(Space.S, Space.M, Space.S, Space.XS), // as the macOS capsule's
     };
     private readonly TextBlock _storage = Ui.Text("…", TextRole.Body, Ui.Secondary);
     private DropDownButton? _storageButton;
@@ -205,7 +206,7 @@ public sealed class HistoryPage : PageBase
         {
             Content = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = 6,
+                Orientation = Orientation.Horizontal, Spacing = Space.S,
                 Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
             },
         };
@@ -231,7 +232,7 @@ public sealed class HistoryPage : PageBase
     {
         var button = new DropDownButton
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Drive, IconSize.Regular, Ui.Secondary), _storage } },
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Drive, IconSize.Regular, Ui.Secondary), _storage } },
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
@@ -603,7 +604,7 @@ public sealed class HistoryPage : PageBase
             container.IsHitTestVisible = false;
             container.IsTabStop = false;
             container.MinHeight = 0;
-            container.Padding = new Thickness(12, 10, 12, 2);
+            container.Padding = new Thickness(Space.M, Space.S, Space.M, Space.XS); // macOS' 8 above and 4 below
             holder.Child = Weighted(Ui.Text(entry.Title ?? "", TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
         }
         args.Handled = true;
@@ -872,7 +873,7 @@ public sealed class HistoryPage : PageBase
         meta.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var leading = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 6,
+            Orientation = Orientation.Horizontal, Spacing = Space.XS,
             Children = { Weighted(Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Caption, Ui.Secondary), FontWeights.Medium) },
         };
         if (record.Status != DictationStatus.Done)
@@ -885,7 +886,7 @@ public sealed class HistoryPage : PageBase
         Grid.SetColumn(duration, 1);
         meta.Children.Add(duration);
 
-        var row = new StackPanel { Spacing = 3, Padding = new Thickness(0, 7, 0, 7), Children = { meta } };
+        var row = new StackPanel { Spacing = 2, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { meta } };
         if (record.IsFile && record.SourceName is { } name) row.Children.Add(FileName(name));
         if (progress != null)
         {
@@ -913,7 +914,7 @@ public sealed class HistoryPage : PageBase
         var text = Weighted(Ui.Text(name, TextRole.Caption, Ui.Secondary), FontWeights.Medium);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Ui.Secondary), text } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Ui.Secondary), text } };
     }
 
     /// <summary>How far a file being transcribed has got: a bar when that can be measured, moving dots otherwise.</summary>
@@ -962,7 +963,7 @@ public sealed class HistoryPage : PageBase
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(new StackPanel
         {
-            Spacing = 3,
+            Spacing = Space.XS,
             Children =
             {
                 Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), TextRole.Headline),
@@ -977,7 +978,7 @@ public sealed class HistoryPage : PageBase
         Grid.SetColumn(trailing, 1);
         header.Children.Add(trailing);
 
-        var body = new StackPanel { Spacing = 14, Padding = new Thickness(16) };
+        var body = new StackPanel { Spacing = Space.L, Padding = new Thickness(16) };
         if (record.Status == DictationStatus.Cancelled)
         {
             var until = Formatting.ShortStamp(CancelPolicy.Expiry(record.Date));
@@ -1426,7 +1427,7 @@ public sealed class HistoryPage : PageBase
                 var length = Ui.Text("…", TextRole.Caption, Ui.Secondary);
                 length.HorizontalAlignment = HorizontalAlignment.Right;
                 durations[path] = length;
-                var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(14, 9, 14, 9) };
+                var row = new Grid { ColumnSpacing = Space.S, Padding = new Thickness(Space.M, Space.S, Space.M, Space.S) };
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1445,7 +1446,7 @@ public sealed class HistoryPage : PageBase
             };
             var content = new StackPanel
             {
-                Spacing = 14, Width = 440,
+                Spacing = Space.L, Width = 440,
                 Children =
                 {
                     Card.Make(new ScrollViewer { Content = list, MaxHeight = 200, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }),

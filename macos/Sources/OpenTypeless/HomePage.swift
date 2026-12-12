@@ -2,6 +2,7 @@ import SwiftUI
 import TypelessCore
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes a TextStyle, symbols an IconSize)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved beside the
 /// last 30 days and three more figures on one card, a year of activity and the spend, and the last few dictations.
@@ -260,7 +261,7 @@ private struct TryItCard: View {
                     if focused {
                         RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
                             .fill(Brand.ink.opacity(0.08))
-                            .padding(-3)
+                            .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
                     }
                 }
                 .animation(Motion.quick, value: focused)
@@ -497,10 +498,10 @@ private struct FiguresCard: View {
 }
 
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in amber at 50 %, today in full amber (the heatmap's top shade), a day without a 2 pt stub so the baseline
-/// reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days" under it.
-/// The numbers are written here rather than as design tokens (WO-16): 56 pt tall, 3 pt gaps, bars at most 10 pt wide
-/// with a 1.5 pt radius, and the chart left out under 160 pt.
+/// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
+/// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
+/// under it. The numbers are written here rather than as design tokens (WO-16): 56 pt tall, 3 pt gaps, bars at most
+/// 10 pt wide with a 1.5 pt radius, and the chart left out under 160 pt.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
     let words: [Int]
@@ -571,7 +572,7 @@ private struct TrendChart: View {
 
     private static func fill(_ words: Int, today: Bool) -> Color {
         if words <= 0 { return Color(nsColor: .quaternarySystemFill) }
-        return today ? Brand.voiceFill : Brand.voiceFill.opacity(0.5)
+        return today ? Brand.voiceFill : Brand.heat2
     }
 
     /// A horizontal line through the middle of its frame.
@@ -770,7 +771,7 @@ struct LimitBar: View {
         let level = SpendLimit.level(spent: spent, limit: limit)
         let percent = SpendLimit.percent(spent: spent, limit: limit)
         let cap = UsageFormat.money(limit)
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.xs) {
             ProgressView(value: SpendLimit.progress(spent: spent, limit: limit))
                 .progressViewStyle(.linear)
                 .controlSize(.small)
@@ -1052,13 +1053,14 @@ struct ActivityHeatmap: View {
         return labels
     }
 
-    /// Empty days a faint neutral, busier days deeper shades of amber, the voice colour.
+    /// Empty days a faint neutral, busier days the amber ramp (`heat1`…`heat3`, opaque so they stay amber in Dark mode)
+    /// up to the voice colour itself. The legend draws the same five.
     static func shade(_ level: Int) -> Color {
         switch level {
         case 0: return Color.primary.opacity(0.07)
-        case 1: return Brand.voiceFill.opacity(0.3)
-        case 2: return Brand.voiceFill.opacity(0.5)
-        case 3: return Brand.voiceFill.opacity(0.75)
+        case 1: return Brand.heat1
+        case 2: return Brand.heat2
+        case 3: return Brand.heat3
         default: return Brand.voiceFill
         }
     }

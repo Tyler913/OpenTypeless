@@ -94,7 +94,12 @@ enum UISnapshots {
                     }
                 }
             }
-            if !live {
+            if live {
+                // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
+                // missing, and the rest of the live run goes on.
+                captureLiveSearch(language: language, controller: controller, dir: dir)
+                captureLiveLanded(language: language, controller: controller, dir: dir)
+            } else {
                 try captureSearch(language: language, controller: controller, dir: dir)
                 try captureLanded(language: language, controller: controller, dir: dir)
             }
@@ -224,15 +229,50 @@ enum UISnapshots {
         .environment(\.controlActiveState, .key)
     }
 
+    /// What the search pictures type: the start of the Microphone section's title (3 characters, 2 in Chinese, Japanese
+    /// and Korean).
+    private static func searchQuery(_ language: AppLanguage) -> String {
+        String(L("麦克风", "Microphone").prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
+    }
+
+    /// The landing the `landed-*` pictures show: Preferences › Language, in the middle of General.
+    private static var landedAnchor: SettingsAnchor {
+        SettingsAnchor(page: .general, section: L("偏好", "Preferences"), row: L("界面语言", "Language"))
+    }
+
     /// `search-<lang>.png` (WO-22): General behind, the sidebar's search field holding the start of the Microphone
-    /// section's title (3 characters, 2 in Chinese, Japanese and Korean), its results in place of the pages.
+    /// section's title, its results in place of the pages.
     private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
         navigation.page = .general
-        let microphone = L("麦克风", "Microphone")
-        navigation.search.query = String(microphone.prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
+        navigation.search.query = searchQuery(language)
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
                  to: dir.appendingPathComponent("search-\(language.rawValue).png"))
+    }
+
+    /// `--live`: `search-<lang>.png` from the real Settings window on General (WO-26). The sidebar's search field takes
+    /// the focus and the query is typed into it through the window's field editor, as a keyboard types it, so the
+    /// picture shows the key window's focused field as someone typing sees it (the off-screen picture's field is never
+    /// in a key window).
+    private static func captureLiveSearch(language: AppLanguage, controller: SessionController, dir: URL) {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
+        window.center()
+        let name = "search-\(language.rawValue).png"
+        captureLive(window, to: dir.appendingPathComponent(name)) {
+            guard let field = descendant(NSSearchField.self, of: window.contentView) else {
+                print("\(name): no search field in the Settings window")
+                return
+            }
+            _ = window.makeFirstResponder(field)
+            pumpEvents(for: 0.3)
+            guard let editor = window.firstResponder as? NSTextView else {
+                print("\(name): the search field didn't take the focus")
+                return
+            }
+            editor.insertText(searchQuery(language), replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
     }
 
     /// `landed-<lang>.png` (WO-22): General landed on Preferences › Language, in the middle of the page, its highlight
@@ -243,7 +283,7 @@ enum UISnapshots {
     private static func captureLanded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
         navigation.page = .general
-        navigation.land(on: SettingsAnchor(page: .general, section: L("偏好", "Preferences"), row: L("界面语言", "Language")))
+        navigation.land(on: landedAnchor)
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
@@ -258,20 +298,47 @@ enum UISnapshots {
         // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
         settle(view)
         settle(view)
-        if LandingProbe.centred != serial, let scrollView = pageScrollView(in: view) {
-            print("landed-\(language.rawValue).png: the row wasn't scrolled to; stepping down the page to it")
-            var steps = 0
-            while LandingProbe.centred != serial, steps < 40,
-                  scroll(scrollView, down: scrollView.contentView.bounds.height / 2) {
-                steps += 1
-                settle(view)
-            }
-            settle(view)
-            if LandingProbe.centred != serial {
-                print("landed-\(language.rawValue).png: the row's probe never centred it")
-            }
+        let name = "landed-\(language.rawValue).png"
+        reachLanding(serial, in: pageScrollView(in: view), name: name) { settle(view) }
+        try writeBitmap(of: view, to: dir.appendingPathComponent(name))
+    }
+
+    /// `--live`: `landed-<lang>.png` from the real Settings window (WO-26), landed on the same row as the off-screen
+    /// picture, in the middle of General with its highlight held, the page's title over the scrolled form.
+    private static func captureLiveLanded(language: AppLanguage, controller: SessionController, dir: URL) {
+        let navigation = SettingsNavigation()
+        navigation.page = .general
+        navigation.land(on: landedAnchor)
+        let serial = navigation.landing?.serial ?? 0
+        LandingProbe.centred = 0
+        let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
+        window.center()
+        let name = "landed-\(language.rawValue).png"
+        captureLive(window, to: dir.appendingPathComponent(name)) {
+            // The page scrolls 0.15 s after it appears, the row's probe 0.3 s after the row does.
+            pumpEvents(for: 1.0)
+            // The page's own scroll view, in the split view's page pane (whose content may reach under the sidebar).
+            let page = (window.contentViewController as? NSSplitViewController)?.splitViewItems.last?.viewController.view
+            reachLanding(serial, in: page.flatMap { pageScrollView(in: $0, from: -CGFloat.greatestFiniteMagnitude) },
+                         name: name) { pumpEvents(for: 0.4) }
         }
-        try writeBitmap(of: view, to: dir.appendingPathComponent("landed-\(language.rawValue).png"))
+    }
+
+    /// When neither the page's own scrolling nor the row's probe has centred the landing `serial` (a grouped form's
+    /// rows are laid out as they come into view), steps `scrollView` down half a screen at a time until the row is
+    /// there and its probe has centred it. `settle` lets the page lay out and the probe have its turn.
+    private static func reachLanding(_ serial: Int, in scrollView: NSScrollView?, name: String, settle: () -> Void) {
+        guard LandingProbe.centred != serial, let scrollView else { return }
+        print("\(name): the row wasn't scrolled to; stepping down the page to it")
+        var steps = 0
+        while LandingProbe.centred != serial, steps < 40, scroll(scrollView, down: scrollView.contentView.bounds.height / 2) {
+            steps += 1
+            settle()
+        }
+        settle()
+        if LandingProbe.centred != serial {
+            print("\(name): the row's probe never centred it")
+        }
     }
 
     /// `--bottom` (run_snapshots.py passes it in the English and German scenarios): `bottomPages` are also captured at
@@ -356,6 +423,39 @@ enum UISnapshots {
             }
         }
         return true
+    }
+
+    /// A live capture of a Settings window after `prepare` has done what the picture shows (typed a query, reached a
+    /// landing), once the window is the key window of the active app (WO-26). Best effort, unlike `showAndCapture`: a
+    /// window that doesn't become key within 3 s, or a capture that fails, is reported here (without the not-key marker
+    /// run_snapshots.py fails the run on) and the picture left out, which check_snapshots.py then reports missing under
+    /// "Live (best effort)".
+    private static func captureLive(_ window: NSWindow, to url: URL, prepare: () -> Void) {
+        if !NSApp.isActive { requestActivation() }
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        guard pumpEvents(for: 3, until: { NSApp.isActive && window.isKeyWindow }) else {
+            print("\(url.lastPathComponent): the Settings window didn't become the key window within 3 s; left out")
+            return
+        }
+        pumpEvents(for: 0.5)
+        prepare()
+        pumpEvents(for: 0.9)
+        do {
+            try capture(window, to: url)
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); left out")
+        }
+    }
+
+    /// The first view of `type` in `root`'s subtree, depth first.
+    private static func descendant<T: NSView>(_ type: T.Type, of root: NSView?) -> T? {
+        guard let root else { return nil }
+        if let found = root as? T { return found }
+        for subview in root.subviews {
+            if let found = descendant(type, of: subview) { return found }
+        }
+        return nil
     }
 
     /// A live capture of a window as someone using it sees it. A titled window (Settings, onboarding, the Scratchpad)
@@ -460,9 +560,9 @@ enum UISnapshots {
     }
 
     /// The Settings page's scroll view in a snapshot of the sidebar beside the page: of the scroll views right of
-    /// the sidebar (220 pt) whose content is taller than what they show, the one that shows the most. A text editor
-    /// inside the page is smaller than the page's own.
-    private static func pageScrollView(in root: NSView) -> NSScrollView? {
+    /// the sidebar (`from`, 200 pt in; any, in the live window's page pane alone) whose content is taller than what
+    /// they show, the one that shows the most. A text editor inside the page is smaller than the page's own.
+    private static func pageScrollView(in root: NSView, from minX: CGFloat = 200) -> NSScrollView? {
         var found: [NSScrollView] = []
         func visit(_ view: NSView) {
             if let scrollView = view as? NSScrollView { found.append(scrollView) }
@@ -472,7 +572,7 @@ enum UISnapshots {
         return found
             .filter { scrollView in
                 let frame = scrollView.convert(scrollView.bounds, to: root)
-                guard frame.minX >= 200, let document = scrollView.documentView else { return false }
+                guard frame.minX >= minX, let document = scrollView.documentView else { return false }
                 return document.frame.height > scrollView.contentView.bounds.height + 1
             }
             .max { a, b in a.bounds.width * a.bounds.height < b.bounds.width * b.bounds.height }

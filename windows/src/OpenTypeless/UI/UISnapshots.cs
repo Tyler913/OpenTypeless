@@ -110,11 +110,12 @@ public static class UISnapshots
                         }
                     }
                 }
-                // Find a setting and landing on one (WO-22), at the default size.
+                // Find a setting and landing on one (WO-22), at the default size. The landing first (WO-26): as after a
+                // Fix, the search box is at rest in it, never left focused by the search's picture.
                 var (_, defaultWidth, defaultHeight) = SettingsSizes[1];
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
-                await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
+                await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -289,7 +290,8 @@ public static class UISnapshots
     /// <summary>
     /// General landed on Preferences › Language, in the middle of the page: scrolled to the row, its highlight held. Far
     /// enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at the page's
-    /// end (check_snapshots.py checks the picture is neither General's first screen nor its end).
+    /// end (check_snapshots.py checks the picture is neither General's first screen nor its end). Taken before the
+    /// search's picture, with the search box at rest, as a landing after a Fix leaves it (WO-26).
     /// </summary>
     private static async Task CaptureLanded(SettingsWindow window, string path, List<string> log)
     {

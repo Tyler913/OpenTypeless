@@ -117,10 +117,11 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(len(expected_files("en")), 42)
         resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-"))}
         self.assertEqual(len(resized), 16)
-        found = {"search-en.png", "landed-en.png"}
-        self.assertEqual(expected_files("en", live=True), expected_files("en") - resized - found | {"popover-live.png"})
+        # WO-26: the search and the landing are taken live too, from the real window.
+        self.assertEqual(expected_files("en", live=True), expected_files("en") - resized | {"popover-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 25)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 27)  # no name twice
+        self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
         self.as_live()
@@ -334,15 +335,14 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(links_errors(self.directory, "de", live=True), [])
 
     def test_finding_a_setting_is_captured_and_a_landing_that_didnt_scroll_fails(self):
-        # WO-22: the search and a landing, once per scenario, after the Settings pages, off screen only.
+        # WO-22: the search and a landing, once per scenario, after the Settings pages; WO-26: in a live run too.
         for language in ("en", "zh", "de"):
-            names = inventory(language)
-            self.assertEqual(find_pictures(language), [f"search-{language}.png", f"landed-{language}.png"])
-            at = names.index(f"search-{language}.png")
-            self.assertEqual(names[at + 1], f"landed-{language}.png")
-            self.assertTrue(names[at + 2].startswith("onboarding-"), names[at + 2])
-            self.assertFalse(find_pictures(language, live=True))
-            self.assertFalse([n for n in inventory(language, live=True) if n.startswith(("search-", "landed-"))])
+            for live in (False, True):
+                names = inventory(language, live=live)
+                self.assertEqual(find_pictures(language, live=live), [f"search-{language}.png", f"landed-{language}.png"])
+                at = names.index(f"search-{language}.png")
+                self.assertEqual(names[at + 1], f"landed-{language}.png")
+                self.assertTrue(names[at + 2].startswith("onboarding-"), names[at + 2])
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
         self.assertEqual(landed_errors(self.directory, "en"), [])
@@ -373,10 +373,31 @@ class SnapshotChecks(unittest.TestCase):
             self.assertFalse([e for e in check(self.directory, "en", platform="windows") if "px tall" in e])
             picture(name).save(path)
         self.assertEqual(check(self.directory, "en", platform="macos"), [])
-        # A missing one fails as missing, and isn't compared; a live run neither expects nor compares them.
+        # A missing one fails as missing, and isn't compared, in a live run too.
         landed.unlink()
         self.assertEqual(check(self.directory, "en"), ["missing landed-en.png"])
         self.assertEqual(landed_errors(self.directory, "en", live=True), [])
+
+    def test_a_live_landing_is_compared_with_the_live_first_screen(self):
+        # WO-26: the live run takes the landing from the real window and has no `bottom-*`, so it is compared with its
+        # own General first screen alone.
+        image = Image.new("RGB", (32, 32), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(self.directory / "popover-live.png")
+        self.as_live()
+        for page in PAGES:
+            key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
+        self.assertFalse((self.directory / "bottom-en-general.png").exists())
+        self.assertEqual(check(self.directory, "en", live=True), [])
+        landed = self.directory / "landed-en.png"
+        # The first screen again: the landing didn't scroll.
+        Image.open(self.directory / "settings-en-general.png").save(landed)
+        errors = check(self.directory, "en", live=True)
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("landed-en.png: differs from settings-en-general.png by 0.00"), errors)
+        # A live picture that is missing is reported as missing (best effort, in run_snapshots), not compared.
+        landed.unlink()
+        self.assertEqual(check(self.directory, "en", live=True), ["missing landed-en.png"])
 
     def test_a_landing_that_only_scrolled_to_the_end_fails(self):
         # WO-22 should-fix 1: the row is in the middle of General, so its picture differs from the page's end too,
@@ -419,8 +440,10 @@ class SnapshotChecks(unittest.TestCase):
         # it, with rows enough after it that centring it isn't clamped at the page's end.
         swift = (ROOT / "macos/Sources/OpenTypeless/UISnapshots.swift").read_text()
         cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
-        mac = re.search(r'navigation\.land\(on: SettingsAnchor\(page: \.general, section: L\("([^"]+)", "([^"]+)"\), '
-                        r'row: L\("([^"]+)", "([^"]+)"\)\)\)', swift)
+        # macOS names the anchor once (`landedAnchor`) and lands on it off screen and live alike (WO-26).
+        mac = re.search(r'static var landedAnchor: SettingsAnchor \{\s*SettingsAnchor\(page: \.general, '
+                        r'section: L\("([^"]+)", "([^"]+)"\), row: L\("([^"]+)", "([^"]+)"\)\)', swift)
+        self.assertEqual(swift.count("navigation.land(on: landedAnchor)"), 2)
         win = re.search(r'window\.Land\(new SettingsAnchor\(SettingsPage\.General, L\("([^"]+)", "([^"]+)"\), '
                         r'L\("([^"]+)", "([^"]+)"\)\)\)', cs)
         self.assertTrue(mac and win)
@@ -635,7 +658,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 2 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 25)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 27)
                 self.assertEqual({Path(c[2]).name for c in live_runs}, {"en-light-live", "en-dark-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")
                 self.assertEqual("Live (best effort)" in summary, live)

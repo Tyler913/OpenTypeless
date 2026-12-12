@@ -1,4 +1,5 @@
 // design-tokens: strict
+// design-spacing: strict
 import AppKit
 import SwiftUI
 import TypelessCore
@@ -72,16 +73,17 @@ struct HistoryPage: View {
                     .allowsHitTesting(false)
             }
         }
+        // Every file dropped at once is offered; the others are counted as skipped in the import sheet (WO-28).
         .dropDestination(for: URL.self) { urls, _ in
-            let media = urls.filter(FileTranscriber.isMedia)
-            files.offer(media)
-            return !media.isEmpty
+            let anyMedia = urls.contains(where: FileTranscriber.isMedia)
+            files.offer(urls)
+            return anyMedia
         } isTargeted: { dropTargeted = $0 }
         .fileImporter(isPresented: $picking, allowedContentTypes: FileTranscriber.contentTypes, allowsMultipleSelection: true) { result in
             if case let .success(urls) = result { files.offer(urls) }
         }
         .sheet(isPresented: Binding(get: { !files.offered.isEmpty }, set: { if !$0 { files.offered = [] } })) {
-            FileImportSheet(urls: files.offered, settings: settings) {
+            FileImportSheet(urls: files.offered, skipped: files.skipped, settings: settings) {
                 files.transcribe(files.offered, cleanUp: settings.fileCleanUp)
                 // The newest record is the last file's: show it.
                 selection = nil
@@ -181,7 +183,7 @@ struct HistoryPage: View {
     @FocusState private var searchFocused: Bool
 
     private var searchField: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
             TextField(L("搜索听写内容", "Search dictations"), text: $query)
                 .textFieldStyle(.plain)
@@ -194,12 +196,12 @@ struct HistoryPage: View {
             }
         }
         .font(TextStyle.body.font())
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs) // 24 pt tall, as the sidebar's search field
         .background(Capsule().fill(Color.primary.opacity(0.06)))
-        .padding(.horizontal, 10)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.horizontal, Space.s) // the capsule's edges on the rows' highlight
+        .padding(.top, Space.m)
+        .padding(.bottom, Space.xs)
     }
 
     /// Exports what the list shows: everything, or what the search found.
@@ -316,15 +318,15 @@ struct HistoryPage: View {
                             Text(section.title)
                                 .font(TextStyle.caption.font().weight(.semibold))
                                 .foregroundStyle(.secondary)
-                                .padding(.horizontal, 10)
-                                .padding(.top, 8)
+                                .padding(.horizontal, Space.s)
+                                .padding(.top, Space.s)
                                 .padding(.bottom, 4)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Theme.cardFill)
                         }
                     }
                 }
-                .padding(6)
+                .padding(Space.s)
             }
         }
     }
@@ -359,8 +361,8 @@ private struct HistoryRow: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Space.xs) {
                     Text(record.date.appFormatted(time: .shortened))
                         .font(TextStyle.caption.font().weight(.medium))
                         .foregroundStyle(.secondary)
@@ -392,8 +394,8 @@ private struct HistoryRow: View {
                         .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -440,11 +442,11 @@ private struct HistoryDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 10) {
-                VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .top, spacing: Space.s) {
+                VStack(alignment: .leading, spacing: Space.xs) {
                     Text(record.date.appFormatted(date: .abbreviated, time: .shortened))
                         .textStyle(.headline)
-                    HStack(spacing: 5) {
+                    HStack(spacing: Space.xs) {
                         Text(details)
                             .textStyle(.caption, numeric: true)
                             .foregroundStyle(.secondary)
@@ -465,7 +467,7 @@ private struct HistoryDetail: View {
             CardDivider(inset: 0)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: Space.l) {
                     if record.status == .cancelled {
                         Banner(symbol: "xmark.circle.fill", color: .gray,
                                text: L("已取消，没有插入。这条会保留到 \(CancelPolicy.expiry(of: record.date).shortStamp)，之前可以复制或重新转写。",
@@ -906,7 +908,7 @@ private struct PlaybackControl: View {
     var body: some View {
         let current = player.recordID == record.id
         let playing = current && player.isPlaying
-        HStack(spacing: 6) {
+        HStack(spacing: Space.s) {
             if current {
                 Text(verbatim: "\(Self.clock(player.elapsed)) / \(Self.clock(player.duration.rounded()))")
                     .textStyle(.caption, numeric: true)
@@ -954,6 +956,8 @@ private struct FileProgressBar: View {
 /// per-minute price, and whether to clean the text up.
 private struct FileImportSheet: View {
     let urls: [URL]
+    /// How many files that came with them aren't audio or video.
+    let skipped: Int
     @ObservedObject var settings: AppSettings
     let start: () -> Void
     let cancel: () -> Void
@@ -976,6 +980,12 @@ private struct FileImportSheet: View {
                 }
                 .frame(maxHeight: 200)
                 .fixedSize(horizontal: false, vertical: true)
+            }
+            if skipped > 0 {
+                Text(Self.skippedLine(skipped))
+                    .textStyle(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text(estimate)
                 .textStyle(.caption)
@@ -1018,7 +1028,7 @@ private struct FileImportSheet: View {
     }
 
     private func row(_ url: URL) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: Space.s) {
             Image(systemName: FileTranscriber.isVideo(url) ? "film" : "waveform").foregroundStyle(.secondary).frame(width: 18)
             Text(url.lastPathComponent).textStyle(.body).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
@@ -1031,8 +1041,14 @@ private struct FileImportSheet: View {
                 Text(error.localizedDescription).textStyle(.caption).foregroundStyle(.orange).lineLimit(2)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.s)
+    }
+
+    /// "2 files skipped: not audio or video", once for all of them.
+    static func skippedLine(_ count: Int) -> String {
+        count == 1 ? L("已跳过 1 个文件：不是音频或视频", "1 file skipped: not audio or video")
+            : L("已跳过 \(count) 个文件：不是音频或视频", "\(count) files skipped: not audio or video")
     }
 
     /// "1 h 12 min in all; speech-to-text should cost about $0.43 (whisper-1 at $0.006/min). Silence isn't sent."

@@ -15,6 +15,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole, icons an IconSize)
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
 /// The first page. It opens on how to dictate, then says what dictating has added up to: the time it saved beside the
@@ -67,6 +68,12 @@ public sealed class HomePage : PageBase
     private FigureViews? _figureViews;
     /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
     private Border? _recentCard;
+
+    /// <summary>
+    /// The page width under which Spend goes under Activity rather than beside it (WO-31): below it the third left for
+    /// Spend would be under about 190 px, too narrow for "This month" and its amount on one line in every language.
+    /// </summary>
+    private const double ActivityStacksBelow = 600;
 
     public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: 1012, showsTitle: false)
     {
@@ -285,23 +292,35 @@ public sealed class HomePage : PageBase
             body.Add(FiguresCard(figures.Hero, figures.Trend, figures.Stats));
 
             // The activity grid takes two thirds of the width, the spend the rest; both cards as tall as the taller one,
-            // each opening on its own title.
-            var spend = new StackPanel { Padding = new Thickness(0, 0, 0, Space.XS) };
-            spend.Children.Add(SpendLine(L("今天", "Today"), todayTotals));
-            spend.Children.Add(new CardDivider { Inset = Space.L });
-            spend.Children.Add(SpendLine(L("本月", "This month"), month, limit: _settings.ActiveSpendLimit));
-            spend.Children.Add(new CardDivider { Inset = Space.L });
-            spend.Children.Add(SpendLine(L("累计", "All time"), all, showsSplit: true));
+            // each opening on its own title. Where the page is narrower than ActivityStacksBelow (the window near its
+            // minimum) the spend goes under the grid, full width.
+            var spend = SpendSummary(todayTotals, month, all, _settings.ActiveSpendLimit);
             // A new heatmap on every render: XAML refuses (E_INVALIDARG) to put an element into a second card, and one
             // thrown from a dispatcher callback (a new price list, a finished dictation) ends the app with 0xC000027B.
             var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
-            var row = new Grid { ColumnSpacing = Space.L };
+            var row = new Grid();
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(SectionCard(L("活跃度", "Activity"), null, heatmap));
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var activityCard = SectionCard(L("活跃度", "Activity"), null, heatmap);
+            row.Children.Add(activityCard);
             var spendCard = SectionCard(L("花费", "Spend"), SpendHelp(), spend);
-            Grid.SetColumn(spendCard, 1);
             row.Children.Add(spendCard);
+            var stacked = (bool?)null;
+            void StackIfNarrow(double width)
+            {
+                var stack = width > 0 && width < ActivityStacksBelow;
+                if (stacked == stack) return;
+                stacked = stack;
+                row.ColumnSpacing = stack ? 0 : Space.L;
+                row.RowSpacing = stack ? Space.L : 0;
+                row.ColumnDefinitions[1].Width = stack ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+                Grid.SetRow(spendCard, stack ? 1 : 0);
+                Grid.SetColumn(spendCard, stack ? 0 : 1);
+            }
+            StackIfNarrow(Body.ActualWidth);
+            row.SizeChanged += (_, e) => StackIfNarrow(e.NewSize.Width);
             body.Add(row);
             if (all.Unpriced > 0)
             {
@@ -335,10 +354,14 @@ public sealed class HomePage : PageBase
         var trend = Enumerable.Range(0, TrendChart.Days)
             .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
             .ToArray();
-        var hero = new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)), L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
+        // The rule (WO-30): typing the words at this speed, less the whole time the dictations took, speaking and then
+        // waiting for the text.
+        var hero = new Stat(L("节省的时间", "Time saved"), UsageFormat.Duration(all.SavedSeconds(wpm)),
+                            // Two lines, so the 30-day bars keep their room at the smallest window in every language.
+                            L("已算上说话和等待", "speaking and waiting counted") + "\n" + L($"按每分钟打 {wpm} 字算", $"vs. typing at {wpm} wpm"),
                             Help: all.Words == 0 ? null : L(
-                                $"说这 {UsageFormat.Count(all.Words)} 个字用了 {UsageFormat.Duration(all.SpeakingSeconds)}；按每分钟 {wpm} 字打出来要 {UsageFormat.Duration(all.TypingSeconds(wpm))}。打字速度可以在「通用」里修改。",
-                                $"Saying these {UsageFormat.Count(all.Words)} words took {UsageFormat.Duration(all.SpeakingSeconds)}; typing them at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}. Change the typing speed under General."));
+                                $"按每分钟 {wpm} 字打出这 {UsageFormat.Count(all.Words)} 个字要 {UsageFormat.Duration(all.TypingSeconds(wpm))}，节省的时间要减去听写花掉的全部时间：说话，再加上等文字出来。打字速度可以在「通用」里修改。",
+                                $"Typing these {UsageFormat.Count(all.Words)} words at {wpm} wpm would take {UsageFormat.Duration(all.TypingSeconds(wpm))}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General."));
         Stat[] stats =
         [
             new Stat(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
@@ -397,12 +420,19 @@ public sealed class HomePage : PageBase
         };
         AutomationProperties.SetName(open, L("打开草稿本", "Open Scratchpad"));
         open.Click += (_, _) => ScratchpadWindow.Open();
-        var grid = new Grid { ColumnSpacing = Space.L };
+        // The Scratchpad at the top right, centred on the headline's line (WO-31); the hands-free and Esc line under both.
+        var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(new StackPanel { Spacing = Space.S, Children = { fitted, tip } });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        fitted.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(fitted);
         Grid.SetColumn(open, 1);
         grid.Children.Add(open);
+        Grid.SetRow(tip, 1);
+        Grid.SetColumnSpan(tip, 2);
+        grid.Children.Add(tip);
         return grid;
     }
 
@@ -575,6 +605,7 @@ public sealed class HomePage : PageBase
         // What the figure is measured against, under it.
         var heroCaption = Ui.Text(hero.Caption, TextRole.Caption, foreground: Ui.Secondary);
         heroCaption.TextTrimming = TextTrimming.CharacterEllipsis;
+        heroCaption.MaxLines = 2;
         // The caret rule, 24 × 3: the mark's caret laid on its side.
         var caret = new Border
         {
@@ -642,14 +673,26 @@ public sealed class HomePage : PageBase
             var caption = Ui.Text(stat.Caption, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             caption.MaxLines = 2;
             caption.TextTrimming = TextTrimming.CharacterEllipsis;
-            var title = new TitleLine(Ui.Text(stat.Title, TextRole.Body)) { Help = stat.Help };
+            // In the hero's order but a step quieter (WO-31): what it counts in Body in the secondary colour, the number
+            // in Title2 (the hero's is Display), a line of context. The three cells have the same lines, so their
+            // numbers stand on one baseline.
+            var title = new TitleLine(Ui.Text(stat.Title, TextRole.Body, foreground: Ui.Secondary)) { Help = stat.Help };
+            // On one line, scaled down whole where the column is narrower ("Sprechgeschwindigkeit" at the minimum), as
+            // macOS's minimumScaleFactor: a wrapped title would push its number off the others' baseline.
+            var titleLine = new Viewbox
+            {
+                Child = title,
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
             var cell = new StackPanel
             {
                 Spacing = 2,
                 Padding = new Thickness(Space.L),
                 // So that all of the cell counts for the tooltip, not only its text.
                 Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-                Children = { value, title, caption },
+                Children = { titleLine, value, caption },
             };
             if (stat.Tooltip != null) ToolTipService.SetToolTip(cell, stat.Tooltip);
             Grid.SetColumn(cell, i);
@@ -780,22 +823,24 @@ public sealed class HomePage : PageBase
         icon.VerticalAlignment = VerticalAlignment.Center;
         icon.Opacity = 0;
 
-        var grid = new Grid { ColumnSpacing = Space.M };
+        // When it was said ends the line, flush with the title's "History ›" (WO-31), so the times line up down the card;
+        // the copy glyph waits just before them.
+        var grid = new Grid { ColumnSpacing = Space.S };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(IconSize.Regular) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(text);
-        Grid.SetColumn(meta, 1);
-        grid.Children.Add(meta);
-        Grid.SetColumn(icon, 2);
+        Grid.SetColumn(icon, 1);
         grid.Children.Add(icon);
+        Grid.SetColumn(meta, 2);
+        grid.Children.Add(meta);
 
         var button = new Button
         {
             Content = grid,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(Space.L, Space.S + 2, Space.L, Space.S + 2),
+            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderThickness = new Thickness(0),
             CornerRadius = new CornerRadius(0),
@@ -840,9 +885,38 @@ public sealed class HomePage : PageBase
     internal static string KeepingPartsTogether(string text) =>
         string.Join(" · ", text.Split(" · ").Select(part => part.Replace(' ', '\u00A0').Replace('-', '\u2011')));
 
-    /// One line of the Spend card: label and amount, with the split between the two steps on a tooltip, or under it.
-    /// With the monthly spending limit (this month's line), how much of it is spent, as a bar.
-    private static StackPanel SpendLine(string title, UsageTotals totals, bool showsSplit = false, double? limit = null)
+    /// <summary>"Speech $2.12 · Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
+    private static string SplitText(UsageTotals totals) =>
+        L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
+          $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
+
+    /// <summary>
+    /// The Spend card, compact (WO-31): this month's spend as its one figure, with the limit's bar while a limit is set,
+    /// and under it in Caption, at the card's foot, today and all time, then all time's split between the two steps.
+    /// Every figure the three lines showed is still here: the month's split and today's on a tooltip, as before.
+    /// </summary>
+    private static Grid SpendSummary(UsageTotals today, UsageTotals month, UsageTotals all, double? limit)
+    {
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        // As tall as the activity grid beside it: the month at the top, the rest at the foot, like the grid's legend.
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.Children.Add(SpendLine(L("本月", "This month"), month, limit));
+        var days = Ui.Text(KeepingPartsTogether(L($"今天 {UsageFormat.Spend(today.Cost)} · 累计 {UsageFormat.Spend(all.Cost)}",
+                                                  $"Today {UsageFormat.Spend(today.Cost)} · All time {UsageFormat.Spend(all.Cost)}")),
+                           TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+        if (today.Cost > 0) ToolTipService.SetToolTip(days, L($"今天：{SplitText(today)}", $"Today: {SplitText(today)}"));
+        var foot = new StackPanel { Spacing = 2, Padding = new Thickness(Space.L, Space.S, Space.L, Space.L), Children = { days } };
+        if (all.Cost > 0) foot.Children.Add(Ui.Text(KeepingPartsTogether(SplitText(all)), TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
+        Grid.SetRow(foot, 2);
+        grid.Children.Add(foot);
+        return grid;
+    }
+
+    /// This month's line of the Spend card: label and amount, with the split between the two steps on a tooltip, and
+    /// the monthly spending limit's bar under it while one is set.
+    private static StackPanel SpendLine(string title, UsageTotals totals, double? limit = null)
     {
         var amount = Ui.Text(UsageFormat.Spend(totals.Cost), TextRole.Title2);
         amount.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -861,11 +935,7 @@ public sealed class HomePage : PageBase
         figures.Children.Add(amount);
         var line = new StackPanel { Spacing = 2, Padding = new Thickness(Space.L, Space.S, Space.L, Space.S), Children = { figures } };
         if (limit is { } cap) line.Children.Add(LimitBar(totals.Cost, cap, new Thickness(0, Space.XS, 0, 0)));
-        if (totals.Cost <= 0) return line;
-        var split = L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",
-                      $"Speech {UsageFormat.Spend(totals.TranscriptionCost)} · Clean-up {UsageFormat.Spend(totals.CleanupCost)}");
-        if (showsSplit) line.Children.Add(Ui.Text(KeepingPartsTogether(split), TextRole.Caption, foreground: Ui.Tertiary, wrap: true));
-        else ToolTipService.SetToolTip(line, split);
+        if (totals.Cost > 0) ToolTipService.SetToolTip(line, SplitText(totals));
         return line;
     }
 
@@ -1127,6 +1197,8 @@ internal sealed class ActivityHeatmap : UserControl
         var today = UsageStore.Today;
         var columns = _ledger.Heatmap(today, weeks, firstWeekday);
         var radius = new CornerRadius(cellSize / 4);
+        var theme = Brand.ThemeOf(this);
+        var highContrast = Brand.HighContrast;
 
         var grid = new Grid { ColumnSpacing = Gap, RowSpacing = Gap };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth - Gap) });
@@ -1163,7 +1235,7 @@ internal sealed class ActivityHeatmap : UserControl
             {
                 var cell = columns[week][day];
                 if (cell.IsFuture) continue;
-                var square = new Border { CornerRadius = radius, Background = Shade(cell.Level) };
+                var square = new Border { CornerRadius = radius, Background = Shade(cell.Level, theme, highContrast) };
                 if (cell.Date == today)
                 {
                     // Today: a 1.5 px crimson ring inside the square, whatever its shade.
@@ -1195,7 +1267,7 @@ internal sealed class ActivityHeatmap : UserControl
         {
             legend.Children.Add(new Border
             {
-                Width = cellSize, Height = cellSize, CornerRadius = radius, Background = Shade(level),
+                Width = cellSize, Height = cellSize, CornerRadius = radius, Background = Shade(level, theme, highContrast),
                 VerticalAlignment = VerticalAlignment.Center,
             });
         }
@@ -1325,13 +1397,17 @@ internal sealed class ActivityHeatmap : UserControl
             : L($"{date}：{cell.Dictations} 次听写 · {words} 字", $"{date}: {cell.Dictations} dictations · {words} words");
     }
 
-    /// <summary>Empty days a faint neutral, busier days deeper shades of amber, the voice colour.</summary>
-    public static Brush Shade(int level) => level switch
+    /// <summary>
+    /// Empty days a faint neutral, busier days the amber ramp (<see cref="Brand.Heat1"/>…<see cref="Brand.Heat3"/> in
+    /// <paramref name="theme"/>, opaque so that they stay amber in Dark) up to the voice colour itself. The legend draws
+    /// the same five. High contrast has no Brand colours: there the levels stay the system's colour, faded, as before.
+    /// </summary>
+    public static Brush Shade(int level, ElementTheme theme, bool highContrast) => level switch
     {
         0 => Faded(Ui.Primary, 0.07),
-        1 => Faded(Brand.VoiceFillBrush, 0.3),
-        2 => Faded(Brand.VoiceFillBrush, 0.5),
-        3 => Faded(Brand.VoiceFillBrush, 0.75),
+        1 => highContrast ? Faded(Brand.VoiceFillBrush, 0.3) : Brand.Brush(Brand.Heat1, theme),
+        2 => highContrast ? Faded(Brand.VoiceFillBrush, 0.5) : Brand.Brush(Brand.Heat2, theme),
+        3 => highContrast ? Faded(Brand.VoiceFillBrush, 0.75) : Brand.Brush(Brand.Heat3, theme),
         _ => Faded(Brand.VoiceFillBrush, 1),
     };
 
@@ -1351,10 +1427,11 @@ internal sealed class ActivityHeatmap : UserControl
 
 /// <summary>
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
-/// with words in amber at 50 %, today in full amber (the heatmap's top shade), a day without a 2 px stub so the baseline
-/// reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days" under it.
-/// Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The numbers are written here rather
-/// than as design tokens (WO-16): 56 px tall, 3 px gaps, bars at most 10 px wide with Fluent's smallest radius (2).
+/// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
+/// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
+/// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
+/// numbers are written here rather than as design tokens (WO-16): 56 px tall, 3 px gaps, bars at most 10 px wide with
+/// Fluent's smallest radius (2).
 /// </summary>
 internal sealed class TrendChart : UserControl
 {
@@ -1399,6 +1476,8 @@ internal sealed class TrendChart : UserControl
         var left = Math.Max(0, width - span);
         var busiest = Math.Max(1, _words.Max());
         var radius = Math.Min(BarRadius, bar / 2);
+        var theme = Brand.ThemeOf(this);
+        var highContrast = Brand.HighContrast;
         for (var i = 0; i < count; i++)
         {
             var words = _words[i];
@@ -1412,8 +1491,8 @@ internal sealed class TrendChart : UserControl
                 // A day without words in the heatmap's empty shade (the primary text colour at 7 %): Fluent's tertiary
                 // control fill is all but invisible on a card.
                 Fill = words <= 0 ? ActivityHeatmap.Faded(Ui.Primary, 0.07)
-                    : i == count - 1 ? ActivityHeatmap.Faded(Brand.VoiceFillBrush, 1)
-                    : ActivityHeatmap.Faded(Brand.VoiceFillBrush, 0.5),
+                    : i == count - 1 ? ActivityHeatmap.Shade(4, theme, highContrast)
+                    : ActivityHeatmap.Shade(2, theme, highContrast),
             };
             Canvas.SetLeft(rectangle, left + i * (bar + Gap));
             Canvas.SetTop(rectangle, ChartHeight - height);

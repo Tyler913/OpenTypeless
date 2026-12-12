@@ -67,14 +67,22 @@ public sealed class DayUsage
     [JsonPropertyName("dictations")] public int Dictations { get; set; }
     /// <summary>Recording time, pauses included.</summary>
     [JsonPropertyName("seconds")] public double SpeakingSeconds { get; set; }
+    /// <summary>
+    /// The whole time the dictations took: recording, then the wait from release to the text arriving. Null on a day
+    /// written before it was kept (see <see cref="UsageLedger.BusySeconds"/>).
+    /// </summary>
+    [JsonPropertyName("busy")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? BusySeconds { get; set; }
     [JsonPropertyName("sttCost")] public double TranscriptionCost { get; set; }
     [JsonPropertyName("polishCost")] public double CleanupCost { get; set; }
     /// <summary>Requests with no known price (a model without a price entered), so the cost shown is a lower bound.</summary>
     [JsonPropertyName("unpriced")] public int Unpriced { get; set; }
 }
 
-/// <summary>Totals over a range of days, with the figures the Home page shows.</summary>
-public sealed record UsageTotals(int Words, int Dictations, double SpeakingSeconds, double TranscriptionCost, double CleanupCost, int Unpriced)
+/// <summary>
+/// Totals over a range of days, with the figures the Home page shows. <c>Busy</c> is recording plus the wait
+/// for the text; left out, it's <c>SpeakingSeconds</c>: no wait known.
+/// </summary>
+public sealed record UsageTotals(int Words, int Dictations, double SpeakingSeconds, double TranscriptionCost, double CleanupCost, int Unpriced, double? Busy = null)
 {
     /// <summary>Typing speed the time saved is measured against, in words per minute.</summary>
     public const int DefaultTypingWordsPerMinute = 100;
@@ -84,8 +92,11 @@ public sealed record UsageTotals(int Words, int Dictations, double SpeakingSecon
     /// <summary>How long typing the same words would have taken.</summary>
     public double TypingSeconds(double wordsPerMinute) => wordsPerMinute > 0 ? Words / wordsPerMinute * 60 : 0;
 
-    /// <summary>Typing time minus speaking time (never negative).</summary>
-    public double SavedSeconds(double wordsPerMinute) => Math.Max(0, TypingSeconds(wordsPerMinute) - SpeakingSeconds);
+    /// <summary>Recording plus the wait for the text, the time typing is measured against (see <see cref="SavedSeconds"/>).</summary>
+    public double BusySeconds => Busy ?? SpeakingSeconds;
+
+    /// <summary>Typing time minus the whole time the dictations took, speaking and then waiting for the text (never negative).</summary>
+    public double SavedSeconds(double wordsPerMinute) => Math.Max(0, TypingSeconds(wordsPerMinute) - BusySeconds);
 
     /// <summary>Words per minute while recording, once there's at least a second of it.</summary>
     public double? SpeakingWordsPerMinute => SpeakingSeconds >= 1 && Words > 0 ? Words / (SpeakingSeconds / 60) : null;
@@ -123,13 +134,21 @@ public sealed class UsageLedger
         return entry;
     }
 
-    /// <summary>A finished dictation (counted once, however often it's re-transcribed).</summary>
-    public void AddDictation(DateOnly day, int words, double seconds)
+    /// <summary>
+    /// A finished dictation (counted once, however often it's re-transcribed). <paramref name="seconds"/> is the
+    /// recording; <paramref name="busySeconds"/> the recording plus the wait from release to the text arriving (null, or
+    /// less than the recording: the recording alone). A day that already had dictations from before busy time was kept
+    /// starts it at its recording so far, so those count without their wait.
+    /// </summary>
+    public void AddDictation(DateOnly day, int words, double seconds, double? busySeconds = null)
     {
         var entry = Entry(day);
+        if (entry.BusySeconds is null && entry.Dictations > 0) entry.BusySeconds = entry.SpeakingSeconds;
+        var recording = Math.Max(0, seconds);
         entry.Words += Math.Max(0, words);
         entry.Dictations += 1;
-        entry.SpeakingSeconds += Math.Max(0, seconds);
+        entry.SpeakingSeconds += recording;
+        entry.BusySeconds = (entry.BusySeconds ?? 0) + Math.Max(recording, busySeconds ?? recording);
     }
 
     /// <summary>What the requests of one processing run cost (a retry costs again, and is counted again).</summary>
@@ -148,7 +167,9 @@ public sealed class UsageLedger
         var fromKey = from is { } f ? Key(f) : null;
         var toKey = to is { } t ? Key(t) : null;
         int words = 0, dictations = 0, unpriced = 0;
-        double seconds = 0, transcription = 0, cleanup = 0;
+        double seconds = 0, busy = 0, transcription = 0, cleanup = 0;
+        // Worked out over the whole ledger, and only once a day without busy time is in the range.
+        double? wait = null;
         foreach (var (key, day) in _days)
         {
             if (fromKey != null && string.CompareOrdinal(key, fromKey) < 0) continue;
@@ -156,16 +177,42 @@ public sealed class UsageLedger
             words += day.Words;
             dictations += day.Dictations;
             seconds += day.SpeakingSeconds;
+            if (day.BusySeconds is null && wait is null) wait = EstimatedWait;
+            busy += BusySeconds(day, wait ?? 0);
             transcription += day.TranscriptionCost;
             cleanup += day.CleanupCost;
             unpriced += day.Unpriced;
         }
-        return new UsageTotals(words, dictations, seconds, transcription, cleanup, unpriced);
+        return new UsageTotals(words, dictations, seconds, transcription, cleanup, unpriced, busy);
     }
 
     public UsageTotals Today(DateOnly today) => Totals(today, today);
 
     public UsageTotals Month(DateOnly today) => Totals(new DateOnly(today.Year, today.Month, 1), today);
+
+    /// <summary>
+    /// The whole time a day's dictations took: its busy time, or, on a day written before that was kept, its recording
+    /// plus <paramref name="estimatedWait"/> for each dictation.
+    /// </summary>
+    public static double BusySeconds(DayUsage day, double estimatedWait) =>
+        day.BusySeconds ?? (day.SpeakingSeconds + Math.Max(0, estimatedWait) * day.Dictations);
+
+    /// <summary>
+    /// The usual wait from release to the text arriving, for days written before it was kept: the median, over the days
+    /// that have busy time and dictations, of each day's average wait per dictation; 0 when no day has both.
+    /// </summary>
+    public static double EstimatedWaitPerDictation(IEnumerable<DayUsage> days)
+    {
+        var waits = days.Where(d => d.BusySeconds is not null && d.Dictations > 0)
+            .Select(d => Math.Max(0, d.BusySeconds!.Value - d.SpeakingSeconds) / d.Dictations)
+            .Order().ToArray();
+        if (waits.Length == 0) return 0;
+        var middle = waits.Length / 2;
+        return waits.Length % 2 == 1 ? waits[middle] : (waits[middle - 1] + waits[middle]) / 2;
+    }
+
+    /// <summary><see cref="EstimatedWaitPerDictation"/> over every day kept.</summary>
+    public double EstimatedWait => EstimatedWaitPerDictation(_days.Values);
 
     /// <summary>
     /// The current run of days with dictation (still alive when today has none yet, like GitHub's), and the longest.

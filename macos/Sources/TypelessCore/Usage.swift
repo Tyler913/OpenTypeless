@@ -217,7 +217,11 @@ public struct PriceCatalog: Sendable, Equatable, Codable {
 public enum UsageFormat {
     /// Fixed-point with `digits` decimals, then trailing zeros dropped down to `minimumDigits`; "," groups thousands.
     private static func format(_ value: Double, digits: Int, minimumDigits: Int? = nil, grouping: Bool = true) -> String {
-        var text = String(format: "%.\(digits)f", value)
+        // Rounded half away from zero, as the Windows app does ("%.2f" alone rounds 4.125 to 4.12, Windows to 4.13); the
+        // nudge keeps a half stored just under it (0.175 as 0.17499…) from rounding down.
+        let scale = pow(10, Double(digits))
+        let rounded = (abs(value) * scale + 1e-7).rounded(.toNearestOrAwayFromZero) / scale * (value < 0 ? -1 : 1)
+        var text = String(format: "%.\(digits)f", rounded)
         if let minimumDigits, let dot = text.firstIndex(of: ".") {
             while text.last == "0", text.distance(from: dot, to: text.endIndex) - 1 > minimumDigits { text.removeLast() }
             if text.last == "." { text.removeLast() }

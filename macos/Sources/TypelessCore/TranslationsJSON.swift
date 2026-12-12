@@ -365,15 +365,6 @@ extension Translations {
     "fr": "Record : {0} jours d’affilée",
     "de": "Längste Serie: {0} Tage"
   },
-  "Saying these {0} words took {1}; typing them at {2} wpm would take {3}. Change the typing speed under General.": {
-    "ja": "この {0} 字を話すのにかかったのは {1}。毎分 {2} 字でタイピングすると {3} かかります。タイピング速度は「一般」で変更できます。",
-    "ko": "이 {0}단어를 말하는 데 걸린 시간은 {1}, 분당 {2}단어로 타이핑하면 {3}입니다. 타이핑 속도는 ‘일반’에서 바꿀 수 있습니다.",
-    "es": "Decir estas {0} palabras llevó {1}; teclearlas a {2} ppm llevaría {3}. Cambia la velocidad de escritura en General.",
-    "pt": "Falar estas {0} palavras levou {1}; digitá-las a {2} ppm levaria {3}. Altere a velocidade de digitação em Geral.",
-    "ru": "Произнести эти слова ({0}) заняло {1}; набор со скоростью {2} сл/мин занял бы {3}. Скорость набора меняется в разделе «Общие».",
-    "fr": "Dire ces {0} mots a pris {1} ; les taper à {2} mots/min prendrait {3}. Modifiez la vitesse de frappe dans Général.",
-    "de": "Diese {0} Wörter zu sprechen dauerte {1}; sie mit {2} Wörtern/Min. zu tippen, würde {3} dauern. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
-  },
   "Spend": {
     "ja": "費用",
     "ko": "비용",
@@ -400,15 +391,6 @@ extension Translations {
     "ru": "В этом месяце",
     "fr": "Ce mois-ci",
     "de": "Diesen Monat"
-  },
-  "All time": {
-    "ja": "累計",
-    "ko": "전체",
-    "es": "Total",
-    "pt": "Total",
-    "ru": "За всё время",
-    "fr": "Total",
-    "de": "Insgesamt"
   },
   "{0} requests used a model with no price, so they aren't in the spend.": {
     "ja": "価格が未設定のモデルを使ったリクエストが {0} 件あり、費用に含まれていません。",
@@ -1076,14 +1058,14 @@ extension Translations {
     "fr": "{0} min",
     "de": "{0} Min."
   },
-  "“Time saved” is how long typing the same words at this speed would take, minus the time you spent talking.": {
-    "ja": "「節約できた時間」は、同じ文字数をこの速さでタイピングした場合の時間から、実際に話した時間を引いたものです。",
-    "ko": "‘절약한 시간’은 같은 단어를 이 속도로 타이핑할 때 걸리는 시간에서 실제로 말한 시간을 뺀 값입니다.",
-    "es": "El «tiempo ahorrado» es lo que tardarías en teclear las mismas palabras a esta velocidad, menos el tiempo que pasaste hablando.",
-    "pt": "O “tempo economizado” é quanto levaria para digitar as mesmas palavras nessa velocidade, menos o tempo que você passou falando.",
-    "ru": "«Сэкономленное время» — сколько занял бы набор тех же слов с этой скоростью минус время, которое вы говорили.",
-    "fr": "Le « temps gagné » est le temps qu’il faudrait pour taper les mêmes mots à cette vitesse, moins le temps passé à parler.",
-    "de": "„Gesparte Zeit“ ist, wie lange das Tippen derselben Wörter bei diesem Tempo dauern würde, abzüglich der Zeit, die du gesprochen hast."
+  "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.": {
+    "ja": "「節約できた時間」は、同じ文字数をこの速さでタイピングした場合の時間から、音声入力にかかった時間全体（話している時間と、文字が届くまでの待ち時間）を引いたものです。",
+    "ko": "‘절약한 시간’은 같은 단어를 이 속도로 타이핑할 때 걸리는 시간에서 받아쓰기에 걸린 전체 시간(말하는 시간과 텍스트가 나올 때까지 기다린 시간)을 뺀 값입니다.",
+    "es": "El «tiempo ahorrado» es lo que tardarías en teclear las mismas palabras a esta velocidad, menos todo lo que tardó el dictado: hablar y después esperar el texto.",
+    "pt": "O “tempo economizado” é quanto levaria para digitar as mesmas palavras nessa velocidade, menos todo o tempo do ditado: falar e depois esperar pelo texto.",
+    "ru": "«Сэкономленное время» — сколько занял бы набор тех же слов с этой скоростью минус всё время диктовки: сколько вы говорили и сколько ждали текст.",
+    "fr": "Le « temps gagné » est le temps qu’il faudrait pour taper les mêmes mots à cette vitesse, moins toute la durée de la dictée : parler, puis attendre le texte.",
+    "de": "„Gesparte Zeit“ ist, wie lange das Tippen derselben Wörter bei diesem Tempo dauern würde, abzüglich der ganzen Zeit, die das Diktat gedauert hat: Sprechen und dann auf den Text warten."
   },
   "Your typing speed": {
     "ja": "あなたのタイピング速度",
@@ -1651,15 +1633,6 @@ extension Translations {
     "ru": "Рассуждения отключаются или сводятся к минимуму ради скорости",
     "fr": "Le raisonnement est désactivé ou réduit au minimum pour la vitesse",
     "de": "Reasoning wird für mehr Tempo abgeschaltet oder minimiert"
-  },
-  "Backup model": {
-    "ja": "予備モデル",
-    "ko": "백업 모델",
-    "es": "Modelo de respaldo",
-    "pt": "Modelo reserva",
-    "ru": "Резервная модель",
-    "fr": "Modèle de secours",
-    "de": "Backup-Modell"
   },
   "If the main model hasn't started answering within {0}, or fails, the backup is asked too and the first to answer wins": {
     "ja": "メインのモデルが {0} 以内に応答を始めないか失敗した場合、予備モデルにも同時に依頼し、先に応答した方を使います",
@@ -2929,15 +2902,6 @@ extension Translations {
     "ru": "Проверяет ключ API и измеряет три запроса туда и обратно (медиана)",
     "fr": "Vérifie la clé d'API et mesure trois allers-retours (médiane)",
     "de": "Prüft den API-Schlüssel und misst drei Round-Trips (Median)"
-  },
-  "Backup speech-to-text": {
-    "ja": "予備の音声認識",
-    "ko": "백업 음성 인식",
-    "es": "Voz a texto de respaldo",
-    "pt": "Fala para texto de reserva",
-    "ru": "Резервное распознавание речи",
-    "fr": "Transcription de secours",
-    "de": "Ersatz-Spracherkennung"
   },
   "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins": {
     "ja": "区間の処理がいつもよりかなり遅い（長さと最近の速度から判断）か失敗した場合、予備にも依頼し、先に返ってきた結果を使います",
@@ -5162,15 +5126,6 @@ extension Translations {
     "fr": "Ajuste les espaces et les majuscules au curseur",
     "de": "Passt Leerzeichen und Großschreibung am Cursor an"
   },
-  "Asked too when a request is slow or fails": {
-    "ja": "遅いときや失敗したときに同時に問い合わせます",
-    "ko": "느리거나 실패하면 함께 요청합니다",
-    "es": "También se consulta si una petición tarda o falla",
-    "pt": "Também é consultado se um pedido demorar ou falhar",
-    "ru": "Подключается, если запрос тормозит или не удался",
-    "fr": "Aussi sollicité si une requête traîne ou échoue",
-    "de": "Wird mitgefragt, wenn eine Anfrage hängt oder fehlschlägt"
-  },
   "Dictation shortcut": {
     "ja": "音声入力のショートカット",
     "ko": "받아쓰기 단축키",
@@ -5377,15 +5332,6 @@ extension Translations {
     "ru": "Нажатие Fn может открыть панель эмодзи",
     "fr": "Fn peut ouvrir le sélecteur d’emoji",
     "de": "Fn kann die Emoji-Auswahl öffnen"
-  },
-  "vs. typing at {0} wpm": {
-    "ja": "毎分 {0} 字のタイピング比",
-    "ko": "분당 {0}단어 타이핑 대비",
-    "es": "frente a teclear a {0} ppm",
-    "pt": "comparado a digitar a {0} ppm",
-    "ru": "против набора {0} сл/мин",
-    "fr": "contre {0} mots/min au clavier",
-    "de": "ggü. Tippen mit {0} Wörtern/Min."
   },
   "{0} this month": {
     "ja": "今月 {0}",
@@ -6943,6 +6889,177 @@ extension Translations {
     "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
     "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
     "de": "Zuerst unter „Updates“ die Diagnose kopieren"
+  },
+  "Fallbacks": {
+    "ja": "フォールバック",
+    "ko": "대체 수단",
+    "es": "Alternativas",
+    "pt": "Alternativas",
+    "ru": "Резервные варианты",
+    "fr": "Solutions de repli",
+    "de": "Ausweichlösungen"
+  },
+  "Backup when slow or failing": {
+    "ja": "遅いときや失敗時の予備",
+    "ko": "느리거나 실패할 때 백업 사용",
+    "es": "Respaldo si va lento o falla",
+    "pt": "Reserva quando lento ou com falha",
+    "ru": "Резерв при задержке или сбое",
+    "fr": "Secours si lent ou en échec",
+    "de": "Backup, wenn langsam oder fehlerhaft"
+  },
+  "A backup provider for when a request is slow or fails, and on-device recognition while the network is down.": {
+    "ja": "リクエストが遅いときや失敗したときの予備のプロバイダと、ネットワークが切れているあいだのデバイス上の認識。",
+    "ko": "요청이 느리거나 실패할 때 쓸 백업 제공자, 그리고 네트워크가 끊겼을 때의 기기 내 인식.",
+    "es": "Un proveedor de respaldo para cuando una solicitud va lenta o falla, y reconocimiento en el dispositivo mientras no hay red.",
+    "pt": "Um provedor de reserva para quando uma solicitação está lenta ou falha, e reconhecimento no dispositivo enquanto a rede está fora.",
+    "ru": "Резервный провайдер на случай, если запрос медленный или не удался, и распознавание на устройстве, пока нет сети.",
+    "fr": "Un fournisseur de secours quand une requête est lente ou échoue, et la reconnaissance sur l’appareil quand le réseau est coupé.",
+    "de": "Ein Backup-Anbieter, wenn eine Anfrage langsam ist oder fehlschlägt, und Erkennung auf dem Gerät, solange das Netz weg ist."
+  },
+  "Backup: {0}": {
+    "ja": "予備: {0}",
+    "ko": "백업: {0}",
+    "es": "Respaldo: {0}",
+    "pt": "Reserva: {0}",
+    "ru": "Резерв: {0}",
+    "fr": "Secours : {0}",
+    "de": "Backup: {0}"
+  },
+  "No backup": {
+    "ja": "予備なし",
+    "ko": "백업 없음",
+    "es": "Sin respaldo",
+    "pt": "Sem reserva",
+    "ru": "Без резерва",
+    "fr": "Pas de secours",
+    "de": "Kein Backup"
+  },
+  "On-device when offline": {
+    "ja": "オフライン時はデバイス上で認識",
+    "ko": "오프라인일 때 기기 내 인식",
+    "es": "En el dispositivo sin conexión",
+    "pt": "No dispositivo quando offline",
+    "ru": "На устройстве без сети",
+    "fr": "Sur l’appareil hors ligne",
+    "de": "Offline auf dem Gerät"
+  },
+  "Offline needs the speech model": {
+    "ja": "オフライン認識には音声モデルが必要",
+    "ko": "오프라인 인식에 음성 모델 필요",
+    "es": "Sin conexión requiere el modelo de voz",
+    "pt": "Offline requer o modelo de fala",
+    "ru": "Для работы без сети нужна речевая модель",
+    "fr": "Le mode hors ligne requiert le modèle vocal",
+    "de": "Offline braucht das Sprachmodell"
+  },
+  "On · {0}": {
+    "ja": "オン · {0}",
+    "ko": "켬 · {0}",
+    "es": "Activado · {0}",
+    "pt": "Ligado · {0}",
+    "ru": "Вкл. · {0}",
+    "fr": "Activé · {0}",
+    "de": "An · {0}"
+  },
+  "Expand": {
+    "ja": "展開",
+    "ko": "펼치기",
+    "es": "Expandir",
+    "pt": "Expandir",
+    "ru": "Развернуть",
+    "fr": "Développer",
+    "de": "Aufklappen"
+  },
+  "Collapse": {
+    "ja": "折りたたむ",
+    "ko": "접기",
+    "es": "Contraer",
+    "pt": "Recolher",
+    "ru": "Свернуть",
+    "fr": "Réduire",
+    "de": "Zuklappen"
+  },
+  "Expanded": {
+    "ja": "展開",
+    "ko": "펼쳐짐",
+    "es": "Expandido",
+    "pt": "Expandido",
+    "ru": "Развёрнуто",
+    "fr": "Développé",
+    "de": "Aufgeklappt"
+  },
+  "Collapsed": {
+    "ja": "折りたたみ",
+    "ko": "접힘",
+    "es": "Contraído",
+    "pt": "Recolhido",
+    "ru": "Свёрнуто",
+    "fr": "Réduit",
+    "de": "Zugeklappt"
+  },
+  "1 file skipped: not audio or video": {
+    "ja": "1 個のファイルをスキップしました：音声でも動画でもありません",
+    "ko": "파일 1개를 건너뛰었습니다: 오디오나 동영상이 아닙니다",
+    "es": "Se omitió 1 archivo: no es audio ni vídeo",
+    "pt": "1 arquivo ignorado: não é áudio nem vídeo",
+    "ru": "Пропущен 1 файл: это не аудио и не видео",
+    "fr": "1 fichier ignoré : ni audio ni vidéo",
+    "de": "1 Datei übersprungen: weder Audio noch Video"
+  },
+  "{0} files skipped: not audio or video": {
+    "ja": "{0} 個のファイルをスキップしました：音声でも動画でもありません",
+    "ko": "파일 {0}개를 건너뛰었습니다: 오디오나 동영상이 아닙니다",
+    "es": "Se omitieron {0} archivos: no son audio ni vídeo",
+    "pt": "{0} arquivos ignorados: não são áudio nem vídeo",
+    "ru": "Пропущено файлов: {0} — это не аудио и не видео",
+    "fr": "{0} fichiers ignorés : ni audio ni vidéo",
+    "de": "{0} Dateien übersprungen: weder Audio noch Video"
+  },
+  "Typing these {0} words at {1} wpm would take {2}; time saved takes away the whole time dictating took, speaking and then waiting for the text. Change the typing speed under General.": {
+    "ja": "この {0} 字を毎分 {1} 字でタイピングすると {2} かかります。節約した時間は、そこから音声入力にかかった時間全体（話す時間と、テキストが届くまでの待ち時間）を引いたものです。タイピング速度は「一般」で変更できます。",
+    "ko": "이 {0}단어를 분당 {1}단어로 타이핑하면 {2}이(가) 걸립니다. 절약한 시간은 여기서 받아쓰기에 든 전체 시간(말하는 시간과 텍스트를 기다리는 시간)을 뺀 것입니다. 타이핑 속도는 ‘일반’에서 바꿀 수 있습니다.",
+    "es": "Teclear estas {0} palabras a {1} ppm llevaría {2}; el tiempo ahorrado le resta todo lo que llevó dictar: hablar y luego esperar el texto. Cambia la velocidad de escritura en General.",
+    "pt": "Digitar estas {0} palavras a {1} ppm levaria {2}; o tempo economizado desconta todo o tempo do ditado: falar e depois esperar o texto. Altere a velocidade de digitação em Geral.",
+    "ru": "Набор этих слов ({0}) со скоростью {1} сл/мин занял бы {2}; из этого вычитается всё время диктовки: речь и ожидание текста. Скорость набора меняется в разделе «Общие».",
+    "fr": "Taper ces {0} mots à {1} mots/min prendrait {2} ; le temps gagné en retire tout le temps de la dictée : parler, puis attendre le texte. Modifiez la vitesse de frappe dans Général.",
+    "de": "Diese {0} Wörter mit {1} Wörtern/Min. zu tippen, würde {2} dauern; die gesparte Zeit zieht davon die ganze Zeit des Diktierens ab: Sprechen und dann Warten auf den Text. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
+  },
+  "Today {0} · All time {1}": {
+    "ja": "今日 {0} · 累計 {1}",
+    "ko": "오늘 {0} · 전체 {1}",
+    "es": "Hoy {0} · Total {1}",
+    "pt": "Hoje {0} · Total {1}",
+    "ru": "Сегодня {0} · За всё время {1}",
+    "fr": "Aujourd’hui {0} · Total {1}",
+    "de": "Heute {0} · Insgesamt {1}"
+  },
+  "Today: {0}": {
+    "ja": "今日：{0}",
+    "ko": "오늘: {0}",
+    "es": "Hoy: {0}",
+    "pt": "Hoje: {0}",
+    "ru": "Сегодня: {0}",
+    "fr": "Aujourd’hui : {0}",
+    "de": "Heute: {0}"
+  },
+  "speaking and waiting counted": {
+    "ja": "話す時間と待ち時間を含む",
+    "ko": "말하기와 대기 시간 포함",
+    "es": "contando lo que hablas y esperas",
+    "pt": "contando fala e espera",
+    "ru": "с учётом речи и ожидания",
+    "fr": "parole et attente comprises",
+    "de": "Sprechen und Warten mitgezählt"
+  },
+  "vs. typing at {0} wpm": {
+    "ja": "毎分 {0} 字のタイピング比",
+    "ko": "분당 {0}단어 타이핑 대비",
+    "es": "frente a teclear a {0} ppm",
+    "pt": "comparado a digitar a {0} ppm",
+    "ru": "против набора {0} сл/мин",
+    "fr": "contre {0} mots/min au clavier",
+    "de": "ggü. Tippen mit {0} Wörtern/Min."
   }
 }
 

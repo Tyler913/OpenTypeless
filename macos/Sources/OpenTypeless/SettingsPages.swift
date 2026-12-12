@@ -184,8 +184,8 @@ struct GeneralPage: View {
                 CardDivider()
                 CardRow(title: L("你的打字速度", "Your typing speed"),
                         help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
-                            + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 实际说话的时间。",
-                                "“Time saved” is how long typing the same words at this speed would take, minus the time you spent talking.")) {
+                            + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
+                                "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {
                     ValueStepper(text: L("\(settings.typingWordsPerMinute) 字/分钟", "\(settings.typingWordsPerMinute) wpm"),
                                  value: $settings.typingWordsPerMinute, range: 10...300, step: 5)
                 }
@@ -1187,6 +1187,8 @@ struct ModelsPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
     let controller: SessionController
+    /// Read for the price under each OpenRouter model (`PriceText`), so it follows a refreshed price list.
+    @ObservedObject var prices = PriceStore.shared
     @State private var sttModels: [APIClient.ModelInfo] = []
     @State private var chatModels: [APIClient.ModelInfo] = []
     @State private var backupChatModels: [APIClient.ModelInfo] = []
@@ -1196,6 +1198,13 @@ struct ModelsPage: View {
     /// The same for on-device recognition standing in while offline, and whether its model still has to be downloaded.
     @State private var offlineLocale: String?
     @State private var offlineModelMissing = false
+    /// Whether speech to text's Fallbacks and clean-up's backup are open (WO-29): nil follows the backup's switch (open
+    /// while it's on) until the chevron, or a landing on a row inside, sets it.
+    @State private var sttFallbacksOpen: Bool? = nil
+    @State private var polishBackupOpen: Bool? = nil
+
+    private var sttFallbacksShown: Bool { sttFallbacksOpen ?? settings.sttBackupEnabled }
+    private var polishBackupShown: Bool { polishBackupOpen ?? settings.polishBackupEnabled }
 
     var body: some View {
         PageScaffold(page: .models) {
@@ -1219,22 +1228,23 @@ struct ModelsPage: View {
                 if settings.speechEngine == .onDevice {
                     OnDeviceModelRow(locale: onDeviceLocale)
                 } else {
-                    CardRow(title: L("服务商", "Provider")) {
-                        ProviderPicker(selection: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                                       settings: settings) { settings.selectSTTProvider($0) }
-                    }
-                    CardDivider()
+                    // The provider and the model in one row, the price under the model (WO-29).
                     CardRow(title: L("模型", "Model"),
-                            help: VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
-                                ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
-                                : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only")) {
-                        ModelField(text: $settings.sttModel, models: sttModels)
+                            subtitle: PriceText.caption(prices.catalog, provider: settings.sttProvider, model: settings.sttModel, speech: true),
+                            help: PriceText.joined(
+                                VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
+                                    ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
+                                    : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
+                                PriceText.help(prices.catalog, provider: settings.sttProvider))) {
+                        ProviderAndModel(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                                         settings: settings, model: $settings.sttModel, models: sttModels) { settings.selectSTTProvider($0) }
                     }
                     if settings.sttProvider == .openrouter {
                         SpeechHostRow(settings: settings, model: settings.sttModel)
+                    } else {
+                        CardDivider()
+                        PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
                     }
-                    CardDivider()
-                    PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
                     CardDivider()
                 }
                 CardRow(title: L("说话语言", "Spoken language"),
@@ -1249,34 +1259,8 @@ struct ModelsPage: View {
                     .fixedSize()
                 }
                 if settings.speechEngine == .provider {
-                CardDivider()
-                CardRow(title: L("备用语音转文字", "Backup speech-to-text"),
-                        subtitle: L("太慢或失败时同时请求备用，用先返回的", "Asked too when a request is slow or fails"),
-                        help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
-                                "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
-                        isOn: $settings.sttBackupEnabled)
-                if settings.sttBackupEnabled {
                     CardDivider()
-                    CardRow(title: L("备用服务商", "Backup provider")) {
-                        ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                                       settings: settings) { settings.selectSTTBackupProvider($0) }
-                    }
-                    CardDivider()
-                    CardRow(title: L("备用模型 ID", "Backup model ID"),
-                            help: L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once")) {
-                        ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
-                    }
-                    CardDivider()
-                    PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
-                }
-                CardDivider()
-                CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
-                        help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
-                                "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
-                        isOn: $settings.onDeviceWhenOffline)
-                if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
-                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
-                }
+                    sttFallbacks
                 }
             }
             if settings.speechEngine == .onDevice {
@@ -1296,46 +1280,26 @@ struct ModelsPage: View {
                     .labelsHidden()
                     .fixedSize()
                 }
+                // Off: the provider, the model and the backup are hidden, and keep their values.
                 if settings.polishEnabled {
                     CardDivider()
-                    CardRow(title: L("服务商", "Provider")) {
-                        ProviderPicker(selection: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                                       settings: settings) { settings.selectPolishProvider($0) }
-                    }
-                    CardDivider()
                     CardRow(title: L("模型", "Model"),
-                            help: settings.polishProvider.minimisesReasoning
-                                ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil) {
-                        ModelField(text: $settings.polishModel, models: chatModels)
+                            subtitle: PriceText.caption(prices.catalog, provider: settings.polishProvider, model: settings.polishModel, speech: false),
+                            help: PriceText.joined(
+                                settings.polishProvider.minimisesReasoning
+                                    ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
+                                PriceText.help(prices.catalog, provider: settings.polishProvider))) {
+                        ProviderAndModel(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                                         settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
                     }
                     if settings.polishProvider == .openrouter {
                         HostRow(settings: settings, model: settings.polishModel)
+                    } else {
+                        CardDivider()
+                        PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
                     }
                     CardDivider()
-                    PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
-                    CardDivider()
-                    CardRow(title: L("备用模型", "Backup model"),
-                            subtitle: L("太慢或失败时同时请求备用，用先返回的", "Asked too when a request is slow or fails"),
-                            help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                                    "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
-                            isOn: $settings.polishBackupEnabled)
-                    if settings.polishBackupEnabled {
-                        CardDivider()
-                        CardRow(title: L("备用服务商", "Backup provider")) {
-                            ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                                           settings: settings) { settings.selectPolishBackupProvider($0) }
-                        }
-                        CardDivider()
-                        CardRow(title: L("备用模型 ID", "Backup model ID"),
-                                help: L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once")) {
-                            ModelField(text: $settings.polishBackupModel, models: backupChatModels)
-                        }
-                        if settings.polishBackupProvider == .openrouter {
-                            HostRow(settings: settings, model: settings.polishBackupModel)
-                        }
-                        CardDivider()
-                        PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
-                    }
+                    polishBackup
                 }
             }
             if settings.polishEnabled, !settings.isConfigured(settings.polishProvider) {
@@ -1388,7 +1352,145 @@ struct ModelsPage: View {
         .onChange(of: settings.polishModel) { controller.refreshModelInfo() }
         .onChange(of: settings.polishProvider) { controller.refreshModelInfo() }
         .onChange(of: settings.polishBackupProvider) { controller.refreshModelInfo() }
-        .onChange(of: settings.polishBackupEnabled) { controller.refreshModelInfo() }
+        .onChange(of: settings.polishBackupEnabled) {
+            controller.refreshModelInfo()
+            // Turning the backup on opens it, to show what it will use.
+            if settings.polishBackupEnabled { polishBackupOpen = true }
+        }
+        .onChange(of: settings.sttBackupEnabled) {
+            if settings.sttBackupEnabled { sttFallbacksOpen = true }
+        }
+        .onAppear { openForLanding() }
+        .onChange(of: navigation.landing?.serial) { openForLanding() }
+    }
+
+    // MARK: Fallbacks and backups (WO-29)
+
+    /// Speech to text's fallbacks, folded under one row: the backup asked when a segment is slow or fails, and on-device
+    /// recognition standing in while offline, with its model's download.
+    @ViewBuilder private var sttFallbacks: some View {
+        FoldRow(title: Self.fallbacksTitle, summary: sttFallbacksSummary,
+                help: L("请求太慢或失败时，同时请求备用服务商；断网时，在本机识别。", "A backup provider for when a request is slow or fails, and on-device recognition while the network is down."),
+                isOpen: Binding(get: { sttFallbacksShown }, set: { sttFallbacksOpen = $0 })) {
+            EmptyView()
+        }
+        if sttFallbacksShown {
+            Group {
+                CardDivider()
+                CardRow(title: Self.backupTitle,
+                        help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
+                                "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
+                        isOn: $settings.sttBackupEnabled)
+                if settings.sttBackupEnabled {
+                    CardDivider()
+                    CardRow(title: L("备用服务商", "Backup provider")) {
+                        ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                                       settings: settings) { settings.selectSTTBackupProvider($0) }
+                    }
+                    CardDivider()
+                    CardRow(title: L("备用模型 ID", "Backup model ID"),
+                            subtitle: PriceText.caption(prices.catalog, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true),
+                            help: PriceText.joined(L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
+                                                   PriceText.help(prices.catalog, provider: settings.sttBackupProvider))) {
+                        ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
+                    }
+                    if settings.sttBackupProvider != .openrouter {
+                        CardDivider()
+                        PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
+                    }
+                }
+                CardDivider()
+                CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
+                        help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
+                                "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
+                        isOn: $settings.onDeviceWhenOffline)
+                if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
+                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
+                }
+            }
+            .padding(.leading, Space.l)
+        }
+    }
+
+    /// Clean-up's backup model, folded under its switch: opening it (or turning it on) shows what it uses.
+    @ViewBuilder private var polishBackup: some View {
+        FoldRow(title: Self.backupTitle, summary: polishBackupSummary,
+                help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
+                        "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
+                isOpen: Binding(get: { polishBackupShown }, set: { polishBackupOpen = $0 })) {
+            RowSwitch(title: Self.backupTitle, isOn: $settings.polishBackupEnabled)
+        }
+        if polishBackupShown {
+            Group {
+                CardDivider()
+                CardRow(title: L("备用服务商", "Backup provider")) {
+                    ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                                   settings: settings) { settings.selectPolishBackupProvider($0) }
+                }
+                CardDivider()
+                CardRow(title: L("备用模型 ID", "Backup model ID"),
+                        subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
+                        help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
+                                               PriceText.help(prices.catalog, provider: settings.polishBackupProvider))) {
+                    ModelField(text: $settings.polishBackupModel, models: backupChatModels)
+                }
+                if settings.polishBackupProvider == .openrouter {
+                    HostRow(settings: settings, model: settings.polishBackupModel)
+                } else {
+                    CardDivider()
+                    PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
+                }
+            }
+            .padding(.leading, Space.l)
+        }
+    }
+
+    static var fallbacksTitle: String { L("备用与离线", "Fallbacks") }
+    static var backupTitle: String { L("太慢或失败时用备用", "Backup when slow or failing") }
+
+    /// Fallbacks' line while closed: the backup's model or "No backup", then on-device recognition while offline.
+    private var sttFallbacksSummary: String {
+        var parts = [settings.sttBackupEnabled
+            ? L("备用：\(Self.modelName(settings.sttBackupProvider, settings.sttBackupModel))",
+                "Backup: \(Self.modelName(settings.sttBackupProvider, settings.sttBackupModel))")
+            : L("无备用", "No backup")]
+        if settings.onDeviceWhenOffline {
+            parts.append(offlineModelMissing
+                ? L("离线识别需下载语音模型", "Offline needs the speech model")
+                : L("离线时用设备端识别", "On-device when offline"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// The backup's line while closed: "On · model" or "Off".
+    private var polishBackupSummary: String {
+        settings.polishBackupEnabled
+            ? L("开 · \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))",
+                "On · \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))")
+            : L("关", "Off")
+    }
+
+    /// The model's ID, or the provider's name while there's none.
+    private static func modelName(_ provider: ProviderID, _ model: String) -> String {
+        let trimmed = model.trimmingCharacters(in: .whitespaces)
+        return trimmed.isEmpty ? provider.displayName : trimmed
+    }
+
+    /// The rows inside each group, by title: a landing on one of them opens its group first, then lights the row.
+    private static var sttFallbackRows: Set<String> {
+        [backupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID"),
+         L("离线时用设备端识别", "Use on-device recognition when offline"), L("语音模型", "Speech model")]
+    }
+
+    private static var polishBackupRows: Set<String> {
+        [L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
+    }
+
+    /// Opens the group a landing's row is in (WO-29): a search result inside a closed group shows its row.
+    private func openForLanding() {
+        guard let anchor = navigation.landing?.anchor, anchor.page == .models, let row = anchor.row else { return }
+        if anchor.section == L("语音转文字", "Speech to text"), Self.sttFallbackRows.contains(row) { sttFallbacksOpen = true }
+        if anchor.section == L("文字整理", "Clean-up"), Self.polishBackupRows.contains(row) { polishBackupOpen = true }
     }
 
     private var hedgeDelayLabel: String {
@@ -1493,6 +1595,84 @@ private struct OfflineModelRow: View {
                 Button(L("下载", "Download")) { models.install(locale) }
             }
         }
+    }
+}
+
+/// The header of a group of settings folded under one row (WO-29): its title, a one-line summary while it's closed,
+/// what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's does.
+private struct FoldRow<Trailing: View>: View {
+    let title: String
+    let summary: String
+    var help: String? = nil
+    @Binding var isOpen: Bool
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        CardRow(title: title, subtitle: isOpen ? nil : summary, help: help) {
+            HStack(spacing: Space.m) {
+                trailing
+                Button {
+                    withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .frame(width: IconSize.medium, height: IconSize.medium)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isOpen ? L("收起", "Collapse") : L("展开", "Expand"))
+                .accessibilityLabel(title)
+                .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+            }
+        }
+    }
+}
+
+/// A step's provider and model together (WO-29): the provider's pop-up over the model's field and its browse menu.
+private struct ProviderAndModel: View {
+    let provider: ProviderID
+    let options: [ProviderID]
+    @ObservedObject var settings: AppSettings
+    @Binding var model: String
+    let models: [APIClient.ModelInfo]
+    let onSelect: (ProviderID) -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: Space.s) {
+            ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
+            ModelField(text: $model, models: models)
+        }
+    }
+}
+
+/// An OpenRouter model's price as the caption under it, and where that price comes from (WO-29). Other providers' prices
+/// are entered in a row of their own (`PriceRow`), so they have no caption.
+private enum PriceText {
+    static func caption(_ catalog: PriceCatalog, provider: ProviderID, model: String, speech: Bool) -> String? {
+        guard provider == .openrouter else { return nil }
+        if speech { return L("按实际扣费", "As billed") }
+        let trimmed = model.trimmingCharacters(in: .whitespaces)
+        guard let price = catalog.price(trimmed) else {
+            return trimmed.isEmpty ? nil : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter")
+        }
+        let input = UsageFormat.rate(price.inputPerMillion ?? 0)
+        let output = UsageFormat.rate(price.outputPerMillion ?? 0)
+        return L("输入 \(input) · 输出 \(output) / 百万 token", "In \(input) · Out \(output) / 1M tokens")
+    }
+
+    static func help(_ catalog: PriceCatalog, provider: ProviderID) -> String? {
+        guard provider == .openrouter else { return nil }
+        if catalog.isEmpty { return L("正在从 OpenRouter 获取最新价格…", "Getting the latest prices from OpenRouter…") }
+        return L("OpenRouter 实时价格，更新于 \(catalog.fetchedAt.shortStamp)。实际按每次请求的扣费计算。",
+                 "Live from OpenRouter, updated \(catalog.fetchedAt.shortStamp). Each request counts what OpenRouter billed.")
+    }
+
+    /// Two explanations as one "?", a blank line between them.
+    static func joined(_ first: String?, _ second: String?) -> String? {
+        let parts = [first, second].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
     }
 }
 
@@ -1630,8 +1810,9 @@ private struct SpeechHostRow: View {
     }
 }
 
-/// A model's price, next to where it's chosen: OpenRouter's live price (read-only), or fields to enter the price for
-/// any other provider, so the Home page can count what it costs.
+/// A model's price, next to where it's chosen: fields to enter the price for any provider but OpenRouter, so the Home
+/// page can count what it costs. OpenRouter's live price is the caption under its model instead (`PriceText`); the row
+/// still shows it read-only if given an OpenRouter model.
 private struct PriceRow: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var prices = PriceStore.shared
@@ -1664,25 +1845,15 @@ private struct PriceRow: View {
     private var trimmedModel: String { model.trimmingCharacters(in: .whitespaces) }
 
     private var subtitle: String {
-        guard provider == .openrouter else {
-            return speech
-                ? L("按录音时长计费，美元 / 分钟。留空则不计入花费。", "Per minute of audio, in USD. Leave empty to leave it out of the spend.")
-                : L("美元 / 百万 token（服务商不返回用量时按字数估算）。留空则不计入花费。",
-                    "USD per million tokens (estimated from the text when the server doesn't say). Leave empty to leave it out of the spend.")
-        }
-        if prices.catalog.isEmpty { return L("正在从 OpenRouter 获取最新价格…", "Getting the latest prices from OpenRouter…") }
-        return L("OpenRouter 实时价格，更新于 \(prices.catalog.fetchedAt.shortStamp)。实际按每次请求的扣费计算。",
-                 "Live from OpenRouter, updated \(prices.catalog.fetchedAt.shortStamp). Each request counts what OpenRouter billed.")
+        if let help = PriceText.help(prices.catalog, provider: provider) { return help }
+        return speech
+            ? L("按录音时长计费，美元 / 分钟。留空则不计入花费。", "Per minute of audio, in USD. Leave empty to leave it out of the spend.")
+            : L("美元 / 百万 token（服务商不返回用量时按字数估算）。留空则不计入花费。",
+                "USD per million tokens (estimated from the text when the server doesn't say). Leave empty to leave it out of the spend.")
     }
 
     private var openRouterPrice: String {
-        if speech { return L("按实际扣费", "As billed") }
-        guard let price = prices.catalog.price(trimmedModel) else {
-            return trimmedModel.isEmpty ? "—" : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter")
-        }
-        let input = UsageFormat.rate(price.inputPerMillion ?? 0)
-        let output = UsageFormat.rate(price.outputPerMillion ?? 0)
-        return L("输入 \(input) · 输出 \(output) / 百万 token", "In \(input) · Out \(output) / 1M tokens")
+        PriceText.caption(prices.catalog, provider: provider, model: model, speech: speech) ?? "—"
     }
 
     private func field(_ keyPath: WritableKeyPath<ModelPrice, Double?>) -> some View {
@@ -2422,7 +2593,7 @@ private struct SnippetEditor: View {
             .controlSize(.small)
         }
         .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, Space.s)
+        .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 }
 

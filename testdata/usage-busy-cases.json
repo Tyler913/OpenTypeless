@@ -1,0 +1,84 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps count time saved against the whole time a dictation took. Each day is written as usage.json keeps it: \"seconds\" is the recording, \"busy\" (absent on days written before it was kept) is the recording plus the wait from release to the text arriving. A day without \"busy\" is estimated as its recording plus estimatedWait per dictation: the median, over days that have both, of (busy - seconds) / dictations; 0 when no day has both. estimatedWait is worked out over the whole ledger, whatever range is totalled. savedSeconds = max(0, words / typingWPM * 60 - busySeconds). In \"adding\", a dictation added to a day from before \"busy\" was kept first gives that day a busy of its recording so far, and a busy shorter than the recording counts as the recording.",
+  "totals": [
+    {
+      "name": "worked example: 100 words at 100 wpm, 20 s speaking, 2 s wait",
+      "typingWPM": 100,
+      "days": { "2026-12-12": { "words": 100, "dictations": 1, "seconds": 20, "busy": 22 } },
+      "estimatedWait": 2, "busySeconds": 22, "savedSeconds": 38
+    },
+    {
+      "name": "only old days: the recording alone",
+      "typingWPM": 100,
+      "days": {
+        "2026-11-01": { "words": 1000, "dictations": 5, "seconds": 300 },
+        "2026-11-02": { "words": 200, "dictations": 1, "seconds": 30, "sttCost": 0.01 }
+      },
+      "estimatedWait": 0, "busySeconds": 330, "savedSeconds": 390
+    },
+    {
+      "name": "mixed: an old day takes the median wait of the new ones",
+      "typingWPM": 100,
+      "days": {
+        "2026-11-30": { "words": 600, "dictations": 4, "seconds": 120 },
+        "2026-12-10": { "words": 200, "dictations": 2, "seconds": 40, "busy": 46 },
+        "2026-12-11": { "words": 300, "dictations": 3, "seconds": 60, "busy": 63 },
+        "2026-12-12": { "words": 100, "dictations": 1, "seconds": 20, "busy": 30 }
+      },
+      "estimatedWait": 3, "busySeconds": 271, "savedSeconds": 449
+    },
+    {
+      "name": "mixed, totalling the old day alone: the estimate still comes from the whole ledger",
+      "typingWPM": 100,
+      "from": "2026-11-30", "to": "2026-11-30",
+      "days": {
+        "2026-11-30": { "words": 600, "dictations": 4, "seconds": 120 },
+        "2026-12-10": { "words": 200, "dictations": 2, "seconds": 40, "busy": 46 },
+        "2026-12-11": { "words": 300, "dictations": 3, "seconds": 60, "busy": 63 },
+        "2026-12-12": { "words": 100, "dictations": 1, "seconds": 20, "busy": 30 }
+      },
+      "estimatedWait": 3, "busySeconds": 132, "savedSeconds": 228
+    },
+    {
+      "name": "an even number of new days: the median is halfway between the middle two; a day with spend only adds nothing",
+      "typingWPM": 60,
+      "days": {
+        "2026-10-01": { "words": 300, "dictations": 10, "seconds": 100 },
+        "2026-10-02": { "words": 0, "dictations": 0, "seconds": 0, "polishCost": 0.002 },
+        "2026-12-01": { "words": 120, "dictations": 2, "seconds": 30, "busy": 34 },
+        "2026-12-02": { "words": 90, "dictations": 1, "seconds": 20, "busy": 24 }
+      },
+      "estimatedWait": 3, "busySeconds": 188, "savedSeconds": 322
+    },
+    {
+      "name": "the wait outlasting the typing: never negative",
+      "typingWPM": 100,
+      "days": { "2026-12-12": { "words": 10, "dictations": 1, "seconds": 5, "busy": 30 } },
+      "estimatedWait": 25, "busySeconds": 30, "savedSeconds": 0
+    }
+  ],
+  "adding": [
+    {
+      "name": "a dictation on a day from before busy was kept",
+      "days": { "2026-12-12": { "words": 100, "dictations": 2, "seconds": 30 } },
+      "add": [ { "day": "2026-12-12", "words": 50, "seconds": 10, "busy": 13 } ],
+      "expected": { "2026-12-12": { "words": 150, "dictations": 3, "seconds": 40, "busy": 43 } }
+    },
+    {
+      "name": "a day with spend only isn't seeded",
+      "days": { "2026-12-12": { "words": 0, "dictations": 0, "seconds": 0, "sttCost": 0.001 } },
+      "add": [ { "day": "2026-12-12", "words": 50, "seconds": 10, "busy": 13 } ],
+      "expected": { "2026-12-12": { "words": 50, "dictations": 1, "seconds": 10, "busy": 13 } }
+    },
+    {
+      "name": "no wait known: the recording alone; a busy shorter than the recording counts as the recording",
+      "days": {},
+      "add": [
+        { "day": "2026-12-12", "words": 20, "seconds": 10 },
+        { "day": "2026-12-12", "words": 20, "seconds": 10, "busy": 8 },
+        { "day": "2026-12-12", "words": 20, "seconds": 10, "busy": 12.5 }
+      ],
+      "expected": { "2026-12-12": { "words": 60, "dictations": 3, "seconds": 30, "busy": 32.5 } }
+    }
+  ]
+}

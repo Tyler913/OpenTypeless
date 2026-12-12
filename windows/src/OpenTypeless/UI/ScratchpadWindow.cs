@@ -89,6 +89,7 @@ public sealed class ScratchpadWindow : Window
             Hide();
         };
         _store.Changed += OnStoreChanged;
+        AppSettings.Shared.PropertyChanged += OnSettingsChanged;
         Build();
         Select(_store.Notes.Notes.FirstOrDefault()?.Id);
     }
@@ -130,6 +131,7 @@ public sealed class ScratchpadWindow : Window
     {
         _allowClose = true;
         _store.Changed -= OnStoreChanged;
+        AppSettings.Shared.PropertyChanged -= OnSettingsChanged;
         _store.Save();
         Close();
     }
@@ -179,7 +181,9 @@ public sealed class ScratchpadWindow : Window
         ShowNote();
     }
 
-    /// <summary>New note, the notes, and Undo after a delete. The window's name is the title bar's alone.</summary>
+    /// <summary>
+    /// New note as the first row, the notes, and Undo after a delete. The window's name is the title bar's alone.
+    /// </summary>
     private Grid Sidebar()
     {
         var grid = new Grid
@@ -192,15 +196,7 @@ public sealed class ScratchpadWindow : Window
             },
         };
 
-        var header = new Grid { Padding = new Thickness(16, 2, 8, 8) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var add = IconButton(Glyphs.Add, L("新建笔记", "New Note"));
-        add.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = Windows.System.VirtualKey.N, Modifiers = Windows.System.VirtualKeyModifiers.Control });
-        add.Click += (_, _) => NewNote();
-        Grid.SetColumn(add, 1);
-        header.Children.Add(add);
-        grid.Children.Add(header);
+        grid.Children.Add(NewNoteRow());
 
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
         _list.SelectionChanged += (_, _) =>
@@ -224,6 +220,44 @@ public sealed class ScratchpadWindow : Window
         Grid.SetRow(_undoBar, 2);
         grid.Children.Add(_undoBar);
         return grid;
+    }
+
+    /// <summary>
+    /// The sidebar's first row, as Mail's and Sticky Notes' "New …" at the top of their lists: the + glyph and its name on
+    /// a full-width button that sits like the notes under it (the same inset, the glyph on their text's edge) and, like
+    /// them, has no fill until the pointer is over it. Ctrl+N anywhere in the window; the tooltip says so.
+    /// </summary>
+    private Button NewNoteRow()
+    {
+        var name = L("新建笔记", "New Note");
+        var add = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = Space.S,
+                Children = { Ui.Icon(Glyphs.Add, IconSize.Medium), Ui.Text(name, TextRole.Body) },
+            },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(Space.S),
+            Margin = new Thickness(Space.XS, 0, Space.XS, Space.XS),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderBrush = new SolidColorBrush(Colors.Transparent),
+            // The tooltip names the shortcut itself, so the accelerator doesn't add it a second time.
+            KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden,
+        };
+        // A list row's fills under the pointer and when pressed, never a border.
+        var clear = new SolidColorBrush(Colors.Transparent);
+        add.Resources["ButtonBackgroundPointerOver"] = Palette.Theme("SubtleFillColorSecondaryBrush");
+        add.Resources["ButtonBackgroundPressed"] = Palette.Theme("SubtleFillColorTertiaryBrush");
+        add.Resources["ButtonBorderBrushPointerOver"] = clear;
+        add.Resources["ButtonBorderBrushPressed"] = clear;
+        ToolTipService.SetToolTip(add, name + " (Ctrl+N)");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, name);
+        add.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = Windows.System.VirtualKey.N, Modifiers = Windows.System.VirtualKeyModifiers.Control });
+        add.Click += (_, _) => NewNote();
+        return add;
     }
 
     /// <summary>The selected note on a layer of its own, as in Windows 11 apps: when it was edited, Copy, Delete, the editor.</summary>
@@ -331,6 +365,20 @@ public sealed class ScratchpadWindow : Window
     }
 
     // MARK: - Notes
+
+    /// <summary>
+    /// The language changed in Settings while the Scratchpad is open: built again, so the title bar's title and every
+    /// other label follow at once (a hidden window is built again when it's next shown, in <see cref="Show"/>).
+    /// </summary>
+    private void OnSettingsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_language == Localization.Resolved || !AppWindow.IsVisible) return;
+            Build();
+            FocusEditor();
+        });
+    }
 
     private void OnStoreChanged()
     {

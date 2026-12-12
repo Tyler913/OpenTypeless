@@ -1,0 +1,245 @@
+{
+  "_comment": "RecentStamp: what a row of the menu-bar panel's Recent list shows beside its dictation, by calendar days in 'zone' between the dictation ('date') and 'now': 'time' today, 'yesterday', 'weekday' (abbreviated) two to six days back, else 'monthDay' (day and month), or 'monthDayYear' when the year differs from now's. A day to come (a clock set back) is a date. 'windowsZone' is the zone's Windows name, for Windows without ICU. Read by macos/Tests/TypelessCoreTests/RecentStampTests.swift and windows/tests/TypelessCore.Tests/RecentStampTests.cs.",
+  "cases": [
+    {
+      "name": "earlier today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T15:00:00-05:00",
+      "date": "2026-12-11T09:04:00-05:00",
+      "kind": "time"
+    },
+    {
+      "name": "midnight is today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T00:00:00-05:00",
+      "date": "2026-12-11T00:00:00-05:00",
+      "kind": "time"
+    },
+    {
+      "name": "a second before midnight is yesterday",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T00:00:00-05:00",
+      "date": "2026-12-10T23:59:59-05:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "minutes ago, across midnight",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T00:05:00-05:00",
+      "date": "2026-12-10T23:58:00-05:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "yesterday's first minute, late today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T23:59:00-05:00",
+      "date": "2026-12-10T00:00:00-05:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "two days ago",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-12-09T23:30:00-05:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "exactly six days ago",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-12-05T10:00:00-05:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "six days ago, the day's first minute",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T23:59:00-05:00",
+      "date": "2026-12-05T00:00:00-05:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "exactly seven days ago",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-12-04T10:00:00-05:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "seven days ago, the day's last second",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T00:00:00-05:00",
+      "date": "2026-12-04T23:59:59-05:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "weeks ago, this year",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-10-02T08:00:00-04:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "New Year's Day: New Year's Eve is yesterday",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2027-01-01T08:00:00-05:00",
+      "date": "2026-12-31T22:00:00-05:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "New Year's Day: last year's days stay weekdays",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2027-01-01T08:00:00-05:00",
+      "date": "2026-12-27T09:00:00-05:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "New Year's Day: a week ago is last year",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2027-01-01T08:00:00-05:00",
+      "date": "2026-12-25T09:00:00-05:00",
+      "kind": "monthDayYear"
+    },
+    {
+      "name": "this year's first days, in March",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2027-03-10T12:00:00-05:00",
+      "date": "2027-01-01T00:00:00-05:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "a year ago to the day",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2025-12-11T10:00:00-05:00",
+      "kind": "monthDayYear"
+    },
+    {
+      "name": "DST starts: 23 hours ago is yesterday",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-03-09T00:30:00-04:00",
+      "date": "2026-03-08T00:30:00-05:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "DST starts: the short day is today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-03-08T23:30:00-04:00",
+      "date": "2026-03-08T00:10:00-05:00",
+      "kind": "time"
+    },
+    {
+      "name": "DST starts: six days across it",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-03-14T00:30:00-04:00",
+      "date": "2026-03-08T00:30:00-05:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "DST starts: seven days across it",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-03-15T00:30:00-04:00",
+      "date": "2026-03-08T01:30:00-05:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "DST ends: the long day is today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-11-01T23:30:00-05:00",
+      "date": "2026-11-01T00:30:00-04:00",
+      "kind": "time"
+    },
+    {
+      "name": "DST ends: 25 hours ago is yesterday",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-11-02T00:30:00-05:00",
+      "date": "2026-11-01T00:30:00-04:00",
+      "kind": "yesterday"
+    },
+    {
+      "name": "Shanghai: the same instants are yesterday",
+      "zone": "Asia/Shanghai",
+      "windowsZone": "China Standard Time",
+      "now": "2026-12-11T01:00:00Z",
+      "date": "2026-12-10T15:00:00Z",
+      "kind": "yesterday"
+    },
+    {
+      "name": "Los Angeles: the same instants are today",
+      "zone": "America/Los_Angeles",
+      "windowsZone": "Pacific Standard Time",
+      "now": "2026-12-11T01:00:00Z",
+      "date": "2026-12-10T15:00:00Z",
+      "kind": "time"
+    },
+    {
+      "name": "UTC: the same instants are yesterday",
+      "zone": "UTC",
+      "windowsZone": "UTC",
+      "now": "2026-12-11T01:00:00Z",
+      "date": "2026-12-10T15:00:00Z",
+      "kind": "yesterday"
+    },
+    {
+      "name": "Berlin: three days ago",
+      "zone": "Europe/Berlin",
+      "windowsZone": "W. Europe Standard Time",
+      "now": "2026-12-11T08:00:00+01:00",
+      "date": "2026-12-08T19:00:00+01:00",
+      "kind": "weekday"
+    },
+    {
+      "name": "Berlin: New Year's Eve in UTC is already this year here",
+      "zone": "Europe/Berlin",
+      "windowsZone": "W. Europe Standard Time",
+      "now": "2027-01-08T09:00:00+01:00",
+      "date": "2026-12-31T23:30:00Z",
+      "kind": "monthDay"
+    },
+    {
+      "name": "a clock set back: later today is still today",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-12-11T18:00:00-05:00",
+      "kind": "time"
+    },
+    {
+      "name": "a clock set back: a day to come is a date",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-11T10:00:00-05:00",
+      "date": "2026-12-12T09:00:00-05:00",
+      "kind": "monthDay"
+    },
+    {
+      "name": "a clock set back: next year is a date with its year",
+      "zone": "America/New_York",
+      "windowsZone": "Eastern Standard Time",
+      "now": "2026-12-30T10:00:00-05:00",
+      "date": "2027-01-02T09:00:00-05:00",
+      "kind": "monthDayYear"
+    }
+  ]
+}

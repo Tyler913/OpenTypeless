@@ -209,14 +209,17 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// Everything the content is built from that can change while it's open: the state, the newest records (ids, text
-    /// lengths, the newest one's status) and their count, the last insertion, the theme, the language, the warnings (setup
-    /// issues, the update, the on-device model), today's and this month's figures, and the row showing its check.
+    /// Everything the content is built from that can change while it's open: the state, the newest records (ids, a hash of
+    /// their text, the newest one's status) and their count, the last insertion, the theme, the language, the warnings
+    /// (setup issues, the update, the on-device model), today's and this month's figures, the row showing its check, and
+    /// the day (the Recent rows' stamps turn at midnight).
     /// </summary>
     private string RenderKey()
     {
         var records = _history.Records;
-        var shown = string.Join(",", records.Where(r => r.OutputText.Length > 0).Take(5).Select(r => r.Id + ":" + r.OutputText.Length));
+        // Each shown record by its text's hash, not its length: an edit that keeps the length (a redo, a style rewrite)
+        // still redraws its row. string.GetHashCode is per process, which is all a key compared in this process needs.
+        var shown = string.Join(",", records.Where(r => r.OutputText.Length > 0).Take(5).Select(r => r.Id + ":" + r.OutputText.GetHashCode()));
         var newest = records.FirstOrDefault();
         var issues = string.Join("|", SetupIssues.Current(_settings).Select(issue => issue.Text));
         var updater = Updater.Shared;
@@ -225,7 +228,7 @@ public sealed class PopoverWindow : Window
         return string.Join("\u001F",
             State, records.Count, newest?.Id ?? "", newest?.Status.ToString() ?? "", shown, _controller.LastInsertion != null,
             _root.ActualTheme, TypelessCore.Localization.Resolved, issues, updater.Phase, updater.InstallPending,
-            updater.Update?.Version.ToString() ?? "", _modelState?.Name ?? "", today, spend, _copiedId ?? "");
+            updater.Update?.Version.ToString() ?? "", _modelState?.Name ?? "", today, spend, _copiedId ?? "", DateTime.Today.Ticks);
     }
 
     /// <summary>
@@ -395,7 +398,8 @@ public sealed class PopoverWindow : Window
             _ => (FrameworkElement)new StackPanel
             {
                 Orientation = Orientation.Horizontal,
-                Spacing = Space.XS,
+                // Space.S each side of the keycap, so it reads as a key in the sentence rather than crowding it.
+                Spacing = Space.S,
                 Children =
                 {
                     Centered(Ui.Text(L("按住", "Hold"), TextRole.Headline)),
@@ -526,7 +530,8 @@ public sealed class PopoverWindow : Window
     {
         var totals = UsageStore.Shared.Ledger.Today(UsageStore.Today);
         if (UsageFormat.Today(totals, _settings.TypingWordsPerMinute) is not { } summary) return null;
-        var line = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0), ColumnSpacing = Space.S };
+        // The Recent rows' inset, so the label and the rows' text share one edge.
+        var line = new Grid { Padding = new Thickness(Space.S, 0, Space.S, 0), ColumnSpacing = Space.S };
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Ui.Text(L("今天", "Today"), TextRole.Caption, Ui.Secondary);
@@ -644,7 +649,8 @@ public sealed class PopoverWindow : Window
         var records = _history.Records.Where(r => r.OutputText.Length > 0).Take(5).ToList();
         if (records.Count == 0) return null;
         var stack = new StackPanel { Spacing = Space.XS };
-        var header = new Grid { Padding = new Thickness(Space.XS, 0, Space.XS, 0) };
+        // The rows' own inset: the label's edge is the rows' text's edge, "Click to copy" ends where their stamps do.
+        var header = new Grid { Padding = new Thickness(Space.S, 0, Space.S, 0) };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var title = Ui.Text(L("最近", "Recent"), TextRole.Caption, Ui.Secondary);
@@ -662,9 +668,10 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// A dictation in one line: its text trimmed at the end and its time at the trailing edge. Under the pointer (or with
-    /// keyboard focus), and once copied, the time gives way to the copy glyph (and then the check): "Click to copy" says
-    /// it for every row, and the tooltip has the time.
+    /// A dictation in one line: its text trimmed at the end and a short stamp at the trailing edge
+    /// (<see cref="RecentStamp"/>: the time today, "Yesterday", the weekday this week, else the date), so the text keeps
+    /// the room. Under the pointer (or with keyboard focus), and once copied, the stamp gives way to the copy glyph (and then
+    /// the check): "Click to copy" says it for every row, and the tooltip has the full date and time.
     /// </summary>
     private Button RecentRow(DictationRecord record)
     {
@@ -673,7 +680,7 @@ public sealed class PopoverWindow : Window
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
         // Segoe UI's figures are tabular already, so the times line up at the trailing edge.
-        var time = Ui.Text(Formatting.ShortStamp(record.Date), TextRole.Caption, Ui.Secondary);
+        var time = Ui.Text(Stamp(record.Date), TextRole.Caption, Ui.Secondary);
         time.VerticalAlignment = VerticalAlignment.Center;
         time.HorizontalAlignment = HorizontalAlignment.Right;
         var icon = Ui.Icon(copied ? Glyphs.Completed : Glyphs.Copy, IconSize.Small, copied ? Palette.Brush(Tint.Green) : Ui.Secondary, filled: copied);
@@ -742,6 +749,39 @@ public sealed class PopoverWindow : Window
             timer.Start();
         };
         return button;
+    }
+
+    /// <summary>
+    /// A Recent row's short stamp in the app's language (<see cref="Formatting.DateCulture"/>): "9:04 PM", "Yesterday",
+    /// "Wed", "Dec 4", "Dec 25, 2025"; in German "21:04", "Gestern", "Mi", "4. Dez", in Chinese "21:04", "昨天", "周三",
+    /// "12月4日".
+    /// </summary>
+    private static string Stamp(DateTimeOffset date)
+    {
+        var culture = Formatting.DateCulture;
+        var dates = culture.DateTimeFormat;
+        var local = date.ToLocalTime();
+        return RecentStamp.Of(date).Kind switch
+        {
+            RecentStampKind.Time => local.ToString("t", culture),
+            RecentStampKind.Yesterday => L("昨天", "Yesterday"),
+            RecentStampKind.Weekday => dates.GetAbbreviatedDayName(local.DayOfWeek),
+            RecentStampKind.MonthDay => local.ToString(Abbreviated(dates.MonthDayPattern), culture),
+            _ => local.ToString(DayMonthYearPattern(dates), culture),
+        };
+    }
+
+    /// <summary>A date pattern with the month's abbreviated name for its full one: "MMMM d" → "MMM d".</summary>
+    private static string Abbreviated(string pattern) => pattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
+
+    /// <summary>
+    /// The culture's long date without the weekday, the month abbreviated: "MMM d, yyyy" (en-US), "d. MMM yyyy" (de-DE),
+    /// "yyyy年M月d日" (zh-CN); the short date if that leaves no day, month and year.
+    /// </summary>
+    private static string DayMonthYearPattern(System.Globalization.DateTimeFormatInfo dates)
+    {
+        var pattern = System.Text.RegularExpressions.Regex.Replace(dates.LongDatePattern, @"\s*dddd[\s,，、]*|[\s,，、]*dddd", "").Trim();
+        return pattern.Contains('d') && pattern.Contains('M') && pattern.Contains('y') ? Abbreviated(pattern) : dates.ShortDatePattern;
     }
 
     /// <summary>

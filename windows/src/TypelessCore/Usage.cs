@@ -250,8 +250,9 @@ public static class UsageFormat
     {
         if (usd <= 0) return "$0";
         if (usd < 0.0001) return "< $0.0001";
-        var format = usd < 0.01 ? "#,0.0000" : usd < 1 ? "#,0.000" : "#,0.00";
-        return "$" + usd.ToString(format, CultureInfo.InvariantCulture);
+        var digits = usd < 0.01 ? 4 : usd < 1 ? 3 : 2;
+        var format = digits == 4 ? "#,0.0000" : digits == 3 ? "#,0.000" : "#,0.00";
+        return "$" + RoundHalfUp(usd, digits).ToString(format, CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -269,7 +270,18 @@ public static class UsageFormat
 
     /// <summary>A price per million tokens or per minute: "$0.75", "$0.006", "$0" (no rounding up to cents).</summary>
     public static string Rate(double usd) =>
-        "$" + usd.ToString(usd >= 1 ? "#,0.##" : "0.######", CultureInfo.InvariantCulture);
+        "$" + (usd >= 1 ? RoundHalfUp(usd, 2).ToString("#,0.##", CultureInfo.InvariantCulture)
+                        : RoundHalfUp(usd, 6).ToString("0.######", CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// Half away from zero, the same rule as the macOS app (4.125 → 4.13); the nudge keeps a half stored just under it
+    /// (0.175 as 0.17499…) from rounding down.
+    /// </summary>
+    private static double RoundHalfUp(double value, int digits)
+    {
+        var scale = Math.Pow(10, digits);
+        return Math.Sign(value) * Math.Round(Math.Abs(value) * scale + 1e-7, MidpointRounding.AwayFromZero) / scale;
+    }
 
     /// <summary>"45 s", "12 min", "3 h 12 min", "26 h" (Chinese: "45 秒", "12 分钟", "3 小时 12 分钟").</summary>
     public static string Duration(double seconds)

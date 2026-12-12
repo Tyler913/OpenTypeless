@@ -52,6 +52,62 @@ import Testing
         }
     }
 
+    /// testdata/usage-busy-cases.json: time saved against the whole time a dictation took (speaking, then waiting for
+    /// the text), with days from before that was kept estimated. Shared with the Windows tests.
+    static func busyCases() throws -> [String: Any] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/usage-busy-cases.json"))
+        return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    }
+
+    /// A ledger read from the days of a case, written as usage.json keeps them.
+    static func ledger(days: Any) throws -> UsageLedger {
+        let data = try JSONSerialization.data(withJSONObject: ["version": 1, "days": days])
+        return UsageLedger(jsonData: data)
+    }
+
+    @Test func busyTimeMatchesSharedCases() throws {
+        let cases = try Self.busyCases()["totals"] as! [[String: Any]]
+        #expect(cases.count >= 6)
+        for item in cases {
+            let name = item["name"] as! String
+            let ledger = try Self.ledger(days: item["days"]!)
+            let totals = ledger.totals(from: (item["from"] as? String).flatMap { CalendarDay(key: $0) },
+                                       to: (item["to"] as? String).flatMap { CalendarDay(key: $0) })
+            let wpm = RequestUsage.number(item["typingWPM"])!
+            #expect(abs(ledger.estimatedWait - RequestUsage.number(item["estimatedWait"])!) < 1e-9, "\(name)")
+            #expect(abs(totals.busySeconds - RequestUsage.number(item["busySeconds"])!) < 1e-9, "\(name)")
+            #expect(abs(totals.savedSeconds(wordsPerMinute: wpm) - RequestUsage.number(item["savedSeconds"])!) < 1e-9, "\(name)")
+        }
+    }
+
+    @Test func addingBusyTimeMatchesSharedCases() throws {
+        for item in try Self.busyCases()["adding"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            var ledger = try Self.ledger(days: item["days"]!)
+            for add in item["add"] as! [[String: Any]] {
+                ledger.addDictation(on: CalendarDay(key: add["day"] as! String)!, words: add["words"] as! Int,
+                                    seconds: RequestUsage.number(add["seconds"])!, busySeconds: RequestUsage.number(add["busy"]))
+            }
+            for (key, value) in item["expected"] as! [String: Any] {
+                let expected = value as! [String: Any]
+                let day = try #require(ledger.day(CalendarDay(key: key)!), "\(name)")
+                #expect(day.words == expected["words"] as! Int, "\(name)")
+                #expect(day.dictations == expected["dictations"] as! Int, "\(name)")
+                #expect(abs(day.speakingSeconds - RequestUsage.number(expected["seconds"])!) < 1e-9, "\(name)")
+                #expect(day.busySeconds.map { abs($0 - RequestUsage.number(expected["busy"])!) < 1e-9 } == true, "\(name)")
+            }
+        }
+        // Kept as "busy" in usage.json, and left out on a day without it.
+        var written = UsageLedger()
+        written.addDictation(on: CalendarDay(year: 2026, month: 12, day: 12), words: 100, seconds: 20, busySeconds: 22)
+        written.addCost(on: CalendarDay(year: 2026, month: 12, day: 11), transcription: 0.001, cleanup: 0, unpriced: 0)
+        let text = String(decoding: written.jsonData()!, as: UTF8.self)
+        #expect(text.components(separatedBy: "\"busy\"").count == 2)
+        #expect(UsageLedger(jsonData: written.jsonData()!) == written)
+    }
+
     @Test func spendMatchesSharedCases() throws {
         let cases = try Self.cases()["spend"] as! [[String: Any]]
         #expect(cases.count >= 8)

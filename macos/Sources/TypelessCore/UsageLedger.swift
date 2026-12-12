@@ -146,13 +146,17 @@ public struct DayUsage: Codable, Equatable, Sendable {
     public var dictations = 0
     /// Recording time, pauses included.
     public var speakingSeconds: Double = 0
+    /// The whole time the dictations took: recording, then the wait from release to the text arriving. Nil on a day
+    /// written before it was kept (see `UsageLedger.busySeconds(of:estimatedWait:)`).
+    public var busySeconds: Double?
     public var transcriptionCost: Double = 0
     public var cleanupCost: Double = 0
     /// Requests with no known price (a model without a price entered), so the cost shown is a lower bound.
     public var unpriced = 0
 
     enum CodingKeys: String, CodingKey {
-        case words, dictations, speakingSeconds = "seconds", transcriptionCost = "sttCost", cleanupCost = "polishCost", unpriced
+        case words, dictations, speakingSeconds = "seconds", busySeconds = "busy", transcriptionCost = "sttCost",
+             cleanupCost = "polishCost", unpriced
     }
 
     public init() {}
@@ -162,6 +166,7 @@ public struct DayUsage: Codable, Equatable, Sendable {
         words = try c.decodeIfPresent(Int.self, forKey: .words) ?? 0
         dictations = try c.decodeIfPresent(Int.self, forKey: .dictations) ?? 0
         speakingSeconds = try c.decodeIfPresent(Double.self, forKey: .speakingSeconds) ?? 0
+        busySeconds = try c.decodeIfPresent(Double.self, forKey: .busySeconds)
         transcriptionCost = try c.decodeIfPresent(Double.self, forKey: .transcriptionCost) ?? 0
         cleanupCost = try c.decodeIfPresent(Double.self, forKey: .cleanupCost) ?? 0
         unpriced = try c.decodeIfPresent(Int.self, forKey: .unpriced) ?? 0
@@ -176,15 +181,19 @@ public struct UsageTotals: Equatable, Sendable {
     public var words = 0
     public var dictations = 0
     public var speakingSeconds: Double = 0
+    /// Recording plus the wait for the text, the time typing is measured against (see `savedSeconds`).
+    public var busySeconds: Double = 0
     public var transcriptionCost: Double = 0
     public var cleanupCost: Double = 0
     public var unpriced = 0
 
+    /// `busySeconds` left out is `speakingSeconds`: no wait known.
     public init(words: Int = 0, dictations: Int = 0, speakingSeconds: Double = 0, transcriptionCost: Double = 0,
-                cleanupCost: Double = 0, unpriced: Int = 0) {
+                cleanupCost: Double = 0, unpriced: Int = 0, busySeconds: Double? = nil) {
         self.words = words
         self.dictations = dictations
         self.speakingSeconds = speakingSeconds
+        self.busySeconds = busySeconds ?? speakingSeconds
         self.transcriptionCost = transcriptionCost
         self.cleanupCost = cleanupCost
         self.unpriced = unpriced
@@ -197,9 +206,9 @@ public struct UsageTotals: Equatable, Sendable {
         wordsPerMinute > 0 ? Double(words) / wordsPerMinute * 60 : 0
     }
 
-    /// Typing time minus speaking time (never negative).
+    /// Typing time minus the whole time the dictations took, speaking and then waiting for the text (never negative).
     public func savedSeconds(wordsPerMinute: Double) -> Double {
-        max(0, typingSeconds(wordsPerMinute: wordsPerMinute) - speakingSeconds)
+        max(0, typingSeconds(wordsPerMinute: wordsPerMinute) - busySeconds)
     }
 
     /// Words per minute while recording, once there's at least a second of it.
@@ -231,11 +240,19 @@ public struct UsageLedger: Equatable, Sendable {
 
     public func day(_ day: CalendarDay) -> DayUsage? { days[day.key] }
 
-    /// A finished dictation (counted once, however often it's re-transcribed).
-    public mutating func addDictation(on day: CalendarDay, words: Int, seconds: Double) {
-        days[day.key, default: DayUsage()].words += max(0, words)
-        days[day.key, default: DayUsage()].dictations += 1
-        days[day.key, default: DayUsage()].speakingSeconds += max(0, seconds)
+    /// A finished dictation (counted once, however often it's re-transcribed). `seconds` is the recording;
+    /// `busySeconds` the recording plus the wait from release to the text arriving (nil, or less than the recording:
+    /// the recording alone). A day that already had dictations from before busy time was kept starts it at its
+    /// recording so far, so those count without their wait.
+    public mutating func addDictation(on day: CalendarDay, words: Int, seconds: Double, busySeconds: Double? = nil) {
+        var entry = days[day.key] ?? DayUsage()
+        if entry.busySeconds == nil, entry.dictations > 0 { entry.busySeconds = entry.speakingSeconds }
+        let recording = max(0, seconds)
+        entry.words += max(0, words)
+        entry.dictations += 1
+        entry.speakingSeconds += recording
+        entry.busySeconds = (entry.busySeconds ?? 0) + max(recording, busySeconds ?? recording)
+        days[day.key] = entry
     }
 
     /// What the requests of one processing run cost (a retry costs again, and is counted again).
@@ -250,12 +267,16 @@ public struct UsageLedger: Equatable, Sendable {
     public func totals(from: CalendarDay? = nil, to: CalendarDay? = nil) -> UsageTotals {
         var totals = UsageTotals()
         let fromKey = from?.key, toKey = to?.key
+        // Worked out over the whole ledger, and only once a day without busy time is in the range.
+        var wait: Double?
         for (key, day) in days {
             if let fromKey, key < fromKey { continue }
             if let toKey, key > toKey { continue }
             totals.words += day.words
             totals.dictations += day.dictations
             totals.speakingSeconds += day.speakingSeconds
+            if day.busySeconds == nil, wait == nil { wait = estimatedWait }
+            totals.busySeconds += Self.busySeconds(of: day, estimatedWait: wait ?? 0)
             totals.transcriptionCost += day.transcriptionCost
             totals.cleanupCost += day.cleanupCost
             totals.unpriced += day.unpriced
@@ -266,6 +287,27 @@ public struct UsageLedger: Equatable, Sendable {
     public func today(_ today: CalendarDay) -> UsageTotals { totals(from: today, to: today) }
 
     public func month(_ today: CalendarDay) -> UsageTotals { totals(from: today.firstOfMonth, to: today) }
+
+    /// The whole time a day's dictations took: its busy time, or, on a day written before that was kept, its
+    /// recording plus `estimatedWait` for each dictation.
+    public static func busySeconds(of day: DayUsage, estimatedWait: Double) -> Double {
+        day.busySeconds ?? (day.speakingSeconds + max(0, estimatedWait) * Double(day.dictations))
+    }
+
+    /// The usual wait from release to the text arriving, for days written before it was kept: the median, over the
+    /// days that have busy time and dictations, of each day's average wait per dictation; 0 when no day has both.
+    public static func estimatedWaitPerDictation(_ days: [DayUsage]) -> Double {
+        let waits = days.compactMap { day -> Double? in
+            guard let busy = day.busySeconds, day.dictations > 0 else { return nil }
+            return max(0, busy - day.speakingSeconds) / Double(day.dictations)
+        }.sorted()
+        guard !waits.isEmpty else { return 0 }
+        let middle = waits.count / 2
+        return waits.count % 2 == 1 ? waits[middle] : (waits[middle - 1] + waits[middle]) / 2
+    }
+
+    /// `estimatedWaitPerDictation` over every day kept.
+    public var estimatedWait: Double { Self.estimatedWaitPerDictation(Array(days.values)) }
 
     /// The current run of days with dictation (still alive when today has none yet, like GitHub's), and the longest.
     public func streaks(today: CalendarDay) -> (current: Int, longest: Int) {

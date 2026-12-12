@@ -27,8 +27,9 @@ final class UsageStore: ObservableObject {
         ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
     }
 
-    /// Adds a finished dictation's words and speaking time once. Returns whether it was counted now, so the caller
-    /// saves the record's `counted` flag and a retry doesn't count it again. A transcribed file isn't counted: its
+    /// Adds a finished dictation's words, speaking time and busy time (the recording plus the wait from release to the
+    /// text being handed over, which time saved is measured against) once. Returns whether it was counted now, so the
+    /// caller saves the record's `counted` flag and a retry doesn't count it again. A transcribed file isn't counted: its
     /// words weren't dictated, and an hour-long meeting would swamp the words and the time saved over typing. What it
     /// cost is counted all the same (`record`).
     @discardableResult
@@ -36,7 +37,8 @@ final class UsageStore: ObservableObject {
         guard !record.isFile, record.counted != true, record.status == .done || record.status == .polishFailed else { return false }
         let words = WordCount.count(record.finalText)
         guard words > 0 else { return false }
-        ledger.addDictation(on: CalendarDay(record.date), words: words, seconds: record.duration)
+        let busy = record.duration + max(0, record.timing?.delivered ?? 0)
+        ledger.addDictation(on: CalendarDay(record.date), words: words, seconds: record.duration, busySeconds: busy)
         record.counted = true
         return true
     }

@@ -184,8 +184,8 @@ struct GeneralPage: View {
                 CardDivider()
                 CardRow(title: L("你的打字速度", "Your typing speed"),
                         help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
-                            + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 实际说话的时间。",
-                                "“Time saved” is how long typing the same words at this speed would take, minus the time you spent talking.")) {
+                            + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
+                                "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {
                     ValueStepper(text: L("\(settings.typingWordsPerMinute) 字/分钟", "\(settings.typingWordsPerMinute) wpm"),
                                  value: $settings.typingWordsPerMinute, range: 10...300, step: 5)
                 }

@@ -1070,14 +1070,14 @@
     "fr": "{0} min",
     "de": "{0} Min."
   },
-  "“Time saved” is how long typing the same words at this speed would take, minus the time you spent talking.": {
-    "ja": "「節約できた時間」は、同じ文字数をこの速さでタイピングした場合の時間から、実際に話した時間を引いたものです。",
-    "ko": "‘절약한 시간’은 같은 단어를 이 속도로 타이핑할 때 걸리는 시간에서 실제로 말한 시간을 뺀 값입니다.",
-    "es": "El «tiempo ahorrado» es lo que tardarías en teclear las mismas palabras a esta velocidad, menos el tiempo que pasaste hablando.",
-    "pt": "O “tempo economizado” é quanto levaria para digitar as mesmas palavras nessa velocidade, menos o tempo que você passou falando.",
-    "ru": "«Сэкономленное время» — сколько занял бы набор тех же слов с этой скоростью минус время, которое вы говорили.",
-    "fr": "Le « temps gagné » est le temps qu’il faudrait pour taper les mêmes mots à cette vitesse, moins le temps passé à parler.",
-    "de": "„Gesparte Zeit“ ist, wie lange das Tippen derselben Wörter bei diesem Tempo dauern würde, abzüglich der Zeit, die du gesprochen hast."
+  "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.": {
+    "ja": "「節約できた時間」は、同じ文字数をこの速さでタイピングした場合の時間から、音声入力にかかった時間全体（話している時間と、文字が届くまでの待ち時間）を引いたものです。",
+    "ko": "‘절약한 시간’은 같은 단어를 이 속도로 타이핑할 때 걸리는 시간에서 받아쓰기에 걸린 전체 시간(말하는 시간과 텍스트가 나올 때까지 기다린 시간)을 뺀 값입니다.",
+    "es": "El «tiempo ahorrado» es lo que tardarías en teclear las mismas palabras a esta velocidad, menos todo lo que tardó el dictado: hablar y después esperar el texto.",
+    "pt": "O “tempo economizado” é quanto levaria para digitar as mesmas palavras nessa velocidade, menos todo o tempo do ditado: falar e depois esperar pelo texto.",
+    "ru": "«Сэкономленное время» — сколько занял бы набор тех же слов с этой скоростью минус всё время диктовки: сколько вы говорили и сколько ждали текст.",
+    "fr": "Le « temps gagné » est le temps qu’il faudrait pour taper les mêmes mots à cette vitesse, moins toute la durée de la dictée : parler, puis attendre le texte.",
+    "de": "„Gesparte Zeit“ ist, wie lange das Tippen derselben Wörter bei diesem Tempo dauern würde, abzüglich der ganzen Zeit, die das Diktat gedauert hat: Sprechen und dann auf den Text warten."
   },
   "Your typing speed": {
     "ja": "あなたのタイピング速度",

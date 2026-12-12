@@ -57,6 +57,65 @@ public class UsageTests
         }
     }
 
+    /// <summary>
+    /// testdata/usage-busy-cases.json: time saved against the whole time a dictation took (speaking, then waiting for the
+    /// text), with days from before that was kept estimated. Shared with the macOS tests.
+    /// </summary>
+    private static JsonObject BusyCases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "usage-busy-cases.json")))!.AsObject();
+
+    /// <summary>A ledger read from the days of a case, written as usage.json keeps them.</summary>
+    private static UsageLedger LedgerOf(JsonNode days) => UsageLedger.FromJson("{\"version\":1,\"days\":" + days.ToJsonString() + "}");
+
+    [Fact]
+    public void BusyTimeMatchesSharedCases()
+    {
+        var cases = BusyCases()["totals"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var ledger = LedgerOf(node["days"]!);
+            DateOnly? from = node["from"] is { } f ? UsageLedger.ParseKey((string)f!) : null;
+            DateOnly? to = node["to"] is { } t ? UsageLedger.ParseKey((string)t!) : null;
+            var totals = ledger.Totals(from, to);
+            var wpm = (double)node["typingWPM"]!;
+            Assert.True(Math.Abs(ledger.EstimatedWait - (double)node["estimatedWait"]!) < 1e-9, $"{name}: wait {ledger.EstimatedWait}");
+            Assert.True(Math.Abs(totals.BusySeconds - (double)node["busySeconds"]!) < 1e-9, $"{name}: busy {totals.BusySeconds}");
+            Assert.True(Math.Abs(totals.SavedSeconds(wpm) - (double)node["savedSeconds"]!) < 1e-9, $"{name}: saved {totals.SavedSeconds(wpm)}");
+        }
+    }
+
+    [Fact]
+    public void AddingBusyTimeMatchesSharedCases()
+    {
+        foreach (var node in BusyCases()["adding"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            var ledger = LedgerOf(node["days"]!);
+            foreach (var add in node["add"]!.AsArray())
+            {
+                ledger.AddDictation(UsageLedger.ParseKey((string)add!["day"]!)!.Value, (int)add["words"]!, (double)add["seconds"]!, (double?)add["busy"]);
+            }
+            foreach (var (key, value) in node["expected"]!.AsObject())
+            {
+                var day = ledger.Day(UsageLedger.ParseKey(key)!.Value);
+                Assert.True(day != null, name);
+                Assert.Equal((int)value!["words"]!, day!.Words);
+                Assert.Equal((int)value["dictations"]!, day.Dictations);
+                Assert.True(Math.Abs(day.SpeakingSeconds - (double)value["seconds"]!) < 1e-9, name);
+                Assert.True(day.BusySeconds is { } busy && Math.Abs(busy - (double)value["busy"]!) < 1e-9, $"{name}: busy {day.BusySeconds}");
+            }
+        }
+        // Kept as "busy" in usage.json, and left out on a day without it.
+        var written = new UsageLedger();
+        written.AddDictation(new DateOnly(2026, 12, 12), 100, 20, 22);
+        written.AddCost(new DateOnly(2026, 12, 11), 0.001, 0, 0);
+        var json = written.ToJson();
+        Assert.Equal(2, json.Split("\"busy\"").Length);
+        Assert.Equal(written.Totals(), UsageLedger.FromJson(json).Totals());
+    }
+
     /// <summary>The "spend" cases of testdata/usage-cases.json, one test each.</summary>
     public static IEnumerable<object[]> SpendCases() =>
         Cases()["spend"]!.AsArray().Select(node => new object[] { (double)node!["usd"]!, (string)node["text"]! });

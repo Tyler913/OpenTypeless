@@ -548,3 +548,29 @@ compatibility.
   - launch (K1);
   - after WO-25, one look at Chinese headings on a retail Windows PC;
   - one check that the tray menu's Exit quits.
+
+# Round 7
+
+*Judge, 2026-12-12. From the owner's notes of Dec 12 (record in `../HANDOFF.md`): the sidebar flicker when Settings
+opens from the menu bar, a calmer Models page with every setting kept, time saved that counts the whole wait, Transcribe
+file with several files, and a better-looking app overall with Home open to a refresh. Firm rule from the owner: every
+change lands on Windows and macOS together. Starting point: `claude/evolution-round-6` at `f9dab23` (stage 3 merged).
+Release target: 2.14.0.*
+
+### Batch 1 (four Workers in parallel, disjoint files)
+
+| WO | Title | Files owned (the order has the exact blocks) |
+|---|---|---|
+| [WO-28](WO-28-steady-sidebar-and-files.md) | A steady sidebar when Settings opens from the menu bar; several files at once in Transcribe file | `StatusPopover.swift`, `AppDelegate.swift` (wiring), `SettingsWindow.swift` (`show` and search-field focus), `MenuPopover.swift` (Open Settings), `HistoryPage.swift` (drop/queue), `FileTranscriber.swift`, `UI/PopoverWindow.cs` (open settings), `UI/TrayIcon.cs`, `UI/TrayMenu.cs`, `UI/SettingsWindow.xaml.cs` (activation), `Pages/HistoryPage.cs` (drop/queue) |
+| [WO-29](WO-29-calmer-models-page.md) | A calmer Models page: the same settings, fewer rows on screen | `SettingsPages.swift` (`ModelsPage` block ~1186–1811), `Pages/ModelsPage.cs`, Models entries of `SettingsIndex`, `DESIGN.md` Models bullet |
+| [WO-30](WO-30-real-time-saved.md) | Time saved that counts the whole wait | `UsageLedger.{swift,cs}`, `Usage.{swift,cs}` (callers only), core tests, `testdata/usage-busy-cases.json`, `UsageStore.{swift,cs}`, the usage-record call in each `SessionController`, the General help text (`SettingsPages.swift` ~186, `GeneralPage.cs`) |
+| [WO-31](WO-31-home-refresh.md) | Home that looks finished | `HomePage.swift`, `Pages/HomePage.cs`, `DESIGN.md` Home bullet |
+
+### Shared files and merge rules (round 7)
+
+- `i18n/strings.json`: append only; on conflict keep both sides, then `python3 i18n/check.py`.
+- `SettingsPages.swift`: WO-29 owns the Models block, WO-30 the General help text; nobody else.
+- `DESIGN.md`: one bullet per order.
+- Merge order: WO-30, WO-29, WO-28, WO-31 (Home last, so its caption matches WO-30's rule).
+- The capsule's look stays frozen; `AudioRecorder*` and `SessionController.swift` lines 150–900 untouched; PR #85
+  untouched.

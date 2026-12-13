@@ -870,8 +870,14 @@ private struct SplitLegend: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.m) { speech; cleanup }
-            VStack(alignment: .leading, spacing: 2) { speech; cleanup }
+            HStack(spacing: Space.m) {
+                speech
+                cleanup
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                speech
+                cleanup
+            }
         }
     }
 

@@ -867,7 +867,8 @@ extension SettingsPage {
     /// Shortcut first, the reference the other pages follow. A page moves over by being added here.
     var drawsCards: Bool {
         switch self {
-        case .general, .shortcut: return true
+        // Round 8 phase B moves the other settings pages over (WO-34, WO-35); each Worker adapts its own page.
+        case .general, .shortcut, .style, .apps, .providers, .models: return true
         default: return false
         }
     }

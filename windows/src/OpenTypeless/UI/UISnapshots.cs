@@ -246,7 +246,9 @@ public static class UISnapshots
     {
         var root = (FrameworkElement)window.Content;
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
-        var expander = scroller == null ? null : Descendant<Expander>(scroller);
+        // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
+        FrameworkElement? expander = scroller == null ? null
+            : (FrameworkElement?)Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
         if (scroller?.Content is UIElement content && expander != null)
         {
             // Where the Expander starts in the scrolled content, less a little room above it, as far as the page scrolls.
@@ -260,7 +262,7 @@ public static class UISnapshots
         }
         else
         {
-            log.Add($"{Path.GetFileName(path)}: no page scroller or links Expander found");
+            log.Add($"{Path.GetFileName(path)}: no page scroller or links fold found");
         }
         await Capture(root, path);
         if (scroller != null)

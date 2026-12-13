@@ -2,7 +2,6 @@
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 using System.ComponentModel;
 using System.Diagnostics;
-using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -20,7 +19,8 @@ public sealed class ProvidersPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly List<ProviderCard> _cards = new();
-    private readonly StackPanel _stack = new() { Spacing = 8 };
+    /// <summary>The providers set up, a card each, closer together than the sections under them: one group (WO-35).</summary>
+    private readonly StackPanel _stack = new() { Spacing = Space.M };
     /// <summary>The providers not set up yet, a section for each group, each with Add.</summary>
     private readonly StackPanel _others = new();
     private readonly HashSet<ProviderId> _expanded;
@@ -76,20 +76,35 @@ public sealed class ProvidersPage : PageBase
         Accessory = available.Count == 0 ? null : AddMenu(available);
         _others.Children.Clear();
         // Under the ones set up: a section for each group with any left, in the Add menu's order, under the group's title
-        // (which says what they do), a card each with the provider's mark and Add.
+        // (which says what they do), a row each with the provider's mark and Add.
         foreach (var group in Enum.GetValues<ProviderGroup>())
         {
             var ids = available.Where(p => p.Group() == group).ToList();
             if (ids.Count == 0) continue;
             var section = new CardSection { Title = GroupTitle(group) };
-            foreach (var id in ids) section.Body.Add(AddRow(id));
+            section.Body.Add(AddRows(ids));
             _others.Children.Add(section);
         }
     }
 
     /// <summary>
-    /// A provider not set up yet, as a settings card's row (CardRow's padding and height): its mark, its name (with a line
-    /// for the local ones, which need no key: the group says what the others do) and Add.
+    /// A group's rows on its section's card, a hairline between them from where their text starts (past the mark), as the
+    /// section draws its own between <see cref="CardRow"/>s.
+    /// </summary>
+    private StackPanel AddRows(List<ProviderId> ids)
+    {
+        var rows = new StackPanel();
+        foreach (var id in ids)
+        {
+            if (rows.Children.Count > 0) rows.Children.Add(new CardDivider { Inset = CardRow.TextInsetWithIcon });
+            rows.Children.Add(AddRow(id));
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// A provider not set up yet, as a settings row (WO-35: <see cref="CardRow"/>'s padding, tile and height): its mark, its
+    /// name (with a line for the local ones, which need no key: the group says what the others do) and Add.
     /// </summary>
     private Grid AddRow(ProviderId id)
     {
@@ -100,16 +115,15 @@ public sealed class ProvidersPage : PageBase
         };
         if (id.IsLocal())
             name.Children.Add(Ui.Text(L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed"), TextRole.Caption, Ui.Secondary, wrap: true));
-        var add = new Button { Content = L("添加", "Add"), VerticalAlignment = VerticalAlignment.Center };
+        var add = new Button { Content = L("添加", "Add"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.L, 0, 0, 0) };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
         add.Click += (_, _) => Add(id);
-        var mark = AppProfileCard.Monogram(id.DisplayName());
-        mark.VerticalAlignment = VerticalAlignment.Center;
+        var mark = Mark(id);
         var row = new Grid
         {
-            Padding = new Thickness(Space.L, 10, Space.L, 10), // spacing-exempt: CardRow's own padding and MinHeight 62 (DesignSystem.cs), a Windows 11 settings card's
-            MinHeight = 62,
-            ColumnSpacing = Space.M,
+            Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S),
+            // CardRow's own heights: 48, and 56 with a line under the title.
+            MinHeight = id.IsLocal() ? 56 : 48,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -165,6 +179,43 @@ public sealed class ProvidersPage : PageBase
         Render();
     }
 
+    /// <summary>
+    /// A provider's mark (WO-35): the name's first character on a row's icon tile (<see cref="CardRow"/>'s size, corners and
+    /// <see cref="Brand.Tile"/> fill, the letter in the secondary text colour as a row's glyph is), with the tile's gap after
+    /// it, so a provider's card and row line up with every other settings row. Narrator skips it: the name is beside it.
+    /// </summary>
+    internal static Border Mark(ProviderId id)
+    {
+        var letter = Ui.Text(MarkLetter(id.DisplayName()), TextRole.Headline, Ui.Secondary);
+        letter.HorizontalAlignment = HorizontalAlignment.Center;
+        letter.VerticalAlignment = VerticalAlignment.Center;
+        letter.TextAlignment = TextAlignment.Center;
+        var tile = new Border
+        {
+            Width = CardRow.TileSide,
+            Height = CardRow.TileSide,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Margin = new Thickness(0, 0, CardRow.TileGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = letter,
+        };
+        // The tile's fill follows the theme, as a row's does.
+        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
+
+    /// <summary>The name's first character as a whole grapheme, upper-cased where that stays one character (as the Apps page's monogram).</summary>
+    private static string MarkLetter(string name)
+    {
+        var trimmed = name.Trim();
+        if (trimmed.Length == 0) return "?";
+        var first = System.Globalization.StringInfo.GetNextTextElement(trimmed);
+        var upper = first.ToUpperInvariant();
+        return new System.Globalization.StringInfo(upper).LengthInTextElements == 1 ? upper : first;
+    }
+
     /// <summary>The heading of the providers of this group, in the Add menu and over their cards on the page.</summary>
     internal static string GroupTitle(ProviderGroup group) => group switch
     {
@@ -175,16 +226,42 @@ public sealed class ProvidersPage : PageBase
     };
 }
 
+/// <summary>
+/// A provider that's set up (WO-35): its header row (the mark on its tile, the name, what it's used for, a pill while it
+/// has no key, the chevron) and, open, its fields on one label column under the name, then a footer row with the link to
+/// its keys and Remove and Test, a hairline from the text's edge between the three.
+/// </summary>
 internal sealed class ProviderCard : UserControl
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly ProviderId _id;
     /// <summary>The line under the name: what the provider is used for now, or else what it can do here.</summary>
     private readonly TextBlock _usage = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    private readonly StatusPill _status = new();
-    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small);
-    private readonly Border _divider = new() { Height = 1 };
-    private readonly StackPanel _details = new() { Spacing = 12, Padding = new Thickness(Space.L) };
+    private readonly StatusPill _status = new() { Margin = new Thickness(0, 0, Space.M, 0) };
+    /// <summary>The fold's chevron, as the Models page's groups draw theirs.</summary>
+    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular);
+    private readonly Button _toggle = new();
+    private readonly CardDivider _divider = new() { Inset = CardRow.TextInsetWithIcon };
+    private readonly StackPanel _details = new()
+    {
+        Spacing = Space.M,
+        Padding = new Thickness(CardRow.TextInsetWithIcon, Space.M, CardRow.Inset, Space.M),
+    };
+    private readonly CardDivider _footerDivider = new() { Inset = CardRow.TextInsetWithIcon };
+    /// <summary>The link to the provider's keys (or what it needs instead), the test's result, Remove and Test.</summary>
+    private readonly Grid _footer = new()
+    {
+        Padding = new Thickness(CardRow.TextInsetWithIcon, Space.S, CardRow.Inset, Space.S),
+        MinHeight = 48, // CardRow's own height
+        ColumnSpacing = Space.M,
+        ColumnDefinitions =
+        {
+            new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            new ColumnDefinition { Width = GridLength.Auto },
+            new ColumnDefinition { Width = GridLength.Auto },
+            new ColumnDefinition { Width = GridLength.Auto },
+        },
+    };
     private readonly Button _reset = new();
     private readonly Button _test = new();
     private readonly Button _remove = new();
@@ -207,7 +284,7 @@ internal sealed class ProviderCard : UserControl
         _expanded = expanded;
         _onExpanded = onExpanded;
 
-        // Header (the whole row toggles the card).
+        // Header (the whole row toggles the card), a settings row's padding and height.
         var name = new StackPanel
         {
             Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
@@ -215,7 +292,7 @@ internal sealed class ProviderCard : UserControl
         };
         var header = new Grid
         {
-            ColumnSpacing = Space.M,
+            MinHeight = 40, // with the button's padding, CardRow's 56 for a row with a line under its title
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -224,38 +301,32 @@ internal sealed class ProviderCard : UserControl
                 new ColumnDefinition { Width = GridLength.Auto },
             },
         };
-        _chevron.Foreground = Ui.Tertiary;
+        _chevron.Foreground = Ui.Secondary;
         _chevron.VerticalAlignment = VerticalAlignment.Center;
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        // The provider's mark, the Apps page's monogram tile (Narrator skips it: the button has the name).
-        var mark = AppProfileCard.Monogram(id.DisplayName());
-        mark.VerticalAlignment = VerticalAlignment.Center;
-        AddTo(header, mark, 0);
+        _status.VerticalAlignment = VerticalAlignment.Center;
+        // The provider's mark on a row's tile (Narrator skips it: the button has the name).
+        AddTo(header, ProvidersPage.Mark(id), 0);
         AddTo(header, name, 1);
         AddTo(header, _status, 2);
         AddTo(header, _chevron, 3);
-        var toggle = new Button
-        {
-            Content = header,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(8),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, id.DisplayName());
-        toggle.Click += (_, _) =>
+        _toggle.Content = header;
+        _toggle.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _toggle.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        _toggle.Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S);
+        _toggle.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _toggle.BorderThickness = new Thickness(0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_toggle, id.DisplayName());
+        _toggle.Click += (_, _) =>
         {
             _expanded = !_expanded;
             _onExpanded(_expanded);
             UpdateExpansion();
         };
 
-        _divider.Background = Palette.Theme("DividerStrokeColorDefaultBrush");
         BuildRemove(onRemoved);
         BuildDetails();
-        Content = Card.Make(new StackPanel { Children = { toggle, _divider, _details } });
+        Content = Card.Make(new StackPanel { Children = { _toggle, _divider, _details, _footerDivider, _footer } });
         RefreshHeader();
         UpdateExpansion();
     }
@@ -268,8 +339,14 @@ internal sealed class ProviderCard : UserControl
 
     private void UpdateExpansion()
     {
-        _divider.Visibility = _details.Visibility = _expanded ? Visibility.Visible : Visibility.Collapsed;
+        _divider.Visibility = _details.Visibility = _footerDivider.Visibility = _footer.Visibility =
+            _expanded ? Visibility.Visible : Visibility.Collapsed;
         _chevron.RenderTransform = new RotateTransform { Angle = _expanded ? 90 : 0 };
+        // The header's hover and press fill the inside of the card's corners: all four while it's the whole card, the top
+        // two while the fields are open under it.
+        var inside = LandingHighlight.Inside(Card.LargeRadius);
+        _toggle.CornerRadius = _expanded ? new CornerRadius(inside.TopLeft, inside.TopRight, 0, 0) : inside;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_toggle, _expanded ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
     }
 
     public void RefreshHeader()
@@ -332,7 +409,8 @@ internal sealed class ProviderCard : UserControl
         {
             var note = Ui.Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                                  "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"),
-                               12, foreground: Ui.Secondary, wrap: true);
+                               TextRole.Caption, Ui.Secondary, wrap: true);
+            // A quiet caption under the key's field, where the field starts.
             note.Margin = new Thickness(LabelColumn() + FieldGap, 0, 0, 0);
             _details.Children.Add(note);
         }
@@ -356,23 +434,14 @@ internal sealed class ProviderCard : UserControl
         };
         _details.Children.Add(FieldRow(UrlLabel, url, _reset));
 
-        // Link / hint, test result, test button
-        var bottom = new Grid
-        {
-            ColumnSpacing = Space.M,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
+        // The footer: link or hint, the test's result, Remove, Test.
+        var bottom = _footer;
         if (_id.KeysUrl() is { } keysUrl)
         {
             var link = new HyperlinkButton
             {
                 Padding = new Thickness(0),
+                VerticalAlignment = VerticalAlignment.Center,
                 Content = new StackPanel
                 {
                     Orientation = Orientation.Horizontal, Spacing = Space.XS,
@@ -385,11 +454,13 @@ internal sealed class ProviderCard : UserControl
         }
         else
         {
-            bottom.Children.Add(Ui.Text(_id.IsLocal()
-                                            ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
-                                            : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
-                                                "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"),
-                                        TextRole.Caption, Ui.Secondary, wrap: true));
+            var hint = Ui.Text(_id.IsLocal()
+                                   ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
+                                   : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
+                                       "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"),
+                               TextRole.Caption, Ui.Secondary, wrap: true);
+            hint.VerticalAlignment = VerticalAlignment.Center;
+            bottom.Children.Add(hint);
         }
         _testResult.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_testResult, 1);
@@ -397,11 +468,11 @@ internal sealed class ProviderCard : UserControl
         _test.Content = L("测试连接", "Test");
         _test.Click += (_, _) => Test();
         ToolTipService.SetToolTip(_test, L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"));
+        _remove.VerticalAlignment = _test.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(_remove, 2);
         bottom.Children.Add(_remove);
         Grid.SetColumn(_test, 3);
         bottom.Children.Add(_test);
-        _details.Children.Add(bottom);
     }
 
     private void ShowKeySaved(bool saved) => _keyError.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
@@ -411,12 +482,8 @@ internal sealed class ProviderCard : UserControl
     /// <summary>The narrowest the labels' column gets, and the gap between it and the fields.</summary>
     private const double MinLabelColumn = 96, FieldGap = 8;
 
-    private static TextBlock FieldLabel(string label)
-    {
-        var text = Ui.Text(label, TextRole.Caption, Ui.Secondary);
-        text.FontWeight = FontWeights.Medium; // a weight variant of Caption, never another size
-        return text;
-    }
+    /// <summary>A field's label, in the body size and the secondary colour (WO-35), as macOS sets it.</summary>
+    private static TextBlock FieldLabel(string label) => Ui.Text(label, TextRole.Body, Ui.Secondary);
 
     /// <summary>
     /// The labels' column: as wide as the longer of the two labels in the current language (ru "Базовый URL" is near

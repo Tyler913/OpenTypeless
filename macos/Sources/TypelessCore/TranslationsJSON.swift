@@ -5306,15 +5306,6 @@ extension Translations {
     "fr": "Plafond de dépenses mensuel",
     "de": "Monatliches Kostenlimit"
   },
-  "A reminder near and at the limit; dictation keeps working": {
-    "ja": "上限が近づいたときと達したときにお知らせ。音声入力は止まりません",
-    "ko": "한도에 가까워질 때와 도달할 때 알려 줍니다. 받아쓰기는 계속됩니다",
-    "es": "Un aviso cerca del límite y al alcanzarlo; el dictado sigue funcionando",
-    "pt": "Um aviso perto do limite e ao atingi-lo; o ditado continua funcionando",
-    "ru": "Напоминание у лимита и при его достижении; диктовка продолжает работать",
-    "fr": "Un rappel près du plafond et quand il est atteint ; la dictée continue de fonctionner",
-    "de": "Ein Hinweis kurz vor und beim Limit; das Diktieren läuft weiter"
-  },
   "You're reminded in the capsule after a dictation once this month's spend reaches {0}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit.": {
     "ja": "今月の費用が上限の {0}% に達したときと、上限に達したときに、音声入力のあとカプセルで1回ずつお知らせします。お知らせだけで、音声入力を止めたりキャンセルしたりすることはありません。計算に入るのは価格がわかるリクエストだけです：OpenRouter のリクエストと、このページで価格を入力したその他のプロバイダのモデル。月はローカル時間の暦月で、毎月1日にリセットされます。上限を引き上げたときもお知らせはリセットされます。",
     "ko": "이번 달 비용이 한도의 {0}%에 도달하면 한 번, 한도에 도달하면 다시 한 번, 받아쓰기 후 캡슐에서 알려 줍니다. 알림일 뿐이며 받아쓰기를 멈추거나 취소하지 않습니다. 가격을 알 수 있는 요청만 계산합니다: OpenRouter 요청, 그리고 이 페이지에서 가격을 입력한 다른 제공업체의 모델. 월은 현지 시간 기준이며 매월 1일에 다시 시작하고, 한도를 올리면 알림도 다시 시작합니다.",

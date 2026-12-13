@@ -22,8 +22,8 @@ public sealed class ModelsPage : PageBase
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     private readonly SessionController _controller;
-    private readonly ModelField _sttField = new(speech: true, besideProvider: true);
-    private readonly ModelField _chatField = new(speech: false, besideProvider: true);
+    private readonly ModelField _sttField = new(speech: true);
+    private readonly ModelField _chatField = new(speech: false);
     private readonly ModelField _backupField = new(speech: false);
     private readonly ModelField _sttBackupField = new(speech: true);
     private string? _sttKey, _chatKey, _backupKey, _sttBackupKey;
@@ -178,22 +178,11 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// A step's provider and its model's field (WO-29), on one line at the end of the model's row (WO-35): the provider's
-    /// button, then the field and its browse button.
+    /// A step's provider over its model's field (WO-29), at the end of the model's row, as on macOS. WO-35 put them on one
+    /// line, but at the window's minimum that cut the model's ID short and wrapped the price under the row's title.
     /// </summary>
     private static StackPanel ProviderAndModel(DropDownButton provider, ModelField model)
-    {
-        provider.VerticalAlignment = VerticalAlignment.Center;
-        model.VerticalAlignment = VerticalAlignment.Center;
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { provider, model },
-        };
-    }
+        => new() { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
 
     private void Render()
     {

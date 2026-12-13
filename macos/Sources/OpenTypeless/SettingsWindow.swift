@@ -627,6 +627,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     @Environment(\.settingsLanding) private var landing
     /// Whether the grouped form is scrolled down from its top (`FormScrollProbe`): the hairline under the title shows.
     @State private var scrolled = false
+    /// The width the scroll view gives its content (less a legacy scroller's), so the title row lines up with the cards.
+    @State private var scrollWidth: CGFloat?
 
     /// Whether this page is laid out as cards (`cards`, else the page's own choice).
     private var drawsCards: Bool { cards ?? page.drawsCards }
@@ -691,6 +693,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .padding(.top, Space.xl)
                 .padding(.bottom, Space.m)
                 .frame(maxWidth: maxWidth + 2 * Space.xxl)
+                // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
+                // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
+                .frame(width: scrollWidth)
+                .frame(maxWidth: .infinity, alignment: .leading)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.xl) { content }
@@ -701,6 +707,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                         .padding(.bottom, Space.xxl)
                         .frame(maxWidth: maxWidth + 2 * Space.xxl)
                         .frame(maxWidth: .infinity)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { scrollWidth = $0 }
                 }
                 .scrollIndicators(.automatic)
                 .onScrollGeometryChange(for: Bool.self) { geometry in

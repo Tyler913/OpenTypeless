@@ -1737,8 +1737,7 @@ private struct FoldRow<Trailing: View>: View {
     }
 }
 
-/// A step's provider and model together (WO-29), on one line (WO-35): the provider's pop-up, then the model's field and
-/// its browse menu, a little narrower than a field alone so the price under the row's title keeps to one line.
+/// A step's provider and model together (WO-29): the provider's pop-up over the model's field and its browse menu.
 private struct ProviderAndModel: View {
     let provider: ProviderID
     let options: [ProviderID]
@@ -1748,9 +1747,11 @@ private struct ProviderAndModel: View {
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
-        HStack(spacing: Space.s) {
+        // The pop-up over the model's field (WO-29). WO-35 put them on one line, but at the window's minimum that row
+        // squeezed the title and its price to a letter a line and held the window wider than its minimum.
+        VStack(alignment: .trailing, spacing: Space.s) {
             ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-            ModelField(text: $model, models: models, minimum: 150, maximum: 230)
+            ModelField(text: $model, models: models)
         }
     }
 }

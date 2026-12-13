@@ -482,15 +482,39 @@ private struct SystemSelectionHidden: NSViewRepresentable {
         }
 
         /// On the next turn of the run loop: by then the row is in the table, and SwiftUI has finished configuring it.
+        ///
+        /// The sidebar flicker (the owner's report of Dec 12–13, almost every open from the menu bar): a table whose
+        /// highlight style is `.sourceList` draws no background of its own, so the sidebar's material shows; with
+        /// `.none` it draws its `backgroundColor` (the control background, near-black in Dark mode) and its scroll view
+        /// draws one too. SwiftUI puts the source-list style back as it updates the list, and opening from the panel
+        /// updates it several times in a row (the window opening, the app activating, permissions, the landing), so the
+        /// whole sidebar went material, black, material, black until this probe caught up each time. Now the table
+        /// and its scroll view never draw a background, whichever highlight style is in force at the moment, so a
+        /// moment on either style looks the same; and the style is only written when it differs.
         func apply() {
             DispatchQueue.main.async { [weak self] in
                 var view = self?.superview
                 while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
-                guard let table = view as? NSTableView, table.selectionHighlightStyle != .none else { return }
+                guard let table = view as? NSTableView else { return }
+                Self.clearBackground(of: table)
+                guard table.selectionHighlightStyle != .none else { return }
+                // Each time SwiftUI put the style back (once as the window first opens is expected); a run of these on
+                // one open in app.log is the flicker's cause at work, now without a visible change.
+                AppLog.info("settings", "sidebar-highlight reset")
                 // A table's style follows its highlight style while it's automatic: keep the sidebar's.
                 if table.style == .automatic { table.style = table.effectiveStyle }
                 table.selectionHighlightStyle = .none
                 table.needsDisplay = true
+            }
+        }
+
+        /// No background behind the rows from the table, its clip view or its scroll view: the sidebar's own material
+        /// (Liquid Glass on macOS 26) is all that's drawn there, in every highlight style. Written only when it differs.
+        private static func clearBackground(of table: NSTableView) {
+            if table.backgroundColor != .clear { table.backgroundColor = .clear }
+            if let scroll = table.enclosingScrollView {
+                if scroll.drawsBackground { scroll.drawsBackground = false }
+                if scroll.contentView.drawsBackground { scroll.contentView.drawsBackground = false }
             }
         }
     }

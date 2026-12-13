@@ -198,3 +198,17 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
   allowance. A macOS build takes 25–40 minutes: start one per batch.
 - **Workers should commit after each platform.** Worktrees made by the Agent tool may start from `main`, so Workers
   must run `git merge --ff-only claude/evolution-round-2` first.
+
+## Round 8 (2.14.1, Dec 13)
+
+- Flicker: macOS sidebar alternated material and near-black because SwiftUI reset the table's highlight style on each
+  update and `.none` makes NSTableView draw an opaque background; the probe now clears the table and scroll view
+  backgrounds every time (8e87d70). Needs the owner's check on a Mac: `app.log` shows `sidebar-highlight reset`.
+- WO-32: one row/card look (icon tiles, 12 radius cards, hairlines) on General and Shortcut, shared components.
+- WO-33: Home says less (one-line header, hero without caption, Spend as three even rows with the month's split bar).
+- WO-34 / WO-35: Vocabulary & Style, Apps, Providers, Models moved to the card look on both apps.
+- Must-fixes after the pictures: Models' provider pop-up back over its model field (one line squeezed the title and held
+  the macOS window past its minimum); macOS title row centred in the scroll content's width; Windows snapshot finds the
+  Shortcut links' FoldGroup.
+- Left for later: WO-34 asked for a SectionBody divider-inset hook in DesignSystem.cs (snippet editor line at 14/16);
+  Home's HomeCard could become the shared Card; History not restyled this round.

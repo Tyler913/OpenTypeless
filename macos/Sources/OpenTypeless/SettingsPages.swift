@@ -910,23 +910,30 @@ struct ProvidersPage: View {
                                        "Keys stay on this Mac, in a file only your account can read.")) {
             if !available.isEmpty { addMenu }
         } content: {
-            ForEach(listed) { id in
-                ProviderCard(settings: settings, id: id, expanded: Binding(
-                    get: { expanded.contains(id) },
-                    set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-                ), onRemove: {
-                    shown.remove(id)
-                    expanded.remove(id)
-                })
+            // The providers set up, a card each, closer together than the sections under them (WO-35): one group.
+            if !listed.isEmpty {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(listed) { id in
+                        ProviderCard(settings: settings, id: id, expanded: Binding(
+                            get: { expanded.contains(id) },
+                            set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
+                        ), onRemove: {
+                            shown.remove(id)
+                            expanded.remove(id)
+                        })
+                        // Home's Fix lands on a provider's card by this identity (`SetupIssue`).
+                        .id(id.id)
+                    }
+                }
             }
             // The providers not set up yet, under the ones that are: a section for each group with any left, in the Add
-            // menu's order, each provider with its mark and Add. The group's title says what they do.
+            // menu's order, each provider a row with its mark and Add. The group's title says what they do.
             ForEach(ProviderGroup.allCases, id: \.self) { group in
                 let ids = available.filter { $0.group == group }
                 if !ids.isEmpty {
                     CardSection(title: group.title) {
                         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                            if index > 0 { CardDivider(inset: Space.l + ProviderMark.size + Space.m) }
+                            if index > 0 { CardDivider() }
                             ProviderAddRow(id: id) { add(id) }
                         }
                     }
@@ -975,25 +982,39 @@ struct ProvidersPage: View {
     }
 }
 
-/// A provider's mark: the Apps page's monogram tile (28 pt, the name's first character), so the cards and the rows
-/// below them have something to scan by. Hidden from VoiceOver: the name beside it is read.
+/// A provider's mark (WO-35): the name's first character on a row's icon tile (`RowIcon`'s size, radius and fill, the
+/// letter in the secondary ink as a row's symbol is), so a provider's card and row line up with every other settings row.
+/// Hidden from VoiceOver: the name beside it is read.
 private struct ProviderMark: View {
-    static let size: CGFloat = 28
     let id: ProviderID
 
     var body: some View {
-        AppMonogram(name: id.displayName)
+        Text(Self.letter(id.displayName))
+            .textStyle(.headline)
+            .foregroundStyle(.secondary)
+            .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
+            .accessibilityHidden(true)
+    }
+
+    /// The name's first character, upper-cased where that stays one character (as the Apps page's monogram takes it).
+    static func letter(_ name: String) -> String {
+        guard let first = name.trimmingCharacters(in: .whitespacesAndNewlines).first else { return "?" }
+        let letter = String(first)
+        let upper = letter.uppercased()
+        return upper.count == 1 ? upper : letter
     }
 }
 
-/// A provider not set up yet: its mark, its name (with a line for the local ones, which need no key) and Add.
+/// A provider not set up yet, as a settings row (`CardRow`'s measures): its mark on the icon tile, its name (with a line
+/// for the local ones, which need no key) and Add.
 private struct ProviderAddRow: View {
     let id: ProviderID
     let add: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            ProviderMark(id: id)
+        HStack(spacing: 0) {
+            ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
             VStack(alignment: .leading, spacing: 2) {
                 Text(id.displayName).textStyle(.body)
                 // The group says what the others do; "no key" is what sets a local one apart.
@@ -1006,11 +1027,12 @@ private struct ProviderAddRow: View {
             }
             Spacer(minLength: Space.m)
             Button(L("添加", "Add"), action: add)
-                .controlSize(.small)
+                .rowButton()
                 .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, Space.s)
+        .padding(.horizontal, RowMetrics.inset)
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: id.isLocal ? RowMetrics.minHeightWithSubtitle : RowMetrics.minHeight)
     }
 }
 
@@ -1026,6 +1048,9 @@ extension ProviderGroup {
     }
 }
 
+/// A provider that's set up (WO-35): its header row (the mark on its tile, the name, what it's used for, a pill while it
+/// has no key, the chevron) and, open, its fields on one label column under the name, then a footer row with the link to
+/// its keys and Remove and Test, a hairline at the text's edge between the three.
 private struct ProviderCard: View {
     @ObservedObject var settings: AppSettings
     let id: ProviderID
@@ -1037,104 +1062,133 @@ private struct ProviderCard: View {
 
     var body: some View {
         Card {
-            Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
-                HStack(spacing: Space.m) {
-                    ProviderMark(id: id)
+            Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
+                HStack(spacing: 0) {
+                    ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(id.displayName).textStyle(.headline)
                         Text(usage).textStyle(.caption).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    Spacer(minLength: Space.m)
                     // Nothing to say once the provider works; only a missing key gets a pill.
                     if !settings.isConfigured(id) {
                         StatusPill(text: L("未配置", "Not set"), color: .secondary)
+                            .padding(.trailing, Space.m)
                     }
+                    // The fold's chevron, as Models' groups draw theirs.
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: IconSize.medium, height: IconSize.medium)
                 }
-                .rowPadding(.horizontal, Space.l)
-                .rowPadding(.vertical, Space.m)
+                .padding(.horizontal, RowMetrics.inset)
+                .padding(.vertical, RowMetrics.verticalPadding)
+                .frame(minHeight: RowMetrics.minHeightWithSubtitle)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(expanded ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
 
             if expanded {
-                CardDivider(inset: 0)
-                VStack(alignment: .leading, spacing: 12) {
-                    FieldRow(label: L("API Key", "API Key")) {
-                        SecureField(id.keyPlaceholder, text: Binding(
-                            get: { settings.savedAPIKey(for: id) },
-                            set: { settings.setAPIKey($0, for: id) }
-                        ), prompt: Text(id.keyPlaceholder))
-                        .labelsHidden()
-                        .multilineTextAlignment(.leading)
-                        .textFieldStyle(.roundedBorder)
-                        Button(L("粘贴", "Paste")) {
-                            if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
-                        }
-                    }
-                    if id == .openrouter, AppSettings.openRouterKeyFromEnvironment != nil {
-                        Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
-                               "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 100)
-                    }
-                    FieldRow(label: L("接口地址", "Base URL")) {
-                        TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
-                            get: { settings.baseURL(for: id) },
-                            set: { settings.setBaseURL($0, for: id) }
-                        ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
-                        .labelsHidden()
-                        .multilineTextAlignment(.leading)
-                        .textFieldStyle(.roundedBorder)
-                        .font(TextStyle.body.font().monospaced())
-                        if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
-                            Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
-                        }
-                    }
-                    HStack(spacing: Space.m) {
-                        if let url = id.keysURL {
-                            Link(destination: url) {
-                                Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
-                                    .textStyle(.body)
-                                    .foregroundStyle(Brand.ink)
-                            }
-                            // An ink link (not the system accent), recognisable by its ↗ glyph, as in the onboarding.
-                            .tint(Brand.ink)
-                        } else {
-                            Text(id.isLocal
-                                 ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
-                                 : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
-                                     "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"))
-                                .textStyle(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let testResult {
-                            Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .textStyle(.caption)
-                                .foregroundStyle(testResult.color)
-                                .lineLimit(2)
-                                .help(testResult.text)
-                        }
-                        // A provider a step uses stays: switch the step to another one first.
-                        Button(L("移除", "Remove"), role: .destructive) {
-                            settings.removeProvider(id)
-                            onRemove()
-                        }
-                        .disabled(settings.isInUse(id))
-                        .help(settings.isInUse(id)
-                              ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
-                              : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
-                        Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
-                            .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
-                            .disabled(testing || settings.endpoint(for: id) == nil)
-                    }
-                }
-                .rowPadding(.all, Space.l)
+                CardDivider()
+                fields
+                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.trailing, RowMetrics.inset)
+                    .padding(.vertical, Space.m)
+                CardDivider()
+                footer
+                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.trailing, RowMetrics.inset)
+                    .padding(.vertical, RowMetrics.verticalPadding)
+                    .frame(minHeight: RowMetrics.minHeight)
             }
+        }
+    }
+
+    /// The key and the address, their labels on one column, and the environment variable's note under the key's field.
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            FieldRow(label: L("API Key", "API Key")) {
+                SecureField(id.keyPlaceholder, text: Binding(
+                    get: { settings.savedAPIKey(for: id) },
+                    set: { settings.setAPIKey($0, for: id) }
+                ), prompt: Text(id.keyPlaceholder))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                Button(L("粘贴", "Paste")) {
+                    if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
+                }
+                .rowButton()
+            }
+            if id == .openrouter, AppSettings.openRouterKeyFromEnvironment != nil {
+                FieldRow(label: nil) {
+                    Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
+                           "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            FieldRow(label: L("接口地址", "Base URL")) {
+                TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
+                    get: { settings.baseURL(for: id) },
+                    set: { settings.setBaseURL($0, for: id) }
+                ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                .font(TextStyle.body.font().monospaced())
+                if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
+                    Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
+                        .rowButton()
+                }
+            }
+        }
+    }
+
+    /// Where to get a key (or what the provider needs instead), the test's result, Remove and Test.
+    private var footer: some View {
+        HStack(spacing: Space.m) {
+            if let url = id.keysURL {
+                Link(destination: url) {
+                    Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
+                        .textStyle(.body)
+                        .foregroundStyle(Brand.ink)
+                }
+                // An ink link (not the system accent), recognisable by its ↗ glyph, as in the onboarding.
+                .tint(Brand.ink)
+            } else {
+                Text(id.isLocal
+                     ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
+                     : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
+                         "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"))
+                    .textStyle(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Space.s)
+            if let testResult {
+                Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .textStyle(.caption)
+                    .foregroundStyle(testResult.color)
+                    .lineLimit(2)
+                    .help(testResult.text)
+            }
+            // A provider a step uses stays: switch the step to another one first.
+            Button(L("移除", "Remove"), role: .destructive) {
+                settings.removeProvider(id)
+                onRemove()
+            }
+            .rowButton()
+            .disabled(settings.isInUse(id))
+            .help(settings.isInUse(id)
+                  ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
+                  : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
+            Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
+                .rowButton()
+                .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
+                .disabled(testing || settings.endpoint(for: id) == nil)
         }
     }
 
@@ -1174,24 +1228,27 @@ private struct ProviderCard: View {
     }
 }
 
+/// A provider's field and what goes with it (Paste, Reset) beside its label; nil `label` keeps the label column empty, for
+/// a note under the field above.
 private struct FieldRow<Content: View>: View {
-    let label: String
+    let label: String?
     @ViewBuilder var content: Content
 
     /// Every FieldRow's label: each row's label column is as wide as the widest of them in the current language, never
-    /// under 92, so the fields start in line and no label is cut.
+    /// under 96, so the fields start in line and no label is cut.
     static var labels: [String] { [L("API Key", "API Key"), L("接口地址", "Base URL")] }
 
     var body: some View {
         HStack(spacing: Space.s) {
             ZStack(alignment: .leading) {
                 ForEach(Self.labels, id: \.self) { Text($0).hidden() }
-                Text(label).foregroundStyle(.secondary)
+                if let label { Text(label).foregroundStyle(.secondary) }
             }
-            .textStyle(.caption)
+            .textStyle(.body)
             .lineLimit(1)
             .fixedSize()
-            .frame(minWidth: 92, alignment: .leading)
+            .frame(minWidth: 96, alignment: .leading)
+            .accessibilityHidden(label == nil)
             content
         }
     }
@@ -1227,7 +1284,7 @@ struct ModelsPage: View {
             CardSection(title: L("语音转文字", "Speech to text"),
                         help: L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
                                 "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure.")) {
-                CardRow(title: L("转写方式", "Engine"),
+                CardRow(icon: "waveform.circle", title: L("转写方式", "Engine"),
                         subtitle: settings.speechEngine == .onDevice
                             ? L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models.") : nil,
                         help: L("「设备端」用 macOS 自带的语音识别在这台 Mac 上转写：不需要 API Key，录音不会离开电脑。第一次用某种语言时会先下载它的语音模型。文字整理仍然用下面的服务商；没有配置时，文字按识别结果直接插入。",
@@ -1242,10 +1299,11 @@ struct ModelsPage: View {
                 }
                 CardDivider()
                 if settings.speechEngine == .onDevice {
-                    OnDeviceModelRow(locale: onDeviceLocale)
+                    // Only while it needs noticing, a hairline under it then.
+                    OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle", dividerBelow: true)
                 } else {
                     // The provider and the model in one row, the price under the model (WO-29).
-                    CardRow(title: L("模型", "Model"),
+                    CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttProvider, model: settings.sttModel, speech: true),
                             help: PriceText.joined(
                                 VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
@@ -1259,11 +1317,12 @@ struct ModelsPage: View {
                         SpeechHostRow(settings: settings, model: settings.sttModel)
                     } else {
                         CardDivider()
-                        PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
+                        PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true,
+                                 icon: PriceRow.symbol)
                     }
                     CardDivider()
                 }
-                CardRow(title: L("说话语言", "Spoken language"),
+                CardRow(icon: "character.bubble", title: L("说话语言", "Spoken language"),
                         help: L("固定语言可以提高准确率；中英混说请选自动", "Fixing it can help accuracy; use Auto for mixed speech")) {
                     Picker(L("说话语言", "Spoken language"), selection: $settings.sttLanguage) {
                         Text(L("自动检测", "Auto-detect")).tag("")
@@ -1288,7 +1347,7 @@ struct ModelsPage: View {
             }
 
             CardSection(title: L("文字整理", "Clean-up")) {
-                CardRow(title: L("用 AI 整理文字", "Clean up with AI"), subtitle: Self.strengthSubtitle(settings.polishStrength),
+                CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), subtitle: Self.strengthSubtitle(settings.polishStrength),
                         help: Self.strengthHelp) {
                     Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
                         ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
@@ -1299,7 +1358,7 @@ struct ModelsPage: View {
                 // Off: the provider, the model and the backup are hidden, and keep their values.
                 if settings.polishEnabled {
                     CardDivider()
-                    CardRow(title: L("模型", "Model"),
+                    CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.polishProvider, model: settings.polishModel, speech: false),
                             help: PriceText.joined(
                                 settings.polishProvider.minimisesReasoning
@@ -1309,10 +1368,11 @@ struct ModelsPage: View {
                                          settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
                     }
                     if settings.polishProvider == .openrouter {
-                        HostRow(settings: settings, model: settings.polishModel)
+                        HostRow(settings: settings, model: settings.polishModel, icon: HostRow.symbol)
                     } else {
                         CardDivider()
-                        PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
+                        PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false,
+                                 icon: PriceRow.symbol)
                     }
                     CardDivider()
                     polishBackup
@@ -1385,25 +1445,25 @@ struct ModelsPage: View {
     /// Speech to text's fallbacks, folded under one row: the backup asked when a segment is slow or fails, and on-device
     /// recognition standing in while offline, with its model's download.
     @ViewBuilder private var sttFallbacks: some View {
-        FoldRow(title: Self.fallbacksTitle, summary: sttFallbacksSummary,
+        FoldRow(icon: "checkmark.shield", title: Self.fallbacksTitle, summary: sttFallbacksSummary,
                 help: L("请求太慢或失败时，同时请求备用服务商；断网时，在本机识别。", "A backup provider for when a request is slow or fails, and on-device recognition while the network is down."),
                 isOpen: Binding(get: { sttFallbacksShown }, set: { sttFallbacksOpen = $0 })) {
             EmptyView()
         }
         if sttFallbacksShown {
             Group {
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: Self.backupTitle,
                         help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
                                 "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
                         isOn: $settings.sttBackupEnabled)
                 if settings.sttBackupEnabled {
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                                        settings: settings) { settings.selectSTTBackupProvider($0) }
                     }
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true),
                             help: PriceText.joined(L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
@@ -1411,26 +1471,26 @@ struct ModelsPage: View {
                         ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
                     }
                     if settings.sttBackupProvider != .openrouter {
-                        CardDivider()
+                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
                     }
                 }
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
                         help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
                                 "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
                         isOn: $settings.onDeviceWhenOffline)
                 if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
-                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
+                    OfflineModelRow(locale: locale, missing: offlineModelMissing, dividerInset: FoldIndent.divider)
                 }
             }
-            .padding(.leading, Space.l)
+            .padding(.leading, FoldIndent.rows)
         }
     }
 
     /// Clean-up's backup model, folded under its switch: opening it (or turning it on) shows what it uses.
     @ViewBuilder private var polishBackup: some View {
-        FoldRow(title: Self.backupTitle, summary: polishBackupSummary,
+        FoldRow(icon: "repeat", title: Self.backupTitle, summary: polishBackupSummary,
                 help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
                         "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
                 isOpen: Binding(get: { polishBackupShown }, set: { polishBackupOpen = $0 })) {
@@ -1438,12 +1498,12 @@ struct ModelsPage: View {
         }
         if polishBackupShown {
             Group {
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("备用服务商", "Backup provider")) {
                     ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
                                    settings: settings) { settings.selectPolishBackupProvider($0) }
                 }
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("备用模型 ID", "Backup model ID"),
                         subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
                         help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
@@ -1451,13 +1511,13 @@ struct ModelsPage: View {
                     ModelField(text: $settings.polishBackupModel, models: backupChatModels)
                 }
                 if settings.polishBackupProvider == .openrouter {
-                    HostRow(settings: settings, model: settings.polishBackupModel)
+                    HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
                 } else {
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
                 }
             }
-            .padding(.leading, Space.l)
+            .padding(.leading, FoldIndent.rows)
         }
     }
 
@@ -1531,7 +1591,7 @@ struct ModelsPage: View {
     private func setupBanner(for id: ProviderID) -> some View {
         Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
                text: L("\(id.displayName) 还没有配置 API Key", "\(id.displayName) has no API key yet")) {
-            Button(L("去填写", "Add key")) { navigation.page = .providers }.controlSize(.small)
+            Button(L("去填写", "Add key")) { navigation.page = .providers }.rowButton()
         }
     }
 
@@ -1548,75 +1608,106 @@ struct ModelsPage: View {
 }
 
 /// The speech model of the recognizer on this Mac for the spoken language: shown only while it needs noticing (being
-/// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked.
+/// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked. A row of the
+/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end, and its hairline
+/// with it, only while it shows: above it inside a fold, below it under Engine.
 private struct OnDeviceModelRow: View {
     /// The spoken language's locale: nil until looked up, "" when there's no model for the language.
     let locale: String?
+    /// The row's icon at the top of the card; none inside a fold, whose rows have none.
+    var icon: String? = nil
+    /// The hairline goes below the row (at the top of the card, before Spoken language) rather than above it.
+    var dividerBelow = false
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
-    var body: some View {
-        Group {
-            if locale == "" {
-                notice(symbol: "exclamationmark.triangle.fill", text: OnDeviceRoute.unsupportedLanguageMessage)
-            } else if let locale, let status = models.statuses[locale] {
-                switch status {
-                case let .downloading(fraction):
-                    HStack(spacing: Space.s) {
-                        Text(L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        Spacer()
-                        ProgressView(value: fraction).frame(width: 120)
-                    }
-                    .padding(.vertical, 2)
-                case let .failed(message):
-                    HStack(spacing: Space.s) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text(L("语音模型下载失败", "Couldn't download the speech model"))
-                            .textStyle(.body)
-                            .help(message)
-                        Spacer()
-                        Button(L("重试", "Retry")) { models.install(locale) }.controlSize(.small)
-                    }
-                case .ready:
-                    EmptyView()
-                }
-            }
+    static var title: String { L("语音模型", "Speech model") }
+
+    private enum Shown {
+        case unsupported
+        case downloading(Double)
+        case failed(String)
+    }
+
+    private var shown: Shown? {
+        if locale == "" { return .unsupported }
+        guard let locale, let status = models.statuses[locale] else { return nil }
+        switch status {
+        case let .downloading(fraction): return .downloading(fraction)
+        case let .failed(message): return .failed(message)
+        case .ready: return nil
         }
     }
 
-    private func notice(symbol: String, text: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(.orange)
-            Text(text).textStyle(.body)
-            Spacer()
+    var body: some View {
+        if let shown {
+            if !dividerBelow { CardDivider(inset: dividerInset) }
+            row(shown)
+            if dividerBelow { CardDivider(inset: dividerInset) }
+        }
+    }
+
+    @ViewBuilder private func row(_ shown: Shown) -> some View {
+        switch shown {
+        case .unsupported:
+            CardRow(icon: icon, title: Self.title, subtitle: OnDeviceRoute.unsupportedLanguageMessage) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+            }
+        case let .downloading(fraction):
+            CardRow(icon: icon, title: Self.title,
+                    subtitle: L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%")) {
+                ProgressView(value: fraction).frame(width: 120)
+            }
+        case let .failed(message):
+            CardRow(icon: icon, title: Self.title, subtitle: L("语音模型下载失败", "Couldn't download the speech model"), help: message) {
+                Button(L("重试", "Retry")) {
+                    if let locale { models.install(locale) }
+                }
+                .rowButton()
+            }
         }
     }
 }
 
 /// The speech model on-device recognition needs to stand in while offline (see `OfflineFallback`): a Download button
 /// while it isn't on this Mac (`missing`), then its download as `OnDeviceModelRow` shows it, and nothing once it's here.
+/// Inside Fallbacks' fold, so without an icon, its hairline above it.
 private struct OfflineModelRow: View {
     let locale: String
     let missing: Bool
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     var body: some View {
         if models.statuses[locale] != nil {
-            OnDeviceModelRow(locale: locale)
+            OnDeviceModelRow(locale: locale, dividerInset: dividerInset)
         } else if missing {
-            CardDivider()
-            CardRow(title: L("语音模型", "Speech model")) {
+            CardDivider(inset: dividerInset)
+            CardRow(title: OnDeviceModelRow.title) {
                 Button(L("下载", "Download")) { models.install(locale) }
+                    .rowButton()
             }
         }
     }
 }
 
-/// The header of a group of settings folded under one row (WO-29): its title, a one-line summary while it's closed,
-/// what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's does.
+/// How a folded group's rows sit under its header (WO-35): their text where the header's title starts, past its icon
+/// tile (`RowMetrics.textInset`), with no icon of their own, and a hairline between them from there to the card's inset.
+private enum FoldIndent {
+    /// The rows' leading padding, on top of their own inset.
+    static let rows = RowMetrics.textInset - RowMetrics.inset
+    /// A hairline's inset inside the padded rows: it starts where their text does.
+    static let divider = RowMetrics.inset
+}
+
+/// The header of a group of settings folded under one row (WO-29): its icon and title, a one-line summary while it's
+/// closed, what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's
+/// does.
 private struct FoldRow<Trailing: View>: View {
+    var icon: String? = nil
     let title: String
     let summary: String
     var help: String? = nil
@@ -1624,7 +1715,7 @@ private struct FoldRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        CardRow(title: title, subtitle: isOpen ? nil : summary, help: help) {
+        CardRow(icon: icon, title: title, subtitle: isOpen ? nil : summary, help: help) {
             HStack(spacing: Space.m) {
                 trailing
                 Button {
@@ -1646,7 +1737,8 @@ private struct FoldRow<Trailing: View>: View {
     }
 }
 
-/// A step's provider and model together (WO-29): the provider's pop-up over the model's field and its browse menu.
+/// A step's provider and model together (WO-29), on one line (WO-35): the provider's pop-up, then the model's field and
+/// its browse menu, a little narrower than a field alone so the price under the row's title keeps to one line.
 private struct ProviderAndModel: View {
     let provider: ProviderID
     let options: [ProviderID]
@@ -1656,9 +1748,9 @@ private struct ProviderAndModel: View {
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: Space.s) {
+        HStack(spacing: Space.s) {
             ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-            ModelField(text: $model, models: models)
+            ModelField(text: $model, models: models, minimum: 150, maximum: 230)
         }
     }
 }
@@ -1738,15 +1830,21 @@ final class OpenRouterHosts: ObservableObject {
 private struct HostRow: View {
     @ObservedObject var settings: AppSettings
     let model: String
+    /// The row's icon at the top of the card (`HostRow.symbol`); none inside a fold.
+    var icon: String? = nil
+    /// Its hairline's inset: the default, or a fold's (`FoldIndent.divider`).
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var cache = OpenRouterHosts.shared
+
+    static let symbol = "server.rack"
     private var hosts: [APIClient.ModelHost] { cache.hosts[model] ?? [] }
 
     var body: some View {
         // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
         Group {
             if hosts.count > 1 || chosen != nil {
-                CardDivider()
-                CardRow(title: L("托管方", "Host"), help: subtitle) {
+                CardDivider(inset: dividerInset)
+                CardRow(icon: icon, title: L("托管方", "Host"), help: subtitle) {
                     Picker(L("托管方", "Host"), selection: Binding(
                         get: { chosen },
                         set: { settings.setOpenRouterHost($0, for: model) }
@@ -1808,7 +1906,7 @@ private struct SpeechHostRow: View {
         Group {
             if hosts.count > 1 {
                 CardDivider()
-                CardRow(title: L("托管方", "Host"), help: subtitle) {
+                CardRow(icon: HostRow.symbol, title: L("托管方", "Host"), help: subtitle) {
                     Text(L("自动（按价格）", "Automatic (by price)")).textStyle(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -1835,9 +1933,13 @@ private struct PriceRow: View {
     let provider: ProviderID
     let model: String
     let speech: Bool
+    /// The row's icon at the top of the card (`PriceRow.symbol`); none inside a fold.
+    var icon: String? = nil
+
+    static let symbol = "dollarsign.circle"
 
     var body: some View {
-        CardRow(title: L("价格", "Price"), help: subtitle) {
+        CardRow(icon: icon, title: L("价格", "Price"), help: subtitle) {
             if provider == .openrouter {
                 Text(openRouterPrice).textStyle(.caption).foregroundStyle(.secondary)
             } else if speech {
@@ -1896,12 +1998,12 @@ private struct SpendLimitSection: View {
 
     var body: some View {
         CardSection(title: L("花费", "Spending")) {
-            CardRow(title: L("每月花费上限", "Monthly spending limit"),
-                    subtitle: L("快到和到达上限时提醒你，听写不受影响", "A reminder near and at the limit; dictation keeps working"),
+            // What it does is in its "?": a reminder only, never a stop.
+            CardRow(icon: PriceRow.symbol, title: L("每月花费上限", "Monthly spending limit"),
                     help: Self.help, isOn: $settings.spendLimitEnabled)
             if settings.spendLimitEnabled {
                 CardDivider()
-                CardRow(title: L("上限", "Limit"), subtitle: spentLine) {
+                CardRow(icon: "chart.bar", title: L("上限", "Limit"), subtitle: spentLine) {
                     HStack(spacing: Space.xs) {
                         TextField("$", value: Binding<Double>(
                             get: { settings.monthlySpendLimit },
@@ -1935,6 +2037,9 @@ private struct SpendLimitSection: View {
 private struct ModelField: View {
     @Binding var text: String
     let models: [APIClient.ModelInfo]
+    /// The field's width at the narrowest page and from the default page up (`WindowLayout.fieldWidth`).
+    var minimum: Double = 180
+    var maximum: Double = 270
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -1942,10 +2047,10 @@ private struct ModelField: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
-                // 270 from the default window up; narrower by what the page loses below it, down to 180. The
-                // container is the page's form, so the title keeps the room it has at the default size.
+                // `maximum` from the default window up; narrower by what the page loses below it, down to `minimum`. The
+                // container is the page's scroll view, so the title keeps the room it has at the default size.
                 .containerRelativeFrame(.horizontal) { page, _ in
-                    CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 180, maximum: 270))
+                    CGFloat(WindowLayout.fieldWidth(pageWidth: Double(page), minimum: minimum, maximum: maximum))
                 }
             ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
                 .equatable()

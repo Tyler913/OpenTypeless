@@ -4,6 +4,19 @@
 both platforms, judged (Σ 694.625, 6.946; about 6.96 with the must-fixes, which landed in `d8087b9`) and bumped to
 **2.14.0**. Next: merge PR #89 into `main`; the owner pushes the `2.14.0` tag.*
 
+## The owner's feedback on 2.14.0 (Dec 13, round 8 input; record only until he says go)
+
+1. **The sidebar flicker is not fixed.** Opening the main window from the menu bar still flickers the whole left
+   sidebar (Search, Home, History, …), almost every time. WO-28's cause (the popover's fade and a key-window bounce)
+   was wrong or incomplete: find the real cause, with evidence, before changing code.
+2. **Home has too much text.** "speaking and waiting counted / vs. typing at {wpm} wpm" doesn't earn its place: the rule
+   belongs in the help popover only.
+3. **The Spend card leaves a large empty space** under "This month".
+4. **Every page still doesn't look good** (General, Shortcut, Vocabulary & Style, Apps, Providers, Models, Home). The
+   features are fine; round 8 is about visual quality and UI bugs, with much more effort than small polish. The Judge
+   weights looks heavily, and Workers may redo page layouts. Still: Windows and macOS together; no feature or setting
+   removed.
+
 ## Round 7 in one table (the owner's notes of Dec 12)
 
 | Note | Order | What landed |

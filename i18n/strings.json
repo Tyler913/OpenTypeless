@@ -4670,15 +4670,6 @@
     "fr": "Modification d'une sélection ({0} caractères)",
     "de": "Auswahl bearbeitet ({0} Zeichen)"
   },
-  "Hold the dictation shortcut and press {0} too: what you say edits the selected text": {
-    "ja": "音声入力のショートカットを押したまま {0} も押すと、話した内容で選択したテキストを編集します",
-    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 말한 내용으로 선택한 텍스트를 편집합니다",
-    "es": "Mantén pulsado el atajo de dictado y pulsa también {0}: lo que digas edita el texto seleccionado",
-    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0}: o que você disser edita o texto selecionado",
-    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}: сказанное изменит выделенный текст",
-    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} : ce que vous dites modifie le texte sélectionné",
-    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}: Was du sagst, bearbeitet den ausgewählten Text"
-  },
   "No text selected — select the text to change, then hold the dictation shortcut and say how": {
     "ja": "テキストが選択されていません — 変更するテキストを選択してから、音声入力のショートカットを押したまま指示を話してください",
     "ko": "선택한 텍스트가 없습니다 — 바꿀 텍스트를 선택한 뒤 받아쓰기 단축키를 누른 채 어떻게 바꿀지 말하세요",
@@ -5111,15 +5102,6 @@
     "fr": "Plus d’informations",
     "de": "Weitere Informationen"
   },
-  "Adjusts spacing and capitals at the cursor": {
-    "ja": "カーソル前後に合わせて空白と大文字を調整します",
-    "ko": "커서 주변에 맞춰 띄어쓰기와 대소문자를 조정합니다",
-    "es": "Ajusta espacios y mayúsculas junto al cursor",
-    "pt": "Ajusta espaços e maiúsculas junto ao cursor",
-    "ru": "Подгоняет пробелы и регистр у курсора",
-    "fr": "Ajuste les espaces et les majuscules au curseur",
-    "de": "Passt Leerzeichen und Großschreibung am Cursor an"
-  },
   "Dictation shortcut": {
     "ja": "音声入力のショートカット",
     "ko": "받아쓰기 단축키",
@@ -5128,15 +5110,6 @@
     "ru": "Сочетание для диктовки",
     "fr": "Raccourci de dictée",
     "de": "Diktat-Tastenkürzel"
-  },
-  "Ends the dictation, then sends the text": {
-    "ja": "音声入力を終えて、テキストを送信します",
-    "ko": "받아쓰기를 끝내고 텍스트를 보냅니다",
-    "es": "Termina el dictado y envía el texto",
-    "pt": "Termina o ditado e envia o texto",
-    "ru": "Завершает диктовку и отправляет текст",
-    "fr": "Termine la dictée et envoie le texte",
-    "de": "Beendet das Diktat und sendet den Text"
   },
   "Fit to surrounding text": {
     "ja": "前後の文に合わせる",
@@ -5173,15 +5146,6 @@
     "ru": "Рекомендуемые настройки для популярных приложений",
     "fr": "Réglages recommandés pour les apps courantes",
     "de": "Empfohlene Einstellungen für gängige Apps"
-  },
-  "Light for chat and code, Polished for email": {
-    "ja": "チャットとコードはライト、メールは仕上げ",
-    "ko": "채팅과 코드는 가볍게, 메일은 매끄럽게",
-    "es": "Ligera para chat y código, Pulida para correo",
-    "pt": "Leve para chat e código, Polida para e-mail",
-    "ru": "Лёгкая для чатов и кода, тщательная для почты",
-    "fr": "Légère pour le chat et le code, Soignée pour l’e-mail",
-    "de": "Leicht für Chat und Code, Ausgefeilt für E-Mail"
   },
   "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins.": {
     "ja": "以下のよく使うアプリには、おすすめの整形の強さが自動で使われます。変わるのは強さだけで、Return キーや話す言語は変わらず、整形がオフのときは何もしません。アプリの設定で強さを決めていれば、そちらが優先されます。",
@@ -5236,33 +5200,6 @@
     "ru": "Параметры",
     "fr": "Préférences",
     "de": "Einstellungen"
-  },
-  "Recording starts the instant you press the key": {
-    "ja": "キーを押した瞬間に録音を開始します",
-    "ko": "키를 누르는 즉시 녹음을 시작합니다",
-    "es": "La grabación empieza en cuanto pulsas la tecla",
-    "pt": "A gravação começa assim que você pressiona a tecla",
-    "ru": "Запись начинается в момент нажатия",
-    "fr": "L’enregistrement démarre dès que vous appuyez",
-    "de": "Die Aufnahme startet sofort beim Tastendruck"
-  },
-  "Show all {0}": {
-    "ja": "{0} 件すべて表示",
-    "ko": "{0}개 모두 보기",
-    "es": "Mostrar los {0}",
-    "pt": "Mostrar todos os {0}",
-    "ru": "Показать все ({0})",
-    "fr": "Tout afficher ({0})",
-    "de": "Alle {0} anzeigen"
-  },
-  "Shows your words above the capsule as you talk": {
-    "ja": "話している間、カプセルの上に文字を表示します",
-    "ko": "말하는 동안 캡슐 위에 글자를 표시합니다",
-    "es": "Muestra tus palabras sobre la cápsula mientras hablas",
-    "pt": "Mostra suas palavras acima da cápsula enquanto você fala",
-    "ru": "Показывает ваши слова над капсулой, пока вы говорите",
-    "fr": "Affiche vos mots au-dessus de la capsule pendant que vous parlez",
-    "de": "Zeigt beim Sprechen deine Worte über der Kapsel"
   },
   "Capsule position": {
     "ja": "カプセルの位置",
@@ -5345,15 +5282,6 @@
     "fr": "{0} aujourd’hui",
     "de": "{0} heute"
   },
-  "{0}-day streak · Best {1}": {
-    "ja": "{0} 日連続 · 最長 {1}",
-    "ko": "{0}일 연속 · 최장 {1}",
-    "es": "Racha de {0} días · Máx. {1}",
-    "pt": "Sequência de {0} dias · Maior {1}",
-    "ru": "Серия: {0} дн. · Рекорд: {1}",
-    "fr": "{0} jours d’affilée · Record {1}",
-    "de": "{0} Tage in Folge · Rekord {1}"
-  },
   "Spending": {
     "ja": "費用",
     "ko": "비용",
@@ -5371,15 +5299,6 @@
     "ru": "Месячный лимит расходов",
     "fr": "Plafond de dépenses mensuel",
     "de": "Monatliches Kostenlimit"
-  },
-  "A reminder near and at the limit; dictation keeps working": {
-    "ja": "上限が近づいたときと達したときにお知らせ。音声入力は止まりません",
-    "ko": "한도에 가까워질 때와 도달할 때 알려 줍니다. 받아쓰기는 계속됩니다",
-    "es": "Un aviso cerca del límite y al alcanzarlo; el dictado sigue funcionando",
-    "pt": "Um aviso perto do limite e ao atingi-lo; o ditado continua funcionando",
-    "ru": "Напоминание у лимита и при его достижении; диктовка продолжает работать",
-    "fr": "Un rappel près du plafond et quand il est atteint ; la dictée continue de fonctionner",
-    "de": "Ein Hinweis kurz vor und beim Limit; das Diktieren läuft weiter"
   },
   "You're reminded in the capsule after a dictation once this month's spend reaches {0}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit.": {
     "ja": "今月の費用が上限の {0}% に達したときと、上限に達したときに、音声入力のあとカプセルで1回ずつお知らせします。お知らせだけで、音声入力を止めたりキャンセルしたりすることはありません。計算に入るのは価格がわかるリクエストだけです：OpenRouter のリクエストと、このページで価格を入力したその他のプロバイダのモデル。月はローカル時間の暦月で、毎月1日にリセットされます。上限を引き上げたときもお知らせはリセットされます。",
@@ -7019,40 +6938,94 @@
     "fr": "Taper ces {0} mots à {1} mots/min prendrait {2} ; le temps gagné en retire tout le temps de la dictée : parler, puis attendre le texte. Modifiez la vitesse de frappe dans Général.",
     "de": "Diese {0} Wörter mit {1} Wörtern/Min. zu tippen, würde {2} dauern; die gesparte Zeit zieht davon die ganze Zeit des Diktierens ab: Sprechen und dann Warten auf den Text. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
   },
-  "Today {0} · All time {1}": {
-    "ja": "今日 {0} · 累計 {1}",
-    "ko": "오늘 {0} · 전체 {1}",
-    "es": "Hoy {0} · Total {1}",
-    "pt": "Hoje {0} · Total {1}",
-    "ru": "Сегодня {0} · За всё время {1}",
-    "fr": "Aujourd’hui {0} · Total {1}",
-    "de": "Heute {0} · Insgesamt {1}"
+  "All time": {
+    "ja": "累計",
+    "ko": "전체",
+    "es": "Total",
+    "pt": "Total",
+    "ru": "За всё время",
+    "fr": "Total",
+    "de": "Insgesamt"
   },
-  "Today: {0}": {
-    "ja": "今日：{0}",
-    "ko": "오늘: {0}",
-    "es": "Hoy: {0}",
-    "pt": "Hoje: {0}",
-    "ru": "Сегодня: {0}",
-    "fr": "Aujourd’hui : {0}",
-    "de": "Heute: {0}"
+  "Speech": {
+    "ja": "音声",
+    "ko": "음성",
+    "es": "Voz",
+    "pt": "Fala",
+    "ru": "Речь",
+    "fr": "Voix",
+    "de": "Sprache"
   },
-  "speaking and waiting counted": {
-    "ja": "話す時間と待ち時間を含む",
-    "ko": "말하기와 대기 시간 포함",
-    "es": "contando lo que hablas y esperas",
-    "pt": "contando fala e espera",
-    "ru": "с учётом речи и ожидания",
-    "fr": "parole et attente comprises",
-    "de": "Sprechen und Warten mitgezählt"
+  "{0}-day streak": {
+    "ja": "{0} 日連続",
+    "ko": "{0}일 연속",
+    "es": "Racha de {0} días",
+    "pt": "Sequência de {0} dias",
+    "ru": "Серия: {0} дн.",
+    "fr": "{0} jours d’affilée",
+    "de": "{0} Tage in Folge"
   },
-  "vs. typing at {0} wpm": {
-    "ja": "毎分 {0} 字のタイピング比",
-    "ko": "분당 {0}단어 타이핑 대비",
-    "es": "frente a teclear a {0} ppm",
-    "pt": "comparado a digitar a {0} ppm",
-    "ru": "против набора {0} сл/мин",
-    "fr": "contre {0} mots/min au clavier",
-    "de": "ggü. Tippen mit {0} Wörtern/Min."
+  "No terms yet": {
+    "ja": "まだ語句はありません",
+    "ko": "아직 용어가 없습니다",
+    "es": "Aún no hay términos",
+    "pt": "Nenhum termo ainda",
+    "ru": "Терминов пока нет",
+    "fr": "Aucun terme pour l’instant",
+    "de": "Noch keine Begriffe"
+  },
+  "1 term": {
+    "ja": "1 語句",
+    "ko": "용어 1개",
+    "es": "1 término",
+    "pt": "1 termo",
+    "ru": "1 термин",
+    "fr": "1 terme",
+    "de": "1 Begriff"
+  },
+  "{0} terms": {
+    "ja": "{0} 語句",
+    "ko": "용어 {0}개",
+    "es": "{0} términos",
+    "pt": "{0} termos",
+    "ru": "Терминов: {0}",
+    "fr": "{0} termes",
+    "de": "{0} Begriffe"
+  },
+  "{0} more": {
+    "ja": "ほか {0} 件",
+    "ko": "{0}개 더",
+    "es": "{0} más",
+    "pt": "Mais {0}",
+    "ru": "Ещё {0}",
+    "fr": "{0} de plus",
+    "de": "{0} weitere"
+  },
+  "Show all": {
+    "ja": "すべて表示",
+    "ko": "모두 보기",
+    "es": "Mostrar todo",
+    "pt": "Mostrar tudo",
+    "ru": "Показать все",
+    "fr": "Tout afficher",
+    "de": "Alle anzeigen"
+  },
+  "1 snippet": {
+    "ja": "スニペット 1 件",
+    "ko": "스니펫 1개",
+    "es": "1 fragmento",
+    "pt": "1 atalho de texto",
+    "ru": "1 фрагмент",
+    "fr": "1 extrait",
+    "de": "1 Textbaustein"
+  },
+  "{0} snippets": {
+    "ja": "スニペット {0} 件",
+    "ko": "스니펫 {0}개",
+    "es": "{0} fragmentos",
+    "pt": "{0} atalhos de texto",
+    "ru": "Фрагментов: {0}",
+    "fr": "{0} extraits",
+    "de": "{0} Textbausteine"
   }
 }

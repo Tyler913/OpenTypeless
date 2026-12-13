@@ -113,7 +113,7 @@ struct SettingsFileSection: View {
 
     var body: some View {
         CardSection(title: L("设置文件", "Settings file"), footer: message) {
-            CardRow(title: L("导出或导入设置", "Export or import settings"),
+            CardRow(icon: "square.and.arrow.up", title: L("导出或导入设置", "Export or import settings"),
                     help: L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
                             "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file.")) {
                 HStack(spacing: 8) {
@@ -123,7 +123,7 @@ struct SettingsFileSection: View {
                     }
                     Button(L("导入…", "Import…")) { importing = true }
                 }
-                .controlSize(.small)
+                .rowButton()
             }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,

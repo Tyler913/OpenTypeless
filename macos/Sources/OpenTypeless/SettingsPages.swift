@@ -25,14 +25,14 @@ struct GeneralPage: View {
     var body: some View {
         PageScaffold(page: .general) {
             CardSection(title: L("权限", "Permissions")) {
-                CardRow(title: L("麦克风", "Microphone"), help: L("用来录下你的语音", "To record your voice")) {
+                CardRow(icon: "mic", title: L("麦克风", "Microphone"), help: L("用来录下你的语音", "To record your voice")) {
                     PermissionControl(granted: permissions.microphoneGranted) {
                         Permissions.requestMicrophone { _ in permissions.refresh() }
                         if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
                     }
                 }
                 CardDivider()
-                CardRow(title: L("辅助功能", "Accessibility"),
+                CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
                         help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
                     PermissionControl(granted: permissions.accessibilityGranted) {
                         Permissions.promptAccessibility()
@@ -43,49 +43,47 @@ struct GeneralPage: View {
 
             // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
             CardSection(title: L("插入文字", "Inserting text")) {
-                CardRow(title: L("恢复剪贴板", "Restore clipboard"),
+                CardRow(icon: "doc.on.clipboard", title: L("恢复剪贴板", "Restore clipboard"),
                         help: L("插入文字后，把剪贴板恢复成原来的内容", "Put your previous clipboard back after inserting"),
                         isOn: $settings.restoreClipboard)
                 CardDivider()
-                CardRow(title: L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
+                CardRow(icon: "note.text", title: L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
                         help: L("没有能输入文字的地方（比如没有选中输入框，或者已经切到别的应用）时，听写的文字照常复制到剪贴板，同时加进草稿本里当天的笔记。从菜单栏打开草稿本。",
                                 "When a dictation has nowhere to go (no text field has focus, or you switched apps), it's copied to the clipboard as usual and also added to today's note in the Scratchpad. Open the Scratchpad from the menu bar."),
                         isOn: $settings.saveToScratchpad)
                 CardDivider()
-                CardRow(title: L("贴合前后文", "Fit to surrounding text"),
-                        subtitle: L("按光标前后的文字调整空格和大小写", "Adjusts spacing and capitals at the cursor"),
+                CardRow(icon: "textformat", title: L("贴合前后文", "Fit to surrounding text"),
                         help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                                 "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                         isOn: $settings.fitToSurroundingText)
                 CardDivider()
-                CardRow(title: L("插入后自动回车", "Press Return after inserting"),
+                CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
                         help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                                 "Presses Return once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
                         isOn: $settings.pressEnterAfterInsert)
                 CardDivider()
-                CardRow(title: L("说“换行”另起一行", "Say “new line” for a line break"),
+                CardRow(icon: "paragraphsign", title: L("说“换行”另起一行", "Say “new line” for a line break"),
                         help: L("单独说“换行”或“新段落”（前后稍作停顿），会换成换行或空一行；其他语言的说法也可以，比如 new line、new paragraph。在一句话中间说到这些词时照原样保留；但在列举里单独说出（“空格，换行，制表符”）时也会变成换行。",
                                 "Say “new line” or “new paragraph” on its own, with a short pause before and after, for a line break or a blank line; 换行 / 新段落 and the other languages’ words work too. Said within a sentence, the words stay as they are; said on their own in a list (“spaces, new line, tabs”), they become a break too."),
                         isOn: $settings.spokenLayoutCommands)
             }
 
             CardSection(title: L("录音时", "While recording")) {
-                CardRow(title: L("提示音", "Sounds"),
-                        subtitle: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
+                CardRow(icon: "speaker.wave.2", title: L("提示音", "Sounds"),
+                        help: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
                         isOn: $settings.playSounds)
                 CardDivider()
-                CardRow(title: L("录音时静音", "Mute audio while recording"),
+                CardRow(icon: "speaker.slash", title: L("录音时静音", "Mute audio while recording"),
                         help: L("录音期间把扬声器静音，音乐和视频不会打扰你说话，结束后自动恢复。",
                                 "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop."),
                         isOn: $settings.muteWhileRecording)
                 CardDivider()
-                CardRow(title: L("实时预览（测试版）", "Live preview (beta)"),
-                        subtitle: L("说话时在录音条上方显示文字", "Shows your words above the capsule as you talk"),
+                CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
                         help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
                                 "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
                         isOn: $settings.livePreview)
                 CardDivider()
-                CardRow(title: L("录音条位置", "Capsule position"),
+                CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
                         help: L("录音条显示在你正在用的窗口所在的屏幕上。选「光标附近」时，它出现在正在输入的那一行下方（下方放不下就在上方），不会挡住这一行；读不到光标位置的应用里显示在屏幕底部。",
                                 "The capsule shows on the screen of the window you're working in. Near the text cursor puts it just below the line you're typing in (above it when there's no room below), never over it; in apps that don't say where the cursor is, it shows at the bottom of the screen.")) {
                     Picker(L("录音条位置", "Capsule position"), selection: $settings.hudPosition) {
@@ -97,7 +95,7 @@ struct GeneralPage: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("单次最长录音", "Maximum recording"),
+                CardRow(icon: "timer", title: L("单次最长录音", "Maximum recording"),
                         help: L("到时间会自动结束并处理", "Stops and processes automatically at the limit")) {
                     ValueStepper(text: L("\(settings.maxRecordingMinutes) 分钟", "\(settings.maxRecordingMinutes) min"),
                                  value: $settings.maxRecordingMinutes, range: 1...60)
@@ -105,7 +103,7 @@ struct GeneralPage: View {
             }
 
             CardSection(title: L("麦克风", "Microphone"), footer: microphoneFooter) {
-                CardRow(title: L("输入设备", "Input device"),
+                CardRow(icon: "mic", title: L("输入设备", "Input device"),
                         help: L("有的电脑默认用的是虚拟麦克风，可以在这里选真正的麦克风",
                                 "Some Macs default to a virtual device; pick your real microphone here")) {
                     Picker(L("输入设备", "Input device"), selection: $settings.microphoneUID) {
@@ -120,19 +118,18 @@ struct GeneralPage: View {
                     .frame(maxWidth: 240)
                 }
                 CardDivider()
-                CardRow(title: L("测试麦克风", "Test microphone"),
+                CardRow(icon: "waveform", title: L("测试麦克风", "Test microphone"),
                         subtitle: tester.isRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : nil) {
                     HStack(spacing: Space.s) {
                         if tester.isRunning { LevelMeter(level: tester.level, peak: tester.peak).frame(width: 130) }
                         Button(tester.isRunning ? L("停止", "Stop") : L("测试", "Test")) {
                             if tester.isRunning { tester.stop() } else { tester.start(deviceUID: selectedMicrophoneUID) }
                         }
-                        .controlSize(.small)
+                        .rowButton()
                     }
                 }
                 CardDivider()
-                CardRow(title: L("预热麦克风", "Keep microphone ready"),
-                        subtitle: L("按下快捷键立刻开始录音", "Recording starts the instant you press the key"),
+                CardRow(icon: "bolt", title: L("预热麦克风", "Keep microphone ready"),
                         help: L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（AirPods 这类耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                                 "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with AirPods). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
                         isOn: $settings.keepMicrophoneWarm)
@@ -142,7 +139,7 @@ struct GeneralPage: View {
             }
 
             CardSection(title: L("偏好", "Preferences"), footer: launchFooter) {
-                CardRow(title: L("界面语言", "Language")) {
+                CardRow(icon: "globe", title: L("界面语言", "Language")) {
                     Picker(L("界面语言", "Language"), selection: $settings.appLanguage) {
                         Text(L("跟随系统", "System")).tag(AppLanguage.system)
                         ForEach(AppLanguage.supported) { language in
@@ -153,7 +150,7 @@ struct GeneralPage: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("登录时自动启动", "Open at login"),
+                CardRow(icon: "power", title: L("登录时自动启动", "Open at login"),
                         help: L("开机后在菜单栏待命", "Waits in the menu bar after you log in"),
                         isOn: Binding(
                             get: { launchAtLogin },
@@ -176,13 +173,13 @@ struct GeneralPage: View {
                         ))
                 if launchAtLogin {
                     CardDivider()
-                    CardRow(title: L("自动启动时打开主页", "Show Home when opened at login"),
+                    CardRow(icon: "house", title: L("自动启动时打开主页", "Show Home when opened at login"),
                             help: L("关闭时开机后只在菜单栏待命；手动打开应用总会显示主页",
                                     "Off: it waits in the menu bar after you log in. Opening the app yourself always shows Home"),
                             isOn: $settings.showHomeAtLogin)
                 }
                 CardDivider()
-                CardRow(title: L("你的打字速度", "Your typing speed"),
+                CardRow(icon: "gauge.with.dots.needle.67percent", title: L("你的打字速度", "Your typing speed"),
                         help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                             + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                                 "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {
@@ -241,35 +238,35 @@ private struct UpdatesSection: View {
 
     var body: some View {
         CardSection(title: L("更新", "Updates"), footer: footer) {
-            CardRow(title: "OpenTypeless \(updater.currentVersionText)", subtitle: status) {
+            CardRow(icon: "arrow.down.circle", title: "OpenTypeless \(updater.currentVersionText)", subtitle: status) {
                 action
             }
             if let update = updater.update {
                 CardDivider()
-                CardRow(title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
+                CardRow(icon: "newspaper", title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
                         subtitle: update.notes.isEmpty ? nil : String(update.notes.prefix(280))) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         if updater.canSkip {
-                            Button(L("跳过此版本", "Skip this version")) { updater.skipUpdate() }.controlSize(.small)
+                            Button(L("跳过此版本", "Skip this version")) { updater.skipUpdate() }.rowButton()
                         }
-                        Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }.controlSize(.small)
+                        Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }.rowButton()
                     }
                 }
             }
             CardDivider()
-            CardRow(title: L("自动检查更新", "Check automatically"),
+            CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"),
                     help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
                     isOn: $settings.autoCheckUpdates)
             CardDivider()
-            CardRow(title: L("诊断信息", "Diagnostics"),
+            CardRow(icon: "waveform.path.ecg", title: L("诊断信息", "Diagnostics"),
                     help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
                             "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     Button(L("显示日志", "Show log")) { diagnostics.showLog() }
-                        .controlSize(.small)
+                        .rowButton()
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.controlSize(.small)
+                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.rowButton()
                 }
             }
         }
@@ -309,16 +306,16 @@ private struct UpdatesSection: View {
             ProgressView().controlSize(.small)
         case .ready:
             Button(L("重启并更新", "Restart to update")) { updater.installAndRelaunch() }
-                .controlSize(.small)
+                .rowButton()
                 .buttonStyle(.borderedProminent)
                 .disabled(updater.installPending)
         case .available:
             if let update = updater.update {
-                Button(L("前往下载…", "Download…")) { NSWorkspace.shared.open(update.pageURL) }.controlSize(.small)
+                Button(L("前往下载…", "Download…")) { NSWorkspace.shared.open(update.pageURL) }.rowButton()
             }
         case .idle, .upToDate, .failed:
             if !updater.isDevelopmentBuild {
-                Button(L("检查更新", "Check now")) { updater.checkNow() }.controlSize(.small)
+                Button(L("检查更新", "Check now")) { updater.checkNow() }.rowButton()
             }
         }
     }
@@ -329,40 +326,41 @@ private struct UpdatesSection: View {
 private struct AboutSection: View {
     var body: some View {
         CardSection(title: L("关于", "About")) {
-            AboutRow(title: L("项目主页", "Project page"),
-                     subtitle: L("开源，MIT 许可证", "Open source, MIT licence"),
+            AboutRow(icon: "chevron.left.forwardslash.chevron.right", title: L("项目主页", "Project page"),
+                     help: L("开源，MIT 许可证", "Open source, MIT licence"),
                      action: L("打开项目主页", "Open the project page"),
                      url: ProjectLinks.repository)
             CardDivider()
-            AboutRow(title: L("所有版本", "All releases"),
-                     subtitle: L("每个版本及其改动", "Every version and what changed"),
+            AboutRow(icon: "list.bullet", title: L("所有版本", "All releases"),
+                     help: L("每个版本及其改动", "Every version and what changed"),
                      action: L("打开所有版本", "Open all releases"),
                      url: ProjectLinks.releases)
             CardDivider()
-            AboutRow(title: L("报告问题", "Report an issue"),
-                     subtitle: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+            AboutRow(icon: "exclamationmark.bubble", title: L("报告问题", "Report an issue"),
+                     help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
                      action: L("报告问题", "Report an issue"),
                      url: ProjectLinks.newIssue)
         }
     }
 }
 
-/// A row of About: what the page is, a line under it, and an icon-only button that opens it in the browser, named (and
-/// with a tooltip saying) what it does.
+/// A row of About: what the page is, a word about it behind the row's "?" (WO-32: the title says enough on its own),
+/// and an icon-only button that opens it in the browser, named (and with a tooltip saying) what it does.
 private struct AboutRow: View {
+    let icon: String
     let title: String
-    let subtitle: String
+    let help: String
     let action: String
     let url: URL
 
     var body: some View {
-        CardRow(title: title, subtitle: subtitle) {
+        CardRow(icon: icon, title: title, help: help) {
             Button { NSWorkspace.shared.open(url) } label: {
                 Image(systemName: "arrow.up.right.square").frame(width: IconSize.medium)
             }
-            // Small and bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
+            // Bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .rowButton()
             .help(action)
             .accessibilityLabel(action)
         }
@@ -407,7 +405,7 @@ private struct PermissionControl: View {
             .fixedSize()
             .accessibilityElement(children: .combine)
         } else {
-            Button(L("授权…", "Grant…"), action: action).controlSize(.small)
+            Button(L("授权…", "Grant…"), action: action).rowButton()
         }
     }
 }
@@ -564,7 +562,7 @@ struct ShortcutPage: View {
                     }
                     Spacer(minLength: 8)
                     if recorder.isRecording {
-                        Button(L("取消", "Cancel")) { recorder.stop() }.controlSize(.small)
+                        Button(L("取消", "Cancel")) { recorder.stop() }.rowButton()
                     } else {
                         Button(L("录制快捷键", "Record shortcut")) {
                             actionRecorder.stop()
@@ -580,7 +578,7 @@ struct ShortcutPage: View {
                             }
                             recorder.start()
                         }
-                        .controlSize(.small)
+                        .rowButton()
                     }
                 }
                 .rowPadding(.all, Space.l)
@@ -592,7 +590,7 @@ struct ShortcutPage: View {
                         .rowPadding(.horizontal, Space.l)
                         .rowPadding(.bottom, Space.s)
                 }
-                CardDivider()
+                CardDivider(inset: RowMetrics.inset)
                 // The common choices, one click each; a recorded shortcut selects none of them.
                 Picker(L("听写快捷键", "Dictation shortcut"), selection: Binding<Int>(
                     get: { Hotkey.presets.firstIndex(of: hotkey) ?? -1 },
@@ -614,8 +612,7 @@ struct ShortcutPage: View {
             CommandModeSection(settings: settings)
 
             CardSection(title: L("说完即发送", "Finish and send"), footer: sendKeyWarning) {
-                CardRow(title: L("发送键", "Send key"),
-                        subtitle: L("结束听写，文字插入后自动发送", "Ends the dictation, then sends the text"),
+                CardRow(icon: "paperplane", title: L("发送键", "Send key"),
                         help: L("录音时按下它会结束听写，文字插入后再在同一个应用里按一次这个键把它发出去。免手持时可以一步说完并发送。",
                                 "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
                             + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
@@ -650,7 +647,7 @@ struct ShortcutPage: View {
                     HStack(spacing: 8) {
                         HelpTip(text: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
                                         "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker."))
-                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.controlSize(.small)
+                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.rowButton()
                     }
                 }
             }
@@ -668,23 +665,32 @@ struct ShortcutPage: View {
         }
     }
 
+    /// The symbol an action's row leads with (Windows: the same meaning in `ShortcutPage.ActionGlyph`).
+    private static func symbol(for action: ShortcutAction) -> String {
+        switch action {
+        case .pasteLastDictation: return "doc.on.clipboard"
+        case .openScratchpad: return "note.text"
+        case .undoLastInsertion: return "arrow.uturn.backward"
+        }
+    }
+
     /// An action, its shortcut, and buttons to record or clear it.
     private func actionRow(_ action: ShortcutAction) -> some View {
-        CardRow(title: action.title, help: action.subtitle) {
-            HStack(spacing: 8) {
+        CardRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle) {
+            HStack(spacing: Space.s) {
                 if actionRecorder.isRecording, recordingAction == action {
                     Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).foregroundStyle(.secondary)
-                    Button(L("取消", "Cancel")) { actionRecorder.stop() }.controlSize(.small)
+                    Button(L("取消", "Cancel")) { actionRecorder.stop() }.rowButton()
                 } else if let shortcut = settings.shortcut(for: action) {
                     KeyCaps(caps: shortcut.keyCaps)
-                    Button(L("更改", "Change")) { record(action) }.controlSize(.small)
+                    Button(L("更改", "Change")) { record(action) }.rowButton()
                     Button { settings.setShortcut(nil, for: action) } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help(L("清除快捷键", "Clear shortcut"))
                         .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
                 } else {
-                    Button(L("录制快捷键", "Record shortcut")) { record(action) }.controlSize(.small)
+                    Button(L("录制快捷键", "Record shortcut")) { record(action) }.rowButton()
                 }
             }
         }
@@ -708,19 +714,17 @@ struct ShortcutPage: View {
 }
 
 /// opentypeless:// links (see `AppLink`): whether they may open the microphone, and, folded away under one row, each
-/// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck.
+/// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck. The fold is a row like the
+/// Models page's groups (WO-32): its icon and title, the links' count and a chevron at its end that opens and closes it;
+/// Windows folds the same rows the same way (`FoldGroup`).
 struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
     @State private var linksOpen = UISnapshots.active
+    @Environment(\.inSettingsForm) private var inForm
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
-    /// Where the disclosure's label starts, measured from its chevron in the pictures (`bottom-*-shortcut.png`: the
-    /// chevron at the row's leading edge, the label 12 pt in): the rows start under the label, not under the chevron.
-    private static let labelInset: CGFloat = Space.m
-    /// CardRow's vertical padding outside a form.
-    private static let rowVerticalPadding: CGFloat = 9
 
     /// Spelled out, since the UI snapshots (another file) make one too: a memberwise init can't be relied on to be
     /// visible there with private state in the struct.
@@ -729,18 +733,41 @@ struct LinksSection: View {
     }
 
     var body: some View {
+        let title = L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")
         CardSection(title: L("链接", "Links"),
                     help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
                             "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
-            CardRow(title: L("允许链接开始听写", "Let links start dictation"),
+            CardRow(icon: "mic", title: L("允许链接开始听写", "Let links start dictation"),
                     help: L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
                             "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
                     isOn: $settings.linksStartDictation)
             CardDivider()
-            DisclosureGroup(isExpanded: $linksOpen) {
-                // A grouped form lays a disclosure's content out as one row of its own, with no separators or padding
-                // between the views in it (CardDivider and rowPadding draw nothing there), so the rows draw a card's:
-                // a hairline between them and CardRow's vertical padding, set in under the disclosure's label.
+            CardRow(icon: "chevron.left.forwardslash.chevron.right", title: title) {
+                HStack(spacing: Space.m) {
+                    Text(String(AppLink.examples.count))
+                        .textStyle(.body)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Button {
+                        withAnimation(Motion.reduced ? nil : Motion.quick) { linksOpen.toggle() }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(linksOpen ? 90 : 0))
+                            .frame(width: IconSize.medium, height: IconSize.medium)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(linksOpen ? L("收起", "Collapse") : L("展开", "Expand"))
+                    .accessibilityLabel(title)
+                    .accessibilityValue(linksOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+                }
+            }
+            if linksOpen {
+                CardDivider()
+                // Set in under the fold's title, a hairline between them; in a grouped form (which lays this out as one
+                // row of its own, with no separators or padding between the views in it) the rows draw a card's.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
                         if index > 0 { CardDivider(inset: 0) }
@@ -748,16 +775,8 @@ struct LinksSection: View {
                     }
                 }
                 .environment(\.inSettingsForm, false)
-                .padding(.leading, Self.labelInset)
-            } label: {
-                HStack(spacing: Space.s) {
-                    Text(L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")).textStyle(.body)
-                    Spacer(minLength: Space.m)
-                    Text(String(AppLink.examples.count))
-                        .textStyle(.body)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
+                .padding(.leading, inForm ? Space.l : RowMetrics.textInset)
+                .padding(.trailing, inForm ? 0 : RowMetrics.inset)
             }
         }
     }
@@ -789,15 +808,15 @@ struct LinksSection: View {
             } label: {
                 Image(systemName: copied == link ? "checkmark" : "doc.on.doc").frame(width: IconSize.medium)
             }
-            // Small and bordered, as History's actions: a bare glyph read as decoration, not a button.
+            // Bordered, as About's open buttons: a bare glyph read as decoration, not a button.
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .rowButton()
             .help(L("复制链接", "Copy link"))
             .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
         }
-        // CardRow's own padding and height outside a form (the form's own rows measure 44 pt and more).
-        .padding(.vertical, Self.rowVerticalPadding)
-        .frame(minHeight: 42)
+        // CardRow's own padding and height outside a form.
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: RowMetrics.minHeightWithSubtitle)
     }
 
     /// What `link` does, in a few words.
@@ -830,13 +849,10 @@ private struct CommandModeSection: View {
         CardSection(title: L("用语音编辑选中的文字", "Edit selected text by voice"),
                     help: L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord.label)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
                             "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")) {
-            CardRow(title: L("编辑模式", "Command mode"),
-                    subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次说的话会用来修改选中的文字",
-                                "Hold the dictation shortcut and press \(chord.label) too: what you say edits the selected text"),
-                    isOn: $settings.commandModeEnabled)
+            CardRow(icon: "wand.and.stars", title: L("编辑模式", "Command mode"), isOn: $settings.commandModeEnabled)
             if settings.commandModeEnabled {
                 CardDivider()
-                CardRow(title: L("切换键", "Switch key"),
+                CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         subtitle: settings.commandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : nil,
                         help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
                     Picker(L("切换键", "Switch key"), selection: $settings.commandChord) {
@@ -894,23 +910,30 @@ struct ProvidersPage: View {
                                        "Keys stay on this Mac, in a file only your account can read.")) {
             if !available.isEmpty { addMenu }
         } content: {
-            ForEach(listed) { id in
-                ProviderCard(settings: settings, id: id, expanded: Binding(
-                    get: { expanded.contains(id) },
-                    set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-                ), onRemove: {
-                    shown.remove(id)
-                    expanded.remove(id)
-                })
+            // The providers set up, a card each, closer together than the sections under them (WO-35): one group.
+            if !listed.isEmpty {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(listed) { id in
+                        ProviderCard(settings: settings, id: id, expanded: Binding(
+                            get: { expanded.contains(id) },
+                            set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
+                        ), onRemove: {
+                            shown.remove(id)
+                            expanded.remove(id)
+                        })
+                        // Home's Fix lands on a provider's card by this identity (`SetupIssue`).
+                        .id(id.id)
+                    }
+                }
             }
             // The providers not set up yet, under the ones that are: a section for each group with any left, in the Add
-            // menu's order, each provider with its mark and Add. The group's title says what they do.
+            // menu's order, each provider a row with its mark and Add. The group's title says what they do.
             ForEach(ProviderGroup.allCases, id: \.self) { group in
                 let ids = available.filter { $0.group == group }
                 if !ids.isEmpty {
                     CardSection(title: group.title) {
                         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                            if index > 0 { CardDivider(inset: Space.l + ProviderMark.size + Space.m) }
+                            if index > 0 { CardDivider() }
                             ProviderAddRow(id: id) { add(id) }
                         }
                     }
@@ -959,25 +982,39 @@ struct ProvidersPage: View {
     }
 }
 
-/// A provider's mark: the Apps page's monogram tile (28 pt, the name's first character), so the cards and the rows
-/// below them have something to scan by. Hidden from VoiceOver: the name beside it is read.
+/// A provider's mark (WO-35): the name's first character on a row's icon tile (`RowIcon`'s size, radius and fill, the
+/// letter in the secondary ink as a row's symbol is), so a provider's card and row line up with every other settings row.
+/// Hidden from VoiceOver: the name beside it is read.
 private struct ProviderMark: View {
-    static let size: CGFloat = 28
     let id: ProviderID
 
     var body: some View {
-        AppMonogram(name: id.displayName)
+        Text(Self.letter(id.displayName))
+            .textStyle(.headline)
+            .foregroundStyle(.secondary)
+            .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
+            .accessibilityHidden(true)
+    }
+
+    /// The name's first character, upper-cased where that stays one character (as the Apps page's monogram takes it).
+    static func letter(_ name: String) -> String {
+        guard let first = name.trimmingCharacters(in: .whitespacesAndNewlines).first else { return "?" }
+        let letter = String(first)
+        let upper = letter.uppercased()
+        return upper.count == 1 ? upper : letter
     }
 }
 
-/// A provider not set up yet: its mark, its name (with a line for the local ones, which need no key) and Add.
+/// A provider not set up yet, as a settings row (`CardRow`'s measures): its mark on the icon tile, its name (with a line
+/// for the local ones, which need no key) and Add.
 private struct ProviderAddRow: View {
     let id: ProviderID
     let add: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            ProviderMark(id: id)
+        HStack(spacing: 0) {
+            ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
             VStack(alignment: .leading, spacing: 2) {
                 Text(id.displayName).textStyle(.body)
                 // The group says what the others do; "no key" is what sets a local one apart.
@@ -990,11 +1027,12 @@ private struct ProviderAddRow: View {
             }
             Spacer(minLength: Space.m)
             Button(L("添加", "Add"), action: add)
-                .controlSize(.small)
+                .rowButton()
                 .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, Space.s)
+        .padding(.horizontal, RowMetrics.inset)
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: id.isLocal ? RowMetrics.minHeightWithSubtitle : RowMetrics.minHeight)
     }
 }
 
@@ -1010,6 +1048,9 @@ extension ProviderGroup {
     }
 }
 
+/// A provider that's set up (WO-35): its header row (the mark on its tile, the name, what it's used for, a pill while it
+/// has no key, the chevron) and, open, its fields on one label column under the name, then a footer row with the link to
+/// its keys and Remove and Test, a hairline at the text's edge between the three.
 private struct ProviderCard: View {
     @ObservedObject var settings: AppSettings
     let id: ProviderID
@@ -1021,104 +1062,133 @@ private struct ProviderCard: View {
 
     var body: some View {
         Card {
-            Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
-                HStack(spacing: Space.m) {
-                    ProviderMark(id: id)
+            Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
+                HStack(spacing: 0) {
+                    ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(id.displayName).textStyle(.headline)
                         Text(usage).textStyle(.caption).foregroundStyle(.secondary)
                     }
-                    Spacer()
+                    Spacer(minLength: Space.m)
                     // Nothing to say once the provider works; only a missing key gets a pill.
                     if !settings.isConfigured(id) {
                         StatusPill(text: L("未配置", "Not set"), color: .secondary)
+                            .padding(.trailing, Space.m)
                     }
+                    // The fold's chevron, as Models' groups draw theirs.
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
+                        .frame(width: IconSize.medium, height: IconSize.medium)
                 }
-                .rowPadding(.horizontal, Space.l)
-                .rowPadding(.vertical, Space.m)
+                .padding(.horizontal, RowMetrics.inset)
+                .padding(.vertical, RowMetrics.verticalPadding)
+                .frame(minHeight: RowMetrics.minHeightWithSubtitle)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityValue(expanded ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
 
             if expanded {
-                CardDivider(inset: 0)
-                VStack(alignment: .leading, spacing: 12) {
-                    FieldRow(label: L("API Key", "API Key")) {
-                        SecureField(id.keyPlaceholder, text: Binding(
-                            get: { settings.savedAPIKey(for: id) },
-                            set: { settings.setAPIKey($0, for: id) }
-                        ), prompt: Text(id.keyPlaceholder))
-                        .labelsHidden()
-                        .multilineTextAlignment(.leading)
-                        .textFieldStyle(.roundedBorder)
-                        Button(L("粘贴", "Paste")) {
-                            if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
-                        }
-                    }
-                    if id == .openrouter, AppSettings.openRouterKeyFromEnvironment != nil {
-                        Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
-                               "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 100)
-                    }
-                    FieldRow(label: L("接口地址", "Base URL")) {
-                        TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
-                            get: { settings.baseURL(for: id) },
-                            set: { settings.setBaseURL($0, for: id) }
-                        ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
-                        .labelsHidden()
-                        .multilineTextAlignment(.leading)
-                        .textFieldStyle(.roundedBorder)
-                        .font(TextStyle.body.font().monospaced())
-                        if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
-                            Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
-                        }
-                    }
-                    HStack(spacing: Space.m) {
-                        if let url = id.keysURL {
-                            Link(destination: url) {
-                                Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
-                                    .textStyle(.body)
-                                    .foregroundStyle(Brand.ink)
-                            }
-                            // An ink link (not the system accent), recognisable by its ↗ glyph, as in the onboarding.
-                            .tint(Brand.ink)
-                        } else {
-                            Text(id.isLocal
-                                 ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
-                                 : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
-                                     "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"))
-                                .textStyle(.caption).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        if let testResult {
-                            Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
-                                .textStyle(.caption)
-                                .foregroundStyle(testResult.color)
-                                .lineLimit(2)
-                                .help(testResult.text)
-                        }
-                        // A provider a step uses stays: switch the step to another one first.
-                        Button(L("移除", "Remove"), role: .destructive) {
-                            settings.removeProvider(id)
-                            onRemove()
-                        }
-                        .disabled(settings.isInUse(id))
-                        .help(settings.isInUse(id)
-                              ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
-                              : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
-                        Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
-                            .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
-                            .disabled(testing || settings.endpoint(for: id) == nil)
-                    }
-                }
-                .rowPadding(.all, Space.l)
+                CardDivider()
+                fields
+                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.trailing, RowMetrics.inset)
+                    .padding(.vertical, Space.m)
+                CardDivider()
+                footer
+                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.trailing, RowMetrics.inset)
+                    .padding(.vertical, RowMetrics.verticalPadding)
+                    .frame(minHeight: RowMetrics.minHeight)
             }
+        }
+    }
+
+    /// The key and the address, their labels on one column, and the environment variable's note under the key's field.
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: Space.m) {
+            FieldRow(label: L("API Key", "API Key")) {
+                SecureField(id.keyPlaceholder, text: Binding(
+                    get: { settings.savedAPIKey(for: id) },
+                    set: { settings.setAPIKey($0, for: id) }
+                ), prompt: Text(id.keyPlaceholder))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                Button(L("粘贴", "Paste")) {
+                    if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
+                }
+                .rowButton()
+            }
+            if id == .openrouter, AppSettings.openRouterKeyFromEnvironment != nil {
+                FieldRow(label: nil) {
+                    Text(L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
+                           "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            FieldRow(label: L("接口地址", "Base URL")) {
+                TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
+                    get: { settings.baseURL(for: id) },
+                    set: { settings.setBaseURL($0, for: id) }
+                ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                .font(TextStyle.body.font().monospaced())
+                if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
+                    Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
+                        .rowButton()
+                }
+            }
+        }
+    }
+
+    /// Where to get a key (or what the provider needs instead), the test's result, Remove and Test.
+    private var footer: some View {
+        HStack(spacing: Space.m) {
+            if let url = id.keysURL {
+                Link(destination: url) {
+                    Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
+                        .textStyle(.body)
+                        .foregroundStyle(Brand.ink)
+                }
+                // An ink link (not the system accent), recognisable by its ↗ glyph, as in the onboarding.
+                .tint(Brand.ink)
+            } else {
+                Text(id.isLocal
+                     ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")
+                     : L("任何兼容 OpenAI 接口的服务：/audio/transcriptions 与 /chat/completions",
+                         "Any OpenAI-compatible server: /audio/transcriptions and /chat/completions"))
+                    .textStyle(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Space.s)
+            if let testResult {
+                Label(testResult.text, systemImage: testResult.ok ? "checkmark.circle.fill" : "xmark.octagon.fill")
+                    .textStyle(.caption)
+                    .foregroundStyle(testResult.color)
+                    .lineLimit(2)
+                    .help(testResult.text)
+            }
+            // A provider a step uses stays: switch the step to another one first.
+            Button(L("移除", "Remove"), role: .destructive) {
+                settings.removeProvider(id)
+                onRemove()
+            }
+            .rowButton()
+            .disabled(settings.isInUse(id))
+            .help(settings.isInUse(id)
+                  ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
+                  : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
+            Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
+                .rowButton()
+                .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
+                .disabled(testing || settings.endpoint(for: id) == nil)
         }
     }
 
@@ -1158,24 +1228,27 @@ private struct ProviderCard: View {
     }
 }
 
+/// A provider's field and what goes with it (Paste, Reset) beside its label; nil `label` keeps the label column empty, for
+/// a note under the field above.
 private struct FieldRow<Content: View>: View {
-    let label: String
+    let label: String?
     @ViewBuilder var content: Content
 
     /// Every FieldRow's label: each row's label column is as wide as the widest of them in the current language, never
-    /// under 92, so the fields start in line and no label is cut.
+    /// under 96, so the fields start in line and no label is cut.
     static var labels: [String] { [L("API Key", "API Key"), L("接口地址", "Base URL")] }
 
     var body: some View {
         HStack(spacing: Space.s) {
             ZStack(alignment: .leading) {
                 ForEach(Self.labels, id: \.self) { Text($0).hidden() }
-                Text(label).foregroundStyle(.secondary)
+                if let label { Text(label).foregroundStyle(.secondary) }
             }
-            .textStyle(.caption)
+            .textStyle(.body)
             .lineLimit(1)
             .fixedSize()
-            .frame(minWidth: 92, alignment: .leading)
+            .frame(minWidth: 96, alignment: .leading)
+            .accessibilityHidden(label == nil)
             content
         }
     }
@@ -1211,7 +1284,7 @@ struct ModelsPage: View {
             CardSection(title: L("语音转文字", "Speech to text"),
                         help: L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
                                 "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure.")) {
-                CardRow(title: L("转写方式", "Engine"),
+                CardRow(icon: "waveform.circle", title: L("转写方式", "Engine"),
                         subtitle: settings.speechEngine == .onDevice
                             ? L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models.") : nil,
                         help: L("「设备端」用 macOS 自带的语音识别在这台 Mac 上转写：不需要 API Key，录音不会离开电脑。第一次用某种语言时会先下载它的语音模型。文字整理仍然用下面的服务商；没有配置时，文字按识别结果直接插入。",
@@ -1226,10 +1299,11 @@ struct ModelsPage: View {
                 }
                 CardDivider()
                 if settings.speechEngine == .onDevice {
-                    OnDeviceModelRow(locale: onDeviceLocale)
+                    // Only while it needs noticing, a hairline under it then.
+                    OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle", dividerBelow: true)
                 } else {
                     // The provider and the model in one row, the price under the model (WO-29).
-                    CardRow(title: L("模型", "Model"),
+                    CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttProvider, model: settings.sttModel, speech: true),
                             help: PriceText.joined(
                                 VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
@@ -1243,11 +1317,12 @@ struct ModelsPage: View {
                         SpeechHostRow(settings: settings, model: settings.sttModel)
                     } else {
                         CardDivider()
-                        PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true)
+                        PriceRow(settings: settings, provider: settings.sttProvider, model: settings.sttModel, speech: true,
+                                 icon: PriceRow.symbol)
                     }
                     CardDivider()
                 }
-                CardRow(title: L("说话语言", "Spoken language"),
+                CardRow(icon: "character.bubble", title: L("说话语言", "Spoken language"),
                         help: L("固定语言可以提高准确率；中英混说请选自动", "Fixing it can help accuracy; use Auto for mixed speech")) {
                     Picker(L("说话语言", "Spoken language"), selection: $settings.sttLanguage) {
                         Text(L("自动检测", "Auto-detect")).tag("")
@@ -1272,7 +1347,7 @@ struct ModelsPage: View {
             }
 
             CardSection(title: L("文字整理", "Clean-up")) {
-                CardRow(title: L("用 AI 整理文字", "Clean up with AI"), subtitle: Self.strengthSubtitle(settings.polishStrength),
+                CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), subtitle: Self.strengthSubtitle(settings.polishStrength),
                         help: Self.strengthHelp) {
                     Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
                         ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
@@ -1283,7 +1358,7 @@ struct ModelsPage: View {
                 // Off: the provider, the model and the backup are hidden, and keep their values.
                 if settings.polishEnabled {
                     CardDivider()
-                    CardRow(title: L("模型", "Model"),
+                    CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.polishProvider, model: settings.polishModel, speech: false),
                             help: PriceText.joined(
                                 settings.polishProvider.minimisesReasoning
@@ -1293,10 +1368,11 @@ struct ModelsPage: View {
                                          settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
                     }
                     if settings.polishProvider == .openrouter {
-                        HostRow(settings: settings, model: settings.polishModel)
+                        HostRow(settings: settings, model: settings.polishModel, icon: HostRow.symbol)
                     } else {
                         CardDivider()
-                        PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false)
+                        PriceRow(settings: settings, provider: settings.polishProvider, model: settings.polishModel, speech: false,
+                                 icon: PriceRow.symbol)
                     }
                     CardDivider()
                     polishBackup
@@ -1369,25 +1445,25 @@ struct ModelsPage: View {
     /// Speech to text's fallbacks, folded under one row: the backup asked when a segment is slow or fails, and on-device
     /// recognition standing in while offline, with its model's download.
     @ViewBuilder private var sttFallbacks: some View {
-        FoldRow(title: Self.fallbacksTitle, summary: sttFallbacksSummary,
+        FoldRow(icon: "checkmark.shield", title: Self.fallbacksTitle, summary: sttFallbacksSummary,
                 help: L("请求太慢或失败时，同时请求备用服务商；断网时，在本机识别。", "A backup provider for when a request is slow or fails, and on-device recognition while the network is down."),
                 isOpen: Binding(get: { sttFallbacksShown }, set: { sttFallbacksOpen = $0 })) {
             EmptyView()
         }
         if sttFallbacksShown {
             Group {
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: Self.backupTitle,
                         help: L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
                                 "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
                         isOn: $settings.sttBackupEnabled)
                 if settings.sttBackupEnabled {
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用服务商", "Backup provider")) {
                         ProviderPicker(selection: settings.sttBackupProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                                        settings: settings) { settings.selectSTTBackupProvider($0) }
                     }
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     CardRow(title: L("备用模型 ID", "Backup model ID"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true),
                             help: PriceText.joined(L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once"),
@@ -1395,26 +1471,26 @@ struct ModelsPage: View {
                         ModelField(text: $settings.sttBackupModel, models: backupSTTModels)
                     }
                     if settings.sttBackupProvider != .openrouter {
-                        CardDivider()
+                        CardDivider(inset: FoldIndent.divider)
                         PriceRow(settings: settings, provider: settings.sttBackupProvider, model: settings.sttBackupModel, speech: true)
                     }
                 }
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("离线时用设备端识别", "Use on-device recognition when offline"),
                         help: L("网络断开时，用 macOS 自带的语音识别在这台 Mac 上转写，听写照样出字。准确率不如云端模型，并且要先下载说话语言的语音模型。文字整理也需要网络：离线时文字按识别结果直接插入。",
                                 "When the network is down, speech is recognised on this Mac with the speech recognition built into macOS, so dictation still gives you text. It's less accurate than cloud models and needs the speech model for your spoken language downloaded first. Clean-up needs the network too: offline, the text goes in as recognised."),
                         isOn: $settings.onDeviceWhenOffline)
                 if settings.onDeviceWhenOffline, let locale = offlineLocale, !locale.isEmpty {
-                    OfflineModelRow(locale: locale, missing: offlineModelMissing)
+                    OfflineModelRow(locale: locale, missing: offlineModelMissing, dividerInset: FoldIndent.divider)
                 }
             }
-            .padding(.leading, Space.l)
+            .padding(.leading, FoldIndent.rows)
         }
     }
 
     /// Clean-up's backup model, folded under its switch: opening it (or turning it on) shows what it uses.
     @ViewBuilder private var polishBackup: some View {
-        FoldRow(title: Self.backupTitle, summary: polishBackupSummary,
+        FoldRow(icon: "repeat", title: Self.backupTitle, summary: polishBackupSummary,
                 help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
                         "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
                 isOpen: Binding(get: { polishBackupShown }, set: { polishBackupOpen = $0 })) {
@@ -1422,12 +1498,12 @@ struct ModelsPage: View {
         }
         if polishBackupShown {
             Group {
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("备用服务商", "Backup provider")) {
                     ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
                                    settings: settings) { settings.selectPolishBackupProvider($0) }
                 }
-                CardDivider()
+                CardDivider(inset: FoldIndent.divider)
                 CardRow(title: L("备用模型 ID", "Backup model ID"),
                         subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
                         help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
@@ -1435,13 +1511,13 @@ struct ModelsPage: View {
                     ModelField(text: $settings.polishBackupModel, models: backupChatModels)
                 }
                 if settings.polishBackupProvider == .openrouter {
-                    HostRow(settings: settings, model: settings.polishBackupModel)
+                    HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
                 } else {
-                    CardDivider()
+                    CardDivider(inset: FoldIndent.divider)
                     PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
                 }
             }
-            .padding(.leading, Space.l)
+            .padding(.leading, FoldIndent.rows)
         }
     }
 
@@ -1515,7 +1591,7 @@ struct ModelsPage: View {
     private func setupBanner(for id: ProviderID) -> some View {
         Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
                text: L("\(id.displayName) 还没有配置 API Key", "\(id.displayName) has no API key yet")) {
-            Button(L("去填写", "Add key")) { navigation.page = .providers }.controlSize(.small)
+            Button(L("去填写", "Add key")) { navigation.page = .providers }.rowButton()
         }
     }
 
@@ -1532,75 +1608,106 @@ struct ModelsPage: View {
 }
 
 /// The speech model of the recognizer on this Mac for the spoken language: shown only while it needs noticing (being
-/// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked.
+/// downloaded, failed to download, or no model for the language); fetched as soon as on-device is picked. A row of the
+/// card (WO-35), "Speech model" with what's happening under it and the progress or Retry at its end, and its hairline
+/// with it, only while it shows: above it inside a fold, below it under Engine.
 private struct OnDeviceModelRow: View {
     /// The spoken language's locale: nil until looked up, "" when there's no model for the language.
     let locale: String?
+    /// The row's icon at the top of the card; none inside a fold, whose rows have none.
+    var icon: String? = nil
+    /// The hairline goes below the row (at the top of the card, before Spoken language) rather than above it.
+    var dividerBelow = false
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
-    var body: some View {
-        Group {
-            if locale == "" {
-                notice(symbol: "exclamationmark.triangle.fill", text: OnDeviceRoute.unsupportedLanguageMessage)
-            } else if let locale, let status = models.statuses[locale] {
-                switch status {
-                case let .downloading(fraction):
-                    HStack(spacing: Space.s) {
-                        Text(L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        Spacer()
-                        ProgressView(value: fraction).frame(width: 120)
-                    }
-                    .padding(.vertical, 2)
-                case let .failed(message):
-                    HStack(spacing: Space.s) {
-                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                        Text(L("语音模型下载失败", "Couldn't download the speech model"))
-                            .textStyle(.body)
-                            .help(message)
-                        Spacer()
-                        Button(L("重试", "Retry")) { models.install(locale) }.controlSize(.small)
-                    }
-                case .ready:
-                    EmptyView()
-                }
-            }
+    static var title: String { L("语音模型", "Speech model") }
+
+    private enum Shown {
+        case unsupported
+        case downloading(Double)
+        case failed(String)
+    }
+
+    private var shown: Shown? {
+        if locale == "" { return .unsupported }
+        guard let locale, let status = models.statuses[locale] else { return nil }
+        switch status {
+        case let .downloading(fraction): return .downloading(fraction)
+        case let .failed(message): return .failed(message)
+        case .ready: return nil
         }
     }
 
-    private func notice(symbol: String, text: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: symbol).foregroundStyle(.orange)
-            Text(text).textStyle(.body)
-            Spacer()
+    var body: some View {
+        if let shown {
+            if !dividerBelow { CardDivider(inset: dividerInset) }
+            row(shown)
+            if dividerBelow { CardDivider(inset: dividerInset) }
+        }
+    }
+
+    @ViewBuilder private func row(_ shown: Shown) -> some View {
+        switch shown {
+        case .unsupported:
+            CardRow(icon: icon, title: Self.title, subtitle: OnDeviceRoute.unsupportedLanguageMessage) {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .symbolRenderingMode(.multicolor)
+                    .foregroundStyle(.orange)
+                    .accessibilityHidden(true)
+            }
+        case let .downloading(fraction):
+            CardRow(icon: icon, title: Self.title,
+                    subtitle: L("正在下载语音模型… \(Int(fraction * 100))%", "Downloading the speech model… \(Int(fraction * 100))%")) {
+                ProgressView(value: fraction).frame(width: 120)
+            }
+        case let .failed(message):
+            CardRow(icon: icon, title: Self.title, subtitle: L("语音模型下载失败", "Couldn't download the speech model"), help: message) {
+                Button(L("重试", "Retry")) {
+                    if let locale { models.install(locale) }
+                }
+                .rowButton()
+            }
         }
     }
 }
 
 /// The speech model on-device recognition needs to stand in while offline (see `OfflineFallback`): a Download button
 /// while it isn't on this Mac (`missing`), then its download as `OnDeviceModelRow` shows it, and nothing once it's here.
+/// Inside Fallbacks' fold, so without an icon, its hairline above it.
 private struct OfflineModelRow: View {
     let locale: String
     let missing: Bool
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var models = OnDeviceModels.shared
 
     var body: some View {
         if models.statuses[locale] != nil {
-            OnDeviceModelRow(locale: locale)
+            OnDeviceModelRow(locale: locale, dividerInset: dividerInset)
         } else if missing {
-            CardDivider()
-            CardRow(title: L("语音模型", "Speech model")) {
+            CardDivider(inset: dividerInset)
+            CardRow(title: OnDeviceModelRow.title) {
                 Button(L("下载", "Download")) { models.install(locale) }
+                    .rowButton()
             }
         }
     }
 }
 
-/// The header of a group of settings folded under one row (WO-29): its title, a one-line summary while it's closed,
-/// what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's does.
+/// How a folded group's rows sit under its header (WO-35): their text where the header's title starts, past its icon
+/// tile (`RowMetrics.textInset`), with no icon of their own, and a hairline between them from there to the card's inset.
+private enum FoldIndent {
+    /// The rows' leading padding, on top of their own inset.
+    static let rows = RowMetrics.textInset - RowMetrics.inset
+    /// A hairline's inset inside the padded rows: it starts where their text does.
+    static let divider = RowMetrics.inset
+}
+
+/// The header of a group of settings folded under one row (WO-29): its icon and title, a one-line summary while it's
+/// closed, what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's
+/// does.
 private struct FoldRow<Trailing: View>: View {
+    var icon: String? = nil
     let title: String
     let summary: String
     var help: String? = nil
@@ -1608,7 +1715,7 @@ private struct FoldRow<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        CardRow(title: title, subtitle: isOpen ? nil : summary, help: help) {
+        CardRow(icon: icon, title: title, subtitle: isOpen ? nil : summary, help: help) {
             HStack(spacing: Space.m) {
                 trailing
                 Button {
@@ -1640,6 +1747,8 @@ private struct ProviderAndModel: View {
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
+        // The pop-up over the model's field (WO-29). WO-35 put them on one line, but at the window's minimum that row
+        // squeezed the title and its price to a letter a line and held the window wider than its minimum.
         VStack(alignment: .trailing, spacing: Space.s) {
             ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
             ModelField(text: $model, models: models)
@@ -1722,15 +1831,21 @@ final class OpenRouterHosts: ObservableObject {
 private struct HostRow: View {
     @ObservedObject var settings: AppSettings
     let model: String
+    /// The row's icon at the top of the card (`HostRow.symbol`); none inside a fold.
+    var icon: String? = nil
+    /// Its hairline's inset: the default, or a fold's (`FoldIndent.divider`).
+    var dividerInset: CGFloat? = nil
     @ObservedObject private var cache = OpenRouterHosts.shared
+
+    static let symbol = "server.rack"
     private var hosts: [APIClient.ModelHost] { cache.hosts[model] ?? [] }
 
     var body: some View {
         // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
         Group {
             if hosts.count > 1 || chosen != nil {
-                CardDivider()
-                CardRow(title: L("托管方", "Host"), help: subtitle) {
+                CardDivider(inset: dividerInset)
+                CardRow(icon: icon, title: L("托管方", "Host"), help: subtitle) {
                     Picker(L("托管方", "Host"), selection: Binding(
                         get: { chosen },
                         set: { settings.setOpenRouterHost($0, for: model) }
@@ -1792,7 +1907,7 @@ private struct SpeechHostRow: View {
         Group {
             if hosts.count > 1 {
                 CardDivider()
-                CardRow(title: L("托管方", "Host"), help: subtitle) {
+                CardRow(icon: HostRow.symbol, title: L("托管方", "Host"), help: subtitle) {
                     Text(L("自动（按价格）", "Automatic (by price)")).textStyle(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -1819,9 +1934,13 @@ private struct PriceRow: View {
     let provider: ProviderID
     let model: String
     let speech: Bool
+    /// The row's icon at the top of the card (`PriceRow.symbol`); none inside a fold.
+    var icon: String? = nil
+
+    static let symbol = "dollarsign.circle"
 
     var body: some View {
-        CardRow(title: L("价格", "Price"), help: subtitle) {
+        CardRow(icon: icon, title: L("价格", "Price"), help: subtitle) {
             if provider == .openrouter {
                 Text(openRouterPrice).textStyle(.caption).foregroundStyle(.secondary)
             } else if speech {
@@ -1880,12 +1999,12 @@ private struct SpendLimitSection: View {
 
     var body: some View {
         CardSection(title: L("花费", "Spending")) {
-            CardRow(title: L("每月花费上限", "Monthly spending limit"),
-                    subtitle: L("快到和到达上限时提醒你，听写不受影响", "A reminder near and at the limit; dictation keeps working"),
+            // What it does is in its "?": a reminder only, never a stop.
+            CardRow(icon: PriceRow.symbol, title: L("每月花费上限", "Monthly spending limit"),
                     help: Self.help, isOn: $settings.spendLimitEnabled)
             if settings.spendLimitEnabled {
                 CardDivider()
-                CardRow(title: L("上限", "Limit"), subtitle: spentLine) {
+                CardRow(icon: "chart.bar", title: L("上限", "Limit"), subtitle: spentLine) {
                     HStack(spacing: Space.xs) {
                         TextField("$", value: Binding<Double>(
                             get: { settings.monthlySpendLimit },
@@ -1919,6 +2038,9 @@ private struct SpendLimitSection: View {
 private struct ModelField: View {
     @Binding var text: String
     let models: [APIClient.ModelInfo]
+    /// The field's width at the narrowest page and from the default page up (`WindowLayout.fieldWidth`).
+    var minimum: Double = 180
+    var maximum: Double = 270
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -1926,10 +2048,10 @@ private struct ModelField: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
-                // 270 from the default window up; narrower by what the page loses below it, down to 180. The
-                // container is the page's form, so the title keeps the room it has at the default size.
+                // `maximum` from the default window up; narrower by what the page loses below it, down to `minimum`. The
+                // container is the page's scroll view, so the title keeps the room it has at the default size.
                 .containerRelativeFrame(.horizontal) { page, _ in
-                    CGFloat(WindowLayout.fieldWidth(pageWidth: page, minimum: 180, maximum: 270))
+                    CGFloat(WindowLayout.fieldWidth(pageWidth: Double(page), minimum: minimum, maximum: maximum))
                 }
             ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
                 .equatable()
@@ -2005,17 +2127,21 @@ struct StylePage: View {
             CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.")) {
-                VocabularyChips(settings: settings)
-                CardDivider(inset: 0)
-                transferButtons
+                // One item: how many terms there are with Import and Export, and the terms as chips under its title.
+                VStack(alignment: .leading, spacing: 0) {
+                    CardRow(icon: "textformat.abc", title: Self.termCount(settings.vocabularyList.count)) {
+                        transferButtons
+                    }
+                    VocabularyChips(settings: settings)
+                }
             }
             CardSection(title: L("拼写", "Spelling")) {
-                CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
+                CardRow(icon: "text.viewfinder", title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
                         help: L("开始录音时，读取你正在输入的文本框里光标前后最多 1500 个字符，连同转写一起发给文字整理模型，只用来把你说到的名字和术语拼成那里的写法，不会把其中的内容抄进你的文字。密码框永远不会读取，这些文字也不会保存在历史记录里。",
                                 "When recording starts, up to 1,500 characters around your cursor in the field you're dictating into are read and sent with the transcript to your clean-up models, only so that the names and terms you say are spelled the way they appear there. Nothing from it is copied into your text. Password fields are never read, and the text isn't kept in History."),
                         isOn: $settings.useCursorContext)
                 CardDivider()
-                CardRow(title: L("从我的修改中学习", "Learn from my corrections"),
+                CardRow(icon: "lightbulb", title: L("从我的修改中学习", "Learn from my corrections"),
                         help: L("粘贴后如果你改了某个识别错的词（比如把 TypeList 改成 Typeless），离开输入框或发送后会自动把它加进词汇表。能读取的输入框直接比较前后内容；读不到的（微信、Firefox、Electron 应用等）会跟随你粘贴后的按键，但用中文、日文、韩文输入法打的字跟随不了。只学发音相近的改动，不学改写、改数字和普通词替换。一切都在本机完成。",
                                 "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't (WeChat, Firefox, Electron apps…), the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this Mac."),
                         isOn: $settings.learnFromEdits)
@@ -2026,22 +2152,19 @@ struct StylePage: View {
                 }
                 if !showAllLearned, learned.count > Self.learnedShown {
                     CardDivider()
-                    Button { showAllLearned = true } label: {
-                        Text(L("显示全部 \(learned.count) 个", "Show all \(learned.count)"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .rowPadding(.horizontal, Space.l)
-                            .rowPadding(.vertical, Space.s)
+                    CardRow(icon: "list.bullet", title: L("还有 \(learned.count - Self.learnedShown) 个", "\(learned.count - Self.learnedShown) more")) {
+                        Button(L("显示全部", "Show all")) { showAllLearned = true }
+                            .rowButton()
                     }
-                    .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
                 }
             }
             CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
+                // The field alone in its card, set in by the rows' inset all round.
                 NoteEditor(text: $settings.extraInstructions,
                            placeholder: L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
                                           "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
                            height: 88)
+                    .rowPadding(.all, RowMetrics.inset)
             }
             StyleSection(settings: settings)
             CardSection(title: L("快捷短语", "Snippets"),
@@ -2063,8 +2186,9 @@ struct StylePage: View {
 
     // MARK: Import and export
 
+    /// Import and Export, at the end of the vocabulary's first row.
     private var transferButtons: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Button { importVocabulary() } label: {
                 Label(L("导入…", "Import…"), systemImage: "square.and.arrow.down")
             }
@@ -2078,16 +2202,22 @@ struct StylePage: View {
             }
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
-            Spacer()
         }
-        .controlSize(.small)
-        .rowPadding(.horizontal, 12)
-        .rowPadding(.vertical, 8)
-        // On the row rather than the page, which already has the import confirmation: one alert per view.
+        .rowButton()
+        // On the buttons rather than the page, which already has the import confirmation: one alert per view.
         .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }), presenting: notice) { _ in
             Button(L("好", "OK")) {}
         } message: { notice in
             Text(notice.message)
+        }
+    }
+
+    /// The vocabulary's first row: how many terms it holds.
+    static func termCount(_ count: Int) -> String {
+        switch count {
+        case 0: return L("还没有词", "No terms yet")
+        case 1: return L("1 个词", "1 term")
+        default: return L("\(count) 个词", "\(count) terms")
         }
     }
 
@@ -2178,28 +2308,30 @@ private struct StyleSection: View {
 
     var body: some View {
         CardSection(title: L("写作风格", "Writing style"), footer: settings.learnStyle ? learner.problem : nil) {
-            CardRow(title: L("学习我的写作风格", "Learn my writing style"),
+            CardRow(icon: "textformat", title: L("学习我的写作风格", "Learn my writing style"),
                     help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                             "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
                     isOn: $settings.learnStyle)
             if settings.learnStyle {
-                CardDivider()
-                NoteEditor(text: $settings.styleNote,
-                           placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
-                                          "What's learned about how you write shows here. You can edit it too."),
-                           height: 120)
-                CardDivider(inset: 0)
-                HStack(spacing: 8) {
-                    Button(L("立即学习", "Learn Now")) { learner.learnNow() }
-                        .disabled(learner.isLearning)
-                    Button(L("清除", "Clear")) { learner.clear() }
-                        .disabled(learner.isLearning || settings.styleNote.isEmpty)
-                    if learner.isLearning { ProgressView().controlSize(.small) }
-                    Spacer()
+                // The note and its buttons belong to the switch above them: no line between, set in to its title.
+                VStack(alignment: .leading, spacing: Space.s) {
+                    NoteEditor(text: $settings.styleNote,
+                               placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
+                                              "What's learned about how you write shows here. You can edit it too."),
+                               height: 120)
+                    HStack(spacing: Space.s) {
+                        Button(L("立即学习", "Learn Now")) { learner.learnNow() }
+                            .disabled(learner.isLearning)
+                        Button(L("清除", "Clear")) { learner.clear() }
+                            .disabled(learner.isLearning || settings.styleNote.isEmpty)
+                        if learner.isLearning { ProgressView().controlSize(.small) }
+                        Spacer()
+                    }
+                    .rowButton()
                 }
-                .controlSize(.small)
-                .rowPadding(.horizontal, 12)
-                .rowPadding(.vertical, 8)
+                .rowPadding(.leading, RowMetrics.textInset)
+                .rowPadding(.trailing, RowMetrics.inset)
+                .rowPadding(.bottom, Space.m)
             }
         }
         .onChange(of: settings.learnStyle) { _, on in
@@ -2218,13 +2350,13 @@ private struct TranslationSection: View {
         CardSection(title: L("翻译", "Translation"),
                     help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                             "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
-            CardRow(title: L("翻译模式", "Translation mode"),
+            CardRow(icon: "translate", title: L("翻译模式", "Translation mode"),
                     subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次听写会翻译后再插入",
                                 "Hold the dictation shortcut and press \(chord.label) too: that dictation goes in translated"),
                     isOn: $settings.translationEnabled)
             if settings.translationEnabled {
                 CardDivider()
-                CardRow(title: L("翻译成", "Translate into")) {
+                CardRow(icon: "globe", title: L("翻译成", "Translate into")) {
                     Picker(L("翻译成", "Translate into"), selection: $settings.translationLanguage) {
                         ForEach(TranslationLanguage.allCases, id: \.self) { Text($0.nativeName).tag($0.rawValue) }
                         Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
@@ -2234,7 +2366,7 @@ private struct TranslationSection: View {
                 }
                 if settings.translationLanguage == AppSettings.otherTranslationLanguage {
                     CardDivider()
-                    CardRow(title: L("语言", "Language"),
+                    CardRow(icon: "character.bubble", title: L("语言", "Language"),
                             help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
                                     "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
                         TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")))
@@ -2248,7 +2380,7 @@ private struct TranslationSection: View {
                     }
                 }
                 CardDivider()
-                CardRow(title: L("切换键", "Switch key"),
+                CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         help: L("按住听写快捷键时按下它（左右两边都可以）",
                                 "Pressed while you hold the dictation shortcut (either side)")) {
                     Picker(L("切换键", "Switch key"), selection: $settings.translationChord) {
@@ -2264,7 +2396,9 @@ private struct TranslationSection: View {
 
 /// A multi-line field in a card's row, with a hint inside it while it's empty (none when `placeholder` is empty). The
 /// field look Home's Try-it box has: a 1 pt hairline at rest; while it has the focus, a 1.5 pt ink ring at 35 % and a
-/// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`).
+/// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`). Its place in the card is
+/// the caller's (WO-34): the rows' inset all round when it's alone in a card, the rows' text inset under the row it
+/// belongs to.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -2303,7 +2437,6 @@ struct NoteEditor: View {
                     .allowsHitTesting(false)
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
-            .rowPadding(.all, Space.m)
     }
 }
 
@@ -2360,11 +2493,12 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
 /// on Return (a pasted list is split at commas, 、 and line breaks). The stored value stays the comma-separated string
 /// the prompts and `VocabularyHints` read; adding goes through `importVocabulary`, so duplicates and over-long terms are
-/// left out as an import leaves them out.
+/// left out as an import leaves them out. Under the vocabulary's first row, set in to its title (WO-34).
 private struct VocabularyChips: View {
     @ObservedObject var settings: AppSettings
     @State private var entry = ""
     @State private var message: String?
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -2372,23 +2506,46 @@ private struct VocabularyChips: View {
                 ForEach(Array(settings.vocabularyList.enumerated()), id: \.offset) { index, term in
                     VocabularyChip(term: term) { remove(at: index) }
                 }
-                TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: 180)
-                    .onSubmit(add)
-                    .onChange(of: entry) {
-                        // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
-                        if entry.contains(where: Self.isSeparator) { add() }
-                    }
+                addField
             }
             if let message {
                 Text(message).textStyle(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 12)
+        .rowPadding(.leading, RowMetrics.textInset)
+        .rowPadding(.trailing, RowMetrics.inset)
+        .rowPadding(.bottom, Space.m)
+    }
+
+    /// The add field, the size of a chip: a + and the text in a dashed outline, solid ink while it has the focus.
+    private var addField: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "plus")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .textStyle(.body)
+                .multilineTextAlignment(.leading)
+                .focused($fieldFocused)
+                .frame(width: 140)
+                .onSubmit(add)
+                .onChange(of: entry) {
+                    // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
+                    if entry.contains(where: Self.isSeparator) { add() }
+                }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs)
+        .overlay(
+            Capsule().strokeBorder(fieldFocused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.18),
+                                   style: StrokeStyle(lineWidth: 1, dash: fieldFocused ? [CGFloat]() : [3, 2]))
+        )
+        .contentShape(Capsule())
+        .onTapGesture { fieldFocused = true }
+        .animation(Motion.reduced ? nil : Motion.quick, value: fieldFocused)
     }
 
     static func isSeparator(_ character: Character) -> Bool {
@@ -2423,7 +2580,8 @@ private struct VocabularyChips: View {
     }
 }
 
-/// A vocabulary term: the term in an ink outline, with a ✕ that removes it.
+/// A vocabulary term: the term on the rows' neutral tile fill (`Brand.tile`, as a row's icon sits on), in a capsule, with
+/// a ✕ that removes it (WO-34).
 private struct VocabularyChip: View {
     let term: String
     let onRemove: () -> Void
@@ -2444,80 +2602,88 @@ private struct VocabularyChip: View {
         .padding(.leading, Space.m)
         .padding(.trailing, Space.xs)
         .padding(.vertical, Space.xs)
-        .overlay(Capsule().strokeBorder(Brand.ink.opacity(0.4)))
+        .background(Capsule().fill(Brand.tile))
         .accessibilityElement(children: .contain)
     }
 }
 
-/// The snippets, each opening into an editor in place, and a new one added at the end.
+/// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in
+/// place, and a new one's editor at the end (WO-34).
 private struct SnippetList: View {
     @ObservedObject var settings: AppSettings
     /// The snippet open in the editor; a new one isn't in the list until it's saved.
     @State private var editing: Snippet?
 
+    /// A new snippet is being written (it isn't in the list yet).
+    private var addingNew: Bool {
+        guard let editing else { return false }
+        return !settings.snippets.contains { $0.id == editing.id }
+    }
+
     var body: some View {
-        if settings.snippets.isEmpty && editing == nil {
-            CardRow(title: L("还没有快捷短语", "No snippets yet"),
-                    subtitle: L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com")) {
-                Button(L("添加快捷短语", "Add Snippet")) { editing = Snippet(trigger: "", expansion: "") }
-            }
-        } else {
-            ForEach(Array(settings.snippets.enumerated()), id: \.element.id) { index, snippet in
-                if index > 0 { CardDivider() }
-                if editing?.id == snippet.id {
-                    SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
-                } else {
-                    SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
-                        if editing?.id == snippet.id { editing = nil }
-                        settings.deleteSnippet(snippet)
-                    })
-                }
-            }
-            if let editing, !settings.snippets.contains(where: { $0.id == editing.id }) {
-                if !settings.snippets.isEmpty { CardDivider() }
-                SnippetEditor(settings: settings, snippet: editing) { self.editing = nil }
+        CardRow(icon: "text.insert", title: Self.count(settings.snippets.count),
+                subtitle: settings.snippets.isEmpty
+                    ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : nil) {
+            Button(L("添加快捷短语", "Add Snippet")) { editing = Snippet(trigger: "", expansion: "") }
+                .rowButton()
+                .disabled(addingNew)
+        }
+        ForEach(settings.snippets, id: \.id) { snippet in
+            if editing?.id == snippet.id {
+                // An editor is a panel of its own, not a row: its line starts at the rows' inset.
+                CardDivider(inset: RowMetrics.inset)
+                SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
             } else {
                 CardDivider()
-                Button { editing = Snippet(trigger: "", expansion: "") } label: {
-                    Label(L("添加快捷短语", "Add Snippet"), systemImage: "plus")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .rowPadding(.horizontal, Space.l)
-                        .rowPadding(.vertical, Space.s)
-                }
-                .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
+                SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
+                    if editing?.id == snippet.id { editing = nil }
+                    settings.deleteSnippet(snippet)
+                })
             }
+        }
+        if let editing, addingNew {
+            CardDivider(inset: RowMetrics.inset)
+            SnippetEditor(settings: settings, snippet: editing) { self.editing = nil }
+        }
+    }
+
+    /// The first row's title.
+    static func count(_ count: Int) -> String {
+        switch count {
+        case 0: return L("还没有快捷短语", "No snippets yet")
+        case 1: return L("1 个快捷短语", "1 snippet")
+        default: return L("\(count) 个快捷短语", "\(count) snippets")
         }
     }
 }
 
+/// A snippet as a row: its trigger as the title, the start of what it inserts under it, and Edit and Delete. Clicking the
+/// row edits it too.
 private struct SnippetRow: View {
     let snippet: Snippet
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snippet.trigger).textStyle(.headline)
-                    Text(snippet.expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ "))
-                        .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+        CardRow(icon: "note.text", title: snippet.trigger, subtitle: Self.preview(snippet.expansion)) {
+            HStack(spacing: Space.xs) {
+                Button(action: onEdit) { Image(systemName: "pencil") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("编辑快捷短语", "Edit snippet"))
+                    .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
+                Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("删除", "Delete"))
+                    .accessibilityLabel(L("删除", "Delete"))
             }
-            .buttonStyle(.plain)
-            Button(action: onEdit) { Image(systemName: "pencil") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("编辑快捷短语", "Edit snippet"))
-                .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
-            Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("删除", "Delete"))
-                .accessibilityLabel(L("删除", "Delete"))
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 8)
+        .onTapGesture(perform: onEdit)
+    }
+
+    /// The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.
+    static func preview(_ expansion: String) -> String {
+        let line = expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
+        return line.count > 60 ? String(line.prefix(60)) + "…" : line
     }
 }
 
@@ -2548,7 +2714,7 @@ private struct SnippetEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             TextField(L("触发词，比如：我的邮箱", "Trigger, e.g. my email"), text: $trigger, prompt: Text(L("触发词，比如：我的邮箱", "Trigger, e.g. my email")))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
@@ -2556,26 +2722,14 @@ private struct SnippetEditor: View {
                 .onChange(of: trigger) {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
-            TextEditor(text: $expansion)
-                .textStyle(.body)
-                .scrollContentBackground(.hidden)
-                .padding(Space.s)
-                .frame(height: 100)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
-                .overlay(alignment: .topLeading) {
-                    if expansion.isEmpty {
-                        Text(L("替换成的内容，可以多行", "What goes in instead (can be several lines)"))
-                            .textStyle(.body).foregroundStyle(.tertiary)
-                            .padding(.horizontal, Space.s + 5).padding(.vertical, Space.s) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                            .allowsHitTesting(false)
-                    }
-                }
+            // The page's one field look for text of several lines (the clean-up preferences' and the style note's).
+            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100)
                 .onChange(of: expansion) {
                     if expansion.count > SnippetExpander.maxExpansionLength {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
                         .textStyle(.caption).foregroundStyle(.orange)
@@ -2588,32 +2742,33 @@ private struct SnippetEditor: View {
                                                  expansion: expansion))
                     onDone()
                 }
+                // The accent, as Windows' Save.
+                .buttonStyle(.borderedProminent)
                 .disabled(!canSave)
             }
-            .controlSize(.small)
+            .rowButton()
         }
-        .rowPadding(.horizontal, Space.l)
+        .rowPadding(.horizontal, RowMetrics.inset)
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 }
 
+/// A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.
 private struct LearnedTermRow: View {
     let learned: LearnedTerm
     let onForget: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            Text(learned.term).textStyle(.headline)
-            Text(L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", ")))
-                .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 8)
-            Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
-            Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+        CardRow(icon: "character.book.closed", title: learned.term,
+                subtitle: L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", "))) {
+            HStack(spacing: Space.s) {
+                Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
+                Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+                    .accessibilityLabel(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+            }
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 8)
     }
 }
 

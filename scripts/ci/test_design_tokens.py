@@ -57,6 +57,8 @@ REQUIRED_TOKENS = {
     "hud.danger",
     "keycap.face", "keycap.border", "keycap.lip",
     "selection.soft",
+    # WO-32: the neutral tile under a settings row's icon.
+    "tile",
     # WO-25: the heatmap's in-between levels, opaque, so that they stay amber in Dark mode.
     "heat.1", "heat.2", "heat.3",
 }
@@ -83,8 +85,9 @@ PLATFORM_METRICS = {
     # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.
     "motion.quick": (0.12, 0.083), "motion.standard": (0.3, 0.167), "motion.emphasized": (0.42, 0.333),
 }
-# Numbers only one platform has: macOS' banner and card radii, Windows 11's overlay radius.
-PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.card": "macOS", "radius.overlay": "Windows"}
+# Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
+# the row icon's tile, `radius.tile`, are the same on both since WO-32.)
+PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows"}
 # Every number both platforms must define.
 REQUIRED_METRICS = {
     *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),
@@ -93,6 +96,8 @@ REQUIRED_METRICS = {
     "radius.control", "radius.keycap", "motion.quick", "motion.standard", "motion.emphasized",
     # WO-20: how long a "Copied" / ✓ holds, the same on both.
     "motion.feedback",
+    # WO-32: a card's corners and the tile under a settings row's icon, the same on both.
+    "radius.card", "radius.tile",
 }
 
 TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")

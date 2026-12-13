@@ -4,6 +4,19 @@
 both platforms, judged (Σ 694.625, 6.946; about 6.96 with the must-fixes, which landed in `d8087b9`) and bumped to
 **2.14.0**. Next: merge PR #89 into `main`; the owner pushes the `2.14.0` tag.*
 
+## The owner's feedback on 2.14.0 (Dec 13, round 8 input; record only until he says go)
+
+1. **The sidebar flicker is not fixed.** Opening the main window from the menu bar still flickers the whole left
+   sidebar (Search, Home, History, …), almost every time. WO-28's cause (the popover's fade and a key-window bounce)
+   was wrong or incomplete: find the real cause, with evidence, before changing code.
+2. **Home has too much text.** "speaking and waiting counted / vs. typing at {wpm} wpm" doesn't earn its place: the rule
+   belongs in the help popover only.
+3. **The Spend card leaves a large empty space** under "This month".
+4. **Every page still doesn't look good** (General, Shortcut, Vocabulary & Style, Apps, Providers, Models, Home). The
+   features are fine; round 8 is about visual quality and UI bugs, with much more effort than small polish. The Judge
+   weights looks heavily, and Workers may redo page layouts. Still: Windows and macOS together; no feature or setting
+   removed.
+
 ## Round 7 in one table (the owner's notes of Dec 12)
 
 | Note | Order | What landed |
@@ -185,3 +198,17 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
   allowance. A macOS build takes 25–40 minutes: start one per batch.
 - **Workers should commit after each platform.** Worktrees made by the Agent tool may start from `main`, so Workers
   must run `git merge --ff-only claude/evolution-round-2` first.
+
+## Round 8 (2.14.1, Dec 13)
+
+- Flicker: macOS sidebar alternated material and near-black because SwiftUI reset the table's highlight style on each
+  update and `.none` makes NSTableView draw an opaque background; the probe now clears the table and scroll view
+  backgrounds every time (8e87d70). Needs the owner's check on a Mac: `app.log` shows `sidebar-highlight reset`.
+- WO-32: one row/card look (icon tiles, 12 radius cards, hairlines) on General and Shortcut, shared components.
+- WO-33: Home says less (one-line header, hero without caption, Spend as three even rows with the month's split bar).
+- WO-34 / WO-35: Vocabulary & Style, Apps, Providers, Models moved to the card look on both apps.
+- Must-fixes after the pictures: Models' provider pop-up back over its model field (one line squeezed the title and held
+  the macOS window past its minimum); macOS title row centred in the scroll content's width; Windows snapshot finds the
+  Shortcut links' FoldGroup.
+- Left for later: WO-34 asked for a SectionBody divider-inset hook in DesignSystem.cs (snippet editor line at 14/16);
+  Home's HomeCard could become the shared Card; History not restyled this round.

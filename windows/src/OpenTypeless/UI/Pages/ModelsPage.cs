@@ -34,7 +34,7 @@ public sealed class ModelsPage : PageBase
     private readonly PriceEditor _sttBackupPrice = new(speech: true);
     private readonly HostPicker _sttHost = new(speech: true);
     private readonly HostPicker _chatHost = new(speech: false);
-    private readonly HostPicker _backupHost = new(speech: false);
+    private readonly HostPicker _backupHost = new(speech: false, folded: true);
     /// <summary>The on-device model's row (while on-device is chosen), its progress bar while it downloads, and the state it shows.</summary>
     private CardRow? _modelRow;
     private ProgressBar? _modelBar;
@@ -107,8 +107,13 @@ public sealed class ModelsPage : PageBase
         _sttBackupPrice.Show(_settings.SttBackupProvider, _settings.SttBackupModel);
     }
 
-    private static CardRow PriceRow(PriceEditor editor) =>
-        new() { Glyph = Glyphs.Money, Title = L("价格", "Price"), Trailing = editor };
+    /// <summary>A Price row: with its icon at the top of a card, without one inside a fold (whose rows have none, WO-35).</summary>
+    private static CardRow PriceRow(PriceEditor editor, bool folded = false)
+    {
+        var row = new CardRow { Title = L("价格", "Price"), Trailing = editor };
+        if (!folded) row.Glyph = Glyphs.Money;
+        return row;
+    }
 
     private string VocabularyHintNote() => VocabularyHints.StyleFor(_settings.SttProvider, _settings.SttModel) != null
         ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
@@ -172,12 +177,12 @@ public sealed class ModelsPage : PageBase
         }
     }
 
-    /// <summary>A step's provider over its model's field (WO-29): the two together, at the end of the model's row.</summary>
+    /// <summary>
+    /// A step's provider over its model's field (WO-29), at the end of the model's row, as on macOS. WO-35 put them on one
+    /// line, but at the window's minimum that cut the model's ID short and wrapped the price under the row's title.
+    /// </summary>
     private static StackPanel ProviderAndModel(DropDownButton provider, ModelField model)
-    {
-        provider.HorizontalAlignment = HorizontalAlignment.Right;
-        return new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
-    }
+        => new() { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
 
     private void Render()
     {
@@ -317,7 +322,7 @@ public sealed class ModelsPage : PageBase
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(strengthPicker, L("用 AI 整理文字", "Clean up with AI"));
         polish.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Paragraph, Title = L("用 AI 整理文字", "Clean up with AI"),
+            Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"),
             Subtitle = StrengthSubtitle(_settings.PolishStrength),
             Help = StrengthHelp,
             Trailing = strengthPicker,
@@ -389,7 +394,7 @@ public sealed class ModelsPage : PageBase
         };
         group.Add(new CardRow
         {
-            Glyph = Glyphs.Backup, Title = BackupTitle,
+            Title = BackupTitle,
             Help = L("某一段比平时慢很多（按音频长度和最近的速度估算）或者失败时，同时请求备用服务商，用先返回的那个",
                      "If a segment takes much longer than usual (judged by its length and recent speed) or fails, the backup is asked too and the first answer wins"),
             Trailing = sttBackup,
@@ -398,16 +403,16 @@ public sealed class ModelsPage : PageBase
         {
             group.Add(new CardRow
             {
-                Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
+                Title = L("备用服务商", "Backup provider"),
                 Trailing = ProviderPicker(_settings.SttBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), _settings.SelectSttBackupProvider),
             });
-            _sttBackupRow = new CardRow { Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"), Trailing = _sttBackupField };
+            _sttBackupRow = new CardRow { Title = L("备用模型 ID", "Backup model ID"), Trailing = _sttBackupField };
             _sttBackupPrice.ModelRow = _sttBackupRow;
             _sttBackupPrice.ModelHelp = () => L("选一个不同厂商的模型，两边不容易同时变慢", "Pick a model from another vendor so both are rarely slow at once");
             group.Add(_sttBackupRow);
             if (_settings.SttBackupProvider != ProviderId.OpenRouter)
             {
-                var sttBackupPriceRow = PriceRow(_sttBackupPrice);
+                var sttBackupPriceRow = PriceRow(_sttBackupPrice, folded: true);
                 _sttBackupPrice.Row = sttBackupPriceRow;
                 group.Add(sttBackupPriceRow);
             }
@@ -416,7 +421,7 @@ public sealed class ModelsPage : PageBase
         offline.Toggled += (_, _) => _settings.OnDeviceWhenOffline = offline.IsOn;
         group.Add(new CardRow
         {
-            Glyph = Glyphs.Shield, Title = L("离线时用本机识别", "Use on-device recognition when offline"),
+            Title = L("离线时用本机识别", "Use on-device recognition when offline"),
             Help = L("网络断开时，在这台电脑上用本机模型转写，听写照样出字。准确率不如云端模型，并且要先下载本机语音模型（SenseVoice Small，支持中文、英语、日语、韩语和粤语）。文字整理也需要网络：离线时文字按识别结果直接插入。",
                      "When the network is down, speech is recognised on this PC with the on-device model, so dictation still gives you text. It's less accurate than cloud models and needs the on-device speech model downloaded first (SenseVoice Small: Chinese, English, Japanese, Korean and Cantonese). Clean-up needs the network too: offline, the text goes in as recognised."),
             Trailing = offline,
@@ -425,7 +430,7 @@ public sealed class ModelsPage : PageBase
         {
             _modelRow = new CardRow
             {
-                Glyph = Glyphs.Download, Title = L("语音模型", "Speech model"),
+                Title = L("语音模型", "Speech model"),
                 Help = L("第一次使用前从 Hugging Face 下载一次，校验后保存在这台电脑上，随时可以移除。模型：SenseVoice Small（FunAudioLLM / 阿里巴巴，FunASR 模型许可）。",
                          "Downloaded once from Hugging Face, checked and kept on this PC; remove it any time. Model: SenseVoice Small by FunAudioLLM (Alibaba), FunASR Model License."),
             };
@@ -457,21 +462,21 @@ public sealed class ModelsPage : PageBase
         }, backup);
         group.Add(new CardRow
         {
-            Glyph = Glyphs.Cloud, Title = L("备用服务商", "Backup provider"),
+            Title = L("备用服务商", "Backup provider"),
             Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
             {
                 _settings.SelectPolishBackupProvider(id);
                 _controller.RefreshModelInfo();
             }),
         });
-        _backupRow = new CardRow { Glyph = Glyphs.Brain, Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
+        _backupRow = new CardRow { Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
         _backupPrice.ModelRow = _backupRow;
         _backupPrice.ModelHelp = () => L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once");
         group.Add(_backupRow);
         _backupHost.AddTo(group);
         if (_settings.PolishBackupProvider != ProviderId.OpenRouter)
         {
-            var backupPriceRow = PriceRow(_backupPrice);
+            var backupPriceRow = PriceRow(_backupPrice, folded: true);
             _backupPrice.Row = backupPriceRow;
             group.Add(backupPriceRow);
         }
@@ -493,8 +498,8 @@ public sealed class ModelsPage : PageBase
         var percent = (int)Math.Round(SpendLimit.WarningFraction * 100);
         section.Body.Add(new CardRow
         {
+            // What it does is in its "?": a reminder only, never a stop.
             Glyph = Glyphs.Money, Title = L("每月花费上限", "Monthly spending limit"),
-            Subtitle = L("快到和到达上限时提醒你，听写不受影响", "A reminder near and at the limit; dictation keeps working"),
             Help = L($"本月花费到上限的 {percent}% 时提醒一次，到上限时再提醒一次，在听写后的录音浮窗里。只是提醒，不会停止或取消听写。只计入知道价格的请求：OpenRouter 的请求，以及在本页填了价格的其他服务商的模型。按本地时间的自然月计算，每月 1 日重新开始；调高上限后，提醒也会重新开始。",
                      $"You're reminded in the capsule after a dictation once this month's spend reaches {percent}% of the limit, and again when it reaches the limit. It's only a reminder: no dictation is stopped or cancelled. Only requests with a known price count: OpenRouter's, and other providers' models you've entered a price for on this page. Months follow your local time and start over on the 1st, and so do the reminders when you raise the limit."),
             Trailing = enabled,
@@ -701,6 +706,13 @@ internal sealed class ModelField : UserControl
     /// title. At the window's minimum the row is about 540 wide, so the field gives the title room before it would wrap.
     /// </summary>
     private const double RowReserve = 330;
+    /// <summary>
+    /// Beside the provider's button (WO-35): 220 at most, so the price under the row's short title ("Model") keeps to one
+    /// line, down to 160; the row also keeps the button's room (about 140), and 100 for the title rather than 200.
+    /// </summary>
+    private const double BesideMaxTextWidth = 220, BesideMinTextWidth = 160, BesideRowReserve = 370;
+
+    private readonly double _maxWidth, _minWidth, _reserve;
 
     private readonly TextBox _text = new()
     {
@@ -714,8 +726,13 @@ internal sealed class ModelField : UserControl
 
     public Action<string>? TextChanged;
 
-    public ModelField(bool speech)
+    /// <param name="besideProvider">The field shares its row with the provider's button (the main models' rows).</param>
+    public ModelField(bool speech, bool besideProvider = false)
     {
+        _maxWidth = besideProvider ? BesideMaxTextWidth : MaxTextWidth;
+        _minWidth = besideProvider ? BesideMinTextWidth : MinTextWidth;
+        _reserve = besideProvider ? BesideRowReserve : RowReserve;
+        _text.Width = _maxWidth;
         _text.TextChanged += (_, _) =>
         {
             if (!_setting) TextChanged?.Invoke(_text.Text.Trim());
@@ -747,7 +764,7 @@ internal sealed class ModelField : UserControl
     private void Fit(double rowWidth)
     {
         if (rowWidth <= 0) return;
-        var width = Math.Clamp(rowWidth - RowReserve, MinTextWidth, MaxTextWidth);
+        var width = Math.Clamp(rowWidth - _reserve, _minWidth, _maxWidth);
         if (_text.Width != width) _text.Width = width;
     }
 
@@ -987,10 +1004,12 @@ internal sealed class HostPicker
     private string? _loaded;
     private int _version;
 
-    public HostPicker(bool speech)
+    /// <param name="folded">The row goes inside a fold, whose rows have no icon (WO-35).</param>
+    public HostPicker(bool speech, bool folded = false)
     {
         _speech = speech;
-        _row = new CardRow { Glyph = Glyphs.Server, Title = L("托管方", "Host") };
+        _row = new CardRow { Title = L("托管方", "Host") };
+        if (!folded) _row.Glyph = Glyphs.Server;
         SetVisible(false);
     }
 
@@ -1124,15 +1143,19 @@ internal sealed class HostPicker
 }
 
 /// <summary>
-/// A group of settings folded under one row (WO-29), on one card as a SettingsExpander is: the header row (its title, a
-/// one-line summary while closed, an optional switch, and a chevron that opens and closes the group), then its rows,
-/// set in under the header's title with a hairline between them. The rows stay in the tree while closed (hidden), so a
-/// landing can open the group and find its row (<see cref="PageBase.Land"/>).
+/// A group of settings folded under one row (WO-29), on one card as a SettingsExpander is: the header row (its icon and
+/// title, a one-line summary while closed, an optional switch, and a chevron that opens and closes the group), then its
+/// rows, without icons of their own, their text where the header's title starts (<see cref="CardRow.TextInsetWithIcon"/>,
+/// WO-35) and a hairline between them from there. The rows stay in the tree while closed (hidden), so a landing can open
+/// the group and find its row (<see cref="PageBase.Land"/>).
 /// </summary>
 internal sealed class FoldGroup : UserControl
 {
+    /// <summary>How far the rows are set in, on top of their own inset: their text then starts under the header's title.</summary>
+    private const double RowIndent = CardRow.TextInsetWithIcon - CardRow.Inset;
+
     private readonly CardRow _header;
-    private readonly StackPanel _rows = new() { Padding = new Thickness(36, 0, 0, 0) };
+    private readonly StackPanel _rows = new() { Padding = new Thickness(RowIndent, 0, 0, 0) };
     private readonly FontIcon _glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Ui.Secondary);
     private readonly RotateTransform _turn = new();
     private readonly Button _chevron;
@@ -1196,7 +1219,8 @@ internal sealed class FoldGroup : UserControl
     /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>
     public void Add(UIElement element)
     {
-        var divider = new CardDivider { Inset = 0, Visibility = element.Visibility };
+        // From where the rows' text starts, as the section's own hairlines do.
+        var divider = new CardDivider { Inset = CardRow.Inset, Visibility = element.Visibility };
         element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) => divider.Visibility = ((UIElement)sender).Visibility);
         _dividers[element] = divider;
         _rows.Children.Add(divider);

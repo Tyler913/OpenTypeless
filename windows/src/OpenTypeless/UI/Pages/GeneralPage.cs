@@ -79,7 +79,6 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.TextStyle, Title = L("贴合前后文", "Fit to surrounding text"),
-            Subtitle = L("按光标前后的文字调整空格和大小写", "Adjusts spacing and capitals at the cursor"),
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
@@ -106,7 +105,7 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Volume, Title = L("提示音", "Sounds"),
-            Subtitle = L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
+            Help = L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
             Trailing = Toggle(_settings.PlaySounds, on => _settings.PlaySounds = on),
         });
         dictation.Body.Add(new CardDivider());
@@ -121,7 +120,6 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Eye, Title = L("实时预览（测试版）", "Live preview (beta)"),
-            Subtitle = L("说话时在录音条上方显示文字", "Shows your words above the capsule as you talk"),
             Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
                      "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
             Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
@@ -196,7 +194,6 @@ public sealed class GeneralPage : PageBase
         _microphone.Body.Add(new CardRow
         {
             Glyph = Glyphs.Flash, Title = L("预热麦克风", "Keep microphone ready"),
-            Subtitle = L("按下快捷键立刻开始录音", "Recording starts the instant you press the key"),
             Help = L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（蓝牙耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                      "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with Bluetooth headsets). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
             Trailing = Toggle(_settings.KeepMicrophoneWarm, on => _settings.KeepMicrophoneWarm = on),
@@ -353,8 +350,11 @@ public sealed class GeneralPage : PageBase
         return about;
     }
 
-    /// <summary>A row of About: an icon-only button at its end opens the page in the browser, named (and with a tooltip saying) what it does.</summary>
-    private static CardRow AboutRow(string glyph, string title, string subtitle, string action, Uri url)
+    /// <summary>
+    /// A row of About: a word about the page behind the row's "?" (WO-32: the title says enough on its own), and an
+    /// icon-only button at its end that opens the page in the browser, named (and with a tooltip saying) what it does.
+    /// </summary>
+    private static CardRow AboutRow(string glyph, string title, string help, string action, Uri url)
     {
         var open = new Button
         {
@@ -364,7 +364,7 @@ public sealed class GeneralPage : PageBase
         };
         Ui.Label(open, action);
         open.Click += (_, _) => Updater.OpenInBrowser(url);
-        return new CardRow { Glyph = glyph, Title = title, Subtitle = subtitle, Trailing = open };
+        return new CardRow { Glyph = glyph, Title = title, Help = help, Trailing = open };
     }
 
     /// <summary>The platform a settings file says it was written on.</summary>
@@ -429,13 +429,13 @@ public sealed class GeneralPage : PageBase
         _updates.Footer = manual != null && unclean != null ? manual + "\n" + unclean : manual ?? unclean;
         _updates.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Rocket,
+            Glyph = Glyphs.Download,
             Title = $"OpenTypeless {_updater.CurrentVersion}",
             Subtitle = UpdateStatus(), Trailing = UpdateAction(),
         });
         if (_updater.Update is { } update)
         {
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
             if (_updater.CanSkip)
             {
                 var skip = new Button { Content = L("跳过此版本", "Skip this version") };
@@ -471,10 +471,10 @@ public sealed class GeneralPage : PageBase
         _updates.Body.Add(new CardDivider());
         _updates.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Page, Title = L("诊断信息", "Diagnostics"),
+            Glyph = Glyphs.DataUsage, Title = L("诊断信息", "Diagnostics"),
             Help = L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
                      "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report"),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { showLog, copy } },
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { showLog, copy } },
         });
     }
 

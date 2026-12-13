@@ -574,3 +574,21 @@ Release target: 2.14.0.*
 - Merge order: WO-30, WO-29, WO-28, WO-31 (Home last, so its caption matches WO-30's rule).
 - The capsule's look stays frozen; `AudioRecorder*` and `SessionController.swift` lines 150–900 untouched; PR #85
   untouched.
+
+# Round 8 (2.14.1)
+
+*Judge, 2026-12-13. From the owner's feedback on 2.14.0 (`../HANDOFF.md`): the sidebar still flickers when Settings
+opens from the menu bar; Home says too much and its Spend card has a hole; every page still doesn't look good, and UI
+quality is now the main push. Starting point: `main` at 2.14.0. Release target: 2.14.1 (the owner's ask).*
+
+- **Flicker (done by the Judge, `8e87d70`):** the cause found this time is the sidebar's table being switched between
+  highlight styles: `.none` (set by `SystemSelectionHidden`) draws an opaque near-black background, `.sourceList`
+  (which SwiftUI puts back on each list update) draws none, and opening from the panel updates the list several times
+  in a row. The table and its scroll views now never draw a background, and each reset is logged.
+- **Phase A (parallel):** [WO-32](WO-32-one-look-general-shortcut.md) builds the shared look (row icons on both apps,
+  roomier rows, cards with an edge, section rhythm, a content column, less text) and applies it to General and
+  Shortcut; [WO-33](WO-33-home-says-less.md) makes Home say less and fill its space.
+- **Phase B (after WO-32 merges):** the other pages take WO-32's look: Vocabulary & Style and Apps; Providers and
+  Models; History if time allows.
+- Rules as before: Windows and macOS together; no feature or setting removed; search and landing find every row; HUD
+  frozen; `AudioRecorder*` and `SessionController.swift` 150–900 untouched.

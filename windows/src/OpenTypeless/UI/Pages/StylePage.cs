@@ -18,6 +18,8 @@ public sealed class StylePage : PageBase
     /// <summary>The vocabulary's terms as chips, then the field that adds more.</summary>
     private readonly ChipPanel _chips = new();
     private readonly TextBox _addTerm = new() { Width = 180, PlaceholderText = L("添加词条", "Add a term") };
+    /// <summary>The vocabulary's first row: how many terms it holds, with Import and Export (WO-34).</summary>
+    private readonly CardRow _vocabularyRow = new() { Glyph = Glyphs.Font };
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the chips.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
     private readonly DropDownButton _export = new();
@@ -58,7 +60,8 @@ public sealed class StylePage : PageBase
     /// </summary>
     private readonly CardSection _style = new() { Title = L("写作风格", "Writing style") };
     private readonly TextBox _styleNote;
-    private readonly StackPanel _styleButtons;
+    /// <summary>The note and its buttons, under the switch and set in to its title, shown while learning is on.</summary>
+    private readonly StackPanel _styleDetails;
     private readonly Button _learnNow = new() { Content = L("立即学习", "Learn Now") };
     private readonly Button _clearStyle = new() { Content = L("清除", "Clear") };
     private readonly ProgressRing _learning = new() { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
@@ -72,19 +75,22 @@ public sealed class StylePage : PageBase
             Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                      "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
         };
-        vocabulary.Body.Add(VocabularyEditor());
-        vocabulary.Body.Add(new CardDivider { Inset = 0 });
-        vocabulary.Body.Add(TransferButtons());
+        // One item: how many terms there are with Import and Export, and the terms as chips under its title.
+        _vocabularyRow.Trailing = TransferButtons();
+        vocabulary.Body.Add(new StackPanel { Children = { _vocabularyRow, VocabularyEditor() } });
         Body.Children.Add(vocabulary);
 
         RenderLearning();
         Body.Children.Add(_spelling);
 
         var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
-        preferences.Body.Add(Editor(_settings.ExtraInstructions, 88,
-                                    L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
-                                      "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
-                                    text => _settings.ExtraInstructions = text));
+        // The field alone in its card, set in by the rows' inset all round.
+        var instructions = Editor(_settings.ExtraInstructions, 88,
+                                  L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
+                                    "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
+                                  text => _settings.ExtraInstructions = text);
+        instructions.Margin = new Thickness(CardRow.Inset);
+        preferences.Body.Add(instructions);
         Body.Children.Add(preferences);
 
         // Writing style: the note and its buttons show while the switch is on.
@@ -95,26 +101,29 @@ public sealed class StylePage : PageBase
             if (!learnStyle.IsOn) StyleLearner.Shared.SwitchedOff();
             UpdateStyle();
         };
-        _style.Body.Add(new CardRow
+        var learnRow = new CardRow
         {
             Glyph = Glyphs.TextStyle, Title = L("学习我的写作风格", "Learn my writing style"),
             Help = L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                      "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
             Trailing = learnStyle,
-        });
+        };
         _styleNote = Editor(_settings.StyleNote, 120, L("学到的写作习惯会显示在这里，你也可以自己修改。",
                                                         "What's learned about how you write shows here. You can edit it too."),
                             text => _settings.StyleNote = text);
-        _style.Body.Add(_styleNote);
-        _style.Body.Add(new CardDivider { Inset = 0 });
         _learnNow.Click += (_, _) => StyleLearner.Shared.LearnNow();
         _clearStyle.Click += (_, _) => StyleLearner.Shared.Clear();
-        _styleButtons = new StackPanel
+        // The note and its buttons belong to the switch above them: no line between, set in to its title (WO-34).
+        _styleDetails = new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 8, 12, 8),
-            Children = { _learnNow, _clearStyle, _learning },
+            Spacing = Space.S, Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
+            Children =
+            {
+                _styleNote,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _learnNow, _clearStyle, _learning } },
+            },
         };
-        _style.Body.Add(_styleButtons);
+        _style.Body.Add(new StackPanel { Children = { learnRow, _styleDetails } });
         UpdateStyle();
         Body.Children.Add(_style);
 
@@ -134,7 +143,7 @@ public sealed class StylePage : PageBase
         language.SelectedIndex = Math.Max(0, Array.IndexOf(codes, _settings.TranslationLanguage));
         language.SelectionChanged += (_, _) => _settings.TranslationLanguage = codes[Math.Max(0, language.SelectedIndex)];
         AddTranslationDetail(new CardDivider());
-        AddTranslationDetail(new CardRow { Glyph = Glyphs.Translate, Title = L("翻译成", "Translate into"), Trailing = language });
+        AddTranslationDetail(new CardRow { Glyph = Glyphs.Globe, Title = L("翻译成", "Translate into"), Trailing = language });
 
         var otherName = new TextBox { Text = _settings.TranslationOtherLanguage, Width = 180, PlaceholderText = L("语言", "Language") };
         otherName.TextChanged += (_, _) => _settings.TranslationOtherLanguage = otherName.Text;
@@ -175,8 +184,7 @@ public sealed class StylePage : PageBase
     {
         var on = _settings.LearnStyle;
         var learner = StyleLearner.Shared;
-        _styleNote.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        _styleButtons.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        _styleDetails.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         _learnNow.IsEnabled = !learner.IsLearning;
         _clearStyle.IsEnabled = !learner.IsLearning && _settings.StyleNote.Length > 0;
         _learning.Visibility = learner.IsLearning ? Visibility.Visible : Visibility.Collapsed;
@@ -231,11 +239,7 @@ public sealed class StylePage : PageBase
                 break;
             case nameof(AppSettings.Vocabulary):
                 // A term was added, removed, learned or forgotten: show the chips again (the add field keeps its text).
-                DispatcherQueue.TryEnqueue(() =>
-                {
-                    RenderChips();
-                    _export.IsEnabled = _settings.VocabularyList.Count > 0;
-                });
+                DispatcherQueue.TryEnqueue(RenderChips);
                 break;
         }
     }
@@ -252,6 +256,8 @@ public sealed class StylePage : PageBase
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, L("添加词条", "Add a term"));
         _addTerm.VerticalAlignment = VerticalAlignment.Center;
+        // The size and corners of a chip, so it reads as the next one.
+        _addTerm.CornerRadius = new CornerRadius(ChipHeight / 2);
         _addTerm.KeyDown += (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
@@ -285,7 +291,12 @@ public sealed class StylePage : PageBase
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderChips();
-        return new StackPanel { Spacing = Space.S, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Children = { _chips, _vocabularyMessage } };
+        // Under the vocabulary's first row, set in to its title (WO-34).
+        return new StackPanel
+        {
+            Spacing = Space.S, Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
+            Children = { _chips, _vocabularyMessage },
+        };
     }
 
     /// <summary>Where a typed or pasted list is split: the vocabulary's own separators plus the ideographic comma.</summary>
@@ -318,9 +329,14 @@ public sealed class StylePage : PageBase
         RenderChips();
     }
 
-    /// <summary>The chips for the vocabulary as it is now, then the add field (kept, with whatever is typed in it).</summary>
+    /// <summary>
+    /// The chips for the vocabulary as it is now, then the add field (kept, with whatever is typed in it), and the count
+    /// and Export in the first row.
+    /// </summary>
     private void RenderChips()
     {
+        _vocabularyRow.Title = TermCount(_settings.VocabularyList.Count);
+        _export.IsEnabled = _settings.VocabularyList.Count > 0;
         var hadFocus = _addTerm.FocusState != FocusState.Unfocused;
         _chips.Children.Clear();
         var terms = _settings.VocabularyList;
@@ -329,7 +345,21 @@ public sealed class StylePage : PageBase
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>A term in an ink outline, with a ✕ that removes it.</summary>
+    /// <summary>A chip's height: the add field's (a TextBox's own), so a row of chips and the field line up.</summary>
+    private const double ChipHeight = 32;
+
+    /// <summary>The vocabulary's first row: how many terms it holds.</summary>
+    private static string TermCount(int count) => count switch
+    {
+        0 => L("还没有词", "No terms yet"),
+        1 => L("1 个词", "1 term"),
+        _ => L($"{count} 个词", $"{count} terms"),
+    };
+
+    /// <summary>
+    /// A term on the rows' neutral tile fill (<see cref="Brand.Tile"/>, as a row's icon sits on), in a capsule, with a ✕
+    /// that removes it (WO-34), as on macOS.
+    /// </summary>
     private Border VocabularyChip(string term, int index)
     {
         var text = Ui.Text(term, TextRole.Body);
@@ -339,7 +369,7 @@ public sealed class StylePage : PageBase
         var remove = new Button
         {
             Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
-            Padding = new Thickness(4),
+            Padding = new Thickness(Space.XS),
             MinWidth = 0,
             MinHeight = 0,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -348,15 +378,20 @@ public sealed class StylePage : PageBase
         };
         Ui.Label(remove, L($"移除 {term}", $"Remove {term}"));
         remove.Click += (_, _) => RemoveTerm(index);
-        return new Border
+        var chip = new Border
         {
-            // Ink at 40 %, as on macOS: an outline, never a filled tile.
-            BorderBrush = Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.4),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(Space.M, 1, 2, 1),
-            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, remove } },
+            Background = Brand.TileBrush(Brand.ThemeOf(this)),
+            CornerRadius = new CornerRadius(ChipHeight / 2),
+            MinHeight = ChipHeight,
+            Padding = new Thickness(Space.M, 0, Space.XS, 0),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
+                Children = { text, remove },
+            },
         };
+        chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
+        return chip;
     }
 
     // MARK: Import and export
@@ -383,11 +418,8 @@ public sealed class StylePage : PageBase
         _export.Flyout = new MenuFlyout { Items = { asCsv, asText } };
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
 
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(12, 8, 12, 8),
-            Children = { import, _export },
-        };
+        // At the end of the vocabulary's first row.
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { import, _export } };
     }
 
     /// <summary>Reads the file, then asks before adding what's new to the vocabulary.</summary>
@@ -502,104 +534,68 @@ public sealed class StylePage : PageBase
         }
         if (_showAllLearned || learned.Count <= LearnedShown) return;
         _spelling.Body.Add(new CardDivider());
-        var all = new Button
-        {
-            Content = Ui.Text(L($"显示全部 {learned.Count} 个", $"Show all {learned.Count}"), TextRole.Caption, Ui.Secondary),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
+        var all = new Button { Content = L("显示全部", "Show all") };
         all.Click += (_, _) =>
         {
             _showAllLearned = true;
             RenderLearning();
         };
-        _spelling.Body.Add(all);
+        _spelling.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.List, Title = L($"还有 {learned.Count - LearnedShown} 个", $"{learned.Count - LearnedShown} more"),
+            Trailing = all,
+        });
     }
 
-    private FrameworkElement LearnedRow(LearnedTerm learned)
+    /// <summary>A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.</summary>
+    private CardRow LearnedRow(LearnedTerm learned)
     {
-        var heard = Ui.Text(L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")), TextRole.Caption, Ui.Secondary);
-        heard.TextTrimming = TextTrimming.CharacterEllipsis;
-        heard.VerticalAlignment = VerticalAlignment.Center;
-        var term = Ui.Text(learned.Term, TextRole.Headline);
-        term.VerticalAlignment = VerticalAlignment.Center;
         var date = Ui.Text(learned.Date.ToLocalTime().ToString("d", Formatting.DateCulture), TextRole.Caption, Ui.Tertiary);
         date.VerticalAlignment = VerticalAlignment.Center;
-        var forget = new Button
-        {
-            Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
-            Padding = new Thickness(Space.S),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        Ui.Label(forget, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
+        var forget = IconButton(Glyphs.Cancel, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         forget.Click += (_, _) => _settings.Forget(learned);
-
-        var row = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.S, Space.XS), ColumnSpacing = Space.S };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(term);
-        Grid.SetColumn(heard, 1);
-        row.Children.Add(heard);
-        Grid.SetColumn(date, 2);
-        row.Children.Add(date);
-        Grid.SetColumn(forget, 3);
-        row.Children.Add(forget);
-        return row;
+        return new CardRow
+        {
+            Glyph = Glyphs.Dictionary, Title = learned.Term,
+            Subtitle = L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")),
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date, forget } },
+        };
     }
 
     // MARK: Snippets
 
-    /// <summary>The snippets, each opening into an editor in place, and a new one added at the end.</summary>
+    /// <summary>
+    /// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in
+    /// place, and a new one's editor at the end (WO-34), as on macOS.
+    /// </summary>
     private void RenderSnippets()
     {
         _snippets.Body.Clear();
         var snippets = _settings.Snippets;
-        if (snippets.Count == 0 && _editing == null)
-        {
-            var first = new Button { Content = L("添加快捷短语", "Add Snippet") };
-            first.Click += (_, _) => Edit(new Snippet());
-            _snippets.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.TextExpand, Title = L("还没有快捷短语", "No snippets yet"),
-                Subtitle = L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com"),
-                Trailing = first,
-            });
-            return;
-        }
-        for (var i = 0; i < snippets.Count; i++)
-        {
-            if (i > 0) _snippets.Body.Add(new CardDivider());
-            _snippets.Body.Add(_editing?.Id == snippets[i].Id ? SnippetEditor(snippets[i], snippets) : SnippetRow(snippets[i]));
-        }
-        if (_editing is { } editing && snippets.All(s => s.Id != editing.Id))
-        {
-            if (snippets.Count > 0) _snippets.Body.Add(new CardDivider());
-            _snippets.Body.Add(SnippetEditor(editing, snippets));
-            return;
-        }
-        _snippets.Body.Add(new CardDivider());
-        var add = new Button
-        {
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { Ui.Icon(Glyphs.Add, IconSize.Regular), Ui.Text(L("添加快捷短语", "Add Snippet"), TextRole.Body) },
-            },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Padding = new Thickness(Space.L, Space.S, Space.L, Space.S),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
+        var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
+        var add = new Button { Content = L("添加快捷短语", "Add Snippet"), IsEnabled = !addingNew };
         add.Click += (_, _) => Edit(new Snippet());
-        _snippets.Body.Add(add);
+        _snippets.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.TextExpand, Title = SnippetCount(snippets.Count),
+            Subtitle = snippets.Count == 0 ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : null,
+            Trailing = add,
+        });
+        foreach (var snippet in snippets)
+        {
+            // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
+            _snippets.Body.Add(_editing?.Id == snippet.Id ? SnippetEditor(snippet, snippets) : SnippetRow(snippet));
+        }
+        if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
     }
+
+    /// <summary>The first row's title.</summary>
+    private static string SnippetCount(int count) => count switch
+    {
+        0 => L("还没有快捷短语", "No snippets yet"),
+        1 => L("1 个快捷短语", "1 snippet"),
+        _ => L($"{count} 个快捷短语", $"{count} snippets"),
+    };
 
     private void Edit(Snippet snippet)
     {
@@ -609,15 +605,9 @@ public sealed class StylePage : PageBase
         RenderSnippets();
     }
 
-    private FrameworkElement SnippetRow(Snippet snippet)
+    /// <summary>A snippet as a row: its trigger as the title, the start of what it inserts under it, and Edit and Delete.</summary>
+    private CardRow SnippetRow(Snippet snippet)
     {
-        var trigger = Ui.Text(snippet.Trigger, TextRole.Headline);
-        trigger.TextTrimming = TextTrimming.CharacterEllipsis;
-        var preview = Ui.Text(string.Join(" ↵ ", snippet.Expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries)),
-                              TextRole.Caption, Ui.Secondary);
-        preview.TextTrimming = TextTrimming.CharacterEllipsis;
-        preview.MaxLines = 1;
-        var text = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { trigger, preview } };
         var edit = IconButton(Glyphs.Edit, L("编辑快捷短语", "Edit snippet"));
         edit.Click += (_, _) => Edit(snippet);
         var delete = IconButton(Glyphs.Cancel, L("删除", "Delete"));
@@ -627,17 +617,21 @@ public sealed class StylePage : PageBase
             _settings.DeleteSnippet(snippet);
             RenderSnippets();
         };
+        return new CardRow
+        {
+            Glyph = Glyphs.Page, Title = snippet.Trigger, Subtitle = Preview(snippet.Expansion),
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { edit, delete } },
+        };
+    }
 
-        var row = new Grid { Padding = new Thickness(Space.L, Space.XS, Space.S, Space.XS), ColumnSpacing = 4 };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.Children.Add(text);
-        Grid.SetColumn(edit, 1);
-        row.Children.Add(edit);
-        Grid.SetColumn(delete, 2);
-        row.Children.Add(delete);
-        return row;
+    /// <summary>The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.</summary>
+    private static string Preview(string expansion)
+    {
+        var line = string.Join(" ↵ ", expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        if (line.Length <= 60) return line;
+        // Not between the two halves of a surrogate pair.
+        var cut = char.IsHighSurrogate(line[59]) ? 59 : 60;
+        return line[..cut] + "…";
     }
 
     /// <summary>A snippet being written: its trigger, its expansion (several lines if need be), and why it can't be saved yet.</summary>
@@ -723,6 +717,11 @@ public sealed class StylePage : PageBase
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
+    /// <summary>
+    /// A field of several lines in a card, in the TextBox's own look, as macOS' NoteEditor draws a field (WO-34). Its place
+    /// in the card is the caller's: the rows' inset all round when it's alone in a card, the rows' text inset under the
+    /// row it belongs to.
+    /// </summary>
     private static TextBox Editor(string text, double height, string placeholder, Action<string> save)
     {
         var editor = new TextBox
@@ -732,9 +731,6 @@ public sealed class StylePage : PageBase
             Height = height,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(6), // spacing-exempt: with the TextBox's own 10 px padding its text starts at CardRow's 16
-            BorderThickness = new Thickness(0),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(editor, ScrollBarVisibility.Auto);
         editor.TextChanged += (_, _) => save(Normalize(editor.Text));

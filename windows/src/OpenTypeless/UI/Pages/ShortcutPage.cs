@@ -67,8 +67,6 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(new CardRow
         {
             Glyph = Glyphs.Wand, Title = L("编辑模式", "Command mode"),
-            Subtitle = L($"按住听写快捷键时再按一下 {key}，这次说的话会用来修改选中的文字",
-                         $"Hold the dictation shortcut and press {key} too: what you say edits the selected text"),
             Trailing = enabled,
         });
         if (!_settings.CommandModeEnabled) return section;
@@ -156,13 +154,15 @@ public sealed class ShortcutPage : PageBase
         record.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(record, 2);
         current.Children.Add(record);
-        shortcut.Body.Add(current);
+        // The recorder's message under the keys, on the same row of the card (no hairline between them), as on macOS.
+        var top = new StackPanel { Children = { current } };
         if (_recorder.Message is { } message)
         {
             var warning = Ui.Text(message, TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
             warning.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
-            shortcut.Body.Add(warning);
+            top.Children.Add(warning);
         }
+        shortcut.Body.Add(top);
         shortcut.Body.Add(new CardDivider());
         var grid = new Grid { ColumnSpacing = 8, Padding = new Thickness(Space.S) };
         for (var i = 0; i < Hotkey.Presets.Length; i++)
@@ -212,7 +212,6 @@ public sealed class ShortcutPage : PageBase
         send.Body.Add(new CardRow
         {
             Glyph = Glyphs.Send, Title = L("发送键", "Send key"),
-            Subtitle = L("结束听写，文字插入后自动发送", "Ends the dictation, then sends the text"),
             Help = L("录音时按下它会结束听写，文字插入后再在同一个应用里按一次这个键把它发出去。免手持时可以一步说完并发送。",
                      "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
                 + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
@@ -231,7 +230,7 @@ public sealed class ShortcutPage : PageBase
         foreach (var action in ShortcutActions.All)
         {
             if (actions.Body.Count > 0) actions.Body.Add(new CardDivider());
-            actions.Body.Add(new CardRow { Glyph = Glyphs.Keyboard, Title = action.Title(), Help = action.Subtitle(), Trailing = ActionControls(action) });
+            actions.Body.Add(new CardRow { Glyph = ActionGlyph(action), Title = action.Title(), Help = action.Subtitle(), Trailing = ActionControls(action) });
         }
         Body.Children.Add(actions);
         if (_actionRecorder.Message is { } actionMessage) Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, actionMessage));
@@ -257,6 +256,14 @@ public sealed class ShortcutPage : PageBase
         }
     }
 
+    /// <summary>The glyph an action's row leads with (macOS: the same meaning in <c>ShortcutPage.symbol(for:)</c>).</summary>
+    private static string ActionGlyph(ShortcutAction action) => action switch
+    {
+        ShortcutAction.PasteLastDictation => Glyphs.Paste,
+        ShortcutAction.UndoLastInsertion => Glyphs.Undo,
+        _ => Glyphs.Page,
+    };
+
     /// <summary>Whether the links' list is open, kept while the page rebuilds itself; closed at first (open in the UI snapshots, so CI sees it).</summary>
     private bool _linksOpen = UISnapshots.Active;
 
@@ -264,17 +271,17 @@ public sealed class ShortcutPage : PageBase
     private static readonly TimeSpan CopiedFeedback = Motion.Feedback;
 
     /// <summary>
-    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and under it, folded away
-    /// in one expander (as Windows Settings' expander cards), each link with what it does, to copy into a launcher, a
-    /// script or a Stream Deck.
-    /// </summary>
-    /// <summary>
     /// A selected choice's fill: ink at 8 % in Light, white at 16 % in Dark, as the macOS sidebar and Scratchpad draw a
     /// selection (DESIGN.md §Settings window).
     /// </summary>
     private static SolidColorBrush SelectionFill(ElementTheme theme) =>
         new(theme == ElementTheme.Dark ? Brand.Rgb(0xFFFFFF, 0.16) : Brand.Rgb(Brand.Ink.Light, 0.08));
 
+    /// <summary>
+    /// opentypeless:// links (see <see cref="AppLink"/>): whether they may start a dictation, and under it, on the same
+    /// card, folded away under one row (WO-32: a <see cref="FoldGroup"/>, as the Models page folds its groups and macOS
+    /// folds these), each link with what it does, to copy into a launcher, a script or a Stream Deck.
+    /// </summary>
     private FrameworkElement LinksSection()
     {
         var section = new CardSection
@@ -293,50 +300,17 @@ public sealed class ShortcutPage : PageBase
             Trailing = allowed,
         });
 
-        // The rows, one card's worth separated by dividers (not a card each).
-        var list = new StackPanel();
-        foreach (var link in AppLink.Examples)
-        {
-            if (list.Children.Count > 0) list.Children.Add(new CardDivider { Inset = Space.L });
-            list.Children.Add(LinkRow(link));
-        }
-        // The header as a settings card's: an icon, the title, and at its end how many links are inside.
-        var title = L("用于启动器和脚本的链接", "Links for launchers and scripts");
+        // The fold's header as a row: an icon, the title, and before its chevron how many links are inside.
         var count = Ui.Text(AppLink.Examples.Length.ToString(System.Globalization.CultureInfo.CurrentCulture), TextRole.Body, Ui.Secondary);
         count.VerticalAlignment = VerticalAlignment.Center;
-        var icon = Ui.Icon(Glyphs.Code, IconSize.Large);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        var label = Ui.Text(title, TextRole.Body, wrap: true);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        var header = new Grid
-        {
-            ColumnSpacing = Space.L,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        header.Children.Add(icon);
-        Grid.SetColumn(label, 1);
-        header.Children.Add(label);
-        Grid.SetColumn(count, 2);
-        header.Children.Add(count);
-        var expander = new Expander
-        {
-            Header = header,
-            Content = list,
-            IsExpanded = _linksOpen,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            // The rows have their own padding, as CardRow's.
-            Padding = new Thickness(0),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(expander, title);
-        expander.RegisterPropertyChangedCallback(Expander.IsExpandedProperty, (sender, _) => _linksOpen = ((Expander)sender).IsExpanded);
-        // 4 px under the switch's card, as the section's cards are from each other.
-        return new StackPanel { Spacing = Space.XS, Children = { section, expander } };
+        var header = new CardRow { Glyph = Glyphs.Code, Title = L("用于启动器和脚本的链接", "Links for launchers and scripts") };
+        var fold = new FoldGroup(header, new ContentControl { Content = count, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
+        foreach (var link in AppLink.Examples) fold.Add(LinkRow(link));
+        fold.IsOpen = _linksOpen;
+        fold.OpenChanged = open => _linksOpen = open;
+        section.Body.Add(new CardDivider());
+        section.Body.Add(fold);
+        return section;
     }
 
     /// <summary>

@@ -588,10 +588,11 @@ private struct SidebarSearchField: NSViewRepresentable {
 }
 
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
-/// Shared by every page. A page of settings is a grouped `Form`, drawn by the system as in System Settings; Home and
-/// History lay out their own content. Over a grouped form the title stays put while the form scrolls under it, and
-/// once the form is scrolled down from its top a hairline marks the edge it passes under (WO-26), as System Settings
-/// marks it under its toolbar; at the top there is none.
+/// Shared by every page. A page of settings is either the app's own cards (`cards`, WO-32: General and Shortcut, and
+/// the pages that follow them) or a grouped `Form`, drawn by the system as in System Settings; Home and History lay out
+/// their own content. Over cards or a grouped form the title stays put while the page scrolls under it, and once it is
+/// scrolled down from its top a hairline marks the edge it passes under (WO-26), as System Settings marks it under its
+/// toolbar; at the top there is none.
 struct PageScaffold<Accessory: View, Content: View>: View {
     let page: SettingsPage
     var help: String? = nil
@@ -602,6 +603,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     var showsTitle = true
     /// Whether a scrolling page of limited width is a grouped form, drawn by the system; false lays the content out as given.
     var form = true
+    /// Whether a scrolling page of limited width is laid out as the app's own cards (WO-32): its sections a column at most
+    /// `maxWidth` wide, centred, 24 pt apart, each a title over a card with a hairline edge whose rows lead with an icon
+    /// tile. Nil goes by the page: the pages already moved to cards (`SettingsPage.drawsCards`).
+    var cards: Bool? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -623,8 +628,13 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// Whether the grouped form is scrolled down from its top (`FormScrollProbe`): the hairline under the title shows.
     @State private var scrolled = false
 
+    /// Whether this page is laid out as cards (`cards`, else the page's own choice).
+    private var drawsCards: Bool { cards ?? page.drawsCards }
+
     var body: some View {
-        if scrolls, form, let maxWidth {
+        if scrolls, drawsCards, let maxWidth {
+            cardsPage(maxWidth: maxWidth)
+        } else if scrolls, form, let maxWidth {
             VStack(spacing: 0) {
                 header
                     .padding(.horizontal, Space.xxl)
@@ -669,6 +679,42 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 stack.frame(maxHeight: .infinity, alignment: .top)
             }
         }
+    }
+
+    /// A page of cards (WO-32): the title over a scroll view of the sections, the same column for both, centred in a wide
+    /// window. The hairline under the title shows once the page is scrolled from its top, as over a grouped form; here the
+    /// scroll view reports its own offset.
+    private func cardsPage(maxWidth: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.horizontal, Space.xxl)
+                .padding(.top, Space.xl)
+                .padding(.bottom, Space.m)
+                .frame(maxWidth: maxWidth + 2 * Space.xxl)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.xl) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .environment(\.settingsCards, true)
+                        .padding(.horizontal, Space.xxl)
+                        .padding(.top, Space.s)
+                        .padding(.bottom, Space.xxl)
+                        .frame(maxWidth: maxWidth + 2 * Space.xxl)
+                        .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.automatic)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 0.5
+                } action: { _, isScrolled in
+                    scrolled = isScrolled
+                }
+                .onAppear { scroll(proxy) }
+                .onChange(of: landing?.serial) { scroll(proxy) }
+            }
+            .frame(maxWidth: .infinity)
+            .overlay(alignment: .top) { TitleEdge(shown: scrolled) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
     /// Brings the landed-on row (or section, or the view the anchor names) to the middle of the page, a moment after the
@@ -810,9 +856,20 @@ private struct FormScrollProbe: NSViewRepresentable {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, form: Bool = true, @ViewBuilder content: () -> Content) {
+         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, @ViewBuilder content: () -> Content) {
         self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, form: form,
-                  accessory: { EmptyView() }, content: content)
+                  cards: cards, accessory: { EmptyView() }, content: content)
+    }
+}
+
+extension SettingsPage {
+    /// Whether the page's settings are laid out as the app's own cards (WO-32) rather than a grouped form: General and
+    /// Shortcut first, the reference the other pages follow. A page moves over by being added here.
+    var drawsCards: Bool {
+        switch self {
+        case .general, .shortcut: return true
+        default: return false
+        }
     }
 }
 

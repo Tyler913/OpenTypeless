@@ -57,6 +57,12 @@ public static class Brand
     /// </summary>
     public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Selection = (0x2C2C30, 0.08, 0xFFFFFF, 0.16); // token: selection.soft
 
+    /// <summary>
+    /// The neutral tile under a settings row's icon (WO-32, <see cref="CardRow.Glyph"/>): ink at 7 % in Light, white at
+    /// 10 % in Dark, a step off the card so the icon has a place of its own without colour (colour still means state).
+    /// </summary>
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Tile = (0x2C2C30, 0.07, 0xFFFFFF, 0.10); // token: tile
+
     /// <summary>The role's colour in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static Color Of((uint Light, uint Dark) role, ElementTheme theme) => Rgb(theme == ElementTheme.Dark ? role.Dark : role.Light);
 
@@ -84,6 +90,10 @@ public static class Brand
     /// <summary><see cref="Selection"/> in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static SolidColorBrush SelectionBrush(ElementTheme theme) =>
         new(theme == ElementTheme.Dark ? Rgb(Selection.Dark, Selection.DarkOpacity) : Rgb(Selection.Light, Selection.LightOpacity));
+
+    /// <summary><see cref="Tile"/> in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
+    public static SolidColorBrush TileBrush(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Rgb(Tile.Dark, Tile.DarkOpacity) : Rgb(Tile.Light, Tile.LightOpacity));
 
     /// <summary>The theme an element is drawn in: its own once it's in a window, otherwise the app's.</summary>
     public static ElementTheme ThemeOf(FrameworkElement element) =>
@@ -182,12 +192,19 @@ public static class Space
     public const double XXXL = 48; // metric: space.xxxl
 }
 
-/// <summary>Corner radii: Windows 11's control and overlay radii (see <see cref="Card"/>), and a key cap's.</summary>
+/// <summary>
+/// Corner radii: Windows 11's control and overlay radii, a key cap's, and the app's own card and icon tile (WO-32), the
+/// same as macOS' <c>Radius.card</c> and <c>Radius.tile</c>.
+/// </summary>
 public static class Radius
 {
     public const double Control = 4; // metric: radius.control
     public const double Overlay = 8; // metric: radius.overlay
     public const double Keycap = 5; // metric: radius.keycap
+    /// <summary>A card's corners: a section's grouped card (<see cref="CardSection"/>), and every <see cref="Card.Make"/>.</summary>
+    public const double Group = 12; // metric: radius.card
+    /// <summary>The tile under a settings row's icon (<see cref="CardRow.Glyph"/>).</summary>
+    public const double Tile = 7; // metric: radius.tile
 }
 
 /// <summary>
@@ -596,21 +613,25 @@ public sealed class VoiceBars : UserControl
     }
 }
 
-/// <summary>A grouped container with a hairline border (Windows 11 card).</summary>
+/// <summary>
+/// A grouped container with a hairline border: Windows 11's card fill and stroke, with the app's card corners (WO-32,
+/// <see cref="OpenTypeless.UI.Radius.Group"/>, the same 12 as macOS), so a section's card, Home's and History's match.
+/// </summary>
 public static class Card
 {
-    /// <summary>The corner radius of Windows 11's settings cards (ControlCornerRadius).</summary>
+    /// <summary>Windows 11's control corner radius (ControlCornerRadius): a landing's fill on a section title, controls.</summary>
     public static CornerRadius Radius => Palette.Resource("ControlCornerRadius", new CornerRadius(4));
 
-    /// <summary>The corner radius of a card that stands on its own rather than in a list of rows (OverlayCornerRadius), as on Home.</summary>
-    public static CornerRadius LargeRadius => Palette.Resource("OverlayCornerRadius", new CornerRadius(8));
+    /// <summary>A card's corners (<see cref="OpenTypeless.UI.Radius.Group"/>): every card's, Home's included.</summary>
+    public static CornerRadius LargeRadius => new(OpenTypeless.UI.Radius.Group);
 
+    /// <summary>A card. <paramref name="large"/> is kept for the pages that ask for it; every card now has the same corners.</summary>
     public static Border Make(UIElement? child = null, bool large = false) => new()
     {
         Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
         BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
         BorderThickness = new Thickness(1),
-        CornerRadius = large ? LargeRadius : Radius,
+        CornerRadius = LargeRadius,
         Child = child,
     };
 }
@@ -745,26 +766,27 @@ internal sealed class TitleLine : UserControl
 }
 
 /// <summary>
-/// A group of settings under a title, as in Windows 11 Settings: each row is a card of its own, 4 px from the next.
-/// <see cref="Help"/> explains the section; the footer is for what needs noticing now, such as a warning.
+/// A group of settings under a title (WO-32): the title in the headline weight, 8 px above one card that holds the
+/// section's rows with a hairline between them, as macOS draws a section. <see cref="Help"/> explains the section; the
+/// footer is for what needs noticing now, such as a warning.
 /// </summary>
 public sealed class CardSection : UserControl
 {
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Headline));
     private readonly TextBlock _footer = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
-    private readonly StackPanel _stack = new() { Spacing = 4 };
     /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>).</summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-8, -4, -8, 0), Card.Radius);
+    private readonly LandingHighlight _highlight = new(new Thickness(-8, -4, -8, -4), Card.Radius);
 
     public CardSection()
     {
-        _title.Margin = new Thickness(1, 0, 0, 4);
-        _footer.Margin = new Thickness(1, 2, 4, 0);
+        _title.Margin = new Thickness(1, 0, 0, 0);
+        _footer.Margin = new Thickness(1, 0, Space.XS, 0);
         _footer.Visibility = Visibility.Collapsed;
-        Body = new SectionBody(_stack);
-        // The title over its highlight, which reaches a little past it on every side but the rows'.
+        var card = Card.Make();
+        Body = new SectionBody(card);
+        // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _highlight.Fill, _title } };
-        Content = new StackPanel { Spacing = 4, Children = { Heading, _stack, _footer } };
+        Content = new StackPanel { Spacing = Space.S, Children = { Heading, card, _footer } };
     }
 
     /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>
@@ -787,19 +809,31 @@ public sealed class CardSection : UserControl
         }
     }
 
-    /// <summary>The rows, each put on a card of its own.</summary>
+    /// <summary>The rows, all on the section's one card.</summary>
     public SectionBody Body { get; }
 }
 
 /// <summary>
-/// A section's rows. Each one added goes on its own card, which follows the row's visibility; a <see cref="CardDivider"/>
-/// has no card to divide and is left out.
+/// A section's rows, on its one card (WO-32), a hairline between each visible row and the one before it: inset to a
+/// <see cref="CardRow"/>'s text (past its icon tile), at the rows' inset for anything else. The hairlines follow the rows'
+/// visibility, so a row that's hidden takes its line with it, and a card with nothing showing is hidden too. A
+/// <see cref="CardDivider"/> added here draws nothing (the card draws its own lines) but still counts.
 /// </summary>
 public sealed class SectionBody
 {
-    private readonly StackPanel _stack;
+    private readonly Border _card;
+    private readonly StackPanel _rows = new();
+    private readonly List<Item> _items = [];
 
-    internal SectionBody(StackPanel stack) => _stack = stack;
+    /// <summary>A row on the card: the row, what holds it with its hairline, and its visibility callback.</summary>
+    private sealed record Item(UIElement Element, Grid Holder, Rectangle Line, long Token);
+
+    internal SectionBody(Border card)
+    {
+        _card = card;
+        _card.Child = _rows;
+        Restyle();
+    }
 
     /// <summary>How many have been added since the last <see cref="Clear"/>, dividers included.</summary>
     public int Count { get; private set; }
@@ -808,10 +842,25 @@ public sealed class SectionBody
     {
         Count++;
         if (element is CardDivider) return;
-        var card = Card.Make(element);
-        card.Visibility = element.Visibility;
-        element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) => card.Visibility = ((UIElement)sender).Visibility);
-        _stack.Children.Add(card);
+        var line = new Rectangle
+        {
+            Height = 1,
+            VerticalAlignment = VerticalAlignment.Top,
+            IsHitTestVisible = false,
+            Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
+            Margin = new Thickness(DividerInset(element), 0, 0, 0),
+        };
+        var holder = new Grid { Visibility = element.Visibility };
+        holder.Children.Add(element);
+        holder.Children.Add(line);
+        var token = element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) =>
+        {
+            holder.Visibility = ((UIElement)sender).Visibility;
+            Restyle();
+        });
+        _items.Add(new Item(element, holder, line, token));
+        _rows.Children.Add(holder);
+        Restyle();
     }
 
     public void Remove(UIElement element)
@@ -821,52 +870,115 @@ public sealed class SectionBody
             Count = Math.Max(0, Count - 1);
             return;
         }
-        if (_stack.Children.OfType<Border>().FirstOrDefault(card => card.Child == element) is not { } holder) return;
-        holder.Child = null;
-        _stack.Children.Remove(holder);
+        if (_items.FirstOrDefault(item => ReferenceEquals(item.Element, element)) is not { } found) return;
+        Detach(found);
+        _rows.Children.Remove(found.Holder);
+        _items.Remove(found);
         Count = Math.Max(0, Count - 1);
+        Restyle();
     }
 
     public void Clear()
     {
         // Rows are added again after a rebuild, and a row can only have one parent.
-        foreach (var card in _stack.Children.OfType<Border>()) card.Child = null;
-        _stack.Children.Clear();
+        foreach (var item in _items) Detach(item);
+        _items.Clear();
+        _rows.Children.Clear();
         Count = 0;
+        Restyle();
+    }
+
+    /// <summary>
+    /// Where the hairline above <paramref name="element"/> starts: a row's text (past its icon tile), a folded group's
+    /// header's, and the rows' inset for anything else (a page's own panel), as macOS sets its dividers.
+    /// </summary>
+    private static double DividerInset(UIElement element) => element switch
+    {
+        CardRow row => row.TextInset,
+        FoldGroup => CardRow.TextInsetWithIcon,
+        _ => CardRow.Inset,
+    };
+
+    private static void Detach(Item item)
+    {
+        item.Element.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, item.Token);
+        item.Holder.Children.Remove(item.Element);
+    }
+
+    /// <summary>A hairline above every visible row but the first; the card only while a row shows.</summary>
+    private void Restyle()
+    {
+        var first = true;
+        foreach (var item in _items)
+        {
+            if (item.Holder.Visibility != Visibility.Visible) continue;
+            item.Line.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
+            first = false;
+        }
+        _card.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
     }
 }
 
-/// <summary>A settings row: an icon, a title, an optional subtitle, and a control on the trailing edge, as in Windows Settings.</summary>
+/// <summary>
+/// A settings row (WO-32): an optional icon on a neutral tile (<see cref="Glyph"/>), the title, an optional line under it
+/// (only for what the title can't say; the rest goes behind the row's "?"), and a control on the trailing edge, centred.
+/// At least 48 px tall, 56 with a line under the title. The same row as macOS' <c>CardRow(icon:)</c>.
+/// </summary>
 [ContentProperty(Name = nameof(Trailing))]
 public sealed class CardRow : UserControl
 {
-    /// <summary>20 px with 2 px either side, so rows line up with dividers inset by 50.</summary>
-    private readonly FontIcon _icon = Ui.Icon("", IconSize.Large);
+    /// <summary>How far the row's content is set in from the card's edges.</summary>
+    public const double Inset = Space.L;
+    /// <summary>The side of the tile under the icon.</summary>
+    public const double TileSide = 28;
+    /// <summary>Between the tile and the title.</summary>
+    public const double TileGap = Space.M;
+    /// <summary>Where the text starts in a row with an icon: a section's hairline under it starts here.</summary>
+    public const double TextInsetWithIcon = Inset + TileSide + TileGap;
+    /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
+    private const double MinRowHeight = 48;
+    private const double MinRowHeightWithSubtitle = 56;
+
+    /// <summary>The icon, on its tile: 16 px, in the secondary text colour.</summary>
+    private readonly FontIcon _icon = Ui.Icon("", IconSize.Medium, Ui.Secondary);
+    private readonly Border _tile;
     private string _glyph = "";
+    private readonly Grid _grid;
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
     private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
-    private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
+    private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.L, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
     /// <summary>
-    /// The soft fill over the row's card while it's landed on (<see cref="Land"/>): the card's inside, padding and all.
-    /// It sits inside the card's 1 px border, so its corners are the border's inner curve (<see cref="LandingHighlight.Inside"/>),
-    /// not the card's outer one, which left a sliver of the card showing at a corner (WO-26).
+    /// The soft fill over the row while it's landed on (<see cref="Land"/>): the row's whole box, padding and all. Its
+    /// corners are the inside of the section card's border (<see cref="LandingHighlight.Inside"/>), so a first or last
+    /// row's fill doesn't show a corner past the card's curve (WO-26).
     /// </summary>
-    private readonly LandingHighlight _highlight = new(new Thickness(-16, -10, -16, -10), LandingHighlight.Inside(Card.Radius));
+    private readonly LandingHighlight _highlight = new(new Thickness(-Inset, -Space.S, -Inset, -Space.S), LandingHighlight.Inside(Card.LargeRadius));
 
     public CardRow()
     {
-        // As a Windows 11 settings card: a 20 px icon, then the title 16 px on.
-        _icon.Margin = new Thickness(0, 0, 16, 0);
+        _icon.HorizontalAlignment = HorizontalAlignment.Center;
         _icon.VerticalAlignment = VerticalAlignment.Center;
-        _icon.Visibility = Visibility.Collapsed;
+        _tile = new Border
+        {
+            Width = TileSide,
+            Height = TileSide,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Margin = new Thickness(0, 0, TileGap, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Visibility = Visibility.Collapsed,
+            Child = _icon,
+        };
+        // The tile's fill follows the theme, as the selection's does.
+        _tile.Loaded += (_, _) => _tile.Background = Brand.TileBrush(Brand.ThemeOf(_tile));
+        _tile.ActualThemeChanged += (_, _) => _tile.Background = Brand.TileBrush(Brand.ThemeOf(_tile));
         _subtitle.Visibility = Visibility.Collapsed;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
-        var grid = new Grid
+        _grid = new Grid
         {
-            Padding = new Thickness(16, 10, 16, 10),
-            MinHeight = 62,
+            Padding = new Thickness(Inset, Space.S, Inset, Space.S),
+            MinHeight = MinRowHeight,
             ColumnSpacing = 0,
             ColumnDefinitions =
             {
@@ -878,19 +990,20 @@ public sealed class CardRow : UserControl
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
         Grid.SetColumnSpan(_highlight.Fill, 3);
-        grid.Children.Add(_highlight.Fill);
-        grid.Children.Add(_icon);
-        grid.Children.Add(text);
-        grid.Children.Add(_trailing);
+        _grid.Children.Add(_highlight.Fill);
+        _grid.Children.Add(_tile);
+        _grid.Children.Add(text);
+        _grid.Children.Add(_trailing);
         // The row's "?" shows while the pointer is over the row; the transparent background makes all of it count.
-        grid.Background = new SolidColorBrush(Colors.Transparent);
+        _grid.Background = new SolidColorBrush(Colors.Transparent);
         _title.HelpRevealed = false;
-        grid.PointerEntered += (_, _) => _title.HelpRevealed = true;
-        grid.PointerExited += (_, _) => _title.HelpRevealed = false;
-        grid.PointerCanceled += (_, _) => _title.HelpRevealed = false;
-        Content = grid;
+        _grid.PointerEntered += (_, _) => _title.HelpRevealed = true;
+        _grid.PointerExited += (_, _) => _title.HelpRevealed = false;
+        _grid.PointerCanceled += (_, _) => _title.HelpRevealed = false;
+        Content = _grid;
     }
 
+    /// <summary>The Fluent glyph the row leads with, on its tile (<see cref="Brand.Tile"/>).</summary>
     public string Glyph
     {
         get => _glyph;
@@ -898,9 +1011,12 @@ public sealed class CardRow : UserControl
         {
             _glyph = value;
             Ui.SetGlyph(_icon, value);
-            _icon.Visibility = Visibility.Visible;
+            _tile.Visibility = Visibility.Visible;
         }
     }
+
+    /// <summary>Where the row's text starts: past the tile when there is an icon.</summary>
+    public double TextInset => _glyph.Length > 0 ? TextInsetWithIcon : Inset;
 
     public string Title
     {
@@ -918,7 +1034,9 @@ public sealed class CardRow : UserControl
         set
         {
             _subtitle.Text = value ?? "";
-            _subtitle.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
+            var shown = !string.IsNullOrEmpty(value);
+            _subtitle.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            _grid.MinHeight = shown ? MinRowHeightWithSubtitle : MinRowHeight;
         }
     }
 

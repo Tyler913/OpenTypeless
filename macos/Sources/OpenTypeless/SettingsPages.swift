@@ -25,14 +25,14 @@ struct GeneralPage: View {
     var body: some View {
         PageScaffold(page: .general) {
             CardSection(title: L("权限", "Permissions")) {
-                CardRow(title: L("麦克风", "Microphone"), help: L("用来录下你的语音", "To record your voice")) {
+                CardRow(icon: "mic", title: L("麦克风", "Microphone"), help: L("用来录下你的语音", "To record your voice")) {
                     PermissionControl(granted: permissions.microphoneGranted) {
                         Permissions.requestMicrophone { _ in permissions.refresh() }
                         if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
                     }
                 }
                 CardDivider()
-                CardRow(title: L("辅助功能", "Accessibility"),
+                CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
                         help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
                     PermissionControl(granted: permissions.accessibilityGranted) {
                         Permissions.promptAccessibility()
@@ -43,49 +43,47 @@ struct GeneralPage: View {
 
             // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
             CardSection(title: L("插入文字", "Inserting text")) {
-                CardRow(title: L("恢复剪贴板", "Restore clipboard"),
+                CardRow(icon: "doc.on.clipboard", title: L("恢复剪贴板", "Restore clipboard"),
                         help: L("插入文字后，把剪贴板恢复成原来的内容", "Put your previous clipboard back after inserting"),
                         isOn: $settings.restoreClipboard)
                 CardDivider()
-                CardRow(title: L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
+                CardRow(icon: "note.text", title: L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
                         help: L("没有能输入文字的地方（比如没有选中输入框，或者已经切到别的应用）时，听写的文字照常复制到剪贴板，同时加进草稿本里当天的笔记。从菜单栏打开草稿本。",
                                 "When a dictation has nowhere to go (no text field has focus, or you switched apps), it's copied to the clipboard as usual and also added to today's note in the Scratchpad. Open the Scratchpad from the menu bar."),
                         isOn: $settings.saveToScratchpad)
                 CardDivider()
-                CardRow(title: L("贴合前后文", "Fit to surrounding text"),
-                        subtitle: L("按光标前后的文字调整空格和大小写", "Adjusts spacing and capitals at the cursor"),
+                CardRow(icon: "textformat", title: L("贴合前后文", "Fit to surrounding text"),
                         help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                                 "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                         isOn: $settings.fitToSurroundingText)
                 CardDivider()
-                CardRow(title: L("插入后自动回车", "Press Return after inserting"),
+                CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
                         help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
                                 "Presses Return once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
                         isOn: $settings.pressEnterAfterInsert)
                 CardDivider()
-                CardRow(title: L("说“换行”另起一行", "Say “new line” for a line break"),
+                CardRow(icon: "paragraphsign", title: L("说“换行”另起一行", "Say “new line” for a line break"),
                         help: L("单独说“换行”或“新段落”（前后稍作停顿），会换成换行或空一行；其他语言的说法也可以，比如 new line、new paragraph。在一句话中间说到这些词时照原样保留；但在列举里单独说出（“空格，换行，制表符”）时也会变成换行。",
                                 "Say “new line” or “new paragraph” on its own, with a short pause before and after, for a line break or a blank line; 换行 / 新段落 and the other languages’ words work too. Said within a sentence, the words stay as they are; said on their own in a list (“spaces, new line, tabs”), they become a break too."),
                         isOn: $settings.spokenLayoutCommands)
             }
 
             CardSection(title: L("录音时", "While recording")) {
-                CardRow(title: L("提示音", "Sounds"),
-                        subtitle: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
+                CardRow(icon: "speaker.wave.2", title: L("提示音", "Sounds"),
+                        help: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
                         isOn: $settings.playSounds)
                 CardDivider()
-                CardRow(title: L("录音时静音", "Mute audio while recording"),
+                CardRow(icon: "speaker.slash", title: L("录音时静音", "Mute audio while recording"),
                         help: L("录音期间把扬声器静音，音乐和视频不会打扰你说话，结束后自动恢复。",
                                 "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop."),
                         isOn: $settings.muteWhileRecording)
                 CardDivider()
-                CardRow(title: L("实时预览（测试版）", "Live preview (beta)"),
-                        subtitle: L("说话时在录音条上方显示文字", "Shows your words above the capsule as you talk"),
+                CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
                         help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
                                 "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
                         isOn: $settings.livePreview)
                 CardDivider()
-                CardRow(title: L("录音条位置", "Capsule position"),
+                CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
                         help: L("录音条显示在你正在用的窗口所在的屏幕上。选「光标附近」时，它出现在正在输入的那一行下方（下方放不下就在上方），不会挡住这一行；读不到光标位置的应用里显示在屏幕底部。",
                                 "The capsule shows on the screen of the window you're working in. Near the text cursor puts it just below the line you're typing in (above it when there's no room below), never over it; in apps that don't say where the cursor is, it shows at the bottom of the screen.")) {
                     Picker(L("录音条位置", "Capsule position"), selection: $settings.hudPosition) {
@@ -97,7 +95,7 @@ struct GeneralPage: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("单次最长录音", "Maximum recording"),
+                CardRow(icon: "timer", title: L("单次最长录音", "Maximum recording"),
                         help: L("到时间会自动结束并处理", "Stops and processes automatically at the limit")) {
                     ValueStepper(text: L("\(settings.maxRecordingMinutes) 分钟", "\(settings.maxRecordingMinutes) min"),
                                  value: $settings.maxRecordingMinutes, range: 1...60)
@@ -105,7 +103,7 @@ struct GeneralPage: View {
             }
 
             CardSection(title: L("麦克风", "Microphone"), footer: microphoneFooter) {
-                CardRow(title: L("输入设备", "Input device"),
+                CardRow(icon: "mic", title: L("输入设备", "Input device"),
                         help: L("有的电脑默认用的是虚拟麦克风，可以在这里选真正的麦克风",
                                 "Some Macs default to a virtual device; pick your real microphone here")) {
                     Picker(L("输入设备", "Input device"), selection: $settings.microphoneUID) {
@@ -120,19 +118,18 @@ struct GeneralPage: View {
                     .frame(maxWidth: 240)
                 }
                 CardDivider()
-                CardRow(title: L("测试麦克风", "Test microphone"),
+                CardRow(icon: "waveform", title: L("测试麦克风", "Test microphone"),
                         subtitle: tester.isRunning ? L("说几句话，音量条应该随你的声音起伏", "Say something: the bar should rise and fall with your voice") : nil) {
                     HStack(spacing: Space.s) {
                         if tester.isRunning { LevelMeter(level: tester.level, peak: tester.peak).frame(width: 130) }
                         Button(tester.isRunning ? L("停止", "Stop") : L("测试", "Test")) {
                             if tester.isRunning { tester.stop() } else { tester.start(deviceUID: selectedMicrophoneUID) }
                         }
-                        .controlSize(.small)
+                        .rowButton()
                     }
                 }
                 CardDivider()
-                CardRow(title: L("预热麦克风", "Keep microphone ready"),
-                        subtitle: L("按下快捷键立刻开始录音", "Recording starts the instant you press the key"),
+                CardRow(icon: "bolt", title: L("预热麦克风", "Keep microphone ready"),
                         help: L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（AirPods 这类耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                                 "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with AirPods). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
                         isOn: $settings.keepMicrophoneWarm)
@@ -142,7 +139,7 @@ struct GeneralPage: View {
             }
 
             CardSection(title: L("偏好", "Preferences"), footer: launchFooter) {
-                CardRow(title: L("界面语言", "Language")) {
+                CardRow(icon: "globe", title: L("界面语言", "Language")) {
                     Picker(L("界面语言", "Language"), selection: $settings.appLanguage) {
                         Text(L("跟随系统", "System")).tag(AppLanguage.system)
                         ForEach(AppLanguage.supported) { language in
@@ -153,7 +150,7 @@ struct GeneralPage: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("登录时自动启动", "Open at login"),
+                CardRow(icon: "power", title: L("登录时自动启动", "Open at login"),
                         help: L("开机后在菜单栏待命", "Waits in the menu bar after you log in"),
                         isOn: Binding(
                             get: { launchAtLogin },
@@ -176,13 +173,13 @@ struct GeneralPage: View {
                         ))
                 if launchAtLogin {
                     CardDivider()
-                    CardRow(title: L("自动启动时打开主页", "Show Home when opened at login"),
+                    CardRow(icon: "house", title: L("自动启动时打开主页", "Show Home when opened at login"),
                             help: L("关闭时开机后只在菜单栏待命；手动打开应用总会显示主页",
                                     "Off: it waits in the menu bar after you log in. Opening the app yourself always shows Home"),
                             isOn: $settings.showHomeAtLogin)
                 }
                 CardDivider()
-                CardRow(title: L("你的打字速度", "Your typing speed"),
+                CardRow(icon: "gauge.with.dots.needle.67percent", title: L("你的打字速度", "Your typing speed"),
                         help: L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                             + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                                 "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text.")) {
@@ -241,35 +238,35 @@ private struct UpdatesSection: View {
 
     var body: some View {
         CardSection(title: L("更新", "Updates"), footer: footer) {
-            CardRow(title: "OpenTypeless \(updater.currentVersionText)", subtitle: status) {
+            CardRow(icon: "arrow.down.circle", title: "OpenTypeless \(updater.currentVersionText)", subtitle: status) {
                 action
             }
             if let update = updater.update {
                 CardDivider()
-                CardRow(title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
+                CardRow(icon: "newspaper", title: L("\(update.version) 更新内容", "What’s new in \(update.version)"),
                         subtitle: update.notes.isEmpty ? nil : String(update.notes.prefix(280))) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: Space.s) {
                         if updater.canSkip {
-                            Button(L("跳过此版本", "Skip this version")) { updater.skipUpdate() }.controlSize(.small)
+                            Button(L("跳过此版本", "Skip this version")) { updater.skipUpdate() }.rowButton()
                         }
-                        Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }.controlSize(.small)
+                        Button(L("发布说明", "Release notes")) { NSWorkspace.shared.open(update.pageURL) }.rowButton()
                     }
                 }
             }
             CardDivider()
-            CardRow(title: L("自动检查更新", "Check automatically"),
+            CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"),
                     help: L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
                     isOn: $settings.autoCheckUpdates)
             CardDivider()
-            CardRow(title: L("诊断信息", "Diagnostics"),
+            CardRow(icon: "waveform.path.ecg", title: L("诊断信息", "Diagnostics"),
                     help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
                             "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
-                HStack(spacing: 8) {
+                HStack(spacing: Space.s) {
                     Button(L("显示日志", "Show log")) { diagnostics.showLog() }
-                        .controlSize(.small)
+                        .rowButton()
                         .buttonStyle(.borderless)
                         .foregroundStyle(.secondary)
-                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.controlSize(.small)
+                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.rowButton()
                 }
             }
         }
@@ -309,16 +306,16 @@ private struct UpdatesSection: View {
             ProgressView().controlSize(.small)
         case .ready:
             Button(L("重启并更新", "Restart to update")) { updater.installAndRelaunch() }
-                .controlSize(.small)
+                .rowButton()
                 .buttonStyle(.borderedProminent)
                 .disabled(updater.installPending)
         case .available:
             if let update = updater.update {
-                Button(L("前往下载…", "Download…")) { NSWorkspace.shared.open(update.pageURL) }.controlSize(.small)
+                Button(L("前往下载…", "Download…")) { NSWorkspace.shared.open(update.pageURL) }.rowButton()
             }
         case .idle, .upToDate, .failed:
             if !updater.isDevelopmentBuild {
-                Button(L("检查更新", "Check now")) { updater.checkNow() }.controlSize(.small)
+                Button(L("检查更新", "Check now")) { updater.checkNow() }.rowButton()
             }
         }
     }
@@ -329,40 +326,41 @@ private struct UpdatesSection: View {
 private struct AboutSection: View {
     var body: some View {
         CardSection(title: L("关于", "About")) {
-            AboutRow(title: L("项目主页", "Project page"),
-                     subtitle: L("开源，MIT 许可证", "Open source, MIT licence"),
+            AboutRow(icon: "chevron.left.forwardslash.chevron.right", title: L("项目主页", "Project page"),
+                     help: L("开源，MIT 许可证", "Open source, MIT licence"),
                      action: L("打开项目主页", "Open the project page"),
                      url: ProjectLinks.repository)
             CardDivider()
-            AboutRow(title: L("所有版本", "All releases"),
-                     subtitle: L("每个版本及其改动", "Every version and what changed"),
+            AboutRow(icon: "list.bullet", title: L("所有版本", "All releases"),
+                     help: L("每个版本及其改动", "Every version and what changed"),
                      action: L("打开所有版本", "Open all releases"),
                      url: ProjectLinks.releases)
             CardDivider()
-            AboutRow(title: L("报告问题", "Report an issue"),
-                     subtitle: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+            AboutRow(icon: "exclamationmark.bubble", title: L("报告问题", "Report an issue"),
+                     help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
                      action: L("报告问题", "Report an issue"),
                      url: ProjectLinks.newIssue)
         }
     }
 }
 
-/// A row of About: what the page is, a line under it, and an icon-only button that opens it in the browser, named (and
-/// with a tooltip saying) what it does.
+/// A row of About: what the page is, a word about it behind the row's "?" (WO-32: the title says enough on its own),
+/// and an icon-only button that opens it in the browser, named (and with a tooltip saying) what it does.
 private struct AboutRow: View {
+    let icon: String
     let title: String
-    let subtitle: String
+    let help: String
     let action: String
     let url: URL
 
     var body: some View {
-        CardRow(title: title, subtitle: subtitle) {
+        CardRow(icon: icon, title: title, help: help) {
             Button { NSWorkspace.shared.open(url) } label: {
                 Image(systemName: "arrow.up.right.square").frame(width: IconSize.medium)
             }
-            // Small and bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
+            // Bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .rowButton()
             .help(action)
             .accessibilityLabel(action)
         }
@@ -407,7 +405,7 @@ private struct PermissionControl: View {
             .fixedSize()
             .accessibilityElement(children: .combine)
         } else {
-            Button(L("授权…", "Grant…"), action: action).controlSize(.small)
+            Button(L("授权…", "Grant…"), action: action).rowButton()
         }
     }
 }
@@ -564,7 +562,7 @@ struct ShortcutPage: View {
                     }
                     Spacer(minLength: 8)
                     if recorder.isRecording {
-                        Button(L("取消", "Cancel")) { recorder.stop() }.controlSize(.small)
+                        Button(L("取消", "Cancel")) { recorder.stop() }.rowButton()
                     } else {
                         Button(L("录制快捷键", "Record shortcut")) {
                             actionRecorder.stop()
@@ -580,7 +578,7 @@ struct ShortcutPage: View {
                             }
                             recorder.start()
                         }
-                        .controlSize(.small)
+                        .rowButton()
                     }
                 }
                 .rowPadding(.all, Space.l)
@@ -592,7 +590,7 @@ struct ShortcutPage: View {
                         .rowPadding(.horizontal, Space.l)
                         .rowPadding(.bottom, Space.s)
                 }
-                CardDivider()
+                CardDivider(inset: RowMetrics.inset)
                 // The common choices, one click each; a recorded shortcut selects none of them.
                 Picker(L("听写快捷键", "Dictation shortcut"), selection: Binding<Int>(
                     get: { Hotkey.presets.firstIndex(of: hotkey) ?? -1 },
@@ -614,8 +612,7 @@ struct ShortcutPage: View {
             CommandModeSection(settings: settings)
 
             CardSection(title: L("说完即发送", "Finish and send"), footer: sendKeyWarning) {
-                CardRow(title: L("发送键", "Send key"),
-                        subtitle: L("结束听写，文字插入后自动发送", "Ends the dictation, then sends the text"),
+                CardRow(icon: "paperplane", title: L("发送键", "Send key"),
                         help: L("录音时按下它会结束听写，文字插入后再在同一个应用里按一次这个键把它发出去。免手持时可以一步说完并发送。",
                                 "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
                             + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
@@ -650,7 +647,7 @@ struct ShortcutPage: View {
                     HStack(spacing: 8) {
                         HelpTip(text: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
                                         "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker."))
-                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.controlSize(.small)
+                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.rowButton()
                     }
                 }
             }
@@ -668,23 +665,32 @@ struct ShortcutPage: View {
         }
     }
 
+    /// The symbol an action's row leads with (Windows: the same meaning in `ShortcutPage.ActionGlyph`).
+    private static func symbol(for action: ShortcutAction) -> String {
+        switch action {
+        case .pasteLastDictation: return "doc.on.clipboard"
+        case .openScratchpad: return "note.text"
+        case .undoLastInsertion: return "arrow.uturn.backward"
+        }
+    }
+
     /// An action, its shortcut, and buttons to record or clear it.
     private func actionRow(_ action: ShortcutAction) -> some View {
-        CardRow(title: action.title, help: action.subtitle) {
-            HStack(spacing: 8) {
+        CardRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle) {
+            HStack(spacing: Space.s) {
                 if actionRecorder.isRecording, recordingAction == action {
                     Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).foregroundStyle(.secondary)
-                    Button(L("取消", "Cancel")) { actionRecorder.stop() }.controlSize(.small)
+                    Button(L("取消", "Cancel")) { actionRecorder.stop() }.rowButton()
                 } else if let shortcut = settings.shortcut(for: action) {
                     KeyCaps(caps: shortcut.keyCaps)
-                    Button(L("更改", "Change")) { record(action) }.controlSize(.small)
+                    Button(L("更改", "Change")) { record(action) }.rowButton()
                     Button { settings.setShortcut(nil, for: action) } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help(L("清除快捷键", "Clear shortcut"))
                         .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
                 } else {
-                    Button(L("录制快捷键", "Record shortcut")) { record(action) }.controlSize(.small)
+                    Button(L("录制快捷键", "Record shortcut")) { record(action) }.rowButton()
                 }
             }
         }
@@ -708,19 +714,17 @@ struct ShortcutPage: View {
 }
 
 /// opentypeless:// links (see `AppLink`): whether they may open the microphone, and, folded away under one row, each
-/// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck.
+/// one with what it does, to copy into Shortcuts, a launcher, a script or a Stream Deck. The fold is a row like the
+/// Models page's groups (WO-32): its icon and title, the links' count and a chevron at its end that opens and closes it;
+/// Windows folds the same rows the same way (`FoldGroup`).
 struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
     @State private var linksOpen = UISnapshots.active
+    @Environment(\.inSettingsForm) private var inForm
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
-    /// Where the disclosure's label starts, measured from its chevron in the pictures (`bottom-*-shortcut.png`: the
-    /// chevron at the row's leading edge, the label 12 pt in): the rows start under the label, not under the chevron.
-    private static let labelInset: CGFloat = Space.m
-    /// CardRow's vertical padding outside a form.
-    private static let rowVerticalPadding: CGFloat = 9
 
     /// Spelled out, since the UI snapshots (another file) make one too: a memberwise init can't be relied on to be
     /// visible there with private state in the struct.
@@ -729,18 +733,41 @@ struct LinksSection: View {
     }
 
     var body: some View {
+        let title = L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")
         CardSection(title: L("链接", "Links"),
                     help: L("在快捷指令、启动器、脚本或 Stream Deck 里打开这些链接，OpenTypeless 就会做对应的事。",
                             "Open these links from Shortcuts, a launcher, a script or a Stream Deck, and OpenTypeless does what they say.")) {
-            CardRow(title: L("允许链接开始听写", "Let links start dictation"),
+            CardRow(icon: "mic", title: L("允许链接开始听写", "Let links start dictation"),
                     help: L("打开后，链接可以开始听写，也可以粘贴、撤销或重做上一条。任何网页都能放这样的链接，所以默认关闭；停止、取消、草稿本和设置始终可用。",
                             "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work."),
                     isOn: $settings.linksStartDictation)
             CardDivider()
-            DisclosureGroup(isExpanded: $linksOpen) {
-                // A grouped form lays a disclosure's content out as one row of its own, with no separators or padding
-                // between the views in it (CardDivider and rowPadding draw nothing there), so the rows draw a card's:
-                // a hairline between them and CardRow's vertical padding, set in under the disclosure's label.
+            CardRow(icon: "chevron.left.forwardslash.chevron.right", title: title) {
+                HStack(spacing: Space.m) {
+                    Text(String(AppLink.examples.count))
+                        .textStyle(.body)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Button {
+                        withAnimation(Motion.reduced ? nil : Motion.quick) { linksOpen.toggle() }
+                    } label: {
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .rotationEffect(.degrees(linksOpen ? 90 : 0))
+                            .frame(width: IconSize.medium, height: IconSize.medium)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(linksOpen ? L("收起", "Collapse") : L("展开", "Expand"))
+                    .accessibilityLabel(title)
+                    .accessibilityValue(linksOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+                }
+            }
+            if linksOpen {
+                CardDivider()
+                // Set in under the fold's title, a hairline between them; in a grouped form (which lays this out as one
+                // row of its own, with no separators or padding between the views in it) the rows draw a card's.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
                         if index > 0 { CardDivider(inset: 0) }
@@ -748,16 +775,8 @@ struct LinksSection: View {
                     }
                 }
                 .environment(\.inSettingsForm, false)
-                .padding(.leading, Self.labelInset)
-            } label: {
-                HStack(spacing: Space.s) {
-                    Text(L("用于快捷指令和脚本的链接", "Links for Shortcuts and scripts")).textStyle(.body)
-                    Spacer(minLength: Space.m)
-                    Text(String(AppLink.examples.count))
-                        .textStyle(.body)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
+                .padding(.leading, inForm ? Space.l : RowMetrics.textInset)
+                .padding(.trailing, inForm ? 0 : RowMetrics.inset)
             }
         }
     }
@@ -789,15 +808,15 @@ struct LinksSection: View {
             } label: {
                 Image(systemName: copied == link ? "checkmark" : "doc.on.doc").frame(width: IconSize.medium)
             }
-            // Small and bordered, as History's actions: a bare glyph read as decoration, not a button.
+            // Bordered, as About's open buttons: a bare glyph read as decoration, not a button.
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .rowButton()
             .help(L("复制链接", "Copy link"))
             .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
         }
-        // CardRow's own padding and height outside a form (the form's own rows measure 44 pt and more).
-        .padding(.vertical, Self.rowVerticalPadding)
-        .frame(minHeight: 42)
+        // CardRow's own padding and height outside a form.
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: RowMetrics.minHeightWithSubtitle)
     }
 
     /// What `link` does, in a few words.
@@ -830,13 +849,10 @@ private struct CommandModeSection: View {
         CardSection(title: L("用语音编辑选中的文字", "Edit selected text by voice"),
                     help: L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord.label)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
                             "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")) {
-            CardRow(title: L("编辑模式", "Command mode"),
-                    subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次说的话会用来修改选中的文字",
-                                "Hold the dictation shortcut and press \(chord.label) too: what you say edits the selected text"),
-                    isOn: $settings.commandModeEnabled)
+            CardRow(icon: "wand.and.stars", title: L("编辑模式", "Command mode"), isOn: $settings.commandModeEnabled)
             if settings.commandModeEnabled {
                 CardDivider()
-                CardRow(title: L("切换键", "Switch key"),
+                CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         subtitle: settings.commandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : nil,
                         help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
                     Picker(L("切换键", "Switch key"), selection: $settings.commandChord) {

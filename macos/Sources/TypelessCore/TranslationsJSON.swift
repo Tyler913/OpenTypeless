@@ -4676,15 +4676,6 @@ extension Translations {
     "fr": "Modification d'une sélection ({0} caractères)",
     "de": "Auswahl bearbeitet ({0} Zeichen)"
   },
-  "Hold the dictation shortcut and press {0} too: what you say edits the selected text": {
-    "ja": "音声入力のショートカットを押したまま {0} も押すと、話した内容で選択したテキストを編集します",
-    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 말한 내용으로 선택한 텍스트를 편집합니다",
-    "es": "Mantén pulsado el atajo de dictado y pulsa también {0}: lo que digas edita el texto seleccionado",
-    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0}: o que você disser edita o texto selecionado",
-    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}: сказанное изменит выделенный текст",
-    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} : ce que vous dites modifie le texte sélectionné",
-    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}: Was du sagst, bearbeitet den ausgewählten Text"
-  },
   "No text selected — select the text to change, then hold the dictation shortcut and say how": {
     "ja": "テキストが選択されていません — 変更するテキストを選択してから、音声入力のショートカットを押したまま指示を話してください",
     "ko": "선택한 텍스트가 없습니다 — 바꿀 텍스트를 선택한 뒤 받아쓰기 단축키를 누른 채 어떻게 바꿀지 말하세요",
@@ -5117,15 +5108,6 @@ extension Translations {
     "fr": "Plus d’informations",
     "de": "Weitere Informationen"
   },
-  "Adjusts spacing and capitals at the cursor": {
-    "ja": "カーソル前後に合わせて空白と大文字を調整します",
-    "ko": "커서 주변에 맞춰 띄어쓰기와 대소문자를 조정합니다",
-    "es": "Ajusta espacios y mayúsculas junto al cursor",
-    "pt": "Ajusta espaços e maiúsculas junto ao cursor",
-    "ru": "Подгоняет пробелы и регистр у курсора",
-    "fr": "Ajuste les espaces et les majuscules au curseur",
-    "de": "Passt Leerzeichen und Großschreibung am Cursor an"
-  },
   "Dictation shortcut": {
     "ja": "音声入力のショートカット",
     "ko": "받아쓰기 단축키",
@@ -5134,15 +5116,6 @@ extension Translations {
     "ru": "Сочетание для диктовки",
     "fr": "Raccourci de dictée",
     "de": "Diktat-Tastenkürzel"
-  },
-  "Ends the dictation, then sends the text": {
-    "ja": "音声入力を終えて、テキストを送信します",
-    "ko": "받아쓰기를 끝내고 텍스트를 보냅니다",
-    "es": "Termina el dictado y envía el texto",
-    "pt": "Termina o ditado e envia o texto",
-    "ru": "Завершает диктовку и отправляет текст",
-    "fr": "Termine la dictée et envoie le texte",
-    "de": "Beendet das Diktat und sendet den Text"
   },
   "Fit to surrounding text": {
     "ja": "前後の文に合わせる",
@@ -5243,15 +5216,6 @@ extension Translations {
     "fr": "Préférences",
     "de": "Einstellungen"
   },
-  "Recording starts the instant you press the key": {
-    "ja": "キーを押した瞬間に録音を開始します",
-    "ko": "키를 누르는 즉시 녹음을 시작합니다",
-    "es": "La grabación empieza en cuanto pulsas la tecla",
-    "pt": "A gravação começa assim que você pressiona a tecla",
-    "ru": "Запись начинается в момент нажатия",
-    "fr": "L’enregistrement démarre dès que vous appuyez",
-    "de": "Die Aufnahme startet sofort beim Tastendruck"
-  },
   "Show all {0}": {
     "ja": "{0} 件すべて表示",
     "ko": "{0}개 모두 보기",
@@ -5260,15 +5224,6 @@ extension Translations {
     "ru": "Показать все ({0})",
     "fr": "Tout afficher ({0})",
     "de": "Alle {0} anzeigen"
-  },
-  "Shows your words above the capsule as you talk": {
-    "ja": "話している間、カプセルの上に文字を表示します",
-    "ko": "말하는 동안 캡슐 위에 글자를 표시합니다",
-    "es": "Muestra tus palabras sobre la cápsula mientras hablas",
-    "pt": "Mostra suas palavras acima da cápsula enquanto você fala",
-    "ru": "Показывает ваши слова над капсулой, пока вы говорите",
-    "fr": "Affiche vos mots au-dessus de la capsule pendant que vous parlez",
-    "de": "Zeigt beim Sprechen deine Worte über der Kapsel"
   },
   "Capsule position": {
     "ja": "カプセルの位置",

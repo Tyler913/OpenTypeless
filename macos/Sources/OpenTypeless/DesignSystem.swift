@@ -73,6 +73,9 @@ enum Brand {
     /// in Light mode; white at 16 % in Dark mode (on the dark sidebar, #141414, white at 10 % came to only #2C2C2C, a step
     /// the eye barely finds; 16 % gives about #3A3A3A).
     static let selection = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.16) // token: selection.soft
+    /// The neutral tile under a settings row's icon (`RowIcon`, WO-32): ink at 7 % in Light mode, white at 10 % in Dark,
+    /// a step off the card so the icon has a place of its own without colour (colour still means state).
+    static let tile = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.10) // token: tile
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -197,8 +200,10 @@ enum Radius {
     static let control: CGFloat = 6 // metric: radius.control
     static let keycap: CGFloat = 7 // metric: radius.keycap
     static let banner: CGFloat = 12 // metric: radius.banner
-    /// The macOS 26 grouped-content radius, the same as `Theme.cardRadius`.
-    static let card: CGFloat = 14 // metric: radius.card
+    /// A card's corners (WO-32): every settings card, Home's and History's, the same on Windows (`Radius.Group`).
+    static let card: CGFloat = 12 // metric: radius.card
+    /// The tile under a row's icon (`RowIcon`), the same on Windows.
+    static let tile: CGFloat = 7 // metric: radius.tile
 }
 
 /// Animation curves. With `reduced`, use no spring (an instant change or a `quick` fade) and skip decorative motion.
@@ -220,8 +225,8 @@ enum Motion {
 
 /// Shared visual building blocks for the settings window and the menu-bar popover.
 enum Theme {
-    /// macOS 26 grouped-content radius.
-    static let cardRadius: CGFloat = 14
+    /// A card's corners (`Radius.card`).
+    static let cardRadius: CGFloat = Radius.card
     /// How wide a page of settings gets: past this, rows only put more space between a title and its control.
     static let formWidth: CGFloat = 720
     /// How wide Home gets: past this, its figures and lists only drift apart.
@@ -239,6 +244,27 @@ enum Theme {
     })
     /// A hairline inside a card: between rows, columns and panes.
     static let hairline = Color.primary.opacity(0.08)
+    /// A card's edge (WO-32): the text colour at a low opacity, a hairline round the card's fill so it stands off the
+    /// window in Light and Dark mode alike.
+    static let cardBorder = Color.primary.opacity(0.07)
+}
+
+/// A settings row's measures (WO-32), shared by `CardRow`, `CardDivider` and the rows pages draw themselves.
+enum RowMetrics {
+    /// How far a card's row is set in from the card's edges.
+    static let inset: CGFloat = 14
+    /// The side of the tile under a row's icon (`RowIcon`).
+    static let iconSide: CGFloat = 28
+    /// Between a row's icon tile and its title.
+    static let iconGap: CGFloat = 8
+    /// Where a row's text starts when it leads with a `RowIcon`: a hairline under such rows starts here, not under the
+    /// icon. 50, as the onboarding's and Home's rows have always set their dividers.
+    static let textInset: CGFloat = inset + iconSide + iconGap
+    /// A row's height at least: with only a title, and with a line under it.
+    static let minHeight: CGFloat = 44
+    static let minHeightWithSubtitle: CGFloat = 52
+    /// A row's padding above and below its content.
+    static let verticalPadding: CGFloat = 8
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
@@ -423,6 +449,24 @@ struct IconBadge: View {
     }
 }
 
+/// A settings row's leading icon (WO-32): a monochrome SF Symbol in the secondary colour on a small neutral tile
+/// (`Brand.tile`, `Radius.tile`), as System Settings leads its rows, but without colour, which is kept for state. Windows
+/// draws the same tile behind the row's Fluent glyph (`CardRow.Glyph`). `CardRow(icon:)` draws one; a row a page lays out
+/// itself can use it directly.
+struct RowIcon: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .symbolRenderingMode(.monochrome)
+            .font(.icon(IconSize.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
+            .accessibilityHidden(true)
+    }
+}
+
 /// True inside a settings page's grouped `Form`: the building blocks below then become the form's own sections and rows,
 /// drawn by the system like System Settings, instead of drawing cards of their own.
 private struct InSettingsFormKey: EnvironmentKey {
@@ -433,6 +477,25 @@ extension EnvironmentValues {
     var inSettingsForm: Bool {
         get { self[InSettingsFormKey.self] }
         set { self[InSettingsFormKey.self] = newValue }
+    }
+
+    /// True on a page of settings laid out as the app's own cards (`PageScaffold(cards:)`, WO-32): its rows lead with an
+    /// icon, so a `CardDivider` starts under their text.
+    var settingsCards: Bool {
+        get { self[SettingsCardsKey.self] }
+        set { self[SettingsCardsKey.self] = newValue }
+    }
+}
+
+private struct SettingsCardsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension View {
+    /// The one size every button at a row's end shares (WO-32): the regular control size, as the row's pickers, so
+    /// "Record shortcut", "Test", "Check now" and "Export…" line up with them. The style stays the standard bordered one.
+    func rowButton() -> some View {
+        controlSize(.regular)
     }
 }
 
@@ -453,7 +516,8 @@ private struct RowPadding: ViewModifier {
     }
 }
 
-/// A grouped container, filled like a grouped form's section; in a settings form, a section of its own.
+/// A grouped container, filled like a grouped form's section, with a hairline edge (WO-32); in a settings form, a section
+/// of its own.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
@@ -462,11 +526,10 @@ struct Card<Content: View>: View {
         if inForm {
             Section { content }
         } else {
+            let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
-                        .fill(Theme.cardFill)
-                )
+                .background(shape.fill(Theme.cardFill))
+                .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
         }
     }
 }
@@ -549,13 +612,15 @@ struct SectionTitle: View {
                 // The form's own section-header style.
                 Text(title)
             } else {
+                // Primary ink in the headline weight, as System Settings heads its groups (WO-32), set in to the rows'
+                // own inset so the title stands over the rows' icons.
                 Text(title)
                     .textStyle(.headline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             if let help { HelpTip(text: help, topic: title) }
         }
-        .padding(.leading, inForm ? 0 : 4)
+        .padding(.leading, inForm ? 0 : RowMetrics.inset)
     }
 }
 
@@ -600,7 +665,7 @@ struct CardSection<Content: View>: View {
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, RowMetrics.inset)
                 }
             }
             .environment(\.landingSection, title)
@@ -608,7 +673,11 @@ struct CardSection<Content: View>: View {
     }
 }
 
+/// A settings row (WO-32): an optional icon on its tile (`RowIcon`), the title in `body`, an optional line under it in
+/// `caption` (only for what the title can't say; the rest goes behind the row's "?"), and the control at the end,
+/// centred. At least 44 pt tall, 52 with a line under the title.
 struct CardRow<Trailing: View>: View {
+    /// An SF Symbol, drawn on a neutral tile before the title.
     var icon: String? = nil
     let title: String
     var subtitle: String? = nil
@@ -623,8 +692,10 @@ struct CardRow<Trailing: View>: View {
     private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
 
     var body: some View {
-        HStack(spacing: 12) {
-            if let icon { IconBadge(symbol: icon, size: 24) }
+        HStack(spacing: 0) {
+            if let icon {
+                RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title).textStyle(.body)
@@ -637,12 +708,12 @@ struct CardRow<Trailing: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: Space.m)
             trailing
         }
-        .padding(.horizontal, inForm ? 0 : 14)
-        .padding(.vertical, inForm ? 1 : 9)
-        .frame(minHeight: inForm ? 22 : 42)
+        .padding(.horizontal, inForm ? 0 : RowMetrics.inset)
+        .padding(.vertical, inForm ? 1 : RowMetrics.verticalPadding)
+        .frame(minHeight: inForm ? 22 : subtitle == nil ? RowMetrics.minHeight : RowMetrics.minHeightWithSubtitle)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
@@ -802,14 +873,21 @@ struct RowSwitch: View {
     }
 }
 
-/// A hairline between a card's rows; a grouped form draws its own.
+/// A hairline between a card's rows; a grouped form draws its own. Nil `inset` starts it where the rows' text starts: on a
+/// page of cards (`settingsCards`), whose rows lead with an icon, under the title (`RowMetrics.textInset`), and there it
+/// stops the rows' inset short of the trailing edge too; elsewhere at the rows' inset (14).
 struct CardDivider: View {
-    var inset: CGFloat = 14
+    var inset: CGFloat? = nil
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var cards
 
     var body: some View {
         if !inForm {
-            Rectangle().fill(Theme.hairline).frame(height: 1).padding(.leading, inset)
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(height: 1)
+                .padding(.leading, inset ?? (cards ? RowMetrics.textInset : RowMetrics.inset))
+                .padding(.trailing, cards ? RowMetrics.inset : 0)
         }
     }
 }

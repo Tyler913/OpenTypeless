@@ -69,11 +69,14 @@ public sealed record SettingsAnchor(SettingsPage Page, string Section, string? R
 /// </summary>
 public abstract class PageBase : UserControl
 {
-    /// <summary>How wide a page of settings gets, margins included: past this, rows only put more space between a title and its control.</summary>
-    private const double FormWidth = 784;
+    /// <summary>
+    /// How wide a page of settings gets, margins included: a column of 720 for the sections (WO-32, the same as macOS'
+    /// <c>Theme.formWidth</c>), centred in a wide window; past this, rows only put more space between a title and its control.
+    /// </summary>
+    private const double FormWidth = 720 + 2 * 36;
 
-    /// <summary>The content of a page that scrolls.</summary>
-    protected readonly StackPanel Body = new() { Spacing = 28 };
+    /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
+    protected readonly StackPanel Body = new() { Spacing = Space.XL };
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
     protected readonly Grid Fill = new();
     private readonly ContentPresenter _accessory = new() { VerticalAlignment = VerticalAlignment.Center };
@@ -106,7 +109,8 @@ public abstract class PageBase : UserControl
         header.Children.Add(_accessory);
         if (scrolls)
         {
-            var stack = new StackPanel { Spacing = 24, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+            // 20 from the title to the first section's, as macOS' title stands over its cards.
+            var stack = new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
             if (showsTitle) stack.Children.Add(header);
             stack.Children.Add(Body);
             if (maxWidth is { } width) stack.MaxWidth = width;

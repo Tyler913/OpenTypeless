@@ -5306,15 +5306,6 @@ extension Translations {
     "fr": "{0} aujourd’hui",
     "de": "{0} heute"
   },
-  "{0}-day streak · Best {1}": {
-    "ja": "{0} 日連続 · 最長 {1}",
-    "ko": "{0}일 연속 · 최장 {1}",
-    "es": "Racha de {0} días · Máx. {1}",
-    "pt": "Sequência de {0} dias · Maior {1}",
-    "ru": "Серия: {0} дн. · Рекорд: {1}",
-    "fr": "{0} jours d’affilée · Record {1}",
-    "de": "{0} Tage in Folge · Rekord {1}"
-  },
   "Spending": {
     "ja": "費用",
     "ko": "비용",
@@ -6980,41 +6971,32 @@ extension Translations {
     "fr": "Taper ces {0} mots à {1} mots/min prendrait {2} ; le temps gagné en retire tout le temps de la dictée : parler, puis attendre le texte. Modifiez la vitesse de frappe dans Général.",
     "de": "Diese {0} Wörter mit {1} Wörtern/Min. zu tippen, würde {2} dauern; die gesparte Zeit zieht davon die ganze Zeit des Diktierens ab: Sprechen und dann Warten auf den Text. Die Tippgeschwindigkeit lässt sich unter „Allgemein“ ändern."
   },
-  "Today {0} · All time {1}": {
-    "ja": "今日 {0} · 累計 {1}",
-    "ko": "오늘 {0} · 전체 {1}",
-    "es": "Hoy {0} · Total {1}",
-    "pt": "Hoje {0} · Total {1}",
-    "ru": "Сегодня {0} · За всё время {1}",
-    "fr": "Aujourd’hui {0} · Total {1}",
-    "de": "Heute {0} · Insgesamt {1}"
+  "All time": {
+    "ja": "累計",
+    "ko": "전체",
+    "es": "Total",
+    "pt": "Total",
+    "ru": "За всё время",
+    "fr": "Total",
+    "de": "Insgesamt"
   },
-  "Today: {0}": {
-    "ja": "今日：{0}",
-    "ko": "오늘: {0}",
-    "es": "Hoy: {0}",
-    "pt": "Hoje: {0}",
-    "ru": "Сегодня: {0}",
-    "fr": "Aujourd’hui : {0}",
-    "de": "Heute: {0}"
+  "Speech": {
+    "ja": "音声",
+    "ko": "음성",
+    "es": "Voz",
+    "pt": "Fala",
+    "ru": "Речь",
+    "fr": "Voix",
+    "de": "Sprache"
   },
-  "speaking and waiting counted": {
-    "ja": "話す時間と待ち時間を含む",
-    "ko": "말하기와 대기 시간 포함",
-    "es": "contando lo que hablas y esperas",
-    "pt": "contando fala e espera",
-    "ru": "с учётом речи и ожидания",
-    "fr": "parole et attente comprises",
-    "de": "Sprechen und Warten mitgezählt"
-  },
-  "vs. typing at {0} wpm": {
-    "ja": "毎分 {0} 字のタイピング比",
-    "ko": "분당 {0}단어 타이핑 대비",
-    "es": "frente a teclear a {0} ppm",
-    "pt": "comparado a digitar a {0} ppm",
-    "ru": "против набора {0} сл/мин",
-    "fr": "contre {0} mots/min au clavier",
-    "de": "ggü. Tippen mit {0} Wörtern/Min."
+  "{0}-day streak": {
+    "ja": "{0} 日連続",
+    "ko": "{0}일 연속",
+    "es": "Racha de {0} días",
+    "pt": "Sequência de {0} dias",
+    "ru": "Серия: {0} дн.",
+    "fr": "{0} jours d’affilée",
+    "de": "{0} Tage in Folge"
   }
 }
 

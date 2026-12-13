@@ -5147,15 +5147,6 @@
     "fr": "Réglages recommandés pour les apps courantes",
     "de": "Empfohlene Einstellungen für gängige Apps"
   },
-  "Light for chat and code, Polished for email": {
-    "ja": "チャットとコードはライト、メールは仕上げ",
-    "ko": "채팅과 코드는 가볍게, 메일은 매끄럽게",
-    "es": "Ligera para chat y código, Pulida para correo",
-    "pt": "Leve para chat e código, Polida para e-mail",
-    "ru": "Лёгкая для чатов и кода, тщательная для почты",
-    "fr": "Légère pour le chat et le code, Soignée pour l’e-mail",
-    "de": "Leicht für Chat und Code, Ausgefeilt für E-Mail"
-  },
   "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins.": {
     "ja": "以下のよく使うアプリには、おすすめの整形の強さが自動で使われます。変わるのは強さだけで、Return キーや話す言語は変わらず、整形がオフのときは何もしません。アプリの設定で強さを決めていれば、そちらが優先されます。",
     "ko": "아래의 자주 쓰는 앱에는 추천 다듬기 강도가 자동으로 쓰입니다. 강도만 바뀌고 Return 키나 말하는 언어는 바뀌지 않으며, 다듬기가 꺼져 있으면 아무 것도 하지 않습니다. 앱 설정에서 강도를 정했다면 그 설정이 우선합니다.",
@@ -5209,15 +5200,6 @@
     "ru": "Параметры",
     "fr": "Préférences",
     "de": "Einstellungen"
-  },
-  "Show all {0}": {
-    "ja": "{0} 件すべて表示",
-    "ko": "{0}개 모두 보기",
-    "es": "Mostrar los {0}",
-    "pt": "Mostrar todos os {0}",
-    "ru": "Показать все ({0})",
-    "fr": "Tout afficher ({0})",
-    "de": "Alle {0} anzeigen"
   },
   "Capsule position": {
     "ja": "カプセルの位置",
@@ -6991,5 +6973,68 @@
     "ru": "Серия: {0} дн.",
     "fr": "{0} jours d’affilée",
     "de": "{0} Tage in Folge"
+  },
+  "No terms yet": {
+    "ja": "まだ語句はありません",
+    "ko": "아직 용어가 없습니다",
+    "es": "Aún no hay términos",
+    "pt": "Nenhum termo ainda",
+    "ru": "Терминов пока нет",
+    "fr": "Aucun terme pour l’instant",
+    "de": "Noch keine Begriffe"
+  },
+  "1 term": {
+    "ja": "1 語句",
+    "ko": "용어 1개",
+    "es": "1 término",
+    "pt": "1 termo",
+    "ru": "1 термин",
+    "fr": "1 terme",
+    "de": "1 Begriff"
+  },
+  "{0} terms": {
+    "ja": "{0} 語句",
+    "ko": "용어 {0}개",
+    "es": "{0} términos",
+    "pt": "{0} termos",
+    "ru": "Терминов: {0}",
+    "fr": "{0} termes",
+    "de": "{0} Begriffe"
+  },
+  "{0} more": {
+    "ja": "ほか {0} 件",
+    "ko": "{0}개 더",
+    "es": "{0} más",
+    "pt": "Mais {0}",
+    "ru": "Ещё {0}",
+    "fr": "{0} de plus",
+    "de": "{0} weitere"
+  },
+  "Show all": {
+    "ja": "すべて表示",
+    "ko": "모두 보기",
+    "es": "Mostrar todo",
+    "pt": "Mostrar tudo",
+    "ru": "Показать все",
+    "fr": "Tout afficher",
+    "de": "Alle anzeigen"
+  },
+  "1 snippet": {
+    "ja": "スニペット 1 件",
+    "ko": "스니펫 1개",
+    "es": "1 fragmento",
+    "pt": "1 atalho de texto",
+    "ru": "1 фрагмент",
+    "fr": "1 extrait",
+    "de": "1 Textbaustein"
+  },
+  "{0} snippets": {
+    "ja": "スニペット {0} 件",
+    "ko": "스니펫 {0}개",
+    "es": "{0} fragmentos",
+    "pt": "{0} atalhos de texto",
+    "ru": "Фрагментов: {0}",
+    "fr": "{0} extraits",
+    "de": "{0} Textbausteine"
   }
 }

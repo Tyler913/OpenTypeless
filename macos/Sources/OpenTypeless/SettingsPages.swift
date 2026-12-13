@@ -2021,17 +2021,21 @@ struct StylePage: View {
             CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.")) {
-                VocabularyChips(settings: settings)
-                CardDivider(inset: 0)
-                transferButtons
+                // One item: how many terms there are with Import and Export, and the terms as chips under its title.
+                VStack(alignment: .leading, spacing: 0) {
+                    CardRow(icon: "textformat.abc", title: Self.termCount(settings.vocabularyList.count)) {
+                        transferButtons
+                    }
+                    VocabularyChips(settings: settings)
+                }
             }
             CardSection(title: L("拼写", "Spelling")) {
-                CardRow(title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
+                CardRow(icon: "text.viewfinder", title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
                         help: L("开始录音时，读取你正在输入的文本框里光标前后最多 1500 个字符，连同转写一起发给文字整理模型，只用来把你说到的名字和术语拼成那里的写法，不会把其中的内容抄进你的文字。密码框永远不会读取，这些文字也不会保存在历史记录里。",
                                 "When recording starts, up to 1,500 characters around your cursor in the field you're dictating into are read and sent with the transcript to your clean-up models, only so that the names and terms you say are spelled the way they appear there. Nothing from it is copied into your text. Password fields are never read, and the text isn't kept in History."),
                         isOn: $settings.useCursorContext)
                 CardDivider()
-                CardRow(title: L("从我的修改中学习", "Learn from my corrections"),
+                CardRow(icon: "lightbulb", title: L("从我的修改中学习", "Learn from my corrections"),
                         help: L("粘贴后如果你改了某个识别错的词（比如把 TypeList 改成 Typeless），离开输入框或发送后会自动把它加进词汇表。能读取的输入框直接比较前后内容；读不到的（微信、Firefox、Electron 应用等）会跟随你粘贴后的按键，但用中文、日文、韩文输入法打的字跟随不了。只学发音相近的改动，不学改写、改数字和普通词替换。一切都在本机完成。",
                                 "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't (WeChat, Firefox, Electron apps…), the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this Mac."),
                         isOn: $settings.learnFromEdits)
@@ -2042,22 +2046,19 @@ struct StylePage: View {
                 }
                 if !showAllLearned, learned.count > Self.learnedShown {
                     CardDivider()
-                    Button { showAllLearned = true } label: {
-                        Text(L("显示全部 \(learned.count) 个", "Show all \(learned.count)"))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .rowPadding(.horizontal, Space.l)
-                            .rowPadding(.vertical, Space.s)
+                    CardRow(icon: "list.bullet", title: L("还有 \(learned.count - Self.learnedShown) 个", "\(learned.count - Self.learnedShown) more")) {
+                        Button(L("显示全部", "Show all")) { showAllLearned = true }
+                            .rowButton()
                     }
-                    .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
                 }
             }
             CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
+                // The field alone in its card, set in by the rows' inset all round.
                 NoteEditor(text: $settings.extraInstructions,
                            placeholder: L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
                                           "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
                            height: 88)
+                    .rowPadding(.all, RowMetrics.inset)
             }
             StyleSection(settings: settings)
             CardSection(title: L("快捷短语", "Snippets"),
@@ -2079,8 +2080,9 @@ struct StylePage: View {
 
     // MARK: Import and export
 
+    /// Import and Export, at the end of the vocabulary's first row.
     private var transferButtons: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: Space.s) {
             Button { importVocabulary() } label: {
                 Label(L("导入…", "Import…"), systemImage: "square.and.arrow.down")
             }
@@ -2094,16 +2096,22 @@ struct StylePage: View {
             }
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
-            Spacer()
         }
-        .controlSize(.small)
-        .rowPadding(.horizontal, 12)
-        .rowPadding(.vertical, 8)
-        // On the row rather than the page, which already has the import confirmation: one alert per view.
+        .rowButton()
+        // On the buttons rather than the page, which already has the import confirmation: one alert per view.
         .alert(notice?.title ?? "", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } }), presenting: notice) { _ in
             Button(L("好", "OK")) {}
         } message: { notice in
             Text(notice.message)
+        }
+    }
+
+    /// The vocabulary's first row: how many terms it holds.
+    static func termCount(_ count: Int) -> String {
+        switch count {
+        case 0: return L("还没有词", "No terms yet")
+        case 1: return L("1 个词", "1 term")
+        default: return L("\(count) 个词", "\(count) terms")
         }
     }
 
@@ -2194,28 +2202,30 @@ private struct StyleSection: View {
 
     var body: some View {
         CardSection(title: L("写作风格", "Writing style"), footer: settings.learnStyle ? learner.problem : nil) {
-            CardRow(title: L("学习我的写作风格", "Learn my writing style"),
+            CardRow(icon: "textformat", title: L("学习我的写作风格", "Learn my writing style"),
                     help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                             "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
                     isOn: $settings.learnStyle)
             if settings.learnStyle {
-                CardDivider()
-                NoteEditor(text: $settings.styleNote,
-                           placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
-                                          "What's learned about how you write shows here. You can edit it too."),
-                           height: 120)
-                CardDivider(inset: 0)
-                HStack(spacing: 8) {
-                    Button(L("立即学习", "Learn Now")) { learner.learnNow() }
-                        .disabled(learner.isLearning)
-                    Button(L("清除", "Clear")) { learner.clear() }
-                        .disabled(learner.isLearning || settings.styleNote.isEmpty)
-                    if learner.isLearning { ProgressView().controlSize(.small) }
-                    Spacer()
+                // The note and its buttons belong to the switch above them: no line between, set in to its title.
+                VStack(alignment: .leading, spacing: Space.s) {
+                    NoteEditor(text: $settings.styleNote,
+                               placeholder: L("学到的写作习惯会显示在这里，你也可以自己修改。",
+                                              "What's learned about how you write shows here. You can edit it too."),
+                               height: 120)
+                    HStack(spacing: Space.s) {
+                        Button(L("立即学习", "Learn Now")) { learner.learnNow() }
+                            .disabled(learner.isLearning)
+                        Button(L("清除", "Clear")) { learner.clear() }
+                            .disabled(learner.isLearning || settings.styleNote.isEmpty)
+                        if learner.isLearning { ProgressView().controlSize(.small) }
+                        Spacer()
+                    }
+                    .rowButton()
                 }
-                .controlSize(.small)
-                .rowPadding(.horizontal, 12)
-                .rowPadding(.vertical, 8)
+                .rowPadding(.leading, RowMetrics.textInset)
+                .rowPadding(.trailing, RowMetrics.inset)
+                .rowPadding(.bottom, Space.m)
             }
         }
         .onChange(of: settings.learnStyle) { _, on in
@@ -2234,13 +2244,13 @@ private struct TranslationSection: View {
         CardSection(title: L("翻译", "Translation"),
                     help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                             "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
-            CardRow(title: L("翻译模式", "Translation mode"),
+            CardRow(icon: "translate", title: L("翻译模式", "Translation mode"),
                     subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次听写会翻译后再插入",
                                 "Hold the dictation shortcut and press \(chord.label) too: that dictation goes in translated"),
                     isOn: $settings.translationEnabled)
             if settings.translationEnabled {
                 CardDivider()
-                CardRow(title: L("翻译成", "Translate into")) {
+                CardRow(icon: "globe", title: L("翻译成", "Translate into")) {
                     Picker(L("翻译成", "Translate into"), selection: $settings.translationLanguage) {
                         ForEach(TranslationLanguage.allCases, id: \.self) { Text($0.nativeName).tag($0.rawValue) }
                         Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
@@ -2250,7 +2260,7 @@ private struct TranslationSection: View {
                 }
                 if settings.translationLanguage == AppSettings.otherTranslationLanguage {
                     CardDivider()
-                    CardRow(title: L("语言", "Language"),
+                    CardRow(icon: "character.bubble", title: L("语言", "Language"),
                             help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
                                     "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
                         TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")))
@@ -2264,7 +2274,7 @@ private struct TranslationSection: View {
                     }
                 }
                 CardDivider()
-                CardRow(title: L("切换键", "Switch key"),
+                CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         help: L("按住听写快捷键时按下它（左右两边都可以）",
                                 "Pressed while you hold the dictation shortcut (either side)")) {
                     Picker(L("切换键", "Switch key"), selection: $settings.translationChord) {
@@ -2280,7 +2290,9 @@ private struct TranslationSection: View {
 
 /// A multi-line field in a card's row, with a hint inside it while it's empty (none when `placeholder` is empty). The
 /// field look Home's Try-it box has: a 1 pt hairline at rest; while it has the focus, a 1.5 pt ink ring at 35 % and a
-/// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`).
+/// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`). Its place in the card is
+/// the caller's (WO-34): the rows' inset all round when it's alone in a card, the rows' text inset under the row it
+/// belongs to.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
@@ -2319,7 +2331,6 @@ struct NoteEditor: View {
                     .allowsHitTesting(false)
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
-            .rowPadding(.all, Space.m)
     }
 }
 
@@ -2376,11 +2387,12 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
 /// on Return (a pasted list is split at commas, 、 and line breaks). The stored value stays the comma-separated string
 /// the prompts and `VocabularyHints` read; adding goes through `importVocabulary`, so duplicates and over-long terms are
-/// left out as an import leaves them out.
+/// left out as an import leaves them out. Under the vocabulary's first row, set in to its title (WO-34).
 private struct VocabularyChips: View {
     @ObservedObject var settings: AppSettings
     @State private var entry = ""
     @State private var message: String?
+    @FocusState private var fieldFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -2388,23 +2400,46 @@ private struct VocabularyChips: View {
                 ForEach(Array(settings.vocabularyList.enumerated()), id: \.offset) { index, term in
                     VocabularyChip(term: term) { remove(at: index) }
                 }
-                TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
-                    .labelsHidden()
-                    .textFieldStyle(.roundedBorder)
-                    .multilineTextAlignment(.leading)
-                    .frame(width: 180)
-                    .onSubmit(add)
-                    .onChange(of: entry) {
-                        // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
-                        if entry.contains(where: Self.isSeparator) { add() }
-                    }
+                addField
             }
             if let message {
                 Text(message).textStyle(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 12)
+        .rowPadding(.leading, RowMetrics.textInset)
+        .rowPadding(.trailing, RowMetrics.inset)
+        .rowPadding(.bottom, Space.m)
+    }
+
+    /// The add field, the size of a chip: a + and the text in a dashed outline, solid ink while it has the focus.
+    private var addField: some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "plus")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .textStyle(.body)
+                .multilineTextAlignment(.leading)
+                .focused($fieldFocused)
+                .frame(width: 140)
+                .onSubmit(add)
+                .onChange(of: entry) {
+                    // A typed separator ends the term, as a chip field does, and a pasted list goes in at once.
+                    if entry.contains(where: Self.isSeparator) { add() }
+                }
+        }
+        .padding(.horizontal, Space.m)
+        .padding(.vertical, Space.xs)
+        .overlay(
+            Capsule().strokeBorder(fieldFocused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.18),
+                                   style: StrokeStyle(lineWidth: 1, dash: fieldFocused ? [CGFloat]() : [3, 2]))
+        )
+        .contentShape(Capsule())
+        .onTapGesture { fieldFocused = true }
+        .animation(Motion.reduced ? nil : Motion.quick, value: fieldFocused)
     }
 
     static func isSeparator(_ character: Character) -> Bool {
@@ -2439,7 +2474,8 @@ private struct VocabularyChips: View {
     }
 }
 
-/// A vocabulary term: the term in an ink outline, with a ✕ that removes it.
+/// A vocabulary term: the term on the rows' neutral tile fill (`Brand.tile`, as a row's icon sits on), in a capsule, with
+/// a ✕ that removes it (WO-34).
 private struct VocabularyChip: View {
     let term: String
     let onRemove: () -> Void
@@ -2460,80 +2496,88 @@ private struct VocabularyChip: View {
         .padding(.leading, Space.m)
         .padding(.trailing, Space.xs)
         .padding(.vertical, Space.xs)
-        .overlay(Capsule().strokeBorder(Brand.ink.opacity(0.4)))
+        .background(Capsule().fill(Brand.tile))
         .accessibilityElement(children: .contain)
     }
 }
 
-/// The snippets, each opening into an editor in place, and a new one added at the end.
+/// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in
+/// place, and a new one's editor at the end (WO-34).
 private struct SnippetList: View {
     @ObservedObject var settings: AppSettings
     /// The snippet open in the editor; a new one isn't in the list until it's saved.
     @State private var editing: Snippet?
 
+    /// A new snippet is being written (it isn't in the list yet).
+    private var addingNew: Bool {
+        guard let editing else { return false }
+        return !settings.snippets.contains { $0.id == editing.id }
+    }
+
     var body: some View {
-        if settings.snippets.isEmpty && editing == nil {
-            CardRow(title: L("还没有快捷短语", "No snippets yet"),
-                    subtitle: L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com")) {
-                Button(L("添加快捷短语", "Add Snippet")) { editing = Snippet(trigger: "", expansion: "") }
-            }
-        } else {
-            ForEach(Array(settings.snippets.enumerated()), id: \.element.id) { index, snippet in
-                if index > 0 { CardDivider() }
-                if editing?.id == snippet.id {
-                    SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
-                } else {
-                    SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
-                        if editing?.id == snippet.id { editing = nil }
-                        settings.deleteSnippet(snippet)
-                    })
-                }
-            }
-            if let editing, !settings.snippets.contains(where: { $0.id == editing.id }) {
-                if !settings.snippets.isEmpty { CardDivider() }
-                SnippetEditor(settings: settings, snippet: editing) { self.editing = nil }
+        CardRow(icon: "text.insert", title: Self.count(settings.snippets.count),
+                subtitle: settings.snippets.isEmpty
+                    ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : nil) {
+            Button(L("添加快捷短语", "Add Snippet")) { editing = Snippet(trigger: "", expansion: "") }
+                .rowButton()
+                .disabled(addingNew)
+        }
+        ForEach(settings.snippets, id: \.id) { snippet in
+            if editing?.id == snippet.id {
+                // An editor is a panel of its own, not a row: its line starts at the rows' inset.
+                CardDivider(inset: RowMetrics.inset)
+                SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
             } else {
                 CardDivider()
-                Button { editing = Snippet(trigger: "", expansion: "") } label: {
-                    Label(L("添加快捷短语", "Add Snippet"), systemImage: "plus")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .rowPadding(.horizontal, Space.l)
-                        .rowPadding(.vertical, Space.s)
-                }
-                .buttonStyle(HoverButtonStyle(cornerRadius: Theme.cardRadius))
+                SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
+                    if editing?.id == snippet.id { editing = nil }
+                    settings.deleteSnippet(snippet)
+                })
             }
+        }
+        if let editing, addingNew {
+            CardDivider(inset: RowMetrics.inset)
+            SnippetEditor(settings: settings, snippet: editing) { self.editing = nil }
+        }
+    }
+
+    /// The first row's title.
+    static func count(_ count: Int) -> String {
+        switch count {
+        case 0: return L("还没有快捷短语", "No snippets yet")
+        case 1: return L("1 个快捷短语", "1 snippet")
+        default: return L("\(count) 个快捷短语", "\(count) snippets")
         }
     }
 }
 
+/// A snippet as a row: its trigger as the title, the start of what it inserts under it, and Edit and Delete. Clicking the
+/// row edits it too.
 private struct SnippetRow: View {
     let snippet: Snippet
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            Button(action: onEdit) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(snippet.trigger).textStyle(.headline)
-                    Text(snippet.expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ "))
-                        .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
+        CardRow(icon: "note.text", title: snippet.trigger, subtitle: Self.preview(snippet.expansion)) {
+            HStack(spacing: Space.xs) {
+                Button(action: onEdit) { Image(systemName: "pencil") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("编辑快捷短语", "Edit snippet"))
+                    .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
+                Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("删除", "Delete"))
+                    .accessibilityLabel(L("删除", "Delete"))
             }
-            .buttonStyle(.plain)
-            Button(action: onEdit) { Image(systemName: "pencil") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("编辑快捷短语", "Edit snippet"))
-                .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
-            Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("删除", "Delete"))
-                .accessibilityLabel(L("删除", "Delete"))
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 8)
+        .onTapGesture(perform: onEdit)
+    }
+
+    /// The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.
+    static func preview(_ expansion: String) -> String {
+        let line = expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
+        return line.count > 60 ? String(line.prefix(60)) + "…" : line
     }
 }
 
@@ -2564,7 +2608,7 @@ private struct SnippetEditor: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Space.s) {
             TextField(L("触发词，比如：我的邮箱", "Trigger, e.g. my email"), text: $trigger, prompt: Text(L("触发词，比如：我的邮箱", "Trigger, e.g. my email")))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
@@ -2572,26 +2616,14 @@ private struct SnippetEditor: View {
                 .onChange(of: trigger) {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
-            TextEditor(text: $expansion)
-                .textStyle(.body)
-                .scrollContentBackground(.hidden)
-                .padding(Space.s)
-                .frame(height: 100)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.primary.opacity(0.04)))
-                .overlay(alignment: .topLeading) {
-                    if expansion.isEmpty {
-                        Text(L("替换成的内容，可以多行", "What goes in instead (can be several lines)"))
-                            .textStyle(.body).foregroundStyle(.tertiary)
-                            .padding(.horizontal, Space.s + 5).padding(.vertical, Space.s) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                            .allowsHitTesting(false)
-                    }
-                }
+            // The page's one field look for text of several lines (the clean-up preferences' and the style note's).
+            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100)
                 .onChange(of: expansion) {
                     if expansion.count > SnippetExpander.maxExpansionLength {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
-            HStack(spacing: 8) {
+            HStack(spacing: Space.s) {
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
                         .textStyle(.caption).foregroundStyle(.orange)
@@ -2604,32 +2636,33 @@ private struct SnippetEditor: View {
                                                  expansion: expansion))
                     onDone()
                 }
+                // The accent, as Windows' Save.
+                .buttonStyle(.borderedProminent)
                 .disabled(!canSave)
             }
-            .controlSize(.small)
+            .rowButton()
         }
-        .rowPadding(.horizontal, Space.l)
+        .rowPadding(.horizontal, RowMetrics.inset)
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
     }
 }
 
+/// A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.
 private struct LearnedTermRow: View {
     let learned: LearnedTerm
     let onForget: () -> Void
 
     var body: some View {
-        HStack(spacing: Space.s) {
-            Text(learned.term).textStyle(.headline)
-            Text(L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", ")))
-                .textStyle(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-            Spacer(minLength: 8)
-            Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
-            Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.borderless).foregroundStyle(.secondary)
-                .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+        CardRow(icon: "character.book.closed", title: learned.term,
+                subtitle: L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", "))) {
+            HStack(spacing: Space.s) {
+                Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
+                Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                    .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+                    .accessibilityLabel(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+            }
         }
-        .rowPadding(.horizontal, Space.l)
-        .rowPadding(.vertical, 8)
     }
 }
 

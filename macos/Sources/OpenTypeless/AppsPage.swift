@@ -43,11 +43,14 @@ struct AppsPage: View {
                     .padding(.horizontal, 16)
                 }
             } else {
-                ForEach(settings.appProfiles) { profile in
-                    AppProfileCard(settings: settings, profile: profile, expanded: Binding(
-                        get: { expanded.contains(profile.id) },
-                        set: { if $0 { expanded.insert(profile.id) } else { expanded.remove(profile.id) } }
-                    ))
+                // The apps' cards a little closer to each other than the page's sections are (WO-34).
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(settings.appProfiles) { profile in
+                        AppProfileCard(settings: settings, profile: profile, expanded: Binding(
+                            get: { expanded.contains(profile.id) },
+                            set: { if $0 { expanded.insert(profile.id) } else { expanded.remove(profile.id) } }
+                        ))
+                    }
                 }
             }
             RecommendedAppsSection(settings: settings)
@@ -199,14 +202,15 @@ private final class MenuAction: NSObject {
 /// The stand-in for an app's icon until it's found, or when there's none: a tile with the app's initial, as 1Password,
 /// Craft or Notion Calendar show, in place of a grey square that looked like an icon still loading. 28 pt, the key-cap
 /// radius, a faint fill of the text colour, and the name's first character in the headline style. Also the providers'
-/// mark (`ProviderMark`, SettingsPages.swift).
+/// mark (`ProviderMark`, SettingsPages.swift). Since WO-34 the settings rows' own icon tile (`RowIcon`: `RowMetrics.iconSide`,
+/// `Radius.tile`, `Brand.tile`), so an app's card leads the way every row does.
 struct AppMonogram: View {
     let name: String
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.keycap, style: .continuous)
-            .fill(Color.primary.opacity(0.08))
-            .frame(width: 28, height: 28)
+        RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
+            .fill(Brand.tile)
+            .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
             .overlay {
                 Text(Self.letter(name))
                     .textStyle(.headline)
@@ -235,32 +239,38 @@ private struct AppProfileCard: View {
 
     var body: some View {
         Card {
+            // The card's first row (WO-34): the app's icon where a row has its tile, its name, what it changes, and the
+            // chevron. The whole row opens and closes the card.
             Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
-                HStack(spacing: 12) {
-                    if let icon {
-                        Image(nsImage: icon).resizable().frame(width: 28, height: 28)
-                    } else {
-                        AppMonogram(name: profile.name)
+                HStack(spacing: 0) {
+                    Group {
+                        if let icon {
+                            Image(nsImage: icon).resizable().frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
+                        } else {
+                            AppMonogram(name: profile.name)
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 1) {
+                    .padding(.trailing, RowMetrics.iconGap)
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(profile.name).textStyle(.headline)
                         Text(summary).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    Spacer()
+                    Spacer(minLength: Space.m)
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
                         .foregroundStyle(.tertiary)
                         .rotationEffect(.degrees(expanded ? 90 : 0))
                 }
-                .rowPadding(.horizontal, Space.l)
-                .rowPadding(.vertical, Space.s)
+                .padding(.horizontal, RowMetrics.inset)
+                .padding(.vertical, RowMetrics.verticalPadding)
+                .frame(minHeight: RowMetrics.minHeightWithSubtitle)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
             if expanded {
-                CardDivider(inset: 0)
-                CardRow(title: L("用 AI 整理文字", "Clean up with AI")) {
+                CardHairline()
+                CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI")) {
                     Picker(L("用 AI 整理文字", "Clean up with AI"), selection: binding(\.strength)) {
                         Text(L("默认（\(defaultStrength.displayName)）", "Default (\(defaultStrength.displayName))"))
                             .tag(PolishStrength?.none)
@@ -273,12 +283,12 @@ private struct AppProfileCard: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("插入后自动回车", "Press Return after inserting")) {
+                CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting")) {
                     OverridePicker(title: L("插入后自动回车", "Press Return after inserting"), value: binding(\.pressEnter),
                                    global: settings.pressEnterAfterInsert)
                 }
                 CardDivider()
-                CardRow(title: L("说话语言", "Spoken language")) {
+                CardRow(icon: "globe", title: L("说话语言", "Spoken language")) {
                     Picker(L("说话语言", "Spoken language"), selection: binding(\.language)) {
                         Text(L("默认（\(AppProfileCard.languageName(settings.sttLanguage))）",
                                "Default (\(AppProfileCard.languageName(settings.sttLanguage)))")).tag(String?.none)
@@ -296,7 +306,7 @@ private struct AppProfileCard: View {
                     .fixedSize()
                 }
                 CardDivider()
-                CardRow(title: L("排版", "Layout"), help: Self.layoutHelp) {
+                CardRow(icon: "paragraphsign", title: L("排版", "Layout"), help: Self.layoutHelp) {
                     Picker(L("排版", "Layout"), selection: binding(\.layout)) {
                         Text(L("默认（\(Self.layoutName(builtInLayout))）", "Default (\(Self.layoutName(builtInLayout)))"))
                             .tag(TextLayout?.none)
@@ -312,31 +322,40 @@ private struct AppProfileCard: View {
                 .disabled(!cleansUp)
                 .opacity(cleansUp ? 1 : 0.5)
                 CardDivider()
-                VStack(alignment: .leading, spacing: Space.s) {
-                    HStack(spacing: Space.xs) {
-                        Text(L("这个应用的整理偏好", "Clean-up preferences for this app")).textStyle(.body)
-                        HelpTip(text: L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
-                                        "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
-                                topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
+                // A row of its own, with the field under its title (no line between them).
+                VStack(alignment: .leading, spacing: 0) {
+                    CardRow(icon: "text.bubble", title: L("这个应用的整理偏好", "Clean-up preferences for this app"),
+                            help: L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
+                                    "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”.")) {
+                        EmptyView()
                     }
                     // The field look of Vocabulary & Style's clean-up preferences, with no scroller while the text fits.
                     NoteEditor(text: binding(\.instructions), placeholder: "", height: 76)
+                        .padding(.leading, RowMetrics.textInset)
+                        .padding(.trailing, RowMetrics.inset)
+                        .padding(.bottom, Space.m)
                 }
-                .rowPadding(.all, Space.l)
                 // Only used while the text is cleaned up.
                 .disabled(!cleansUp)
                 .opacity(cleansUp ? 1 : 0.5)
-                CardDivider(inset: 0)
-                HStack {
-                    Text(profile.app).textStyle(.caption).foregroundStyle(.tertiary).textSelection(.enabled)
-                    Spacer()
+                // The card's footer: what it matches and Remove, quiet, on one line under a line across the card.
+                CardHairline()
+                HStack(spacing: Space.s) {
+                    Text(profile.app)
+                        .textStyle(.caption)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Spacer(minLength: Space.m)
                     Button(L("移除", "Remove"), role: .destructive) {
                         settings.removeAppProfile(id: profile.id)
                     }
-                    .controlSize(.small)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.red)
                 }
-                .rowPadding(.horizontal, Space.l)
-                .rowPadding(.vertical, Space.s)
+                .padding(.horizontal, RowMetrics.inset)
+                .padding(.vertical, Space.s)
             }
         }
         .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }
@@ -411,18 +430,27 @@ private struct RecommendedAppsSection: View {
 
     var body: some View {
         CardSection(title: L("推荐设置", "Recommended settings")) {
-            CardRow(title: L("常用应用的推荐设置", "Recommended settings for common apps"),
-                    subtitle: L("聊天和写代码用轻度，邮件用润色", "Light for chat and code, Polished for email"),
+            // The rows under it say what each kind gets, so the switch needs no line of its own (WO-34).
+            CardRow(icon: "wand.and.stars", title: L("常用应用的推荐设置", "Recommended settings for common apps"),
                     help: L("下面这些常用应用自动用推荐的整理强度。只改整理强度，不会自动回车，也不改说话语言；文字整理关闭时不起作用。给某个应用添加配置并设了整理强度，就按你的配置来。",
                             "These common apps get the recommended clean-up strength. Only the strength changes, never Return or the spoken language, and nothing while clean-up is off. An app's own profile with a strength set wins."),
                     isOn: $settings.recommendedAppSettings)
             ForEach(AppCategory.allCases) { kind in
                 CardDivider()
-                CardRow(title: kind.displayName, subtitle: Self.names(kind)) {
+                CardRow(icon: Self.symbol(kind), title: kind.displayName, subtitle: Self.names(kind)) {
                     Text(kind.strength.displayName).foregroundStyle(.secondary)
                 }
                 .opacity(settings.recommendedAppSettings ? 1 : 0.5)
             }
+        }
+    }
+
+    /// A kind's icon, as Windows' glyph for it: a speech bubble, a paper plane, code.
+    static func symbol(_ kind: AppCategory) -> String {
+        switch kind {
+        case .chat: return "bubble.left"
+        case .email: return "paperplane"
+        case .code: return "chevron.left.forwardslash.chevron.right"
         }
     }
 
@@ -447,5 +475,13 @@ private struct OverridePicker: View {
         }
         .labelsHidden()
         .fixedSize()
+    }
+}
+
+/// A hairline right across a card: under an app's first row, over its footer. (`CardDivider` stops short of the card's
+/// trailing edge on a page of cards.)
+private struct CardHairline: View {
+    var body: some View {
+        Rectangle().fill(Theme.hairline).frame(height: 1)
     }
 }

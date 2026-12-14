@@ -5,17 +5,21 @@ import SwiftUI
 import TypelessCore
 import UniformTypeIdentifiers
 
-/// Settings for particular apps (see AppProfile): a card for each app, opened to change what it overrides. There are none
+/// Settings for particular apps (see AppProfile): a grid of the apps (round 9 §4.7), each a tile with its real icon, name
+/// and what it changes; clicking one opens its settings in a card under its row of the grid, one at a time. There are none
 /// until the user adds one. Below them, the recommended settings for common apps (see `RecommendedApps`) and the apps
 /// they cover.
 struct AppsPage: View {
     @ObservedObject var settings: AppSettings
-    @State private var expanded: Set<String>
+    /// The app whose settings are open under its row, if any: one at a time.
+    @State private var expanded: String?
+    /// The grid's width, which decides three tiles to a row or two.
+    @State private var gridWidth: CGFloat = 0
 
     init(settings: AppSettings) {
         self.settings = settings
         // The snapshots show the first sample profile opened.
-        _expanded = State(initialValue: UISnapshots.active ? Set(settings.appProfiles.prefix(1).map(\.id)) : [])
+        _expanded = State(initialValue: UISnapshots.active ? settings.appProfiles.first?.id : nil)
     }
 
     var body: some View {
@@ -23,7 +27,8 @@ struct AppsPage: View {
                      help: L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
                              "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
                          + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
-                                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings.")) {
+                                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."),
+                     masthead: PageHue.subtitle(.apps)) {
             if !settings.appProfiles.isEmpty { addButton }
         } content: {
             if settings.appProfiles.isEmpty {
@@ -43,18 +48,45 @@ struct AppsPage: View {
                     .padding(.horizontal, 16)
                 }
             } else {
-                // The apps' cards a little closer to each other than the page's sections are (WO-34).
-                VStack(alignment: .leading, spacing: Space.m) {
-                    ForEach(settings.appProfiles) { profile in
-                        AppProfileCard(settings: settings, profile: profile, expanded: Binding(
-                            get: { expanded.contains(profile.id) },
-                            set: { if $0 { expanded.insert(profile.id) } else { expanded.remove(profile.id) } }
-                        ))
-                    }
-                }
+                appGrid
             }
             RecommendedAppsSection(settings: settings)
         }
+    }
+
+    /// The hero (round 9 §4.7): the apps three to a row (two in a narrow window), 16 apart, then a dashed tile that adds
+    /// one; the open app's settings span the grid under its row.
+    private var appGrid: some View {
+        let columns = gridWidth > 0 && gridWidth < AppGridMetrics.threeColumns ? 2 : 3
+        let items = settings.appProfiles.map { AppGridItem.profile($0) } + [AppGridItem.add]
+        let rows = stride(from: 0, to: items.count, by: columns).map { Array(items[$0..<min($0 + columns, items.count)]) }
+        return VStack(alignment: .leading, spacing: Space.l) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                HStack(alignment: .top, spacing: Space.l) {
+                    ForEach(row) { item in
+                        switch item {
+                        case .profile(let profile):
+                            AppTile(settings: settings, profile: profile, selected: expanded == profile.id) { toggle(profile.id) }
+                        case .add:
+                            AddAppTile { showAddMenu() }
+                        }
+                    }
+                    // Empty places keep the tiles of a short last row as wide as the others.
+                    ForEach(0..<(columns - row.count), id: \.self) { _ in
+                        Color.clear.frame(maxWidth: .infinity, maxHeight: 1).accessibilityHidden(true)
+                    }
+                }
+                if let open = row.compactMap({ $0.appProfile }).first(where: { $0.id == expanded }) {
+                    AppProfileCard(settings: settings, profile: open) { expanded = nil }
+                        .transition(.opacity)
+                }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { gridWidth = $0 }
+    }
+
+    private func toggle(_ id: String) {
+        withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = expanded == id ? nil : id }
     }
 
     /// Opens the Add menu. Nothing about running apps is read until then: not when the page is shown, nor while it's open.
@@ -90,7 +122,7 @@ struct AppsPage: View {
 
     private func add(bundleID: String, name: String) {
         let profile = settings.addAppProfile(bundleID: bundleID, name: name)
-        expanded.insert(profile.id)
+        expanded = profile.id
     }
 
     /// An app that isn't running: picked from /Applications (or anywhere else) by its bundle.
@@ -106,6 +138,105 @@ struct AppsPage: View {
             let name = FileManager.default.displayName(atPath: url.path)
             add(bundleID: bundleID, name: name.hasSuffix(".app") ? String(name.dropLast(4)) : name)
         }
+    }
+}
+
+/// A place in the apps' grid: an app, or the tile that adds one.
+private enum AppGridItem: Identifiable {
+    case profile(AppProfile)
+    case add
+
+    var id: String {
+        switch self {
+        case .profile(let profile): return profile.id
+        case .add: return "+add"
+        }
+    }
+
+    var appProfile: AppProfile? {
+        if case .profile(let profile) = self { return profile }
+        return nil
+    }
+}
+
+private enum AppGridMetrics {
+    /// A tile's height (round 9 §4.7) and its icon.
+    static let tileHeight: CGFloat = 96
+    static let iconSide: CGFloat = 40
+    /// The grid's width from which three tiles go to a row: three tiles of 160 and their gaps.
+    static let threeColumns: CGFloat = 3 * 160 + 2 * Space.l
+}
+
+/// An app in the grid: its real icon at 40 (its monogram on a hue from its name until the icon is found, or when there's
+/// none), its name in title3 and what it changes in two lines of caption. Clicking it opens or closes its settings; the
+/// open one has an ink ring.
+private struct AppTile: View {
+    @ObservedObject var settings: AppSettings
+    let profile: AppProfile
+    let selected: Bool
+    let toggle: () -> Void
+    @State private var icon: NSImage?
+
+    var body: some View {
+        Button(action: toggle) {
+            Card {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    Group {
+                        if let icon {
+                            Image(nsImage: icon).resizable().frame(width: AppGridMetrics.iconSide, height: AppGridMetrics.iconSide)
+                        } else {
+                            Monogram(letters: Monogram.letters(profile.name), hue: Monogram.hue(for: profile.name),
+                                     size: AppGridMetrics.iconSide)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(profile.name).textStyle(.title3).lineLimit(1).truncationMode(.tail)
+                        Text(AppProfileCard.summary(profile))
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2, reservesSpace: true)
+                    }
+                }
+                .padding(Space.m)
+                .frame(maxWidth: .infinity, minHeight: AppGridMetrics.tileHeight, alignment: .topLeading)
+            }
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .strokeBorder(Brand.ink, lineWidth: 2)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .help(profile.name)
+        .accessibilityLabel(profile.name)
+        .accessibilityValue(selected ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+        .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }
+    }
+}
+
+/// The grid's last tile: a dashed outline and "+ Add app", which opens the same menu as the masthead's button.
+private struct AddAppTile: View {
+    let add: () -> Void
+
+    var body: some View {
+        Button(action: add) {
+            Label(L("添加应用", "Add app"), systemImage: "plus")
+                .textStyle(.body)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: AppGridMetrics.tileHeight)
+                .background {
+                    RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        .foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -229,47 +360,16 @@ struct AppMonogram: View {
     }
 }
 
-/// One app's profile: its icon, name and what it changes; opened, a picker for each setting, its own clean-up
-/// preferences and Remove.
+/// One app's settings, open under its row of the grid (round 9 §4.7): a picker for each setting, its own clean-up
+/// preferences, and a footer with what it matches and Remove. Esc closes it, as clicking its tile again does.
 private struct AppProfileCard: View {
     @ObservedObject var settings: AppSettings
     let profile: AppProfile
-    @Binding var expanded: Bool
-    @State private var icon: NSImage?
+    let close: () -> Void
 
     var body: some View {
         Card {
-            // The card's first row (WO-34): the app's icon where a row has its tile, its name, what it changes, and the
-            // chevron. The whole row opens and closes the card.
-            Button { withAnimation(.easeOut(duration: 0.18)) { expanded.toggle() } } label: {
-                HStack(spacing: 0) {
-                    Group {
-                        if let icon {
-                            Image(nsImage: icon).resizable().frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
-                        } else {
-                            AppMonogram(name: profile.name)
-                        }
-                    }
-                    .padding(.trailing, RowMetrics.iconGap)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(profile.name).textStyle(.headline)
-                        Text(summary).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer(minLength: Space.m)
-                    Image(systemName: "chevron.right")
-                        .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                }
-                .padding(.horizontal, RowMetrics.inset)
-                .padding(.vertical, RowMetrics.verticalPadding)
-                .frame(minHeight: RowMetrics.minHeightWithSubtitle)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if expanded {
-                CardHairline()
+            VStack(alignment: .leading, spacing: 0) {
                 CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI")) {
                     Picker(L("用 AI 整理文字", "Clean up with AI"), selection: binding(\.strength)) {
                         Text(L("默认（\(defaultStrength.displayName)）", "Default (\(defaultStrength.displayName))"))
@@ -280,7 +380,7 @@ private struct AppProfileCard: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: ColumnWidth.short)
                 }
                 CardDivider()
                 CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting")) {
@@ -303,7 +403,7 @@ private struct AppProfileCard: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: ColumnWidth.short)
                 }
                 CardDivider()
                 CardRow(icon: "paragraphsign", title: L("排版", "Layout"), help: Self.layoutHelp) {
@@ -316,7 +416,7 @@ private struct AppProfileCard: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: ColumnWidth.short)
                 }
                 // Only used while the text is cleaned up.
                 .disabled(!cleansUp)
@@ -358,7 +458,9 @@ private struct AppProfileCard: View {
                 .padding(.vertical, Space.s)
             }
         }
-        .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(profile.name)
+        .onExitCommand(perform: close)
     }
 
     /// One setting of this profile, saved as it's changed.
@@ -374,7 +476,7 @@ private struct AppProfileCard: View {
     }
 
     /// "Clean-up off · Return on · English", or that everything follows the usual settings.
-    private var summary: String {
+    static func summary(_ profile: AppProfile) -> String {
         var parts: [String] = []
         if let strength = profile.strength {
             parts.append(L("整理：\(strength.displayName)", "Clean-up: \(strength.displayName)"))
@@ -474,7 +576,7 @@ private struct OverridePicker: View {
             Text(L("关", "Off")).tag(Bool?.some(false))
         }
         .labelsHidden()
-        .fixedSize()
+        .frame(width: ColumnWidth.short)
     }
 }
 

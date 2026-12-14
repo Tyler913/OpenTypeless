@@ -193,6 +193,7 @@ public enum SettingsIndex {
         row("models", ("文字整理", "Clean-up"), ("模型", "Model"), "llm, gpt, provider, llm provider, 模型, 服务商", .both),
         row("models", ("文字整理", "Clean-up"), ("价格", "Price"), "cost, pricing, 费用", .both),
         row("models", ("文字整理", "Clean-up"), ("托管方", "Host"), "openrouter, routing, 托管", .both),
+        row("models", ("文字整理", "Clean-up"), ("备用与离线", "Fallbacks"), "fallback, backup, 备用", .both),
         row("models", ("文字整理", "Clean-up"), ("太慢或失败时用备用", "Backup when slow or failing"), "backup model, fallback, backup, hedge, 备用模型, 备用", .both),
         row("models", ("文字整理", "Clean-up"), ("备用服务商", "Backup provider"), "fallback, 备用", .both),
         row("models", ("文字整理", "Clean-up"), ("备用模型 ID", "Backup model ID"), "fallback, 备用", .both),

@@ -1769,15 +1769,6 @@ extension Translations {
     "fr": "En direct d’OpenRouter, mis à jour : {0}. Chaque requête compte ce qu’OpenRouter a facturé.",
     "de": "Live von OpenRouter, aktualisiert: {0}. Jede Anfrage zählt, was OpenRouter berechnet hat."
   },
-  "As billed": {
-    "ja": "請求額どおり",
-    "ko": "청구 금액 기준",
-    "es": "Según lo cobrado",
-    "pt": "Conforme cobrado",
-    "ru": "По факту списания",
-    "fr": "Selon facturation",
-    "de": "Wie abgerechnet"
-  },
   "Not listed on OpenRouter": {
     "ja": "OpenRouter に掲載されていません",
     "ko": "OpenRouter에 없는 모델",
@@ -6871,15 +6862,6 @@ extension Translations {
     "ru": "Для работы без сети нужна речевая модель",
     "fr": "Le mode hors ligne requiert le modèle vocal",
     "de": "Offline braucht das Sprachmodell"
-  },
-  "On · {0}": {
-    "ja": "オン · {0}",
-    "ko": "켬 · {0}",
-    "es": "Activado · {0}",
-    "pt": "Ligado · {0}",
-    "ru": "Вкл. · {0}",
-    "fr": "Activé · {0}",
-    "de": "An · {0}"
   },
   "Expand": {
     "ja": "展開",

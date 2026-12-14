@@ -32,8 +32,11 @@ struct ModelsPage: View {
     private var polishBackupShown: Bool { polishBackupOpen ?? settings.polishBackupEnabled }
 
     var body: some View {
-        PageScaffold(page: .models) {
-            CardSection(title: L("语音转文字", "Speech to text"),
+        PageScaffold(page: .models, masthead: PageHue.subtitle(.models)) {
+            // The hero (round 9 §4.9): the pipeline from your voice to your cursor, and what's missing a key under it.
+            PipelineCard(settings: settings, navigation: navigation, missing: missingKeys)
+
+            CardSection(title: Self.speechTitle,
                         help: L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
                                 "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure.")) {
                 CardRow(icon: "waveform.circle", title: L("转写方式", "Engine"),
@@ -54,7 +57,7 @@ struct ModelsPage: View {
                     // Only while it needs noticing, a hairline under it then.
                     OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle", dividerBelow: true)
                 } else {
-                    // The provider and the model in one row, the price under the model (WO-29).
+                    // The provider over the model, one wide control each with one edge (round 9), the price under the title.
                     CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttProvider, model: settings.sttModel, speech: true),
                             help: PriceText.joined(
@@ -83,29 +86,32 @@ struct ModelsPage: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: ColumnWidth.short)
                 }
                 if settings.speechEngine == .provider {
                     CardDivider()
                     sttFallbacks
                 }
             }
-            if settings.speechEngine == .onDevice {
-                // Nothing to set up for speech-to-text.
-            } else if !settings.isConfigured(settings.sttProvider) {
-                setupBanner(for: settings.sttProvider)
-            } else if settings.sttBackupEnabled, !settings.isConfigured(settings.sttBackupProvider) {
-                setupBanner(for: settings.sttBackupProvider)
-            }
 
-            CardSection(title: L("文字整理", "Clean-up")) {
-                CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), subtitle: Self.strengthSubtitle(settings.polishStrength),
-                        help: Self.strengthHelp) {
-                    Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
-                        ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
+            CardSection(title: Self.cleanUpTitle) {
+                // The strength as four segments across the row, with a sample of what each does under them (round 9 §4.9).
+                VStack(alignment: .leading, spacing: 0) {
+                    CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), help: Self.strengthHelp) {
+                        EmptyView()
                     }
-                    .labelsHidden()
-                    .fixedSize()
+                    VStack(alignment: .leading, spacing: Space.s) {
+                        Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
+                            ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .frame(maxWidth: .infinity)
+                        StrengthSample(strength: settings.polishStrength)
+                    }
+                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.trailing, RowMetrics.inset)
+                    .padding(.bottom, Space.m)
                 }
                 // Off: the provider, the model and the backup are hidden, and keep their values.
                 if settings.polishEnabled {
@@ -129,12 +135,6 @@ struct ModelsPage: View {
                     CardDivider()
                     polishBackup
                 }
-            }
-            if settings.polishEnabled, !settings.isConfigured(settings.polishProvider) {
-                setupBanner(for: settings.polishProvider)
-            } else if settings.polishEnabled, settings.polishBackupEnabled, settings.polishBackupProvider != settings.polishProvider,
-                      !settings.isConfigured(settings.polishBackupProvider) {
-                setupBanner(for: settings.polishBackupProvider)
             }
 
             SpendLimitSection(settings: settings)
@@ -240,39 +240,47 @@ struct ModelsPage: View {
         }
     }
 
-    /// Clean-up's backup model, folded under its switch: opening it (or turning it on) shows what it uses.
+    /// Clean-up's fallbacks, folded under one row as speech to text's are (round 9: one pattern for "when it fails"): the
+    /// backup's switch, then what it uses while it's on.
     @ViewBuilder private var polishBackup: some View {
-        FoldRow(icon: "repeat", title: Self.backupTitle, summary: polishBackupSummary,
-                help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                        "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
+        FoldRow(icon: "checkmark.shield", title: Self.fallbacksTitle, summary: polishBackupSummary,
                 isOpen: Binding(get: { polishBackupShown }, set: { polishBackupOpen = $0 })) {
-            RowSwitch(title: Self.backupTitle, isOn: $settings.polishBackupEnabled)
+            EmptyView()
         }
         if polishBackupShown {
             Group {
                 CardDivider(inset: FoldIndent.divider)
-                CardRow(title: L("备用服务商", "Backup provider")) {
-                    ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                                   settings: settings) { settings.selectPolishBackupProvider($0) }
-                }
-                CardDivider(inset: FoldIndent.divider)
-                CardRow(title: L("备用模型 ID", "Backup model ID"),
-                        subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
-                        help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
-                                               PriceText.help(prices.catalog, provider: settings.polishBackupProvider))) {
-                    ModelField(text: $settings.polishBackupModel, models: backupChatModels)
-                }
-                if settings.polishBackupProvider == .openrouter {
-                    HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
-                } else {
+                CardRow(title: Self.backupTitle,
+                        help: L("首选模型 \(hedgeDelayLabel) 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
+                                "If the main model hasn't started answering within \(hedgeDelayLabel), or fails, the backup is asked too and the first to answer wins"),
+                        isOn: $settings.polishBackupEnabled)
+                if settings.polishBackupEnabled {
                     CardDivider(inset: FoldIndent.divider)
-                    PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
+                    CardRow(title: L("备用服务商", "Backup provider")) {
+                        ProviderPicker(selection: settings.polishBackupProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                                       settings: settings) { settings.selectPolishBackupProvider($0) }
+                    }
+                    CardDivider(inset: FoldIndent.divider)
+                    CardRow(title: L("备用模型 ID", "Backup model ID"),
+                            subtitle: PriceText.caption(prices.catalog, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false),
+                            help: PriceText.joined(L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once"),
+                                                   PriceText.help(prices.catalog, provider: settings.polishBackupProvider))) {
+                        ModelField(text: $settings.polishBackupModel, models: backupChatModels)
+                    }
+                    if settings.polishBackupProvider == .openrouter {
+                        HostRow(settings: settings, model: settings.polishBackupModel, dividerInset: FoldIndent.divider)
+                    } else {
+                        CardDivider(inset: FoldIndent.divider)
+                        PriceRow(settings: settings, provider: settings.polishBackupProvider, model: settings.polishBackupModel, speech: false)
+                    }
                 }
             }
             .padding(.leading, FoldIndent.rows)
         }
     }
 
+    static var speechTitle: String { L("语音转文字", "Speech to text") }
+    static var cleanUpTitle: String { L("文字整理", "Clean-up") }
     static var fallbacksTitle: String { L("备用与离线", "Fallbacks") }
     static var backupTitle: String { L("太慢或失败时用备用", "Backup when slow or failing") }
 
@@ -290,12 +298,12 @@ struct ModelsPage: View {
         return parts.joined(separator: " · ")
     }
 
-    /// The backup's line while closed: "On · model" or "Off".
+    /// Clean-up's Fallbacks while closed, as speech to text's say it: the backup's model or "No backup".
     private var polishBackupSummary: String {
         settings.polishBackupEnabled
-            ? L("开 · \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))",
-                "On · \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))")
-            : L("关", "Off")
+            ? L("备用：\(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))",
+                "Backup: \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))")
+            : L("无备用", "No backup")
     }
 
     /// The model's ID, or the provider's name while there's none.
@@ -311,7 +319,21 @@ struct ModelsPage: View {
     }
 
     private static var polishBackupRows: Set<String> {
-        [L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
+        [backupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")]
+    }
+
+    /// The providers a step uses that have no key yet, each once: the pipeline names them under it, with Add key.
+    private var missingKeys: [ProviderID] {
+        var ids: [ProviderID] = []
+        func need(_ id: ProviderID, _ used: Bool) {
+            if used, !settings.isConfigured(id), !ids.contains(id) { ids.append(id) }
+        }
+        let speech = settings.speechEngine == .provider
+        need(settings.sttProvider, speech)
+        need(settings.sttBackupProvider, speech && settings.sttBackupEnabled)
+        need(settings.polishProvider, settings.polishEnabled)
+        need(settings.polishBackupProvider, settings.polishEnabled && settings.polishBackupEnabled)
+        return ids
     }
 
     /// Opens the group a landing's row is in (WO-29): a search result inside a closed group shows its row.
@@ -340,13 +362,6 @@ struct ModelsPage: View {
           "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.")
     }
 
-    private func setupBanner(for id: ProviderID) -> some View {
-        Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
-               text: L("\(id.displayName) 还没有配置 API Key", "\(id.displayName) has no API key yet")) {
-            Button(L("去填写", "Add key")) { navigation.page = .providers }.rowButton()
-        }
-    }
-
     private func loadModels(_ id: ProviderID, speech: Bool) async -> [APIClient.ModelInfo] {
         // The snapshots' key is a placeholder (scripts/ci/run_snapshots.py) that must never be sent, and the list isn't drawn.
         guard !UISnapshots.active, let endpoint = settings.endpoint(for: id) else { return [] }
@@ -356,6 +371,218 @@ struct ModelsPage: View {
         // Other providers list every model together; split them by name.
         let filtered = models.filter { $0.looksLikeSpeechModel == speech }
         return (filtered.isEmpty ? models : filtered).sorted { $0.id < $1.id }
+    }
+}
+
+// MARK: The pipeline (round 9 §4.9)
+
+/// The page's hero: what happens to your voice, in four steps from amber to crimson, the brand's two states at its ends.
+/// Speech to text and Clean-up are buttons that land on their section. A step with no key gets a warning dot, and the
+/// providers missing a key are named under the pipeline with Add key, in place of a banner between the sections.
+private struct PipelineCard: View {
+    @ObservedObject var settings: AppSettings
+    let navigation: SettingsNavigation
+    let missing: [ProviderID]
+
+    var body: some View {
+        FeatureCard {
+            HStack(spacing: Space.s) {
+                PipelineEnd(symbol: "waveform", color: Brand.voice, label: UiLines.pipelineVoice)
+                PipelineArrow()
+                speechNode
+                PipelineArrow()
+                cleanUpNode
+                PipelineArrow()
+                PipelineEnd(symbol: "character.cursor.ibeam", color: Brand.caret, label: UiLines.pipelineCursor)
+            }
+            .frame(maxWidth: .infinity)
+            ForEach(missing) { id in
+                HStack(spacing: Space.s) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.icon(IconSize.regular))
+                        .foregroundStyle(.orange)
+                        .accessibilityHidden(true)
+                    Text(L("\(id.displayName) 还没有配置 API Key", "\(id.displayName) has no API key yet"))
+                        .textStyle(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Space.m)
+                    Button(L("去填写", "Add key")) {
+                        navigation.land(on: SettingsAnchor(page: .providers, section: id.displayName, scrollID: id.id))
+                    }
+                    .rowButton()
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var speechNode: some View {
+        if settings.speechEngine == .onDevice {
+            PipelineNode(name: L("设备端", "On-device"), detail: L("语音转文字", "Speech to text"), warning: false,
+                         open: { open(ModelsPage.speechTitle) }) {
+                SymbolMark(symbol: "laptopcomputer")
+            }
+        } else {
+            PipelineNode(name: Self.shortName(settings.sttModel, settings.sttProvider), detail: settings.sttProvider.displayName,
+                         warning: missing.contains(settings.sttProvider), open: { open(ModelsPage.speechTitle) }) {
+                ProviderMark.view(settings.sttProvider, size: PipelineMetrics.markSide)
+            }
+        }
+    }
+
+    @ViewBuilder private var cleanUpNode: some View {
+        if settings.polishEnabled {
+            PipelineNode(name: Self.shortName(settings.polishModel, settings.polishProvider),
+                         detail: "\(settings.polishStrength.displayName) · \(settings.polishProvider.displayName)",
+                         warning: missing.contains(settings.polishProvider), open: { open(ModelsPage.cleanUpTitle) }) {
+                ProviderMark.view(settings.polishProvider, size: PipelineMetrics.markSide)
+            }
+        } else {
+            PipelineNode(name: PolishStrength.off.displayName, detail: L("文字整理", "Clean-up"), warning: false,
+                         open: { open(ModelsPage.cleanUpTitle) }) {
+                SymbolMark(symbol: "sparkles")
+            }
+        }
+    }
+
+    private func open(_ section: String) {
+        navigation.land(on: SettingsAnchor(page: .models, section: section))
+    }
+
+    /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
+    /// provider's name while there's none.
+    static func shortName(_ model: String, _ provider: ProviderID) -> String {
+        let trimmed = model.trimmingCharacters(in: .whitespaces)
+        guard let last = trimmed.split(separator: "/").last, !last.isEmpty else { return provider.displayName }
+        return String(last)
+    }
+}
+
+private enum PipelineMetrics {
+    /// A step's mark: a provider's monogram, or a symbol on the neutral tile.
+    static let markSide: CGFloat = 28
+    /// A step's button at most (round 9 §4.9).
+    static let nodeWidth: CGFloat = 200
+}
+
+/// One of the pipeline's two steps: a button on the neutral tile fill, its mark, the model's short name and a line under
+/// it, a warning dot at its corner while its provider has no key. At most 200 wide, narrower in a narrow window.
+private struct PipelineNode<Mark: View>: View {
+    let name: String
+    let detail: String
+    let warning: Bool
+    let open: () -> Void
+    @ViewBuilder var mark: Mark
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: Space.s) {
+                mark
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name).textStyle(.headline).lineLimit(1).truncationMode(.middle)
+                    Text(detail).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Space.s)
+            .frame(maxWidth: PipelineMetrics.nodeWidth, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.keycapLarge, style: .continuous).fill(Brand.tile))
+            .overlay(alignment: .topTrailing) {
+                if warning {
+                    Circle().fill(Color.orange).frame(width: 8, height: 8).padding(Space.xs).accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(detail)
+        .accessibilityLabel("\(detail), \(name)")
+        .accessibilityValue(warning ? L("未配置", "Not set") : "")
+    }
+}
+
+/// A step's mark when it isn't a provider's: a symbol on the neutral tile, the size of a provider's mark.
+private struct SymbolMark: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.icon(IconSize.medium))
+            .foregroundStyle(.secondary)
+            .frame(width: PipelineMetrics.markSide, height: PipelineMetrics.markSide)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Where the pipeline starts (your voice, in amber) or ends (your cursor, in crimson): a symbol over a caption.
+private struct PipelineEnd: View {
+    let symbol: String
+    let color: Color
+    let label: String
+
+    var body: some View {
+        VStack(spacing: Space.xs) {
+            Image(systemName: symbol).font(.icon(IconSize.large, weight: .semibold)).foregroundStyle(color)
+            Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct PipelineArrow: View {
+    var body: some View {
+        Image(systemName: "arrow.right")
+            .font(.icon(IconSize.small, weight: .semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// What a clean-up strength does, shown on one fixed sentence (round 9 §4.9, "settings that teach"): Off shows it as
+/// said; the others show their result with the words they drop struck through in grey, as History shows a change. The
+/// sentences are fixed pairs (`UiLines`), not a model's output.
+private struct StrengthSample: View {
+    let strength: PolishStrength
+
+    var body: some View {
+        Text(Self.attributed(strength))
+            .textStyle(.reading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Self.result(strength))
+            .accessibilityHint(ModelsPage.strengthSubtitle(strength))
+    }
+
+    static func result(_ strength: PolishStrength) -> String {
+        switch strength {
+        case .off: return UiLines.strengthSampleRaw
+        case .polished: return UiLines.strengthSamplePolished
+        default: return UiLines.strengthSampleLight
+        }
+    }
+
+    static func attributed(_ strength: PolishStrength) -> AttributedString {
+        let raw = UiLines.strengthSampleRaw
+        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength)) else {
+            return AttributedString(result(strength))
+        }
+        var text = AttributedString()
+        for index in segments.indices {
+            let segment = segments[index]
+            var run = AttributedString(segment.text)
+            if segment.kind == .removed {
+                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+            }
+            text.append(run)
+            // A space after a struck run that would touch the next word, as History draws it (not between CJK).
+            if segment.kind == .removed, index + 1 < segments.count,
+               let last = segment.text.unicodeScalars.last, let first = segments[index + 1].text.unicodeScalars.first,
+               !last.properties.isWhitespace, !first.properties.isWhitespace, !(last.value >= 0x2E80 && first.value >= 0x2E80) {
+                text.append(AttributedString(" "))
+            }
+        }
+        return text
     }
 }
 
@@ -469,8 +696,8 @@ private struct ProviderAndModel: View {
 /// are entered in a row of their own (`PriceRow`), so they have no caption.
 private enum PriceText {
     static func caption(_ catalog: PriceCatalog, provider: ProviderID, model: String, speech: Bool) -> String? {
-        guard provider == .openrouter else { return nil }
-        if speech { return L("按实际扣费", "As billed") }
+        // A speech model is billed as OpenRouter charges it, which a caption can't say ahead: nothing under it (round 9).
+        guard provider == .openrouter, !speech else { return nil }
         let trimmed = model.trimmingCharacters(in: .whitespaces)
         guard let price = catalog.price(trimmed) else {
             return trimmed.isEmpty ? nil : L("OpenRouter 没有列出这个模型", "Not listed on OpenRouter")
@@ -617,9 +844,21 @@ private struct SpendLimitSection: View {
                         Text(L("美元/月", "$/month")).textStyle(.caption).foregroundStyle(.secondary)
                     }
                 }
+                // This month against the limit, a thin bar under its row (round 9 §4.9).
+                if settings.monthlySpendLimit > 0 {
+                    ProgressView(value: min(spent / settings.monthlySpendLimit, 1))
+                        .progressViewStyle(.linear)
+                        .tint(spent >= settings.monthlySpendLimit ? Color.orange : Brand.ink)
+                        .padding(.leading, RowMetrics.textInset)
+                        .padding(.trailing, RowMetrics.inset)
+                        .padding(.bottom, Space.m)
+                        .accessibilityLabel(spentLine)
+                }
             }
         }
     }
+
+    private var spent: Double { usage.ledger.month(CalendarDay(Date())).cost }
 
     /// What this month has cost so far, against the limit.
     private var spentLine: String {

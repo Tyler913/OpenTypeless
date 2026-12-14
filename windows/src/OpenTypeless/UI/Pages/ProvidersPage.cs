@@ -537,3 +537,62 @@ internal sealed class ProviderCard : UserControl
         RefreshHeader();
     }
 }
+
+/// <summary>
+/// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed table so OpenRouter, OpenAI
+/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom has
+/// no hue (the neutral tile).
+/// </summary>
+internal static class ProviderMark
+{
+    public static string Letters(ProviderId id) => id switch
+    {
+        ProviderId.OpenRouter => "OR",
+        ProviderId.OpenAI => "OA",
+        ProviderId.Groq => "Gq",
+        ProviderId.SiliconFlow => "SF",
+        ProviderId.DeepSeek => "DS",
+        ProviderId.Gemini => "Gm",
+        ProviderId.Anthropic => "An",
+        ProviderId.Mistral => "Mi",
+        ProviderId.XAI => "xA",
+        ProviderId.DashScope => "Qw",
+        ProviderId.Zhipu => "Zh",
+        ProviderId.Moonshot => "Ki",
+        ProviderId.Volcengine => "Db",
+        ProviderId.Deepgram => "Dg",
+        ProviderId.ElevenLabs => "EL",
+        ProviderId.Ollama => "Ol",
+        ProviderId.LMStudio => "LM",
+        _ => "C",
+    };
+
+    /// <summary>The provider's hue (<see cref="Hue.Monograms"/>), null for Custom.</summary>
+    public static uint? HueOf(ProviderId id)
+    {
+        int index = id switch
+        {
+            ProviderId.OpenRouter => 0,
+            ProviderId.OpenAI => 2,
+            ProviderId.Groq => 5,
+            ProviderId.SiliconFlow => 1,
+            ProviderId.DeepSeek => 7,
+            ProviderId.Gemini => 3,
+            ProviderId.Anthropic => 6,
+            ProviderId.Mistral => 4,
+            ProviderId.XAI => 1,
+            ProviderId.DashScope => 5,
+            ProviderId.Zhipu => 7,
+            ProviderId.Moonshot => 6,
+            ProviderId.Volcengine => 0,
+            ProviderId.Deepgram => 4,
+            ProviderId.ElevenLabs => 3,
+            ProviderId.Ollama => 6,
+            ProviderId.LMStudio => 1,
+            _ => -1,
+        };
+        return index < 0 ? null : OpenTypeless.UI.Hue.Monograms[index];
+    }
+
+    public static Border Make(ProviderId id, double size) => Monogram.Make(Letters(id), HueOf(id), size);
+}

@@ -236,6 +236,9 @@ struct SettingsDetailView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Round 9 (WO-37): the pages stand on the canvas, their cards raised off it (`surface.canvas`, `surface.card`).
+            // A shape style as a background fills past the safe area by itself, under the toolbar too.
+            .background(Theme.canvas)
             // The landing, to the page it's on: its sections and rows highlight themselves, its scaffold scrolls.
             .environment(\.settingsLanding, navigation.landing?.anchor.page == navigation.page ? navigation.landing : nil)
             // Rebuild everything when the UI language changes so every L(…) string refreshes.
@@ -728,6 +731,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// `maxWidth` wide, centred, 24 pt apart, each a title over a card with a hairline edge whose rows lead with an icon
     /// tile. Nil goes by the page: the pages already moved to cards (`SettingsPage.drawsCards`).
     var cards: Bool? = nil
+    /// The page's description for its masthead (round 9, `Masthead`): set, a page of cards opens on the masthead (the
+    /// page's hue tile, its title and this line, the accessory at its end) instead of the title row, and it scrolls with
+    /// the page. `PageHue.subtitle(page)` gives each page's line. Nil keeps the title row; pages opt in one by one.
+    var masthead: String? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -809,18 +816,27 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// scroll view reports its own offset.
     private func cardsPage(maxWidth: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header
-                .padding(.horizontal, Space.xxl)
-                .padding(.top, Space.xl)
-                .padding(.bottom, Space.m)
-                .frame(maxWidth: maxWidth + 2 * Space.xxl)
-                // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
-                // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
-                .frame(width: scrollWidth)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if masthead == nil {
+                header
+                    .padding(.horizontal, Space.xxl)
+                    .padding(.top, Space.xl)
+                    .padding(.bottom, Space.m)
+                    .frame(maxWidth: maxWidth + 2 * Space.xxl)
+                    // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
+                    // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
+                    .frame(width: scrollWidth)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xl) { content }
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        if let masthead {
+                            // 28 under the toolbar (the scroll view's own top padding gives 8 of it), 24 to the hero.
+                            Masthead(page: page, subtitle: masthead, help: help) { accessory }
+                                .padding(.top, Space.l + Space.xs)
+                        }
+                        content
+                    }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .environment(\.settingsCards, true)
                         .padding(.horizontal, Space.xxl)
@@ -984,9 +1000,10 @@ private struct FormScrollProbe: NSViewRepresentable {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, @ViewBuilder content: () -> Content) {
+         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, masthead: String? = nil,
+         @ViewBuilder content: () -> Content) {
         self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, form: form,
-                  cards: cards, accessory: { EmptyView() }, content: content)
+                  cards: cards, masthead: masthead, accessory: { EmptyView() }, content: content)
     }
 }
 

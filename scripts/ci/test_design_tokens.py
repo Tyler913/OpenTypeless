@@ -409,6 +409,9 @@ SPACING_STRICT_FILES = [
     "macos/Sources/OpenTypeless/ProvidersPage.swift",
     "macos/Sources/OpenTypeless/ModelsPage.swift",
     "macos/Sources/OpenTypeless/SettingsComponents.swift",
+    # WO-37: the round 9 components, both platforms.
+    "macos/Sources/OpenTypeless/Components.swift",
+    "windows/src/OpenTypeless/UI/Components.cs",
     "macos/Sources/OpenTypeless/AppsPage.swift",
     "macos/Sources/OpenTypeless/Onboarding.swift",
     "macos/Sources/OpenTypeless/ScratchpadWindow.swift",

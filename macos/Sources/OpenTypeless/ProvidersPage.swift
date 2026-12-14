@@ -99,30 +99,6 @@ struct ProvidersPage: View {
     }
 }
 
-/// A provider's mark (WO-35): the name's first character on a row's icon tile (`RowIcon`'s size, radius and fill, the
-/// letter in the secondary ink as a row's symbol is), so a provider's card and row line up with every other settings row.
-/// Hidden from VoiceOver: the name beside it is read.
-private struct ProviderMark: View {
-    let id: ProviderID
-
-    var body: some View {
-        Text(Self.letter(id.displayName))
-            .textStyle(.headline)
-            .foregroundStyle(.secondary)
-            .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
-            .accessibilityHidden(true)
-    }
-
-    /// The name's first character, upper-cased where that stays one character (as the Apps page's monogram takes it).
-    static func letter(_ name: String) -> String {
-        guard let first = name.trimmingCharacters(in: .whitespacesAndNewlines).first else { return "?" }
-        let letter = String(first)
-        let upper = letter.uppercased()
-        return upper.count == 1 ? upper : letter
-    }
-}
-
 /// A provider not set up yet, as a settings row (`CardRow`'s measures): its mark on the icon tile, its name (with a line
 /// for the local ones, which need no key) and Add.
 private struct ProviderAddRow: View {
@@ -131,7 +107,7 @@ private struct ProviderAddRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
+            Monogram(letters: Monogram.letters(id.displayName)).padding(.trailing, RowMetrics.iconGap)
             VStack(alignment: .leading, spacing: 2) {
                 Text(id.displayName).textStyle(.body)
                 // The group says what the others do; "no key" is what sets a local one apart.
@@ -181,7 +157,7 @@ private struct ProviderCard: View {
         Card {
             Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
                 HStack(spacing: 0) {
-                    ProviderMark(id: id).padding(.trailing, RowMetrics.iconGap)
+                    Monogram(letters: Monogram.letters(id.displayName)).padding(.trailing, RowMetrics.iconGap)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(id.displayName).textStyle(.headline)
                         Text(usage).textStyle(.caption).foregroundStyle(.secondary)

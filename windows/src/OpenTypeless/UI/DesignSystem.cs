@@ -684,6 +684,28 @@ public static class Card
         CornerRadius = LargeRadius,
         Child = child,
     };
+
+    /// <summary>A feature card's padding, all round (round 9).</summary>
+    public const double FeaturePadding = 20;
+
+    /// <summary>
+    /// A page's hero card (round 9): the first card under the masthead, built round the page's main object. A card with
+    /// 20 padding and, if given, a title in <see cref="TextRole.Title3"/> 12 above the content.
+    /// </summary>
+    public static Border Feature(UIElement child, string? title = null)
+    {
+        var stack = new StackPanel { Spacing = Space.M };
+        if (title != null)
+        {
+            var heading = Ui.Text(title, TextRole.Title3);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            stack.Children.Add(heading);
+        }
+        stack.Children.Add(child);
+        var card = Make(stack);
+        card.Padding = new Thickness(FeaturePadding);
+        return card;
+    }
 }
 
 /// <summary>

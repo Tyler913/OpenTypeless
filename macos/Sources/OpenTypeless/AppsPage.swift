@@ -202,7 +202,7 @@ private final class MenuAction: NSObject {
 /// The stand-in for an app's icon until it's found, or when there's none: a tile with the app's initial, as 1Password,
 /// Craft or Notion Calendar show, in place of a grey square that looked like an icon still loading. 28 pt, the key-cap
 /// radius, a faint fill of the text colour, and the name's first character in the headline style. Also the providers'
-/// mark (`ProviderMark`, ProvidersPage.swift). Since WO-34 the settings rows' own icon tile (`RowIcon`: `RowMetrics.iconSide`,
+/// mark (`Monogram`, Components.swift). Since WO-34 the settings rows' own icon tile (`RowIcon`: `RowMetrics.iconSide`,
 /// `Radius.tile`, `Brand.tile`), so an app's card leads the way every row does.
 struct AppMonogram: View {
     let name: String

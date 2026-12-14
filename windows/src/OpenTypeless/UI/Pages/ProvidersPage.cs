@@ -180,40 +180,16 @@ public sealed class ProvidersPage : PageBase
     }
 
     /// <summary>
-    /// A provider's mark (WO-35): the name's first character on a row's icon tile (<see cref="CardRow"/>'s size, corners and
-    /// <see cref="Brand.Tile"/> fill, the letter in the secondary text colour as a row's glyph is), with the tile's gap after
-    /// it, so a provider's card and row line up with every other settings row. Narrator skips it: the name is beside it.
+    /// A provider's mark (WO-35): the name's first character on a neutral <see cref="Monogram"/> the size of a row's glyph
+    /// frame, the letter in the secondary text colour as a row's glyph is, with the glyph's gap after it, so a provider's
+    /// card and row line up with every other settings row. Narrator skips it: the name is beside it.
     /// </summary>
     internal static Border Mark(ProviderId id)
     {
-        var letter = Ui.Text(MarkLetter(id.DisplayName()), TextRole.Headline, Ui.Secondary);
-        letter.HorizontalAlignment = HorizontalAlignment.Center;
-        letter.VerticalAlignment = VerticalAlignment.Center;
-        letter.TextAlignment = TextAlignment.Center;
-        var tile = new Border
-        {
-            Width = CardRow.TileSide,
-            Height = CardRow.TileSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Margin = new Thickness(0, 0, CardRow.TileGap, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = letter,
-        };
-        // The tile's fill follows the theme, as a row's does.
-        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var tile = Monogram.Make(Monogram.Letters(id.DisplayName()));
+        tile.Margin = new Thickness(0, 0, CardRow.GlyphGap, 0);
+        tile.VerticalAlignment = VerticalAlignment.Center;
         return tile;
-    }
-
-    /// <summary>The name's first character as a whole grapheme, upper-cased where that stays one character (as the Apps page's monogram).</summary>
-    private static string MarkLetter(string name)
-    {
-        var trimmed = name.Trim();
-        if (trimmed.Length == 0) return "?";
-        var first = System.Globalization.StringInfo.GetNextTextElement(trimmed);
-        var upper = first.ToUpperInvariant();
-        return new System.Globalization.StringInfo(upper).LengthInTextElements == 1 ? upper : first;
     }
 
     /// <summary>The heading of the providers of this group, in the Add menu and over their cards on the page.</summary>

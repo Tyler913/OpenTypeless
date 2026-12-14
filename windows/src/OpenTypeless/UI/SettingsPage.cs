@@ -80,6 +80,10 @@ public abstract class PageBase : UserControl
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
     protected readonly Grid Fill = new();
     private readonly ContentPresenter _accessory = new() { VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>The title row, and the stack it heads on a page that scrolls (where a masthead can take its place).</summary>
+    private readonly Grid _header;
+    private readonly StackPanel? _stack;
+    private readonly string? _help;
 
     /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
     public SettingsPage PageId { get; }
@@ -101,7 +105,8 @@ public abstract class PageBase : UserControl
             Children = { Ui.Text(page.Title(), TextRole.Title) },
         };
         if (help != null) title.Children.Add(new HelpTip(help, page.Title()));
-        var header = new Grid { ColumnSpacing = 12 };
+        _help = help;
+        var header = _header = new Grid { ColumnSpacing = 12 };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(title);
@@ -110,7 +115,7 @@ public abstract class PageBase : UserControl
         if (scrolls)
         {
             // 20 from the title to the first section's, as macOS' title stands over its cards.
-            var stack = new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+            var stack = _stack = new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
             if (showsTitle) stack.Children.Add(header);
             stack.Children.Add(Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
@@ -131,8 +136,30 @@ public abstract class PageBase : UserControl
         Unloaded += (_, _) => OnClosed();
     }
 
-    /// <summary>Controls for the whole page, at the end of the title.</summary>
+    /// <summary>Controls for the whole page, at the end of the title (or of the masthead, once it has one).</summary>
     protected UIElement? Accessory { set => _accessory.Content = value; }
+
+    /// <summary>
+    /// The page's description for its masthead (round 9, <see cref="Masthead"/>): set on a page that scrolls, the page
+    /// opens on the masthead (the page's hue tile, its title and this line, the accessory at its end) in place of the
+    /// title row, 28 under the title bar and scrolling with the page. <see cref="PageHue.Subtitle"/> gives each page's
+    /// line. Unset keeps the title row; pages opt in one by one.
+    /// </summary>
+    protected string MastheadSubtitle
+    {
+        set
+        {
+            if (_stack == null) return;
+            var index = _stack.Children.IndexOf(_header);
+            if (index < 0) return;
+            _header.Children.Remove(_accessory);
+            _stack.Children.RemoveAt(index);
+            var masthead = Masthead.Make(PageId, value, _accessory, _help);
+            // 28 under the title bar (the stack's own top padding gives 8 of it), and 24 to the first card (the stack's 20 and 4).
+            masthead.Margin = new Thickness(0, Space.L + Space.XS, 0, Space.XS);
+            _stack.Children.Insert(index, masthead);
+        }
+    }
 
     /// <summary>Called when the page leaves the window (navigation, language change, window hidden).</summary>
     protected virtual void OnClosed() { }

@@ -198,25 +198,23 @@ struct OnboardingView: View {
                 SkipButton(title: L("跳过引导", "Skip the tour"), action: finish)
                 Spacer()
                 Button(L("继续", "Continue")) { go(.provider) }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(InkButtonStyle())
                     .keyboardShortcut(.defaultAction)
             case .provider:
                 SkipButton(title: L("稍后设置", "Set up later"), action: { go(.tryIt) })
                 Spacer()
                 // As on Windows: with the On-device tile chosen, the button says what it does.
                 Button(onDevice ? L("使用设备端识别", "Use on-device recognition") : L("继续", "Continue"), action: proceed)
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(InkButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(!onDevice && trimmedKey.isEmpty)
             case .tryIt:
                 SkipButton(title: L("跳过", "Skip"), action: { go(.done) })
                 Spacer()
-                Button(L("继续", "Continue")) { go(.done) }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button(L("继续", "Continue")) { go(.done) }.buttonStyle(InkButtonStyle())
             case .done:
                 Spacer()
-                Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(.borderedProminent).controlSize(.large)
+                Button(L("开始使用", "Start dictating"), action: finish).buttonStyle(InkButtonStyle())
             }
         }
         .padding(.horizontal, 28)
@@ -302,23 +300,16 @@ private struct StepHeader: View {
 // MARK: - Stage
 
 /// Behind every step (round 9, "Ember Stage"): the stage's amber wash (`stage.tint`) at the top, clear by 45 % of the way
-/// down, and the mark's bars and caret as a watermark behind the top-right, 260 tall, in ink at 4 %.
+/// down. The mark's watermark that stood behind the top-right is gone (round 9b judge, must-fix 1): with the steps centred
+/// in a 520-pt column no size or place of it cleared the title, the tagline and the hints, and without the caret's colour
+/// its bars read as grey blobs. Step 1's tile already shows the mark.
 private struct Stage: View {
-    /// The watermark's height: its tallest stroke, the caret, which is `Logo.caret.height` of the mark's frame.
-    static let watermark: CGFloat = 260
-
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
-                                   Gradient.Stop(color: Brand.stageTint.opacity(0), location: 0.45)],
-                           startPoint: .top, endPoint: .bottom)
-            VoiceBars(size: Self.watermark / Logo.caret.height, barColor: Brand.ink.opacity(0.04),
-                      caretColor: Brand.ink.opacity(0.04))
-                // The mark's own frame is wider than the mark: moved right and up, so the caret tucks under the top edge.
-                .offset(x: 64, y: -96)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
+                               Gradient.Stop(color: Brand.stageTint.opacity(0), location: 0.45)],
+                       startPoint: .top, endPoint: .bottom)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -822,20 +813,16 @@ private struct DoneStep: View {
                                       "Hold the shortcut while you speak; release to clean up and insert")) {
                     LargeKey(caps: settings.hotkey.keyCaps, held: true)
                 }
+                // Pressed once: the key in a 2-pt ink ring at 30 %, where the held key has its amber one (round 9b judge:
+                // a hand cursor on the cap's corner read as a captured mouse pointer).
                 GestureCard(title: L("轻点一下：免手持", "Tap once: hands-free"),
                             detail: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
-                    LargeKey(caps: settings.hotkey.keyCaps, held: false)
-                        .overlay(alignment: .topTrailing) {
-                            Image(systemName: "hand.tap.fill")
-                                .font(.icon(IconSize.medium))
-                                .foregroundStyle(Brand.ink)
-                                .offset(x: Space.s, y: -Space.s)
-                                .accessibilityHidden(true)
-                        }
+                    LargeKey(caps: settings.hotkey.keyCaps, held: false, tapped: true)
                 }
+                // The same component as the other two, so all three keys sit alike.
                 GestureCard(title: L("Esc 取消", "Esc to cancel"),
                             detail: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) {
-                    KeyCapLarge(text: "esc")
+                    LargeKey(caps: ["esc"], held: false)
                 }
             }
         }
@@ -875,18 +862,20 @@ private struct GestureCard<Illustration: View>: View {
 }
 
 /// The dictation shortcut as one `KeyCapLarge` (`Onboarding.largeKey`). Held, the key sits down on its lip inside an
-/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording.
+/// amber ring with an amber glow: the voice colour, as the capsule shows it while recording. Tapped ("pressed once"),
+/// the key stays up inside a 2-pt ink ring at 30 %.
 private struct LargeKey: View {
     let caps: [String]
     let held: Bool
+    var tapped = false
 
     var body: some View {
         let key = Onboarding.largeKey(caps)
         KeyCapLarge(text: key.text, detail: key.detail, state: held ? .pressed : .idle)
             .overlay {
-                if held {
+                if held || tapped {
                     RoundedRectangle(cornerRadius: Radius.keycapLarge + Space.xs, style: .continuous)
-                        .strokeBorder(Brand.voiceFill, lineWidth: 2)
+                        .strokeBorder(held ? Brand.voiceFill : Brand.ink.opacity(0.3), lineWidth: 2)
                         .padding(-Space.xs)
                         .allowsHitTesting(false)
                 }

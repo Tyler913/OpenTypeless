@@ -10,7 +10,8 @@
    (REQUIRED_PLATFORM_TOKENS): `accent.system`, the asset catalog's AccentColor, ink in Light mode and a mid grey that
    carries white in Dark mode; the app's switch (`switch.*`, WO-37); and the raised cards on their canvas
    (`surface.*`, `shadow.card`, round 9). The page and monogram hues keep 25° from amber and crimson (greys aside) and
-   carry white at 4.5:1.
+   carry white at 4.5:1; their lifted twins for glyphs in Dark (`hue.<page>.dark`, round 9b) keep each hue within 5°
+   and stand 4.5:1 on the dark cards and 3:1 on an "on" mode tile. macOS' Light sidebar is one step under the canvas.
 2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
    `design-tokens: strict`, a line without `token-exempt` may not set a raw font size: Swift `.system(size:`, C#
    `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
@@ -56,6 +57,14 @@ CS_SOURCES = os.path.join(ROOT, "windows", "src", "OpenTypeless")
 # providers' and apps' monograms. One colour each, the same in Light and Dark mode.
 PAGE_HUES = tuple(f"hue.{page}" for page in ("history", "general", "shortcut", "style", "apps", "providers", "models"))
 MONOGRAM_HUES = tuple(f"monogram.{n}" for n in range(1, 9))
+# Round 9b judge ("a Dark hue ramp"): each page hue lifted for a glyph on a dark surface, `hue.<page>.dark`.
+PAGE_HUES_DARK = tuple(f"{name}.dark" for name in PAGE_HUES)
+# What a lifted glyph sits on in Dark: the macOS card and the Windows one, and an "on" mode tile of the menu-bar panel,
+# ink (Dark #E6E6EA) at 10 % over the macOS card.
+DARK_GLYPH_CARDS = {"the macOS card": 0x2A2A2D, "the Windows card": 0x2B2B2B}
+DARK_ON_TILE = (0xE6E6EA, 0.10, 0x2A2A2D)
+# How far a lifted glyph may turn from its page hue, in degrees.
+LIFTED_HUE_TURN = 5
 # The brand's state colours, which no hue may come near: amber (voiceFill, about 38°) and crimson (caret, about 348°).
 STATE_HUES = {"amber": 0xFFA000, "crimson": 0xD41239}
 # How far a hue keeps from them, in degrees, and the HSV saturation under which a colour is a grey (exempt).
@@ -75,6 +84,8 @@ REQUIRED_TOKENS = {
     "heat.1", "heat.2", "heat.3",
     # WO-37 (round 9, "Ember Stage"): the page hues, the monograms' hues and the stage's wash.
     *PAGE_HUES, *MONOGRAM_HUES, "stage.tint",
+    # Round 9b judge: the page hues lifted for glyphs in Dark mode.
+    *PAGE_HUES_DARK,
 }
 # Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
@@ -609,6 +620,38 @@ class RepositoryTokens(unittest.TestCase):
             hues[name] = colours[0]
         problems = hue_problems(hues)
         self.assertFalse(problems, "\n".join(problems))
+
+    def test_lifted_hues_keep_their_hue_and_stand_off_the_dark_card(self):
+        # Round 9b judge: as glyphs on a dark card the page hues measured 2–3:1 (1.8–2.1:1 on an "on" tile).
+        on_tile = blend(*DARK_ON_TILE)
+        problems = []
+        for base_name, name in zip(PAGE_HUES, PAGE_HUES_DARK):
+            colours, opacities = self.swift[name]
+            self.assertEqual(1, len(colours), f"{name} should be one colour")
+            self.assertEqual((1.0,), opacities, f"{name} should be opaque")
+            lifted, base = colours[0], self.swift[base_name][0][0]
+            if hsv(base)[1] >= GREY_SATURATION:
+                turn = abs(hsv(lifted)[0] - hsv(base)[0]) % 360
+                if min(turn, 360 - turn) > LIFTED_HUE_TURN:
+                    problems.append(f"{name} #{lifted:06X} turns {min(turn, 360 - turn):.0f}° from {base_name} #{base:06X}")
+            if luminance(lifted) <= luminance(base):
+                problems.append(f"{name} #{lifted:06X} isn't lighter than {base_name} #{base:06X}")
+            for where, card in DARK_GLYPH_CARDS.items():
+                if contrast(lifted, card) < 4.5:
+                    problems.append(f"{name} #{lifted:06X}: {contrast(lifted, card):.2f}:1 on {where} #{card:06X}, under 4.5:1")
+            if contrast(lifted, on_tile) < 3.0:
+                problems.append(f"{name} #{lifted:06X}: {contrast(lifted, on_tile):.2f}:1 on an on tile #{on_tile:06X}, under 3:1")
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_macos_sidebar_is_one_step_under_the_canvas(self):
+        # WO-43's opaque sidebar; the round 9b judge: in Light a single step under the canvas, so the sidebar, the canvas
+        # and the white cards read as two greys, not three. Dark stays the deliberate darker panel.
+        canvas, sidebar = self.swift["surface.canvas"][0], self.swift["surface.sidebar"][0]
+        for mode in (0, 1):
+            self.assertLess(luminance(sidebar[mode]), luminance(canvas[mode]),
+                            f"the sidebar #{sidebar[mode]:06X} should be darker than the canvas #{canvas[mode]:06X}")
+        self.assertLessEqual(contrast(sidebar[0], canvas[0]), 1.06,
+                             f"Light: the sidebar #{sidebar[0]:06X} should be a single step under the canvas #{canvas[0]:06X}")
 
     def test_macos_cards_stand_off_the_canvas(self):
         # Round 9: a raised white card on a grey canvas in Light mode (Windows' own look), a lighter card in Dark.

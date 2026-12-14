@@ -66,7 +66,7 @@ struct AppsPage: View {
                     ForEach(row) { item in
                         switch item {
                         case .profile(let profile):
-                            AppTile(settings: settings, profile: profile, selected: expanded == profile.id) { toggle(profile.id) }
+                            AppGridTile(settings: settings, profile: profile, selected: expanded == profile.id) { toggle(profile.id) }
                         case .add:
                             AddAppTile { showAddMenu() }
                         }
@@ -170,7 +170,7 @@ private enum AppGridMetrics {
 /// An app in the grid: its real icon at 40 (its monogram on a hue from its name until the icon is found, or when there's
 /// none), its name in title3 and what it changes in two lines of caption. Clicking it opens or closes its settings; the
 /// open one has an ink ring.
-private struct AppTile: View {
+private struct AppGridTile: View {
     @ObservedObject var settings: AppSettings
     let profile: AppProfile
     let selected: Bool

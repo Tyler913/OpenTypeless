@@ -202,11 +202,11 @@
       "count": 1
     },
     {
-      "name": "The Fallbacks group's header (WO-29)",
+      "name": "The Fallbacks groups' headers (WO-29; Clean-up's since round 9), Speech to text's first",
       "query": "fallbacks",
       "language": "en",
       "first": "models/Speech to text/Fallbacks",
-      "count": 1
+      "count": 2
     },
     {
       "name": "A word starting inside another word doesn't match",

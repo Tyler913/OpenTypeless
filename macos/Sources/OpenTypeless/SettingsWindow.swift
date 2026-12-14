@@ -463,59 +463,180 @@ private struct SelectedRowInk: ViewModifier {
     }
 }
 
+/// What the CI flicker burst (`FlickerBurst`, WO-36) and `app.log` read about opening the settings window, and the switch
+/// back to 2.14.1's way of opening it, so CI can record both. `OPENTYPELESS_SETTINGS_OPEN=legacy` (CI's
+/// `*-flicker-legacy` run only): the sidebar's highlight is corrected on the next turn after every update of the list,
+/// and the window comes on screen before the app is active, as in 2.14.1.
+@MainActor
+enum SettingsOpenTrace {
+    static let legacy = ProcessInfo.processInfo.environment["OPENTYPELESS_SETTINGS_OPEN"] == "legacy"
+    /// How many times something (SwiftUI, as it updates the list) put the system's highlight back on the sidebar's table.
+    static var highlightResets = 0
+    /// The sidebar's table, once the probe has found it.
+    static weak var sidebarTable: NSTableView?
+}
+
 /// Turns off the system's selection highlight on the sidebar's table (the `NSTableView` behind the SwiftUI `List`, found
 /// by walking up from a view inside one of its rows). Only the drawing goes: the table keeps its selection, so the arrow
 /// keys, type-select, Full Keyboard Access and VoiceOver's "selected" work as before; and with no highlight a row is
 /// never "emphasized", so the system doesn't turn its text white either.
 private struct SystemSelectionHidden: NSViewRepresentable {
-    /// The selected page: a new one re-applies the setting after SwiftUI's own update of the table.
+    /// The selected page (kept for the 2.14.1 behaviour, which re-applied the setting when it changed).
     let page: SettingsPage
 
     func makeNSView(context: Context) -> Probe { Probe() }
 
-    func updateNSView(_ probe: Probe, context: Context) { probe.apply() }
+    func updateNSView(_ probe: Probe, context: Context) { probe.update() }
 
+    /// The sidebar flicker (the owner's reports of Dec 12–14, almost every open from the menu bar; WO-36): until 2.14.1
+    /// this probe set the highlight style to `.none` on the next turn of the run loop after every update of the list.
+    /// SwiftUI puts `.sourceList` back as it updates the list, so after each update one frame was drawn in the
+    /// source-list style and the next in `.none`. The two don't only differ in the selection: a table allows vibrancy
+    /// only in the source-list style, so every row's text and symbol, and the table's background, changed with it, and
+    /// opening from the panel updates the list several times in a row (the window ordered front, the app activating, the
+    /// window becoming key, the focus moving). The whole sidebar blinked.
+    ///
+    /// Now the probe only finds the table, once, and hands it to `SidebarHighlightGuard`, which answers any change of its
+    /// highlight style or style in the same call, before anything is drawn. The probe does nothing on later updates.
     final class Probe: NSView {
+        private weak var table: NSTableView?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            apply()
+            update()
         }
 
-        /// On the next turn of the run loop: by then the row is in the table, and SwiftUI has finished configuring it.
-        ///
-        /// The sidebar flicker (the owner's report of Dec 12–13, almost every open from the menu bar): a table whose
-        /// highlight style is `.sourceList` draws no background of its own, so the sidebar's material shows; with
-        /// `.none` it draws its `backgroundColor` (the control background, near-black in Dark mode) and its scroll view
-        /// draws one too. SwiftUI puts the source-list style back as it updates the list, and opening from the panel
-        /// updates it several times in a row (the window opening, the app activating, permissions, the landing), so the
-        /// whole sidebar went material, black, material, black until this probe caught up each time. Now the table
-        /// and its scroll view never draw a background, whichever highlight style is in force at the moment, so a
-        /// moment on either style looks the same; and the style is only written when it differs.
-        func apply() {
+        /// Each update of the sidebar: until the table is found, looks for it on the next turn of the run loop (when
+        /// the row is in the table and SwiftUI has finished configuring it), and a few times more if it isn't there
+        /// yet; after that, nothing.
+        func update() {
+            if SettingsOpenTrace.legacy {
+                applyLegacy()
+                return
+            }
+            guard table == nil, window != nil, !looking else { return }
+            looking = true
+            DispatchQueue.main.async { [weak self] in self?.locate(attempt: 0) }
+        }
+
+        /// A search for the table is under way.
+        private var looking = false
+
+        private func locate(attempt: Int) {
+            guard table == nil, window != nil else {
+                looking = false
+                return
+            }
+            guard let table = enclosingTable() else {
+                if attempt < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                        self?.locate(attempt: attempt + 1)
+                    }
+                } else {
+                    looking = false
+                }
+                return
+            }
+            looking = false
+            self.table = table
+            SidebarHighlightGuard.watch(table)
+        }
+
+        private func enclosingTable() -> NSTableView? {
+            var view = superview
+            while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
+            return view as? NSTableView
+        }
+
+        /// 2.14.1's probe, kept only for CI's before-and-after burst (`SettingsOpenTrace.legacy`): on the next turn of
+        /// the run loop after every update, a frame after SwiftUI's own change was drawn.
+        private func applyLegacy() {
             DispatchQueue.main.async { [weak self] in
-                var view = self?.superview
-                while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
-                guard let table = view as? NSTableView else { return }
-                Self.clearBackground(of: table)
+                guard let table = self?.enclosingTable() else { return }
+                SettingsOpenTrace.sidebarTable = table
+                SidebarHighlightGuard.clearBackground(of: table)
                 guard table.selectionHighlightStyle != .none else { return }
-                // Each time SwiftUI put the style back (once as the window first opens is expected); a run of these on
-                // one open in app.log is the flicker's cause at work, now without a visible change.
+                SettingsOpenTrace.highlightResets += 1
                 AppLog.info("settings", "sidebar-highlight reset")
-                // A table's style follows its highlight style while it's automatic: keep the sidebar's.
                 if table.style == .automatic { table.style = table.effectiveStyle }
                 table.selectionHighlightStyle = .none
                 table.needsDisplay = true
             }
         }
+    }
+}
 
-        /// No background behind the rows from the table, its clip view or its scroll view: the sidebar's own material
-        /// (Liquid Glass on macOS 26) is all that's drawn there, in every highlight style. Written only when it differs.
-        private static func clearBackground(of table: NSTableView) {
-            if table.backgroundColor != .clear { table.backgroundColor = .clear }
-            if let scroll = table.enclosingScrollView {
-                if scroll.drawsBackground { scroll.drawsBackground = false }
-                if scroll.contentView.drawsBackground { scroll.contentView.drawsBackground = false }
-            }
+/// Keeps the system's highlight off the sidebar's table (WO-36): set up once per table, it watches the table's highlight
+/// style and style by key-value observing and puts them back in the same call that changed them (SwiftUI, as it updates
+/// the list), before anything is drawn. Kept apart from the probe, which lives in the list's first row: should that row
+/// leave the table (a long list of search results scrolled), the table stays watched.
+@MainActor
+private final class SidebarHighlightGuard {
+    private static var guards: [SidebarHighlightGuard] = []
+
+    private weak var table: NSTableView?
+    private var observations: [NSKeyValueObservation] = []
+    /// The style the table had from the sidebar list, kept when the highlight goes (an automatic style follows it).
+    private let pinnedStyle: NSTableView.Style
+    /// Inside a correction: the observers' own changes are not answered again.
+    private var correcting = false
+
+    /// Starts watching `table`, unless it already is.
+    static func watch(_ table: NSTableView) {
+        guards.removeAll { $0.table == nil }
+        guard !guards.contains(where: { $0.table === table }) else { return }
+        guards.append(SidebarHighlightGuard(table))
+    }
+
+    private init(_ table: NSTableView) {
+        self.table = table
+        SettingsOpenTrace.sidebarTable = table
+        Self.clearBackground(of: table)
+        // A table's style follows its highlight style while it's automatic: keep the sidebar's.
+        if table.style == .automatic { table.style = table.effectiveStyle }
+        pinnedStyle = table.style
+        hideHighlight(of: table)
+        observations = [
+            table.observe(\.selectionHighlightStyle) { [weak self] table, _ in
+                MainActor.assumeIsolated { self?.hideHighlight(of: table) }
+            },
+            table.observe(\.style) { [weak self] table, _ in
+                MainActor.assumeIsolated { self?.keepStyle(of: table) }
+            },
+        ]
+    }
+
+    /// The highlight style back to `.none`, in the same call that changed it.
+    private func hideHighlight(of table: NSTableView) {
+        guard !correcting, table.selectionHighlightStyle != .none else { return }
+        correcting = true
+        defer { correcting = false }
+        SettingsOpenTrace.highlightResets += 1
+        // Each time SwiftUI put the style back (once as the window first opens is expected), now without a visible
+        // change. The first few in app.log, then one in a hundred, with the count.
+        let count = SettingsOpenTrace.highlightResets
+        if count <= 20 || count % 100 == 0 { AppLog.info("settings", "sidebar-highlight reset (held) \(count)") }
+        if table.style != pinnedStyle { table.style = pinnedStyle }
+        table.selectionHighlightStyle = .none
+        Self.clearBackground(of: table)
+    }
+
+    /// The sidebar's style back, should something make it automatic again (which, with no highlight, would lay the rows
+    /// out full width).
+    private func keepStyle(of table: NSTableView) {
+        guard !correcting, table.style != pinnedStyle else { return }
+        correcting = true
+        defer { correcting = false }
+        table.style = pinnedStyle
+    }
+
+    /// No background behind the rows from the table, its clip view or its scroll view: the sidebar's own material
+    /// (Liquid Glass on macOS 26) is all that's drawn there, in every highlight style. Written only when it differs.
+    static func clearBackground(of table: NSTableView) {
+        if table.backgroundColor != .clear { table.backgroundColor = .clear }
+        if let scroll = table.enclosingScrollView {
+            if scroll.drawsBackground { scroll.drawsBackground = false }
+            if scroll.contentView.drawsBackground { scroll.contentView.drawsBackground = false }
         }
     }
 }
@@ -930,8 +1051,80 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         if let page, landsOnIssue, let anchor = Self.issueAnchor(on: page) { navigation.land(on: anchor) }
         updateTitle()
-        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
-        guard let window = window else { return }
+        if SettingsOpenTrace.legacy {
+            // 2.14.1, for CI's before-and-after burst only: the window comes on screen while the app may not be active yet.
+            if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+            guard let window = window else { return }
+            if !(window.isVisible && window.isKeyWindow) { window.makeKeyAndOrderFront(nil) }
+            if appearing { keepSearchFieldUnfocused(in: window) }
+            return
+        }
+        if NSApp.isActive {
+            endActivationWait()
+            bringToFront()
+        } else {
+            frontOnceActive()
+        }
+    }
+
+    /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
+    /// the next turn of the run loop, once the panel's window has given up the key status. The app delegate and CI's
+    /// flicker burst (`FlickerBurst`) both open it through here, so CI records the path a click takes.
+    func showFromPopover(_ page: SettingsPage?, closing popover: StatusPopover) {
+        popover.closeAtOnce()
+        DispatchQueue.main.async { [weak self] in self?.show(page: page, from: .popover) }
+    }
+
+    /// The settings window, once made (CI's flicker burst watches it).
+    var currentWindow: NSWindow? { window }
+
+    /// How long a window waits for the app to become active before it comes on screen anyway (WO-36).
+    static let activationWait: TimeInterval = 0.25
+
+    private var activationObserver: NSObjectProtocol?
+    private var activationFallback: DispatchWorkItem?
+    private var activationAsked: TimeInterval = 0
+
+    /// The app isn't active yet (an open from the menu-bar panel, a link, the Dock): it asks to be, and the window comes
+    /// on screen once it is (WO-36). Since macOS 14 activation is cooperative and arrives a moment later, so a window
+    /// ordered front at once was drawn as a window in the background (grey traffic lights, the sidebar's inactive
+    /// material) and redrawn as the key window when the activation came, and the focus moved in it only then. Now its
+    /// first frame is already the key window's. Should the activation not come, the window comes on screen after
+    /// `activationWait` as before.
+    private func frontOnceActive() {
+        endActivationWait()
+        activationAsked = ProcessInfo.processInfo.systemUptime
+        activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                    object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.activationArrived(timedOut: false) }
+        }
+        let fallback = DispatchWorkItem { [weak self] in self?.activationArrived(timedOut: true) }
+        activationFallback = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.activationWait, execute: fallback)
+        NSApp.activate(ignoringOtherApps: true)
+        if NSApp.isActive { activationArrived(timedOut: false) }
+    }
+
+    /// The activation came (or the wait ran out): the window comes on screen, once.
+    private func activationArrived(timedOut: Bool) {
+        guard activationObserver != nil || activationFallback != nil else { return }
+        endActivationWait()
+        let waited = Int(((ProcessInfo.processInfo.systemUptime - activationAsked) * 1000).rounded())
+        AppLog.info("settings", "settings-front \(timedOut ? "without activation" : "active") after \(waited) ms")
+        bringToFront()
+    }
+
+    private func endActivationWait() {
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
+        activationObserver = nil
+        activationFallback?.cancel()
+        activationFallback = nil
+    }
+
+    /// Key and in front, once: the search field not given the focus by the window on its own (only ⌘F gives it).
+    private func bringToFront() {
+        guard let window else { return }
+        let appearing = !window.isVisible
         if !(window.isVisible && window.isKeyWindow) { window.makeKeyAndOrderFront(nil) }
         if appearing { keepSearchFieldUnfocused(in: window) }
     }

@@ -259,10 +259,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
     /// the next turn of the run loop, once the panel's window has given up the key status, so the app is activated and
-    /// the window made key once.
+    /// the window made key once. The same call CI's flicker burst makes (`SettingsWindowController.showFromPopover`).
     private func openSettingsFromPopover(_ page: SettingsPage?) {
-        popover.closeAtOnce()
-        DispatchQueue.main.async { [weak self] in self?.settingsWindow.show(page: page, from: .popover) }
+        settingsWindow.showFromPopover(page, closing: popover)
     }
 
     /// A left click opens or closes the panel; a right click, or a left click with Control held, shows the command menu

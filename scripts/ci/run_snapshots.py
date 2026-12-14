@@ -9,6 +9,11 @@ happen, and the check wants a red close button in every Settings picture. A wind
 the bare binary's aren't, the scenario is first tried again through LaunchServices, `open`). Every other live failure (no
 window server, a capture that fails, a hang) is reported under "Live (best effort)" and doesn't fail the run, since a
 runner that can't capture windows mustn't turn CI red.
+
+`--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
+more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
+(`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
+measures under "Sidebar flicker burst (report only)". It never fails the run.
 """
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -22,6 +27,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 from check_snapshots import NOT_KEY, check, expected_files, has_bottom, has_links, inventory
+import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
 # is the longest language for about 190 keys).
@@ -35,6 +41,14 @@ LIVE_LANGUAGE = "en"
 TIMEOUT = 120
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
+# The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside
+# it is the "before". Each opens the window twice from the panel; seeded like the dark scenarios, so Home has data.
+FLICKER_RUNS = (("en-dark-flicker", "dark", False), ("en-dark-flicker-legacy", "dark", True),
+                ("en-light-flicker", "light", False))
+# What makes the app open the window as 2.14.1 did (SettingsOpenTrace.legacy).
+FLICKER_LEGACY = ("OPENTYPELESS_SETTINGS_OPEN", "legacy")
+# A burst takes about 10 s; after one hang the others are skipped.
+FLICKER_TIMEOUT = 60
 # The scenario's environment, which `open` has to be given (LaunchServices starts the app with its own).
 SCENARIO_VARIABLES = ("OPENTYPELESS_DATA_DIR", "OPENTYPELESS_SUPPORT_DIR", "OPENTYPELESS_DEBUG", "OPENROUTER_API_KEY")
 
@@ -164,19 +178,19 @@ def launch_services_command(bundle, arguments, env, directory):
     return command + [str(bundle), "--args", *arguments]
 
 
-def run_app(command, env, directory, log_name, stop=None):
+def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
     """Runs one attempt at a scenario, its output in `log_name`. Returns (errors, hung). `stop` ends an app that a
     timed-out command leaves running (one started through `open`)."""
     with (directory / log_name).open("w", encoding="utf-8") as log:
         try:
-            result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=TIMEOUT, check=False)
+            result = subprocess.run(command, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout, check=False)
             return ([f"app exited with {result.returncode}"] if result.returncode else []), False
         except subprocess.TimeoutExpired:
             if stop:
                 stop()
             # The images written so far show which page it was on.
             done = sorted(directory.glob("*.png"), key=lambda path: path.stat().st_mtime)
-            return [f"app exceeded {TIMEOUT} seconds after {len(done)} images "
+            return [f"app exceeded {timeout} seconds after {len(done)} images "
                     f"(last written: {done[-1].name if done else 'none'})"], True
 
 
@@ -284,12 +298,50 @@ def report(errors, live_errors, live, not_key=()):
     return text
 
 
+def run_flicker(executable, output):
+    """The flicker bursts (FLICKER_RUNS): each run of the app writes `<run>/flicker/`, measured by flicker_report.py
+    (its strip is `flicker-<run>.png` beside the contact sheets). Returns the summary's section. Report only: a run that
+    fails or hangs is a line in it."""
+    lines = ["#### Sidebar flicker burst (report only)", "",
+             "The settings window opened from the real menu-bar panel (twice: made, then reopened), the sidebar captured "
+             "about every 16 ms from 0.25 s before the click to 1.5 s after it; times are from the click. A swing is a "
+             f"frame whose mean per-pixel luminance difference from the one before is at least "
+             f"{flicker_report.SWING_DIFFERENCE:g} (or whose mean moved {flicker_report.SWING_MEAN:g}); a reversal is a "
+             "swing back within a few frames. `-legacy` is 2.14.1's behaviour, for comparison. Frames, `frames.csv`, "
+             "`states.csv`, `analysis.csv` and `burst.log` are in `<run>/flicker/`.", ""]
+    hung = False
+    for scenario, theme, legacy in FLICKER_RUNS:
+        if hung:
+            lines += [f"**{scenario}**", "- not run after the hang above", ""]
+            continue
+        print(f"{scenario}: recording…", flush=True)
+        directory = output / scenario
+        directory.mkdir(parents=True, exist_ok=True)
+        data = output / f"{scenario}-data"
+        seed_sample_data(data)
+        env = scenario_env(data, True)
+        if legacy:
+            env[FLICKER_LEGACY[0]] = FLICKER_LEGACY[1]
+        arguments = ["--snapshot-ui", str(directory), "--lang", LIVE_LANGUAGE, "--" + theme, "--demo", "--flicker"]
+        errors, hung = run_app([str(executable), *arguments], env, directory, "process.log", timeout=FLICKER_TIMEOUT)
+        folder = directory / "flicker"
+        log = data / "app.log"
+        if log.is_file() and folder.is_dir():
+            # The app's own lines (settings-open, settings-front, sidebar-highlight reset) beside the frames.
+            (folder / "app.log").write_bytes(log.read_bytes())
+        section = flicker_report.report(scenario, folder, output / f"flicker-{scenario}.png")
+        lines += section[:1] + [f"- {error}" for error in errors] + section[1:] + [""]
+    return "\n".join(lines) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("executable", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--live", action="store_true",
                         help=f"also render {LIVE_LANGUAGE}-light and {LIVE_LANGUAGE}-dark with the window server (macOS)")
+    parser.add_argument("--flicker", action="store_true",
+                        help="also record the sidebar as the settings window opens from the menu-bar panel (macOS, WO-36)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
@@ -360,6 +412,11 @@ def main():
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
     text = report(errors, live_errors, args.live, not_key)
+    if args.flicker:
+        try:
+            text += "\n\n" + run_flicker(executable, output)
+        except OSError as error:  # report only: never a reason to fail the run
+            text += f"\n\n#### Sidebar flicker burst (report only)\n\nNot recorded: {error}\n"
     (output / "summary.md").write_text(text, encoding="utf-8")
     print(text)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):

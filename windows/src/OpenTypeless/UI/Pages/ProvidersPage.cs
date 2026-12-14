@@ -11,18 +11,21 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The providers that are set up (in use, or with a key or address of their own), then the rest under their groups (what
-/// they do), a card each with its mark and Add, as Windows Settings lists what you could add; Add provider at the end of
-/// the title has the same, for a long page.
+/// The providers connected (round 9 §4.8: OpenRouter first, marked Recommended until it's set up, then every one set up:
+/// in use, or with a key or address of its own), a card each; then "Add a provider", the rest as compact tiles under
+/// their groups (what they do), each with Add, as Windows Settings lists what you could add. Add provider at the end of
+/// the masthead has the same, for a long page, beside a chip counting the providers connected.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly List<ProviderCard> _cards = new();
-    /// <summary>The providers set up, a card each, closer together than the sections under them: one group (WO-35).</summary>
+    /// <summary>The providers connected, a card each, closer together than the sections under them: one group (WO-35).</summary>
     private readonly StackPanel _stack = new() { Spacing = Space.M };
-    /// <summary>The providers not set up yet, a section for each group, each with Add.</summary>
-    private readonly StackPanel _others = new();
+    /// <summary>The providers not set up yet, a caption and a grid of tiles for each group, each tile with Add.</summary>
+    private readonly StackPanel _others = new() { Spacing = Space.S };
+    /// <summary>"2 connected", at the end of the masthead.</summary>
+    private readonly MetaChip _count = new("", Glyphs.Completed);
     private readonly HashSet<ProviderId> _expanded;
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
     private readonly HashSet<ProviderId> _shown;
@@ -34,11 +37,11 @@ public sealed class ProvidersPage : PageBase
                                                                 + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
                                                                              "Keys stay on this PC, in Windows Credential Manager."))
     {
-        // The groups as far apart as the page's own sections.
-        _others.Spacing = Body.Spacing;
+        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Providers);
         _expanded = [_settings.SttProvider, _settings.PolishProvider];
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).ToHashSet();
-        Body.Children.Add(_stack);
+        // The hero: the providers connected, under their title.
+        Body.Children.Add(new StackPanel { Spacing = Space.S, Children = { Heading(ConnectedTitle), _stack } });
         Body.Children.Add(_others);
         Render();
         _settings.PropertyChanged += OnSettingsChanged;
@@ -47,13 +50,36 @@ public sealed class ProvidersPage : PageBase
     protected override void OnClosed() => _settings.PropertyChanged -= OnSettingsChanged;
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) =>
-        DispatcherQueue.TryEnqueue(() => _cards.ForEach(c => c.RefreshHeader()));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _cards.ForEach(c => c.RefreshHeader());
+            ShowCount();
+        });
 
-    private void Render()
+    private static string ConnectedTitle => L("已连接", "Connected");
+
+    /// <summary>A title over the page's own groups, in the Headline role and set in to the rows' inset, as a section's.</summary>
+    private static TextBlock Heading(string title)
+    {
+        var heading = Ui.Text(title, TextRole.Headline);
+        heading.Margin = new Thickness(CardRow.Inset, 0, 0, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        return heading;
+    }
+
+    /// <summary>The providers listed that work: set up, and with what they need (a key, an address).</summary>
+    private void ShowCount()
+    {
+        var count = _cards.Count(c => _settings.IsSetUp(c.Id) && _settings.IsConfigured(c.Id));
+        _count.Text = UiLines.ConnectedCount(count.ToString(System.Globalization.CultureInfo.CurrentCulture));
+    }
+
+    private void Render(ProviderId? focus = null)
     {
         _stack.Children.Clear();
         _cards.Clear();
-        foreach (var id in ProviderIdExtensions.All.Where(p => _shown.Contains(p) || _settings.IsSetUp(p)))
+        // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
+        foreach (var id in ProviderIdExtensions.All.Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p)))
         {
             var card = new ProviderCard(id, _expanded.Contains(id),
                 expanded =>
@@ -65,65 +91,78 @@ public sealed class ProvidersPage : PageBase
                     _shown.Remove(id);
                     _expanded.Remove(id);
                     Render();
-                });
+                },
+                focusKey: focus == id);
             _cards.Add(card);
             _stack.Children.Add(card);
         }
+        ShowCount();
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
         var available = Enum.GetValues<ProviderGroup>()
             .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !_cards.Any(c => c.Id == p)))
             .ToList();
-        Accessory = available.Count == 0 ? null : AddMenu(available);
+        // The chip moves to a new panel: out of the old one first.
+        if (_count.Parent is Panel old) old.Children.Remove(_count);
+        var accessory = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        accessory.Children.Add(_count);
+        if (available.Count > 0) accessory.Children.Add(AddMenu(available));
+        Accessory = accessory;
         _others.Children.Clear();
-        // Under the ones set up: a section for each group with any left, in the Add menu's order, under the group's title
-        // (which says what they do), a row each with the provider's mark and Add.
+        if (available.Count == 0) return;
+        // Under the ones connected: a caption for each group with any left, in the Add menu's order (it says what they
+        // do), over a grid of compact tiles, each with the provider's mark and Add.
+        _others.Children.Add(Heading(UiLines.AddProvider));
         foreach (var group in Enum.GetValues<ProviderGroup>())
         {
             var ids = available.Where(p => p.Group() == group).ToList();
             if (ids.Count == 0) continue;
-            var section = new CardSection { Title = GroupTitle(group) };
-            section.Body.Add(AddRows(ids));
-            _others.Children.Add(section);
+            var caption = Ui.Text(GroupTitle(group), TextRole.Caption, Ui.Secondary);
+            caption.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold; // a weight variant of Caption, never another size
+            caption.Margin = new Thickness(CardRow.Inset, Space.XS, 0, 0);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(caption, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+            _others.Children.Add(caption);
+            _others.Children.Add(new TileGrid(ids.Select(Tile).ToList()));
         }
     }
 
-    /// <summary>
-    /// A group's rows on its section's card, a hairline between them from where their text starts (past the mark), as the
-    /// section draws its own between <see cref="CardRow"/>s.
-    /// </summary>
-    private StackPanel AddRows(List<ProviderId> ids)
-    {
-        var rows = new StackPanel();
-        foreach (var id in ids)
-        {
-            if (rows.Children.Count > 0) rows.Children.Add(new CardDivider { Inset = CardRow.TextInsetWithIcon });
-            rows.Children.Add(AddRow(id));
-        }
-        return rows;
-    }
+    /// <summary>The narrowest a tile gets: three to a row in the page's column, two in a narrow window (as on macOS).</summary>
+    private const double MinTileWidth = 180;
+    private const double TileHeight = 56;
 
     /// <summary>
-    /// A provider not set up yet, as a settings row (WO-35: <see cref="CardRow"/>'s padding, tile and height): its mark, its
-    /// name (with a line for the local ones, which need no key: the group says what the others do) and Add.
+    /// A provider not set up yet, as a compact tile (round 9 §4.8): 56 tall on the card's fill, its mark at 28, its name
+    /// (with "No key needed" for the local ones: the group says what the others do) and a borderless Add.
     /// </summary>
-    private Grid AddRow(ProviderId id)
+    private Border Tile(ProviderId id)
     {
-        var name = new StackPanel
-        {
-            Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(id.DisplayName(), TextRole.Body, wrap: true) },
-        };
+        var name = Ui.Text(id.DisplayName(), TextRole.Body);
+        name.MaxLines = 1;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        ToolTipService.SetToolTip(name, id.DisplayName());
+        var names = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
         if (id.IsLocal())
-            name.Children.Add(Ui.Text(L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed"), TextRole.Caption, Ui.Secondary, wrap: true));
-        var add = new Button { Content = L("添加", "Add"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.L, 0, 0, 0) };
+        {
+            var local = Ui.Text(L("不需要 Key", "No key needed"), TextRole.Caption, Ui.Secondary);
+            local.MaxLines = 1;
+            local.TextTrimming = TextTrimming.CharacterEllipsis;
+            names.Children.Add(local);
+        }
+        var add = new Button
+        {
+            Content = L("添加", "Add"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Foreground = Brand.InkBrush,
+            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
         add.Click += (_, _) => Add(id);
-        var mark = Mark(id);
+        var mark = ProviderMark.Make(id, 28);
+        mark.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {
-            Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S),
-            // CardRow's own heights: 48, and 56 with a line under the title.
-            MinHeight = id.IsLocal() ? 56 : 48,
+            ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -132,11 +171,50 @@ public sealed class ProvidersPage : PageBase
             },
         };
         row.Children.Add(mark);
-        Grid.SetColumn(name, 1);
-        row.Children.Add(name);
+        Grid.SetColumn(names, 1);
+        row.Children.Add(names);
         Grid.SetColumn(add, 2);
         row.Children.Add(add);
-        return row;
+        var tile = Card.Make(row);
+        tile.MinHeight = TileHeight;
+        tile.Padding = new Thickness(Space.M, 0, Space.XS, 0);
+        return tile;
+    }
+
+    /// <summary>
+    /// The tiles of a group, three to a row (two when the page is narrower than three of the narrowest tiles), all as wide
+    /// as each other, 12 apart.
+    /// </summary>
+    private sealed class TileGrid : Grid
+    {
+        private readonly List<Border> _tiles;
+        private int _columns;
+
+        public TileGrid(List<Border> tiles)
+        {
+            _tiles = tiles;
+            ColumnSpacing = Space.M;
+            RowSpacing = Space.M;
+            foreach (var tile in tiles) Children.Add(tile);
+            Lay(3);
+            // The columns are stars: the grid's width doesn't follow them, so this settles at once.
+            SizeChanged += (_, e) => Lay(e.NewSize.Width >= 3 * MinTileWidth + 2 * Space.M ? 3 : 2);
+        }
+
+        private void Lay(int columns)
+        {
+            if (columns == _columns) return;
+            _columns = columns;
+            ColumnDefinitions.Clear();
+            RowDefinitions.Clear();
+            for (var c = 0; c < columns; c++) ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            for (var r = 0; r < (_tiles.Count + columns - 1) / columns; r++) RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var i = 0; i < _tiles.Count; i++)
+            {
+                SetColumn(_tiles[i], i % columns);
+                SetRow(_tiles[i], i / columns);
+            }
+        }
     }
 
     /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
@@ -176,20 +254,8 @@ public sealed class ProvidersPage : PageBase
         _settings.AddProvider(id);
         _shown.Add(id);
         _expanded.Add(id);
-        Render();
-    }
-
-    /// <summary>
-    /// A provider's mark (WO-35): the name's first character on a neutral <see cref="Monogram"/> the size of a row's glyph
-    /// frame, the letter in the secondary text colour as a row's glyph is, with the glyph's gap after it, so a provider's
-    /// card and row line up with every other settings row. Narrator skips it: the name is beside it.
-    /// </summary>
-    internal static Border Mark(ProviderId id)
-    {
-        var tile = Monogram.Make(Monogram.Letters(id.DisplayName()));
-        tile.Margin = new Thickness(0, 0, CardRow.GlyphGap, 0);
-        tile.VerticalAlignment = VerticalAlignment.Center;
-        return tile;
+        // Into Connected, open, its key field ready to paste into.
+        Render(focus: id);
     }
 
     /// <summary>The heading of the providers of this group, in the Add menu and over their cards on the page.</summary>
@@ -203,9 +269,10 @@ public sealed class ProvidersPage : PageBase
 }
 
 /// <summary>
-/// A provider that's set up (WO-35): its header row (the mark on its tile, the name, what it's used for, a pill while it
-/// has no key, the chevron) and, open, its fields on one label column under the name, then a footer row with the link to
-/// its keys and Remove and Test, a hairline from the text's edge between the three.
+/// A provider that's connected (round 9 §4.8): its header row, 64 tall (its mark at 40 on its hue, the name in Title3,
+/// what it's used for and its key, masked, a status chip, the chevron) and, open, its fields on one label column under
+/// the name, then a footer row with the link to its keys and Remove and Test, a hairline from the text's edge between
+/// the three.
 /// </summary>
 internal sealed class ProviderCard : UserControl
 {
@@ -213,21 +280,28 @@ internal sealed class ProviderCard : UserControl
     private readonly ProviderId _id;
     /// <summary>The line under the name: what the provider is used for now, or else what it can do here.</summary>
     private readonly TextBlock _usage = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    private readonly StatusPill _status = new() { Margin = new Thickness(0, 0, Space.M, 0) };
+    /// <summary>Where it stands: Recommended, Not set, Failing or Connected.</summary>
+    private readonly MetaChip _status = new("") { Margin = new Thickness(0, 0, Space.M, 0) };
+    /// <summary>The last test failed: Failing until a test passes.</summary>
+    private bool _failing;
+
+    /// <summary>A connected provider's mark (round 9 §4.8), and where its fields and footer start: under the name.</summary>
+    private const double MarkSide = 40;
+    private const double TextInset = CardRow.Inset + MarkSide + Space.M;
     /// <summary>The fold's chevron, as the Models page's groups draw theirs.</summary>
     private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular);
     private readonly Button _toggle = new();
-    private readonly CardDivider _divider = new() { Inset = CardRow.TextInsetWithIcon };
+    private readonly CardDivider _divider = new() { Inset = TextInset };
     private readonly StackPanel _details = new()
     {
         Spacing = Space.M,
-        Padding = new Thickness(CardRow.TextInsetWithIcon, Space.M, CardRow.Inset, Space.M),
+        Padding = new Thickness(TextInset, Space.M, CardRow.Inset, Space.M),
     };
-    private readonly CardDivider _footerDivider = new() { Inset = CardRow.TextInsetWithIcon };
+    private readonly CardDivider _footerDivider = new() { Inset = TextInset };
     /// <summary>The link to the provider's keys (or what it needs instead), the test's result, Remove and Test.</summary>
     private readonly Grid _footer = new()
     {
-        Padding = new Thickness(CardRow.TextInsetWithIcon, Space.S, CardRow.Inset, Space.S),
+        Padding = new Thickness(TextInset, Space.S, CardRow.Inset, Space.S),
         MinHeight = 48, // CardRow's own height
         ColumnSpacing = Space.M,
         ColumnDefinitions =
@@ -254,7 +328,8 @@ internal sealed class ProviderCard : UserControl
 
     /// <param name="onExpanded">Told when the card is opened or closed, so the page keeps it that way when it's rebuilt.</param>
     /// <param name="onRemoved">Called once Remove has taken the provider off the page.</param>
-    public ProviderCard(ProviderId id, bool expanded, Action<bool> onExpanded, Action onRemoved)
+    /// <param name="focusKey">The provider was just added: its key field takes the focus once the card is in the window.</param>
+    public ProviderCard(ProviderId id, bool expanded, Action<bool> onExpanded, Action onRemoved, bool focusKey = false)
     {
         _id = id;
         _expanded = expanded;
@@ -264,11 +339,13 @@ internal sealed class ProviderCard : UserControl
         var name = new StackPanel
         {
             Spacing = 1, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(id.DisplayName(), TextRole.Headline), _usage },
+            Children = { Ui.Text(id.DisplayName(), TextRole.Title3), _usage },
         };
+        _usage.MaxLines = 1;
+        _usage.TextTrimming = TextTrimming.CharacterEllipsis;
         var header = new Grid
         {
-            MinHeight = 40, // with the button's padding, CardRow's 56 for a row with a line under its title
+            MinHeight = 48, // with the button's padding, the 64 of a connected provider's header (round 9 §4.8)
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = GridLength.Auto },
@@ -281,8 +358,11 @@ internal sealed class ProviderCard : UserControl
         _chevron.VerticalAlignment = VerticalAlignment.Center;
         _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
         _status.VerticalAlignment = VerticalAlignment.Center;
-        // The provider's mark on a row's tile (Narrator skips it: the button has the name).
-        AddTo(header, ProvidersPage.Mark(id), 0);
+        // The provider's mark on its hue (Narrator skips it: the button has the name).
+        var mark = ProviderMark.Make(id, MarkSide);
+        mark.Margin = new Thickness(0, 0, Space.M, 0);
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        AddTo(header, mark, 0);
         AddTo(header, name, 1);
         AddTo(header, _status, 2);
         AddTo(header, _chevron, 3);
@@ -301,7 +381,7 @@ internal sealed class ProviderCard : UserControl
         };
 
         BuildRemove(onRemoved);
-        BuildDetails();
+        BuildDetails(focusKey);
         Content = Card.Make(new StackPanel { Children = { _toggle, _divider, _details, _footerDivider, _footer } });
         RefreshHeader();
         UpdateExpansion();
@@ -327,16 +407,37 @@ internal sealed class ProviderCard : UserControl
 
     public void RefreshHeader()
     {
-        _usage.Text = UsageLine();
-        // Nothing to say once the provider works; only a missing key gets a pill.
-        _status.Text = L("未配置", "Not set");
-        _status.Tint = Tint.Secondary;
-        _status.Visibility = _settings.IsConfigured(_id) ? Visibility.Collapsed : Visibility.Visible;
+        // What it's used for, then its key, masked ("sk-or-v1-…a1b2").
+        _usage.Text = ProviderKey.Masked(_settings.ApiKey(_id)) is { } masked ? $"{UsageLine()} · {masked}" : UsageLine();
+        if (!_settings.IsConfigured(_id))
+        {
+            if (_id == ProviderId.OpenRouter && !_settings.IsSetUp(_id))
+            {
+                _status.Text = L("推荐", "Recommended");
+                _status.SetGlyph(Glyphs.Sparkle, Brand.InkBrush);
+            }
+            else
+            {
+                _status.Text = L("未配置", "Not set");
+                _status.SetGlyph(Glyphs.Warning, Palette.Brush(Tint.Orange));
+            }
+        }
+        else if (_failing)
+        {
+            _status.Text = UiLines.Failing;
+            _status.SetGlyph(Glyphs.ErrorBadge, Palette.Brush(Tint.Red));
+        }
+        else
+        {
+            _status.Text = L("已连接", "Connected");
+            _status.SetGlyph(Glyphs.CheckMark);
+        }
         _reset.Visibility = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl() ? Visibility.Visible : Visibility.Collapsed;
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
-        _remove.IsEnabled = !inUse;
+        // OpenRouter stays listed: with nothing set up there's nothing to remove.
+        _remove.IsEnabled = !inUse && _settings.IsSetUp(_id);
         ToolTipService.SetToolTip(_remove, inUse
             ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
             : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"));
@@ -365,10 +466,21 @@ internal sealed class ProviderCard : UserControl
         return _id.SupportsStt() ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only");
     }
 
-    private void BuildDetails()
+    private void BuildDetails(bool focusKey)
     {
         // API key: the saved one, so OPENROUTER_API_KEY (used in its place when set) is never shown or saved here.
         var key = new PasswordBox { PlaceholderText = _id.KeyPlaceholder(), Password = _settings.SavedApiKey(_id) };
+        if (focusKey)
+        {
+            // A provider just added opens with its key field ready to paste into.
+            void OnLoaded(object sender, RoutedEventArgs e)
+            {
+                key.Loaded -= OnLoaded;
+                key.Focus(FocusState.Programmatic);
+                key.StartBringIntoView();
+            }
+            key.Loaded += OnLoaded;
+        }
         key.PasswordChanged += (_, _) => ShowKeySaved(_settings.SetApiKey(key.Password, _id));
         var paste = new Button { Content = L("粘贴", "Paste") };
         paste.Click += async (_, _) =>
@@ -400,6 +512,8 @@ internal sealed class ProviderCard : UserControl
             PlaceholderText = _id == ProviderId.Custom ? "http://localhost:8000/v1" : _id.DefaultBaseUrl(),
             Text = _settings.BaseUrl(_id),
             FontFamily = new FontFamily("Cascadia Mono,Consolas"),
+            // The mono face set light, so the address sits with the key's field as one form (round 9).
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiLight,
         };
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
         _reset.Content = L("恢复默认", "Reset");
@@ -479,9 +593,10 @@ internal sealed class ProviderCard : UserControl
 
     private static Grid FieldRow(string label, FrameworkElement field, Button button)
     {
+        // The gaps are margins, not the grid's column spacing: with Reset hidden, the address's field reaches the edge the
+        // key's Paste does (round 9).
         var grid = new Grid
         {
-            ColumnSpacing = FieldGap,
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(LabelColumn()) },
@@ -493,8 +608,10 @@ internal sealed class ProviderCard : UserControl
         text.VerticalAlignment = VerticalAlignment.Center;
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         grid.Children.Add(text);
+        field.Margin = new Thickness(FieldGap, 0, 0, 0);
         Grid.SetColumn(field, 1);
         grid.Children.Add(field);
+        button.Margin = new Thickness(FieldGap, 0, 0, 0);
         Grid.SetColumn(button, 2);
         grid.Children.Add(button);
         return grid;
@@ -524,6 +641,7 @@ internal sealed class ProviderCard : UserControl
             result = (false, ApiException.From(error).Message, Tint.Red);
         }
         _testing = false;
+        _failing = !result.Ok;
         _test.Content = L("测试连接", "Test");
         var tint = result.Tint;
         var text = Ui.Text(result.Text, TextRole.Caption, Palette.Brush(tint));
@@ -595,4 +713,22 @@ internal static class ProviderMark
     }
 
     public static Border Make(ProviderId id, double size) => Monogram.Make(Letters(id), HueOf(id), size);
+}
+
+/// <summary>
+/// A key as the card shows it, never whole: its prefix up to the last "-" in its first ten characters ("sk-or-v1-"), then
+/// its last four ("sk-or-v1-…a1b2"); a short key shows only dots. The same as macOS' <c>ProviderKey</c>.
+/// </summary>
+internal static class ProviderKey
+{
+    public static string? Masked(string key)
+    {
+        var trimmed = key.Trim();
+        if (trimmed.Length == 0) return null;
+        if (trimmed.Length < 12) return "••••";
+        var head = trimmed[..10];
+        var dash = head.LastIndexOf('-');
+        var prefix = dash < 0 ? "" : head[..(dash + 1)];
+        return prefix + "…" + trimmed[^4..];
+    }
 }

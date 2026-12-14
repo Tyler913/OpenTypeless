@@ -7375,6 +7375,15 @@ extension Translations {
     "ru": "Добавьте имена, продукты, жаргон",
     "fr": "Ajoutez des noms, des produits, du jargon",
     "de": "Namen, Produkte, Fachbegriffe hinzufügen"
+  },
+  "No key needed": {
+    "ja": "キー不要",
+    "ko": "키 필요 없음",
+    "es": "Sin clave",
+    "pt": "Sem chave",
+    "ru": "Ключ не нужен",
+    "fr": "Aucune clé requise",
+    "de": "Kein Schlüssel nötig"
   }
 }
 

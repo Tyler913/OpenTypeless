@@ -163,8 +163,8 @@ enum MastheadMetrics {
     static let tileSide: CGFloat = 52
 }
 
-/// A settings page's head (round 9): its hue tile, its title in `title` with the page's "?" beside it, one line of
-/// description in secondary `body` (cut with an ellipsis, whole in a tooltip), and the page's actions at the end. It
+/// A settings page's head (round 9): its hue tile, its title in `title` with the page's "?" beside it, a description of
+/// up to two lines in secondary `body` (cut with an ellipsis after that, whole in a tooltip), and the page's actions at the end. It
 /// scrolls with the page. `PageScaffold(masthead:)` puts it first; a page can also lay one out itself.
 struct Masthead<Trailing: View>: View {
     let page: SettingsPage
@@ -184,11 +184,14 @@ struct Masthead<Trailing: View>: View {
                     if let help { HelpTip(text: help, topic: page.title) }
                 }
                 if !subtitle.isEmpty {
+                    // Up to two lines (round-9 judge): at the window's minimum a long language (de, fr) was cut
+                    // after a few words, and it's the page's one explanation; the 96 masthead holds two.
                     Text(subtitle)
                         .textStyle(.body)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
                         .help(subtitle)
                 }
             }

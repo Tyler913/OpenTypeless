@@ -42,6 +42,13 @@ enum UISnapshots {
         }
         // The General page's microphones are read in the background in the app; a snapshot is drawn at once.
         SystemStatus.shared.readNow()
+        // `--flicker` (WO-36): the settings window opened from the real menu-bar panel, its sidebar recorded in a burst of
+        // frames (`FlickerBurst`), instead of the pictures. Report only: it never fails the run.
+        if CommandLine.arguments.contains("--flicker") {
+            UserDefaults.standard.set((requested ?? .en).rawValue, forKey: AppLanguage.defaultsKey)
+            FlickerBurst.run(dir: dir, controller: controller)
+            return
+        }
         for language in requested.map { [$0] } ?? (live ? [AppLanguage.zh] : [AppLanguage.zh, .en]) {
             UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.defaultsKey)
             for page in SettingsPage.allCases {

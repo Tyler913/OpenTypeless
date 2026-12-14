@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Run the packaged native app in isolated rendering scenarios (each language × light/dark), with a hard timeout.
 
-`--live` (the macOS Apple silicon run) also renders en-light and en-dark through the window server (the app's own
-`--live`), which shows Liquid Glass as it really looks, a query typed into the real search field (`search-en.png`) and
-a landing in the real window (`landed-en.png`). Every titled window (Settings, onboarding, the Scratchpad) must be
+`--live` (the macOS Apple silicon run) also renders en-light, en-dark and en-light-used (light, with the sample data)
+through the window server (the app's own `--live`), which shows Liquid Glass as it really looks, a query typed into the
+real search field (`search-en.png`), a landing in the real window (`landed-en.png`), and Home and History resized to the
+minimum and wide (round 9, WO-42). Every titled window (Settings, onboarding, the Scratchpad) must be
 the key window of the active app when it is captured: the app waits for that and stops, naming the window, if it doesn't
 happen, and the check wants a red close button in every Settings picture. A window that isn't key fails the run (when
 the bare binary's aren't, the scenario is first tried again through LaunchServices, `open`). Every other live failure (no
@@ -58,6 +59,10 @@ PLACEHOLDER_KEY = "sk-or-v1-snapshot-placeholder"
 # The one light scenario that is seeded like the dark ones, so the pages in use (Home's figures, trend and heatmap,
 # History's two panes, the panel's recent list, the Scratchpad) are seen in light too. English, never live.
 LIGHT_USED = "en-light-used"
+# Its live twin (round 9, WO-42): the pages in use, History and the Scratchpad among them, through the window server in
+# light, where the glass looks most different from the off-screen pictures. The other light live scenario stays the
+# first run.
+LIGHT_USED_LIVE = f"{LIGHT_USED}-live"
 
 # What the seeded scenarios' Home, History and panel show: a few dictations, the newest with a recording (`write_silence`),
 # so History's detail shows Re-transcribe and the recording menu as it does for a dictation made in the app. The other
@@ -139,11 +144,13 @@ def seed_sample_data(data, now=None):
 
 def scenarios(live=False):
     """(name, language, theme, seeded, live) for each run: every language × theme (the dark ones seeded with sample
-    data, the light ones the first run), then en-light-used (light, seeded), then the live ones when asked for."""
+    data, the light ones the first run), then en-light-used (light, seeded), then the live ones when asked for: light
+    (the first run), dark (seeded) and en-light-used-live (light, seeded)."""
     runs = [(f"{language}-{theme}", language, theme, theme == "dark", False) for language in LANGUAGES for theme in THEMES]
     runs.append((LIGHT_USED, "en", "light", True, False))
     if live:
         runs += [(f"{LIVE_LANGUAGE}-{theme}-live", LIVE_LANGUAGE, theme, theme == "dark", True) for theme in THEMES]
+        runs.append((LIGHT_USED_LIVE, LIVE_LANGUAGE, "light", True, True))
     return runs
 
 
@@ -266,7 +273,8 @@ def report(errors, live_errors, live, not_key=()):
     text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
              f"data the dark ones have); {len(normal)} scenarios, {each} images each: every Settings "
              "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
-             "captured after resizing one window; in English and German the long pages scrolled to their end too "
+             "captured after resizing one window; Models with clean-up on a provider that has no key, the pipeline's "
+             "warning beside a step that is set up (`warning-*`); in English and German the long pages scrolled to their end too "
              "(`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its "
              "results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first "
              "screen); in German and French the Shortcut page's links at the minimum size, the disclosure's header "
@@ -284,9 +292,11 @@ def report(errors, live_errors, live, not_key=()):
                  "waits for that before each capture, and every Settings picture must have a red close button. The HUD "
                  "is borderless and never key; `popover-live.png` is the real panel under a status item; `search-"
                  f"{LIVE_LANGUAGE}.png` is a query typed into the real window's search field while it has the focus, "
-                 f"and `landed-{LIVE_LANGUAGE}.png` that window landed on Preferences › Language (checked to differ "
-                 "from General's first screen); the app leaves either out, reported missing here, rather than capture "
-                 "it in the background. A window that isn't key fails the run; anything else here is reported, not "
+                 f"`landed-{LIVE_LANGUAGE}.png` that window landed on Preferences › Language (checked to differ "
+                 "from General's first screen), and Home and History are also taken from the real window resized to "
+                 f"its minimum and wide (`narrow-*`, `wide-*`); {LIGHT_USED_LIVE} has the sample data, so History "
+                 "and Home are seen in use in light. The app leaves any of these out, reported missing here, rather "
+                 "than capture it in the background. A window that isn't key fails the run; anything else here is reported, not "
                  "required.\n\n")
         if not_key:
             text += "**Not key (fails the run):**\n\n" + "\n".join(f"- {error}" for error in not_key) + "\n\n"
@@ -339,7 +349,8 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--live", action="store_true",
-                        help=f"also render {LIVE_LANGUAGE}-light and {LIVE_LANGUAGE}-dark with the window server (macOS)")
+                        help=f"also render {LIVE_LANGUAGE}-light, {LIVE_LANGUAGE}-dark and {LIGHT_USED_LIVE} with the "
+                             "window server (macOS)")
     parser.add_argument("--flicker", action="store_true",
                         help="also record the sidebar as the settings window opens from the menu-bar panel (macOS, WO-36)")
     args = parser.parse_args()

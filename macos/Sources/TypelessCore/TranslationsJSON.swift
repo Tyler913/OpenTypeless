@@ -2948,15 +2948,6 @@ extension Translations {
     "fr": "Maintenez une touche et parlez. Relâchez-la : un texte propre apparaît au curseur.",
     "de": "Halte eine Taste gedrückt und sprich. Lass los, und sauberer Text erscheint am Cursor."
   },
-  "Fully open source · MIT licensed": {
-    "ja": "完全オープンソース · MIT ライセンス",
-    "ko": "완전한 오픈 소스 · MIT 라이선스",
-    "es": "Totalmente de código abierto · Licencia MIT",
-    "pt": "Totalmente de código aberto · Licença MIT",
-    "ru": "Полностью открытый код · Лицензия MIT",
-    "fr": "Entièrement open source · Licence MIT",
-    "de": "Vollständig Open Source · MIT-Lizenz"
-  },
   "Skip the tour": {
     "ja": "ガイドをスキップ",
     "ko": "안내 건너뛰기",

@@ -71,11 +71,11 @@ public sealed partial class SettingsWindow : Window
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
             presenter.PreferredMinimumWidth = Scaled(860);
-            presenter.PreferredMinimumHeight = Scaled(560);
+            presenter.PreferredMinimumHeight = Scaled(540);
         }
-        // Round 9, as on macOS: 1040 × 700, less on a screen whose work area can't hold it, never below the minimum
-        // (860 × 560); centred, title bar on screen.
-        WindowHelpers.SizeToWorkArea(this, Hwnd, 1040, 700, 860, 560);
+        // As on macOS: 960 × 660 (the UI snapshots' size), less on a screen whose work area can't hold it, never below the minimum
+        // (860 × 540); centred, title bar on screen.
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 960, 660, 860, 540);
 
         // Closing only hides: the window, its page and its state are kept, like the macOS settings window.
         AppWindow.Closing += (_, e) =>

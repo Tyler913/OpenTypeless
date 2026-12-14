@@ -1356,9 +1356,9 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         split.addSplitViewItem(sidebar)
         split.addSplitViewItem(detail)
 
-        // Round 9: 1040 × 700 at first, at least 860 × 560.
+        // 960 × 660 at first, at least 860 × 540: the sizes the UI snapshots are taken at (UISnapshots.settingsDefault).
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1040, height: 700),
+            contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -1369,8 +1369,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.toolbar = SidebarToolbar.make(identifier: "settings")
         window.toolbarStyle = .unifiedCompact
         window.contentViewController = split
-        window.setContentSize(NSSize(width: 1040, height: 700))
-        window.contentMinSize = NSSize(width: 860, height: 560)
+        window.setContentSize(NSSize(width: 960, height: 660))
+        window.contentMinSize = NSSize(width: 860, height: 540)
         window.isReleasedWhenClosed = false
         return window
     }

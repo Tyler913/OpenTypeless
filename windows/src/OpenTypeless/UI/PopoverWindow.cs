@@ -1066,7 +1066,7 @@ public sealed class PopoverWindow : Window
         // Takes back what the last dictation put in the window that had focus before the panel opened.
         var undoAction = ShortcutAction.UndoLastInsertion;
         // The Undo arrow, as macOS' arrow.uturn.backward: a ✕ beside Quit read as "close the panel" (WO-20).
-        var undoLast = BandCommand(Glyphs.Undo, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
+        var undoLast = BandCommand(Glyphs.Enter, undoAction.Title(), _settings.Shortcut(undoAction)?.DisplayName,
                                    enabled: State == SessionPhase.Idle && _controller.LastInsertion != null);
         undoLast.Click += (_, _) =>
         {

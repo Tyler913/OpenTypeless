@@ -573,7 +573,7 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual({page.strip().lstrip(".") for page in live_pages.split(",")}, {"home", "history"})
         # "Apps with one app expanded" is the Apps page's own picture: both apps' Apps page opens the first sample
         # profile in the snapshots.
-        for path, pattern in (("macos/Sources/OpenTypeless/AppsPage.swift", r"UISnapshots\.active \? Set\(settings\.appProfiles\.prefix\(1\)"),
+        for path, pattern in (("macos/Sources/OpenTypeless/AppsPage.swift", r"UISnapshots\.active \? settings\.appProfiles\.first\?\.id"),
                               ("windows/src/OpenTypeless/UI/Pages/AppsPage.cs", r"UISnapshots\.Active && _settings\.AppProfiles\.FirstOrDefault\(\)")):
             self.assertRegex((ROOT / path).read_text(), pattern, path)
 

@@ -29,17 +29,21 @@ struct StylePage: View {
     }
 
     var body: some View {
-        PageScaffold(page: .style) {
+        PageScaffold(page: .style, masthead: PageHue.subtitle(.style)) {
             CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                         help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.")) {
-                // One item: how many terms there are with Import and Export, and the terms as chips under its title.
-                VStack(alignment: .leading, spacing: 0) {
-                    CardRow(icon: "textformat.abc", title: Self.termCount(settings.vocabularyList.count)) {
+                // The page's hero (round 9 §4.6): how many terms there are as a figure ("5" in the stat size, "terms" beside
+                // it) with Import and Export, and the terms as chips under it.
+                VStack(alignment: .leading, spacing: Space.l) {
+                    HStack(alignment: .center, spacing: Space.m) {
+                        FigureText(value: Self.termCount(settings.vocabularyList.count))
+                        Spacer(minLength: Space.m)
                         transferButtons
                     }
                     VocabularyChips(settings: settings)
                 }
+                .rowPadding(.all, FeatureCardMetrics.padding)
             }
             CardSection(title: L("拼写", "Spelling")) {
                 CardRow(icon: "text.viewfinder", title: L("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"),
@@ -65,12 +69,13 @@ struct StylePage: View {
                 }
             }
             CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
-                // The field alone in its card, set in by the rows' inset all round.
+                // The field as a sheet of paper (round 9 §4.6): the card is the page, the text in the reading size, set in
+                // by a feature card's padding all round.
                 NoteEditor(text: $settings.extraInstructions,
                            placeholder: L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
                                           "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
-                           height: 88)
-                    .rowPadding(.all, RowMetrics.inset)
+                           height: 120, paper: true)
+                    .rowPadding(.all, FeatureCardMetrics.padding)
             }
             StyleSection(settings: settings)
             CardSection(title: L("快捷短语", "Snippets"),
@@ -214,7 +219,8 @@ private struct StyleSection: View {
 
     var body: some View {
         CardSection(title: L("写作风格", "Writing style"), footer: settings.learnStyle ? learner.problem : nil) {
-            CardRow(icon: "textformat", title: L("学习我的写作风格", "Learn my writing style"),
+            // A pen, not "Aa" (round-9 judge: the type metaphors read as font settings).
+            CardRow(icon: "pencil.and.scribble", title: L("学习我的写作风格", "Learn my writing style"),
                     help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                             "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
                     isOn: $settings.learnStyle)
@@ -256,6 +262,14 @@ private struct TranslationSection: View {
         CardSection(title: L("翻译", "Translation"),
                     help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                             "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
+            // What the mode does, in keys (round 9 §4.6): the dictation key and the switch key, and the language it gives.
+            HStack(spacing: 0) {
+                Chord(keys: settings.hotkey.keyCaps + [chord.keyCap], result: target)
+                Spacer(minLength: 0)
+            }
+            .rowPadding(.horizontal, RowMetrics.inset)
+            .rowPadding(.vertical, Space.m)
+            CardDivider(inset: RowMetrics.inset)
             CardRow(icon: "translate", title: L("翻译模式", "Translation mode"),
                     subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次听写会翻译后再插入",
                                 "Hold the dictation shortcut and press \(chord.label) too: that dictation goes in translated"),
@@ -268,7 +282,7 @@ private struct TranslationSection: View {
                         Text(L("其他…", "Other…")).tag(AppSettings.otherTranslationLanguage)
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: PickerWidth.short)
                 }
                 if settings.translationLanguage == AppSettings.otherTranslationLanguage {
                     CardDivider()
@@ -293,52 +307,70 @@ private struct TranslationSection: View {
                         ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: PickerWidth.short)
                 }
             }
         }
     }
+
+    /// The language translations go into, by its own name; another language by the name typed for it.
+    private var target: String {
+        if settings.translationLanguage == AppSettings.otherTranslationLanguage {
+            let name = settings.translationOtherLanguage.trimmingCharacters(in: .whitespaces)
+            return name.isEmpty ? L("其他…", "Other…") : name
+        }
+        return TranslationLanguage(rawValue: settings.translationLanguage)?.nativeName ?? settings.translationLanguage
+    }
+}
+
+/// The page's pickers' width (round 9 §4.0: short choices).
+private enum PickerWidth {
+    static let short: CGFloat = 160
 }
 
 /// A multi-line field in a card's row, with a hint inside it while it's empty (none when `placeholder` is empty). The
 /// field look Home's Try-it box has: a 1 pt hairline at rest; while it has the focus, a 1.5 pt ink ring at 35 % and a
 /// 3 pt halo of ink at 8 % outside it. No scroller until the text overflows (`OverlayScrollers`). Its place in the card is
 /// the caller's (WO-34): the rows' inset all round when it's alone in a card, the rows' text inset under the row it
-/// belongs to.
+/// belongs to. As `paper` (round 9 §4.6, the clean-up preferences), it has no field of its own: the card is the sheet,
+/// the text in the reading size, with no fill, edge or ring; the caret shows the focus, as on a page of Notes.
 struct NoteEditor: View {
     @Binding var text: String
     let placeholder: String
     let height: CGFloat
+    var paper = false
     @FocusState private var focused: Bool
 
     var body: some View {
         let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        let style: TextStyle = paper ? .reading : .body
+        let inset: CGFloat = paper ? 0 : Space.s
         TextEditor(text: $text)
-            .textStyle(.body)
+            .textStyle(style)
             .scrollContentBackground(.hidden)
             .focused($focused)
             .background(OverlayScrollers(focused: focused).accessibilityHidden(true))
-            .padding(Space.s)
+            .padding(inset)
             .frame(height: height)
-            .background(field.fill(Color(nsColor: .textBackgroundColor)))
+            .background(field.fill(paper ? Color.clear : Color(nsColor: .textBackgroundColor)))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {
                     // The text view sets its first character 5 pt in from its edge (the line fragment padding).
                     Text(placeholder)
-                        .textStyle(.body)
+                        .textStyle(style)
                         .foregroundStyle(.tertiary)
-                        .padding(.leading, Space.s + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                        .padding(.trailing, Space.s)
-                        .padding(.top, Space.s)
+                        .padding(.leading, inset + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
+                        .padding(.trailing, inset)
+                        .padding(.top, inset)
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(field.strokeBorder(focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
+            .overlay(field.strokeBorder(paper ? Color.clear : focused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.10),
                                         lineWidth: focused ? 1.5 : 1))
             .overlay(
                 // The halo, just outside the field.
                 RoundedRectangle(cornerRadius: Radius.control + 3, style: .continuous)
-                    .strokeBorder(Brand.ink.opacity(focused ? 0.08 : 0), lineWidth: 3)
+                    .strokeBorder(Brand.ink.opacity(focused && !paper ? 0.08 : 0), lineWidth: 3)
                     .padding(-3) // spacing-exempt: the halo's 3 pt stroke, just outside the field
                     .allowsHitTesting(false)
             )
@@ -399,7 +431,7 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
 /// on Return (a pasted list is split at commas, 、 and line breaks). The stored value stays the comma-separated string
 /// the prompts and `VocabularyHints` read; adding goes through `importVocabulary`, so duplicates and over-long terms are
-/// left out as an import leaves them out. Under the vocabulary's first row, set in to its title (WO-34).
+/// left out as an import leaves them out. Under the hero's figure, in the card's padding (round 9 §4.6).
 private struct VocabularyChips: View {
     @ObservedObject var settings: AppSettings
     @State private var entry = ""
@@ -418,9 +450,6 @@ private struct VocabularyChips: View {
                 Text(message).textStyle(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .rowPadding(.leading, RowMetrics.textInset)
-        .rowPadding(.trailing, RowMetrics.inset)
-        .rowPadding(.bottom, Space.m)
     }
 
     /// The add field, the size of a chip: a + and the text in a dashed outline, solid ink while it has the focus.

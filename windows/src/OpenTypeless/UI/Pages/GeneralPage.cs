@@ -12,7 +12,11 @@ namespace OpenTypeless.UI;
 public sealed class GeneralPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
-    private readonly ContentControl _micControl = new();
+    /// <summary>The page's hero: the permissions as two status tiles, made again when one changes (<see cref="RefreshPermissions"/>).</summary>
+    private readonly ContentControl _permissionTiles = new()
+    {
+        HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false,
+    };
     private readonly ToggleSwitch _launchToggle = new() { OnContent = "", OffContent = "", MinWidth = 0 };
     private readonly CardSection _preferences;
     private readonly List<UIElement> _showHomeRow = [];
@@ -23,7 +27,7 @@ public sealed class GeneralPage : PageBase
     private bool _updating;
     private readonly MicrophoneTester _tester = new();
     private readonly CardSection _microphone = new() { Title = L("麦克风", "Microphone") };
-    private readonly ComboBox _micPicker = new() { MinWidth = 220, MaxWidth = 260 };
+    private readonly ComboBox _micPicker = new() { Width = LongPickerWidth };
     private readonly LevelMeter _meter = new() { Width = 130 };
     private readonly Button _testButton = new();
     private readonly CardRow _testRow;
@@ -41,22 +45,11 @@ public sealed class GeneralPage : PageBase
     public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
     {
         _window = window;
-        // Permissions
+        MastheadSubtitle = PageHue.Subtitle(PageId);
+        // Permissions: the page's hero (round 9), the two permissions dictation needs side by side as status tiles. Fine
+        // is quiet (one line each, a check and "Allowed"); a missing one says it's needed and offers Grant….
         var permissions = new CardSection { Title = L("权限", "Permissions") };
-        permissions.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"), Help = L("用来录下你的语音", "To record your voice"),
-            Trailing = _micControl,
-        });
-        permissions.Body.Add(new CardDivider());
-        permissions.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Keyboard, Title = L("键盘与粘贴", "Keyboard & paste"),
-            Help = L("用来监听快捷键，并把文字粘贴到光标处。Windows 不需要额外授权，但无法粘贴到以管理员身份运行的程序（此时会复制到剪贴板）。",
-                     "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
-            // Nothing to grant on Windows: always allowed.
-            Trailing = AllowedStatus(),
-        });
+        permissions.Body.Add(_permissionTiles);
         Body.Children.Add(permissions);
 
         // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
@@ -78,7 +71,7 @@ public sealed class GeneralPage : PageBase
         dictation.Body.Add(new CardDivider());
         dictation.Body.Add(new CardRow
         {
-            Glyph = Glyphs.TextStyle, Title = L("贴合前后文", "Fit to surrounding text"),
+            Glyph = Glyphs.Font, Title = L("贴合前后文", "Fit to surrounding text"),
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
@@ -125,13 +118,22 @@ public sealed class GeneralPage : PageBase
             Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
         });
         dictation.Body.Add(new CardDivider());
+        // Where the capsule sits, drawn (round 9): a screen in miniature for each place, the picked one ringed.
         var positions = HudPositions.All;
-        var positionPicker = new ComboBox { MinWidth = 150 };
-        foreach (var position in positions) positionPicker.Items.Add(position.Title());
-        positionPicker.SelectedIndex = Math.Max(0, Array.IndexOf(positions, _settings.HudPosition));
-        positionPicker.SelectionChanged += (_, _) =>
+        var pictures = positions.Select(position => position switch
         {
-            if (positionPicker.SelectedIndex >= 0) _settings.HudPosition = positions[positionPicker.SelectedIndex];
+            HudPosition.Top => CapsulePicture.Top,
+            HudPosition.Caret => CapsulePicture.NearText,
+            _ => CapsulePicture.Bottom,
+        }).ToList();
+        var positionPicker = new PicturePicker(pictures, Math.Max(0, Array.IndexOf(positions, _settings.HudPosition)),
+                                               L("录音条位置", "Capsule position"))
+        {
+            Margin = new Thickness(0, Space.XS, 0, Space.XS),
+        };
+        positionPicker.Picked += (_, index) =>
+        {
+            if (index >= 0 && index < positions.Length) _settings.HudPosition = positions[index];
         };
         dictation.Body.Add(new CardRow
         {
@@ -205,7 +207,7 @@ public sealed class GeneralPage : PageBase
 
         // Preferences
         _preferences = new CardSection { Title = L("偏好", "Preferences") };
-        var language = new ComboBox { MinWidth = 150 };
+        var language = new ComboBox { Width = ShortPickerWidth };
         AppLanguage[] languages = [AppLanguage.System, .. Localization.Supported];
         foreach (var option in languages) language.Items.Add(option == AppLanguage.System ? L("跟随系统", "System") : option.NativeName());
         language.SelectedIndex = Math.Max(0, Array.IndexOf(languages, _settings.AppLanguage));
@@ -333,12 +335,32 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// Where the app comes from (WO-24): the repository and its licence, every release, and where to report a problem.
-    /// The addresses are <see cref="ProjectLinks"/>'.
+    /// Where the app comes from (WO-24): the app's tile, its name and licence (round 9: a footer card, not three
+    /// look-alike rows), then the repository, every release, and where to report a problem, each a row ending in a
+    /// borderless ↗ that opens it. The addresses are <see cref="ProjectLinks"/>'. The rows keep their titles, so settings
+    /// search still lands on each.
     /// </summary>
     private static CardSection AboutSection()
     {
         var about = new CardSection { Title = L("关于", "About") };
+        var name = new StackPanel
+        {
+            Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                Ui.Text("OpenTypeless", TextRole.Title3),
+                Ui.Text(UiLines.OpenSourceLicence, TextRole.Caption, Ui.Secondary),
+            },
+        };
+        var tile = new AppTile { TileSize = 40, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        about.Body.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.M,
+            Padding = new Thickness(CardRow.Inset, Space.L, CardRow.Inset, Space.L),
+            Children = { tile, name },
+        });
+        about.Body.Add(new CardDivider());
         about.Body.Add(AboutRow(Glyphs.Code, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
                                 L("打开项目主页", "Open the project page"), ProjectLinks.Repository));
         about.Body.Add(new CardDivider());
@@ -351,8 +373,9 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// A row of About: a word about the page behind the row's "?" (WO-32: the title says enough on its own), and an
-    /// icon-only button at its end that opens the page in the browser, named (and with a tooltip saying) what it does.
+    /// A row of About: a word about the page behind the row's "?" (WO-32: the title says enough on its own), and at its
+    /// end a borderless ↗ that opens the page in the browser, as Windows Settings' links end (round 9: the bordered icon
+    /// boxes read as checkboxes), named (and with a tooltip saying) what it does.
     /// </summary>
     private static CardRow AboutRow(string glyph, string title, string help, string action, Uri url)
     {
@@ -361,11 +384,17 @@ public sealed class GeneralPage : PageBase
             Content = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular, Ui.Secondary),
             Padding = new Thickness(Space.S),
             VerticalAlignment = VerticalAlignment.Center,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
         };
         Ui.Label(open, action);
         open.Click += (_, _) => Updater.OpenInBrowser(url);
         return new CardRow { Glyph = glyph, Title = title, Help = help, Trailing = open };
     }
+
+    /// <summary>The two widths a picker at a row's end takes (round 9 §4.0): short values (languages) and long ones (devices).</summary>
+    private const double ShortPickerWidth = 160;
+    private const double LongPickerWidth = 280;
 
     /// <summary>The platform a settings file says it was written on.</summary>
     private const string SettingsFilePlatform = "Windows";
@@ -460,7 +489,8 @@ public sealed class GeneralPage : PageBase
             Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
             Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
         });
-        var showLog = new HyperlinkButton { Content = L("显示日志", "Show log") };
+        // Both actions bordered (round 9): a bare link beside a bordered button read as two kinds of control.
+        var showLog = new Button { Content = L("显示日志", "Show log") };
         showLog.Click += (_, _) => AppLog.ShowLog();
         var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
         copy.Click += (_, _) =>
@@ -633,23 +663,114 @@ public sealed class GeneralPage : PageBase
     private bool? _micShown;
 
     /// <summary>
-    /// A permission that's in place: the check and "Allowed" at the row's end, both in the secondary text colour (no
-    /// green: fine is the resting state). Narrator reads the row's title, then "Allowed"; the check is decoration.
+    /// The page's hero (round 9 §4.4): the two permissions side by side, a hairline between them. Keyboard & paste is
+    /// always in place on Windows (nothing to grant). With both in place the tiles are one line each.
     /// </summary>
-    private static StackPanel AllowedStatus()
+    private static Grid PermissionTiles(bool microphoneGranted)
     {
-        var check = Ui.Icon(Glyphs.Completed, IconSize.Medium, Ui.Secondary);
-        check.VerticalAlignment = VerticalAlignment.Center;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        var text = Ui.Text(L("已允许", "Allowed"), TextRole.Body, Ui.Secondary);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        return new StackPanel
+        var compact = microphoneGranted;
+        var microphone = PermissionTile(Glyphs.Microphone, L("麦克风", "Microphone"), L("用来录下你的语音", "To record your voice"),
+                                        microphoneGranted, compact, Permissions.OpenMicrophoneSettings);
+        var keyboard = PermissionTile(Glyphs.Keyboard, L("键盘与粘贴", "Keyboard & paste"),
+            L("用来监听快捷键，并把文字粘贴到光标处。Windows 不需要额外授权，但无法粘贴到以管理员身份运行的程序（此时会复制到剪贴板）。",
+              "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
+            true, compact, null);
+        var line = new Border
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { check, text },
+            Width = 1,
+            Margin = new Thickness(0, Space.M, 0, Space.M),
+            Background = Palette.Theme("DividerStrokeColorDefaultBrush"),
+            IsHitTestVisible = false,
         };
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+        };
+        Grid.SetColumn(line, 1);
+        Grid.SetColumn(keyboard, 2);
+        grid.Children.Add(microphone);
+        grid.Children.Add(line);
+        grid.Children.Add(keyboard);
+        return grid;
+    }
+
+    /// <summary>
+    /// A permission as a hero tile: its glyph, its title in the headline weight and, under it, its state: a check and
+    /// "Allowed" in the secondary text colour (no green: fine is the resting state), or a warning dot and "Needed for
+    /// dictation" with Grant… at the tile's end. <paramref name="compact"/> puts the state on the title's line.
+    /// </summary>
+    private static Grid PermissionTile(string glyph, string title, string help, bool granted, bool compact, Action? grant)
+    {
+        var icon = Ui.Icon(glyph, compact ? IconSize.Large : IconSize.Hero, Ui.Secondary);
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        var iconFrame = new Border { Width = 26, VerticalAlignment = VerticalAlignment.Center, Child = icon };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var titleLine = new TitleLine(Ui.Text(title, TextRole.Headline)) { Help = help };
+
+        FrameworkElement state;
+        if (granted)
+        {
+            var check = Ui.Icon(Glyphs.Completed, IconSize.Small, Ui.Secondary);
+            check.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            var allowed = Ui.Text(L("已允许", "Allowed"), TextRole.Caption, Ui.Secondary);
+            allowed.VerticalAlignment = VerticalAlignment.Center;
+            state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { check, allowed } };
+        }
+        else
+        {
+            var dot = new Border
+            {
+                Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
+                Background = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center,
+            };
+            var needed = Ui.Text(L("听写需要它", "Needed for dictation"), TextRole.Caption, Ui.Secondary, wrap: true);
+            needed.VerticalAlignment = VerticalAlignment.Center;
+            state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { dot, needed } };
+        }
+
+        var grid = new Grid
+        {
+            ColumnSpacing = Space.M,
+            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
+            MinHeight = compact ? 52 : 72,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        grid.Children.Add(iconFrame);
+        if (compact)
+        {
+            titleLine.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(titleLine, 1);
+            grid.Children.Add(titleLine);
+            Grid.SetColumn(state, 2);
+            grid.Children.Add(state);
+        }
+        else
+        {
+            var texts = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { titleLine, state } };
+            Grid.SetColumn(texts, 1);
+            grid.Children.Add(texts);
+            if (!granted && grant != null)
+            {
+                var button = new Button { Content = L("授权…", "Grant…"), VerticalAlignment = VerticalAlignment.Center };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L("授权…", "Grant…") + " " + title);
+                button.Click += (_, _) => grant();
+                Grid.SetColumn(button, 2);
+                grid.Children.Add(button);
+            }
+        }
+        return grid;
     }
 
     private void RefreshPermissions()
@@ -657,17 +778,7 @@ public sealed class GeneralPage : PageBase
         var granted = Permissions.MicrophoneGranted;
         if (_micShown == granted) return;
         _micShown = granted;
-        // Granted: a quiet "Allowed", so the row never looks as if its control failed to load. Missing: the button.
-        if (granted)
-        {
-            _micControl.Content = AllowedStatus();
-        }
-        else
-        {
-            var button = new Button { Content = L("授权…", "Grant…") };
-            button.Click += (_, _) => Permissions.OpenMicrophoneSettings();
-            _micControl.Content = button;
-        }
+        _permissionTiles.Content = PermissionTiles(granted);
     }
 
     private void RefreshLaunchState()

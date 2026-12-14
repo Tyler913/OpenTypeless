@@ -7420,6 +7420,24 @@ extension Translations {
     "ru": "Распознавание…",
     "fr": "Transcription…",
     "de": "Wird transkribiert…"
+  },
+  "Earlier": {
+    "ja": "それ以前",
+    "ko": "이전",
+    "es": "Anteriores",
+    "pt": "Anteriores",
+    "ru": "Ранее",
+    "fr": "Plus tôt",
+    "de": "Früher"
+  },
+  "Hold {0} to dictate": {
+    "ja": "{0} を押したまま音声入力",
+    "ko": "{0}을(를) 누른 채 받아쓰기",
+    "es": "Mantén {0} para dictar",
+    "pt": "Segure {0} para ditar",
+    "ru": "Удерживайте {0} для диктовки",
+    "fr": "Maintenez {0} pour dicter",
+    "de": "{0} halten zum Diktieren"
   }
 }
 

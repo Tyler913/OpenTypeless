@@ -7393,6 +7393,33 @@ extension Translations {
     "ru": "Добавьте имена, продукты, жаргон",
     "fr": "Ajoutez des noms, des produits, du jargon",
     "de": "Namen, Produkte, Fachbegriffe hinzufügen"
+  },
+  "Release to finish": {
+    "ja": "離すと終了",
+    "ko": "놓으면 종료",
+    "es": "Suelta para terminar",
+    "pt": "Solte para terminar",
+    "ru": "Отпустите, чтобы закончить",
+    "fr": "Relâchez pour terminer",
+    "de": "Loslassen zum Beenden"
+  },
+  "Tap {0} to finish": {
+    "ja": "{0} をタップして終了",
+    "ko": "{0}을(를) 탭하여 종료",
+    "es": "Toca {0} para terminar",
+    "pt": "Toque em {0} para terminar",
+    "ru": "Нажмите {0}, чтобы закончить",
+    "fr": "Touchez {0} pour terminer",
+    "de": "{0} tippen zum Beenden"
+  },
+  "Transcribing…": {
+    "ja": "文字起こし中…",
+    "ko": "받아쓰는 중…",
+    "es": "Transcribiendo…",
+    "pt": "Transcrevendo…",
+    "ru": "Распознавание…",
+    "fr": "Transcription…",
+    "de": "Wird transkribiert…"
   }
 }
 

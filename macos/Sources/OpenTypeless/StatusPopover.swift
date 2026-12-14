@@ -25,6 +25,8 @@ final class StatusPopover: NSObject, NSPopoverDelegate {
     init(rootView: MenuPopoverView) {
         host = NSHostingController(rootView: rootView)
         super.init()
+        // The live line's clock (round 9): it starts with each recording, open or not.
+        PanelClock.shared.follow(rootView.controller)
         host.sizingOptions = []
         popover.behavior = .transient
         popover.animates = true

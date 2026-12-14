@@ -1,12 +1,15 @@
 import AppKit
+import Combine
 import SwiftUI
 import TypelessCore
 
 // design-tokens: strict
 // design-spacing: strict
 
-/// The panel shown when clicking the menu-bar icon. It says each thing once: the header's pill only while recording or
-/// processing, what needs fixing only in its banner, and the app's own mark as its status.
+/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, the state's pill
+/// while something is under way, Settings), the hold card (how to dictate, the live line, today's figures), what needs
+/// fixing, the four modes, the last three dictations, this month's spend, and a band of commands. It says each thing
+/// once: the pill only while recording or processing, what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -27,41 +30,54 @@ struct MenuPopoverView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             header
-            statusModule
-            todayLine
-            spendModule
+            holdCard
             warnings
-            if hasRecent {
-                Divider()
-                recent
-            }
+            modes
+            if hasRecent { recent }
+            spendModule
             Divider()
-            footer
+            band
         }
         .padding(Space.m)
-        .frame(width: 340)
+        .frame(width: StatusPopover.width)
         .id(settings.appLanguage)
     }
 
     // MARK: Sections
 
+    /// The app's tile and name, the state's pill while something is under way, and Settings at the end (round 9: the
+    /// gear moved here from the commands).
     private var header: some View {
         HStack(spacing: Space.s) {
-            AppTile(size: 30)
+            AppTile(size: PanelMetrics.appTile)
             Text("OpenTypeless").textStyle(.headline)
-            Spacer()
+            Spacer(minLength: Space.s)
             // A pill only while something is under way; what needs setting up is said once, by its banner below.
+            // Recording is amber; processing a neutral pill with the crimson caret, never a red one (red reads as an
+            // error, or as "REC").
             switch state {
             case .idle: EmptyView()
             case .recording: StatusPill(text: L("录音中", "Recording"), color: Brand.voice)
-            case .processing: StatusPill(text: L("处理中", "Processing"), color: Brand.caret)
+            case .processing: ProcessingPill(text: L("处理中", "Processing"))
             }
+            Button { openSettings(nil) } label: {
+                Image(systemName: "gearshape")
+                    .font(.icon(IconSize.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
+            .help(L("设置", "Settings"))
+            .accessibilityLabel(L("设置", "Settings"))
         }
+        .frame(minHeight: PanelMetrics.header)
     }
 
     /// What the app is doing, as a Control Center module: the app's mark in a neutral circle, coloured by the state
-    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), and how to dictate.
-    private var statusModule: some View {
+    /// (ink at rest, amber bars while recording, a crimson caret and ring while processing), how to dictate, the live
+    /// line (`PanelLiveLine`) and, at rest, today's figures.
+    private var holdCard: some View {
         HStack(spacing: Space.m) {
             StatusMark(state: state, still: snapshotState != nil)
             VStack(alignment: .leading, spacing: Space.xs) {
@@ -79,11 +95,14 @@ struct MenuPopoverView: View {
                 case .processing:
                     Text(L("处理中", "Processing")).textStyle(.headline)
                 }
-                Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                    .textStyle(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                PanelLiveLine(state: state, controller: controller, key: settings.hotkey.displayName,
+                              still: snapshotState != nil)
+                if state == .idle, let today = todaySummary {
+                    Text(today)
+                        .textStyle(.caption, numeric: true)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
@@ -92,24 +111,75 @@ struct MenuPopoverView: View {
         .background(RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(Color.primary.opacity(0.05)))
     }
 
-    /// Today in one line, once there has been a dictation today: the words and the time they saved. Text, not a chart, so
-    /// the panel stays as short as a menu.
-    @ViewBuilder private var todayLine: some View {
+    /// Today's figures, once there has been a dictation today: "Today · 433 words · 1 min saved" (round 9: on the hold
+    /// card, in place of a row of their own).
+    private var todaySummary: String? {
         let wpm = Double(min(300, max(10, settings.typingWordsPerMinute)))
-        if let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm) {
+        guard let summary = UsageFormat.today(usage.ledger.today(CalendarDay(Date())), wordsPerMinute: wpm) else { return nil }
+        return L("今天", "Today") + " · " + summary
+    }
+
+    /// The four modes, two by two (round 9): Translate, Edit selection and Live preview switch on and off with a click;
+    /// Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph filled; the glyph is
+    /// in its page's hue, the only colour on it.
+    private var modes: some View {
+        VStack(spacing: Space.s) {
             HStack(spacing: Space.s) {
-                Text(L("今天", "Today"))
-                    .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, as "Recent"
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: Space.s)
-                Text(summary)
-                    .textStyle(.caption, numeric: true)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                PanelModeTile(title: HomeMode.translate.title, caption: translationCaption, symbol: HomeMode.translate.symbol,
+                              page: HomeMode.translate.page, isOn: settings.translationEnabled) {
+                    settings.translationEnabled.toggle()
+                }
+                PanelModeTile(title: HomeMode.editSelection.title,
+                              caption: settings.hotkey.displayName + " + " + settings.commandChord.keyCap,
+                              symbol: HomeMode.editSelection.symbol, page: HomeMode.editSelection.page,
+                              isOn: settings.commandModeEnabled) {
+                    settings.commandModeEnabled.toggle()
+                }
             }
-            .padding(.horizontal, Space.s) // the Recent rows' inset, so the label and the rows' text share one edge
-            .accessibilityElement(children: .combine)
+            HStack(spacing: Space.s) {
+                PanelModeTile(title: HomeMode.livePreview.title, caption: HomeMode.livePreview.fixedCaption ?? "",
+                              symbol: HomeMode.livePreview.symbol, page: HomeMode.livePreview.page,
+                              isOn: settings.livePreview) {
+                    settings.livePreview.toggle()
+                }
+                cleanUpTile
+            }
         }
+    }
+
+    /// "→ English": where a translation goes, whether the mode is on or off (the tile's fill says which).
+    private var translationCaption: String {
+        let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
+            ? settings.translationOtherLanguage : settings.translationLanguage
+        guard let target = TranslationTarget(id) else { return PolishStrength.off.displayName }
+        return "→ " + target.displayName
+    }
+
+    /// Clean-up's tile: its strength, and a menu of the four (Off, Light, Standard, Polished) in place of a switch.
+    private var cleanUpTile: some View {
+        let strength = settings.polishStrength
+        return Menu {
+            ForEach(PolishStrength.allCases) { option in
+                Button {
+                    settings.polishStrength = option
+                } label: {
+                    if option == strength {
+                        Label(option.displayName, systemImage: "checkmark")
+                    } else {
+                        Text(option.displayName)
+                    }
+                }
+            }
+        } label: {
+            PanelModeTileFace(title: L("整理", "Clean-up"), caption: strength.displayName, symbol: "sparkles",
+                              page: .style, isOn: strength != .off)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(L("整理", "Clean-up"))
+        .accessibilityValue(strength.displayName)
     }
 
     /// This month's spend against the monthly limit, while one is set (see `SpendLimit`): the amount, and the same bar
@@ -174,8 +244,9 @@ struct MenuPopoverView: View {
         }
     }
 
+    /// The last three dictations (round 9: three, was five), each a click to copy.
     @ViewBuilder private var recent: some View {
-        let records = Array(history.records.filter { !$0.outputText.isEmpty }.prefix(5))
+        let records = Array(history.records.filter { !$0.outputText.isEmpty }.prefix(PanelMetrics.recentRows))
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack {
                 Text(L("最近", "Recent"))
@@ -204,20 +275,21 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// The panel's commands, as rows like a menu-bar extra's (Wi-Fi, Bluetooth): an outline symbol and a title.
-    private var footer: some View {
-        VStack(spacing: 0) {
-            MenuRow(symbol: "gearshape", title: L("设置", "Settings")) { openSettings(nil) }
-            MenuRow(symbol: "clock", title: L("历史", "History")) { openSettings(.history) }
-            MenuRow(symbol: ShortcutAction.openScratchpad.symbol, title: L("草稿本", "Scratchpad"),
-                    shortcut: settings.shortcut(for: .openScratchpad)?.displayName) {
+    /// The commands, as a band of icon buttons (round 9, the same on both platforms): History, Scratchpad, Paste last
+    /// dictation and Undo last insertion together at the start, Quit alone at the end. Each is named by its tooltip (with
+    /// its shortcut, when it has one) and for VoiceOver; the status item's right-click menu still lists them by name.
+    private var band: some View {
+        HStack(spacing: Space.xs) {
+            BandButton(symbol: "clock", title: L("历史", "History")) { openSettings(.history) }
+            BandButton(symbol: ShortcutAction.openScratchpad.symbol, title: L("草稿本", "Scratchpad"),
+                       shortcut: settings.shortcut(for: .openScratchpad)?.displayName) {
                 close()
                 ScratchpadWindowController.shared.show()
             }
             pasteLastButton
             undoLastButton
-            Divider().padding(.vertical, Space.xs)
-            MenuRow(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
+            Spacer(minLength: Space.s)
+            BandButton(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
         }
     }
 
@@ -225,7 +297,7 @@ struct MenuPopoverView: View {
     /// `SessionController.pasteLastDictation`); its tooltip shows the shortcut, when there is one.
     private var pasteLastButton: some View {
         let action = ShortcutAction.pasteLastDictation
-        return MenuRow(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+        return BandButton(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
             close()
             controller.pasteLastDictation(releasing: nil)
         }
@@ -236,7 +308,7 @@ struct MenuPopoverView: View {
     /// `SessionController.undoLastInsertion`).
     private var undoLastButton: some View {
         let action = ShortcutAction.undoLastInsertion
-        return MenuRow(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+        return BandButton(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
             close()
             controller.undoLastInsertion(releasing: nil)
         }
@@ -262,6 +334,194 @@ struct MenuPopoverView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
             if copiedID == record.id { copiedID = nil }
         }
+    }
+}
+
+/// The panel's sizes (round 9 §4.10).
+enum PanelMetrics {
+    static let header: CGFloat = 40
+    static let appTile: CGFloat = 22
+    static let bandButton: CGFloat = 32
+    static let modeTile: CGFloat = 52
+    static let recentRows = 3
+}
+
+/// When the recording under way started, for the panel's live line: set as the session starts recording, whether or not
+/// the panel is open (the panel's view is made at launch and kept, but only drawn while it's open).
+@MainActor
+final class PanelClock {
+    static let shared = PanelClock()
+    private(set) var recordingSince: Date?
+    private var watch: AnyCancellable?
+
+    /// Starts following `controller`'s state, once.
+    func follow(_ controller: SessionController) {
+        guard watch == nil else { return }
+        watch = controller.$state.sink { [weak self] state in
+            guard let self else { return }
+            if state == .recording {
+                if self.recordingSince == nil { self.recordingSince = Date() }
+            } else {
+                self.recordingSince = nil
+            }
+        }
+    }
+}
+
+/// The hold card's live line (round 9 judge, must-fix): it says what's true now. At rest how a tap starts hands-free;
+/// while recording the time so far, in tabular figures, and how to finish ("Release to finish", or "Tap Fn to finish"
+/// hands-free); while processing the real stage ("Transcribing…", then "Cleaning up…"). Esc cancels in each. Recording
+/// and processing read the clock and the stage four times a second, without the panel watching them.
+private struct PanelLiveLine: View {
+    let state: SessionController.State
+    let controller: SessionController
+    let key: String
+    let still: Bool
+
+    var body: some View {
+        switch state {
+        case .idle:
+            line(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
+        case .recording:
+            if still {
+                line(Self.recording(elapsed: 7, handsFree: false, key: key))
+            } else {
+                TimelineView(.periodic(from: .now, by: 0.25)) { context in
+                    let since = PanelClock.shared.recordingSince
+                    line(Self.recording(elapsed: since.map { context.date.timeIntervalSince($0) }, handsFree: controller.isHandsFree,
+                                        key: key))
+                }
+            }
+        case .processing:
+            if still {
+                line(Self.processing(cleaningUp: false))
+            } else {
+                TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                    line(Self.processing(cleaningUp: controller.hud.model.bar.isCleaningUp))
+                }
+            }
+        }
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .textStyle(.caption, numeric: true)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    /// "0:07 · Release to finish · Esc to cancel"; hands-free "0:07 · Tap Fn to finish · Esc to cancel".
+    static func recording(elapsed: TimeInterval?, handsFree: Bool, key: String) -> String {
+        let finish = handsFree ? L("轻点 \(key) 结束", "Tap \(key) to finish") : L("松开结束", "Release to finish")
+        let rest = finish + " · " + L("Esc 取消", "Esc to cancel")
+        guard let elapsed else { return rest }
+        let seconds = max(0, Int(elapsed))
+        return "\(seconds / 60):" + String(format: "%02d", seconds % 60) + " · " + rest
+    }
+
+    /// "Transcribing… · Esc to cancel", then "Cleaning up… · Esc to cancel".
+    static func processing(cleaningUp: Bool) -> String {
+        (cleaningUp ? L("正在整理…", "Cleaning up…") : L("正在转写…", "Transcribing…")) + " · " + L("Esc 取消", "Esc to cancel")
+    }
+}
+
+/// Processing's pill (round 9 judge, must-fix): neutral, the soft selection's ink with a 2 × 10 crimson caret where the
+/// recording pill has its dot. Crimson stays on the caret and the ring; a tinted red capsule read as an error.
+private struct ProcessingPill: View {
+    let text: String
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Capsule()
+                .fill(Brand.caret)
+                .frame(width: 2, height: 10)
+            Text(text)
+                .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, as the recording pill
+                .foregroundStyle(Brand.ink)
+        }
+        .padding(.horizontal, Space.s)
+        .frame(height: 20)
+        .background(Capsule().fill(Brand.selection))
+    }
+}
+
+/// A mode tile of the panel (round 9): a click switches the mode on or off.
+private struct PanelModeTile: View {
+    let title: String
+    let caption: String
+    let symbol: String
+    let page: SettingsPage
+    let isOn: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            PanelModeTileFace(title: title, caption: caption, symbol: symbol, page: page, isOn: isOn)
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? L("开", "On") : L("关", "Off"))
+        .accessibilityHint(caption)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// What a mode tile shows: its glyph 16 in its page's hue (filled while on), the title in `body`, the state or chord in
+/// `caption`; 52 tall, on the soft selection while on, else the panel's module fill.
+private struct PanelModeTileFace: View {
+    let title: String
+    let caption: String
+    let symbol: String
+    let page: SettingsPage
+    let isOn: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        HStack(spacing: Space.s) {
+            Image(systemName: symbol)
+                .symbolVariant(isOn ? .fill : .none)
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(PageHue.color(page))
+                .frame(width: RowMetrics.iconSide)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).textStyle(.body).foregroundStyle(.primary).lineLimit(1)
+                Text(caption).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity, minHeight: PanelMetrics.modeTile, alignment: .leading)
+        .background(shape.fill(isOn ? Brand.selection : Color.primary.opacity(hovering ? 0.08 : 0.05)))
+        .contentShape(shape)
+        .onHover { hovering = $0 }
+    }
+}
+
+/// An icon button of the panel's band: a 16 pt outline symbol in a 32 × 32 target, highlighted under the pointer, named
+/// by its tooltip (with the shortcut, when there is one) and for VoiceOver; disabled, it fades to 40 %.
+private struct BandButton: View {
+    let symbol: String
+    let title: String
+    var shortcut: String? = nil
+    let action: () -> Void
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(.secondary)
+                .frame(width: PanelMetrics.bandButton, height: PanelMetrics.bandButton)
+                .opacity(isEnabled ? 1 : 0.4)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: Radius.control))
+        .help(shortcut.map { "\(title) (\($0))" } ?? title)
+        .accessibilityLabel(title)
     }
 }
 
@@ -380,36 +640,5 @@ private struct RecentRow: View {
         .padding(.vertical, Space.xs)
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         .onHover { hovering = $0 }
-    }
-}
-
-/// A command in the panel, as in a menu: an outline symbol, its title, and its shortcut at the end, highlighted under the
-/// pointer.
-private struct MenuRow: View {
-    let symbol: String
-    let title: String
-    var shortcut: String? = nil
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.s) {
-                Image(systemName: symbol)
-                    .font(.icon(IconSize.regular))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 20)
-                Text(title).textStyle(.body)
-                Spacer(minLength: Space.s)
-                if let shortcut {
-                    Text(shortcut).textStyle(.caption).foregroundStyle(.tertiary)
-                }
-            }
-            .opacity(isEnabled ? 1 : 0.45)
-            .padding(.horizontal, Space.s)
-            .padding(.vertical, Space.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(HoverButtonStyle(cornerRadius: 7))
     }
 }

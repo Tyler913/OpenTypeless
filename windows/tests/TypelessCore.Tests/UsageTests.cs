@@ -400,8 +400,16 @@ public class UsageTests
     }
 }
 
-public class UsageFormatTests
+public class UsageFormatTests : IDisposable
 {
+    // Figures follow the app's language (round 9, LocalNumbers), which follows the system's while the app's is unset:
+    // these cases are English, so they pin the UI culture, as the pipeline also runs under de-DE, zh-CN and tr-TR.
+    private readonly System.Globalization.CultureInfo _ui = System.Globalization.CultureInfo.CurrentUICulture;
+
+    public UsageFormatTests() => System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+
+    public void Dispose() => System.Globalization.CultureInfo.CurrentUICulture = _ui;
+
     [Fact]
     public void Money()
     {

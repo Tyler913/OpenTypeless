@@ -508,6 +508,8 @@ public sealed class HomePage : PageBase
             Grid.SetColumnSpan(chart, fits ? 1 : 2);
             chart.HorizontalAlignment = fits ? HorizontalAlignment.Right : HorizontalAlignment.Left;
             chart.Width = fits ? TrendChart.ColumnWidth : double.NaN;
+            // Beside the figure the bars share the column with Open Scratchpad above them: room kept for it.
+            chart.Margin = fits ? new Thickness(0, Space.XXL + Space.S, 0, 0) : new Thickness(0);
             chart.MaxWidth = TrendChart.ColumnWidth;
         }
         Fit(Body.ActualWidth - 2 * Card.FeaturePadding);

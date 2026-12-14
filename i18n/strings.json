@@ -6146,15 +6146,6 @@
     "fr": "30 derniers jours : {0} mots, {1} aujourd’hui",
     "de": "Letzte 30 Tage: {0} Wörter, {1} heute"
   },
-  "Each day you dictate fills a square.": {
-    "ja": "音声入力した日ごとに、マスがひとつ埋まります。",
-    "ko": "받아쓰기를 한 날마다 칸이 하나씩 채워집니다.",
-    "es": "Cada día que dictas llena un cuadro.",
-    "pt": "Cada dia em que você dita preenche um quadrado.",
-    "ru": "Каждый день с диктовкой закрашивает одну клетку.",
-    "fr": "Chaque jour où vous dictez remplit une case.",
-    "de": "Jeder Tag, an dem du diktierst, füllt ein Feld."
-  },
   "Add {0}": {
     "ja": "{0} を追加",
     "ko": "{0} 추가",
@@ -7432,5 +7423,14 @@
     "ru": "Удерживайте {0} для диктовки",
     "fr": "Maintenez {0} pour dicter",
     "de": "{0} halten zum Diktieren"
+  },
+  "Recordings: {0}": {
+    "ja": "録音: {0}",
+    "ko": "녹음: {0}",
+    "es": "Grabaciones: {0}",
+    "pt": "Gravações: {0}",
+    "ru": "Записи: {0}",
+    "fr": "Enregistrements : {0}",
+    "de": "Aufnahmen: {0}"
   }
 }

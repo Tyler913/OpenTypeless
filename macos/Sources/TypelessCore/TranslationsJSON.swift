@@ -4370,15 +4370,6 @@ extension Translations {
     "fr": "Ils fonctionnent entre deux dictées. Utilisez une combinaison avec Ctrl / Alt / Shift / Win (Alt + Shift + Z…) ou F1–F24.",
     "de": "Sie wirken zwischen Diktaten. Nimm eine Kombination mit Ctrl / Alt / Shift / Win (Alt + Shift + Z …) oder F1–F24."
   },
-  "Change": {
-    "ja": "変更",
-    "ko": "변경",
-    "es": "Cambiar",
-    "pt": "Alterar",
-    "ru": "Изменить",
-    "fr": "Modifier",
-    "de": "Ändern"
-  },
   "Clear shortcut": {
     "ja": "ショートカットを解除",
     "ko": "단축키 지우기",
@@ -7393,6 +7384,24 @@ extension Translations {
     "ru": "Добавьте имена, продукты, жаргон",
     "fr": "Ajoutez des noms, des produits, du jargon",
     "de": "Namen, Produkte, Fachbegriffe hinzufügen"
+  },
+  "Right": {
+    "ja": "右",
+    "ko": "오른쪽",
+    "es": "derecha",
+    "pt": "direita",
+    "ru": "правый",
+    "fr": "droite",
+    "de": "rechts"
+  },
+  "Left": {
+    "ja": "左",
+    "ko": "왼쪽",
+    "es": "izquierda",
+    "pt": "esquerda",
+    "ru": "левый",
+    "fr": "gauche",
+    "de": "links"
   }
 }
 

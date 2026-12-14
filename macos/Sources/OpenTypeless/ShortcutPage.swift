@@ -117,6 +117,8 @@ struct ShortcutPage: View {
     /// Records the actions' shortcuts; `recordingAction` says whose.
     @StateObject private var actionRecorder = HotkeyRecorder()
     @State private var recordingAction: ShortcutAction?
+    /// Whether the dictation key is held down now, so the hero's key can show it (round 9 §4.5).
+    @StateObject private var held = HeldKeyWatcher()
 
     /// A warning when the dictation hotkey takes the send key's presses (see `SendKey.isTaken`).
     private var sendKeyWarning: String? {
@@ -139,26 +141,28 @@ struct ShortcutPage: View {
 
     var body: some View {
         let hotkey = settings.hotkey
-        PageScaffold(page: .shortcut) {
+        PageScaffold(page: .shortcut, masthead: PageHue.subtitle(.shortcut)) {
+            // The page's hero (round 9 §4.5): the dictation key as a row of large keys, the chosen one ringed (and down
+            // while it's held), a recorded shortcut as a key of its own after them; Record shortcut under them, and how
+            // the key works in one line.
             CardSection(title: L("听写快捷键", "Dictation shortcut"), help: hotkeyHelp) {
-                HStack(spacing: Space.m) {
-                    if recorder.isRecording {
-                        RecordingPlaceholder()
-                    } else {
-                        KeyCaps(caps: hotkey.keyCaps, large: true)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(recorder.isRecording ? L("请按下新的快捷键…", "Press the new shortcut…") : L("按住说话", "Hold to talk"))
-                            .textStyle(.body)
-                        if !recorder.isRecording {
-                            Text(L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                                .textStyle(.caption)
-                                .foregroundStyle(.secondary)
+                VStack(spacing: Space.l) {
+                    HStack(spacing: Space.m) {
+                        ForEach(Hotkey.presets.indices, id: \.self) { index in
+                            keyButton(Hotkey.presets[index], selected: hotkey == Hotkey.presets[index])
+                        }
+                        if !Hotkey.presets.contains(hotkey) {
+                            keyButton(hotkey, selected: true)
                         }
                     }
-                    Spacer(minLength: 8)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L("听写快捷键", "Dictation shortcut"))
                     if recorder.isRecording {
-                        Button(L("取消", "Cancel")) { recorder.stop() }.rowButton()
+                        HStack(spacing: Space.m) {
+                            RecordingPlaceholder()
+                            Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.body)
+                            Button(L("取消", "Cancel")) { recorder.stop() }.rowButton()
+                        }
                     } else {
                         Button(L("录制快捷键", "Record shortcut")) {
                             actionRecorder.stop()
@@ -176,33 +180,21 @@ struct ShortcutPage: View {
                         }
                         .rowButton()
                     }
-                }
-                .rowPadding(.all, Space.l)
-                if let message = recorder.message {
-                    Text(message)
+                    if let message = recorder.message {
+                        Text(message)
+                            .textStyle(.caption)
+                            .foregroundStyle(.orange)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(L("按住说话", "Hold to talk") + " · " + L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
                         .textStyle(.caption)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
-                        .rowPadding(.horizontal, Space.l)
-                        .rowPadding(.bottom, Space.s)
                 }
-                CardDivider(inset: RowMetrics.inset)
-                // The common choices, one click each; a recorded shortcut selects none of them.
-                Picker(L("听写快捷键", "Dictation shortcut"), selection: Binding<Int>(
-                    get: { Hotkey.presets.firstIndex(of: hotkey) ?? -1 },
-                    set: { index in
-                        guard Hotkey.presets.indices.contains(index) else { return }
-                        recorder.stop()
-                        settings.hotkey = Hotkey.presets[index]
-                    }
-                )) {
-                    ForEach(Hotkey.presets.indices, id: \.self) { index in
-                        Text(Hotkey.presets[index].displayName).tag(index)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .rowPadding(.all, Space.m)
+                .frame(maxWidth: .infinity)
+                .padding(FeatureCardMetrics.padding)
             }
 
             CommandModeSection(settings: settings)
@@ -219,7 +211,7 @@ struct ShortcutPage: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: PickerWidth.short)
                 }
             }
 
@@ -255,9 +247,52 @@ struct ShortcutPage: View {
                 }
             }
         }
+        .onAppear {
+            held.hotkey = settings.hotkey
+            held.start()
+        }
+        .onChange(of: settings.hotkey) { held.hotkey = settings.hotkey }
         .onDisappear {
             recorder.stop()
             actionRecorder.stop()
+            held.stop()
+        }
+    }
+
+    /// One of the hero's keys: a click makes it the dictation shortcut. VoiceOver reads its full name, "selected" on the
+    /// chosen one.
+    private func keyButton(_ key: Hotkey, selected: Bool) -> some View {
+        let face = Self.face(of: key)
+        return Button {
+            guard key != settings.hotkey else { return }
+            recorder.stop()
+            settings.hotkey = key
+        } label: {
+            KeyCapLarge(text: face.text, detail: face.detail,
+                        state: selected ? (held.isHeld ? .pressed : .selected) : .idle)
+        }
+        .buttonStyle(.plain)
+        .help(key.displayName)
+        .accessibilityLabel(key.displayName)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A key's face on the hero: a modifier's symbol over which side it is ("⌘" over "Right"), so no language has to
+    /// put "Right" and the key's name in its own order; Fn alone; a recorded combination as it's written ("⌥ Space").
+    private static func face(of key: Hotkey) -> (text: String, detail: String?) {
+        guard key.isModifierOnly else { return (key.displayName, nil) }
+        let right = L("右", "Right")
+        let left = L("左", "Left")
+        switch key.keyCode {
+        case 54: return ("⌘", right)
+        case 55: return ("⌘", left)
+        case 61: return ("⌥", right)
+        case 58: return ("⌥", left)
+        case 62: return ("⌃", right)
+        case 59: return ("⌃", left)
+        case 60: return ("⇧", right)
+        case 56: return ("⇧", left)
+        default: return (key.displayName, nil)
         }
     }
 
@@ -270,23 +305,22 @@ struct ShortcutPage: View {
         }
     }
 
-    /// An action, its shortcut, and buttons to record or clear it.
+    /// An action and its shortcut as a chip (round 9 §4.5, as Raycast's recorder): the keys, or a dim "Not set"; a click
+    /// records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to stop), and a ✕ clears it.
     private func actionRow(_ action: ShortcutAction) -> some View {
-        CardRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle) {
+        let recording = actionRecorder.isRecording && recordingAction == action
+        let shortcut = settings.shortcut(for: action)
+        return CardRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle) {
             HStack(spacing: Space.s) {
-                if actionRecorder.isRecording, recordingAction == action {
-                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).foregroundStyle(.secondary)
-                    Button(L("取消", "Cancel")) { actionRecorder.stop() }.rowButton()
-                } else if let shortcut = settings.shortcut(for: action) {
-                    KeyCaps(caps: shortcut.keyCaps)
-                    Button(L("更改", "Change")) { record(action) }.rowButton()
+                if let shortcut, !recording {
                     Button { settings.setShortcut(nil, for: action) } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain)
                         .foregroundStyle(.secondary)
                         .help(L("清除快捷键", "Clear shortcut"))
                         .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
-                } else {
-                    Button(L("录制快捷键", "Record shortcut")) { record(action) }.rowButton()
+                }
+                ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
+                    if recording { actionRecorder.stop() } else { record(action) }
                 }
             }
         }
@@ -404,9 +438,9 @@ struct LinksSection: View {
             } label: {
                 Image(systemName: copied == link ? "checkmark" : "doc.on.doc").frame(width: IconSize.medium)
             }
-            // Bordered, as About's open buttons: a bare glyph read as decoration, not a button.
-            .buttonStyle(.bordered)
-            .rowButton()
+            // Borderless (round 9): ten bordered boxes down the list were the heaviest thing on the page.
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
             .help(L("复制链接", "Copy link"))
             .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
         }
@@ -451,11 +485,15 @@ private struct CommandModeSection: View {
                 CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         subtitle: settings.commandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : nil,
                         help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
-                    Picker(L("切换键", "Switch key"), selection: $settings.commandChord) {
-                        ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
+                    HStack(spacing: Space.m) {
+                        // What the key makes, in keys: the dictation key and this one ("Fn + ⌃").
+                        Chord(keys: settings.hotkey.keyCaps + [chord.keyCap])
+                        Picker(L("切换键", "Switch key"), selection: $settings.commandChord) {
+                            ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                        .labelsHidden()
+                        .frame(width: PickerWidth.short)
                     }
-                    .labelsHidden()
-                    .fixedSize()
                 }
             }
         }
@@ -471,5 +509,73 @@ private struct RecordingPlaceholder: View {
             .frame(width: 96, height: 38)
             .overlay(Circle().fill(.red).frame(width: 10, height: 10).opacity(pulse ? 1 : 0.3))
             .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever()) { pulse = true } }
+    }
+}
+
+/// A shortcut as a chip at a row's end (round 9 §4.5): its keys on the neutral tile, or a dim "Not set" in a dashed
+/// outline; while recording, "Press the new shortcut…" on an amber edge. One width with the page's short pickers.
+private struct ShortcutChip: View {
+    let caps: [String]?
+    let recording: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        let unset = caps == nil && !recording
+        Button(action: action) {
+            Group {
+                if recording {
+                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).lineLimit(1)
+                } else if let caps {
+                    KeyCaps(caps: caps)
+                } else {
+                    Text(L("未设置", "Not set")).textStyle(.body).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, Space.s)
+            .frame(minWidth: PickerWidth.short, minHeight: Space.xxl - Space.xs)
+            .background(shape.fill(unset ? Color.clear : Brand.tile))
+            .overlay(
+                shape.strokeBorder(recording ? Brand.voice : Color.primary.opacity(unset ? 0.18 : 0.08),
+                                   style: StrokeStyle(lineWidth: 1, dash: unset ? [3, 2] : [CGFloat]()))
+            )
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))
+        .accessibilityLabel(L("录制快捷键", "Record shortcut"))
+        .accessibilityValue(caps?.joined(separator: " ") ?? L("未设置", "Not set"))
+    }
+}
+
+/// The two widths a picker at a row's end takes (round 9 §4.0).
+private enum PickerWidth {
+    static let short: CGFloat = 160
+}
+
+/// Whether the dictation shortcut's own key is held down now, read 20 times a second from the keyboard's state while the
+/// page is up (`Hotkey.isHeld`): the hero's key goes down with it, live proof the key works. A modifier on its own
+/// only; a combination's key isn't followed. Never in the snapshots.
+private final class HeldKeyWatcher: ObservableObject {
+    @Published private(set) var isHeld = false
+    var hotkey = Hotkey.fn
+    private var timer: Timer?
+
+    func start() {
+        guard timer == nil, !UISnapshots.active else { return }
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in self?.poll() }
+        RunLoop.main.add(timer, forMode: .common)
+        self.timer = timer
+    }
+
+    func stop() {
+        timer?.invalidate()
+        timer = nil
+        if isHeld { isHeld = false }
+    }
+
+    private func poll() {
+        let down = hotkey.isModifierOnly && hotkey.isHeld(in: CGEventSource.flagsState(.hidSystemState))
+        if down != isHeld { isHeld = down }
     }
 }

@@ -663,16 +663,16 @@ public sealed class OnboardingWindow : Window
             var shield = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary);
             shield.HorizontalAlignment = HorizontalAlignment.Center;
             shield.VerticalAlignment = VerticalAlignment.Center;
-            var tile = new Border
+            var neutral = new Border
             {
                 Width = ProviderMarkSide,
                 Height = ProviderMarkSide,
                 CornerRadius = new CornerRadius(Radius.Tile),
                 Child = shield,
             };
-            tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-            tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-            mark = tile;
+            neutral.Loaded += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
+            neutral.ActualThemeChanged += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
+            mark = neutral;
         }
         mark.HorizontalAlignment = HorizontalAlignment.Center;
         mark.Margin = new Thickness(0, 0, 0, Space.XS);

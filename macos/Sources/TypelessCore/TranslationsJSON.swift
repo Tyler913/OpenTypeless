@@ -7385,6 +7385,15 @@ extension Translations {
     "ru": "Добавьте имена, продукты, жаргон",
     "fr": "Ajoutez des noms, des produits, du jargon",
     "de": "Namen, Produkte, Fachbegriffe hinzufügen"
+  },
+  "Recordings: {0}": {
+    "ja": "録音: {0}",
+    "ko": "녹음: {0}",
+    "es": "Grabaciones: {0}",
+    "pt": "Gravações: {0}",
+    "ru": "Записи: {0}",
+    "fr": "Enregistrements : {0}",
+    "de": "Aufnahmen: {0}"
   }
 }
 

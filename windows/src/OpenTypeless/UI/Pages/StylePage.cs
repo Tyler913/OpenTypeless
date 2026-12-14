@@ -18,8 +18,8 @@ public sealed class StylePage : PageBase
     /// <summary>The vocabulary's terms as chips, then the field that adds more.</summary>
     private readonly ChipPanel _chips = new();
     private readonly TextBox _addTerm = new() { Width = 180, PlaceholderText = L("添加词条", "Add a term") };
-    /// <summary>The vocabulary's first row: how many terms it holds, with Import and Export (WO-34).</summary>
-    private readonly CardRow _vocabularyRow = new() { Glyph = Glyphs.Font };
+    /// <summary>The hero's figure: how many terms the vocabulary holds ("5" in the stat size, "terms" beside it).</summary>
+    private readonly ContentControl _termCount = new() { IsTabStop = false, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the chips.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
     private readonly DropDownButton _export = new();
@@ -69,27 +69,41 @@ public sealed class StylePage : PageBase
     public StylePage(SettingsWindow window) : base(SettingsPage.Style)
     {
         _window = window;
+        MastheadSubtitle = PageHue.Subtitle(PageId);
         var vocabulary = new CardSection
         {
             Title = L("专有名词 / 词汇表", "Vocabulary"),
             Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
                      "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
         };
-        // One item: how many terms there are with Import and Export, and the terms as chips under its title.
-        _vocabularyRow.Trailing = TransferButtons();
-        vocabulary.Body.Add(new StackPanel { Children = { _vocabularyRow, VocabularyEditor() } });
+        // The page's hero (round 9 §4.6): how many terms there are as a figure with Import and Export, and the terms as
+        // chips under it, in a feature card's padding. As on macOS.
+        var header = new Grid { ColumnSpacing = Space.M };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(_termCount);
+        var transfer = TransferButtons();
+        transfer.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(transfer, 1);
+        header.Children.Add(transfer);
+        vocabulary.Body.Add(new StackPanel
+        {
+            Spacing = Space.L, Padding = new Thickness(Card.FeaturePadding),
+            Children = { header, VocabularyEditor() },
+        });
         Body.Children.Add(vocabulary);
 
         RenderLearning();
         Body.Children.Add(_spelling);
 
         var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
-        // The field alone in its card, set in by the rows' inset all round.
-        var instructions = Editor(_settings.ExtraInstructions, 88,
+        // The field as a sheet of paper (round 9 §4.6): the card is the page, the text in the reading size, set in by a
+        // feature card's padding all round.
+        var instructions = Editor(_settings.ExtraInstructions, 120,
                                   L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
                                     "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
-                                  text => _settings.ExtraInstructions = text);
-        instructions.Margin = new Thickness(CardRow.Inset);
+                                  text => _settings.ExtraInstructions = text, paper: true);
+        instructions.Margin = new Thickness(Card.FeaturePadding);
         preferences.Body.Add(instructions);
         Body.Children.Add(preferences);
 
@@ -103,7 +117,8 @@ public sealed class StylePage : PageBase
         };
         var learnRow = new CardRow
         {
-            Glyph = Glyphs.TextStyle, Title = L("学习我的写作风格", "Learn my writing style"),
+            // A pen, not "Aa" (round-9 judge: the type metaphors read as font settings); macOS: pencil.and.scribble.
+            Glyph = Glyphs.Edit, Title = L("学习我的写作风格", "Learn my writing style"),
             Help = L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                      "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
             Trailing = learnStyle,
@@ -134,10 +149,13 @@ public sealed class StylePage : PageBase
         var enabled = new ToggleSwitch { IsOn = _settings.TranslationEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
         enabled.Toggled += (_, _) => _settings.TranslationEnabled = enabled.IsOn;
         _translationMode = new CardRow { Glyph = Glyphs.Translate, Title = L("翻译模式", "Translation mode"), Trailing = enabled };
+        // What the mode does, in keys (round 9 §4.6): the dictation key and the switch key, and the language it gives.
+        _translation.Body.Add(_translationHeader);
+        _translation.Body.Add(new CardDivider());
         _translation.Body.Add(_translationMode);
 
         string[] codes = [.. TranslationLanguages.All.Select(l => l.Code()), AppSettings.OtherTranslationLanguage];
-        var language = new ComboBox { MinWidth = 150 };
+        var language = new ComboBox { Width = ShortPickerWidth };
         foreach (var option in TranslationLanguages.All) language.Items.Add(option.NativeName());
         language.Items.Add(L("其他…", "Other…"));
         language.SelectedIndex = Math.Max(0, Array.IndexOf(codes, _settings.TranslationLanguage));
@@ -161,7 +179,7 @@ public sealed class StylePage : PageBase
         foreach (var element in _otherLanguage) _translation.Body.Add(element);
 
         var chords = TranslationChords.All;
-        var chord = new ComboBox { MinWidth = 120 };
+        var chord = new ComboBox { Width = ShortPickerWidth };
         foreach (var option in chords) chord.Items.Add(option.Label());
         chord.SelectedIndex = Math.Max(0, Array.IndexOf(chords, _settings.TranslationChord));
         chord.SelectionChanged += (_, _) => _settings.TranslationChord = chords[Math.Max(0, chord.SelectedIndex)];
@@ -207,10 +225,38 @@ public sealed class StylePage : PageBase
         var key = _settings.TranslationChord.Label();
         _translationMode.Subtitle = L($"按住听写快捷键时再按一下 {key}，这次听写会翻译后再插入",
                                       $"Hold the dictation shortcut and press {key} too: that dictation goes in translated");
+        _translationHeader.Content = new Chord([.. _settings.Hotkey.KeyCaps, _settings.TranslationChord.KeyCap()], TranslationTarget());
         foreach (var element in _translationDetails) element.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         var other = enabled && _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage;
         foreach (var element in _otherLanguage) element.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    /// <summary>The translation card's first line: the chord and what it gives (<see cref="UpdateTranslation"/>).</summary>
+    private readonly ContentControl _translationHeader = new()
+    {
+        IsTabStop = false,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Padding = new Thickness(CardRow.Inset, Space.M, CardRow.Inset, Space.M),
+    };
+
+    /// <summary>The language translations go into, by its own name; another language by the name typed for it.</summary>
+    private string TranslationTarget()
+    {
+        var code = _settings.TranslationLanguage;
+        if (code == AppSettings.OtherTranslationLanguage)
+        {
+            var name = _settings.TranslationOtherLanguage.Trim();
+            return name.Length > 0 ? name : L("其他…", "Other…");
+        }
+        foreach (var language in TranslationLanguages.All)
+        {
+            if (language.Code() == code) return language.NativeName();
+        }
+        return code;
+    }
+
+    /// <summary>The page's pickers' width (round 9 §4.0: short choices).</summary>
+    private const double ShortPickerWidth = 160;
 
     protected override void OnClosed()
     {
@@ -225,7 +271,8 @@ public sealed class StylePage : PageBase
             case nameof(AppSettings.LearnedTerms):
                 DispatcherQueue.TryEnqueue(RenderLearning);
                 break;
-            case nameof(AppSettings.TranslationEnabled) or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord):
+            case nameof(AppSettings.TranslationEnabled) or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord)
+                or nameof(AppSettings.TranslationOtherLanguage) or nameof(AppSettings.Hotkey):
                 DispatcherQueue.TryEnqueue(UpdateTranslation);
                 break;
             case nameof(AppSettings.StyleNote):
@@ -291,12 +338,8 @@ public sealed class StylePage : PageBase
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderChips();
-        // Under the vocabulary's first row, set in to its title (WO-34).
-        return new StackPanel
-        {
-            Spacing = Space.S, Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
-            Children = { _chips, _vocabularyMessage },
-        };
+        // Under the hero's figure, in the card's padding (round 9 §4.6).
+        return new StackPanel { Spacing = Space.S, Children = { _chips, _vocabularyMessage } };
     }
 
     /// <summary>Where a typed or pasted list is split: the vocabulary's own separators plus the ideographic comma.</summary>
@@ -335,7 +378,7 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void RenderChips()
     {
-        _vocabularyRow.Title = TermCount(_settings.VocabularyList.Count);
+        _termCount.Content = FigureRuns.Text(TermCount(_settings.VocabularyList.Count), TextRole.Stat);
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
         var hadFocus = _addTerm.FocusState != FocusState.Unfocused;
         _chips.Children.Clear();
@@ -348,7 +391,7 @@ public sealed class StylePage : PageBase
     /// <summary>A chip's height: the add field's (a TextBox's own), so a row of chips and the field line up.</summary>
     private const double ChipHeight = 32;
 
-    /// <summary>The vocabulary's first row: how many terms it holds.</summary>
+    /// <summary>The hero's figure: how many terms the vocabulary holds.</summary>
     private static string TermCount(int count) => count switch
     {
         0 => L("还没有词", "No terms yet"),
@@ -720,9 +763,11 @@ public sealed class StylePage : PageBase
     /// <summary>
     /// A field of several lines in a card, in the TextBox's own look, as macOS' NoteEditor draws a field (WO-34). Its place
     /// in the card is the caller's: the rows' inset all round when it's alone in a card, the rows' text inset under the
-    /// row it belongs to.
+    /// row it belongs to. As <paramref name="paper"/> (round 9 §4.6, the clean-up preferences), it has no field of its
+    /// own: the card is the sheet, the text in the reading size, with no fill or edge; the caret shows the focus. As on
+    /// macOS' NoteEditor.
     /// </summary>
-    private static TextBox Editor(string text, double height, string placeholder, Action<string> save)
+    private static TextBox Editor(string text, double height, string placeholder, Action<string> save, bool paper = false)
     {
         var editor = new TextBox
         {
@@ -732,6 +777,25 @@ public sealed class StylePage : PageBase
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
         };
+        if (paper)
+        {
+            // A TextBox has no line height to set, so the reading role's size only (as Home's Try-it box).
+            var sample = new TextBlock();
+            Ui.Style(sample, TextRole.Reading);
+            editor.FontSize = sample.FontSize;
+            editor.Padding = new Thickness(0);
+            editor.BorderThickness = new Thickness(0);
+            var transparent = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            // The template's own states fill and edge the box; set before it's drawn, these keep it bare in each.
+            foreach (var key in new[]
+            {
+                "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
+                "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused",
+            })
+            {
+                editor.Resources[key] = transparent;
+            }
+        }
         ScrollViewer.SetVerticalScrollBarVisibility(editor, ScrollBarVisibility.Auto);
         editor.TextChanged += (_, _) => save(Normalize(editor.Text));
         return editor;

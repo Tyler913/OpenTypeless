@@ -70,12 +70,15 @@ struct StylePage: View {
             }
             CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
                 // The field as a sheet of paper (round 9 §4.6): the card is the page, the text in the reading size, set in
-                // by a feature card's padding all round.
-                NoteEditor(text: $settings.extraInstructions,
-                           placeholder: L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
-                                          "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
-                           height: 120, paper: true)
-                    .rowPadding(.all, FeatureCardMetrics.padding)
+                // by a feature card's padding all round. Short while it's empty and not being typed in (round-9b judge: a
+                // tall empty sheet), with examples under it as chips that add their line.
+                VStack(alignment: .leading, spacing: Space.m) {
+                    NoteEditor(text: $settings.extraInstructions,
+                               placeholder: L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
+                               height: 120, paper: true, collapsedHeight: 64)
+                    InstructionExamples(text: $settings.extraInstructions)
+                }
+                .rowPadding(.all, FeatureCardMetrics.padding)
             }
             StyleSection(settings: settings)
             CardSection(title: L("快捷短语", "Snippets"),
@@ -100,8 +103,13 @@ struct StylePage: View {
     /// Import and Export, at the end of the vocabulary's first row.
     private var transferButtons: some View {
         HStack(spacing: Space.s) {
+            // The icon and the word the same 4 apart in both (round-9b judge: a Button's Label and a Menu's were spaced
+            // differently).
             Button { importVocabulary() } label: {
-                Label(L("导入…", "Import…"), systemImage: "square.and.arrow.down")
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "square.and.arrow.down")
+                    Text(L("导入…", "Import…"))
+                }
             }
             .help(L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
                     "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported."))
@@ -109,7 +117,10 @@ struct StylePage: View {
                 Button(L("CSV（含学到的误听写法）…", "CSV (with how learned terms were misheard)…")) { exportVocabulary(csv: true) }
                 Button(L("纯文本（每行一个词）…", "Plain text (one term per line)…")) { exportVocabulary(csv: false) }
             } label: {
-                Label(exported ? L("已导出", "Exported") : L("导出", "Export"), systemImage: exported ? "checkmark" : "square.and.arrow.up")
+                HStack(spacing: Space.xs) {
+                    Image(systemName: exported ? "checkmark" : "square.and.arrow.up")
+                    Text(exported ? L("已导出", "Exported") : L("导出", "Export"))
+                }
             }
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
@@ -219,8 +230,9 @@ private struct StyleSection: View {
 
     var body: some View {
         CardSection(title: L("写作风格", "Writing style"), footer: settings.learnStyle ? learner.problem : nil) {
-            // A pen, not "Aa" (round-9 judge: the type metaphors read as font settings).
-            CardRow(icon: "pencil.and.scribble", title: L("学习我的写作风格", "Learn my writing style"),
+            // A signature, not "Aa" (round-9 judge: the type metaphors read as font settings), and one that keeps to the
+            // rows' 20 pt glyph column (round-9b judge: pencil.and.scribble ran 6 pt past it).
+            CardRow(icon: "signature", title: L("学习我的写作风格", "Learn my writing style"),
                     help: L("根据历史记录里最近的听写和你粘贴后自己改过的文字，总结你的标点、大小写、中英混排、数字格式和语气习惯，写成几行说明，整理时照着做。每听写 50 次自动更新一次，也可以随时点「立即学习」。只学写法，不学内容。这些文字只发给你自己设置的文字整理服务商，费用计入花费。你手动改过的说明不会被自动更新覆盖。关闭后不再学习也不再使用，为此保存的修改记录会删除；说明会保留，点「清除」才会清空。",
                             "Your recent dictations in History, and the changes you make after a paste, are summed up in a few lines about your punctuation, capitalisation, mixing of languages, number formats and tone, and clean-up follows them. It's updated every 50 dictations, or whenever you press Learn Now. Only how you write is learned, never what you write about. The texts go only to your own clean-up provider, and the request counts toward your spend. A note you've edited isn't replaced automatically. Turned off, nothing is learned or used and the changes kept for it are deleted; the note stays until you press Clear."),
                     isOn: $settings.learnStyle)
@@ -262,17 +274,26 @@ private struct TranslationSection: View {
         CardSection(title: L("翻译", "Translation"),
                     help: L("说什么语言都可以，插入的是翻译。只需一次模型请求，和整理一样快；翻译不可用时，会改为插入整理后的原文。",
                             "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead.")) {
-            // What the mode does, in keys (round 9 §4.6): the dictation key and the switch key, and the language it gives.
-            HStack(spacing: 0) {
-                Chord(keys: settings.hotkey.keyCaps + [chord.keyCap], result: target)
+            // What the mode does, in keys (round 9 §4.6): the dictation key and the switch key, then the language it gives
+            // in the headline (the chord's own result is a caption, too small beside the keys). Faded while the mode is off.
+            HStack(spacing: Space.s) {
+                Chord(keys: settings.hotkey.keyCaps + [chord.keyCap])
+                Image(systemName: "arrow.right")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                Text(target).textStyle(.headline).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
             }
+            .opacity(settings.translationEnabled ? 1 : 0.5)
+            .accessibilityElement(children: .combine)
             .rowPadding(.horizontal, RowMetrics.inset)
             .rowPadding(.vertical, Space.m)
             CardDivider(inset: RowMetrics.inset)
-            CardRow(icon: "translate", title: L("翻译模式", "Translation mode"),
+            // A speech bubble with letters, which keeps to the rows' 20 pt glyph column (`translate` ran 6 pt past it).
+            CardRow(icon: "character.bubble", title: L("翻译模式", "Translation mode"),
                     subtitle: L("按住听写快捷键时再按一下 \(chord.label)，这次听写会翻译后再插入",
-                                "Hold the dictation shortcut and press \(chord.label) too: that dictation goes in translated"),
+                                "Hold the dictation shortcut and press \(chord.label) too to translate that dictation"),
                     isOn: $settings.translationEnabled)
             if settings.translationEnabled {
                 CardDivider()
@@ -286,7 +307,7 @@ private struct TranslationSection: View {
                 }
                 if settings.translationLanguage == AppSettings.otherTranslationLanguage {
                     CardDivider()
-                    CardRow(icon: "character.bubble", title: L("语言", "Language"),
+                    CardRow(icon: "textformat.abc", title: L("语言", "Language"),
                             help: L("用它的名字，比如 Italiano、繁體中文、Tiếng Việt",
                                     "By its name: Italiano, 繁體中文, Tiếng Việt…")) {
                         TextField(L("语言", "Language"), text: $settings.translationOtherLanguage, prompt: Text(L("语言", "Language")))
@@ -339,7 +360,16 @@ struct NoteEditor: View {
     let placeholder: String
     let height: CGFloat
     var paper = false
+    /// The height while the field is empty and not being typed in, if it's shorter then (round-9b judge: the clean-up
+    /// preferences' empty sheet was a tall blank card). It grows to `height` as it takes the focus.
+    var collapsedHeight: CGFloat? = nil
     @FocusState private var focused: Bool
+
+    /// The height now: `collapsedHeight` while empty and unfocused, else `height`.
+    private var currentHeight: CGFloat {
+        if let collapsedHeight, text.isEmpty, !focused { return collapsedHeight }
+        return height
+    }
 
     var body: some View {
         let field = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -351,7 +381,7 @@ struct NoteEditor: View {
             .focused($focused)
             .background(OverlayScrollers(focused: focused).accessibilityHidden(true))
             .padding(inset)
-            .frame(height: height)
+            .frame(height: currentHeight)
             .background(field.fill(paper ? Color.clear : Color(nsColor: .textBackgroundColor)))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {
@@ -375,7 +405,56 @@ struct NoteEditor: View {
                     .allowsHitTesting(false)
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+            .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
     }
+}
+
+/// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
+/// own after what's there). One already in the text isn't offered. The same as Windows' `InstructionExamples`.
+private struct InstructionExamples: View {
+    @Binding var text: String
+
+    /// The examples, in the app's language: the clean-up model reads them as they're written.
+    static var examples: [String] {
+        [L("不要使用列表", "Never use bullet lists"),
+         L("保留我的口语语气", "Keep my casual tone"),
+         L("英文术语保持小写", "Keep technical terms lowercase")]
+    }
+
+    var body: some View {
+        let offered = Self.examples.filter { !text.contains($0) }
+        if !offered.isEmpty {
+            ChipFlow {
+                ForEach(offered, id: \.self) { example in
+                    Button { add(example) } label: {
+                        HStack(spacing: Space.xs) {
+                            Image(systemName: "plus")
+                                .font(.icon(IconSize.small, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Text(example).textStyle(.body).lineLimit(1)
+                        }
+                        .padding(.horizontal, Space.m)
+                        .frame(height: StyleChipMetrics.height)
+                        .background(Capsule().fill(Brand.tile))
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("添加「\(example)」", "Add “\(example)”"))
+                }
+            }
+        }
+    }
+
+    /// Adds `example` on a line of its own after what's already there.
+    private func add(_ example: String) {
+        let kept = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = kept.isEmpty ? example : kept + "\n" + example
+    }
+}
+
+/// The page's chips (§4.6): 28 tall, capsules, as Windows' `ChipHeight`.
+enum StyleChipMetrics {
+    static let height: CGFloat = 28
 }
 
 /// Shows a text editor's scroller only while there's something to scroll to. SwiftUI's `TextEditor` sits in an
@@ -473,7 +552,7 @@ private struct VocabularyChips: View {
                 }
         }
         .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.xs)
+        .frame(height: StyleChipMetrics.height)
         .overlay(
             Capsule().strokeBorder(fieldFocused ? Brand.ink.opacity(0.35) : Color.primary.opacity(0.18),
                                    style: StrokeStyle(lineWidth: 1, dash: fieldFocused ? [CGFloat]() : [3, 2]))
@@ -536,7 +615,7 @@ private struct VocabularyChip: View {
         }
         .padding(.leading, Space.m)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, Space.xs)
+        .frame(height: StyleChipMetrics.height)
         .background(Capsule().fill(Brand.tile))
         .accessibilityElement(children: .contain)
     }
@@ -569,7 +648,8 @@ private struct SnippetList: View {
                 CardDivider(inset: RowMetrics.inset)
                 SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
             } else {
-                CardDivider()
+                // A snippet's row leads with its trigger, not a glyph: its line starts at the rows' inset.
+                CardDivider(inset: RowMetrics.inset)
                 SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
                     if editing?.id == snippet.id { editing = nil }
                     settings.deleteSnippet(snippet)
@@ -592,15 +672,33 @@ private struct SnippetList: View {
     }
 }
 
-/// A snippet as a row: its trigger as the title, the start of what it inserts under it, and Edit and Delete. Clicking the
-/// row edits it too.
+/// A snippet as a row (round 9 §4.6): its trigger as a chip, an arrow, then what it inserts on one line, cut at the end,
+/// and Edit and Delete. Clicking the row edits it too. The same as Windows' `SnippetRow`.
 private struct SnippetRow: View {
     let snippet: Snippet
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
-        CardRow(icon: "note.text", title: snippet.trigger, subtitle: Self.preview(snippet.expansion)) {
+        HStack(spacing: Space.s) {
+            Text(snippet.trigger)
+                .textStyle(.body)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .padding(.horizontal, Space.m)
+                .frame(height: StyleChipMetrics.height)
+                .background(Capsule().fill(Brand.tile))
+                .layoutPriority(1)
+            Image(systemName: "arrow.right")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+            Text(Self.preview(snippet.expansion))
+                .textStyle(.body)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Spacer(minLength: Space.m)
             HStack(spacing: Space.xs) {
                 Button(action: onEdit) { Image(systemName: "pencil") }
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
@@ -612,7 +710,13 @@ private struct SnippetRow: View {
                     .accessibilityLabel(L("删除", "Delete"))
             }
         }
+        .padding(.horizontal, RowMetrics.inset)
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: RowMetrics.minHeight)
+        .contentShape(Rectangle())
         .onTapGesture(perform: onEdit)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(snippet.trigger)
     }
 
     /// The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.

@@ -17,14 +17,20 @@ public sealed class StylePage : PageBase
     private readonly SettingsWindow _window;
     /// <summary>The vocabulary's terms as chips, then the field that adds more.</summary>
     private readonly ChipPanel _chips = new();
-    private readonly TextBox _addTerm = new() { Width = 180, PlaceholderText = L("添加词条", "Add a term") };
+    private readonly TextBox _addTerm = new() { Width = 140, PlaceholderText = L("添加词条", "Add a term") };
+    /// <summary>
+    /// The add field as the next chip (round-9b judge: a bare underlined box): a + and <see cref="_addTerm"/> in a dashed
+    /// capsule, solid while it has the focus, as macOS' addField.
+    /// </summary>
+    private readonly Grid _addField = new();
     /// <summary>The hero's figure: how many terms the vocabulary holds ("5" in the stat size, "terms" beside it).</summary>
     private readonly ContentControl _termCount = new() { IsTabStop = false, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the chips.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
     private readonly DropDownButton _export = new();
     private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, IconSize.Regular);
+    /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular);
     private readonly CardSection _spelling = new() { Title = L("拼写", "Spelling") };
     private bool _showAllLearned;
     /// <summary>How many learned terms show before "Show all": the newest ones.</summary>
@@ -98,13 +104,16 @@ public sealed class StylePage : PageBase
 
         var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
         // The field as a sheet of paper (round 9 §4.6): the card is the page, the text in the reading size, set in by a
-        // feature card's padding all round.
+        // feature card's padding all round. Short while it's empty and not being typed in (round-9b judge: a tall empty
+        // sheet), with examples under it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 120,
-                                  L("例如：「不要使用列表」「保留我的口语语气」「英文术语保持小写」。",
-                                    "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”."),
-                                  text => _settings.ExtraInstructions = text, paper: true);
-        instructions.Margin = new Thickness(Card.FeaturePadding);
-        preferences.Body.Add(instructions);
+                                  L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
+                                  text => _settings.ExtraInstructions = text, paper: true, collapsedHeight: 64);
+        preferences.Body.Add(new StackPanel
+        {
+            Spacing = Space.M, Padding = new Thickness(Card.FeaturePadding),
+            Children = { instructions, InstructionExamples(instructions) },
+        });
         Body.Children.Add(preferences);
 
         // Writing style: the note and its buttons show while the switch is on.
@@ -224,8 +233,21 @@ public sealed class StylePage : PageBase
         var enabled = _settings.TranslationEnabled;
         var key = _settings.TranslationChord.Label();
         _translationMode.Subtitle = L($"按住听写快捷键时再按一下 {key}，这次听写会翻译后再插入",
-                                      $"Hold the dictation shortcut and press {key} too: that dictation goes in translated");
-        _translationHeader.Content = new Chord([.. _settings.Hotkey.KeyCaps, _settings.TranslationChord.KeyCap()], TranslationTarget());
+                                      $"Hold the dictation shortcut and press {key} too to translate that dictation");
+        // The keys, then the language they give in the headline (the chord's own result is a caption, too small beside the
+        // keys); faded while the mode is off (round-9b judge). As on macOS.
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Secondary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        var target = Ui.Text(TranslationTarget(), TextRole.Headline);
+        target.VerticalAlignment = VerticalAlignment.Center;
+        target.TextTrimming = TextTrimming.CharacterEllipsis;
+        target.MaxLines = 1;
+        string[] keys = [.. _settings.Hotkey.KeyCaps, _settings.TranslationChord.KeyCap()];
+        var chordKeys = new Chord(keys) { VerticalAlignment = VerticalAlignment.Center };
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { chordKeys, arrow, target } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, string.Join(" + ", keys) + ", " + TranslationTarget());
+        _translationHeader.Content = header;
+        _translationHeader.Opacity = enabled ? 1 : 0.5;
         foreach (var element in _translationDetails) element.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         var other = enabled && _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage;
         foreach (var element in _otherLanguage) element.Visibility = other ? Visibility.Visible : Visibility.Collapsed;
@@ -303,8 +325,49 @@ public sealed class StylePage : PageBase
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, L("添加词条", "Add a term"));
         _addTerm.VerticalAlignment = VerticalAlignment.Center;
-        // The size and corners of a chip, so it reads as the next one.
-        _addTerm.CornerRadius = new CornerRadius(ChipHeight / 2);
+        // A bare box in a chip's capsule, so it reads as the next chip: no fill, edge or accent line of its own.
+        _addTerm.MinHeight = 0;
+        _addTerm.Padding = new Thickness(0, Space.XS, 0, Space.XS);
+        _addTerm.BorderThickness = new Thickness(0);
+        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        foreach (var key in new[]
+        {
+            "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused",
+            "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused",
+        })
+        {
+            _addTerm.Resources[key] = clear;
+        }
+        var outline = new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            RadiusX = ChipHeight / 2,
+            RadiusY = ChipHeight / 2,
+            StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 3, 2 },
+            Stroke = Palette.Theme("CardStrokeColorDefaultBrush"),
+            IsHitTestVisible = false,
+        };
+        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
+        plus.VerticalAlignment = VerticalAlignment.Center;
+        _addField.Height = ChipHeight;
+        _addField.Children.Add(outline);
+        _addField.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS, Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { plus, _addTerm },
+        });
+        // Solid ink while it has the focus, dashed at rest.
+        _addTerm.GotFocus += (_, _) =>
+        {
+            outline.StrokeDashArray = new DoubleCollection();
+            outline.Stroke = Brand.InkBrush;
+        };
+        _addTerm.LostFocus += (_, _) =>
+        {
+            outline.StrokeDashArray = new DoubleCollection { 3, 2 };
+            outline.Stroke = Palette.Theme("CardStrokeColorDefaultBrush");
+        };
         _addTerm.KeyDown += (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
@@ -384,12 +447,12 @@ public sealed class StylePage : PageBase
         _chips.Children.Clear();
         var terms = _settings.VocabularyList;
         for (var i = 0; i < terms.Count; i++) _chips.Children.Add(VocabularyChip(terms[i], i));
-        _chips.Children.Add(_addTerm);
+        _chips.Children.Add(_addField);
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>A chip's height: the add field's (a TextBox's own), so a row of chips and the field line up.</summary>
-    private const double ChipHeight = 32;
+    /// <summary>A chip's height (round 9 §4.6), the add field's too, so a row of chips and the field line up; as macOS.</summary>
+    private const double ChipHeight = 28;
 
     /// <summary>The hero's figure: how many terms the vocabulary holds.</summary>
     private static string TermCount(int count) => count switch
@@ -445,8 +508,9 @@ public sealed class StylePage : PageBase
         {
             Content = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.Import, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
+                Orientation = Orientation.Horizontal, Spacing = Space.XS,
+                // A tray-in arrow, as macOS' square.and.arrow.down (round-9b judge: Glyphs.Import read as a Tab key).
+                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
             },
         };
         ToolTipService.SetToolTip(import, L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
@@ -457,7 +521,7 @@ public sealed class StylePage : PageBase
         asCsv.Click += async (_, _) => await ExportVocabulary(csv: true);
         var asText = new MenuFlyoutItem { Text = L("纯文本（每行一个词）…", "Plain text (one term per line)…") };
         asText.Click += async (_, _) => await ExportVocabulary(csv: false);
-        _export.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _exportIcon, _exportLabel } };
+        _export.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _exportIcon, _exportLabel } };
         _export.Flyout = new MenuFlyout { Items = { asCsv, asText } };
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
 
@@ -543,7 +607,7 @@ public sealed class StylePage : PageBase
         Ui.SetGlyph(_exportIcon, Glyphs.CheckMark);
         await Task.Delay(1500);
         _exportLabel.Text = L("导出", "Export");
-        Ui.SetGlyph(_exportIcon, Glyphs.Export);
+        Ui.SetGlyph(_exportIcon, Glyphs.OpenInNew);
     }
 
     /// <summary>The two ways spelling is picked up, and the terms learned so far, newest first.</summary>
@@ -648,8 +712,11 @@ public sealed class StylePage : PageBase
         RenderSnippets();
     }
 
-    /// <summary>A snippet as a row: its trigger as the title, the start of what it inserts under it, and Edit and Delete.</summary>
-    private CardRow SnippetRow(Snippet snippet)
+    /// <summary>
+    /// A snippet as a row (round 9 §4.6): its trigger as a chip, an arrow, then what it inserts on one line, cut at the end,
+    /// and Edit and Delete. The same as macOS' SnippetRow.
+    /// </summary>
+    private Grid SnippetRow(Snippet snippet)
     {
         var edit = IconButton(Glyphs.Edit, L("编辑快捷短语", "Edit snippet"));
         edit.Click += (_, _) => Edit(snippet);
@@ -660,12 +727,59 @@ public sealed class StylePage : PageBase
             _settings.DeleteSnippet(snippet);
             RenderSnippets();
         };
-        return new CardRow
+        var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
+        trigger.VerticalAlignment = VerticalAlignment.Center;
+        trigger.TextTrimming = TextTrimming.CharacterEllipsis;
+        trigger.MaxLines = 1;
+        trigger.MaxWidth = 240; // a long trigger is cut with an ellipsis, leaving the expansion room
+        var chip = new Border
         {
-            Glyph = Glyphs.Page, Title = snippet.Trigger, Subtitle = Preview(snippet.Expansion),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { edit, delete } },
+            Background = Brand.TileBrush(Brand.ThemeOf(this)),
+            CornerRadius = new CornerRadius(ChipHeight / 2),
+            Height = ChipHeight,
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = trigger,
         };
+        chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        var expansion = Ui.Text(Preview(snippet.Expansion), TextRole.Body, Ui.Secondary);
+        expansion.VerticalAlignment = VerticalAlignment.Center;
+        expansion.TextTrimming = TextTrimming.CharacterEllipsis;
+        expansion.MaxLines = 1;
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(Space.M, 0, 0, 0),
+            Children = { edit, delete },
+        };
+        var row = new Grid
+        {
+            Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S),
+            MinHeight = SnippetRowHeight,
+            ColumnSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        Grid.SetColumn(arrow, 1);
+        Grid.SetColumn(expansion, 2);
+        Grid.SetColumn(buttons, 3);
+        row.Children.Add(chip);
+        row.Children.Add(arrow);
+        row.Children.Add(expansion);
+        row.Children.Add(buttons);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, snippet.Trigger);
+        return row;
     }
+
+    /// <summary>A snippet row's height at least: a settings row's (<see cref="CardRow"/>'s 48).</summary>
+    private const double SnippetRowHeight = 48;
 
     /// <summary>The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.</summary>
     private static string Preview(string expansion)
@@ -767,7 +881,11 @@ public sealed class StylePage : PageBase
     /// own: the card is the sheet, the text in the reading size, with no fill or edge; the caret shows the focus. As on
     /// macOS' NoteEditor.
     /// </summary>
-    private static TextBox Editor(string text, double height, string placeholder, Action<string> save, bool paper = false)
+    /// <param name="collapsedHeight">The height while the field is empty and not being typed in, if it's shorter then
+    /// (round-9b judge: the clean-up preferences' empty sheet was a tall blank card); it grows to <paramref name="height"/>
+    /// as it takes the focus. As macOS' NoteEditor.</param>
+    private static TextBox Editor(string text, double height, string placeholder, Action<string> save, bool paper = false,
+                                  double? collapsedHeight = null)
     {
         var editor = new TextBox
         {
@@ -798,6 +916,65 @@ public sealed class StylePage : PageBase
         }
         ScrollViewer.SetVerticalScrollBarVisibility(editor, ScrollBarVisibility.Auto);
         editor.TextChanged += (_, _) => save(Normalize(editor.Text));
+        if (collapsedHeight is { } shortHeight)
+        {
+            void Fit() => editor.Height = editor.Text.Length == 0 && editor.FocusState == FocusState.Unfocused ? shortHeight : height;
+            editor.GotFocus += (_, _) => Fit();
+            editor.LostFocus += (_, _) => Fit();
+            editor.TextChanged += (_, _) => Fit();
+            Fit();
+        }
         return editor;
+    }
+
+    /// <summary>
+    /// Examples of clean-up preferences under the field, as chips: clicking one adds its line to the text (on a line of its
+    /// own after what's there). One already in the text isn't offered. The same as macOS' InstructionExamples.
+    /// </summary>
+    private static ChipPanel InstructionExamples(TextBox editor)
+    {
+        string[] examples =
+        [
+            L("不要使用列表", "Never use bullet lists"),
+            L("保留我的口语语气", "Keep my casual tone"),
+            L("英文术语保持小写", "Keep technical terms lowercase"),
+        ];
+        var panel = new ChipPanel();
+        var chips = new List<(string Example, Button Chip)>();
+        foreach (var example in examples)
+        {
+            var label = Ui.Text(example, TextRole.Body);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
+            plus.VerticalAlignment = VerticalAlignment.Center;
+            var chip = new Button
+            {
+                Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, label } },
+                Height = ChipHeight,
+                MinHeight = 0,
+                Padding = new Thickness(Space.M, 0, Space.M, 0),
+                CornerRadius = new CornerRadius(ChipHeight / 2),
+                BorderThickness = new Thickness(0),
+            };
+            chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
+            chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
+            Ui.Label(chip, L($"添加「{example}」", $"Add “{example}”"));
+            chip.Click += (_, _) =>
+            {
+                var kept = Normalize(editor.Text).Trim();
+                editor.Text = kept.Length == 0 ? example : kept + "\n" + example;
+                editor.SelectionStart = editor.Text.Length;
+            };
+            chips.Add((example, chip));
+            panel.Children.Add(chip);
+        }
+        void Offer()
+        {
+            var text = Normalize(editor.Text);
+            foreach (var (example, chip) in chips) chip.Visibility = text.Contains(example) ? Visibility.Collapsed : Visibility.Visible;
+        }
+        editor.TextChanged += (_, _) => Offer();
+        Offer();
+        return panel;
     }
 }

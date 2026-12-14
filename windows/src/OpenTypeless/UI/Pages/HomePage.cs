@@ -85,6 +85,8 @@ public sealed class HomePage : PageBase
     private const double StageMinHeight = 176;
     /// <summary>The first-run checklist's column in the stage band.</summary>
     private const double ChecklistWidth = 300;
+    /// <summary>The first-run intro's line beside the checklist: it wraps at this width.</summary>
+    private const double IntroLineWidth = 300;
 
     public HomePage(SettingsWindow window, SessionController? controller = null) : base(SettingsPage.Home, maxWidth: FrameWidth, showsTitle: false)
     {
@@ -334,7 +336,9 @@ public sealed class HomePage : PageBase
             // A new heatmap on every render: XAML refuses (E_INVALIDARG) to put an element into a second card, and one
             // thrown from a dispatcher callback (a new price list, a finished dictation) ends the app with 0xC000027B.
             var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
-            body.Add(SectionCard(L("活跃度", "Activity"), null, heatmap, caption: StreakLine(ledger.Streaks(today))));
+            // The legend at the header's end (§4.2), so the grid ends the card.
+            body.Add(SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
+                                 caption: StreakLine(ledger.Streaks(today))));
         }
     }
 
@@ -357,38 +361,63 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// Home's stage band (round 9): the first card, at least 176 tall, with the voice colour's wash (stage.tint) from its
-    /// top-left corner to clear at 60 % of its width. High contrast keeps the card's plain fill. The band is made again
-    /// when the theme changes, so the wash follows it.
+    /// top-left corner: in Light a linear wash, 40 % of it halfway and clear at 60 % of the width (round 9b: one long
+    /// ramp stepped in visible diagonal bands); in Dark a round glow at 12 %, clear 45 % of the width out from the corner
+    /// (a linear wash over the dark card read as an olive-brown film). High contrast keeps the card's plain fill. The band
+    /// is made again when the theme changes, so the wash follows it.
     /// </summary>
     private Border StageBand(UIElement content)
     {
         var holder = new Grid { MinHeight = StageMinHeight };
         if (!Brand.HighContrast)
         {
-            var dark = Brand.ThemeOf(this) == ElementTheme.Dark;
-            var tint = dark ? Brand.StageTint.Dark : Brand.StageTint.Light;
-            var opacity = dark ? Brand.StageTint.DarkOpacity : Brand.StageTint.LightOpacity;
             // Inside the card's 1 px border.
             var corner = Math.Max(0, CardRadius - 1);
-            holder.Children.Add(new Border
+            var wash = new Border { IsHitTestVisible = false, CornerRadius = new CornerRadius(corner) };
+            if (Brand.ThemeOf(this) == ElementTheme.Dark)
             {
-                IsHitTestVisible = false,
-                CornerRadius = new CornerRadius(corner),
-                Background = new LinearGradientBrush
+                var tint = Brand.StageTint.Dark;
+                var glow = new RadialGradientBrush
+                {
+                    Center = new Windows.Foundation.Point(0, 0),
+                    GradientOrigin = new Windows.Foundation.Point(0, 0),
+                    RadiusX = StageGlowReach,
+                    RadiusY = StageGlowReach,
+                };
+                glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(tint, StageGlowOpacity), Offset = 0 });
+                glow.GradientStops.Add(new GradientStop { Color = Brand.Rgb(tint, 0), Offset = 1 });
+                wash.Background = glow;
+                // A round glow: its radius is a share of the width, so its height is set to the same length.
+                wash.SizeChanged += (_, e) =>
+                {
+                    if (e.NewSize.Width > 0 && e.NewSize.Height > 0) glow.RadiusY = StageGlowReach * e.NewSize.Width / e.NewSize.Height;
+                };
+            }
+            else
+            {
+                var tint = Brand.StageTint.Light;
+                var opacity = Brand.StageTint.LightOpacity;
+                wash.Background = new LinearGradientBrush
                 {
                     StartPoint = new Windows.Foundation.Point(0, 0),
                     EndPoint = new Windows.Foundation.Point(0.6, 0.5),
                     GradientStops =
                     {
                         new GradientStop { Color = Brand.Rgb(tint, opacity), Offset = 0 },
+                        new GradientStop { Color = Brand.Rgb(tint, opacity * 0.4), Offset = 0.5 },
                         new GradientStop { Color = Brand.Rgb(tint, 0), Offset = 1 },
                     },
-                },
-            });
+                };
+            }
+            holder.Children.Add(wash);
         }
         holder.Children.Add(new Border { Padding = new Thickness(Card.FeaturePadding), Child = content });
         return HomeCard(holder);
     }
+
+    /// <summary>The Dark glow's opacity, and how far out it reaches as a share of the band's width.</summary>
+    private const double StageGlowOpacity = 0.12;
+    private const double StageGlowReach = 0.45;
 
     /// <summary>
     /// "Hold [Fn] and speak": how to dictate, with the shortcut's keys as they are on the keyboard. The hands-free and
@@ -498,7 +527,12 @@ public sealed class HomePage : PageBase
         {
             if (width <= 0) return;
             left.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var fits = width - left.DesiredSize.Width - Space.XL >= TrendChart.ColumnWidth;
+            var room = width - left.DesiredSize.Width - Space.XL;
+            var fits = room >= TrendChart.ColumnWidth;
+            // Beside the figure the bars take the room it leaves, 320 to 560 (round 9b: at 1600 the band had 420 px of
+            // nothing between them); under it, as wide as the band up to 560, from its left edge. Always a width: the
+            // bars' Canvas asks for none, so without one the chart shrank to its label and the bars to 1 px (round 9b).
+            chart.Width = fits ? Math.Min(TrendChart.MaxColumnWidth, room) : Math.Min(TrendChart.MaxColumnWidth, width);
             if (wide == fits) return;
             wide = fits;
             grid.ColumnSpacing = fits ? Space.XL : Space.S;
@@ -507,10 +541,8 @@ public sealed class HomePage : PageBase
             Grid.SetColumn(chart, fits ? 1 : 0);
             Grid.SetColumnSpan(chart, fits ? 1 : 2);
             chart.HorizontalAlignment = fits ? HorizontalAlignment.Right : HorizontalAlignment.Left;
-            chart.Width = fits ? TrendChart.ColumnWidth : double.NaN;
             // Beside the figure the bars share the column with Open Scratchpad above them: room kept for it.
             chart.Margin = fits ? new Thickness(0, Space.XXL + Space.S, 0, 0) : new Thickness(0);
-            chart.MaxWidth = TrendChart.ColumnWidth;
         }
         Fit(Body.ActualWidth - 2 * Card.FeaturePadding);
         if (wide is null) Fit(NarrowWidth);
@@ -555,12 +587,14 @@ public sealed class HomePage : PageBase
     }
 
     /// <summary>
-    /// The band before the first dictation: the hotkey line in Title, what happens when you let go, Open Scratchpad; the
-    /// setup checklist on the right, 300 wide (under it when the page is narrow).
+    /// The band before the first dictation: the hotkey line in Title, what happens when you let go (wrapping at 300),
+    /// Open Scratchpad; the setup checklist on the right, 300 wide, wherever the intro fits beside it (macOS:
+    /// <c>ViewThatFits</c>), and under it otherwise, the line then full width.
     /// </summary>
     private Grid FirstRunStage()
     {
         var line = Ui.Text(UiLines.FirstRunLine, TextRole.Body, foreground: Ui.Secondary, wrap: true);
+        line.HorizontalAlignment = HorizontalAlignment.Left;
         var scratchpad = ScratchpadButton();
         scratchpad.HorizontalAlignment = HorizontalAlignment.Left;
         scratchpad.Margin = new Thickness(0, Space.S, 0, 0);
@@ -584,7 +618,12 @@ public sealed class HomePage : PageBase
         void Fit(double width)
         {
             if (width <= 0) return;
-            var fits = width >= NarrowWidth - 2 * Card.FeaturePadding;
+            // The intro as it is beside the checklist, its line wrapping at 300 (round 9b: a fixed threshold stacked
+            // the checklist under the intro where macOS sets them side by side).
+            line.MaxWidth = IntroLineWidth;
+            intro.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var fits = intro.DesiredSize.Width + Space.XL + ChecklistWidth <= width;
+            line.MaxWidth = fits ? IntroLineWidth : double.PositiveInfinity;
             if (wide == fits) return;
             wide = fits;
             grid.ColumnSpacing = fits ? Space.XL : 0;
@@ -605,19 +644,21 @@ public sealed class HomePage : PageBase
     private List<SetupChecklist.Item> Checklist()
     {
         var issues = SetupIssues.Current(_settings);
-        SetupChecklist.Item Step(SetupStep step, SettingsPage? page)
+        SetupChecklist.Item Step(SetupStep step, SettingsPage? page, string? title = null)
         {
             Action? action = null;
             if (page is { } blocking) action = () => Fix(blocking);
-            return new SetupChecklist.Item(step.ToString(), step.Title(),
+            return new SetupChecklist.Item(step.ToString(), title ?? step.Title(),
                                            page is null ? SetupChecklist.StepState.Done : SetupChecklist.StepState.Blocking,
                                            step.ActionTitle(), action);
         }
         SettingsPage? keyIssue = issues.Where(i => i.Page != SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
+        // The key's step names the provider while it blocks ("No API key for OpenRouter", as 2.14.1 said).
+        var keyText = issues.Where(i => i.Page != SettingsPage.General).Select(i => i.Text).FirstOrDefault();
         SettingsPage? microphoneIssue = issues.Where(i => i.Page == SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
         return
         [
-            Step(SetupStep.ApiKey, keyIssue),
+            Step(SetupStep.ApiKey, keyIssue, keyText),
             Step(SetupStep.Microphone, microphoneIssue),
             Step(SetupStep.Accessibility, null),
             new SetupChecklist.Item(SetupStep.FirstDictation.ToString(), SetupStep.FirstDictation.Title(),
@@ -659,14 +700,15 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// Words dictated, speaking speed, dictations and this month's spend (round 9): one figure each, its line under it.
-    /// This month's tile opens the rest of the spend (today, the month's split, all time, the price list's date) on a
-    /// click; the monthly limit's bar is on the tile itself while a limit is set.
+    /// This month's opens the rest of the spend (today, the month's split, all time, the price list's date) on a click, a
+    /// chevron after its label saying so; the monthly limit's bar is under its figure while a limit is set. Four tiles
+    /// from <see cref="NarrowWidth"/> up; under it one card with the four side by side between hairlines (round 9b: two by
+    /// two, each tile two-thirds empty, the grid cost 240 px of the default window for four numbers).
     /// </summary>
     private Grid StatTiles(UsageTotals all, UsageTotals todayTotals, UsageTotals month, int wpm, (int Current, int Longest) streaks)
     {
-        var words = new StatTile(L("总字数", "Words dictated"), UsageFormat.Count(all.Words),
-                                 L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today"));
-        ToolTipService.SetToolTip(words, L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month"));
+        var wordsTrend = L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today");
+        var wordsHelp = L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month");
 
         var speed = all.SpeakingWordsPerMinute;
         string speedLine;
@@ -680,36 +722,148 @@ public sealed class HomePage : PageBase
             speedLine = L("说几句就能算出来", "Dictate a little to see it");
         }
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
-        var speaking = new StatTile(L("说话速度", "Speaking speed"),
-                                    perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm"), speedLine);
+        var speedValue = perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm");
 
         // The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
-        var dictations = new StatTile(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations),
-                                      streaks.Current > 0 ? L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak")
-                                                          : L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days"));
-        if (streaks.Current > 0) ToolTipService.SetToolTip(dictations, L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days"));
+        var dictationsTrend = streaks.Current > 0 ? L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak")
+                                                  : L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
+        string? dictationsHelp = streaks.Current > 0 ? L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days") : null;
 
         var limit = _settings.ActiveSpendLimit;
-        var spendTile = new StatTile(L("本月", "This month"), UsageFormat.Spend(month.Cost),
-                                     limit is null && month.Cost > 0 ? SplitText(month) : null,
-                                     limit is { } cap ? LimitBar(month.Cost, cap, new Thickness(0)) : null);
-        var spend = new Button
-        {
-            Content = spendTile,
-            Padding = new Thickness(0),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-            Flyout = new Flyout { Content = SpendDetails(todayTotals, month, all, limit), Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom },
-        };
-        AutomationProperties.SetName(spend, $"{L("本月", "This month")} {UsageFormat.Spend(month.Cost)}");
-        AutomationProperties.SetHelpText(spend, L("花费", "Spend"));
-        ToolTipService.SetToolTip(spend, L("花费", "Spend"));
+        var monthValue = UsageFormat.Spend(month.Cost);
+        var monthTrend = limit is null && month.Cost > 0 ? SplitText(month) : null;
 
-        return TileGrid([words, speaking, dictations, spend], Body.ActualWidth);
+        // This month's tile or column as the button that opens the rest of the spend.
+        Button SpendButton(UIElement content)
+        {
+            var spend = new Button
+            {
+                Content = content,
+                Padding = new Thickness(0),
+                Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                BorderThickness = new Thickness(0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Stretch,
+                Flyout = new Flyout { Content = SpendDetails(todayTotals, month, all, limit), Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom },
+            };
+            AutomationProperties.SetName(spend, $"{L("本月", "This month")} {monthValue}");
+            AutomationProperties.SetHelpText(spend, L("花费", "Spend"));
+            ToolTipService.SetToolTip(spend, L("花费", "Spend"));
+            return spend;
+        }
+        UIElement? LimitAccessory() => limit is { } cap ? LimitBar(month.Cost, cap, new Thickness(0)) : null;
+
+        FrameworkElement Tiles()
+        {
+            var words = new StatTile(L("总字数", "Words dictated"), UsageFormat.Count(all.Words), wordsTrend);
+            ToolTipService.SetToolTip(words, wordsHelp);
+            var speaking = new StatTile(L("说话速度", "Speaking speed"), speedValue, speedLine);
+            var dictations = new StatTile(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations), dictationsTrend);
+            if (dictationsHelp != null) ToolTipService.SetToolTip(dictations, dictationsHelp);
+            var spendTile = new StatTile(L("本月", "This month"), monthValue, monthTrend, LimitAccessory());
+            // The chevron at the tile's top-right, on the label's line.
+            var chevron = OpensChevron();
+            chevron.HorizontalAlignment = HorizontalAlignment.Right;
+            chevron.VerticalAlignment = VerticalAlignment.Top;
+            chevron.Margin = new Thickness(0, Space.L, Space.L, 0);
+            return TileGrid([words, speaking, dictations, SpendButton(new Grid { Children = { spendTile, chevron } })], NarrowWidth);
+        }
+
+        FrameworkElement Strip()
+        {
+            var words = StatColumn(L("总字数", "Words dictated"), UsageFormat.Count(all.Words), wordsTrend);
+            ToolTipService.SetToolTip(words, wordsHelp);
+            var speaking = StatColumn(L("说话速度", "Speaking speed"), speedValue, speedLine);
+            var dictations = StatColumn(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations), dictationsTrend);
+            if (dictationsHelp != null) ToolTipService.SetToolTip(dictations, dictationsHelp);
+            var spend = SpendButton(StatColumn(L("本月", "This month"), monthValue, monthTrend, LimitAccessory(), opens: true));
+            var row = new Grid();
+            FrameworkElement[] cells = [words, speaking, dictations, spend];
+            for (var i = 0; i < cells.Length; i++)
+            {
+                if (i > 0)
+                {
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
+                    var rule = new Microsoft.UI.Xaml.Shapes.Rectangle
+                    {
+                        Width = 1,
+                        Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
+                        Margin = new Thickness(0, Space.L, 0, Space.L),
+                        VerticalAlignment = VerticalAlignment.Stretch,
+                    };
+                    AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
+                    Grid.SetColumn(rule, row.ColumnDefinitions.Count - 1);
+                    row.Children.Add(rule);
+                }
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                Grid.SetColumn(cells[i], row.ColumnDefinitions.Count - 1);
+                row.Children.Add(cells[i]);
+            }
+            return HomeCard(row);
+        }
+
+        var host = new Grid();
+        var shownNarrow = (bool?)null;
+        void Lay(double width)
+        {
+            if (width <= 0) return;
+            var narrow = width < NarrowWidth;
+            if (shownNarrow == narrow) return;
+            shownNarrow = narrow;
+            host.Children.Clear();
+            host.Children.Add(narrow ? Strip() : Tiles());
+        }
+        Lay(Body.ActualWidth > 0 ? Body.ActualWidth : NarrowWidth);
+        host.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        return host;
+    }
+
+    /// <summary>
+    /// A figure in the stat strip: the stat tile's label, figure, line and accessory, without a card of its own, a
+    /// quarter of the strip's width. <paramref name="opens"/> puts a chevron after the label (This month, which opens the
+    /// spend). The figure is scaled down whole where the column is narrower than it, never clipped.
+    /// </summary>
+    private static StackPanel StatColumn(string label, string value, string? trend, UIElement? accessory = null, bool opens = false)
+    {
+        var caption = Ui.Text(label, TextRole.Caption, Ui.Secondary);
+        caption.MaxLines = 1;
+        caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
+        if (opens) head.Children.Add(OpensChevron());
+        var figure = new Viewbox
+        {
+            Child = FigureRuns.Text(value, TextRole.Stat),
+            Stretch = Stretch.Uniform,
+            StretchDirection = StretchDirection.DownOnly,
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, figure } };
+        if (!string.IsNullOrEmpty(trend))
+        {
+            var line = Ui.Text(trend, TextRole.Caption, Ui.Secondary);
+            line.MaxLines = 1;
+            line.TextTrimming = TextTrimming.CharacterEllipsis;
+            column.Children.Add(line);
+        }
+        if (accessory != null) column.Children.Add(accessory);
+        // So that all of the column counts for its tooltip, not only its text.
+        column.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        column.MinHeight = StatTile.TileHeight;
+        return column;
+    }
+
+    /// <summary>The small chevron after This month's label (a right chevron turned down): it opens the rest of the spend.</summary>
+    private static FontIcon OpensChevron()
+    {
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        chevron.RenderTransform = new RotateTransform { Angle = 90 };
+        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAccessibilityView(chevron, AccessibilityView.Raw);
+        return chevron;
     }
 
     /// <summary>
@@ -755,12 +909,13 @@ public sealed class HomePage : PageBase
     // MARK: Modes
 
     /// <summary>
-    /// The four modes (round 9 §4.2) under their caption: each tile's switch is the setting itself, and the rest of the
-    /// tile lands on that setting's row, as settings search does.
+    /// The four modes (round 9 §4.2) under their title, a section title as Recent's and Activity's are (round 9b: a grey
+    /// caption outside any card read as an orphan): each tile's switch is the setting itself, and the rest of the tile
+    /// lands on that setting's row, as settings search does.
     /// </summary>
     private StackPanel ModesRow()
     {
-        var caption = Ui.Text(HomeModes.SectionTitle, TextRole.Caption, foreground: Ui.Secondary);
+        var caption = Ui.Text(HomeModes.SectionTitle, TextRole.Headline);
         AutomationProperties.SetHeadingLevel(caption, AutomationHeadingLevel.Level2);
         var tiles = new List<FrameworkElement>();
         foreach (var mode in HomeModes.All)
@@ -1497,14 +1652,15 @@ internal sealed class ActivityHeatmap : UserControl
 
     public ActivityHeatmap()
     {
-        MinHeight = 7 * (MinCell + Gap) + Space.XXXL;
+        // The month row and seven rows of the least square (the legend is in the card's header).
+        MinHeight = 7 * (MinCell + Gap) + Space.L;
         SizeChanged += (_, e) =>
         {
             if (MetricsFor(e.NewSize.Width) != _metrics) Render();
         };
         // The amber is the theme's: drawn again when it changes.
         ActualThemeChanged += (_, _) => Render();
-        // The "?" under the grid shows while the pointer is over the grid (it's always there for the keyboard).
+        // The "?" in the grid's corner shows while the pointer is over the grid (it's always there for the keyboard).
         PointerEntered += (_, _) => SetPointerInside(true);
         PointerExited += (_, _) => SetPointerInside(false);
     }
@@ -1518,17 +1674,13 @@ internal sealed class ActivityHeatmap : UserControl
     private string? _firstRunCaption;
 
     /// <summary>
-    /// Before the first dictation: the card's caption, which is then what Narrator reads for the grid, and no legend or
-    /// "?" under it (every square is empty).
+    /// Before the first dictation: the card's caption, which is then what Narrator reads for the grid, and no "?" in its
+    /// corner (every square is empty).
     /// </summary>
     public string? FirstRunCaption
     {
         get => _firstRunCaption;
-        set
-        {
-            _firstRunCaption = value;
-            MinHeight = 7 * (MinCell + Gap) + (value is null ? Space.XXXL : Space.L);
-        }
+        set => _firstRunCaption = value;
     }
 
     public UsageLedger? Ledger
@@ -1555,15 +1707,47 @@ internal sealed class ActivityHeatmap : UserControl
 
     /// <summary>
     /// For the width after the weekday labels W: weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53), and
-    /// cell = min(14, ⌊(W − gap·(weeks − 1)) / weeks⌋). Nothing before the control has a width.
+    /// cell = min(14, (W − gap·(weeks − 1)) / weeks), not rounded down, so the grid reaches the card's right edge (round
+    /// 9b: 53 weeks of 13 left 50 px over). Nothing before the control has a width.
     /// </summary>
     internal static (int Weeks, double Cell) MetricsFor(double width)
     {
         if (width <= 0) return (0, MinCell);
         var available = Math.Max(0, width - LabelWidth);
         var weeks = Math.Clamp((int)Math.Floor((available + Gap) / (MinCell + Gap)), 4, 53);
-        var cell = Math.Clamp(Math.Floor((available - Gap * (weeks - 1)) / weeks), MinCell, MaxCell);
+        var cell = Math.Clamp((available - Gap * (weeks - 1)) / weeks, MinCell, MaxCell);
         return (weeks, cell);
+    }
+
+    /// <summary>
+    /// The grid's legend, in its card's header: "Less", the five shades, "More", in squares of the grid's least size.
+    /// Made again with the page when the theme changes.
+    /// </summary>
+    internal static StackPanel Legend(ElementTheme theme)
+    {
+        var highContrast = Brand.HighContrast;
+        var radius = new CornerRadius(MinCell / 4);
+        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, VerticalAlignment = VerticalAlignment.Center };
+        // A StackPanel has no automation peer, so its texts are hidden one by one; the squares (Borders) have none.
+        var less = Ui.Text(L("少", "Less"), TextRole.Caption, foreground: Ui.Secondary);
+        AutomationProperties.SetAccessibilityView(less, AccessibilityView.Raw);
+        less.Margin = new Thickness(0, 0, Gap, 0);
+        less.VerticalAlignment = VerticalAlignment.Center;
+        legend.Children.Add(less);
+        for (var level = 0; level <= 4; level++)
+        {
+            legend.Children.Add(new Border
+            {
+                Width = MinCell, Height = MinCell, CornerRadius = radius, Background = Shade(level, theme, highContrast),
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        var more = Ui.Text(L("多", "More"), TextRole.Caption, foreground: Ui.Secondary);
+        more.Margin = new Thickness(Gap, 0, 0, 0);
+        more.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAccessibilityView(more, AccessibilityView.Raw);
+        legend.Children.Add(more);
+        return legend;
     }
 
     private void Render()
@@ -1639,33 +1823,17 @@ internal sealed class ActivityHeatmap : UserControl
             }
         }
 
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Gap, HorizontalAlignment = HorizontalAlignment.Right };
-        // A StackPanel has no automation peer, so its texts are hidden one by one; the squares (Borders) have none.
-        var less = Ui.Text(L("少", "Less"), TextRole.Caption, foreground: Ui.Secondary);
-        AutomationProperties.SetAccessibilityView(less, AccessibilityView.Raw);
-        less.Margin = new Thickness(0, 0, Gap, 0);
-        less.VerticalAlignment = VerticalAlignment.Center;
-        legend.Children.Add(less);
-        for (var level = 0; level <= 4; level++)
-        {
-            legend.Children.Add(new Border
-            {
-                Width = cellSize, Height = cellSize, CornerRadius = radius, Background = Shade(level, theme, highContrast),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-        var more = Ui.Text(L("多", "More"), TextRole.Caption, foreground: Ui.Secondary);
-        more.Margin = new Thickness(Gap, 0, 0, 0);
-        more.VerticalAlignment = VerticalAlignment.Center;
-        AutomationProperties.SetAccessibilityView(more, AccessibilityView.Raw);
-        legend.Children.Add(more);
-
         // One element for Narrator, the summary, instead of an unnamed square per day; the same summary behind a "?"
-        // for the keyboard (the grid can't take focus), shown while the pointer is over the grid like a row's "?".
+        // for the keyboard (the grid can't take focus), in the grid's empty top-left corner over the weekday labels,
+        // shown while the pointer is over the grid like a row's "?". The legend is in the card's header (Legend).
         var summary = _firstRunCaption ?? Summary(ActivitySummary.Of(columns));
-        var help = new HelpTip(summary, L("活跃度", "Activity")) { Revealed = _pointerInside, HorizontalAlignment = HorizontalAlignment.Left };
+        var help = new HelpTip(summary, L("活跃度", "Activity"))
+        {
+            Revealed = _pointerInside,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+        };
         _help = _firstRunCaption is null ? help : null;
-        var footer = new Grid { Children = { help, legend } };
 
         _bubble.Visibility = Visibility.Collapsed;
         _hovered = null;
@@ -1673,13 +1841,12 @@ internal sealed class ActivityHeatmap : UserControl
         var host = new SummaryHost { Content = new Grid { Children = { grid, _overlay } } };
         AutomationProperties.SetName(host, summary);
         // A transparent fill, so the pointer between two squares is still over the grid (the "?" doesn't flicker).
-        var content = new StackPanel
+        var content = new Grid
         {
-            Spacing = Space.S,
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
             Children = { host },
         };
-        if (_firstRunCaption is null) content.Children.Add(footer);
+        if (_firstRunCaption is null) content.Children.Add(help);
         Content = content;
     }
 
@@ -1813,17 +1980,20 @@ internal sealed class ActivityHeatmap : UserControl
 /// with words in the heatmap's middle amber (<see cref="Brand.Heat2"/>), today in full amber (its top shade), a day
 /// without a 2 px stub so the baseline reads, and a dashed line at the average of the days with words. No numbers on the
 /// chart; "Last 30 days" under it. Narrator reads it as one picture named "Last 30 days: 18,240 words, 412 today". The
-/// numbers are written here rather than as design tokens (WO-16): 72 px tall in a 320 px column (round 9's stage band), 3 px gaps, bars at most 10 px wide with
-/// Fluent's smallest radius (2).
+/// numbers are written here rather than as design tokens (WO-16): 72 px tall in a column of 320 to 560 px (round 9's
+/// stage band; round 9b lets it take the room the hero figure leaves), 3 px gaps, bars at most 16 px wide with Fluent's
+/// smallest radius (2).
 /// </summary>
 internal sealed class TrendChart : UserControl
 {
     public const int Days = 30;
-    /// <summary>The chart's column in the stage band (round 9).</summary>
+    /// <summary>The chart's least column in the stage band, beside the figure (round 9).</summary>
     public const double ColumnWidth = 320;
+    /// <summary>The widest it grows, beside the figure in a wide band or under it in a narrow one (round 9b).</summary>
+    public const double MaxColumnWidth = 560;
     private const double ChartHeight = 72;
     private const double Gap = 3;
-    private const double MaxBar = 10;
+    private const double MaxBar = 16;
     private const double BarRadius = 2;
     private const double Stub = 2;
     private readonly int[] _words;
@@ -1848,7 +2018,7 @@ internal sealed class TrendChart : UserControl
         ActualThemeChanged += (_, _) => Render(ActualWidth);
     }
 
-    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 10 px and then set against the trailing edge, with the average line across them.</summary>
+    /// <summary>The bars, each (width − 29 × 3) / 30 wide up to 16 px and then set against the trailing edge, with the average line across them.</summary>
     private void Render(double width)
     {
         _bars.Children.Clear();

@@ -303,8 +303,9 @@ public sealed class StatTile : UserControl
 }
 
 /// <summary>
-/// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline, the chord or state in
-/// secondary Caption, and a switch at the end with no On/Off text. The switch is the setting itself: the page sets
+/// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on one line, the chord or
+/// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
+/// and a switch at the end with no On/Off text. The switch is the setting itself: the page sets
 /// <see cref="Switch"/>'s IsOn and handles its Toggled as the setting's own row does. Clicking the rest of the tile calls
 /// <c>open</c>, which lands on that row, as settings search does.
 /// </summary>
@@ -325,7 +326,8 @@ public sealed class ModeTile : UserControl
         var name = Ui.Text(title, TextRole.Headline);
         name.MaxLines = 1;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        _caption.MaxLines = 1;
+        _caption.MaxLines = 2;
+        _caption.TextWrapping = TextWrapping.WrapWholeWords;
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
         Caption = caption;
         var body = new Button
@@ -335,13 +337,8 @@ public sealed class ModeTile : UserControl
             Padding = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Content = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = Space.M,
-                Children = { icon, new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { name, _caption } } },
-            },
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = TileBody(icon, name),
         };
         body.Click += (_, _) => open();
         AutomationProperties.SetName(body, title);
@@ -368,6 +365,33 @@ public sealed class ModeTile : UserControl
 
     /// <summary>The chord or state under the title.</summary>
     public string Caption { set => _caption.Text = value; }
+
+    /// <summary>
+    /// The glyph, then the title over the caption in the width that's left (a Grid, not a horizontal StackPanel, which
+    /// would give the caption all the width it asks for, so it never wrapped).
+    /// </summary>
+    private Grid TileBody(FontIcon icon, TextBlock name)
+    {
+        var words = new StackPanel
+        {
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+            // Off the card's edges when the caption takes two lines.
+            Padding = new Thickness(0, Space.S, 0, Space.S),
+            Children = { name, _caption },
+        };
+        Grid.SetColumn(words, 1);
+        return new Grid
+        {
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { icon, words },
+        };
+    }
 }
 
 /// <summary>

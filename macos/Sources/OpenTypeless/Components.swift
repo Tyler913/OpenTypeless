@@ -337,10 +337,11 @@ enum ModeTileStyle {
     var height: CGFloat { self == .regular ? 72 : 56 }
 }
 
-/// One of Home's mode tiles (round 9): a 20 pt glyph in its page's hue, the title in `headline`, the chord or state in
-/// secondary `caption`, and a small switch at the end. The switch is the setting itself (the page passes the same
-/// binding its row uses); clicking the rest of the tile calls `open`, which lands on that row
-/// (`navigation.land(on:)`), as settings search does.
+/// One of Home's mode tiles (round 9): a 20 pt outline glyph in its page's hue, centred in a 24 pt square so the four
+/// line up whatever their symbol's own width, the title in `headline` on one line, the chord or state in secondary
+/// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), and a small switch
+/// at the end. The switch is the setting itself (the page passes the same binding its row uses); clicking the rest of
+/// the tile calls `open`, which lands on that row (`navigation.land(on:)`), as settings search does.
 struct ModeTile: View {
     let title: String
     let caption: String
@@ -356,14 +357,21 @@ struct ModeTile: View {
                 Button(action: open) {
                     HStack(spacing: Space.m) {
                         Image(systemName: symbol ?? PageHue.symbol(page))
+                            .symbolVariant(.none)
                             .font(.icon(IconSize.large))
+                            .imageScale(.medium)
                             .foregroundStyle(PageHue.color(page))
-                            .frame(width: IconSize.large + Space.xs)
+                            .frame(width: IconSize.hero, height: IconSize.hero)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(title).textStyle(.headline).lineLimit(1)
-                            Text(caption).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(caption)
+                                .textStyle(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
+                        .padding(.vertical, Space.s)
                         Spacer(minLength: 0)
                     }
                     .contentShape(Rectangle())

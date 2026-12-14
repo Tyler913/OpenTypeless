@@ -57,7 +57,10 @@ struct HomePage: View {
                 ModesRow(settings: settings, navigation: navigation)
                 if !ledger.isEmpty {
                     let streaks = ledger.streaks(today: today)
+                    // The legend at the header's end (§4.2), so the grid ends the card.
                     SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
+                        ActivityLegend()
+                    } content: {
                         ActivityHeatmap(ledger: ledger, today: today)
                             .padding(.horizontal, Space.l)
                             .padding(.bottom, Space.l)
@@ -105,13 +108,15 @@ struct HomePage: View {
     }
 
     /// The first-run checklist (round 9): the setup issues that block a dictation, each with its Fix or Grant…, done
-    /// once it's solved, and the first dictation.
+    /// once it's solved, and the first dictation. The key's step names the provider while it blocks ("No API key for
+    /// OpenRouter", as 2.14.1 said), so it's plain which key is meant.
     private func checklist(ledger: UsageLedger) -> [SetupChecklist.Item] {
         let issues = SetupIssue.current(settings: settings, permissions: permissions)
         func item(_ step: SetupStep, issue: SetupIssue?) -> SetupChecklist.Item {
             var action: (() -> Void)? = nil
             if let issue { action = { fix(issue) } }
-            return SetupChecklist.Item(id: "\(step)", title: step.title, state: issue == nil ? .done : .blocking,
+            let title = (step == .apiKey ? issue?.text : nil) ?? step.title
+            return SetupChecklist.Item(id: "\(step)", title: title, state: issue == nil ? .done : .blocking,
                                        actionTitle: step.actionTitle, action: action)
         }
         return [
@@ -184,23 +189,41 @@ struct SetupIssue: Identifiable {
 // MARK: - Stage band
 
 /// Home's stage band (round 9): the first card, at least 176 tall, with the voice colour's wash (`stage.tint`) from its
-/// top-leading corner to clear at 60 % of its width.
+/// top-leading corner: in Light a linear wash, 40 % of it halfway and clear at 60 % of its width; in Dark a round glow at 12 %, clear 45 % of
+/// the width out from the corner (round 9b: a linear wash over the dark card read as an olive-brown film).
 private struct StageBand<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.colorScheme) private var colorScheme
 
     static var minHeight: CGFloat { 176 }
+    /// The Dark glow's strength against the token's own (12 % of 14 %). Computed: a generic type has no stored statics.
+    private static var darkGlow: Double { 0.12 / 0.14 }
+    /// How far out the Dark glow reaches, as a share of the band's width.
+    private static var darkReach: CGFloat { 0.45 }
 
     var body: some View {
         Card {
             content
                 .padding(FeatureCardMetrics.padding)
                 .frame(maxWidth: .infinity, minHeight: Self.minHeight, alignment: .topLeading)
-                .background {
-                    LinearGradient(colors: [Brand.stageTint, Brand.stageTint.opacity(0)],
-                                   startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.5))
-                        .accessibilityHidden(true)
-                }
+                .background { wash.accessibilityHidden(true) }
                 .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        }
+    }
+
+    @ViewBuilder private var wash: some View {
+        if colorScheme == .dark {
+            GeometryReader { proxy in
+                RadialGradient(colors: [Brand.stageTint.opacity(Self.darkGlow), Brand.stageTint.opacity(0)],
+                               center: .topLeading, startRadius: 0,
+                               endRadius: max(1, proxy.size.width * Self.darkReach))
+            }
+        } else {
+            // 40 % of it halfway: a shorter, steeper ramp, as Windows draws it (where one long ramp showed bands).
+            LinearGradient(stops: [Gradient.Stop(color: Brand.stageTint, location: 0),
+                                   Gradient.Stop(color: Brand.stageTint.opacity(0.4), location: 0.5),
+                                   Gradient.Stop(color: Brand.stageTint.opacity(0), location: 1)],
+                           startPoint: .topLeading, endPoint: UnitPoint(x: 0.6, y: 0.5))
         }
     }
 }
@@ -258,13 +281,15 @@ private struct InUseStage: View {
                     hero
                 }
                 .fixedSize(horizontal: true, vertical: false)
-                Spacer(minLength: 0)
+                // The bars take the room the figure leaves, 320 to 560 wide (round 9b: at 1600 the band had 420 pt of
+                // nothing between them), against the trailing edge.
                 VStack(alignment: .trailing, spacing: Space.s) {
                     ScratchpadButton()
                     Spacer(minLength: 0)
                     TrendChart(words: trend)
-                        .frame(width: TrendChart.width)
+                        .frame(minWidth: TrendChart.width, maxWidth: TrendChart.maxWidth)
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
             }
             VStack(alignment: .leading, spacing: Space.m) {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s) {
@@ -273,8 +298,9 @@ private struct InUseStage: View {
                     ScratchpadButton()
                 }
                 hero
+                // Narrow: as wide as the band, up to 560.
                 TrendChart(words: trend)
-                    .frame(maxWidth: TrendChart.width)
+                    .frame(maxWidth: TrendChart.maxWidth)
             }
         }
     }
@@ -340,29 +366,36 @@ private struct FirstRunStage: View {
     let items: [SetupChecklist.Item]
 
     var body: some View {
+        // Side by side wherever the hotkey line and a 300 wide intro fit beside the checklist (round 9b: the line on one
+        // long row stacked the checklist under it even at the default size); stacked otherwise, the line full width.
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: Space.xl) {
-                intro.fixedSize(horizontal: true, vertical: false)
+                intro(lineWidth: Self.lineWidth)
+                    .fixedSize(horizontal: true, vertical: false)
                 Spacer(minLength: 0)
                 SetupChecklist(items: items)
                     .frame(width: Self.checklistWidth)
             }
             VStack(alignment: .leading, spacing: Space.l) {
-                intro
+                intro(lineWidth: nil)
                 SetupChecklist(items: items)
             }
         }
     }
 
     static let checklistWidth: CGFloat = 300
+    /// The intro's line beside the checklist: it wraps at this width.
+    static let lineWidth: CGFloat = 300
 
-    private var intro: some View {
+    /// The hotkey line, the line under it (wrapping at `lineWidth` when one is given) and Open Scratchpad.
+    private func intro(lineWidth: CGFloat?) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HotkeyLine(settings: settings, style: .title)
             Text(UiLines.firstRunLine)
                 .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(width: lineWidth, alignment: .leading)
             ScratchpadButton()
                 .padding(.top, Space.s)
         }
@@ -420,8 +453,10 @@ private struct TileGrid: Layout {
 }
 
 /// Words dictated, speaking speed, dictations and this month's spend (round 9): one figure each, its line under it.
-/// This month's tile opens the rest of the spend (today, the month's split, all time, the price list's date) on a
-/// click; the monthly limit's bar is on the tile itself while a limit is set.
+/// This month's opens the rest of the spend (today, the month's split, all time, the price list's date) on a click, a
+/// chevron after its label saying so; the monthly limit's bar is under its figure while a limit is set. Four tiles from
+/// `PageFrame.narrow` up; under it one card with the four side by side between hairlines (round 9b: two by two, each
+/// tile two-thirds empty, the grid cost 240 pt of the default window for four numbers).
 private struct StatTiles: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -432,43 +467,166 @@ private struct StatTiles: View {
     let streaks: (current: Int, longest: Int)
     let spendHelp: String
     @State private var showsSpend = false
+    /// The width the tiles have, which picks the tiles or the strip.
+    @State private var width: CGFloat = PageFrame.maxWidth
 
     var body: some View {
-        let speed = all.speakingWordsPerMinute
-        let limit = settings.activeSpendLimit
+        Group {
+            if width < PageFrame.narrow { strip } else { tiles }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    private var tiles: some View {
         TileGrid {
-            StatTile(label: L("总字数", "Words dictated"), value: UsageFormat.count(all.words),
-                     trend: L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today"))
-                .help(L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month"))
-            StatTile(label: L("说话速度", "Speaking speed"),
-                     value: speed.map { L("\(Int($0.rounded())) 字/分钟", "\(Int($0.rounded())) wpm") } ?? "—",
-                     trend: speed.map {
-                         let ratio = LocalNumbers.current.decimal($0 / Double(wpm), digits: 1)
-                         return L("是打字的 \(ratio) 倍", "\(ratio)× your typing speed")
-                     } ?? L("说几句就能算出来", "Dictate a little to see it"))
-            // The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
-            StatTile(label: L("听写次数", "Dictations"), value: UsageFormat.count(all.dictations),
-                     trend: streaks.current > 0
-                         ? L("连续 \(streaks.current) 天", "\(streaks.current)-day streak")
-                         : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days"))
-                .help(streaks.current > 0 ? L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days") : "")
-            Button { showsSpend.toggle() } label: {
-                StatTile(label: L("本月", "This month"), value: UsageFormat.spend(month.cost),
-                         trend: limit == nil && month.cost > 0 ? SpendSplit.text(month) : nil) {
-                    if let limit { LimitBar(spent: month.cost, limit: limit) }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(L("花费", "Spend"))
-            .accessibilityHint(L("花费", "Spend"))
-            .popover(isPresented: $showsSpend, arrowEdge: .bottom) {
-                SpendDetails(today: todayTotals, month: month, all: all, limit: limit, help: spendHelp) {
-                    showsSpend = false
-                    navigation.page = .models
-                }
+            StatTile(label: wordsLabel, value: wordsValue, trend: wordsTrend)
+                .help(wordsHelp)
+            StatTile(label: speedLabel, value: speedValue, trend: speedTrend)
+            StatTile(label: dictationsLabel, value: dictationsValue, trend: dictationsTrend)
+                .help(dictationsHelp)
+            spendButton {
+                StatTile(label: monthLabel, value: monthValue, trend: monthTrend) { limitBar }
+                    .overlay(alignment: .topTrailing) {
+                        OpensChevron().padding(Space.l)
+                    }
             }
         }
+    }
+
+    private var strip: some View {
+        Card {
+            HStack(alignment: .top, spacing: 0) {
+                StatColumn(label: wordsLabel, value: wordsValue, trend: wordsTrend)
+                    .help(wordsHelp)
+                StripRule()
+                StatColumn(label: speedLabel, value: speedValue, trend: speedTrend)
+                StripRule()
+                StatColumn(label: dictationsLabel, value: dictationsValue, trend: dictationsTrend)
+                    .help(dictationsHelp)
+                StripRule()
+                spendButton {
+                    StatColumn(label: monthLabel, value: monthValue, trend: monthTrend, opens: true) { limitBar }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// This month's tile or column as the button that opens the rest of the spend.
+    private func spendButton<TileLabel: View>(@ViewBuilder label: () -> TileLabel) -> some View {
+        Button { showsSpend.toggle() } label: {
+            label().contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .help(L("花费", "Spend"))
+        .accessibilityHint(L("花费", "Spend"))
+        .popover(isPresented: $showsSpend, arrowEdge: .bottom) {
+            SpendDetails(today: todayTotals, month: month, all: all, limit: settings.activeSpendLimit, help: spendHelp) {
+                showsSpend = false
+                navigation.page = .models
+            }
+        }
+    }
+
+    @ViewBuilder private var limitBar: some View {
+        if let limit = settings.activeSpendLimit { LimitBar(spent: month.cost, limit: limit) }
+    }
+
+    // The four figures, the same in the tiles and the strip.
+
+    private var wordsLabel: String { L("总字数", "Words dictated") }
+    private var wordsValue: String { UsageFormat.count(all.words) }
+    private var wordsTrend: String {
+        L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today")
+    }
+    private var wordsHelp: String {
+        L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month")
+    }
+
+    private var speedLabel: String { L("说话速度", "Speaking speed") }
+    private var speedValue: String {
+        all.speakingWordsPerMinute.map { L("\(Int($0.rounded())) 字/分钟", "\(Int($0.rounded())) wpm") } ?? "—"
+    }
+    private var speedTrend: String {
+        all.speakingWordsPerMinute.map {
+            let ratio = LocalNumbers.current.decimal($0 / Double(wpm), digits: 1)
+            return L("是打字的 \(ratio) 倍", "\(ratio)× your typing speed")
+        } ?? L("说几句就能算出来", "Dictate a little to see it")
+    }
+
+    private var dictationsLabel: String { L("听写次数", "Dictations") }
+    private var dictationsValue: String { UsageFormat.count(all.dictations) }
+    /// The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
+    private var dictationsTrend: String {
+        streaks.current > 0
+            ? L("连续 \(streaks.current) 天", "\(streaks.current)-day streak")
+            : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")
+    }
+    private var dictationsHelp: String {
+        streaks.current > 0 ? L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days") : ""
+    }
+
+    private var monthLabel: String { L("本月", "This month") }
+    private var monthValue: String { UsageFormat.spend(month.cost) }
+    private var monthTrend: String? {
+        settings.activeSpendLimit == nil && month.cost > 0 ? SpendSplit.text(month) : nil
+    }
+}
+
+/// A figure in the stat strip: the stat tile's label, figure, line and accessory, without a card of its own, a quarter
+/// of the strip's width. `opens` puts a chevron after the label (This month, which opens the spend).
+private struct StatColumn<Accessory: View>: View {
+    let label: String
+    let value: String
+    var trend: String? = nil
+    var opens = false
+    @ViewBuilder var accessory: Accessory
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.xs) {
+                Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if opens { OpensChevron() }
+            }
+            FigureText(value: value, style: .stat)
+                .minimumScaleFactor(0.6)
+            if let trend {
+                Text(trend).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            accessory
+        }
+        .padding(Space.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+extension StatColumn where Accessory == EmptyView {
+    init(label: String, value: String, trend: String? = nil) {
+        self.init(label: label, value: value, trend: trend) { EmptyView() }
+    }
+}
+
+/// The hairline between two of the strip's figures, inset from the card's top and bottom.
+private struct StripRule: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.hairline)
+            .frame(width: 1)
+            .frame(maxHeight: .infinity)
+            .padding(.vertical, Space.l)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The small chevron after This month's label: it opens the rest of the spend.
+private struct OpensChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.down")
+            .font(.icon(IconSize.small, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .accessibilityHidden(true)
     }
 }
 
@@ -514,8 +672,9 @@ private struct SpendDetails: View {
 
 // MARK: - Modes
 
-/// The four modes (round 9 §4.2) under their caption: each tile's switch is the setting itself, and the rest of the tile
-/// lands on that setting's row, as settings search does.
+/// The four modes (round 9 §4.2) under their title, a section title as Recent's and Activity's are (round 9b: a grey
+/// caption outside any card read as an orphan): each tile's switch is the setting itself, and the rest of the tile lands
+/// on that setting's row, as settings search does.
 private struct ModesRow: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -523,18 +682,25 @@ private struct ModesRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(HomeMode.sectionTitle)
-                .textStyle(.caption)
-                .foregroundStyle(.secondary)
+                .textStyle(.headline)
+                .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
             TileGrid {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
-                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: mode.symbol,
+                    ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {
                         navigation.land(on: anchor(mode))
                     }
                 }
             }
         }
+    }
+
+    /// The tile's glyph: the outline set at one size. Translate's own symbol ("translate") is a filled glyph half as wide
+    /// again as the others (round 9b), so the tile uses the outline bubble; `HomeMode.symbol` should follow (WO-44
+    /// report), and this then goes.
+    private func symbol(_ mode: HomeMode) -> String {
+        mode == .translate ? "character.bubble" : mode.symbol
     }
 
     /// "Fn + ⇧ → English" for Translate (the language once translation is on), "Fn + ⌃" for Edit selection, the fixed
@@ -821,18 +987,21 @@ private struct HomeCard<Content: View>: View {
 /// The last 30 days as bars, one a day ending today, scaled to the busiest of them, as Screen Time draws a week: a day
 /// with words in the heatmap's middle amber (`heat2`), today in full amber (its top shade), a day without a 2 pt stub so
 /// the baseline reads, and a dashed line at the average of the days with words. No numbers on the chart; "Last 30 days"
-/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a 320 pt column (round 9's
-/// stage band), 3 pt gaps, bars at most 10 pt wide with a 1.5 pt radius.
+/// under it. The numbers are written here rather than as design tokens (WO-16): 72 pt tall in a column of 320 to 560 pt
+/// (round 9's stage band; round 9b lets it take the room the hero figure leaves), 3 pt gaps, bars at most 16 pt wide
+/// with a 1.5 pt radius.
 private struct TrendChart: View {
     /// Words per day, oldest first; the last is today.
     let words: [Int]
 
     static let days = 30
-    /// The chart's column in the stage band.
+    /// The chart's least column in the stage band, beside the figure.
     static let width: CGFloat = 320
+    /// The widest it grows, beside the figure in a wide band or under it in a narrow one.
+    static let maxWidth: CGFloat = 560
     private static let height: CGFloat = 72
     private static let gap: CGFloat = 3
-    private static let maxBar: CGFloat = 10
+    private static let maxBar: CGFloat = 16
     private static let radius: CGFloat = 1.5
     private static let stub: CGFloat = 2
 
@@ -859,7 +1028,7 @@ private struct TrendChart: View {
         return L("最近 30 天：\(total) 字，今天 \(today) 字", "Last 30 days: \(total) words, \(today) today")
     }
 
-    /// The bars, each (width − 29 × 3) / 30 wide up to 10 pt and then set against the trailing edge, with the average
+    /// The bars, each (width − 29 × 3) / 30 wide up to 16 pt and then set against the trailing edge, with the average
     /// line across them.
     private func bars(width: CGFloat) -> some View {
         let count = max(1, words.count)
@@ -1273,8 +1442,8 @@ extension SectionCard where Trailing == EmptyView {
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
-    /// Before the first dictation: the card's caption, which is then what VoiceOver reads for the grid, and no legend
-    /// or "?" under it (every square is empty).
+    /// Before the first dictation: the card's caption, which is then what VoiceOver reads for the grid, and no "?"
+    /// in its corner (every square is empty).
     var firstRunCaption: String? = nil
     /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
     /// easy to miss on squares this small).
@@ -1298,11 +1467,12 @@ struct ActivityHeatmap: View {
         static let minCell: CGFloat = 11
         static let maxCell: CGFloat = 14
 
-        /// weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53); cell = min(14, ⌊(W − gap·(weeks − 1)) / weeks⌋).
+        /// weeks = clamp(⌊(W + gap) / (11 + gap)⌋, 4, 53); cell = min(14, (W − gap·(weeks − 1)) / weeks), not
+        /// rounded down, so the grid reaches the card's trailing edge (round 9b: 53 weeks of 13 left 50 pt over).
         init(available: CGFloat) {
             let w = max(0, available)
             let count = max(4, min(53, Int(((w + Self.gap) / (Self.minCell + Self.gap)).rounded(.down))))
-            let fitting = ((w - Self.gap * CGFloat(count - 1)) / CGFloat(count)).rounded(.down)
+            let fitting = (w - Self.gap * CGFloat(count - 1)) / CGFloat(count)
             weeks = count
             cell = max(Self.minCell, min(Self.maxCell, fitting))
         }
@@ -1337,22 +1507,15 @@ struct ActivityHeatmap: View {
                 // One element for VoiceOver, the summary, instead of an unlabelled square per day.
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary)
-            if firstRunCaption == nil {
-                HStack(spacing: gap) {
-                    // The same summary for the keyboard: the grid itself can't take focus. Shown while the pointer is
-                    // over the grid, like a row's "?".
-                    HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
-                    Spacer()
-                    Group {
-                        Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
-                        ForEach(0..<5) { level in
-                            RoundedRectangle(cornerRadius: cell / 4).fill(Self.shade(level)).frame(width: cell, height: cell)
-                        }
-                        Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+                // The same summary for the keyboard, the grid itself can't take focus: a "?" in the grid's empty
+                // top-leading corner, over the weekday labels, shown while the pointer is over the grid like a row's.
+                // The legend is in the card's header (`ActivityLegend`).
+                .overlay(alignment: .topLeading) {
+                    if firstRunCaption == nil {
+                        HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
+                            .frame(height: monthRow - gap)
                     }
-                    .accessibilityHidden(true)
                 }
-            }
         }
         .onHover { pointerInside = $0 }
     }
@@ -1477,6 +1640,25 @@ struct ActivityHeatmap: View {
         return item.dictations == 1
             ? L("\(date)：1 次听写 · \(words) 字", "\(date): 1 dictation · \(words) words")
             : L("\(date)：\(item.dictations) 次听写 · \(words) 字", "\(date): \(item.dictations) dictations · \(words) words")
+    }
+}
+
+/// The activity grid's legend, in its card's header: "Less", the five shades, "More", in squares of the grid's least
+/// size.
+private struct ActivityLegend: View {
+    private let cell = ActivityHeatmap.Metrics.minCell
+    private let gap = ActivityHeatmap.Metrics.gap
+
+    var body: some View {
+        HStack(spacing: gap) {
+            Text(L("少", "Less")).textStyle(.caption).foregroundStyle(.secondary).padding(.trailing, gap)
+            ForEach(0..<5) { level in
+                RoundedRectangle(cornerRadius: cell / 4).fill(ActivityHeatmap.shade(level)).frame(width: cell, height: cell)
+            }
+            Text(L("多", "More")).textStyle(.caption).foregroundStyle(.secondary).padding(.leading, gap)
+        }
+        .fixedSize()
+        .accessibilityHidden(true)
     }
 }
 

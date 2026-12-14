@@ -7423,5 +7423,23 @@
     "ru": "Ключ не нужен",
     "fr": "Aucune clé requise",
     "de": "Kein Schlüssel nötig"
+  },
+  "Right {0}": {
+    "ja": "右{0}",
+    "ko": "오른쪽 {0}",
+    "es": "{0} derecha",
+    "pt": "{0} direita",
+    "ru": "Правый {0}",
+    "fr": "{0} droite",
+    "de": "{0} rechts"
+  },
+  "Left {0}": {
+    "ja": "左{0}",
+    "ko": "왼쪽 {0}",
+    "es": "{0} izquierda",
+    "pt": "{0} esquerda",
+    "ru": "Левый {0}",
+    "fr": "{0} gauche",
+    "de": "{0} links"
   }
 }

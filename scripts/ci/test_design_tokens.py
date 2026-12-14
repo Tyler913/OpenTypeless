@@ -79,7 +79,7 @@ REQUIRED_TOKENS = {
 # Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
 REQUIRED_PLATFORM_TOKENS = {
-    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "shadow.card"},
+    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card"},
     "Windows": set(),
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).

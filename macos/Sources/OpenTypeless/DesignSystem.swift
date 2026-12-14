@@ -117,6 +117,10 @@ enum Hue {
 enum Surface {
     static let canvas = Color.dynamic(light: 0xF3F3F5, dark: 0x1C1C1E) // token: surface.canvas
     static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
+    /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
+    /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
+    /// sidebar flashed dark and grey as the window opened from the menu-bar panel.
+    static let sidebar = Color.dynamic(light: 0xE9E9EC, dark: 0x151517) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }

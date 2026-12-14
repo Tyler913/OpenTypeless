@@ -277,7 +277,7 @@ struct SettingsDetailView: View {
     }
 }
 
-/// Native sidebar list — on macOS 26+ this is drawn as a floating Liquid Glass panel. The selection is the List's own
+/// Native sidebar list on its own opaque surface (WO-43; on 2.14.1 a floating Liquid Glass panel). The selection is the List's own
 /// (`List(selection:)` bound to `navigation.page`), so the arrow keys, type-select, Full Keyboard Access and VoiceOver's
 /// "selected" come from the system's table as before; only its drawing is the app's. The system draws a focused sidebar's
 /// selection in the accent, ink: a near-black slab in Light mode, which turned light grey whenever another view had the
@@ -356,6 +356,10 @@ struct SettingsSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        // An opaque sidebar of the app's own colour (WO-43), not the system's glass: nothing under or behind it, and no
+        // key or active state, changes what it draws.
+        .scrollContentBackground(.hidden)
+        .background(Surface.sidebar.ignoresSafeArea())
         // The status chip, pinned 12 from the sidebar's foot (round 9).
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SidebarStatusChip(status: status, navigation: navigation)
@@ -1331,8 +1335,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         PermissionsMonitor.shared.setWatching(false, by: .settingsWindow)
     }
 
-    /// An AppKit split view with a sidebar item: on macOS 26+ AppKit draws that sidebar as a floating
-    /// Liquid Glass panel, with the page content extending underneath it.
+    /// An AppKit split view: the sidebar beside the page on its own opaque surface (WO-43), not AppKit's floating Liquid
+    /// Glass sidebar panel.
     static func makeWindow(navigation: SettingsNavigation, controller: SessionController) -> NSWindow {
         let split = NSSplitViewController()
         let status = SidebarStatus(controller: controller)
@@ -1344,7 +1348,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         // every change, a settings form twice more per click.
         sidebarHost.sizingOptions = []
         detailHost.sizingOptions = []
-        let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
+        // WO-43: a plain split item, so AppKit draws no Liquid Glass panel for it; the sidebar paints its own opaque
+        // `Surface.sidebar`. The glass's material followed the window's key state and the content under it, and so
+        // changed several times as the window opened from the menu-bar panel (the owner's flicker, which CI's runners,
+        // with no glass, never showed). The legacy open (CI's before-and-after burst) keeps the glass panel.
+        let sidebar = SettingsOpenTrace.legacy ? NSSplitViewItem(sidebarWithViewController: sidebarHost)
+                                               : NSSplitViewItem(viewController: sidebarHost)
+        split.splitView.dividerStyle = .thin
         sidebar.minimumThickness = SidebarMetrics.width
         sidebar.maximumThickness = SidebarMetrics.width
         sidebar.canCollapse = false

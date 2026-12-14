@@ -23,22 +23,29 @@ struct GeneralPage: View {
     private var defaultMicrophone: Microphone? { status.snapshot.defaultMicrophone }
 
     var body: some View {
-        PageScaffold(page: .general) {
+        PageScaffold(page: .general, masthead: PageHue.subtitle(.general)) {
+            // The page's hero (round 9): the two permissions dictation needs, side by side as status tiles. Fine is quiet
+            // (one line each, a check and "Allowed"); a missing one says it's needed and offers Grant….
             CardSection(title: L("权限", "Permissions")) {
-                CardRow(icon: "mic", title: L("麦克风", "Microphone"), help: L("用来录下你的语音", "To record your voice")) {
-                    PermissionControl(granted: permissions.microphoneGranted) {
+                let compact = permissions.microphoneGranted && permissions.accessibilityGranted
+                HStack(spacing: 0) {
+                    PermissionTile(symbol: "mic", title: L("麦克风", "Microphone"),
+                                   help: L("用来录下你的语音", "To record your voice"),
+                                   granted: permissions.microphoneGranted, compact: compact) {
                         Permissions.requestMicrophone { _ in permissions.refresh() }
                         if AVAuthorizationDenied.isDenied { Permissions.openMicrophoneSettings() }
                     }
-                }
-                CardDivider()
-                CardRow(icon: "accessibility", title: L("辅助功能", "Accessibility"),
-                        help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor")) {
-                    PermissionControl(granted: permissions.accessibilityGranted) {
+                    Divider()
+                        .padding(.vertical, Space.m)
+                        .accessibilityHidden(true)
+                    PermissionTile(symbol: "accessibility", title: L("辅助功能", "Accessibility"),
+                                   help: L("用来监听快捷键，并把文字粘贴到光标处", "To listen for the shortcut and paste text at the cursor"),
+                                   granted: permissions.accessibilityGranted, compact: compact) {
                         Permissions.promptAccessibility()
                         Permissions.openAccessibilitySettings()
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
 
             // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
@@ -52,7 +59,7 @@ struct GeneralPage: View {
                                 "When a dictation has nowhere to go (no text field has focus, or you switched apps), it's copied to the clipboard as usual and also added to today's note in the Scratchpad. Open the Scratchpad from the menu bar."),
                         isOn: $settings.saveToScratchpad)
                 CardDivider()
-                CardRow(icon: "textformat", title: L("贴合前后文", "Fit to surrounding text"),
+                CardRow(icon: "character.cursor.ibeam", title: L("贴合前后文", "Fit to surrounding text"),
                         help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                                 "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                         isOn: $settings.fitToSurroundingText)
@@ -86,13 +93,13 @@ struct GeneralPage: View {
                 CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
                         help: L("录音条显示在你正在用的窗口所在的屏幕上。选「光标附近」时，它出现在正在输入的那一行下方（下方放不下就在上方），不会挡住这一行；读不到光标位置的应用里显示在屏幕底部。",
                                 "The capsule shows on the screen of the window you're working in. Near the text cursor puts it just below the line you're typing in (above it when there's no room below), never over it; in apps that don't say where the cursor is, it shows at the bottom of the screen.")) {
-                    Picker(L("录音条位置", "Capsule position"), selection: $settings.hudPosition) {
-                        ForEach(HUDPosition.allCases, id: \.self) { position in
-                            Text(position.title).tag(position)
-                        }
-                    }
-                    .labelsHidden()
-                    .fixedSize()
+                    // Where the capsule sits, drawn (round 9): a screen in miniature for each place, the picked one ringed.
+                    PicturePicker(selection: $settings.hudPosition, options: [
+                        PicturePicker<HUDPosition>.Option(value: .bottom, picture: .bottom),
+                        PicturePicker<HUDPosition>.Option(value: .top, picture: .top),
+                        PicturePicker<HUDPosition>.Option(value: .caret, picture: .nearText),
+                    ])
+                    .padding(.vertical, Space.xs)
                 }
                 CardDivider()
                 CardRow(icon: "timer", title: L("单次最长录音", "Maximum recording"),
@@ -115,7 +122,7 @@ struct GeneralPage: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 240)
+                    .frame(width: PickerWidth.long)
                 }
                 CardDivider()
                 CardRow(icon: "waveform", title: L("测试麦克风", "Test microphone"),
@@ -147,7 +154,7 @@ struct GeneralPage: View {
                         }
                     }
                     .labelsHidden()
-                    .fixedSize()
+                    .frame(width: PickerWidth.short)
                 }
                 CardDivider()
                 CardRow(icon: "power", title: L("登录时自动启动", "Open at login"),
@@ -262,10 +269,8 @@ private struct UpdatesSection: View {
                     help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
                             "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
                 HStack(spacing: Space.s) {
-                    Button(L("显示日志", "Show log")) { diagnostics.showLog() }
-                        .rowButton()
-                        .buttonStyle(.borderless)
-                        .foregroundStyle(.secondary)
+                    // Both actions bordered (round 9): bare text beside a bordered button read as two kinds of control.
+                    Button(L("显示日志", "Show log")) { diagnostics.showLog() }.rowButton()
                     Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }.rowButton()
                 }
             }
@@ -321,11 +326,26 @@ private struct UpdatesSection: View {
     }
 }
 
-/// Where the app comes from (WO-24), last on General as in settings-window apps: the repository and its licence, every
-/// release, and where to report a problem. The addresses are `ProjectLinks`'.
+/// Where the app comes from (WO-24), last on General as in settings-window apps: the app's tile, its name and licence
+/// (round 9: a footer card, not three look-alike rows), then the repository, every release, and where to report a
+/// problem, each a row with a borderless ↗ that opens it. The addresses are `ProjectLinks`'. The rows keep their titles,
+/// so settings search still lands on each.
 private struct AboutSection: View {
     var body: some View {
         CardSection(title: L("关于", "About")) {
+            HStack(spacing: Space.m) {
+                AppTile(size: 40)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("OpenTypeless").textStyle(.title3)
+                    Text(UiLines.openSourceLicence).textStyle(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: Space.m)
+            }
+            .accessibilityElement(children: .combine)
+            .rowPadding(.horizontal, RowMetrics.inset)
+            .rowPadding(.vertical, Space.l)
+            CardDivider(inset: RowMetrics.inset)
             AboutRow(icon: "chevron.left.forwardslash.chevron.right", title: L("项目主页", "Project page"),
                      help: L("开源，MIT 许可证", "Open source, MIT licence"),
                      action: L("打开项目主页", "Open the project page"),
@@ -345,7 +365,8 @@ private struct AboutSection: View {
 }
 
 /// A row of About: what the page is, a word about it behind the row's "?" (WO-32: the title says enough on its own),
-/// and an icon-only button that opens it in the browser, named (and with a tooltip saying) what it does.
+/// and at its end a borderless ↗ that opens it in the browser, as System Settings' links end (round 9: the bordered
+/// icon boxes read as checkboxes), named (and with a tooltip saying) what it does.
 private struct AboutRow: View {
     let icon: String
     let title: String
@@ -356,13 +377,101 @@ private struct AboutRow: View {
     var body: some View {
         CardRow(icon: icon, title: title, help: help) {
             Button { NSWorkspace.shared.open(url) } label: {
-                Image(systemName: "arrow.up.right.square").frame(width: IconSize.medium)
+                Image(systemName: "arrow.up.right")
+                    .font(.icon(IconSize.regular, weight: .semibold))
+                    .frame(width: IconSize.large, height: IconSize.large)
+                    .contentShape(Rectangle())
             }
-            // Bordered, as the links' copy buttons: a bare glyph read as decoration, not a button.
-            .buttonStyle(.bordered)
-            .rowButton()
+            .buttonStyle(.borderless)
+            .foregroundStyle(.secondary)
             .help(action)
             .accessibilityLabel(action)
+        }
+    }
+}
+
+/// The two widths a picker at a row's end takes (round 9 §4.0): short values (languages, Off / On) and long ones
+/// (devices, model IDs), so the right column has one edge.
+private enum PickerWidth {
+    static let short: CGFloat = 160
+    static let long: CGFloat = 280
+}
+
+/// A permission as one of the page's two hero tiles (round 9 §4.4): its glyph, its title in `headline` and, under it,
+/// its state: a check and "Allowed" in the secondary colour (no green: fine is the resting state), or a warning dot and
+/// "Needed for dictation" with Grant… at the tile's end. `compact` (both allowed) puts the state on the title's line, so
+/// a fine page stays quiet. A landing on the permission's row (settings search) lights the tile, as it lights a row.
+private struct PermissionTile: View {
+    let symbol: String
+    let title: String
+    let help: String
+    let granted: Bool
+    let compact: Bool
+    let grant: () -> Void
+    @Environment(\.settingsLanding) private var landing
+    @Environment(\.landingSection) private var section
+    @State private var hovering = false
+
+    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+                .font(.icon(compact ? IconSize.large : IconSize.hero))
+                .foregroundStyle(.secondary)
+                .frame(width: MastheadMetrics.tileSide / 2, height: MastheadMetrics.tileSide / 2)
+                .accessibilityHidden(true)
+            if compact {
+                titleLine
+                Spacer(minLength: Space.s)
+                state
+            } else {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    titleLine
+                    state
+                }
+                Spacer(minLength: Space.s)
+                if !granted {
+                    Button(L("授权…", "Grant…"), action: grant).rowButton()
+                }
+            }
+        }
+        .padding(.horizontal, Space.l)
+        .padding(.vertical, Space.m)
+        .frame(maxWidth: .infinity, minHeight: compact ? RowMetrics.minHeight + Space.s : Space.xxl * 2 + Space.s,
+               alignment: .leading)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+
+    private var titleLine: some View {
+        HStack(spacing: Space.xs) {
+            Text(title).textStyle(.headline).lineLimit(1)
+            HelpTip(text: help, topic: title, revealed: hovering)
+        }
+    }
+
+    @ViewBuilder private var state: some View {
+        if granted {
+            HStack(spacing: Space.xs) {
+                Image(systemName: "checkmark.circle")
+                    .font(.icon(IconSize.small))
+                    .accessibilityHidden(true)
+                Text(L("已允许", "Allowed")).textStyle(.caption)
+            }
+            .foregroundStyle(.secondary)
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+        } else {
+            HStack(spacing: Space.xs) {
+                Circle().fill(Brand.warning).frame(width: 6, height: 6).accessibilityHidden(true)
+                Text(L("听写需要它", "Needed for dictation"))
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 }
@@ -385,27 +494,4 @@ private struct ValueStepper: View {
 
 private enum AVAuthorizationDenied {
     static var isDenied: Bool { !Permissions.microphoneGranted && Permissions.microphoneAsked }
-}
-
-private struct PermissionControl: View {
-    let granted: Bool
-    let action: () -> Void
-
-    /// Granted: a quiet "Allowed" with a check, in the secondary colour (no green: fine is the resting state), so the row
-    /// never looks as if its control failed to load. Missing: the button that asks for it.
-    var body: some View {
-        if granted {
-            HStack(spacing: Space.xs) {
-                Image(systemName: "checkmark.circle")
-                    .font(.icon(IconSize.regular))
-                    .accessibilityHidden(true)
-                Text(L("已允许", "Allowed")).textStyle(.body)
-            }
-            .foregroundStyle(.secondary)
-            .fixedSize()
-            .accessibilityElement(children: .combine)
-        } else {
-            Button(L("授权…", "Grant…"), action: action).rowButton()
-        }
-    }
 }

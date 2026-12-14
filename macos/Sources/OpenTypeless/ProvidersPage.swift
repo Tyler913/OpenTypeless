@@ -8,10 +8,11 @@ import UniformTypeIdentifiers
 
 // MARK: - Providers
 
-/// The providers connected (round 9 §4.8: OpenRouter first, marked Recommended until it's set up, then every one set up:
-/// in use, or with a key or address of its own), a card each; then "Add a provider", the rest as compact tiles under
-/// their groups (what they do), each with Add. Add provider at the end of the masthead has the same, for a long page,
-/// beside a chip counting the providers connected.
+/// Your providers (round 9 §4.8: OpenRouter first, marked Recommended until it has a key or is added, then every one set
+/// up: in use, or with a key or address of its own), a card each, under a title with a chip counting the ones connected;
+/// then "Add a provider", the rest as compact tiles under their groups (what they do), each tile one Add button. Add
+/// provider at the end of the masthead has the same, for a long page (round 9b: the chip left the masthead, whose line
+/// it cut).
 struct ProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @State private var expanded: Set<ProviderID> = []
@@ -29,14 +30,16 @@ struct ProvidersPage: View {
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
                                        "Keys stay on this Mac, in a file only your account can read."),
                      masthead: PageHue.subtitle(.providers)) {
-            HStack(spacing: Space.s) {
-                MetaChip(text: UiLines.connectedCount("\(connectedCount)"), symbol: "checkmark.circle.fill")
-                if !available.isEmpty { addMenu }
-            }
+            if !available.isEmpty { addMenu }
         } content: {
-            // The hero: the providers connected, a card each, closer together than the sections under them (WO-35).
+            // The hero: your providers, a card each, closer together than the sections under them (WO-35), the count of
+            // those connected at the end of their title.
             VStack(alignment: .leading, spacing: Space.s) {
-                SectionTitle(title: Self.connectedTitle)
+                HStack(spacing: Space.s) {
+                    SectionTitle(title: Self.yourProvidersTitle)
+                    Spacer(minLength: Space.m)
+                    MetaChip(text: UiLines.connectedCount("\(connectedCount)"), symbol: "checkmark.circle.fill")
+                }
                 VStack(alignment: .leading, spacing: Space.m) {
                     ForEach(listed) { id in
                         ProviderCard(settings: settings, id: id, expanded: Binding(
@@ -82,7 +85,7 @@ struct ProvidersPage: View {
         }
     }
 
-    static var connectedTitle: String { L("已连接", "Connected") }
+    static var yourProvidersTitle: String { L("你的服务商", "Your providers") }
 
     /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
     private var listed: [ProviderID] {
@@ -127,37 +130,54 @@ struct ProvidersPage: View {
     }
 }
 
-/// A provider not set up yet, as a compact tile (round 9 §4.8): 56 tall on the card's fill, its mark at 28, its name
-/// (with "No key needed" for the local ones: the group says what the others do) and a borderless Add.
+/// A provider not set up yet, as a compact tile (round 9 §4.8), the whole tile one Add button (round 9b): at least 56 tall
+/// on the card's fill, its mark at 28, its name in full on up to two lines (with "No key needed" for the local ones: the
+/// group says what the others do) and a plus at its end, which fills while the pointer is over the tile.
 private struct ProviderTile: View {
     let id: ProviderID
     let add: () -> Void
+    @State private var hovering = false
 
     /// The narrowest a tile gets: three to a row in the page's column, two in a narrow window.
     static let minWidth: CGFloat = 180
     static let height: CGFloat = 56
 
     var body: some View {
-        Card {
-            HStack(spacing: Space.s) {
-                ProviderMark.view(id, size: 28)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(id.displayName).textStyle(.body).lineLimit(1).truncationMode(.tail)
-                    if id.isLocal {
-                        Text(L("不需要 Key", "No key needed")).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+        Button(action: add) {
+            Card {
+                HStack(spacing: Space.s) {
+                    ProviderMark.view(id, size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(id.displayName)
+                            .textStyle(.body)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if id.isLocal {
+                            Text(L("不需要 Key", "No key needed")).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
                     }
+                    Spacer(minLength: Space.xs)
+                    Image(systemName: hovering ? "plus.circle.fill" : "plus.circle")
+                        .font(.icon(IconSize.medium))
+                        .foregroundStyle(Brand.ink)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: Space.xs)
-                Button(L("添加", "Add"), action: add)
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(Brand.ink)
-                    .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+                .padding(.horizontal, Space.m)
+                .padding(.vertical, Space.s)
+                .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
             }
-            .padding(.horizontal, Space.m)
-            .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .help(id.displayName)
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(Self.addLabel(id))
+        .accessibilityLabel(Self.addLabel(id))
     }
+
+    /// "Add DeepSeek": the tile's name for VoiceOver and its tooltip.
+    static func addLabel(_ id: ProviderID) -> String { L("添加 \(id.displayName)", "Add \(id.displayName)") }
 }
 
 extension ProviderGroup {
@@ -230,11 +250,12 @@ private struct ProviderCard: View {
         }
     }
 
-    /// Where the provider stands: Recommended (OpenRouter, before it's set up), Not set, Failing (after a failed test) or
-    /// Connected.
+    /// Where the provider stands: Recommended (OpenRouter, the default, until it has a key or the user adds it: it counts
+    /// as set up while a step uses it, so `isSetUp` never let the chip show), Not set (a provider the user added, still
+    /// without its key), Failing (after a failed test) or Connected.
     @ViewBuilder private var status: some View {
         if !settings.isConfigured(id) {
-            if id == .openrouter, !settings.isSetUp(id) {
+            if id == .openrouter, settings.apiKey(for: id).isEmpty, !settings.addedProviders.contains(id.rawValue) {
                 MetaChip(text: L("推荐", "Recommended"), symbol: "star.fill", symbolColor: Brand.ink)
             } else {
                 MetaChip(text: L("未配置", "Not set"), symbol: "circle.fill", symbolColor: .orange)

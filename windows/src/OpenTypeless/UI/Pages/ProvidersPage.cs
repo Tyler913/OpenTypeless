@@ -11,10 +11,11 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The providers connected (round 9 §4.8: OpenRouter first, marked Recommended until it's set up, then every one set up:
-/// in use, or with a key or address of its own), a card each; then "Add a provider", the rest as compact tiles under
-/// their groups (what they do), each with Add, as Windows Settings lists what you could add. Add provider at the end of
-/// the masthead has the same, for a long page, beside a chip counting the providers connected.
+/// Your providers (round 9 §4.8: OpenRouter first, marked Recommended until it has a key or is added, then every one set
+/// up: in use, or with a key or address of its own), a card each, under a title with a chip counting the ones connected;
+/// then "Add a provider", the rest as compact tiles under their groups (what they do), each tile one Add button, as
+/// Windows Settings lists what you could add. Add provider at the end of the masthead has the same, for a long page
+/// (round 9b: the chip left the masthead, whose line it cut).
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
@@ -24,8 +25,8 @@ public sealed class ProvidersPage : PageBase
     private readonly StackPanel _stack = new() { Spacing = Space.M };
     /// <summary>The providers not set up yet, a caption and a grid of tiles for each group, each tile with Add.</summary>
     private readonly StackPanel _others = new() { Spacing = Space.S };
-    /// <summary>"2 connected", at the end of the masthead.</summary>
-    private readonly MetaChip _count = new("", Glyphs.Completed);
+    /// <summary>"2 connected", at the end of Your providers' title.</summary>
+    private readonly MetaChip _count = new("", Glyphs.Completed) { VerticalAlignment = VerticalAlignment.Center };
     private readonly HashSet<ProviderId> _expanded;
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
     private readonly HashSet<ProviderId> _shown;
@@ -40,8 +41,16 @@ public sealed class ProvidersPage : PageBase
         MastheadSubtitle = PageHue.Subtitle(SettingsPage.Providers);
         _expanded = [_settings.SttProvider, _settings.PolishProvider];
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).ToHashSet();
-        // The hero: the providers connected, under their title.
-        Body.Children.Add(new StackPanel { Spacing = Space.S, Children = { Heading(ConnectedTitle), _stack } });
+        // The hero: your providers, under their title, the count of those connected at its end.
+        var title = new Grid { ColumnSpacing = Space.M };
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var heading = Heading(YourProvidersTitle);
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        title.Children.Add(heading);
+        Grid.SetColumn(_count, 1);
+        title.Children.Add(_count);
+        Body.Children.Add(new StackPanel { Spacing = Space.S, Children = { title, _stack } });
         Body.Children.Add(_others);
         Render();
         _settings.PropertyChanged += OnSettingsChanged;
@@ -56,7 +65,7 @@ public sealed class ProvidersPage : PageBase
             ShowCount();
         });
 
-    private static string ConnectedTitle => L("已连接", "Connected");
+    private static string YourProvidersTitle => L("你的服务商", "Your providers");
 
     /// <summary>A title over the page's own groups, in the Headline role and set in to the rows' inset, as a section's.</summary>
     private static TextBlock Heading(string title)
@@ -101,12 +110,7 @@ public sealed class ProvidersPage : PageBase
         var available = Enum.GetValues<ProviderGroup>()
             .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !_cards.Any(c => c.Id == p)))
             .ToList();
-        // The chip moves to a new panel: out of the old one first.
-        if (_count.Parent is Panel old) old.Children.Remove(_count);
-        var accessory = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-        accessory.Children.Add(_count);
-        if (available.Count > 0) accessory.Children.Add(AddMenu(available));
-        Accessory = accessory;
+        Accessory = available.Count > 0 ? AddMenu(available) : null;
         _others.Children.Clear();
         if (available.Count == 0) return;
         // Under the ones connected: a caption for each group with any left, in the Add menu's order (it says what they
@@ -130,15 +134,15 @@ public sealed class ProvidersPage : PageBase
     private const double TileHeight = 56;
 
     /// <summary>
-    /// A provider not set up yet, as a compact tile (round 9 §4.8): 56 tall on the card's fill, its mark at 28, its name
-    /// (with "No key needed" for the local ones: the group says what the others do) and a borderless Add.
+    /// A provider not set up yet, as a compact tile (round 9 §4.8), the whole tile one Add button (round 9b): at least 56
+    /// tall on the card's fill, its mark at 28, its name in full on up to two lines (with "No key needed" for the local
+    /// ones: the group says what the others do) and a plus at its end, in place of the word Add that cut the names.
     /// </summary>
-    private Border Tile(ProviderId id)
+    private Button Tile(ProviderId id)
     {
-        var name = Ui.Text(id.DisplayName(), TextRole.Body);
-        name.MaxLines = 1;
+        var name = Ui.Text(id.DisplayName(), TextRole.Body, wrap: true);
+        name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        ToolTipService.SetToolTip(name, id.DisplayName());
         var names = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
         if (id.IsLocal())
         {
@@ -147,17 +151,8 @@ public sealed class ProvidersPage : PageBase
             local.TextTrimming = TextTrimming.CharacterEllipsis;
             names.Children.Add(local);
         }
-        var add = new Button
-        {
-            Content = L("添加", "Add"),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            Foreground = Brand.InkBrush,
-            Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
-        add.Click += (_, _) => Add(id);
+        var plus = Ui.Icon(Glyphs.Add, IconSize.Medium, Brand.InkBrush);
+        plus.VerticalAlignment = VerticalAlignment.Center;
         var mark = ProviderMark.Make(id, 28);
         mark.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
@@ -173,11 +168,27 @@ public sealed class ProvidersPage : PageBase
         row.Children.Add(mark);
         Grid.SetColumn(names, 1);
         row.Children.Add(names);
-        Grid.SetColumn(add, 2);
-        row.Children.Add(add);
-        var tile = Card.Make(row);
-        tile.MinHeight = TileHeight;
-        tile.Padding = new Thickness(Space.M, 0, Space.XS, 0);
+        Grid.SetColumn(plus, 2);
+        row.Children.Add(plus);
+        // A button drawn as a card: the card's fill, stroke and corners, the button's own hover and press over them.
+        var tile = new Button
+        {
+            Content = row,
+            MinHeight = TileHeight,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+            Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = Card.LargeRadius,
+        };
+        var label = L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, label);
+        ToolTipService.SetToolTip(tile, label);
+        tile.Click += (_, _) => Add(id);
         return tile;
     }
 
@@ -187,10 +198,10 @@ public sealed class ProvidersPage : PageBase
     /// </summary>
     private sealed class TileGrid : Grid
     {
-        private readonly List<Border> _tiles;
+        private readonly List<Button> _tiles;
         private int _columns;
 
-        public TileGrid(List<Border> tiles)
+        public TileGrid(List<Button> tiles)
         {
             _tiles = tiles;
             ColumnSpacing = Space.M;
@@ -411,7 +422,9 @@ internal sealed class ProviderCard : UserControl
         _usage.Text = ProviderKey.Masked(_settings.ApiKey(_id)) is { } masked ? $"{UsageLine()} · {masked}" : UsageLine();
         if (!_settings.IsConfigured(_id))
         {
-            if (_id == ProviderId.OpenRouter && !_settings.IsSetUp(_id))
+            // OpenRouter, the default, until it has a key or the user adds it: it counts as set up while a step uses it,
+            // so IsSetUp never let this show. Not set is for a provider the user added, still without its key.
+            if (_id == ProviderId.OpenRouter && _settings.ApiKey(_id).Length == 0 && !_settings.AddedProviders.Contains(_id.RawValue()))
             {
                 _status.Text = L("推荐", "Recommended");
                 _status.SetGlyph(Glyphs.Sparkle, Brand.InkBrush);

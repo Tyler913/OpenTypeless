@@ -539,7 +539,10 @@ public static class Monogram
             TextAlignment = TextAlignment.Center,
         };
         Ui.StyleFont(letter, TextRole.Headline);
-        letter.FontSize = Math.Round(size * 0.62); // token-exempt: icon (a monogram's letters scale with its tile)
+        // Two letters at the one-letter scale touched the tile's edges ("Gm", "Qw"): smaller, as on macOS.
+        var twoLetters = new System.Globalization.StringInfo(letters).LengthInTextElements > 1;
+        letter.FontSize = Math.Round(size * (twoLetters ? 0.46 : 0.62)); // token-exempt: icon (a monogram's letters scale with its tile)
+        letter.MaxLines = 1;
         var tile = new Border
         {
             Width = size,

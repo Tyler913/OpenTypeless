@@ -353,7 +353,13 @@ SPACING_STRICT = "design-spacing: strict"
 SPACING_EXEMPT = "spacing-exempt"
 # Files that must be marked `design-spacing: strict` (WO-24, and WO-23's two); others may be marked too.
 SPACING_STRICT_FILES = [
-    "macos/Sources/OpenTypeless/SettingsPages.swift",
+    # WO-37 split SettingsPages.swift into one file per page and the helpers they share.
+    "macos/Sources/OpenTypeless/GeneralPage.swift",
+    "macos/Sources/OpenTypeless/ShortcutPage.swift",
+    "macos/Sources/OpenTypeless/StylePage.swift",
+    "macos/Sources/OpenTypeless/ProvidersPage.swift",
+    "macos/Sources/OpenTypeless/ModelsPage.swift",
+    "macos/Sources/OpenTypeless/SettingsComponents.swift",
     "macos/Sources/OpenTypeless/AppsPage.swift",
     "macos/Sources/OpenTypeless/Onboarding.swift",
     "macos/Sources/OpenTypeless/ScratchpadWindow.swift",

@@ -22,41 +22,52 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// Every dictation, newest first and grouped by day, under a search box; the selected one's text, details and actions on
-/// the right, in one card. How much the recordings take and how long they're kept, exporting what the list shows, and
-/// transcribing a file (also by dropping one on the page) sit at the end of the title.
+/// Every dictation (round 9, "Ember Stage" §4.3). The head: the title with its "?", how many dictations and how much room
+/// they take, Export and Transcribe File… (also by dropping files on the page). Under it two panes with no card round
+/// them: the list on the canvas, newest first and grouped by day under a search box, how long recordings are kept at its
+/// foot; and the selected dictation on a card, its date and facts as chips, its text, and its actions on a bar floating
+/// over the text. The page keeps Home's frame (WO-39), so its title stands where Home's band does.
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
     /// <summary>
-    /// The list's share of the card, and the narrowest and widest it gets (WO-11 R4, as on macOS but for the narrowest:
-    /// 208 here, 240 there). Windows' card is about 40 DIP narrower at the default size (its page margins) and its
-    /// buttons wider, so at 240 the detail's actions fitted only as icons at the default size (round-4 visual note 1).
+    /// The list's share of the panes (after the 16 between them), and the narrowest and widest it gets (round 9: 320 wide,
+    /// down to 240 in a narrow window), the same on macOS.
     /// </summary>
-    private const double ListShare = 0.32, MinListWidth = 208, MaxListWidth = 340;
-    /// <summary>How wide the detail's text, banners and buttons get, from its leading edge (WO-11 R5, the same on macOS).</summary>
-    private const double ReadingWidth = 680;
+    private const double ListShare = 0.36, MinListWidth = 240, MaxListWidth = 320;
+    /// <summary>The head's height (round 9).</summary>
+    private const double HeadHeight = 72;
+    /// <summary>The list's foot: how much room History takes and how long recordings are kept.</summary>
+    private const double FooterHeight = 36;
+    /// <summary>A list row's least height (round 9).</summary>
+    private const double RowHeight = 64;
+    /// <summary>Room under the detail's text for the floating action bar, so the last line can scroll clear of it.</summary>
+    private const double BarClearance = 64;
 
-    /// <summary>The list's width for a card <paramref name="width"/> wide: a third of it, within 208 and 340.</summary>
-    internal static double ListWidth(double width) => Math.Clamp(Math.Round(width * ListShare), MinListWidth, MaxListWidth);
+    /// <summary>The list's width for panes <paramref name="width"/> wide: 36 % of what the 16 between them leaves, within 240 and 320.</summary>
+    internal static double ListWidth(double width) => Math.Clamp(Math.Round((width - Space.L) * ListShare), MinListWidth, MaxListWidth);
 
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     private readonly SessionController _controller;
-    /// <summary>Just the icon, with "Export" as its tooltip.</summary>
+    /// <summary>Its icon and "Export" (round 9: labelled).</summary>
     private readonly DropDownButton _export = new();
-    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, 14);
+    private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.Export, IconSize.Regular);
     private bool _exporting;
     private readonly FileTranscriber _files;
     private readonly AutoSuggestBox _search = new()
     {
         PlaceholderText = L("搜索听写内容", "Search dictations"),
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
-        Margin = new Thickness(Space.S, Space.M, Space.S, Space.XS), // as the macOS capsule's
+        Margin = new Thickness(Space.S, 0, Space.S, Space.XS), // as the macOS capsule's
     };
-    private readonly TextBlock _storage = Ui.Text("…", TextRole.Body, Ui.Secondary);
-    private DropDownButton? _storageButton;
+    /// <summary>How much room History takes ("90 KB"), at the list's foot and in the head's line.</summary>
+    private readonly TextBlock _storage = Ui.Text("…", TextRole.Caption, Ui.Secondary);
+    /// <summary>"128 dictations · 90 KB" under the title.</summary>
+    private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    /// <summary>"Recordings: 1 month" at the list's foot, opening the choices.</summary>
+    private readonly TextBlock _retention = Ui.Text("", TextRole.Caption, Ui.Secondary);
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -86,9 +97,13 @@ public sealed class HistoryPage : PageBase
     };
     /// <summary>The dictation <see cref="_detailHost"/> shows, to crossfade only when another one comes in.</summary>
     private string? _detailId;
-    private readonly Grid _split = new();
-    /// <summary>The list and the detail in one card; the toolbar above it is built once, so typing in the search box survives new dictations arriving.</summary>
-    private readonly Border _splitCard = Card.Make();
+    /// <summary>
+    /// The list and the detail side by side, 16 apart, no card round them; the head above is built once, so typing in the
+    /// search box survives new dictations arriving.
+    /// </summary>
+    private readonly Grid _panes = new() { ColumnSpacing = Space.L };
+    /// <summary>The selected dictation's card.</summary>
+    private readonly Border _detailCard = Card.Make();
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
     private bool _syncing;
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
@@ -124,32 +139,37 @@ public sealed class HistoryPage : PageBase
         };
         _list.ContainerContentChanging += OnContainerContentChanging;
         _list.SelectionChanged += OnSelectionChanged;
+        // The selected row stands on the canvas as a card (round 9): the card's fill, radius 10 (set on each row).
+        var cardFill = Palette.Theme("CardBackgroundFillColorDefaultBrush");
+        _list.Resources["ListViewItemBackgroundSelected"] = cardFill;
+        _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = cardFill;
+        _list.Resources["ListViewItemBackgroundSelectedPressed"] = cardFill;
         _noMatches.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatches.VerticalAlignment = VerticalAlignment.Center;
         var listPane = new Grid();
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.Children.Add(_search);
         Grid.SetRow(_listHost, 1);
         listPane.Children.Add(_listHost);
-        var divider = new Border { Background = Palette.Theme("DividerStrokeColorDefaultBrush") };
-        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MinListWidth) });
-        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
-        _split.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        _split.Children.Add(listPane);
-        Grid.SetColumn(divider, 1);
-        _split.Children.Add(divider);
-        Grid.SetColumn(_detailHost, 2);
-        _split.Children.Add(_detailHost);
-        _splitCard.Child = _split;
-        // The list follows the card's width (only the column changes, not the card, so this doesn't loop).
-        _splitCard.SizeChanged += (_, e) =>
+        var footer = Footer();
+        Grid.SetRow(footer, 2);
+        listPane.Children.Add(footer);
+        _detailCard.Child = _detailHost;
+        _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MaxListWidth) });
+        _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _panes.Children.Add(listPane);
+        Grid.SetColumn(_detailCard, 1);
+        _panes.Children.Add(_detailCard);
+        // The list follows the panes' width (only the column changes, not the panes, so this doesn't loop).
+        _panes.SizeChanged += (_, e) =>
         {
             var width = ListWidth(e.NewSize.Width);
-            if (_split.ColumnDefinitions[0].Width.Value != width) _split.ColumnDefinitions[0].Width = new GridLength(width);
+            if (_panes.ColumnDefinitions[0].Width.Value != width) _panes.ColumnDefinitions[0].Width = new GridLength(width);
         };
 
-        Accessory = Toolbar();
+        InstallHead();
         Fill.Children.Add(_content);
         // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses.
         _searchDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -186,21 +206,71 @@ public sealed class HistoryPage : PageBase
         RefreshStorage();
     }
 
-    // MARK: Toolbar
+    // MARK: Head
+
+    /// <summary>What the page is for, behind the title's "?".</summary>
+    private static string Help => L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried");
 
     /// <summary>
-    /// The action first, then export, then the storage as a quiet status (WO-18). While History is empty only the action
-    /// shows: there's nothing to export, and "0 B" says nothing (<see cref="ShowToolbarExtras"/>).
+    /// One page frame with Home (WO-39): the page's column at most as wide as Home's, centred, 16 from the top as Home's
+    /// band is; and the head in place of the plain title row.
     /// </summary>
-    private StackPanel Toolbar()
+    private void InstallHead()
     {
         RefreshStorage();
-        _storageButton = StorageButton();
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { TranscribeButton(), ExportButton(), _storageButton } };
+        if (Content is not Grid root) return;
+        root.MaxWidth = HomePage.FrameWidth;
+        root.Padding = new Thickness(36, Space.L, 36, 28);
+        root.RowSpacing = Space.L;
+        if (root.Children.Count > 0 && root.Children[0] is FrameworkElement title && Grid.GetRow(title) == 0) root.Children.Remove(title);
+        root.Children.Insert(0, Head());
     }
 
-    /// <summary>Transcribe File…: the toolbar's action, and the empty page's.</summary>
-    private Button TranscribeButton()
+    /// <summary>
+    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations · 90 KB" under it; Export and
+    /// Transcribe File… at its end. While History is empty only Transcribe File… shows: there's nothing to export.
+    /// </summary>
+    private Grid Head()
+    {
+        var title = Ui.Text(SettingsPage.History.Title(), TextRole.Title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        var titleRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.S,
+            Children = { title, new HelpTip(Help, SettingsPage.History.Title()) },
+        };
+        _subtitle.MaxLines = 1;
+        _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
+        var left = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { titleRow, _subtitle } };
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
+            Children = { ExportButton(), TranscribeButton(prominent: true) },
+        };
+        Grid.SetColumn(actions, 1);
+        return new Grid
+        {
+            MinHeight = HeadHeight,
+            ColumnSpacing = Space.M,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { left, actions },
+        };
+    }
+
+    /// <summary>"128 dictations · 90 KB" under the title, while there's something to count.</summary>
+    private void UpdateSubtitle()
+    {
+        var count = _history.Records.Count;
+        _subtitle.Text = PageHue.HistorySubtitle(UsageFormat.Count(count), _storage.Text);
+        _subtitle.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Transcribe File…: the head's action (the accent button), and the empty page's.</summary>
+    private Button TranscribeButton(bool prominent = false)
     {
         var transcribe = new Button
         {
@@ -210,34 +280,61 @@ public sealed class HistoryPage : PageBase
                 Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
             },
         };
+        if (prominent) transcribe.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
                                                 "Transcribe a voice memo, meeting recording or video (or drop it here)"));
         transcribe.Click += async (_, _) => await PickFiles();
         return transcribe;
     }
 
-    /// <summary>Shows or hides export and the storage menu: hidden while History is empty.</summary>
+    /// <summary>Shows or hides Export and the head's count: hidden while History is empty.</summary>
     private void ShowToolbarExtras(bool show)
     {
-        var visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        _export.Visibility = visibility;
-        if (_storageButton != null) _storageButton.Visibility = visibility;
+        _export.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSubtitle();
     }
 
     /// <summary>
-    /// How much space History takes, opening how long recordings are kept: no fill or border until the pointer is over
-    /// it, so it reads as a status rather than a second action.
+    /// The list's foot, 36 tall under a hairline: how much room History takes ("90 KB"), then how long recordings are
+    /// kept, a quiet menu that changes it (no fill or border until the pointer is over it).
     /// </summary>
-    private DropDownButton StorageButton()
+    private Grid Footer()
     {
+        var hairline = new Rectangle { Height = 1, Fill = Palette.Theme("DividerStrokeColorDefaultBrush"), VerticalAlignment = VerticalAlignment.Top };
+        _storage.VerticalAlignment = VerticalAlignment.Center;
+        ToolTipService.SetToolTip(_storage, L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
+                                              "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."));
+        var dot = Ui.Text("·", TextRole.Caption, Ui.Tertiary);
+        dot.VerticalAlignment = VerticalAlignment.Center;
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(Space.S, 0, Space.S, 0),
+            Children = { _storage, dot, RetentionButton() },
+        };
+        return new Grid { Height = FooterHeight, Children = { hairline, row } };
+    }
+
+    /// <summary>"Recordings: 1 month" (Chinese: "录音保存 1 个月"); "Don't keep recordings" says itself.</summary>
+    internal static string RetentionLine(HistoryRetention retention)
+    {
+        if (retention == HistoryRetention.None) return retention.Label();
+        var label = retention.Label();
+        return L($"录音{label}", $"Recordings: {label}");
+    }
+
+    /// <summary>How long recordings are kept, opening the choices.</summary>
+    private DropDownButton RetentionButton()
+    {
+        _retention.Text = RetentionLine(_settings.HistoryRetention);
         var button = new DropDownButton
         {
-            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Drive, IconSize.Regular, Ui.Secondary), _storage } },
+            Content = _retention,
+            Padding = new Thickness(Space.XS, 2, Space.XS, 2),
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
         };
-        Ui.Label(button, L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
-                           "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."));
+        Ui.Label(button, L("保留录音", "Keep recordings"));
         var flyout = new MenuFlyout();
         // Filled as it opens, with the setting as it is then.
         flyout.Opening += (_, _) =>
@@ -252,6 +349,7 @@ public sealed class HistoryPage : PageBase
                 {
                     if (option == _settings.HistoryRetention) return;
                     _settings.HistoryRetention = option;
+                    _retention.Text = RetentionLine(option);
                     _history.ApplyRetention();
                     RefreshStorage();
                 };
@@ -265,7 +363,12 @@ public sealed class HistoryPage : PageBase
     /// <summary>Exports what the list shows: everything, or what the search found.</summary>
     private DropDownButton ExportButton()
     {
-        _export.Content = _exportIcon;
+        _exportIcon.VerticalAlignment = VerticalAlignment.Center;
+        _export.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.S,
+            Children = { _exportIcon, Ui.Text(L("导出", "Export"), TextRole.Body) },
+        };
         Ui.Label(_export, L("导出", "Export"));
         var flyout = new MenuFlyout();
         // Filled as it opens, with the list as it is then.
@@ -275,15 +378,15 @@ public sealed class HistoryPage : PageBase
             flyout.Items.Clear();
             flyout.Items.Add(new MenuFlyoutItem { Text = ExportTitle(records.Count, searching: records.Count != _history.Records.Count), IsEnabled = false });
             flyout.Items.Add(new MenuFlyoutSeparator());
-            (HistoryExport.Format Format, string Text)[] choices =
+            (HistoryExport.Format Format, string Text, string Glyph)[] choices =
             [
-                (HistoryExport.Format.Csv, L("CSV（可用 Excel 打开）…", "CSV (opens in Excel)…")),
-                (HistoryExport.Format.Json, "JSON…"),
-                (HistoryExport.Format.Markdown, "Markdown…"),
+                (HistoryExport.Format.Csv, L("CSV（可用 Excel 打开）…", "CSV (opens in Excel)…"), Glyphs.List),
+                (HistoryExport.Format.Json, "JSON…", Glyphs.Code),
+                (HistoryExport.Format.Markdown, "Markdown…", Glyphs.Page),
             ];
-            foreach (var (format, text) in choices)
+            foreach (var (format, text, glyph) in choices)
             {
-                var item = new MenuFlyoutItem { Text = text };
+                var item = new MenuFlyoutItem { Text = text, Icon = Ui.Icon(glyph, IconSize.Regular) };
                 item.Click += async (_, _) => await Export(records, format);
                 flyout.Items.Add(item);
             }
@@ -336,7 +439,9 @@ public sealed class HistoryPage : PageBase
     private async void RefreshStorage()
     {
         var bytes = await Task.Run(HistoryStore.StorageBytes);
-        _storage.Text = Formatting.Bytes(bytes);
+        // In the app's language ("90 KB", "90 Ko"), as on macOS.
+        _storage.Text = LocalNumbers.Current.Bytes(bytes);
+        UpdateSubtitle();
     }
 
     // MARK: List
@@ -383,19 +488,20 @@ public sealed class HistoryPage : PageBase
         _entries = new ObservableCollection<Entry>(Entries(records));
         _list.ItemsSource = _entries;
         _syncing = false;
-        _content.Content = _splitCard;
+        _content.Content = _panes;
         SelectAndShow(records);
     }
 
     /// <summary>Brings the list up to date after a change to the history, changing only the entries that differ.</summary>
     private void Update()
     {
-        if (_history.Records.Count == 0 || !ReferenceEquals(_content.Content, _splitCard))
+        if (_history.Records.Count == 0 || !ReferenceEquals(_content.Content, _panes))
         {
             Render();
             return;
         }
         var records = Filtered;
+        UpdateSubtitle();
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
         _export.IsEnabled = records.Count > 0 && !_exporting;
         _syncing = true;
@@ -405,8 +511,8 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// The first run, built like Windows' and macOS' empty states: a 40 px symbol, a Title2 title, the two lines and the
-    /// one action, Transcribe File… (the toolbar then shows nothing else).
+    /// The first run, built like Windows' and macOS' empty states: the brand mark's bars, 72 px in the tertiary colour, a
+    /// Title2 title, the two lines and the one action, Transcribe File…, centred on the page.
     /// </summary>
     private void ShowEmpty()
     {
@@ -428,8 +534,12 @@ public sealed class HistoryPage : PageBase
             text.TextAlignment = TextAlignment.Center;
             return text;
         }
-        var icon = Ui.Icon(Glyphs.MicPulse, EmptySymbol, Ui.Tertiary);
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        var icon = new VoiceBars
+        {
+            TileSize = EmptySymbol, BarBrush = Ui.Tertiary, CaretBrush = Ui.Tertiary,
+            Width = EmptySymbol, Height = EmptySymbol,
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
         icon.Margin = new Thickness(0, 0, 0, Space.XS);
         var title = Line(Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Title2));
         title.Margin = new Thickness(0, 0, 0, Space.XS);
@@ -454,8 +564,8 @@ public sealed class HistoryPage : PageBase
         };
     }
 
-    /// <summary>The empty state's symbol, as on macOS (an empty state's own size, not one of the IconSize steps).</summary>
-    private const double EmptySymbol = 40;
+    /// <summary>The empty state's mark, as on macOS (an empty state's own size, not one of the IconSize steps).</summary>
+    private const double EmptySymbol = 72;
 
     /// <summary>Selects the dictation the user picked, or the newest one when it's gone (or none was picked), and shows it.</summary>
     private void SelectAndShow(List<DictationRecord> records)
@@ -585,6 +695,9 @@ public sealed class HistoryPage : PageBase
         while (entries.Count > wanted.Count) entries.RemoveAt(entries.Count - 1);
     }
 
+    /// <summary>A list row's corners, as the selected row's card (round 9).</summary>
+    private const double RowRadius = 10;
+
     /// <summary>Fills a row as it comes on screen. Rows are reused for other entries, so each one sets everything it needs.</summary>
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
     {
@@ -594,8 +707,9 @@ public sealed class HistoryPage : PageBase
         {
             container.ClearValue(UIElement.IsHitTestVisibleProperty);
             container.ClearValue(Control.IsTabStopProperty);
-            container.ClearValue(FrameworkElement.MinHeightProperty);
             container.ClearValue(Control.PaddingProperty);
+            container.MinHeight = RowHeight;
+            container.CornerRadius = new CornerRadius(RowRadius);
             holder.Child = Row(record, entry.Progress);
         }
         else
@@ -604,6 +718,7 @@ public sealed class HistoryPage : PageBase
             container.IsHitTestVisible = false;
             container.IsTabStop = false;
             container.MinHeight = 0;
+            container.ClearValue(Control.CornerRadiusProperty);
             container.Padding = new Thickness(Space.M, Space.S, Space.M, Space.XS); // macOS' 8 above and 4 below
             holder.Child = Weighted(Ui.Text(entry.Title ?? "", TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
         }
@@ -768,6 +883,8 @@ public sealed class HistoryPage : PageBase
             }
             else if (segment.Kind == CleanupDiff.Kind.Added)
             {
+                // Underlined on an amber tint: crimson read as an error (round 9 judge).
+                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
                 added.Add((offset, segment.Text.Length));
             }
             text.Inlines.Add(run);
@@ -821,9 +938,9 @@ public sealed class HistoryPage : PageBase
     private static bool IsCjk(System.Text.Rune rune) =>
         WordCount.IsCjkWordCharacter(rune.Value) || rune.Value is >= 0x3000 and <= 0x303F or >= 0xFF00 and <= 0xFFEF;
 
-    /// <summary>The caret colour at 14 %: what clean-up added or changed.</summary>
+    /// <summary>The voice colour (amber) at 18 %: what clean-up added or changed, underlined as well.</summary>
     private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>
-        new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.Caret.Dark : Brand.Caret.Light, 0.14));
+        new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light, 0.18));
 
     /// <summary>The Changes view for Narrator: "I think we should go. Removed: Um, so, uh." (<see cref="CleanupDiff.SpokenSummary"/>).</summary>
     private static string SpokenChanges(List<CleanupDiff.Segment> segments) =>
@@ -935,50 +1052,66 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private FrameworkElement Detail(DictationRecord record)
     {
-        var details = new List<string> { Formatting.DurationLabel(record.Duration) };
-        // The words said, not what snippets put in.
+        // The facts as chips (round 9): the duration, the words said (not what snippets put in), the cost, then a
+        // translation or an edit, the app profile it was made with and the recommended strength that applied, if any,
+        // and "On-device (offline)" when the network was down for some of it.
+        var chips = new List<(string Text, string Glyph)> { (Formatting.DurationLabel(record.Duration), Glyphs.Timer) };
         var words = WordCount.Count(record.FinalText);
-        if (words > 0) details.Add(L($"{UsageFormat.Count(words)} 字", $"{UsageFormat.Count(words)} words"));
-        if (record.Cost is { } cost) details.Add(UsageFormat.Money(cost));
-        if (record.Translation is { } translation) details.Add(L($"翻译 → {translation.DisplayName}", $"Translation → {translation.DisplayName}"));
+        if (words > 0) chips.Add((L($"{UsageFormat.Count(words)} 字", $"{UsageFormat.Count(words)} words"), Glyphs.Paragraph));
+        if (record.Cost is { } cost) chips.Add((UsageFormat.Money(cost), Glyphs.Money));
+        if (record.Translation is { } translation) chips.Add((L($"翻译 → {translation.DisplayName}", $"Translation → {translation.DisplayName}"), Glyphs.Translate));
         if (record.IsCommand)
         {
             var length = record.SelectionLength is { } count ? UsageFormat.Count(count) : "?";
-            details.Add(L($"编辑选中文字（{length} 字符）", $"Edited a selection ({length} characters)"));
+            chips.Add((L($"编辑选中文字（{length} 字符）", $"Edited a selection ({length} characters)"), Glyphs.Edit));
         }
-        // The app profile it was made with, if any.
-        if (record.ProfileName is { } profile) details.Add(profile);
+        if (record.ProfileName is { } profile) chips.Add((profile, Glyphs.AllApps));
         if (AppCategories.From(record.Recommendation) is { } kind)
         {
             var strength = kind.Strength().DisplayName();
-            details.Add(L($"推荐设置：{strength}", $"Recommended: {strength}"));
+            chips.Add((L($"推荐设置：{strength}", $"Recommended: {strength}"), Glyphs.Wand));
         }
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
-        if (record.OnDeviceChunks is { Count: > 0 }) details.Add(L("本机识别（离线）", "On-device (offline)"));
+        if (record.OnDeviceChunks is { Count: > 0 }) chips.Add((L("本机识别（离线）", "On-device (offline)"), Glyphs.Cloud));
 
-        // The header, the text and the buttons stop at the reading width, from the pane's leading edge: on a wide
-        // window a dictation doesn't run into 1,000-pixel lines, and the buttons stay under the text they act on.
-        var header = new Grid { Padding = new Thickness(16) };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new StackPanel
-        {
-            Spacing = Space.XS,
-            Children =
-            {
-                Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), TextRole.Headline),
-                Ui.Text(string.Join(" · ", details), TextRole.Caption, Ui.Secondary),
-            },
-        });
-        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Top };
+        // The date in Title2, any status and the play control at its end; the facts under it as chips.
+        var date = Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), TextRole.Title2);
+        date.MaxLines = 1;
+        date.TextTrimming = TextTrimming.CharacterEllipsis;
+        date.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(date, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        if (record.Status != DictationStatus.Done) trailing.Children.Add(new StatusPill(record.Status.Label(), record.Status.Tint()) { VerticalAlignment = VerticalAlignment.Center });
         if (record.IsPlayable) trailing.Children.Add(PlaybackControl(record));
+        var facts = new ChipPanel { Spacing = Space.XS, LineSpacing = Space.XS };
+        foreach (var (text, glyph) in chips) facts.Children.Add(new MetaChip(text, glyph));
         // Where the wait after releasing the key went.
-        if (record.Timing?.Summary is { } timing) trailing.Children.Add(new HelpTip(timing));
-        if (record.Status != DictationStatus.Done) trailing.Children.Add(new StatusPill(record.Status.Label(), record.Status.Tint()));
+        if (record.Timing?.Summary is { } timing) facts.Children.Add(new HelpTip(timing));
+        var header = new Grid
+        {
+            Padding = new Thickness(Space.L),
+            ColumnSpacing = Space.S,
+            RowSpacing = Space.S,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            RowDefinitions =
+            {
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = GridLength.Auto },
+            },
+        };
+        header.Children.Add(date);
         Grid.SetColumn(trailing, 1);
         header.Children.Add(trailing);
+        Grid.SetRow(facts, 1);
+        Grid.SetColumnSpan(facts, 2);
+        header.Children.Add(facts);
 
-        var body = new StackPanel { Spacing = Space.L, Padding = new Thickness(16) };
+        // The text scrolls under the floating bar; its last line clears it.
+        var body = new StackPanel { Spacing = Space.L, Padding = new Thickness(Space.L, Space.L, Space.L, Space.L + BarClearance) };
         if (record.Status == DictationStatus.Cancelled)
         {
             var until = Formatting.ShortStamp(CancelPolicy.Expiry(record.Date));
@@ -1028,11 +1161,13 @@ public sealed class HistoryPage : PageBase
             }
         }
 
-        // The actions in the widest of three tiers that fits (WO-20): all labelled; Copy and Re-transcribe labelled and
-        // the menus as icons; all icons. Delete is in a column of its own at the end, outside the tiers, so it is never
-        // pushed out of the card; the actions' column is a star that clips rather than grows.
-        var buttons = new Grid { ColumnSpacing = Space.S, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M) };
+        // The actions float over the text's bottom edge (round 9), in the widest of three tiers that fits (WO-20): all
+        // labelled; Copy and Re-transcribe labelled and the menus as icons; all icons. Delete is in a column of its own
+        // at the end, after a divider, outside the tiers, so it is never pushed out of the bar; the actions' column is a
+        // star that clips rather than grows.
+        var buttons = new Grid { ColumnSpacing = Space.S };
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Left };
         // Copy and Re-transcribe (or Cancel) keep their labels in the first two tiers, the menus in the first only.
@@ -1185,29 +1320,36 @@ public sealed class HistoryPage : PageBase
             _selection = null;
             _history.Delete(record);
         };
-        Grid.SetColumn(delete, 1);
+        var separator = new Rectangle
+        {
+            Width = 1,
+            Height = Space.L,
+            Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        Grid.SetColumn(separator, 1);
+        buttons.Children.Add(separator);
+        Grid.SetColumn(delete, 2);
         buttons.Children.Add(delete);
+        // The bar: FloatingActionBar's acrylic, corners and shadow, across the pane less 16 either side.
+        var floating = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
+        floating.Child = buttons;
+        floating.HorizontalAlignment = HorizontalAlignment.Stretch;
+        floating.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        layout.Children.Add(Reading(header));
+        layout.Children.Add(header);
         var topDivider = new CardDivider { Inset = 0 };
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
-        // The scroll bar stays at the pane's edge; only what scrolls stops at the reading width.
-        var scroll = new ScrollViewer { Content = Reading(body), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(scroll, 2);
         layout.Children.Add(scroll);
-        var bottomDivider = new CardDivider { Inset = 0 };
-        Grid.SetRow(bottomDivider, 3);
-        layout.Children.Add(bottomDivider);
-        var actions = Reading(buttons);
-        Grid.SetRow(actions, 4);
-        layout.Children.Add(actions);
+        Grid.SetRow(floating, 2);
+        layout.Children.Add(floating);
         return layout;
     }
 
@@ -1284,18 +1426,6 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// <paramref name="content"/> as wide as the pane up to <see cref="ReadingWidth"/>, from the pane's leading edge: a
-    /// star column with a maximum, so it still fills a narrower pane (a MaxWidth on the content itself would centre it).
-    /// </summary>
-    private static Grid Reading(FrameworkElement content)
-    {
-        var column = new Grid();
-        column.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = ReadingWidth });
-        column.Children.Add(content);
-        return column;
-    }
-
-    /// <summary>
     /// Plays the dictation's recording, and while it's playing or paused shows how far it has got. Selecting another
     /// dictation or leaving History stops it.
     /// </summary>
@@ -1304,9 +1434,18 @@ public sealed class HistoryPage : PageBase
         var player = RecordingPlayer.Shared;
         var time = Ui.Text("", TextRole.Caption, Ui.Secondary);
         time.VerticalAlignment = VerticalAlignment.Center;
-        var icon = Ui.Icon(Glyphs.Play, 14, filled: true);
-        // The microphone would hear it.
-        var button = new Button { Content = icon, IsEnabled = _controller.State == SessionPhase.Idle };
+        var icon = Ui.Icon(Glyphs.Play, IconSize.Regular, filled: true);
+        // The microphone would hear it. A 32 px circle (round 9).
+        var button = new Button
+        {
+            Content = icon,
+            IsEnabled = _controller.State == SessionPhase.Idle,
+            Width = PlaySide,
+            Height = PlaySide,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(PlaySide / 2),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { time, button } };
         void Refresh()
         {
@@ -1333,6 +1472,9 @@ public sealed class HistoryPage : PageBase
         Refresh();
         return panel;
     }
+
+    /// <summary>The play control's side.</summary>
+    private const double PlaySide = 32;
 
     /// <summary>"0:07", "12:40": minutes and seconds, cut down to the second.</summary>
     private static string Clock(double seconds)

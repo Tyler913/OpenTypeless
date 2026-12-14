@@ -63,6 +63,13 @@ public static class Brand
     /// </summary>
     public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) Tile = (0x2C2C30, 0.07, 0xFFFFFF, 0.10); // token: tile
 
+    /// <summary>The stage's wash (round 9, "Ember Stage"): voiceFill faint, the top-left of Home's stage band and the onboarding.</summary>
+    public static readonly (uint Light, double LightOpacity, uint Dark, double DarkOpacity) StageTint = (0xFFA000, 0.10, 0xFFB020, 0.14); // token: stage.tint
+
+    /// <summary><see cref="StageTint"/> in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
+    public static SolidColorBrush StageTintBrush(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Rgb(StageTint.Dark, StageTint.DarkOpacity) : Rgb(StageTint.Light, StageTint.LightOpacity));
+
     /// <summary>The role's colour in <paramref name="theme"/> (Dark, or anything else for Light).</summary>
     public static Color Of((uint Light, uint Dark) role, ElementTheme theme) => Rgb(theme == ElementTheme.Dark ? role.Dark : role.Light);
 
@@ -117,6 +124,34 @@ public static class Brand
     }
 }
 
+/// <summary>
+/// The page hues (round 9, <see cref="PageHue"/>): one colour per settings page, the same in Light and Dark mode. They
+/// appear only in the navigation (the glyph's colour), a page's masthead tile and Home's mode tiles (as a glyph tint):
+/// amber, crimson and the warning yellow stay the only state colours. None lies within 25° of amber or crimson (greys
+/// aside), and white on each is at least 4.5:1 (scripts/ci/test_design_tokens.py). The same values as macOS' <c>Hue</c>.
+/// </summary>
+public static class Hue
+{
+    public const uint History = 0x5A6B8F; // token: hue.history
+    public const uint General = 0x6B6B70; // token: hue.general
+    public const uint Shortcut = 0x5B57D1; // token: hue.shortcut
+    public const uint Style = 0x0B7F80; // token: hue.style
+    public const uint Apps = 0x8A55D6; // token: hue.apps
+    public const uint Providers = 0x2A8055; // token: hue.providers
+    public const uint Models = 0x2D6CD8; // token: hue.models
+
+    /// <summary>The muted hues of a provider's or an app's <see cref="Monogram"/>, by <see cref="Monogram.Hue"/>.</summary>
+    public const uint Monogram1 = 0x3A76BC; // token: monogram.1
+    public const uint Monogram2 = 0x7A5CC9; // token: monogram.2
+    public const uint Monogram3 = 0x2A8264; // token: monogram.3
+    public const uint Monogram4 = 0x46728E; // token: monogram.4
+    public const uint Monogram5 = 0x4F6D7A; // token: monogram.5
+    public const uint Monogram6 = 0x9C4F96; // token: monogram.6
+    public const uint Monogram7 = 0x5E7D2E; // token: monogram.7
+    public const uint Monogram8 = 0x3F5FA8; // token: monogram.8
+    public static readonly uint[] Monograms = [Monogram1, Monogram2, Monogram3, Monogram4, Monogram5, Monogram6, Monogram7, Monogram8];
+}
+
 /// <summary>The capsule's colours, each 0xRRGGBB with an opacity: fixed, the same in Light and Dark mode.</summary>
 public static class HudColors
 {
@@ -148,7 +183,7 @@ public static class KeyCapColors
 }
 
 /// <summary>
-/// The six text roles, plus one size for reading; nothing else. Colour is separate (<see cref="Ui.Secondary"/>). Old sizes
+/// The text roles, plus one size for reading; nothing else. Colour is separate (<see cref="Ui.Secondary"/>). Old sizes
 /// map as 9–11.5 → Caption; 12–12.5 → Caption if secondary, else Body; 13–14 → Body (Headline if bold); 15–16 → Body
 /// (Reading for editors); 17–22 → Title2; 24–32 → Title; 36–40 → Display. Segoe UI Variable's digits are tabular already.
 /// </summary>
@@ -156,10 +191,16 @@ public enum TextRole
 {
     /// <summary>40 px semibold Display: one hero figure per screen, the onboarding title.</summary>
     Display,
-    /// <summary>28 px semibold Display: page titles, the Home headline, onboarding step titles.</summary>
+    /// <summary>28 px semibold Display: page titles (the masthead), the Home headline, onboarding step titles.</summary>
     Title,
     /// <summary>20 px semibold: secondary figures, the History detail heading.</summary>
     Title2,
+    /// <summary>56 px semibold Display: the one hero figure of Home's stage band (round 9).</summary>
+    Hero,
+    /// <summary>28 px semibold Display: a stat tile's number (<see cref="StatTile"/>).</summary>
+    Stat,
+    /// <summary>16 px semibold: a card's title (<see cref="Card.Feature"/>), a provider's or an app's name.</summary>
+    Title3,
     /// <summary>14 px semibold: section titles, row titles that need weight, buttons in cards.</summary>
     Headline,
     /// <summary>14 px: rows, list text, flyout text.</summary>
@@ -203,8 +244,10 @@ public static class Radius
     public const double Keycap = 5; // metric: radius.keycap
     /// <summary>A card's corners: a section's grouped card (<see cref="CardSection"/>), and every <see cref="Card.Make"/>.</summary>
     public const double Group = 12; // metric: radius.card
-    /// <summary>The tile under a settings row's icon (<see cref="CardRow.Glyph"/>).</summary>
+    /// <summary>A small neutral tile's corners (a chip's); since round 9 a row's glyph has no tile.</summary>
     public const double Tile = 7; // metric: radius.tile
+    /// <summary>A <see cref="KeyCapLarge"/>, the 72 × 64 keys of the Shortcut page's picker and the onboarding.</summary>
+    public const double KeycapLarge = 10; // metric: radius.keycapLarge
 }
 
 /// <summary>
@@ -221,6 +264,8 @@ public static class Motion
     public static readonly TimeSpan Emphasized = TimeSpan.FromMilliseconds(333); // metric: motion.emphasized
     /// <summary>How long a "Copied" / ✓ stays before the control goes back: History, Home's Recent, the tray, Links.</summary>
     public static readonly TimeSpan Feedback = TimeSpan.FromMilliseconds(1500); // metric: motion.feedback
+    /// <summary>Between one tile and the next as a row of them comes in (Home's stat and mode tiles); none with <see cref="Reduced"/>.</summary>
+    public static readonly TimeSpan EntranceStagger = TimeSpan.FromMilliseconds(40); // metric: motion.entranceStagger
     /// <summary>The emphasized curve's control points, for a compositor CubicBezierEasingFunction.</summary>
     public static readonly (float X1, float Y1, float X2, float Y2) EmphasizedEasing = (0.1f, 0.9f, 0.2f, 1f);
 
@@ -346,9 +391,12 @@ public static class Ui
     {
         block.FontSize = role switch // token-exempt: definition
         {
+            TextRole.Hero => 56, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
             TextRole.Title => 28, // metric: text.title
+            TextRole.Stat => 28, // metric: text.stat
             TextRole.Title2 => 20, // metric: text.title2
+            TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
             _ => 15, // metric: text.reading
@@ -383,7 +431,9 @@ public static class Ui
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
     {
-        TextRole.Display => TypelessCore.UiFontRole.Display,
+        // The figures take the display face (Segoe UI Variable Display, semibold), a card's title the title2 weight.
+        TextRole.Hero or TextRole.Stat or TextRole.Display => TypelessCore.UiFontRole.Display,
+        TextRole.Title3 => TypelessCore.UiFontRole.Title2,
         TextRole.Title => TypelessCore.UiFontRole.Title,
         TextRole.Title2 => TypelessCore.UiFontRole.Title2,
         TextRole.Headline => TypelessCore.UiFontRole.Headline,
@@ -920,26 +970,32 @@ public sealed class SectionBody
 }
 
 /// <summary>
-/// A settings row (WO-32): an optional icon on a neutral tile (<see cref="Glyph"/>), the title, an optional line under it
-/// (only for what the title can't say; the rest goes behind the row's "?"), and a control on the trailing edge, centred.
-/// At least 48 px tall, 56 with a line under the title. The same row as macOS' <c>CardRow(icon:)</c>.
+/// A settings row (WO-32; round 9 took the tile away): an optional glyph (<see cref="Glyph"/>, 16 px in a 20 px frame, no
+/// tile), the title, an optional line under it (only for what the title can't say; the rest goes behind the row's "?"),
+/// and a control on the trailing edge, centred. At least 48 px tall, 56 with a line under the title. The same row as
+/// macOS' <c>CardRow(icon:)</c>. Every control ends on the same trailing edge, a switch included (WO-37: a
+/// <see cref="ToggleSwitch"/>'s template keeps room for its On/Off text after the track, which left switches 12 px short
+/// of the buttons and lists; <see cref="AlignSwitchEdge"/> takes that room back).
 /// </summary>
 [ContentProperty(Name = nameof(Trailing))]
 public sealed class CardRow : UserControl
 {
     /// <summary>How far the row's content is set in from the card's edges.</summary>
-    public const double Inset = Space.L;
-    /// <summary>The side of the tile under the icon.</summary>
-    public const double TileSide = 28;
-    /// <summary>Between the tile and the title.</summary>
-    public const double TileGap = Space.M;
-    /// <summary>Where the text starts in a row with an icon: a section's hairline under it starts here.</summary>
-    public const double TextInsetWithIcon = Inset + TileSide + TileGap;
+    public const double Inset = 16; // metric: row.inset
+    /// <summary>The frame of the row's leading glyph (no tile since round 9).</summary>
+    public const double GlyphSide = 20; // metric: row.glyph
+    /// <summary>Between the glyph and the title.</summary>
+    public const double GlyphGap = 12; // metric: row.glyphGap
+    /// <summary>The old names of <see cref="GlyphSide"/> and <see cref="GlyphGap"/>, which pages still lay out by.</summary>
+    public const double TileSide = GlyphSide;
+    public const double TileGap = GlyphGap;
+    /// <summary>Where the text starts in a row with a glyph: a section's hairline under it starts here (48).</summary>
+    public const double TextInsetWithIcon = Inset + GlyphSide + GlyphGap;
     /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
-    private const double MinRowHeight = 48;
-    private const double MinRowHeightWithSubtitle = 56;
+    private const double MinRowHeight = 48; // metric: row.minHeight
+    private const double MinRowHeightWithSubtitle = 56; // metric: row.minHeightWithSubtitle
 
-    /// <summary>The icon, on its tile: 16 px, in the secondary text colour.</summary>
+    /// <summary>The glyph: 16 px, in the secondary text colour, centred in <see cref="GlyphSide"/>.</summary>
     private readonly FontIcon _icon = Ui.Icon("", IconSize.Medium, Ui.Secondary);
     private readonly Border _tile;
     private string _glyph = "";
@@ -960,19 +1016,16 @@ public sealed class CardRow : UserControl
     {
         _icon.HorizontalAlignment = HorizontalAlignment.Center;
         _icon.VerticalAlignment = VerticalAlignment.Center;
+        // The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in.
         _tile = new Border
         {
-            Width = TileSide,
-            Height = TileSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Margin = new Thickness(0, 0, TileGap, 0),
+            Width = GlyphSide,
+            Height = GlyphSide,
+            Margin = new Thickness(0, 0, GlyphGap, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Visibility = Visibility.Collapsed,
             Child = _icon,
         };
-        // The tile's fill follows the theme, as the selection's does.
-        _tile.Loaded += (_, _) => _tile.Background = Brand.TileBrush(Brand.ThemeOf(_tile));
-        _tile.ActualThemeChanged += (_, _) => _tile.Background = Brand.TileBrush(Brand.ThemeOf(_tile));
         _subtitle.Visibility = Visibility.Collapsed;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
         _grid = new Grid
@@ -1003,7 +1056,7 @@ public sealed class CardRow : UserControl
         Content = _grid;
     }
 
-    /// <summary>The Fluent glyph the row leads with, on its tile (<see cref="Brand.Tile"/>).</summary>
+    /// <summary>The Fluent glyph the row leads with (no tile since round 9).</summary>
     public string Glyph
     {
         get => _glyph;
@@ -1050,7 +1103,62 @@ public sealed class CardRow : UserControl
         {
             _trailing.Content = value;
             NameControl();
+            AlignSwitches(value);
         }
+    }
+
+    /// <summary>
+    /// A switch at the end of the row ends on the row's trailing edge; one in a panel there (a fold's switch before its
+    /// chevron) ends where the panel's spacing says, not 12 px earlier.
+    /// </summary>
+    private static void AlignSwitches(object? content)
+    {
+        if (content is ToggleSwitch toggle) AlignSwitchEdge(toggle);
+        else if (content is Panel panel)
+        {
+            foreach (var child in panel.Children.OfType<ToggleSwitch>()) AlignSwitchEdge(child);
+        }
+    }
+
+    /// <summary>
+    /// Ends <paramref name="toggle"/> where its track ends, as buttons, lists and boxes end on a row's trailing edge (WO-37):
+    /// the template keeps room after the track for the On/Off text the app leaves empty (ToggleSwitchPreContentMargin and
+    /// the content column), so a negative right margin of that room's width takes it back. Measured from the track
+    /// ("OuterBorder", the template part WinUI's own styles name) each time the switch is laid out, so it follows the
+    /// template; when the part can't be found the switch is left as it is. Pages that put a switch elsewhere can call it.
+    /// </summary>
+    public static void AlignSwitchEdge(ToggleSwitch toggle)
+    {
+        void Measure()
+        {
+            if (toggle.ActualWidth <= 0 || FindNamed(toggle, "OuterBorder") is not FrameworkElement track || track.ActualWidth <= 0) return;
+            try
+            {
+                var end = track.TransformToVisual(toggle).TransformPoint(new Windows.Foundation.Point(track.ActualWidth, 0)).X;
+                var room = Math.Max(0, Math.Round(toggle.ActualWidth - end));
+                var margin = toggle.Margin;
+                if (Math.Abs(margin.Right + room) > 0.5) toggle.Margin = new Thickness(margin.Left, margin.Top, -room, margin.Bottom);
+            }
+            catch (Exception)
+            {
+                // Not in a tree yet (a transform needs both in one): the next layout measures again.
+            }
+        }
+        toggle.SizeChanged += (_, _) => Measure();
+        toggle.Loaded += (_, _) => Measure();
+    }
+
+    /// <summary>The element named <paramref name="name"/> in <paramref name="root"/>'s visual tree (its template), or null.</summary>
+    private static DependencyObject? FindNamed(DependencyObject root, string name)
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement { Name: var childName } && childName == name) return child;
+            if (FindNamed(child, name) is { } found) return found;
+        }
+        return null;
     }
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>

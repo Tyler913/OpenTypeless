@@ -6,9 +6,11 @@
    before the comment, in order, and its opacities the decimal numbers (with a point) there, in order; no decimals
    means fully opaque. Both platforms must define the same tokens with the same values (only `hud.fill`'s opacity may
    differ: a region-cut window on Windows can't be translucent). Windows' App.xaml theme dictionaries must hold the
-   same Brand colours as brushes, and the accent ramp WinUI reads must be ink. The one platform-only token is macOS'
-   `accent.system` (PLATFORM_ONLY): the asset catalog's AccentColor, ink in Light mode and a mid grey that carries white
-   in Dark mode.
+   same Brand colours as brushes, and the accent ramp WinUI reads must be ink. The platform-only tokens are macOS' own
+   (REQUIRED_PLATFORM_TOKENS): `accent.system`, the asset catalog's AccentColor, ink in Light mode and a mid grey that
+   carries white in Dark mode; the app's switch (`switch.*`, WO-37); and the raised cards on their canvas
+   (`surface.*`, `shadow.card`, round 9). The page and monogram hues keep 25° from amber and crimson (greys aside) and
+   carry white at 4.5:1.
 2. Lint. In a .swift file under macos/Sources/OpenTypeless or a .cs file under windows/src/OpenTypeless that says
    `design-tokens: strict`, a line without `token-exempt` may not set a raw font size: Swift `.system(size:`, C#
    `FontSize = <number>` or `Ui.Text(…, <number>…)`. Text takes a text style (TextStyle / TextRole), icons an IconSize.
@@ -50,6 +52,16 @@ ACCENT_COLORSET = os.path.join(ROOT, "macos", "Resources", "Assets.xcassets", "A
 SWIFT_SOURCES = os.path.join(ROOT, "macos", "Sources", "OpenTypeless")
 CS_SOURCES = os.path.join(ROOT, "windows", "src", "OpenTypeless")
 
+# WO-37 (round 9, "Ember Stage", design-direction-round9.md §5.1): one hue per settings page, and the muted hues of the
+# providers' and apps' monograms. One colour each, the same in Light and Dark mode.
+PAGE_HUES = tuple(f"hue.{page}" for page in ("history", "general", "shortcut", "style", "apps", "providers", "models"))
+MONOGRAM_HUES = tuple(f"monogram.{n}" for n in range(1, 9))
+# The brand's state colours, which no hue may come near: amber (voiceFill, about 38°) and crimson (caret, about 348°).
+STATE_HUES = {"amber": 0xFFA000, "crimson": 0xD41239}
+# How far a hue keeps from them, in degrees, and the HSV saturation under which a colour is a grey (exempt).
+HUE_DISTANCE = 25
+GREY_SATURATION = 0.15
+
 # Every token docs/evolution/work-orders/WO-03-design-tokens.md defines; later work may add more, never fewer.
 REQUIRED_TOKENS = {
     "ink", "onInk", "voice", "voiceFill", "caret", "warning",
@@ -61,6 +73,14 @@ REQUIRED_TOKENS = {
     "tile",
     # WO-25: the heatmap's in-between levels, opaque, so that they stay amber in Dark mode.
     "heat.1", "heat.2", "heat.3",
+    # WO-37 (round 9, "Ember Stage"): the page hues, the monograms' hues and the stage's wash.
+    *PAGE_HUES, *MONOGRAM_HUES, "stage.tint",
+}
+# Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
+# system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
+REQUIRED_PLATFORM_TOKENS = {
+    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "shadow.card"},
+    "Windows": set(),
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
 OPACITY_MAY_DIFFER = {"hud.fill"}
@@ -68,7 +88,7 @@ OPACITY_MAY_DIFFER = {"hud.fill"}
 # AccentColor): AppKit draws white on it (the selected sidebar row, an "on" switch, a checkbox, the default button), so
 # in Dark mode it is a mid grey instead of near-white ink. WinUI takes the text colour on the accent from App.xaml, so
 # Windows keeps ink with onInk and needs no such token.
-PLATFORM_ONLY = {"accent.system": "macOS", "switch.on": "macOS"}
+PLATFORM_ONLY = {name: platform for platform, names in REQUIRED_PLATFORM_TOKENS.items() for name in names}
 # The window and a grouped-form row in macOS Dark mode, which an "on" switch track in the dark accent must stand out from.
 MACOS_DARK_WINDOW = 0x1E1E1E
 MACOS_DARK_FORM_ROW = 0x2C2C2E
@@ -80,14 +100,18 @@ XAML_BRAND_BRUSHES = {
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
 PLATFORM_METRICS = {
-    "text.title": (26, 28), "text.headline": (13, 14), "text.body": (13, 14), "text.caption": (11, 12),
+    # text.title is 28 on both since WO-37 (round 9); a card's title is 15 pt / 16 px.
+    "text.title3": (15, 16), "text.headline": (13, 14), "text.body": (13, 14), "text.caption": (11, 12),
     "radius.control": (6, 4), "radius.keycap": (7, 5),
     # macOS' standard and emphasized are springs (their response); Windows has Fluent's durations.
     "motion.quick": (0.12, 0.083), "motion.standard": (0.3, 0.167), "motion.emphasized": (0.42, 0.333),
+    # A settings row (WO-37): macOS' inset and gap (14, 10: text at 44), Windows' on its grid (16, 12: text at 48), and
+    # Windows' 48 for a row of one line, as Windows 11 Settings. The glyph's frame and a two-line row are the same.
+    "row.inset": (14, 16), "row.glyphGap": (10, 12), "row.minHeight": (44, 48),
 }
 # Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
 # the row icon's tile, `radius.tile`, are the same on both since WO-32.)
-PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows"}
+PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows", "radius.hueTileSmall": "macOS"}
 # Every number both platforms must define.
 REQUIRED_METRICS = {
     *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),
@@ -98,6 +122,10 @@ REQUIRED_METRICS = {
     "motion.feedback",
     # WO-32: a card's corners and the tile under a settings row's icon, the same on both.
     "radius.card", "radius.tile",
+    # WO-37 (round 9): the hero figure, a stat's number, a card's title, the large key cap, the tiles' entrance and a
+    # settings row's measures.
+    "text.hero", "text.stat", "text.title3", "radius.keycapLarge", "motion.entranceStagger",
+    "row.inset", "row.glyph", "row.glyphGap", "row.minHeight", "row.minHeightWithSubtitle",
 }
 
 TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")
@@ -267,6 +295,27 @@ def dark_heat_problems(levels, top, cards):
         if luminance(high_rgb) <= luminance(low_rgb) or contrast(high_rgb, low_rgb) < 1.3:
             problems.append(f"{high} #{high_rgb:06X} isn't 1.3:1 above {low} #{low_rgb:06X} "
                             f"({contrast(high_rgb, low_rgb):.2f}:1)")
+    return problems
+
+
+def hue_problems(tokens):
+    """Why page or monogram hues would be taken for a state or carry white badly, as messages (empty when they don't).
+
+    tokens: {name: 0xRRGGBB}. A hue within HUE_DISTANCE° of amber or crimson is refused unless it is a grey (HSV
+    saturation under GREY_SATURATION); white on every one must reach 4.5:1."""
+    problems = []
+    for name, rgb in tokens.items():
+        hue, saturation, _ = hsv(rgb)
+        if saturation >= GREY_SATURATION:
+            for state, state_rgb in STATE_HUES.items():
+                state_hue = hsv(state_rgb)[0]
+                distance = abs(hue - state_hue) % 360
+                distance = min(distance, 360 - distance)
+                if distance < HUE_DISTANCE:
+                    problems.append(f"{name} #{rgb:06X}: hue {hue:.0f}° is {distance:.0f}° from {state} "
+                                    f"({state_hue:.0f}°), under {HUE_DISTANCE}°")
+        if contrast(0xFFFFFF, rgb) < 4.5:
+            problems.append(f"{name} #{rgb:06X}: white on it is {contrast(0xFFFFFF, rgb):.2f}:1, under 4.5:1")
     return problems
 
 
@@ -544,8 +593,28 @@ class RepositoryTokens(unittest.TestCase):
 
     def test_every_token_is_defined_on_both_platforms(self):
         for platform, tokens in (("macOS", self.swift), ("Windows", self.cs)):
-            missing = REQUIRED_TOKENS - set(tokens)
+            missing = (REQUIRED_TOKENS | REQUIRED_PLATFORM_TOKENS[platform]) - set(tokens)
             self.assertFalse(missing, f"{platform} lacks the tokens {sorted(missing)}")
+
+    def test_hues_keep_clear_of_the_states_and_carry_white(self):
+        # Equal on both platforms (test_both_platforms_have_the_same_values), so macOS' values stand for both.
+        hues = {}
+        for name in (*PAGE_HUES, *MONOGRAM_HUES):
+            colours, opacities = self.swift[name]
+            self.assertEqual(1, len(colours), f"{name} should be one colour in both modes")
+            self.assertEqual((1.0,), opacities, f"{name} should be opaque")
+            hues[name] = colours[0]
+        problems = hue_problems(hues)
+        self.assertFalse(problems, "\n".join(problems))
+
+    def test_macos_cards_stand_off_the_canvas(self):
+        # Round 9: a raised white card on a grey canvas in Light mode (Windows' own look), a lighter card in Dark.
+        canvas, card = self.swift["surface.canvas"][0], self.swift["surface.card"][0]
+        for mode in (0, 1):
+            self.assertGreater(luminance(card[mode]), luminance(canvas[mode]),
+                               f"the card #{card[mode]:06X} should be lighter than the canvas #{canvas[mode]:06X}")
+        self.assertEqual(0xFFFFFF, card[0], "surface.card in Light should be white")
+        self.assertEqual((0.05, 0.0), self.swift["shadow.card"][1], "shadow.card: black at 5 % in Light, none in Dark")
 
     def test_both_platforms_have_the_same_values(self):
         problems = compare_tokens(self.swift, self.cs)
@@ -577,16 +646,24 @@ class RepositoryTokens(unittest.TestCase):
         self.assertEqual(self.swift["accent.system"][0][0], self.swift["ink"][0][0], "accent.system in Light should be ink")
 
     def test_macos_switch_reads_as_on(self):
-        light, dark = self.swift["switch.on"][0]
-        # Ink in Light mode, as the accent there.
-        self.assertEqual(light, self.swift["ink"][0][0], "switch.on in Light should be ink")
-        # In Dark mode clearly lighter than the accent (which reads as off), and well apart from the row it sits on,
-        # while the white knob still stands out on it.
-        accent_dark = self.swift["accent.system"][0][1]
-        white = 0xFFFFFF
-        self.assertGreater(luminance(dark), luminance(accent_dark) * 1.5, f"#{dark:06X} against the accent")
-        self.assertGreaterEqual(contrast(dark, MACOS_DARK_FORM_ROW), 4.5, f"#{dark:06X} on a form row")
-        self.assertGreaterEqual(contrast(white, dark), 2.5, f"the white knob on #{dark:06X}")
+        # WO-37: an ink track with an onInk knob (as a Windows switch), drawn by the app so it stays ink while the window
+        # is inactive. "On" stands 3:1 off the card and the canvas in both modes (a non-text control), clearly apart from
+        # "off" (the faint track over the card), and the knob 3:1 on the track.
+        on = self.swift["switch.on"][0]
+        self.assertEqual(on, self.swift["ink"][0], "switch.on should be ink in both modes")
+        knob = self.swift["onInk"][0]
+        (off_colours, off_opacities) = self.swift["switch.off"]
+        for mode, name in ((0, "Light"), (1, "Dark")):
+            for surface in ("surface.card", "surface.canvas"):
+                under = self.swift[surface][0][mode]
+                self.assertGreaterEqual(contrast(on[mode], under), 3.0, f"{name}: switch.on on {surface}")
+            card = self.swift["surface.card"][0][mode]
+            off = blend(off_colours[mode], off_opacities[mode], card)
+            self.assertGreaterEqual(contrast(on[mode], off), 3.0, f"{name}: on #{on[mode]:06X} against off #{off:06X}")
+            self.assertGreaterEqual(contrast(knob[mode], on[mode]), 3.0, f"{name}: the knob on the track")
+        # Dark "on" is far lighter than the dim accent AppKit drew it in before.
+        self.assertGreater(luminance(on[1]), luminance(self.swift["accent.system"][0][1]) * 1.5)
+        self.assertGreaterEqual(contrast(on[1], MACOS_DARK_FORM_ROW), 4.5, "Dark switch.on on a form row")
 
     def test_macos_accent_carries_white(self):
         light, dark = self.swift["accent.system"][0]
@@ -722,6 +799,16 @@ class Parser(unittest.TestCase):
         flat = (good[0], 0xAD6A11, good[2])
         self.assertIn("isn't 1.3:1 above heat.1", " ".join(dark_heat_problems(flat, top, DARK_CARDS)))
         self.assertIn("voiceFill", " ".join(dark_heat_problems((*good[:2], 0xF0A21E), top, DARK_CARDS)))
+
+    def test_hue_rules(self):
+        self.assertEqual([], hue_problems({"hue.ok": 0x2D6CD8, "hue.grey": 0x6B6B70}))
+        # Too near amber (an orange), too near crimson (a red-pink), and too light to carry white.
+        problems = hue_problems({"hue.orange": 0xB8560A, "hue.pink": 0xC2185B, "hue.pale": 0x8FB3E8})
+        self.assertTrue(any("hue.orange" in p and "amber" in p for p in problems), problems)
+        self.assertTrue(any("hue.pink" in p and "crimson" in p for p in problems), problems)
+        self.assertTrue(any("hue.pale" in p and "white" in p for p in problems), problems)
+        # A grey near amber's hue is exempt from the distance rule.
+        self.assertEqual([], hue_problems({"hue.warmgrey": 0x6E6A66}))
 
     def test_hud_fill_opacity_may_differ(self):
         swift = parse_tokens("static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill\n")

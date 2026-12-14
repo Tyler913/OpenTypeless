@@ -6173,15 +6173,6 @@
     "fr": "Nettoyer à nouveau la dernière dictée : {0}",
     "de": "Letztes Diktat erneut bereinigen: {0}"
   },
-  "Cleans up or translates the transcript again (one clean-up request) and copies the result": {
-    "ja": "文字起こしをもう一度整形または翻訳し（整形リクエスト1回分）、結果をコピーします",
-    "ko": "받아쓴 원문을 다시 다듬거나 번역하고(다듬기 요청 1회) 결과를 복사합니다",
-    "es": "Vuelve a limpiar o traduce la transcripción (una solicitud de limpieza) y copia el resultado",
-    "pt": "Limpa de novo ou traduz a transcrição (uma solicitação de limpeza) e copia o resultado",
-    "ru": "Заново очищает или переводит расшифровку (один запрос очистки) и копирует результат",
-    "fr": "Nettoie à nouveau ou traduit la transcription (une requête de nettoyage) et copie le résultat",
-    "de": "Bereinigt oder übersetzt die Transkription erneut (eine Bereinigungsanfrage) und kopiert das Ergebnis"
-  },
   "Copy link": {
     "ja": "リンクをコピー",
     "ko": "링크 복사",
@@ -6532,15 +6523,6 @@
     "ru": "Отменить последнюю вставку",
     "fr": "Annuler la dernière insertion",
     "de": "Letzte Einfügung widerrufen"
-  },
-  "Redo clean-up": {
-    "ja": "整形し直す",
-    "ko": "다시 다듬기",
-    "es": "Rehacer limpieza",
-    "pt": "Refazer limpeza",
-    "ru": "Очистить заново",
-    "fr": "Refaire le nettoyage",
-    "de": "Erneut bereinigen"
   },
   "Links can't start dictation — turn it on in Settings → Shortcut": {
     "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
@@ -7423,5 +7405,149 @@
     "ru": "Ключ не нужен",
     "fr": "Aucune clé requise",
     "de": "Kein Schlüssel nötig"
+  },
+  "{0} dictations": {
+    "ja": "{0} 件の音声入力",
+    "ko": "받아쓰기 {0}개",
+    "es": "{0} dictados",
+    "pt": "{0} ditados",
+    "ru": "Диктовок: {0}",
+    "fr": "{0} dictées",
+    "de": "{0} Diktate"
+  },
+  "1 dictation": {
+    "ja": "1 件の音声入力",
+    "ko": "받아쓰기 1개",
+    "es": "1 dictado",
+    "pt": "1 ditado",
+    "ru": "1 диктовка",
+    "fr": "1 dictée",
+    "de": "1 Diktat"
+  },
+  "More actions": {
+    "ja": "その他の操作",
+    "ko": "기타 작업",
+    "es": "Más acciones",
+    "pt": "Mais ações",
+    "ru": "Другие действия",
+    "fr": "Plus d’actions",
+    "de": "Weitere Aktionen"
+  },
+  "Details": {
+    "ja": "詳細",
+    "ko": "세부 정보",
+    "es": "Detalles",
+    "pt": "Detalhes",
+    "ru": "Подробности",
+    "fr": "Détails",
+    "de": "Details"
+  },
+  "Went to": {
+    "ja": "送り先",
+    "ko": "전달 위치",
+    "es": "Destino",
+    "pt": "Destino",
+    "ru": "Куда ушёл текст",
+    "fr": "Destination",
+    "de": "Ziel"
+  },
+  "Ready after": {
+    "ja": "離してから完成まで",
+    "ko": "떼고 나서 완료까지",
+    "es": "Listo tras",
+    "pt": "Pronto após",
+    "ru": "Готово через",
+    "fr": "Prêt après",
+    "de": "Fertig nach"
+  },
+  "Transcription": {
+    "ja": "文字起こし",
+    "ko": "변환",
+    "es": "Transcripción",
+    "pt": "Transcrição",
+    "ru": "Распознавание",
+    "fr": "Transcription",
+    "de": "Transkription"
+  },
+  " (first token {0})": {
+    "ja": "（最初のトークン {0}）",
+    "ko": " (첫 토큰 {0})",
+    "es": " (primer token {0})",
+    "pt": " (primeiro token {0})",
+    "ru": " (первый токен {0})",
+    "fr": " (premier jeton {0})",
+    "de": " (erstes Token {0})"
+  },
+  "Clean-up model": {
+    "ja": "整形モデル",
+    "ko": "다듬기 모델",
+    "es": "Modelo de limpieza",
+    "pt": "Modelo de limpeza",
+    "ru": "Модель очистки",
+    "fr": "Modèle de nettoyage",
+    "de": "Bereinigungsmodell"
+  },
+  "{0} (backup)": {
+    "ja": "{0}（予備）",
+    "ko": "{0} (백업)",
+    "es": "{0} (respaldo)",
+    "pt": "{0} (reserva)",
+    "ru": "{0} (резерв)",
+    "fr": "{0} (secours)",
+    "de": "{0} (Backup)"
+  },
+  "Context": {
+    "ja": "コンテキスト",
+    "ko": "맥락",
+    "es": "Contexto",
+    "pt": "Contexto",
+    "ru": "Контекст",
+    "fr": "Contexte",
+    "de": "Kontext"
+  },
+  "Text around the cursor": {
+    "ja": "カーソル周辺のテキストを参照",
+    "ko": "커서 주변 텍스트 참고",
+    "es": "Texto alrededor del cursor",
+    "pt": "Texto ao redor do cursor",
+    "ru": "Текст вокруг курсора",
+    "fr": "Texte autour du curseur",
+    "de": "Text um den Cursor"
+  },
+  "Pasted at the cursor": {
+    "ja": "カーソル位置に貼り付け",
+    "ko": "커서 위치에 붙여넣음",
+    "es": "Pegado en el cursor",
+    "pt": "Colado no cursor",
+    "ru": "Вставлено у курсора",
+    "fr": "Collé au curseur",
+    "de": "Am Cursor eingefügt"
+  },
+  "Typed into the Scratchpad": {
+    "ja": "スクラッチパッドに入力",
+    "ko": "스크래치패드에 입력됨",
+    "es": "Escrito en el bloc de notas",
+    "pt": "Escrito no bloco de notas",
+    "ru": "Записано в черновик",
+    "fr": "Saisi dans le bloc-notes",
+    "de": "In den Notizblock geschrieben"
+  },
+  "Copied (no text field)": {
+    "ja": "コピー（入力欄なし）",
+    "ko": "복사됨(입력란 없음)",
+    "es": "Copiado (sin campo de texto)",
+    "pt": "Copiado (sem campo de texto)",
+    "ru": "Скопировано (нет поля ввода)",
+    "fr": "Copié (aucun champ de texte)",
+    "de": "Kopiert (kein Textfeld)"
+  },
+  "Not pasted, on the clipboard": {
+    "ja": "貼り付けできず、クリップボードにあります",
+    "ko": "붙여넣지 못함, 클립보드에 있음",
+    "es": "No se pegó; está en el portapapeles",
+    "pt": "Não colado; está na área de transferência",
+    "ru": "Не вставлено, в буфере обмена",
+    "fr": "Non collé, dans le presse-papiers",
+    "de": "Nicht eingefügt, in der Zwischenablage"
   }
 }

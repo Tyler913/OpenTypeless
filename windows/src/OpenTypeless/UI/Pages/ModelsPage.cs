@@ -77,6 +77,7 @@ public sealed class ModelsPage : PageBase
             ShowSummaries();
             _controller.RefreshModelInfo();
         };
+        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Models);
         _settings.PropertyChanged += OnSettingsChanged;
         PriceStore.Shared.Changed += OnPricesChanged;
         SpeechModel.Shared.Store.Changed += OnModelChanged;
@@ -124,6 +125,8 @@ public sealed class ModelsPage : PageBase
         if (e.PropertyName is { } name && StructuralProperties.Contains(name)) DispatcherQueue.TryEnqueue(Render);
     }
 
+    private static string SpeechTitle => L("语音转文字", "Speech to text");
+    private static string CleanUpTitle => L("文字整理", "Clean-up");
     private static string FallbacksTitle => L("备用与离线", "Fallbacks");
     private static string BackupTitle => L("太慢或失败时用备用", "Backup when slow or failing");
 
@@ -132,13 +135,13 @@ public sealed class ModelsPage : PageBase
         [BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID"),
          L("离线时用本机识别", "Use on-device recognition when offline"), L("语音模型", "Speech model")];
 
-    private static string[] PolishBackupRows => [L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")];
+    private static string[] PolishBackupRows => [BackupTitle, L("备用服务商", "Backup provider"), L("备用模型 ID", "Backup model ID")];
 
     protected override bool RevealForLanding(string section, string? row)
     {
         if (row == null) return false;
-        var group = section == L("语音转文字", "Speech to text") && SttFallbackRows.Contains(row) ? _sttFallbacks
-            : section == L("文字整理", "Clean-up") && PolishBackupRows.Contains(row) ? _polishBackup
+        var group = section == SpeechTitle && SttFallbackRows.Contains(row) ? _sttFallbacks
+            : section == CleanUpTitle && PolishBackupRows.Contains(row) ? _polishBackup
             : null;
         if (group is not { IsOpen: false }) return false;
         group.IsOpen = true;
@@ -170,19 +173,24 @@ public sealed class ModelsPage : PageBase
         }
         if (_polishBackup != null)
         {
+            // As speech to text's Fallbacks say it (round 9: one pattern for "when it fails").
             _polishBackup.Summary = _settings.PolishBackupEnabled
-                ? L($"开 · {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}",
-                    $"On · {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}")
-                : L("关", "Off");
+                ? L($"备用：{ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}",
+                    $"Backup: {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}")
+                : L("无备用", "No backup");
         }
     }
 
     /// <summary>
-    /// A step's provider over its model's field (WO-29), at the end of the model's row, as on macOS. WO-35 put them on one
-    /// line, but at the window's minimum that cut the model's ID short and wrapped the price under the row's title.
+    /// A step's provider over its model's field (WO-29), at the end of the model's row, as on macOS. Round 9: the two
+    /// share one right edge and one width, the provider's button stretched to the field's (its name at the left).
     /// </summary>
     private static StackPanel ProviderAndModel(DropDownButton provider, ModelField model)
-        => new() { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
+    {
+        provider.HorizontalAlignment = HorizontalAlignment.Stretch;
+        provider.HorizontalContentAlignment = HorizontalAlignment.Left;
+        return new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
+    }
 
     private void Render()
     {
@@ -211,9 +219,12 @@ public sealed class ModelsPage : PageBase
         _backupField.Text = _settings.PolishBackupModel;
         _sttBackupField.Text = _settings.SttBackupModel;
 
+        // The hero (round 9 §4.9): the pipeline from your voice to your cursor, and what's missing a key under it.
+        Body.Children.Add(Pipeline());
+
         var stt = new CardSection
         {
-            Title = L("语音转文字", "Speech to text"),
+            Title = SpeechTitle,
             Help = L("长语音会在停顿处自动切成 ≤28 秒的片段，边录边转，每片失败会自动重试。",
                      "Long recordings are split at pauses into ≤28 s segments that are transcribed while you talk, each retried on failure."),
         };
@@ -222,7 +233,7 @@ public sealed class ModelsPage : PageBase
         _modelRow = null;
         _modelBar = null;
         _modelShown = null;
-        var engine = new ComboBox { MinWidth = 140 };
+        var engine = new ComboBox { Width = ColumnWidth.Short };
         engine.Items.Add(L("服务商", "Provider"));
         engine.Items.Add(L("本机", "On-device"));
         engine.SelectedIndex = onDevice ? 1 : 0;
@@ -275,7 +286,7 @@ public sealed class ModelsPage : PageBase
             }
         }
         stt.Body.Add(new CardDivider());
-        var language = new ComboBox { MinWidth = 140 };
+        var language = new ComboBox { Width = ColumnWidth.Short };
         (string Code, string Name)[] languages =
         [
             ("", L("自动检测", "Auto-detect")),
@@ -306,27 +317,9 @@ public sealed class ModelsPage : PageBase
             stt.Body.Add(SttFallbacks());
         }
         Body.Children.Add(stt);
-        if (onDevice) { }
-        else if (!_settings.IsConfigured(_settings.SttProvider)) Body.Children.Add(SetupBanner(_settings.SttProvider));
-        else if (_settings.SttBackupEnabled && !_settings.IsConfigured(_settings.SttBackupProvider)) Body.Children.Add(SetupBanner(_settings.SttBackupProvider));
 
-        var polish = new CardSection { Title = L("文字整理", "Clean-up") };
-        var strengths = PolishStrengths.All;
-        var strengthPicker = new ComboBox { MinWidth = 150 };
-        foreach (var strength in strengths) strengthPicker.Items.Add(strength.DisplayName());
-        strengthPicker.SelectedIndex = Math.Max(0, Array.IndexOf(strengths, _settings.PolishStrength));
-        strengthPicker.SelectionChanged += (_, _) =>
-        {
-            if (strengthPicker.SelectedIndex >= 0) _settings.PolishStrength = strengths[strengthPicker.SelectedIndex];
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(strengthPicker, L("用 AI 整理文字", "Clean up with AI"));
-        polish.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"),
-            Subtitle = StrengthSubtitle(_settings.PolishStrength),
-            Help = StrengthHelp,
-            Trailing = strengthPicker,
-        });
+        var polish = new CardSection { Title = CleanUpTitle };
+        polish.Body.Add(StrengthRow());
         // Off: the provider, the model and the backup are hidden, and keep their values.
         if (_settings.PolishEnabled)
         {
@@ -353,15 +346,6 @@ public sealed class ModelsPage : PageBase
             polish.Body.Add(PolishBackup());
         }
         Body.Children.Add(polish);
-        if (_settings.PolishEnabled && !_settings.IsConfigured(_settings.PolishProvider))
-        {
-            Body.Children.Add(SetupBanner(_settings.PolishProvider));
-        }
-        else if (_settings.PolishEnabled && _settings.PolishBackupEnabled && _settings.PolishBackupProvider != _settings.PolishProvider
-                 && !_settings.IsConfigured(_settings.PolishBackupProvider))
-        {
-            Body.Children.Add(SetupBanner(_settings.PolishBackupProvider));
-        }
 
         Body.Children.Add(SpendLimitSection());
 
@@ -443,42 +427,51 @@ public sealed class ModelsPage : PageBase
         return group;
     }
 
-    /// <summary>Clean-up's backup model, folded under its switch (WO-29): opening it (or turning it on) shows what it uses.</summary>
+    /// <summary>
+    /// Clean-up's fallbacks, folded under one row as speech to text's are (round 9: one pattern for "when it fails"): the
+    /// backup's switch, then what it uses while it's on.
+    /// </summary>
     private FoldGroup PolishBackup()
     {
+        var group = new FoldGroup(new CardRow { Glyph = Glyphs.Shield, Title = FallbacksTitle });
         var backup = new ToggleSwitch { IsOn = _settings.PolishBackupEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
         backup.Toggled += (_, _) =>
         {
+            // Turning the backup on keeps the group open, to show what it will use.
             if (backup.IsOn) _polishBackupOpen = true;
             _settings.PolishBackupEnabled = backup.IsOn;
             _controller.RefreshModelInfo();
         };
         var delay = HedgedPolish.DefaultHedgeDelay.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + L(" 秒", " s");
-        var group = new FoldGroup(new CardRow
-        {
-            Glyph = Glyphs.Backup, Title = BackupTitle,
-            Help = L($"首选模型 {delay} 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
-                     $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins"),
-        }, backup);
         group.Add(new CardRow
         {
-            Title = L("备用服务商", "Backup provider"),
-            Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
-            {
-                _settings.SelectPolishBackupProvider(id);
-                _controller.RefreshModelInfo();
-            }),
+            Title = BackupTitle,
+            Help = L($"首选模型 {delay} 内还没开始输出、或请求失败时，同时请求备用模型，用先出字的那个",
+                     $"If the main model hasn't started answering within {delay}, or fails, the backup is asked too and the first to answer wins"),
+            Trailing = backup,
         });
-        _backupRow = new CardRow { Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
-        _backupPrice.ModelRow = _backupRow;
-        _backupPrice.ModelHelp = () => L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once");
-        group.Add(_backupRow);
-        _backupHost.AddTo(group);
-        if (_settings.PolishBackupProvider != ProviderId.OpenRouter)
+        if (_settings.PolishBackupEnabled)
         {
-            var backupPriceRow = PriceRow(_backupPrice, folded: true);
-            _backupPrice.Row = backupPriceRow;
-            group.Add(backupPriceRow);
+            group.Add(new CardRow
+            {
+                Title = L("备用服务商", "Backup provider"),
+                Trailing = ProviderPicker(_settings.PolishBackupProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
+                {
+                    _settings.SelectPolishBackupProvider(id);
+                    _controller.RefreshModelInfo();
+                }),
+            });
+            _backupRow = new CardRow { Title = L("备用模型 ID", "Backup model ID"), Trailing = _backupField };
+            _backupPrice.ModelRow = _backupRow;
+            _backupPrice.ModelHelp = () => L("选一个不同厂商的快速模型，两边不容易同时变慢", "Pick a fast model from another vendor so both are rarely slow at once");
+            group.Add(_backupRow);
+            _backupHost.AddTo(group);
+            if (_settings.PolishBackupProvider != ProviderId.OpenRouter)
+            {
+                var backupPriceRow = PriceRow(_backupPrice, folded: true);
+                _backupPrice.Row = backupPriceRow;
+                group.Add(backupPriceRow);
+            }
         }
         group.IsOpen = _polishBackupOpen ?? _settings.PolishBackupEnabled;
         group.OpenChanged = open => _polishBackupOpen = open;
@@ -519,8 +512,9 @@ public sealed class ModelsPage : PageBase
         {
             if (!double.IsNaN(e.NewValue)) _settings.MonthlySpendLimit = Math.Max(0, e.NewValue);
         };
-        var spent = UsageFormat.Money(UsageStore.Shared.Ledger.Month(UsageStore.Today).Cost);
-        section.Body.Add(new CardRow
+        var cost = UsageStore.Shared.Ledger.Month(UsageStore.Today).Cost;
+        var spent = UsageFormat.Money(cost);
+        var limitRow = new CardRow
         {
             Glyph = Glyphs.DataUsage, Title = L("上限", "Limit"),
             Subtitle = L($"本月已花费 {spent}", $"{spent} spent this month"),
@@ -534,15 +528,284 @@ public sealed class ModelsPage : PageBase
                     new TextBlock { Text = L("美元/月", "$/month"), VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Secondary },
                 },
             },
-        });
+        };
+        if (_settings.MonthlySpendLimit <= 0)
+        {
+            section.Body.Add(limitRow);
+            return section;
+        }
+        // This month against the limit, a thin bar under its row (round 9 §4.9).
+        var over = cost >= _settings.MonthlySpendLimit;
+        var bar = new ProgressBar
+        {
+            Maximum = 1,
+            Value = Math.Min(cost / _settings.MonthlySpendLimit, 1),
+            Margin = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
+        };
+        if (over) bar.Foreground = Palette.Brush(Tint.Orange);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bar, limitRow.Subtitle ?? "");
+        section.Body.Add(new StackPanel { Children = { limitRow, bar } });
         return section;
     }
 
-    private NoticeBar SetupBanner(ProviderId id)
+    /// <summary>The providers a step uses that have no key yet, each once: the pipeline names them under it, with Add key.</summary>
+    private List<ProviderId> MissingKeys()
     {
-        var button = new Button { Content = L("去填写", "Add key") };
-        button.Click += (_, _) => _window.Navigate(SettingsPage.Providers);
-        return new NoticeBar(Glyphs.Warning, Tint.Orange, L($"{id.DisplayName()} 还没有配置 API Key", $"{id.DisplayName()} has no API key yet"), button);
+        var ids = new List<ProviderId>();
+        void Need(ProviderId id, bool used)
+        {
+            if (used && !_settings.IsConfigured(id) && !ids.Contains(id)) ids.Add(id);
+        }
+        var speech = _settings.SpeechEngine == SpeechEngine.Provider;
+        Need(_settings.SttProvider, speech);
+        Need(_settings.SttBackupProvider, speech && _settings.SttBackupEnabled);
+        Need(_settings.PolishProvider, _settings.PolishEnabled);
+        Need(_settings.PolishBackupProvider, _settings.PolishEnabled && _settings.PolishBackupEnabled);
+        return ids;
+    }
+
+    /// <summary>
+    /// The page's hero (round 9 §4.9): what happens to your voice, in four steps from amber to crimson, the brand's two
+    /// states at its ends. Speech to text and Clean-up are buttons that land on their section. A step with no key gets a
+    /// warning dot, and the providers missing a key are named under the pipeline with Add key, in place of a banner
+    /// between the sections.
+    /// </summary>
+    private Border Pipeline()
+    {
+        var missing = MissingKeys();
+        var steps = new Grid { ColumnSpacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center };
+        UIElement speechNode = _settings.SpeechEngine == SpeechEngine.OnDevice
+            ? PipelineNode(SymbolMark(Glyphs.Drive), L("设备端", "On-device"), SpeechTitle, false, SpeechTitle)
+            : PipelineNode(ProviderMark.Make(_settings.SttProvider, PipelineMarkSide), ShortName(_settings.SttModel, _settings.SttProvider),
+                           _settings.SttProvider.DisplayName(), missing.Contains(_settings.SttProvider), SpeechTitle);
+        UIElement cleanUpNode = _settings.PolishEnabled
+            ? PipelineNode(ProviderMark.Make(_settings.PolishProvider, PipelineMarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
+                           $"{_settings.PolishStrength.DisplayName()} · {_settings.PolishProvider.DisplayName()}",
+                           missing.Contains(_settings.PolishProvider), CleanUpTitle)
+            : PipelineNode(SymbolMark(Glyphs.Sparkle), PolishStrength.Off.DisplayName(), CleanUpTitle, false, CleanUpTitle);
+        UIElement[] items =
+        [
+            PipelineEnd(Ui.Icon(Glyphs.Speech, IconSize.Large, Brand.VoiceBrush), UiLines.PipelineVoice),
+            PipelineArrow(), speechNode, PipelineArrow(), cleanUpNode, PipelineArrow(),
+            PipelineEnd(Caret(), UiLines.PipelineCursor),
+        ];
+        for (var i = 0; i < items.Length; i++)
+        {
+            // The two steps share what's left, up to their 200; the ends and arrows take what they need.
+            var step = ReferenceEquals(items[i], speechNode) || ReferenceEquals(items[i], cleanUpNode);
+            steps.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = step ? new GridLength(1, GridUnitType.Star) : GridLength.Auto,
+                MaxWidth = step ? PipelineNodeWidth : double.PositiveInfinity,
+            });
+            Grid.SetColumn((FrameworkElement)items[i], i);
+            steps.Children.Add(items[i]);
+        }
+        var content = new StackPanel { Spacing = Space.M, Children = { steps } };
+        foreach (var id in missing)
+        {
+            var line = new Grid { ColumnSpacing = Space.S };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var icon = Ui.Icon(Glyphs.Warning, IconSize.Regular, Palette.Brush(Tint.Orange), filled: true);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            var text = Ui.Text(L($"{id.DisplayName()} 还没有配置 API Key", $"{id.DisplayName()} has no API key yet"), TextRole.Body, wrap: true);
+            text.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(text, 1);
+            var add = new Button { Content = L("去填写", "Add key") };
+            var target = id;
+            add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Providers, target.DisplayName()));
+            Grid.SetColumn(add, 2);
+            line.Children.Add(icon);
+            line.Children.Add(text);
+            line.Children.Add(add);
+            content.Children.Add(line);
+        }
+        return Card.Feature(content);
+    }
+
+    /// <summary>A step's mark: a provider's monogram, or a glyph on the neutral tile.</summary>
+    private const double PipelineMarkSide = 28;
+    /// <summary>A step's button at most (round 9 §4.9).</summary>
+    private const double PipelineNodeWidth = 200;
+
+    /// <summary>
+    /// One of the pipeline's two steps: a button on the neutral tile fill, its mark, the model's short name and a line
+    /// under it, a warning dot at its corner while its provider has no key. Clicking it lands on its section.
+    /// </summary>
+    private Button PipelineNode(FrameworkElement mark, string name, string detail, bool warning, string section)
+    {
+        var nameText = Ui.Text(name, TextRole.Headline);
+        nameText.MaxLines = 1;
+        nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+        var detailText = Ui.Text(detail, TextRole.Caption, Ui.Secondary);
+        detailText.MaxLines = 1;
+        detailText.TextTrimming = TextTrimming.CharacterEllipsis;
+        var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { nameText, detailText } };
+        var row = new Grid { ColumnSpacing = Space.S };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(texts, 1);
+        row.Children.Add(mark);
+        row.Children.Add(texts);
+        var face = new Grid { Children = { row } };
+        if (warning)
+        {
+            face.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            {
+                Width = 8, Height = 8,
+                Fill = Palette.Brush(Tint.Orange),
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false,
+            });
+        }
+        var button = new Button
+        {
+            Content = face,
+            Padding = new Thickness(Space.S),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            CornerRadius = new CornerRadius(Radius.KeycapLarge),
+            BorderThickness = new Thickness(0),
+        };
+        button.Loaded += (_, _) => button.Background = Brand.TileBrush(Brand.ThemeOf(button));
+        button.ActualThemeChanged += (_, _) => button.Background = Brand.TileBrush(Brand.ThemeOf(button));
+        ToolTipService.SetToolTip(button, detail);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{detail}, {name}");
+        if (warning) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, L("未配置", "Not set"));
+        button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Models, section));
+        return button;
+    }
+
+    /// <summary>A step's mark when it isn't a provider's: a glyph on the neutral tile, the size of a provider's mark.</summary>
+    private static Border SymbolMark(string glyph)
+    {
+        var tile = new Border
+        {
+            Width = PipelineMarkSide,
+            Height = PipelineMarkSide,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Child = Ui.Icon(glyph, IconSize.Medium, Ui.Secondary),
+        };
+        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
+
+    /// <summary>Where the pipeline starts (your voice, in amber) or ends (your cursor, in crimson): a mark over a caption.</summary>
+    private static StackPanel PipelineEnd(FrameworkElement mark, string label)
+    {
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        var caption = Ui.Text(label, TextRole.Caption, Ui.Secondary);
+        caption.MaxLines = 1;
+        caption.HorizontalAlignment = HorizontalAlignment.Center;
+        var end = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { mark, caption } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(end, label);
+        return end;
+    }
+
+    /// <summary>The text caret, drawn as the logo's: a crimson capsule.</summary>
+    private static Microsoft.UI.Xaml.Shapes.Rectangle Caret() => new()
+    {
+        Width = 3, Height = IconSize.Large, RadiusX = 1.5, RadiusY = 1.5, Fill = Brand.CaretBrush,
+    };
+
+    private static FontIcon PipelineArrow()
+    {
+        var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
+        arrow.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(arrow, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return arrow;
+    }
+
+    /// <summary>
+    /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
+    /// provider's name while there's none.
+    /// </summary>
+    private static string ShortName(string model, ProviderId provider)
+    {
+        var last = model.Trim().Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+        return string.IsNullOrEmpty(last) ? provider.DisplayName() : last;
+    }
+
+    /// <summary>
+    /// Clean up with AI (round 9 §4.9): the strength as four choices across the row's second line, with a sample of what
+    /// each does under them, which takes the place of the line that said it.
+    /// </summary>
+    private StackPanel StrengthRow()
+    {
+        var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthHelp };
+        var strengths = PolishStrengths.All;
+        var selector = new SelectorBar { Margin = new Thickness(-Space.XS, 0, 0, 0) };
+        SelectorBarItem? selected = null;
+        foreach (var strength in strengths)
+        {
+            var item = new SelectorBarItem { Text = strength.DisplayName() };
+            selector.Items.Add(item);
+            if (strength == _settings.PolishStrength) selected = item;
+        }
+        selector.SelectedItem = selected ?? selector.Items[0];
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, L("用 AI 整理文字", "Clean up with AI"));
+        var sample = StrengthSample(_settings.PolishStrength);
+        var panel = new StackPanel
+        {
+            Spacing = Space.S,
+            Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
+            Children = { selector, sample },
+        };
+        selector.SelectionChanged += (_, _) =>
+        {
+            var index = selector.Items.IndexOf(selector.SelectedItem);
+            if (index < 0 || index >= strengths.Length) return;
+            var strength = strengths[index];
+            panel.Children[1] = StrengthSample(strength);
+            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
+        };
+        return new StackPanel { Children = { row, panel } };
+    }
+
+    /// <summary>
+    /// What a clean-up strength does, shown on one fixed sentence (round 9 §4.9, "settings that teach"): Off shows it as
+    /// said; the others show their result with the words they drop struck through in grey, as History shows a change.
+    /// The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output.
+    /// </summary>
+    private static TextBlock StrengthSample(PolishStrength strength)
+    {
+        var result = strength switch
+        {
+            PolishStrength.Off => UiLines.StrengthSampleRaw,
+            PolishStrength.Polished => UiLines.StrengthSamplePolished,
+            _ => UiLines.StrengthSampleLight,
+        };
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        Ui.Style(text, TextRole.Reading);
+        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result);
+        if (segments == null)
+        {
+            text.Text = result;
+        }
+        else
+        {
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
+                if (segments[i].Kind == CleanupDiff.Kind.Removed)
+                {
+                    run.Foreground = Ui.Secondary;
+                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+                }
+                text.Inlines.Add(run);
+                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+            }
+        }
+        // The strike-through is visual only: Narrator reads the result, then what the strength does.
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, result);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(text, StrengthSubtitle(strength));
+        return text;
     }
 
     /// <summary>What the clean-up does at <paramref name="strength"/>, in a line.</summary>
@@ -906,7 +1169,8 @@ internal sealed class PriceEditor : UserControl
                     $"Live from OpenRouter, updated {Formatting.ShortStamp(catalog.FetchedAt)}. Each request counts what OpenRouter billed.");
             if (Row != null) Row.Help = help;
             string? text;
-            if (_speech) text = L("按实际扣费", "As billed");
+            // A speech model is billed as OpenRouter charges it, which a caption can't say ahead: nothing under it (round 9).
+            if (_speech) text = null;
             else if (price is { } p)
                 text = L($"输入 {UsageFormat.Rate(p.InputPerMillion ?? 0)} · 输出 {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 百万 token",
                          $"In {UsageFormat.Rate(p.InputPerMillion ?? 0)} · Out {UsageFormat.Rate(p.OutputPerMillion ?? 0)} / 1M tokens");
@@ -1242,4 +1506,15 @@ internal sealed class FoldGroup : UserControl
         ToolTipService.SetToolTip(_chevron, _open ? L("收起", "Collapse") : L("展开", "Expand"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_chevron, _open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
     }
+}
+
+/// <summary>
+/// The right column's two widths (round 9 §4.0): 160 for a short control (a language, an engine), 280 for a wide one (a
+/// key, a model). File-level here because DesignSystem is shared by the round's parallel orders; the same as macOS'
+/// <c>ColumnWidth</c> in SettingsComponents.swift.
+/// </summary>
+internal static class ColumnWidth
+{
+    public const double Short = 160;
+    public const double Wide = 280;
 }

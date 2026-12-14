@@ -8,14 +8,17 @@ import UniformTypeIdentifiers
 
 // MARK: - Providers
 
-/// The providers that are set up (in use, or with a key or address of their own), then the rest under their groups (what
-/// they do), a row each with Add, as Internet Accounts lists what you could add; Add provider at the end of the title
-/// has the same, for a long page.
+/// The providers connected (round 9 §4.8: OpenRouter first, marked Recommended until it's set up, then every one set up:
+/// in use, or with a key or address of its own), a card each; then "Add a provider", the rest as compact tiles under
+/// their groups (what they do), each with Add. Add provider at the end of the masthead has the same, for a long page,
+/// beside a chip counting the providers connected.
 struct ProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @State private var expanded: Set<ProviderID> = []
     /// Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.
     @State private var shown: Set<ProviderID> = []
+    /// The provider just added, whose key field takes the focus as its card opens.
+    @State private var justAdded: ProviderID?
 
     var body: some View {
         PageScaffold(page: .providers,
@@ -24,34 +27,50 @@ struct ProvidersPage: View {
                          + "\n\n" + L("上面的卡片是已经设置的服务商：点开可以填写 Key 和接口地址、测试或移除。下面按用途列出其他服务商，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                        "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
-                                       "Keys stay on this Mac, in a file only your account can read.")) {
-            if !available.isEmpty { addMenu }
+                                       "Keys stay on this Mac, in a file only your account can read."),
+                     masthead: PageHue.subtitle(.providers)) {
+            HStack(spacing: Space.s) {
+                MetaChip(text: UiLines.connectedCount("\(connectedCount)"), symbol: "checkmark.circle.fill")
+                if !available.isEmpty { addMenu }
+            }
         } content: {
-            // The providers set up, a card each, closer together than the sections under them (WO-35): one group.
-            if !listed.isEmpty {
+            // The hero: the providers connected, a card each, closer together than the sections under them (WO-35).
+            VStack(alignment: .leading, spacing: Space.s) {
+                SectionTitle(title: Self.connectedTitle)
                 VStack(alignment: .leading, spacing: Space.m) {
                     ForEach(listed) { id in
                         ProviderCard(settings: settings, id: id, expanded: Binding(
                             get: { expanded.contains(id) },
                             set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-                        ), onRemove: {
+                        ), focusKey: justAdded == id, onRemove: {
                             shown.remove(id)
                             expanded.remove(id)
                         })
-                        // Home's Fix lands on a provider's card by this identity (`SetupIssue`).
+                        // Home's Fix and the Models page's Add key land on a provider's card by this identity (`SetupIssue`).
                         .id(id.id)
                     }
                 }
             }
-            // The providers not set up yet, under the ones that are: a section for each group with any left, in the Add
-            // menu's order, each provider a row with its mark and Add. The group's title says what they do.
-            ForEach(ProviderGroup.allCases, id: \.self) { group in
-                let ids = available.filter { $0.group == group }
-                if !ids.isEmpty {
-                    CardSection(title: group.title) {
-                        ForEach(Array(ids.enumerated()), id: \.element) { index, id in
-                            if index > 0 { CardDivider() }
-                            ProviderAddRow(id: id) { add(id) }
+            // The providers not set up yet: a compact tile each, three to a row, under a caption for each group with any
+            // left, in the Add menu's order. The caption says what they do.
+            if !available.isEmpty {
+                VStack(alignment: .leading, spacing: Space.s) {
+                    SectionTitle(title: UiLines.addProvider)
+                    ForEach(ProviderGroup.allCases, id: \.self) { group in
+                        let ids = available.filter { $0.group == group }
+                        if !ids.isEmpty {
+                            Text(group.title)
+                                .font(TextStyle.caption.font().weight(.semibold)) // a weight variant of caption, never another size
+                                .foregroundStyle(.secondary)
+                                .padding(.leading, RowMetrics.inset)
+                                .padding(.top, Space.xs)
+                                .accessibilityAddTraits(.isHeader)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: ProviderTile.minWidth), spacing: Space.m)],
+                                      alignment: .leading, spacing: Space.m) {
+                                ForEach(ids) { id in
+                                    ProviderTile(id: id) { add(id) }
+                                }
+                            }
                         }
                     }
                 }
@@ -63,8 +82,16 @@ struct ProvidersPage: View {
         }
     }
 
+    static var connectedTitle: String { L("已连接", "Connected") }
+
+    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
     private var listed: [ProviderID] {
-        ProviderID.allCases.filter { shown.contains($0) || settings.isSetUp($0) }
+        ProviderID.allCases.filter { $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) }
+    }
+
+    /// The providers listed that work: set up, and with what they need (a key, an address).
+    private var connectedCount: Int {
+        listed.filter { settings.isSetUp($0) && settings.isConfigured($0) }.count
     }
 
     /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
@@ -96,36 +123,40 @@ struct ProvidersPage: View {
         settings.addProvider(id)
         shown.insert(id)
         expanded.insert(id)
+        justAdded = id
     }
 }
 
-/// A provider not set up yet, as a settings row (`CardRow`'s measures): its mark on the icon tile, its name (with a line
-/// for the local ones, which need no key) and Add.
-private struct ProviderAddRow: View {
+/// A provider not set up yet, as a compact tile (round 9 §4.8): 56 tall on the card's fill, its mark at 28, its name
+/// (with "No key needed" for the local ones: the group says what the others do) and a borderless Add.
+private struct ProviderTile: View {
     let id: ProviderID
     let add: () -> Void
 
+    /// The narrowest a tile gets: three to a row in the page's column, two in a narrow window.
+    static let minWidth: CGFloat = 180
+    static let height: CGFloat = 56
+
     var body: some View {
-        HStack(spacing: 0) {
-            Monogram(letters: Monogram.letters(id.displayName)).padding(.trailing, RowMetrics.iconGap)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(id.displayName).textStyle(.body)
-                // The group says what the others do; "no key" is what sets a local one apart.
-                if id.isLocal {
-                    Text(L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed"))
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+        Card {
+            HStack(spacing: Space.s) {
+                ProviderMark.view(id, size: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(id.displayName).textStyle(.body).lineLimit(1).truncationMode(.tail)
+                    if id.isLocal {
+                        Text(L("不需要 Key", "No key needed")).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
+                Spacer(minLength: Space.xs)
+                Button(L("添加", "Add"), action: add)
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Brand.ink)
+                    .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
             }
-            Spacer(minLength: Space.m)
-            Button(L("添加", "Add"), action: add)
-                .rowButton()
-                .accessibilityLabel(L("添加 \(id.displayName)", "Add \(id.displayName)"))
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         }
-        .padding(.horizontal, RowMetrics.inset)
-        .padding(.vertical, RowMetrics.verticalPadding)
-        .frame(minHeight: id.isLocal ? RowMetrics.minHeightWithSubtitle : RowMetrics.minHeight)
+        .help(id.displayName)
     }
 }
 
@@ -141,33 +172,33 @@ extension ProviderGroup {
     }
 }
 
-/// A provider that's set up (WO-35): its header row (the mark on its tile, the name, what it's used for, a pill while it
-/// has no key, the chevron) and, open, its fields on one label column under the name, then a footer row with the link to
-/// its keys and Remove and Test, a hairline at the text's edge between the three.
+/// A provider that's connected (round 9 §4.8): its header row, 64 tall (its mark at 40 on its hue, the name in title3,
+/// what it's used for and its key, masked, a status chip, the chevron) and, open, its fields on one label column under
+/// the name, then a footer row with the link to its keys and Remove and Test, a hairline at the text's edge between the
+/// three.
 private struct ProviderCard: View {
     @ObservedObject var settings: AppSettings
     let id: ProviderID
     @Binding var expanded: Bool
+    /// The provider was just added: its key field takes the focus as the card opens.
+    var focusKey = false
     /// Called once Remove has taken the provider off the page.
     var onRemove: () -> Void = {}
     @State private var testResult: (ok: Bool, text: String, color: Color)?
     @State private var testing = false
+    @FocusState private var keyFocused: Bool
 
     var body: some View {
         Card {
             Button { withAnimation(Motion.reduced ? nil : Motion.quick) { expanded.toggle() } } label: {
                 HStack(spacing: 0) {
-                    Monogram(letters: Monogram.letters(id.displayName)).padding(.trailing, RowMetrics.iconGap)
+                    ProviderMark.view(id, size: ProviderCardMetrics.markSide).padding(.trailing, Space.m)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(id.displayName).textStyle(.headline)
-                        Text(usage).textStyle(.caption).foregroundStyle(.secondary)
+                        Text(id.displayName).textStyle(.title3)
+                        Text(subtitle).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                     }
                     Spacer(minLength: Space.m)
-                    // Nothing to say once the provider works; only a missing key gets a pill.
-                    if !settings.isConfigured(id) {
-                        StatusPill(text: L("未配置", "Not set"), color: .secondary)
-                            .padding(.trailing, Space.m)
-                    }
+                    status.padding(.trailing, Space.m)
                     // The fold's chevron, as Models' groups draw theirs.
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
@@ -176,8 +207,8 @@ private struct ProviderCard: View {
                         .frame(width: IconSize.medium, height: IconSize.medium)
                 }
                 .padding(.horizontal, RowMetrics.inset)
-                .padding(.vertical, RowMetrics.verticalPadding)
-                .frame(minHeight: RowMetrics.minHeightWithSubtitle)
+                .padding(.vertical, Space.m)
+                .frame(minHeight: ProviderCardMetrics.headerHeight)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -186,17 +217,39 @@ private struct ProviderCard: View {
             if expanded {
                 CardDivider()
                 fields
-                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.leading, ProviderCardMetrics.textInset)
                     .padding(.trailing, RowMetrics.inset)
                     .padding(.vertical, Space.m)
                 CardDivider()
                 footer
-                    .padding(.leading, RowMetrics.textInset)
+                    .padding(.leading, ProviderCardMetrics.textInset)
                     .padding(.trailing, RowMetrics.inset)
                     .padding(.vertical, RowMetrics.verticalPadding)
                     .frame(minHeight: RowMetrics.minHeight)
             }
         }
+    }
+
+    /// Where the provider stands: Recommended (OpenRouter, before it's set up), Not set, Failing (after a failed test) or
+    /// Connected.
+    @ViewBuilder private var status: some View {
+        if !settings.isConfigured(id) {
+            if id == .openrouter, !settings.isSetUp(id) {
+                MetaChip(text: L("推荐", "Recommended"), symbol: "star.fill", symbolColor: Brand.ink)
+            } else {
+                MetaChip(text: L("未配置", "Not set"), symbol: "circle.fill", symbolColor: .orange)
+            }
+        } else if let testResult, !testResult.ok {
+            MetaChip(text: UiLines.failing, symbol: "xmark.octagon.fill", symbolColor: .red)
+        } else {
+            MetaChip(text: L("已连接", "Connected"), symbol: "checkmark")
+        }
+    }
+
+    /// What the provider is used for, then its key, masked ("sk-or-v1-…a1b2").
+    private var subtitle: String {
+        guard let key = ProviderKey.masked(settings.apiKey(for: id)) else { return usage }
+        return "\(usage) · \(key)"
     }
 
     /// The key and the address, their labels on one column, and the environment variable's note under the key's field.
@@ -210,6 +263,11 @@ private struct ProviderCard: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
+                .focused($keyFocused)
+                .onAppear {
+                    // A provider just added opens with its key field ready to paste into.
+                    if focusKey { DispatchQueue.main.async { keyFocused = true } }
+                }
                 Button(L("粘贴", "Paste")) {
                     if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
                 }
@@ -274,7 +332,8 @@ private struct ProviderCard: View {
                 onRemove()
             }
             .rowButton()
-            .disabled(settings.isInUse(id))
+            // OpenRouter stays listed: with nothing set up there's nothing to remove.
+            .disabled(settings.isInUse(id) || !settings.isSetUp(id))
             .help(settings.isInUse(id)
                   ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
@@ -344,5 +403,27 @@ private struct FieldRow<Content: View>: View {
             .accessibilityHidden(label == nil)
             content
         }
+    }
+}
+
+private enum ProviderCardMetrics {
+    /// A connected provider's mark (round 9 §4.8).
+    static let markSide: CGFloat = 40
+    /// Its header row.
+    static let headerHeight: CGFloat = 64
+    /// Where its fields and footer start: under the name, past the mark and its gap.
+    static let textInset: CGFloat = RowMetrics.inset + markSide + Space.m
+}
+
+/// A key as the card shows it, never whole: its prefix up to the last "-" in its first ten characters ("sk-or-v1-"), then
+/// its last four ("sk-or-v1-…a1b2"); a short key shows only dots. The same on Windows.
+enum ProviderKey {
+    static func masked(_ key: String) -> String? {
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard trimmed.count >= 12 else { return "••••" }
+        let head = String(trimmed.prefix(10))
+        let prefix = head.lastIndex(of: "-").map { String(head[...$0]) } ?? ""
+        return prefix + "…" + String(trimmed.suffix(4))
     }
 }

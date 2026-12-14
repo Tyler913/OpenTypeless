@@ -15,8 +15,9 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// Settings for particular apps (see <see cref="AppProfile"/>): a card for each app, opened to change what it overrides.
-/// There are none until the user adds one. Below them, the recommended settings for common apps (see
+/// Settings for particular apps (see <see cref="AppProfile"/>): a grid of the apps (round 9 §4.7), each a tile with its
+/// real icon, name and what it changes; clicking one opens its settings in a card under its row of the grid, one at a
+/// time. There are none until the user adds one. Below them, the recommended settings for common apps (see
 /// <see cref="RecommendedApps"/>) and the apps they cover.
 /// </summary>
 public sealed class AppsPage : PageBase
@@ -25,7 +26,8 @@ public sealed class AppsPage : PageBase
     private readonly SettingsWindow _window;
     /// <summary>The apps' cards (or the card that says there are none), then Recommended settings, a section's gap apart.</summary>
     private readonly StackPanel _content = new() { Spacing = Space.XL };
-    private readonly HashSet<string> _expanded = new();
+    /// <summary>The app whose settings are open under its row, if any: one at a time.</summary>
+    private string? _expanded;
     /// <summary>The running apps are being listed for the Add menu.</summary>
     private bool _listing;
 
@@ -36,8 +38,9 @@ public sealed class AppsPage : PageBase
                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."))
     {
         _window = window;
+        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Apps);
         // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
-        if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded.Add(first.Id);
+        if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
         Body.Children.Add(_content);
         Render();
     }
@@ -74,24 +77,174 @@ public sealed class AppsPage : PageBase
             _content.Children.Add(RecommendedSection());
             return;
         }
-        // The apps' cards a little closer to each other than the page's sections are (WO-34).
-        var cards = new StackPanel { Spacing = Space.M };
-        foreach (var profile in profiles)
+        // The hero (round 9 §4.7): the apps three to a row (two in a narrow window), then a dashed tile that adds one; the
+        // open app's settings span the grid under its row.
+        var tiles = new List<FrameworkElement>();
+        FrameworkElement? detail = null;
+        var openIndex = -1;
+        for (var i = 0; i < profiles.Count; i++)
         {
+            var profile = profiles[i];
             var id = profile.Id;
-            cards.Children.Add(new AppProfileCard(profile, _expanded.Contains(id),
-                expanded =>
+            var open = id == _expanded;
+            tiles.Add(AppTile(profile, open, out var summary));
+            if (!open) continue;
+            openIndex = i;
+            detail = new AppProfileCard(profile, changed => summary.Text = AppProfileCard.Summary(changed),
+                () =>
                 {
-                    if (expanded) _expanded.Add(id); else _expanded.Remove(id);
+                    _expanded = null;
+                    Render();
                 },
                 () =>
                 {
-                    _expanded.Remove(id);
+                    _expanded = null;
                     Render();
-                }));
+                });
         }
-        _content.Children.Add(cards);
+        tiles.Add(AddTile());
+        _content.Children.Add(new AppGrid(tiles, detail, openIndex));
         _content.Children.Add(RecommendedSection());
+    }
+
+    /// <summary>A tile's height (round 9 §4.7), its icon, and the narrowest it gets three to a row.</summary>
+    private const double TileHeight = 96;
+    private const double IconSide = 40;
+    private const double MinTileWidth = 160;
+
+    /// <summary>
+    /// An app in the grid: its real icon at 40 (its monogram on a hue from its name until the icon is found, or when there's
+    /// none), its name in Title3 and what it changes in two lines of caption. Clicking it opens or closes its settings; the
+    /// open one has an ink ring.
+    /// </summary>
+    /// <param name="summary">The tile's line of what the app changes, which the open card keeps up to date.</param>
+    private Button AppTile(AppProfile profile, bool open, out TextBlock summary)
+    {
+        var fallback = Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
+        var icon = new Grid { Width = IconSide, Height = IconSide, HorizontalAlignment = HorizontalAlignment.Left, Children = { fallback } };
+        _ = AppProfileCard.ShowIcon(icon, fallback, profile.App, IconSide);
+        var name = Ui.Text(profile.Name, TextRole.Title3);
+        name.MaxLines = 1;
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        summary = Ui.Text(AppProfileCard.Summary(profile), TextRole.Caption, Ui.Secondary, wrap: true);
+        summary.MaxLines = 2;
+        summary.TextTrimming = TextTrimming.CharacterEllipsis;
+        var stack = new StackPanel
+        {
+            Spacing = Space.S,
+            Children = { icon, new StackPanel { Spacing = 2, Children = { name, summary } } },
+        };
+        var tile = new Button
+        {
+            Content = stack,
+            Padding = new Thickness(Space.M),
+            MinHeight = TileHeight,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            VerticalAlignment = VerticalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Top,
+            CornerRadius = Card.LargeRadius,
+            Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
+            BorderBrush = open ? Brand.InkBrush : Palette.Theme("CardStrokeColorDefaultBrush"),
+            BorderThickness = new Thickness(open ? 2 : 1),
+        };
+        ToolTipService.SetToolTip(tile, profile.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(tile, profile.Name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(tile, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
+        var id = profile.Id;
+        tile.Click += (_, _) =>
+        {
+            _expanded = _expanded == id ? null : id;
+            Render();
+        };
+        return tile;
+    }
+
+    /// <summary>The grid's last tile: a dashed outline and "+ Add app", which opens the same menu as the masthead's button.</summary>
+    private Button AddTile()
+    {
+        var tile = AddButton();
+        var label = L("添加应用", "Add app");
+        var outline = new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            RadiusX = Radius.Group,
+            RadiusY = Radius.Group,
+            StrokeThickness = 1,
+            StrokeDashArray = new DoubleCollection { 4, 3 },
+            Stroke = Ui.Tertiary,
+            IsHitTestVisible = false,
+        };
+        var content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { Ui.Icon(Glyphs.Add, IconSize.Regular, Ui.Secondary), Ui.Text(label, TextRole.Body, Ui.Secondary) },
+        };
+        tile.Content = new Grid { Children = { outline, content } };
+        tile.Padding = new Thickness(0);
+        tile.MinHeight = TileHeight;
+        tile.HorizontalAlignment = HorizontalAlignment.Stretch;
+        tile.VerticalAlignment = VerticalAlignment.Stretch;
+        tile.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        tile.VerticalContentAlignment = VerticalAlignment.Stretch;
+        tile.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        tile.BorderThickness = new Thickness(0);
+        tile.CornerRadius = Card.LargeRadius;
+        return tile;
+    }
+
+    /// <summary>
+    /// The apps' tiles, three to a row (two when the page is narrower than three of the narrowest tiles), 16 apart, all as
+    /// wide as each other; the open app's settings under its row, across the grid.
+    /// </summary>
+    private sealed class AppGrid : Grid
+    {
+        private readonly List<FrameworkElement> _tiles;
+        private readonly FrameworkElement? _detail;
+        private readonly int _openIndex;
+        private int _columns;
+
+        public AppGrid(List<FrameworkElement> tiles, FrameworkElement? detail, int openIndex)
+        {
+            _tiles = tiles;
+            _detail = detail;
+            _openIndex = openIndex;
+            ColumnSpacing = Space.L;
+            RowSpacing = Space.L;
+            foreach (var tile in tiles) Children.Add(tile);
+            if (detail != null) Children.Add(detail);
+            Lay(3);
+            // The columns are stars: the grid's width doesn't follow them, so this settles at once.
+            SizeChanged += (_, e) => Lay(e.NewSize.Width >= 3 * MinTileWidth + 2 * Space.L ? 3 : 2);
+        }
+
+        private void Lay(int columns)
+        {
+            if (columns == _columns) return;
+            _columns = columns;
+            ColumnDefinitions.Clear();
+            RowDefinitions.Clear();
+            for (var c = 0; c < columns; c++) ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var openRow = _openIndex < 0 ? -1 : _openIndex / columns;
+            var rows = (_tiles.Count + columns - 1) / columns + (_detail != null ? 1 : 0);
+            for (var r = 0; r < rows; r++) RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            for (var i = 0; i < _tiles.Count; i++)
+            {
+                var row = i / columns;
+                // The rows after the open app's come one lower: its settings take the row under it.
+                if (openRow >= 0 && row > openRow) row++;
+                SetColumn(_tiles[i], i % columns);
+                SetRow(_tiles[i], row);
+            }
+            if (_detail != null)
+            {
+                SetColumn(_detail, 0);
+                SetColumnSpan(_detail, columns);
+                SetRow(_detail, openRow + 1);
+            }
+        }
     }
 
     /// <summary>
@@ -186,7 +339,7 @@ public sealed class AppsPage : PageBase
     private void Add(RunningApp app)
     {
         var profile = _settings.AddAppProfile(app.Executable, app.Name);
-        _expanded.Add(profile.Id);
+        _expanded = profile.Id;
         Render();
     }
 
@@ -221,76 +374,32 @@ public sealed class AppsPage : PageBase
 }
 
 /// <summary>
-/// One app's profile: its name and what it changes; opened, a picker for each setting, its own clean-up preferences and
-/// Remove.
+/// One app's settings, open under its row of the grid (round 9 §4.7): a picker for each setting, its own clean-up
+/// preferences, and a footer with what it matches and Remove. Esc closes it, as clicking its tile again does.
 /// </summary>
 internal sealed class AppProfileCard : UserControl
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private AppProfile _profile;
-    private readonly TextBlock _summary = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    private readonly FontIcon _chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small);
-    private readonly Border _divider = new() { Height = 1 };
-    /// <summary>The card's first row, which opens and closes it.</summary>
-    private readonly Button _toggle;
     private readonly StackPanel _details = new();
     private readonly TextBox _instructions;
     private readonly ComboBox _layout;
-    private readonly Action<bool> _onExpanded;
-    private bool _expanded;
 
-    public AppProfileCard(AppProfile profile, bool expanded, Action<bool> onExpanded, Action onRemoved)
+    private readonly Action<AppProfile> _changed;
+
+    /// <param name="changed">Told each change, so the app's tile says what it changes now.</param>
+    /// <param name="onClose">Esc: the page closes the card.</param>
+    /// <param name="onRemoved">Called once Remove has taken the profile away.</param>
+    public AppProfileCard(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemoved)
     {
         _profile = profile;
-        _expanded = expanded;
-        _onExpanded = onExpanded;
-
-        // The card's first row (WO-34): the app's icon where a row has its tile, its name, what it changes, and the
-        // chevron, at a row's insets and height. The whole row opens and closes the card.
-        _summary.TextTrimming = TextTrimming.CharacterEllipsis;
-        var titles = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { Ui.Text(profile.Name, TextRole.Headline), _summary } };
-        var header = new Grid
+        _changed = changed;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, profile.Name);
+        KeyDown += (_, e) =>
         {
-            MinHeight = HeaderHeight,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        _chevron.Foreground = Ui.Tertiary;
-        _chevron.VerticalAlignment = VerticalAlignment.Center;
-        _chevron.Margin = new Thickness(Space.L, 0, 0, 0);
-        _chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
-        // The app's own icon, as on macOS: a monogram tile until it's found (and for good in the UI snapshots).
-        var fallback = Monogram(profile.Name);
-        var icon = new Grid
-        {
-            Width = CardRow.TileSide, Height = CardRow.TileSide, Margin = new Thickness(0, 0, CardRow.TileGap, 0),
-            VerticalAlignment = VerticalAlignment.Center, Children = { fallback },
-        };
-        _ = ShowIcon(icon, fallback, profile.App);
-        header.Children.Add(icon);
-        Grid.SetColumn(titles, 1);
-        header.Children.Add(titles);
-        Grid.SetColumn(_chevron, 2);
-        header.Children.Add(_chevron);
-        _toggle = new Button
-        {
-            Content = header,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S),
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_toggle, profile.Name);
-        _toggle.Click += (_, _) =>
-        {
-            _expanded = !_expanded;
-            _onExpanded(_expanded);
-            UpdateExpansion();
+            if (e.Key != Windows.System.VirtualKey.Escape) return;
+            e.Handled = true;
+            onClose();
         };
 
         // A picker for each setting.
@@ -379,74 +488,19 @@ internal sealed class AppProfileCard : UserControl
         _details.Children.Add(new CardDivider { Inset = 0 });
         _details.Children.Add(footer);
 
-        _divider.Background = Palette.Theme("DividerStrokeColorDefaultBrush");
-        Content = Card.Make(new StackPanel { Children = { _toggle, _divider, _details } });
+        Content = Card.Make(_details);
         RefreshHeader();
-        UpdateExpansion();
     }
-
-    /// <summary>A row's height with a line under its title (CardRow's): the card's first row is one.</summary>
-    private const double HeaderHeight = 56 - 2 * Space.S;
 
     /// <summary>A hairline between the card's rows, from where their text starts, as a section's are.</summary>
     private static CardDivider RowDivider() => new() { Inset = CardRow.TextInsetWithIcon };
 
-    private void UpdateExpansion()
-    {
-        _divider.Visibility = _details.Visibility = _expanded ? Visibility.Visible : Visibility.Collapsed;
-        _chevron.RenderTransform = new RotateTransform { Angle = _expanded ? 90 : 0 };
-        // The first row's pointer-over fill follows the card's corners: all four while it's the whole card, the top two
-        // once the settings are open under it.
-        var corners = LandingHighlight.Inside(Card.LargeRadius);
-        _toggle.CornerRadius = _expanded ? new CornerRadius(corners.TopLeft, corners.TopRight, 0, 0) : corners;
-    }
-
-    /// <summary>
-    /// The stand-in for an app's icon until it's found, or when there's none: a 28 px tile with the app's initial, in
-    /// place of the generic Apps glyph that looked like an icon still loading. Since WO-34 the settings rows' own icon
-    /// tile (<see cref="CardRow.TileSide"/>, <see cref="Radius.Tile"/>, <see cref="Brand.Tile"/>), so an app's card leads
-    /// the way every row does, with the name's first character in the headline role. Narrator skips it: the card's button
-    /// has the name. Also the providers' mark (ProvidersPage).
-    /// </summary>
-    internal static Border Monogram(string name)
-    {
-        var letter = Ui.Text(MonogramLetter(name), TextRole.Headline, Ui.Primary);
-        letter.HorizontalAlignment = HorizontalAlignment.Center;
-        letter.VerticalAlignment = VerticalAlignment.Center;
-        letter.TextAlignment = TextAlignment.Center;
-        var tile = new Border
-        {
-            Width = CardRow.TileSide,
-            Height = CardRow.TileSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Child = letter,
-        };
-        // The tile's fill follows the theme, as a row's tile does.
-        tile.Loaded += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        tile.ActualThemeChanged += (_, _) => tile.Background = Brand.TileBrush(Brand.ThemeOf(tile));
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        return tile;
-    }
-
-    /// <summary>
-    /// The name's first character as a whole grapheme (an accented letter, a CJK character, a surrogate pair), upper-cased
-    /// where the script has case and that stays one character.
-    /// </summary>
-    internal static string MonogramLetter(string name)
-    {
-        var trimmed = name.Trim();
-        if (trimmed.Length == 0) return "?";
-        var first = System.Globalization.StringInfo.GetNextTextElement(trimmed);
-        var upper = first.ToUpperInvariant();
-        return new System.Globalization.StringInfo(upper).LengthInTextElements == 1 ? upper : first;
-    }
-
     /// <summary>Puts the executable's icon in <paramref name="holder"/> in place of the monogram, once it's found.</summary>
-    private static async Task ShowIcon(Grid holder, UIElement fallback, string executable)
+    internal static async Task ShowIcon(Grid holder, UIElement fallback, string executable, double side)
     {
         if (await AppIcons.Icon(executable) is not { } source) return;
         holder.Children.Remove(fallback);
-        holder.Children.Add(new Image { Source = source, Width = 28, Height = 28 });
+        holder.Children.Add(new Image { Source = source, Width = side, Height = side });
     }
 
     /// <summary>Saves one change to this profile, on top of what's stored now.</summary>
@@ -455,11 +509,11 @@ internal sealed class AppProfileCard : UserControl
         _profile = change(_settings.AppProfiles.FirstOrDefault(p => p.Id == _profile.Id) ?? _profile);
         _settings.UpdateAppProfile(_profile);
         RefreshHeader();
+        _changed(_profile);
     }
 
     private void RefreshHeader()
     {
-        _summary.Text = Summary(_profile);
         // Only used while the text is cleaned up.
         _instructions.IsEnabled = (_profile.Strength ?? _settings.DefaultStrengthFor(_profile.App)) != PolishStrength.Off;
         _layout.IsEnabled = _instructions.IsEnabled;
@@ -468,7 +522,7 @@ internal sealed class AppProfileCard : UserControl
     /// <summary>On, off, or the global setting (named with its current value).</summary>
     private static ComboBox OverrideBox(bool? value, bool global, Action<bool?> set)
     {
-        var box = new ComboBox { MinWidth = 150 };
+        var box = new ComboBox { Width = ColumnWidth.Short };
         box.Items.Add(global ? L("默认（开）", "Default (on)") : L("默认（关）", "Default (off)"));
         box.Items.Add(L("开", "On"));
         box.Items.Add(L("关", "Off"));
@@ -483,7 +537,7 @@ internal sealed class AppProfileCard : UserControl
     /// </summary>
     private ComboBox StrengthBox()
     {
-        var box = new ComboBox { MinWidth = 150 };
+        var box = new ComboBox { Width = ColumnWidth.Short };
         List<PolishStrength?> strengths = [null, .. PolishStrengths.All.Select(s => (PolishStrength?)s)];
         var fallback = _settings.DefaultStrengthFor(_profile.App).DisplayName();
         foreach (var strength in strengths) box.Items.Add(strength is { } chosen ? chosen.DisplayName() : L($"默认（{fallback}）", $"Default ({fallback})"));
@@ -499,7 +553,7 @@ internal sealed class AppProfileCard : UserControl
     /// <summary>The global language (named), auto-detect, or one of the languages the Models page offers.</summary>
     private ComboBox LanguageBox()
     {
-        var box = new ComboBox { MinWidth = 150 };
+        var box = new ComboBox { Width = ColumnWidth.Short };
         List<string?> codes = [null, "", .. Localization.Supported.Select(l => l.RawValue())];
         // A language this version doesn't list, kept as it was saved.
         if (_profile.Language is { Length: > 0 } saved && !codes.Contains(saved)) codes.Add(saved);
@@ -517,7 +571,7 @@ internal sealed class AppProfileCard : UserControl
     /// <summary>The app's built-in layout (named), or one of the layouts.</summary>
     private ComboBox LayoutBox()
     {
-        var box = new ComboBox { MinWidth = 150 };
+        var box = new ComboBox { Width = ColumnWidth.Short };
         List<TextLayout?> layouts = [null, .. TextLayouts.All.Select(l => (TextLayout?)l)];
         var builtIn = LayoutName(TextLayouts.BuiltIn(_profile.App) ?? TextLayout.Natural);
         foreach (var layout in layouts) box.Items.Add(layout is { } chosen ? LayoutName(chosen) : L($"默认（{builtIn}）", $"Default ({builtIn})"));
@@ -544,7 +598,7 @@ internal sealed class AppProfileCard : UserControl
           "How the cleaned-up text is laid out. Chat: one block, no lists, no full stop at the end. Natural: short text stays one paragraph, a list only for three or more items you enumerate. Light structure (prompts for an AI, documents): more paragraphs, and a list for two or more parallel items. Email: a greeting and sign-off you dictate go on lines of their own. Only the layout changes, never your words. Common chat, AI and mail apps use their layout by default.");
 
     /// <summary>"Clean-up off · Enter on · English", or that everything follows the usual settings.</summary>
-    private static string Summary(AppProfile profile)
+    internal static string Summary(AppProfile profile)
     {
         var parts = new List<string>();
         if (profile.Strength is { } strength) parts.Add(L($"整理：{strength.DisplayName()}", $"Clean-up: {strength.DisplayName()}"));
@@ -644,7 +698,8 @@ internal static class AppIcons
         {
             if (await Task.Run(() => FindPath(executable)) is not { } path) return null;
             var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(path);
-            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 32);
+            // 48, shown at 40 in the apps' grid (round 9 §4.7).
+            using var thumbnail = await file.GetThumbnailAsync(Windows.Storage.FileProperties.ThumbnailMode.SingleItem, 48);
             if (thumbnail == null) return null;
             var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage();
             await bitmap.SetSourceAsync(thumbnail);

@@ -64,6 +64,87 @@ struct FoldRow<Trailing: View>: View {
     }
 }
 
+/// The two widths of a control in a row's trailing column (round 9 §4.0), so the column has one left edge per kind: 160
+/// for short values (Off/On, languages, strengths), 280 for model IDs, hosts and providers.
+enum ColumnWidth {
+    static let short: CGFloat = 160
+    static let wide: CGFloat = 280
+    /// The narrowest a wide control gets, at the window's minimum.
+    static let wideMinimum: CGFloat = 210
+}
+
+extension View {
+    /// A wide control of a row's trailing column (`ColumnWidth.wide`): 280 from the default page width up, narrower by
+    /// what the page loses below it, down to `ColumnWidth.wideMinimum`, so the row's title keeps its room. The container
+    /// is the page's scroll view. A model's field with its list button, its provider's pop-up and a host's pop-up all take
+    /// this width, so they line up on both edges.
+    func wideColumn() -> some View {
+        containerRelativeFrame(.horizontal) { page, _ in
+            CGFloat(WindowLayout.fieldWidth(pageWidth: Double(page), minimum: Double(ColumnWidth.wideMinimum),
+                                            maximum: Double(ColumnWidth.wide)))
+        }
+    }
+}
+
+/// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed one per provider so that
+/// OpenRouter, OpenAI and Ollama no longer look alike. Not logos: no trademark is drawn. Custom keeps the neutral tile.
+/// The same table as Windows' `ProviderMark`.
+enum ProviderMark {
+    static func letters(_ id: ProviderID) -> String {
+        switch id {
+        case .openrouter: return "OR"
+        case .openai: return "OA"
+        case .groq: return "Gq"
+        case .siliconflow: return "SF"
+        case .deepseek: return "DS"
+        case .gemini: return "Gm"
+        case .anthropic: return "An"
+        case .mistral: return "Mi"
+        case .xai: return "xA"
+        case .dashscope: return "Qw"
+        case .zhipu: return "Zh"
+        case .moonshot: return "Ki"
+        case .volcengine: return "Db"
+        case .deepgram: return "Dg"
+        case .elevenlabs: return "EL"
+        case .ollama: return "Ol"
+        case .lmstudio: return "LM"
+        case .custom: return "C"
+        }
+    }
+
+    /// The provider's hue (`Hue.monograms`), nil for Custom.
+    static func hue(_ id: ProviderID) -> UInt32? {
+        let index: Int
+        switch id {
+        case .openrouter: index = 0
+        case .openai: index = 2
+        case .groq: index = 5
+        case .siliconflow: index = 1
+        case .deepseek: index = 7
+        case .gemini: index = 3
+        case .anthropic: index = 6
+        case .mistral: index = 4
+        case .xai: index = 1
+        case .dashscope: index = 5
+        case .zhipu: index = 7
+        case .moonshot: index = 6
+        case .volcengine: index = 0
+        case .deepgram: index = 4
+        case .elevenlabs: index = 3
+        case .ollama: index = 6
+        case .lmstudio: index = 1
+        case .custom: return nil
+        }
+        return Hue.monograms[index % Hue.monograms.count]
+    }
+
+    /// The mark at `size`.
+    static func view(_ id: ProviderID, size: CGFloat) -> Monogram {
+        Monogram(letters: letters(id), hue: hue(id), size: size)
+    }
+}
+
 struct ProviderPicker: View {
     let selection: ProviderID
     let options: [ProviderID]
@@ -84,7 +165,8 @@ struct ProviderPicker: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        .fixedSize()
+        // The wide column's width, as the model's field under it (round 9: one edge for the column).
+        .wideColumn()
     }
 
     private func item(_ id: ProviderID) -> some View {
@@ -140,7 +222,7 @@ struct HostRow: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.menu)
-                    .fixedSize()
+                    .wideColumn()
                 }
             }
         }
@@ -173,13 +255,11 @@ struct HostRow: View {
     }
 }
 
-/// Free-text model ID with a browse menu of the provider's models (grouped by vendor when long).
+/// Free-text model ID with a browse menu of the provider's models (grouped by vendor when long). The field and its button
+/// are one control of the wide column (`wideColumn()`, round 9 §4.0), so they line up with the provider's pop-up above.
 struct ModelField: View {
     @Binding var text: String
     let models: [APIClient.ModelInfo]
-    /// The field's width at the narrowest page and from the default page up (`WindowLayout.fieldWidth`).
-    var minimum: Double = 180
-    var maximum: Double = 270
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -187,14 +267,11 @@ struct ModelField: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 .textFieldStyle(.roundedBorder)
-                // `maximum` from the default window up; narrower by what the page loses below it, down to `minimum`. The
-                // container is the page's scroll view, so the title keeps the room it has at the default size.
-                .containerRelativeFrame(.horizontal) { page, _ in
-                    CGFloat(WindowLayout.fieldWidth(pageWidth: Double(page), minimum: minimum, maximum: maximum))
-                }
+                .frame(maxWidth: .infinity)
             ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
                 .equatable()
         }
+        .wideColumn()
     }
 }
 

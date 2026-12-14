@@ -7459,5 +7459,14 @@
     "ru": "Добавить «{0}»",
     "fr": "Ajouter « {0} »",
     "de": "„{0}“ hinzufügen"
+  },
+  "e.g. “Use a more formal tone”": {
+    "ja": "例：「もっと丁寧な口調で」",
+    "ko": "예: “더 격식 있는 말투로”",
+    "es": "p. ej., «Usa un tono más formal»",
+    "pt": "ex.: “Use um tom mais formal”",
+    "ru": "Например: «Пиши более официально»",
+    "fr": "p. ex. « Adopte un ton plus formel »",
+    "de": "z. B. „Einen förmlicheren Ton verwenden“"
   }
 }

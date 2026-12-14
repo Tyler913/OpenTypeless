@@ -23,7 +23,12 @@ too. A macOS `--live` run takes both from the real Settings window (WO-26): the 
 field while it has the focus, and the landing; its `landed-*` is compared with its own `settings-*-general` the same way.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
-in the key window of the active app (grey means the window was captured in the background).
+in the key window of the active app (grey means the window was captured in the background). It also captures Home and
+History at the minimum and wide from the real window (round 9, WO-42), checked like the off-screen ones.
+
+Models is also captured with clean-up on a provider that has no key (`warning-<lang>-models`, at the default size, not
+in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size of
+the page's `settings-*` picture.
 """
 import argparse
 from pathlib import Path
@@ -60,7 +65,7 @@ WINDOWS_WIDE_WIDTH = 1000
 #   × scale (± 2 px). A taller picture means a view reported a minimum height that pushed the window open (WO-18 R1: an
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
-MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000}
+MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "warning": 660}
 # The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
 # too (WO-26), from the real window.
 FIND_PICTURES = ("search", "landed")
@@ -82,6 +87,11 @@ BOTTOM_DIFFERENCE = 2.0
 LINKS_PAGE = "shortcut"
 LINKS_LANGUAGES = ("de", "fr")
 
+# Models with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step that
+# is set up (`warning-<lang>-models.png`, at the default size, right after the page's other pictures). Every off-screen
+# scenario, not live. Checked to be the size of the page's `settings-*` picture: the same window, another setting.
+WARNING_PAGE = "models"
+
 
 def has_bottom(language, live=False):
     """Whether a scenario of `language` captures the long pages scrolled to their end (`bottom-*`)."""
@@ -96,18 +106,21 @@ def has_links(language, live=False):
 def settings_pictures(language, page, live=False):
     """A page's Settings pictures, in reading order: the default size, scrolled to its end (the long pages, in English
     and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
-    History).
+    History), then Models with its warning (`warning-*`).
 
-    A `--live` run captures the real window at the size it opens at only."""
+    A `--live` run captures the real window at the size it opens at, and Home and History also at the minimum and wide
+    (round 9, WO-42), resizing the real window."""
     names = [f"settings-{language}-{page}.png"]
     if has_bottom(language, live) and page in BOTTOM_PAGES:
         names.append(f"bottom-{language}-{page}.png")
-    if not live:
+    if not live or page in WIDE_PAGES:
         names.append(f"narrow-{language}-{page}.png")
-        if has_links(language, live) and page == LINKS_PAGE:
-            names.append(f"links-{language}.png")
-        if page in WIDE_PAGES:
-            names.append(f"wide-{language}-{page}.png")
+    if has_links(language, live) and page == LINKS_PAGE:
+        names.append(f"links-{language}.png")
+    if page in WIDE_PAGES:
+        names.append(f"wide-{language}-{page}.png")
+    if not live and page == WARNING_PAGE:
+        names.append(f"warning-{language}-{page}.png")
     return names
 
 
@@ -121,9 +134,10 @@ def inventory(language, live=False):
     """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it). The same on both
     platforms.
 
-    `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` and `wide-*` pictures
-    (a real window at the size it opens at; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar
-    panel from a status item (`popover-live.png`)."""
+    `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` pictures but Home's and
+    History's and without `warning-*` (a real window at the size it opens at, Home and History also at the minimum and
+    wide; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar panel from a status item
+    (`popover-live.png`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
@@ -303,6 +317,23 @@ def links_errors(directory, language, live=False):
     return []
 
 
+def warning_errors(directory, language, live=False):
+    """`warning-<lang>-models.png` if it isn't the size of the page's `settings-*` picture: the same window at the
+    default size, with clean-up on a provider that has no key. A picture that is missing or can't be read is left to
+    `check`."""
+    if live:
+        return []
+    top, warning = f"settings-{language}-{WARNING_PAGE}.png", f"warning-{language}-{WARNING_PAGE}.png"
+    try:
+        first, warned = grey(directory / top), grey(directory / warning)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    if first.size != warned.size:
+        return [f"{warning}: {warned.size[0]}×{warned.size[1]}, not the size of {top} "
+                f"({first.size[0]}×{first.size[1]}): it isn't the same window at the default size"]
+    return []
+
+
 def landed_errors(directory, language, live=False):
     """`landed-<lang>.png` if it isn't General scrolled to the row it landed on, in the middle of the page: another size
     than General's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that
@@ -375,7 +406,7 @@ def check(directory, language, live=False, platform=None):
     widths = {name: size[0] for name, size in sizes.items()}
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
-            + landed_errors(directory, language, live))
+            + landed_errors(directory, language, live) + warning_errors(directory, language, live))
 
 
 def main():

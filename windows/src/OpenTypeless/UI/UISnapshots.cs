@@ -116,6 +116,7 @@ public static class UISnapshots
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
+                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-models.png"));
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -302,6 +303,38 @@ public static class UISnapshots
         var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
         log.Add($"{Path.GetFileName(path)}: scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
         await Capture((FrameworkElement)window.Content, path);
+    }
+
+    /// <summary>
+    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-models.png</c>: one the snapshots never have a key
+    /// for (the seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow
+    /// when clean-up is already on Groq.
+    /// </summary>
+    private const ProviderId WarningProvider = ProviderId.Groq;
+
+    /// <summary>
+    /// <c>warning-&lt;lang&gt;-models.png</c> (round 9, WO-42): Models at the default size with clean-up on a provider
+    /// that has no key (<see cref="WarningProvider"/>), so the pipeline's warning shows beside a step that is set up (in
+    /// the seeded scenarios; in the first-run ones both steps have none). The page is built after the switch; the
+    /// clean-up provider and model are put back afterwards, since they are the app's saved settings.
+    /// </summary>
+    private static async Task CaptureModelsWarning(SettingsWindow window, string path)
+    {
+        var settings = AppSettings.Shared;
+        var provider = settings.PolishProvider;
+        var model = settings.PolishModel;
+        try
+        {
+            settings.SelectPolishProvider(provider == WarningProvider ? ProviderId.SiliconFlow : WarningProvider);
+            window.Navigate(SettingsPage.Models);
+            await Task.Delay(900);
+            await Capture((FrameworkElement)window.Content, path);
+        }
+        finally
+        {
+            settings.PolishProvider = provider;
+            settings.PolishModel = model;
+        }
     }
 
     /// <summary>The first element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>

@@ -21,7 +21,7 @@ from PIL import Image
 from check_gate import failures
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, LINKS_LANGUAGES, NOT_KEY,
                              bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
-                             links_errors, PAGES)
+                             links_errors, PAGES, warning_errors)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -44,11 +44,15 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed")
+WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning")
 WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
-                 "landed": 960}
+                 "landed": 960, "warning": 960}
 WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
-                  "landed": 660}
+                  "landed": 660, "warning": 660}
+# The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
+WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
+# What a live run takes at the other sizes, from the real window (round 9, WO-42).
+LIVE_RESIZED = {f"{size}-en-{page}.png" for size in ("narrow", "wide") for page in ("home", "history")}
 
 
 def picture(name, width=None, height=None, scale=1):
@@ -86,7 +90,8 @@ class SnapshotChecks(unittest.TestCase):
             picture(name).save(self.directory / name)
 
     def as_live(self):
-        """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures."""
+        """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
+        `bottom-*` or `warning-*`."""
         for name in expected_files("en") - expected_files("en", live=True):
             (self.directory / name).unlink()
 
@@ -114,13 +119,16 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 42)
+        self.assertEqual(len(expected_files("en")), 43)
         resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-"))}
         self.assertEqual(len(resized), 16)
-        # WO-26: the search and the landing are taken live too, from the real window.
-        self.assertEqual(expected_files("en", live=True), expected_files("en") - resized | {"popover-live.png"})
+        # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
+        # at the minimum and wide too, resizing the real window; Models' warning off screen only.
+        self.assertTrue(LIVE_RESIZED <= resized)
+        self.assertEqual(expected_files("en", live=True),
+                         expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | {"popover-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 27)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 31)  # no name twice
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -139,7 +147,8 @@ class SnapshotChecks(unittest.TestCase):
         image.putpixel((4, 4), (0, 0, 0))
         image.save(self.directory / "popover-live.png")
         self.as_live()
-        home = self.directory / "settings-en-home.png"
+        # Style: a live run takes it at its default size only (Home's narrow and wide pictures would also be rescaled).
+        home = self.directory / "settings-en-style.png"
         for page in PAGES:
             key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
         self.assertEqual(check(self.directory, "en", live=True), [])
@@ -148,7 +157,7 @@ class SnapshotChecks(unittest.TestCase):
             key_window(Image.new("RGB", (960, 660), (30, 30, 30)), grey).save(home)
             errors = check(self.directory, "en", live=True)
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith(f"settings-en-home.png: {NOT_KEY}: "), errors)
+            self.assertTrue(errors[0].startswith(f"settings-en-style.png: {NOT_KEY}: "), errors)
             # Only a live run asks: off screen no window is key (the only complaints are the live-only panel and the
             # pictures at the other sizes, which a live run doesn't take).
             self.assertEqual([error for error in check(self.directory, "en") if not error.startswith("missing ")],
@@ -169,6 +178,49 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(is_red((255, 95, 87)))
         for colour in ((65, 65, 65), (230, 230, 230), (255, 150, 87), (255, 95, 160), (180, 60, 60)):
             self.assertFalse(is_red(colour), colour)
+
+    def test_models_with_a_warning_is_captured_off_screen_at_the_default_size(self):
+        # Round 9 (WO-42): every off-screen scenario, right after the Models page's other pictures; never live.
+        for language in ("en", "zh", "de", "fr"):
+            names = inventory(language)
+            models = [name for name in names if name.endswith(f"-{language}-models.png")]
+            self.assertEqual(models[-1], f"warning-{language}-models.png")
+            self.assertEqual(names.index(models[-1]), names.index(models[-2]) + 1)
+            self.assertNotIn(f"warning-{language}-models.png", expected_files(language, live=True))
+        warning = self.directory / "warning-en-models.png"
+        for platform in ("macos", "windows"):
+            self.assertEqual(check(self.directory, "en", platform=platform), [])
+        # Another size than the page's own picture: not the same window at the default size.
+        picture("warning", 860, 540).save(warning)
+        for platform in ("macos", "windows"):
+            errors = [e for e in check(self.directory, "en", platform=platform) if e.startswith("warning-en-models.png: ")]
+            self.assertTrue(any("not the size of settings-en-models.png" in e for e in errors), (platform, errors))
+        self.assertEqual(warning_errors(self.directory, "en", live=True), [])
+        # macOS: as tall as the default size.
+        picture("warning", 960, 700).save(warning)
+        self.assertTrue(any("px tall" in e for e in check(self.directory, "en", platform="macos")))
+        warning.unlink()
+        self.assertEqual(check(self.directory, "en"), ["missing warning-en-models.png"])
+
+    def test_live_home_and_history_at_the_other_sizes_are_checked_like_the_off_screen_ones(self):
+        # Round 9 (WO-42): the real window resized; live History and the Scratchpad stay in the live run.
+        self.as_live()
+        for page in PAGES:
+            key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
+        image = Image.new("RGB", (32, 32), "white")
+        image.putpixel((4, 4), (0, 0, 0))
+        image.save(self.directory / "popover-live.png")
+        self.assertTrue(LIVE_RESIZED | {"settings-en-history.png", "scratchpad-en.png"} <= expected_files("en", live=True))
+        self.assertEqual(check(self.directory, "en", live=True, platform="macos"), [])
+        # A window that wasn't resized (it stayed at the size it opens at) fails, as off screen.
+        picture("settings").save(self.directory / "narrow-en-home.png")
+        picture("settings").save(self.directory / "wide-en-history.png")
+        errors = check(self.directory, "en", live=True, platform="macos")
+        self.assertTrue(any(e.startswith("narrow-en-home.png: ") for e in errors), errors)
+        self.assertTrue(any(e.startswith("wide-en-history.png: ") for e in errors), errors)
+        # Left out (a window that didn't become key in time): reported missing.
+        (self.directory / "narrow-en-home.png").unlink()
+        self.assertIn("missing narrow-en-home.png", check(self.directory, "en", live=True, platform="macos"))
 
     def test_every_page_at_the_minimum_and_home_and_history_wide_right_after_their_page(self):
         for language in ("en", "zh", "de", "fr"):
@@ -210,14 +262,15 @@ class SnapshotChecks(unittest.TestCase):
         # What the Windows app writes at 100 %: the area inside the frame of 1600, 960 and 860 DIP windows, and a log
         # of the sizes it got, which the check leaves alone.
         for name in expected_files("en"):
-            if (width := {"settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944}.get(name.split("-")[0])):
+            if (width := {"settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944,
+                          "warning": 944}.get(name.split("-")[0])):
                 picture(name, width).save(self.directory / name)
         (self.directory / "window-sizes.txt").write_text("work area 1024 x 728\n")
         self.assertEqual(check(self.directory, "en", platform="windows"), [])
         # The scale is read from the default-size picture: a 2x Mac, a Windows runner at 125 %.
         for scale, platform in ((2, "macos"), (1.25, "windows")):
             for name in expected_files("en"):
-                if name.startswith(("settings-", "bottom-", "narrow-", "wide-", "search-", "landed-")):
+                if name.startswith(WINDOW_PREFIXES):
                     picture(name, scale=scale).save(self.directory / name)
             self.assertEqual(check(self.directory, "en", platform=platform), [], scale)
             picture("narrow", round(960 * scale), scale=scale).save(narrow)
@@ -246,7 +299,7 @@ class SnapshotChecks(unittest.TestCase):
             picture(prefix).save(path)
         # At 2x every height doubles; a 1x height in a 2x capture fails.
         for name in expected_files("en"):
-            if name.startswith(("settings-", "bottom-", "narrow-", "wide-", "search-", "landed-")):
+            if name.startswith(WINDOW_PREFIXES):
                 picture(name, scale=2).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", platform="macos"), [])
         picture("narrow", 1720, 540).save(self.directory / "narrow-en-general.png")
@@ -507,6 +560,22 @@ class SnapshotChecks(unittest.TestCase):
         for prefix in ("search", "landed"):
             self.assertIn(f'"{prefix}-\\(language.rawValue).png"', swift)
             self.assertIn(f'$"{prefix}-{{language.RawValue()}}.png"', cs)
+        # Round 9 (WO-42): both apps write Models with clean-up on a provider that has no key, the same provider, and
+        # put the setting back.
+        self.assertIn('"warning-\\(language.rawValue)-models.png"', swift)
+        self.assertIn('$"warning-{language.RawValue()}-models.png"', cs)
+        self.assertIn("static let warningProvider = ProviderID.groq", swift)
+        self.assertIn("private const ProviderId WarningProvider = ProviderId.Groq;", cs)
+        self.assertIn("settings.polishProvider = provider", swift)
+        self.assertIn("settings.PolishProvider = provider;", cs)
+        # The live run's Home and History at the other sizes, the pages check_snapshots.py expects.
+        live_pages = re.search(r"static let liveResizedPages: \[SettingsPage\] = \[([^\]]+)\]", swift)[1]
+        self.assertEqual({page.strip().lstrip(".") for page in live_pages.split(",")}, {"home", "history"})
+        # "Apps with one app expanded" is the Apps page's own picture: both apps' Apps page opens the first sample
+        # profile in the snapshots.
+        for path, pattern in (("macos/Sources/OpenTypeless/AppsPage.swift", r"UISnapshots\.active \? Set\(settings\.appProfiles\.prefix\(1\)"),
+                              ("windows/src/OpenTypeless/UI/Pages/AppsPage.cs", r"UISnapshots\.Active && _settings\.AppProfiles\.FirstOrDefault\(\)")):
+            self.assertRegex((ROOT / path).read_text(), pattern, path)
 
 
 class GateChecks(unittest.TestCase):
@@ -654,12 +723,13 @@ class SnapshotProcessChecks(unittest.TestCase):
 
                 self.assertEqual(self.run_main(out, run, *flags), 0)
                 live_runs = [c for c in commands if "--live" in c]
-                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 1 + 2 * live)
-                self.assertEqual(len(live_runs), 2 * live)
+                self.assertEqual(len(commands), len(run_snapshots.LANGUAGES) * len(run_snapshots.THEMES) + 1 + 3 * live)
+                self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 27)
-                self.assertEqual({Path(c[2]).name for c in live_runs}, {"en-light-live", "en-dark-live"} if live else set())
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 31)
+                self.assertEqual({Path(c[2]).name for c in live_runs},
+                                 {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")
                 self.assertEqual("Live (best effort)" in summary, live)
 
@@ -765,7 +835,7 @@ class SnapshotProcessChecks(unittest.TestCase):
 
             self.assertEqual(self.run_main(out, run, "--live", executable=self.bundled(directory),
                                            environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
-            self.assertEqual(len(opened), 2)
+            self.assertEqual(len(opened), 3)
             for command in opened:
                 arguments = self.open_arguments(command)
                 folder = Path(arguments[1])
@@ -776,8 +846,8 @@ class SnapshotProcessChecks(unittest.TestCase):
                 env = {value.split("=", 1)[0]: value.split("=", 1)[1]
                        for flag, value in zip(command, command[1:]) if flag == "--env"}
                 self.assertEqual(env["OPENTYPELESS_DATA_DIR"], str(out / f"{folder.name}-data"))
-                self.assertEqual(env.get("OPENROUTER_API_KEY"),
-                                 run_snapshots.PLACEHOLDER_KEY if "dark" in folder.name else None)
+                seeded = "dark" in folder.name or folder.name == run_snapshots.LIGHT_USED_LIVE
+                self.assertEqual(env.get("OPENROUTER_API_KEY"), run_snapshots.PLACEHOLDER_KEY if seeded else None)
                 self.assertEqual(command[command.index("--stderr") + 1], str(folder / "launch.stderr.log"))
                 # Only the second attempt's pictures are left, and they pass.
                 self.assertEqual(check(folder, "en", live=True), [])
@@ -881,7 +951,12 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(runs, [(run_snapshots.LIGHT_USED, "en", "light", True, False)])
         # The other light scenarios stay the first run; every dark one is seeded.
         for name, _, theme, seeded, _ in run_snapshots.scenarios(live=True):
-            self.assertEqual(seeded, theme == "dark" or name == run_snapshots.LIGHT_USED, name)
+            self.assertEqual(seeded, theme == "dark" or name in (run_snapshots.LIGHT_USED, run_snapshots.LIGHT_USED_LIVE),
+                             name)
+        # Round 9 (WO-42): its live twin, so History and Home are seen in use through the window server in light.
+        self.assertEqual([run for run in run_snapshots.scenarios(live=True) if run[0] == run_snapshots.LIGHT_USED_LIVE],
+                         [(run_snapshots.LIGHT_USED_LIVE, "en", "light", True, True)])
+        self.assertEqual([run for run in run_snapshots.scenarios() if run[0] == run_snapshots.LIGHT_USED_LIVE], [])
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             commands = []
@@ -922,7 +997,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(self.run_main(out, run, "--live", environ={"OPENROUTER_API_KEY": "sk-or-v1-real"}), 0)
             self.assertEqual(len(keys), len(run_snapshots.scenarios(live=True)))
             for scenario, key in keys.items():
-                seeded = "-dark" in scenario or scenario == run_snapshots.LIGHT_USED
+                seeded = "-dark" in scenario or scenario in (run_snapshots.LIGHT_USED, run_snapshots.LIGHT_USED_LIVE)
                 self.assertEqual(key, run_snapshots.PLACEHOLDER_KEY if seeded else None, scenario)
 
     def test_sample_data_is_what_both_apps_read(self):

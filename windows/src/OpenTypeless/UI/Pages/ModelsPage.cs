@@ -22,8 +22,9 @@ public sealed class ModelsPage : PageBase
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
     private readonly SessionController _controller;
-    private readonly ModelField _sttField = new(speech: true);
-    private readonly ModelField _chatField = new(speech: false);
+    /// <summary>Each step's provider and model as one chip (round 9b), which opens the provider, the models and a field for any ID.</summary>
+    private readonly ModelChip _sttChip;
+    private readonly ModelChip _chatChip;
     private readonly ModelField _backupField = new(speech: false);
     private readonly ModelField _sttBackupField = new(speech: true);
     private string? _sttKey, _chatKey, _backupKey, _sttBackupKey;
@@ -40,8 +41,9 @@ public sealed class ModelsPage : PageBase
     private ProgressBar? _modelBar;
     private Type? _modelShown;
     /// <summary>
-    /// Speech to text's Fallbacks and clean-up's backup, each folded under one row (WO-29), and whether each is open: null
-    /// follows the backup's switch (open while it's on) until the chevron, or a landing on a row inside, sets it.
+    /// Speech to text's and clean-up's Fallbacks, each folded under one row (WO-29), and whether each is open: closed when
+    /// the page opens, the backup and its host said in the summary instead (round 9b: the backup's rows no longer open
+    /// with the page), until the chevron, the backup's switch or a landing on a row inside opens it.
     /// </summary>
     private FoldGroup? _sttFallbacks, _polishBackup;
     private bool? _sttFallbacksOpen, _polishBackupOpen;
@@ -50,18 +52,26 @@ public sealed class ModelsPage : PageBase
     {
         _window = window;
         _controller = controller;
-        _sttField.TextChanged = text =>
+        _sttChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsStt()), id => _settings.SelectSttProvider(id));
+        _chatChip = new ModelChip(ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
+        {
+            _settings.SelectPolishProvider(id);
+            _controller.RefreshModelInfo();
+        });
+        _sttChip.ModelChosen = text =>
         {
             _settings.SttModel = text;
             _sttPrice.Show(_settings.SttProvider, text);
             _sttHost.Show(_settings.SttProvider, text);
+            ShowPipeline();
         };
-        _chatField.TextChanged = text =>
+        _chatChip.ModelChosen = text =>
         {
             _settings.PolishModel = text;
             _chatPrice.Show(_settings.PolishProvider, text);
             _chatHost.Show(_settings.PolishProvider, text);
             _controller.RefreshModelInfo();
+            ShowPipeline();
         };
         _sttBackupField.TextChanged = text =>
         {
@@ -77,6 +87,8 @@ public sealed class ModelsPage : PageBase
             ShowSummaries();
             _controller.RefreshModelInfo();
         };
+        // The backup's host is in clean-up's Fallbacks summary.
+        _backupHost.Changed = ShowSummaries;
         MastheadSubtitle = PageHue.Subtitle(SettingsPage.Models);
         _settings.PropertyChanged += OnSettingsChanged;
         PriceStore.Shared.Changed += OnPricesChanged;
@@ -98,7 +110,17 @@ public sealed class ModelsPage : PageBase
         ShowSummaries();
     });
 
-    private void OnPricesChanged() => DispatcherQueue.TryEnqueue(ShowPrices);
+    private void OnPricesChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        ShowPrices();
+        ShowPipeline();
+    });
+
+    /// <summary>Draws the pipeline again in its place, the page's first card: for a model picked, or new prices.</summary>
+    private void ShowPipeline()
+    {
+        if (Body.Children.Count > 0) Body.Children[0] = Pipeline();
+    }
 
     private void ShowPrices()
     {
@@ -148,8 +170,8 @@ public sealed class ModelsPage : PageBase
         return true;
     }
 
-    /// <summary>The model's ID, or the provider's name while there's none.</summary>
-    private static string ModelName(ProviderId provider, string model) => model.Trim() is { Length: > 0 } id ? id : provider.DisplayName();
+    /// <summary>The model's short name (the last part of its ID), or the provider's name while there's none.</summary>
+    private static string ModelName(ProviderId provider, string model) => ShortName(model, provider);
 
     /// <summary>What each folded group says while it's closed: the backup's model or that there's none, and offline recognition.</summary>
     private void ShowSummaries()
@@ -173,32 +195,34 @@ public sealed class ModelsPage : PageBase
         }
         if (_polishBackup != null)
         {
-            // As speech to text's Fallbacks say it (round 9: one pattern for "when it fails").
-            _polishBackup.Summary = _settings.PolishBackupEnabled
-                ? L($"备用：{ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}",
-                    $"Backup: {ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel)}")
-                : L("无备用", "No backup");
+            // As speech to text's Fallbacks say it (round 9: one pattern for "when it fails"), then, for an OpenRouter
+            // backup, its host ("Backup: deepseek-v4.1-flash · Automatic host").
+            if (!_settings.PolishBackupEnabled)
+            {
+                _polishBackup.Summary = L("无备用", "No backup");
+            }
+            else
+            {
+                var name = ModelName(_settings.PolishBackupProvider, _settings.PolishBackupModel);
+                var parts = new List<string> { L($"备用：{name}", $"Backup: {name}") };
+                if (_settings.PolishBackupProvider == ProviderId.OpenRouter)
+                {
+                    parts.Add(_settings.OpenRouterHost(_settings.PolishBackupModel.Trim()) is { } host
+                        ? L($"托管方：{host}", $"Host: {host}")
+                        : L("自动选择托管方", "Automatic host"));
+                }
+                _polishBackup.Summary = string.Join(" · ", parts);
+            }
         }
-    }
-
-    /// <summary>
-    /// A step's provider over its model's field (WO-29), at the end of the model's row, as on macOS. Round 9: the two
-    /// share one right edge and one width, the provider's button stretched to the field's (its name at the left).
-    /// </summary>
-    private static StackPanel ProviderAndModel(DropDownButton provider, ModelField model)
-    {
-        provider.HorizontalAlignment = HorizontalAlignment.Stretch;
-        provider.HorizontalContentAlignment = HorizontalAlignment.Left;
-        return new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Right, Children = { provider, model } };
     }
 
     private void Render()
     {
         Body.Children.Clear();
-        // The model fields survive re-renders (they keep focus and caret); release them from their old rows first.
+        // The model chips and fields survive re-renders (they keep focus and caret, and a chip its picker); release them
+        // from their old rows first.
         foreach (var row in new[] { _sttRow, _chatRow, _backupRow, _sttBackupRow })
         {
-            if (row?.Trailing is StackPanel panel) panel.Children.Clear();
             if (row != null) row.Trailing = null;
         }
         _sttRow = null;
@@ -214,8 +238,8 @@ public sealed class ModelsPage : PageBase
         _backupRow = null;
         _sttFallbacks = null;
         _polishBackup = null;
-        _sttField.Text = _settings.SttModel;
-        _chatField.Text = _settings.PolishModel;
+        _sttChip.Show(_settings.SttProvider, _settings.SttModel);
+        _chatChip.Show(_settings.PolishProvider, _settings.PolishModel);
         _backupField.Text = _settings.PolishBackupModel;
         _sttBackupField.Text = _settings.SttBackupModel;
 
@@ -233,13 +257,11 @@ public sealed class ModelsPage : PageBase
         _modelRow = null;
         _modelBar = null;
         _modelShown = null;
-        var engine = new ComboBox { Width = ColumnWidth.Short };
-        engine.Items.Add(L("服务商", "Provider"));
-        engine.Items.Add(L("本机", "On-device"));
-        engine.SelectedIndex = onDevice ? 1 : 0;
-        engine.SelectionChanged += (_, _) =>
+        // Two segments, as macOS draws them (round 9b: a drop-down hid the choice there was).
+        var engine = new SegmentedChoice([L("服务商", "Provider"), L("本机", "On-device")], onDevice ? 1 : 0, L("转写方式", "Engine"));
+        engine.SelectionChanged = index =>
         {
-            if (engine.SelectedIndex == 1)
+            if (index == 1)
             {
                 _settings.SpeechEngine = SpeechEngine.OnDevice;
                 return;
@@ -270,9 +292,8 @@ public sealed class ModelsPage : PageBase
         }
         else
         {
-            // The provider and the model in one row, the price under the model (WO-29).
-            var sttProvider = ProviderPicker(_settings.SttProvider, ProviderIdExtensions.All.Where(p => p.SupportsStt()), _settings.SelectSttProvider);
-            _sttRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = ProviderAndModel(sttProvider, _sttField) };
+            // One chip for the provider and the model (round 9b), the price under the row's title.
+            _sttRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = _sttChip };
             _sttPrice.ModelRow = _sttRow;
             _sttPrice.ModelHelp = VocabularyHintNote;
             stt.Body.Add(_sttRow);
@@ -324,12 +345,7 @@ public sealed class ModelsPage : PageBase
         if (_settings.PolishEnabled)
         {
             polish.Body.Add(new CardDivider());
-            var chatProvider = ProviderPicker(_settings.PolishProvider, ProviderIdExtensions.All.Where(p => p.SupportsChat()), id =>
-            {
-                _settings.SelectPolishProvider(id);
-                _controller.RefreshModelInfo();
-            });
-            _chatRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = ProviderAndModel(chatProvider, _chatField) };
+            _chatRow = new CardRow { Glyph = Glyphs.Brain, Title = L("模型", "Model"), Trailing = _chatChip };
             _chatPrice.ModelRow = _chatRow;
             _chatPrice.ModelHelp = () => _settings.PolishProvider.MinimisesReasoning()
                 ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : null;
@@ -421,7 +437,7 @@ public sealed class ModelsPage : PageBase
             ShowModel();
             group.Add(_modelRow);
         }
-        group.IsOpen = _sttFallbacksOpen ?? _settings.SttBackupEnabled;
+        group.IsOpen = _sttFallbacksOpen ?? false;
         group.OpenChanged = open => _sttFallbacksOpen = open;
         _sttFallbacks = group;
         return group;
@@ -473,7 +489,7 @@ public sealed class ModelsPage : PageBase
                 group.Add(backupPriceRow);
             }
         }
-        group.IsOpen = _polishBackupOpen ?? _settings.PolishBackupEnabled;
+        group.IsOpen = _polishBackupOpen ?? false;
         group.OpenChanged = open => _polishBackupOpen = open;
         _polishBackup = group;
         return group;
@@ -580,12 +596,11 @@ public sealed class ModelsPage : PageBase
                            _settings.SttProvider.DisplayName(), missing.Contains(_settings.SttProvider), SpeechTitle);
         UIElement cleanUpNode = _settings.PolishEnabled
             ? PipelineNode(ProviderMark.Make(_settings.PolishProvider, PipelineMarkSide), ShortName(_settings.PolishModel, _settings.PolishProvider),
-                           $"{_settings.PolishStrength.DisplayName()} · {_settings.PolishProvider.DisplayName()}",
-                           missing.Contains(_settings.PolishProvider), CleanUpTitle)
+                           CleanUpDetail(), missing.Contains(_settings.PolishProvider), CleanUpTitle, _settings.PolishProvider.DisplayName())
             : PipelineNode(SymbolMark(Glyphs.Sparkle), PolishStrength.Off.DisplayName(), CleanUpTitle, false, CleanUpTitle);
         UIElement[] items =
         [
-            PipelineEnd(Ui.Icon(Glyphs.Speech, IconSize.Large, Brand.VoiceBrush), UiLines.PipelineVoice),
+            PipelineEnd(Voice(), UiLines.PipelineVoice),
             PipelineArrow(), speechNode, PipelineArrow(), cleanUpNode, PipelineArrow(),
             PipelineEnd(Caret(), UiLines.PipelineCursor),
         ];
@@ -625,17 +640,35 @@ public sealed class ModelsPage : PageBase
         return Card.Feature(content);
     }
 
+    /// <summary>
+    /// The clean-up step's line: its strength, then its price in and out per million tokens when it's known ("Standard ·
+    /// $0.83 / $4.13"). Not the provider's name, which its mark says and which cut the price in a narrow window.
+    /// </summary>
+    private string CleanUpDetail()
+    {
+        var provider = _settings.PolishProvider;
+        var model = _settings.PolishModel.Trim();
+        var price = provider == ProviderId.OpenRouter ? PriceStore.Shared.Catalog.Price(model) : _settings.CustomPrice(provider, model);
+        var strength = _settings.PolishStrength.DisplayName();
+        return price is { InputPerMillion: { } input, OutputPerMillion: { } output }
+            ? $"{strength} · {UsageFormat.Rate(input)} / {UsageFormat.Rate(output)}"
+            : strength;
+    }
+
     /// <summary>A step's mark: a provider's monogram, or a glyph on the neutral tile.</summary>
-    private const double PipelineMarkSide = 28;
+    internal const double PipelineMarkSide = 28;
     /// <summary>A step's button at most (round 9 §4.9).</summary>
     private const double PipelineNodeWidth = 200;
 
     /// <summary>
     /// One of the pipeline's two steps: a button on the neutral tile fill, its mark, the model's short name and a line
-    /// under it, a warning dot at its corner while its provider has no key. Clicking it lands on its section.
+    /// under it, a warning dot at its corner while its provider has no key, in a column of its own so it never sits on
+    /// the name (round 9b). Clicking it lands on its section.
     /// </summary>
-    private Button PipelineNode(FrameworkElement mark, string name, string detail, bool warning, string section)
+    /// <param name="provider">The provider, which the mark shows and Narrator says, when <paramref name="detail"/> doesn't.</param>
+    private Button PipelineNode(FrameworkElement mark, string name, string detail, bool warning, string section, string? provider = null)
     {
+        var spoken = provider is { } p && p != detail ? $"{p} · {detail}" : detail;
         var nameText = Ui.Text(name, TextRole.Headline);
         nameText.MaxLines = 1;
         nameText.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -643,24 +676,25 @@ public sealed class ModelsPage : PageBase
         detailText.MaxLines = 1;
         detailText.TextTrimming = TextTrimming.CharacterEllipsis;
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { nameText, detailText } };
-        var row = new Grid { ColumnSpacing = Space.S };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var face = new Grid { ColumnSpacing = Space.S };
+        face.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         mark.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(texts, 1);
-        row.Children.Add(mark);
-        row.Children.Add(texts);
-        var face = new Grid { Children = { row } };
+        face.Children.Add(mark);
+        face.Children.Add(texts);
         if (warning)
         {
-            face.Children.Add(new Microsoft.UI.Xaml.Shapes.Ellipse
+            face.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var dot = new Microsoft.UI.Xaml.Shapes.Ellipse
             {
                 Width = 8, Height = 8,
                 Fill = Palette.Brush(Tint.Orange),
-                HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top,
                 IsHitTestVisible = false,
-            });
+            };
+            Grid.SetColumn(dot, 2);
+            face.Children.Add(dot);
         }
         var button = new Button
         {
@@ -673,8 +707,8 @@ public sealed class ModelsPage : PageBase
         };
         button.Loaded += (_, _) => button.Background = Brand.TileBrush(Brand.ThemeOf(button));
         button.ActualThemeChanged += (_, _) => button.Background = Brand.TileBrush(Brand.ThemeOf(button));
-        ToolTipService.SetToolTip(button, detail);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{detail}, {name}");
+        ToolTipService.SetToolTip(button, spoken);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{spoken}, {name}");
         if (warning) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, L("未配置", "Not set"));
         button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Models, section));
         return button;
@@ -708,11 +742,36 @@ public sealed class ModelsPage : PageBase
         return end;
     }
 
-    /// <summary>The text caret, drawn as the logo's: a crimson capsule.</summary>
-    private static Microsoft.UI.Xaml.Shapes.Rectangle Caret() => new()
+    /// <summary>Your voice: the logo's three bars in amber (its caret left out), centred, as macOS' waveform.</summary>
+    private static VoiceBars Voice()
     {
-        Width = 3, Height = IconSize.Large, RadiusX = 1.5, RadiusY = 1.5, Fill = Brand.CaretBrush,
-    };
+        var bars = new VoiceBars
+        {
+            TileSize = IconSize.Hero,
+            Width = IconSize.Hero,
+            Height = IconSize.Hero,
+            BarBrush = Brand.VoiceBrush,
+            CaretBrush = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        // The bars sit left of the tile's middle, the caret's room beside them: moved over by the middle bar's offset.
+        bars.RenderTransform = new TranslateTransform { X = (0.5 - Logo.Bars[1].X) * IconSize.Hero };
+        return bars;
+    }
+
+    /// <summary>Your cursor, as macOS draws it: a crimson "A" and the caret after it, the logo's capsule.</summary>
+    private static StackPanel Caret()
+    {
+        var letter = Ui.Text("A", TextRole.Title3, Brand.CaretBrush);
+        letter.VerticalAlignment = VerticalAlignment.Center;
+        var bar = new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Width = 3, Height = IconSize.Hero, RadiusX = 1.5, RadiusY = 1.5, Fill = Brand.CaretBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var caret = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { letter, bar } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(caret, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return caret;
+    }
 
     private static FontIcon PipelineArrow()
     {
@@ -726,30 +785,26 @@ public sealed class ModelsPage : PageBase
     /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
     /// provider's name while there's none.
     /// </summary>
-    private static string ShortName(string model, ProviderId provider)
+    internal static string ShortName(string model, ProviderId provider)
     {
         var last = model.Trim().Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
         return string.IsNullOrEmpty(last) ? provider.DisplayName() : last;
     }
 
     /// <summary>
-    /// Clean up with AI (round 9 §4.9): the strength as four choices across the row's second line, with a sample of what
-    /// each does under them, which takes the place of the line that said it.
+    /// Clean up with AI (round 9 §4.9): the strength as four segments on the row's second line, at the text column as
+    /// macOS draws them (round 9b: a SelectorBar read as the page's tabs), with a sample of what each does under them,
+    /// which takes the place of the line that said it.
     /// </summary>
     private StackPanel StrengthRow()
     {
         var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthHelp };
         var strengths = PolishStrengths.All;
-        var selector = new SelectorBar { Margin = new Thickness(-Space.XS, 0, 0, 0) };
-        SelectorBarItem? selected = null;
-        foreach (var strength in strengths)
+        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
+            Math.Max(0, Array.IndexOf(strengths, _settings.PolishStrength)), L("用 AI 整理文字", "Clean up with AI"))
         {
-            var item = new SelectorBarItem { Text = strength.DisplayName() };
-            selector.Items.Add(item);
-            if (strength == _settings.PolishStrength) selected = item;
-        }
-        selector.SelectedItem = selected ?? selector.Items[0];
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, L("用 AI 整理文字", "Clean up with AI"));
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
         var sample = StrengthSample(_settings.PolishStrength);
         var panel = new StackPanel
         {
@@ -757,9 +812,8 @@ public sealed class ModelsPage : PageBase
             Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
             Children = { selector, sample },
         };
-        selector.SelectionChanged += (_, _) =>
+        selector.SelectionChanged = index =>
         {
-            var index = selector.Items.IndexOf(selector.SelectedItem);
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
             panel.Children[1] = StrengthSample(strength);
@@ -821,25 +875,36 @@ public sealed class ModelsPage : PageBase
         L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
           "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
 
-    private DropDownButton ProviderPicker(ProviderId selection, IEnumerable<ProviderId> options, Action<ProviderId> onSelect)
+    /// <summary>
+    /// A step's provider as a drop-down: in a fold's Backup provider row, as wide as the model's field under it (round 9b:
+    /// one left edge for the column), and in a model chip's picker (<paramref name="wide"/> false: its own width there).
+    /// </summary>
+    internal static DropDownButton ProviderPicker(ProviderId selection, IEnumerable<ProviderId> options, Action<ProviderId> onSelect, bool wide = true)
     {
+        var settings = AppSettings.Shared;
         var flyout = new MenuFlyout();
         // The providers set up on the Providers page first; the others, which need a key, after them.
         var list = options.ToList();
-        var setUp = list.Where(id => id == selection || _settings.IsSetUp(id)).ToList();
+        var setUp = list.Where(id => id == selection || settings.IsSetUp(id)).ToList();
         var others = list.Where(id => !setUp.Contains(id)).ToList();
         foreach (var id in setUp.Concat(others))
         {
             if (id == others.FirstOrDefault() && others.Count > 0 && setUp.Count > 0) flyout.Items.Add(new MenuFlyoutSeparator());
             var item = new ToggleMenuFlyoutItem
             {
-                Text = id == selection || _settings.IsConfigured(id) ? id.DisplayName() : id.DisplayName() + L("（未配置）", " (not set)"),
+                Text = id == selection || settings.IsConfigured(id) ? id.DisplayName() : id.DisplayName() + L("（未配置）", " (not set)"),
                 IsChecked = id == selection,
             };
             item.Click += (_, _) => onSelect(id);
             flyout.Items.Add(item);
         }
-        return new DropDownButton { Content = selection.DisplayName(), Flyout = flyout };
+        var button = new DropDownButton { Content = selection.DisplayName(), Flyout = flyout };
+        if (wide)
+        {
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            ColumnWidth.FollowRow(button, width => button.Width = width);
+        }
+        return button;
     }
 
     /// <summary>
@@ -907,36 +972,36 @@ public sealed class ModelsPage : PageBase
         if (sttKey != _sttKey)
         {
             _sttKey = sttKey;
-            _sttField.SetModels([]);
-            _ = Load(_settings.SttProvider, true, sttKey, () => _sttKey, _sttField);
+            _sttChip.SetModels([]);
+            _ = Load(_settings.SttProvider, true, sttKey, () => _sttKey, _sttChip.SetModels);
         }
         var chatKey = $"{_settings.PolishProvider.RawValue()}|{_settings.ApiKey(_settings.PolishProvider).Length}|{_settings.BaseUrl(_settings.PolishProvider)}";
         if (chatKey != _chatKey)
         {
             _chatKey = chatKey;
-            _chatField.SetModels([]);
-            _ = Load(_settings.PolishProvider, false, chatKey, () => _chatKey, _chatField);
+            _chatChip.SetModels([]);
+            _ = Load(_settings.PolishProvider, false, chatKey, () => _chatKey, _chatChip.SetModels);
         }
         var sttBackupKey = $"{_settings.SttBackupProvider.RawValue()}|{_settings.ApiKey(_settings.SttBackupProvider).Length}|{_settings.BaseUrl(_settings.SttBackupProvider)}";
         if (_settings.SttBackupEnabled && sttBackupKey != _sttBackupKey)
         {
             _sttBackupKey = sttBackupKey;
             _sttBackupField.SetModels([]);
-            _ = Load(_settings.SttBackupProvider, true, sttBackupKey, () => _sttBackupKey, _sttBackupField);
+            _ = Load(_settings.SttBackupProvider, true, sttBackupKey, () => _sttBackupKey, _sttBackupField.SetModels);
         }
         var backupKey = $"{_settings.PolishBackupProvider.RawValue()}|{_settings.ApiKey(_settings.PolishBackupProvider).Length}|{_settings.BaseUrl(_settings.PolishBackupProvider)}";
         if (_settings.PolishEnabled && backupKey != _backupKey)
         {
             _backupKey = backupKey;
             _backupField.SetModels([]);
-            _ = Load(_settings.PolishBackupProvider, false, backupKey, () => _backupKey, _backupField);
+            _ = Load(_settings.PolishBackupProvider, false, backupKey, () => _backupKey, _backupField.SetModels);
         }
     }
 
-    private async Task Load(ProviderId id, bool speech, string key, Func<string?> currentKey, ModelField field)
+    private async Task Load(ProviderId id, bool speech, string key, Func<string?> currentKey, Action<IReadOnlyList<ModelInfo>> setModels)
     {
         var models = await LoadModels(id, speech);
-        if (currentKey() == key) field.SetModels(models);
+        if (currentKey() == key) setModels(models);
     }
 
     private async Task<List<ModelInfo>> LoadModels(ProviderId id, bool speech)
@@ -959,76 +1024,48 @@ public sealed class ModelsPage : PageBase
     }
 }
 
-/// <summary>Free-text model ID with a browse menu of the provider's models (grouped by vendor when long).</summary>
+/// <summary>
+/// A fold's backup model: a free-text model ID with a browse button of the provider's models (grouped by vendor when
+/// long). The field and its button are one control of the wide column (<see cref="ColumnWidth.FollowRow"/>), so they
+/// line up with the backup provider's drop-down above.
+/// </summary>
 internal sealed class ModelField : UserControl
 {
-    /// <summary>The model ID's width: 260 wherever there's room, down to 180 in a narrow row (WO-11 R8, as on macOS).</summary>
-    private const double MaxTextWidth = 260, MinTextWidth = 180;
-    /// <summary>
-    /// What the row needs beside the field: its padding, icon and gaps and the browse button (about 130), and 200 for its
-    /// title. At the window's minimum the row is about 540 wide, so the field gives the title room before it would wrap.
-    /// </summary>
-    private const double RowReserve = 330;
-    /// <summary>
-    /// Beside the provider's button (WO-35): 220 at most, so the price under the row's short title ("Model") keeps to one
-    /// line, down to 160; the row also keeps the button's room (about 140), and 100 for the title rather than 200.
-    /// </summary>
-    private const double BesideMaxTextWidth = 220, BesideMinTextWidth = 160, BesideRowReserve = 370;
-
-    private readonly double _maxWidth, _minWidth, _reserve;
+    /// <summary>The browse button's side: an icon alone, with no chevron (round 9b: "≡ ⌄" read as two controls).</summary>
+    private const double BrowseSide = 32;
 
     private readonly TextBox _text = new()
     {
-        Width = MaxTextWidth,
+        Width = ColumnWidth.Wide - BrowseSide - Space.S,
         PlaceholderText = L("模型 ID", "Model ID"),
     };
-    private readonly DropDownButton _browse = new();
+    private readonly Button _browse = new()
+    {
+        Width = BrowseSide,
+        MinWidth = 0,
+        Padding = new Thickness(0),
+        VerticalAlignment = VerticalAlignment.Stretch,
+    };
     private bool _setting;
-    /// <summary>The row the field is the control of, whose width it follows.</summary>
-    private CardRow? _row;
 
     public Action<string>? TextChanged;
 
-    /// <param name="besideProvider">The field shares its row with the provider's button (the main models' rows).</param>
-    public ModelField(bool speech, bool besideProvider = false)
+    public ModelField(bool speech)
     {
-        _maxWidth = besideProvider ? BesideMaxTextWidth : MaxTextWidth;
-        _minWidth = besideProvider ? BesideMinTextWidth : MinTextWidth;
-        _reserve = besideProvider ? BesideRowReserve : RowReserve;
-        _text.Width = _maxWidth;
         _text.TextChanged += (_, _) =>
         {
             if (!_setting) TextChanged?.Invoke(_text.Text.Trim());
         };
-        // In a row's Auto column the field is offered any width, so it follows the row's width instead. Looked up on
-        // every Loaded: a page drawn again puts the field in a new row.
-        Loaded += (_, _) =>
+        // Only the field's width changes, not the row's, so this doesn't feed back into another SizeChanged.
+        ColumnWidth.FollowRow(this, width =>
         {
-            if (_row != null) _row.SizeChanged -= OnRowSizeChanged;
-            _row = null;
-            for (var parent = VisualTreeHelper.GetParent(this); parent != null; parent = VisualTreeHelper.GetParent(parent))
-            {
-                if (parent is not CardRow row) continue;
-                _row = row;
-                row.SizeChanged += OnRowSizeChanged;
-                Fit(row.ActualWidth);
-                break;
-            }
-        };
+            var text = width - BrowseSide - Space.S;
+            if (_text.Width != text) _text.Width = text;
+        });
         _browse.Content = Ui.Icon(Glyphs.List, IconSize.Regular);
         Ui.Label(_browse, L("浏览可用模型", "Browse models"));
         SetModels([]);
         Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _text, _browse } };
-    }
-
-    private void OnRowSizeChanged(object sender, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
-
-    /// <summary>Only the field's width changes, not the row's, so this doesn't feed back into another SizeChanged.</summary>
-    private void Fit(double rowWidth)
-    {
-        if (rowWidth <= 0) return;
-        var width = Math.Clamp(rowWidth - _reserve, _minWidth, _maxWidth);
-        if (_text.Width != width) _text.Width = width;
     }
 
     public string Text
@@ -1098,6 +1135,266 @@ internal sealed class ModelField : UserControl
             _text.Text = model.Id; // raises TextChanged → saved
         };
         return item;
+    }
+}
+
+/// <summary>
+/// A step's provider and model as one chip (round 9b, in place of the provider's drop-down over the model's field and
+/// its list button): the provider's mark, the model's short name and the provider under it, on the neutral tile as the
+/// pipeline's steps draw them, one control of the wide column. It opens a picker that holds all three: the provider's
+/// drop-down, a field that searches the provider's models or takes any model ID, and the list, the current model
+/// selected; "Use '…'" at its end, or Enter, takes what's typed as it is. Picking a provider draws the page again, and
+/// the picker opens again on that provider's models.
+/// </summary>
+internal sealed class ModelChip : UserControl
+{
+    private const double PickerWidth = 360;
+    private const double ListHeight = 280;
+
+    private readonly ProviderId[] _options;
+    private readonly Action<ProviderId> _selectProvider;
+    private readonly Button _button = new();
+    private readonly Flyout _flyout = new();
+    private readonly Grid _face = new() { ColumnSpacing = Space.S };
+    private readonly TextBlock _name = Ui.Text("", TextRole.Body);
+    private readonly TextBlock _providerName = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    private readonly Grid _providerRow = new() { ColumnSpacing = Space.S };
+    private readonly TextBox _query = new() { PlaceholderText = L("搜索或输入模型 ID", "Search or type a model ID") };
+    private readonly ListView _list = new()
+    {
+        SelectionMode = ListViewSelectionMode.Single,
+        IsItemClickEnabled = true,
+        MaxHeight = ListHeight,
+    };
+    private readonly TextBlock _empty = Ui.Text(L("填写 API Key 后可浏览模型", "Add an API key to browse models"), TextRole.Caption, Ui.Secondary);
+    private readonly Button _use = new()
+    {
+        HorizontalAlignment = HorizontalAlignment.Stretch,
+        HorizontalContentAlignment = HorizontalAlignment.Left,
+        Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        BorderThickness = new Thickness(0),
+    };
+    private FrameworkElement? _mark;
+    private IReadOnlyList<ModelInfo> _models = [];
+    private ProviderId _provider;
+    private string _model = "";
+    /// <summary>A provider was picked in the picker: open it again once the page has drawn the chip in its new row.</summary>
+    private bool _reopen;
+    private bool _setting;
+
+    /// <summary>Told the model ID picked or typed.</summary>
+    public Action<string>? ModelChosen;
+
+    public ModelChip(IEnumerable<ProviderId> options, Action<ProviderId> selectProvider)
+    {
+        _options = options.ToArray();
+        _selectProvider = selectProvider;
+
+        _name.MaxLines = 1;
+        _name.TextTrimming = TextTrimming.CharacterEllipsis;
+        _providerName.MaxLines = 1;
+        _providerName.TextTrimming = TextTrimming.CharacterEllipsis;
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _name, _providerName } };
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        chevron.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+        chevron.RenderTransform = new RotateTransform { Angle = 90 };
+        _face.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _face.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _face.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(texts, 1);
+        Grid.SetColumn(chevron, 2);
+        _face.Children.Add(texts);
+        _face.Children.Add(chevron);
+
+        _button.Content = _face;
+        _button.Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS);
+        _button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        _button.CornerRadius = new CornerRadius(Radius.KeycapLarge);
+        _button.BorderThickness = new Thickness(0);
+        _button.Loaded += (_, _) => _button.Background = Brand.TileBrush(Brand.ThemeOf(_button));
+        _button.ActualThemeChanged += (_, _) => _button.Background = Brand.TileBrush(Brand.ThemeOf(_button));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_button, L("选择服务商和模型", "Choose the provider and the model"));
+
+        // The picker: the provider, the field, the list, and "Use '…'".
+        _providerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _providerRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var providerLabel = Ui.Text(L("服务商", "Provider"), TextRole.Body, Ui.Secondary);
+        providerLabel.VerticalAlignment = VerticalAlignment.Center;
+        _providerRow.Children.Add(providerLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_query, L("搜索或输入模型 ID", "Search or type a model ID"));
+        _query.TextChanged += (_, _) =>
+        {
+            if (!_setting) Filter();
+        };
+        _query.KeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Enter) return;
+            e.Handled = true;
+            Use(_query.Text.Trim());
+        };
+        _list.ItemClick += (_, e) =>
+        {
+            if (e.ClickedItem is string id) Use(id);
+        };
+        _use.Click += (_, _) => Use(_query.Text.Trim());
+        _flyout.Content = new StackPanel
+        {
+            Width = PickerWidth,
+            Spacing = Space.S,
+            Children = { _providerRow, _query, _empty, _list, _use },
+        };
+        _flyout.Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight;
+        _flyout.Opened += (_, _) =>
+        {
+            // The field holds the current model as it opens, all of it selected to type over, and the list is whole.
+            _setting = true;
+            _query.Text = _model;
+            _setting = false;
+            Filter();
+            _query.Focus(FocusState.Programmatic);
+            _query.SelectAll();
+        };
+        _button.Flyout = _flyout;
+
+        ColumnWidth.FollowRow(this, width => Width = width);
+        // A provider picked in the picker drew the page again: open the picker again where the chip now is.
+        Loaded += (_, _) =>
+        {
+            if (!_reopen) return;
+            _reopen = false;
+            _flyout.ShowAt(_button);
+        };
+        Content = _button;
+    }
+
+    /// <summary>Shows the step's provider and model on the chip.</summary>
+    public void Show(ProviderId provider, string model)
+    {
+        _provider = provider;
+        _model = model.Trim();
+        if (_mark != null) _face.Children.Remove(_mark);
+        _mark = ProviderMark.Make(provider, ModelsPage.PipelineMarkSide);
+        _mark.VerticalAlignment = VerticalAlignment.Center;
+        _face.Children.Add(_mark);
+        _name.Text = ModelsPage.ShortName(_model, provider);
+        _providerName.Text = provider.DisplayName();
+        // The whole ID, which the chip shortens.
+        ToolTipService.SetToolTip(_button, _model.Length == 0 ? provider.DisplayName() : $"{provider.DisplayName()} · {_model}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_button, L($"模型：{provider.DisplayName()}，{_model}", $"Model: {provider.DisplayName()}, {_model}"));
+        // The provider's drop-down, for the provider shown.
+        if (_providerRow.Children.Count > 1) _providerRow.Children.RemoveAt(1);
+        var picker = ModelsPage.ProviderPicker(provider, _options, id =>
+        {
+            if (id == _provider) return;
+            _reopen = true;
+            _flyout.Hide();
+            _selectProvider(id);
+        }, wide: false);
+        Grid.SetColumn(picker, 1);
+        _providerRow.Children.Add(picker);
+    }
+
+    /// <summary>The provider's models, which the picker lists (all of them while it opens, then those matching what's typed).</summary>
+    public void SetModels(IReadOnlyList<ModelInfo> models)
+    {
+        _models = models;
+        if (_flyout.IsOpen) Filter();
+    }
+
+    private void Filter()
+    {
+        var typed = _query.Text.Trim();
+        var all = _models.Select(m => m.Id).ToList();
+        var shown = typed.Length == 0 || typed == _model
+            ? all
+            : all.Where(id => id.Contains(typed, StringComparison.OrdinalIgnoreCase)).ToList();
+        _list.ItemsSource = shown;
+        _list.SelectedIndex = shown.IndexOf(_model);
+        _list.Visibility = shown.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _empty.Visibility = _models.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // What's typed, when it isn't the current model or one listed, taken as it is.
+        var custom = typed.Length > 0 && typed != _model && !all.Contains(typed);
+        _use.Content = L($"使用「{typed}」", $"Use “{typed}”");
+        _use.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void Use(string id)
+    {
+        if (id.Length == 0) return;
+        _flyout.Hide();
+        if (id == _model) return;
+        Show(_provider, id);
+        ModelChosen?.Invoke(id);
+    }
+}
+
+/// <summary>
+/// A choice of a few options as segments, as macOS draws a segmented control (round 9b): the options side by side on
+/// the neutral tile, the chosen one raised on the card's fill and stroke. For Engine and Clean up with AI, which a
+/// drop-down and a SelectorBar drew as a list and as the page's tabs. Each segment is a button; Narrator hears which is
+/// chosen as its status.
+/// </summary>
+internal sealed class SegmentedChoice : UserControl
+{
+    private readonly List<Button> _segments = [];
+    private int _selected;
+
+    /// <summary>Told the index picked.</summary>
+    public Action<int>? SelectionChanged;
+
+    public SegmentedChoice(IReadOnlyList<string> labels, int selected, string name)
+    {
+        _selected = selected;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2 };
+        for (var i = 0; i < labels.Count; i++)
+        {
+            var index = i;
+            var segment = new Button
+            {
+                Content = labels[i],
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
+                CornerRadius = new CornerRadius(Radius.Control),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(segment, labels[i]);
+            segment.Click += (_, _) =>
+            {
+                if (index == _selected) return;
+                _selected = index;
+                Apply();
+                SelectionChanged?.Invoke(index);
+            };
+            _segments.Add(segment);
+            row.Children.Add(segment);
+        }
+        var track = new Border
+        {
+            Padding = new Thickness(2),
+            CornerRadius = new CornerRadius(Radius.Overlay),
+            Child = row,
+        };
+        track.Loaded += (_, _) => track.Background = Brand.TileBrush(Brand.ThemeOf(track));
+        track.ActualThemeChanged += (_, _) => track.Background = Brand.TileBrush(Brand.ThemeOf(track));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, name);
+        Content = track;
+        Apply();
+    }
+
+    private void Apply()
+    {
+        for (var i = 0; i < _segments.Count; i++)
+        {
+            var segment = _segments[i];
+            var chosen = i == _selected;
+            segment.Background = chosen ? Palette.Theme("CardBackgroundFillColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            segment.BorderBrush = chosen ? Palette.Theme("CardStrokeColorDefaultBrush") : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            segment.BorderThickness = new Thickness(1);
+            segment.Foreground = chosen ? Ui.Primary : Ui.Secondary;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(segment, chosen ? L("已选择", "Selected") : "");
+        }
     }
 }
 
@@ -1273,12 +1570,16 @@ internal sealed class HostPicker
     {
         _speech = speech;
         _row = new CardRow { Title = L("托管方", "Host") };
-        if (!folded) _row.Glyph = Glyphs.Server;
+        // A cloud, for who serves the model (round 9b: the server glyph read as a phone).
+        if (!folded) _row.Glyph = Glyphs.Cloud;
         SetVisible(false);
     }
 
     /// <summary>Takes the row out of where it was put (a section's body or a folded group).</summary>
     private Action? _remove;
+
+    /// <summary>Told when a host is picked: clean-up's Fallbacks say the backup's in their summary.</summary>
+    public Action? Changed;
 
     /// <summary>Puts the divider and row at the end of a card (after the model row).</summary>
     public void AddTo(SectionBody body)
@@ -1368,7 +1669,15 @@ internal sealed class HostPicker
         flyout.Items.Add(new MenuFlyoutSeparator());
         if (chosen != null && _hosts.All(h => h.Tag != chosen)) flyout.Items.Add(Item(chosen, chosen, true));
         foreach (var host in _hosts) flyout.Items.Add(Item(Detail(host), host.Tag, host.Tag == chosen));
-        _row.Trailing = new DropDownButton { Content = chosen is null ? automatic : Label(chosen), Flyout = flyout };
+        // The wide column's width, as the model's above it (round 9b: one left edge for the column).
+        var picker = new DropDownButton
+        {
+            Content = chosen is null ? automatic : Label(chosen),
+            Flyout = flyout,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+        };
+        ColumnWidth.FollowRow(picker, width => picker.Width = width);
+        _row.Trailing = picker;
     }
 
     private ToggleMenuFlyoutItem Item(string text, string? tag, bool isChecked)
@@ -1378,6 +1687,7 @@ internal sealed class HostPicker
         {
             _settings.SetOpenRouterHost(tag, _model);
             Refresh();
+            Changed?.Invoke();
         };
         return item;
     }
@@ -1517,4 +1827,40 @@ internal static class ColumnWidth
 {
     public const double Short = 160;
     public const double Wide = 280;
+    /// <summary>The narrowest a wide control gets, at the window's minimum (macOS' <c>ColumnWidth.wideMinimum</c>).</summary>
+    public const double WideMinimum = 210;
+    /// <summary>
+    /// What a row keeps beside a wide control: its padding, icon and gaps, and about 200 for its title and the price
+    /// under it. At the window's minimum the row is about 540 wide, so the control gives the title room before it wraps.
+    /// </summary>
+    private const double RowReserve = 300;
+
+    /// <summary>
+    /// Gives <paramref name="apply"/> a wide control's width: 280 wherever there's room, narrower by what its row loses
+    /// below that, down to <see cref="WideMinimum"/>. In a row's Auto column a control is offered any width, so it
+    /// follows the row's instead, looked up on every Loaded: a page drawn again puts the control in a new row.
+    /// </summary>
+    public static void FollowRow(FrameworkElement element, Action<double> apply)
+    {
+        CardRow? row = null;
+        void Fit(double rowWidth)
+        {
+            if (rowWidth > 0) apply(Math.Clamp(rowWidth - RowReserve, WideMinimum, Wide));
+        }
+        void OnRowSizeChanged(object sender, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
+        element.Loaded += (_, _) =>
+        {
+            if (row != null) row.SizeChanged -= OnRowSizeChanged;
+            row = null;
+            for (var parent = VisualTreeHelper.GetParent(element); parent != null; parent = VisualTreeHelper.GetParent(parent))
+            {
+                if (parent is not CardRow found) continue;
+                row = found;
+                found.SizeChanged += OnRowSizeChanged;
+                Fit(found.ActualWidth);
+                break;
+            }
+        };
+        apply(Wide);
+    }
 }

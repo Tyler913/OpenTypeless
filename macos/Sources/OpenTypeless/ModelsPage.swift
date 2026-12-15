@@ -23,13 +23,14 @@ struct ModelsPage: View {
     /// The same for on-device recognition standing in while offline, and whether its model still has to be downloaded.
     @State private var offlineLocale: String?
     @State private var offlineModelMissing = false
-    /// Whether speech to text's Fallbacks and clean-up's backup are open (WO-29): nil follows the backup's switch (open
-    /// while it's on) until the chevron, or a landing on a row inside, sets it.
+    /// Whether speech to text's and clean-up's Fallbacks are open (WO-29): closed when the page opens, the backup and its
+    /// host said in the summary instead (round 9b: the backup's rows no longer open with the page), until the chevron,
+    /// the backup's switch or a landing on a row inside opens it.
     @State private var sttFallbacksOpen: Bool? = nil
     @State private var polishBackupOpen: Bool? = nil
 
-    private var sttFallbacksShown: Bool { sttFallbacksOpen ?? settings.sttBackupEnabled }
-    private var polishBackupShown: Bool { polishBackupOpen ?? settings.polishBackupEnabled }
+    private var sttFallbacksShown: Bool { sttFallbacksOpen ?? false }
+    private var polishBackupShown: Bool { polishBackupOpen ?? false }
 
     var body: some View {
         PageScaffold(page: .models, masthead: PageHue.subtitle(.models)) {
@@ -57,7 +58,7 @@ struct ModelsPage: View {
                     // Only while it needs noticing, a hairline under it then.
                     OnDeviceModelRow(locale: onDeviceLocale, icon: "arrow.down.circle", dividerBelow: true)
                 } else {
-                    // The provider over the model, one wide control each with one edge (round 9), the price under the title.
+                    // One chip for the provider and the model (round 9b), the price under the title.
                     CardRow(icon: "brain", title: L("模型", "Model"),
                             subtitle: PriceText.caption(prices.catalog, provider: settings.sttProvider, model: settings.sttModel, speech: true),
                             help: PriceText.joined(
@@ -65,8 +66,8 @@ struct ModelsPage: View {
                                     ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
                                     : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
                                 PriceText.help(prices.catalog, provider: settings.sttProvider))) {
-                        ProviderAndModel(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
-                                         settings: settings, model: $settings.sttModel, models: sttModels) { settings.selectSTTProvider($0) }
+                        ModelChip(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
+                                  settings: settings, model: $settings.sttModel, models: sttModels) { settings.selectSTTProvider($0) }
                     }
                     if settings.sttProvider == .openrouter {
                         SpeechHostRow(settings: settings, model: settings.sttModel)
@@ -86,7 +87,8 @@ struct ModelsPage: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: ColumnWidth.short)
+                    // Its own width, at the column's right edge: a fixed frame centred a narrower pop-up (round 9b).
+                    .fixedSize()
                 }
                 if settings.speechEngine == .provider {
                     CardDivider()
@@ -106,7 +108,9 @@ struct ModelsPage: View {
                         }
                         .pickerStyle(.segmented)
                         .labelsHidden()
-                        .frame(maxWidth: .infinity)
+                        .fixedSize()
+                        // On the text column, the sample under it (round 9b: centred, it lined up with nothing).
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         StrengthSample(strength: settings.polishStrength)
                     }
                     .padding(.leading, RowMetrics.textInset)
@@ -122,8 +126,8 @@ struct ModelsPage: View {
                                 settings.polishProvider.minimisesReasoning
                                     ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
                                 PriceText.help(prices.catalog, provider: settings.polishProvider))) {
-                        ProviderAndModel(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
-                                         settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
+                        ModelChip(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),
+                                  settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
                     }
                     if settings.polishProvider == .openrouter {
                         HostRow(settings: settings, model: settings.polishModel, icon: HostRow.symbol)
@@ -182,7 +186,7 @@ struct ModelsPage: View {
         .onChange(of: settings.polishBackupProvider) { controller.refreshModelInfo() }
         .onChange(of: settings.polishBackupEnabled) {
             controller.refreshModelInfo()
-            // Turning the backup on opens it, to show what it will use.
+            // Turning the backup on keeps it open, to show what it will use.
             if settings.polishBackupEnabled { polishBackupOpen = true }
         }
         .onChange(of: settings.sttBackupEnabled) {
@@ -298,18 +302,22 @@ struct ModelsPage: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Clean-up's Fallbacks while closed, as speech to text's say it: the backup's model or "No backup".
+    /// Clean-up's Fallbacks while closed, as speech to text's say it: the backup's model or "No backup", then, for an
+    /// OpenRouter backup, its host ("Backup: deepseek-v4.1-flash · Automatic host").
     private var polishBackupSummary: String {
-        settings.polishBackupEnabled
-            ? L("备用：\(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))",
-                "Backup: \(Self.modelName(settings.polishBackupProvider, settings.polishBackupModel))")
-            : L("无备用", "No backup")
+        guard settings.polishBackupEnabled else { return L("无备用", "No backup") }
+        let name = Self.modelName(settings.polishBackupProvider, settings.polishBackupModel)
+        var parts = [L("备用：\(name)", "Backup: \(name)")]
+        if settings.polishBackupProvider == .openrouter {
+            parts.append(settings.openRouterHost(for: settings.polishBackupModel).map { L("托管方：\($0)", "Host: \($0)") }
+                ?? L("自动选择托管方", "Automatic host"))
+        }
+        return parts.joined(separator: " · ")
     }
 
-    /// The model's ID, or the provider's name while there's none.
+    /// The model's short name (the last part of its ID), or the provider's name while there's none.
     private static func modelName(_ provider: ProviderID, _ model: String) -> String {
-        let trimmed = model.trimmingCharacters(in: .whitespaces)
-        return trimmed.isEmpty ? provider.displayName : trimmed
+        PipelineCard.shortName(model, provider)
     }
 
     /// The rows inside each group, by title: a landing on one of them opens its group first, then lights the row.
@@ -383,6 +391,8 @@ private struct PipelineCard: View {
     @ObservedObject var settings: AppSettings
     let navigation: SettingsNavigation
     let missing: [ProviderID]
+    /// Read for the clean-up step's price, so it follows a refreshed price list.
+    @ObservedObject var prices = PriceStore.shared
 
     var body: some View {
         FeatureCard {
@@ -423,6 +433,7 @@ private struct PipelineCard: View {
             }
         } else {
             PipelineNode(name: Self.shortName(settings.sttModel, settings.sttProvider), detail: settings.sttProvider.displayName,
+                         provider: settings.sttProvider.displayName,
                          warning: missing.contains(settings.sttProvider), open: { open(ModelsPage.speechTitle) }) {
                 ProviderMark.view(settings.sttProvider, size: PipelineMetrics.markSide)
             }
@@ -432,7 +443,7 @@ private struct PipelineCard: View {
     @ViewBuilder private var cleanUpNode: some View {
         if settings.polishEnabled {
             PipelineNode(name: Self.shortName(settings.polishModel, settings.polishProvider),
-                         detail: "\(settings.polishStrength.displayName) · \(settings.polishProvider.displayName)",
+                         detail: cleanUpDetail, provider: settings.polishProvider.displayName,
                          warning: missing.contains(settings.polishProvider), open: { open(ModelsPage.cleanUpTitle) }) {
                 ProviderMark.view(settings.polishProvider, size: PipelineMetrics.markSide)
             }
@@ -446,6 +457,24 @@ private struct PipelineCard: View {
 
     private func open(_ section: String) {
         navigation.land(on: SettingsAnchor(page: .models, section: section))
+    }
+
+    /// The clean-up step's line: its strength, then its price in and out per million tokens when it's known ("Standard ·
+    /// $0.83 / $4.13"). Not the provider's name, which its mark says and which cut the price in a narrow window.
+    private var cleanUpDetail: String {
+        let model = settings.polishModel.trimmingCharacters(in: .whitespaces)
+        var input: Double?
+        var output: Double?
+        if settings.polishProvider == .openrouter, let price = prices.catalog.price(model) {
+            input = price.inputPerMillion
+            output = price.outputPerMillion
+        } else if settings.polishProvider != .openrouter, let price = settings.customPrice(settings.polishProvider, model) {
+            input = price.inputPerMillion
+            output = price.outputPerMillion
+        }
+        let strength = settings.polishStrength.displayName
+        guard let input, let output else { return strength }
+        return "\(strength) · \(UsageFormat.rate(input)) / \(UsageFormat.rate(output))"
     }
 
     /// The model's short name, the last part of its ID ("mai-transcribe-2" for "microsoft/mai-transcribe-2"), or the
@@ -469,6 +498,8 @@ private enum PipelineMetrics {
 private struct PipelineNode<Mark: View>: View {
     let name: String
     let detail: String
+    /// The provider, which the mark shows and VoiceOver says, when the line under the name doesn't.
+    var provider: String? = nil
     let warning: Bool
     let open: () -> Void
     @ViewBuilder var mark: Mark
@@ -494,9 +525,17 @@ private struct PipelineNode<Mark: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(detail)
-        .accessibilityLabel("\(detail), \(name)")
+        .help(spoken)
+        .accessibilityLabel("\(spoken), \(name)")
         .accessibilityValue(warning ? L("未配置", "Not set") : "")
+    }
+}
+
+extension PipelineNode {
+    /// The line under the name, and the provider when it isn't that line.
+    fileprivate var spoken: String {
+        guard let provider, provider != detail else { return detail }
+        return "\(provider) · \(detail)"
     }
 }
 
@@ -673,22 +712,156 @@ private struct OfflineModelRow: View {
     }
 }
 
-/// A step's provider and model together (WO-29): the provider's pop-up over the model's field and its browse menu.
-private struct ProviderAndModel: View {
+/// A step's provider and model as one chip (round 9b, in place of the provider's pop-up over the model's field and its
+/// list button): the provider's mark, the model's short name and the provider under it, on the neutral tile as the
+/// pipeline's steps draw them, one control of the wide column. It opens `ModelPicker`, which holds all three: the
+/// provider, the provider's models and a field for any model ID.
+private struct ModelChip: View {
     let provider: ProviderID
     let options: [ProviderID]
     @ObservedObject var settings: AppSettings
     @Binding var model: String
     let models: [APIClient.ModelInfo]
     let onSelect: (ProviderID) -> Void
+    @State private var open = false
 
     var body: some View {
-        // The pop-up over the model's field (WO-29). WO-35 put them on one line, but at the window's minimum that row
-        // squeezed the title and its price to a letter a line and held the window wider than its minimum.
-        VStack(alignment: .trailing, spacing: Space.s) {
-            ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
-            ModelField(text: $model, models: models)
+        Button { open.toggle() } label: {
+            HStack(spacing: Space.s) {
+                ProviderMark.view(provider, size: PipelineMetrics.markSide)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(PipelineCard.shortName(model, provider))
+                        .textStyle(.body)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Text(provider.displayName).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: Space.xs)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Radius.keycapLarge, style: .continuous).fill(Brand.tile))
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .wideColumn()
+        // The whole ID, which the chip shortens.
+        .help(model.trimmingCharacters(in: .whitespaces).isEmpty ? provider.displayName : "\(provider.displayName) · \(model)")
+        .accessibilityLabel(L("模型", "Model"))
+        .accessibilityValue("\(provider.displayName), \(model)")
+        .accessibilityHint(L("选择服务商和模型", "Choose the provider and the model"))
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            ModelPicker(provider: provider, options: options, settings: settings, model: $model, models: models,
+                        onSelect: onSelect) { open = false }
+        }
+    }
+}
+
+/// What a model chip opens (round 9b): the provider's pop-up, a field that searches the provider's models or takes any
+/// model ID, and the list, the current model ticked; "Use '…'" at its end, or Return, takes what's typed as it is. A
+/// provider picked here keeps it open, on that provider's models.
+private struct ModelPicker: View {
+    let provider: ProviderID
+    let options: [ProviderID]
+    @ObservedObject var settings: AppSettings
+    @Binding var model: String
+    let models: [APIClient.ModelInfo]
+    let onSelect: (ProviderID) -> Void
+    let close: () -> Void
+    @State private var query = ""
+    @FocusState private var queryFocused: Bool
+
+    static let width: CGFloat = 360
+    static let rowHeight: CGFloat = 28
+    static let listHeight: CGFloat = 280
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Space.s) {
+                Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
+                Spacer(minLength: Space.s)
+                ProviderPicker(selection: provider, options: options, settings: settings, wide: false, onSelect: onSelect)
+            }
+            TextField(L("搜索或输入模型 ID", "Search or type a model ID"), text: $query,
+                      prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .focused($queryFocused)
+                .onSubmit { use(typed) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if models.isEmpty {
+                        Text(L("填写 API Key 后可浏览模型", "Add an API key to browse models"))
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, Space.s)
+                            .frame(minHeight: Self.rowHeight)
+                    }
+                    ForEach(shown) { info in
+                        row(info.id, checked: info.id == current) { use(info.id) }
+                    }
+                    if let custom {
+                        row(L("使用「\(custom)」", "Use “\(custom)”"), checked: false) { use(custom) }
+                    }
+                }
+            }
+            .frame(height: min(Self.listHeight, CGFloat(rowCount) * Self.rowHeight))
+        }
+        .padding(Space.m)
+        .frame(width: Self.width)
+        .onAppear {
+            query = current
+            DispatchQueue.main.async { queryFocused = true }
+        }
+    }
+
+    private var current: String { model.trimmingCharacters(in: .whitespaces) }
+    private var typed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// The models listed: all of them while the field holds the current model (as it opens), else those whose ID has
+    /// what's typed in it.
+    private var shown: [APIClient.ModelInfo] {
+        guard !typed.isEmpty, typed != current else { return models }
+        return models.filter { $0.id.localizedCaseInsensitiveContains(typed) }
+    }
+
+    /// What's typed, when it isn't the current model or one listed: the list's last row takes it as it is.
+    private var custom: String? {
+        guard !typed.isEmpty, typed != current, !models.contains(where: { $0.id == typed }) else { return nil }
+        return typed
+    }
+
+    private var rowCount: Int { max(1, shown.count + (custom == nil ? 0 : 1) + (models.isEmpty ? 1 : 0)) }
+
+    private func row(_ title: String, checked: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: Space.s) {
+                Image(systemName: "checkmark")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(Brand.ink)
+                    .opacity(checked ? 1 : 0)
+                    .accessibilityHidden(true)
+                Text(title).textStyle(.body).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.s)
+            .frame(maxWidth: .infinity, minHeight: Self.rowHeight, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(checked ? AccessibilityTraits.isSelected : AccessibilityTraits())
+    }
+
+    private func use(_ id: String) {
+        guard !id.isEmpty else { return }
+        model = id
+        close()
     }
 }
 

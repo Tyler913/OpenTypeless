@@ -522,8 +522,11 @@ struct Monogram: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size >= MastheadMetrics.tileSide ? Radius.card : Radius.tile,
                                      style: .continuous)
+        // Two letters at the one-letter scale ran wider than the tile ("Gm" showed as "G…"): smaller, and never cut.
         Text(letters)
-            .font(.system(size: size * 0.62, weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
+            .font(.system(size: size * (letters.count > 1 ? 0.46 : 0.62), weight: .semibold)) // token-exempt: icon (a monogram's letters scale with its tile)
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(hue == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.white))
             .frame(width: size, height: size)
             .background(shape.fill(hue.map { Color(hex: $0) } ?? Brand.tile))

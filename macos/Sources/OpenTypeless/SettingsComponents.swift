@@ -145,18 +145,30 @@ enum ProviderMark {
     }
 }
 
+/// A step's provider as a pop-up: in a fold's Backup provider row (the wide column's width) and in a model chip's picker
+/// (`wide` false: its own width there, where no page column is around it).
 struct ProviderPicker: View {
     let selection: ProviderID
     let options: [ProviderID]
     @ObservedObject var settings: AppSettings
+    var wide = true
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
+        if wide {
+            // The wide column's width, as the model's field under it (round 9: one edge for the column).
+            picker.wideColumn()
+        } else {
+            picker.fixedSize()
+        }
+    }
+
+    private var picker: some View {
         // The providers set up on the Providers page first; the others, which need a key, after them.
         let setUp = options.filter { $0 == selection || settings.isSetUp($0) }
         let others = options.filter { !setUp.contains($0) }
         // A pop-up like every other choice on the page, rather than a pull-down menu.
-        Picker(L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect)) {
+        return Picker(L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect)) {
             ForEach(setUp) { id in item(id) }
             if !others.isEmpty {
                 Divider()
@@ -165,8 +177,6 @@ struct ProviderPicker: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
-        // The wide column's width, as the model's field under it (round 9: one edge for the column).
-        .wideColumn()
     }
 
     private func item(_ id: ProviderID) -> some View {

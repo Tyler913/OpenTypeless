@@ -7612,5 +7612,77 @@
     "ru": "Например: «Пиши более официально»",
     "fr": "p. ex. « Adopte un ton plus formel »",
     "de": "z. B. „Einen förmlicheren Ton verwenden“"
+  },
+  "Your providers": {
+    "ja": "使用中のプロバイダ",
+    "ko": "내 제공업체",
+    "es": "Tus proveedores",
+    "pt": "Seus provedores",
+    "ru": "Ваши провайдеры",
+    "fr": "Vos fournisseurs",
+    "de": "Ihre Anbieter"
+  },
+  "Automatic host": {
+    "ja": "ホストは自動",
+    "ko": "호스트 자동",
+    "es": "Host automático",
+    "pt": "Host automático",
+    "ru": "Хост автоматически",
+    "fr": "Hébergeur automatique",
+    "de": "Host automatisch"
+  },
+  "Host: {0}": {
+    "ja": "ホスト: {0}",
+    "ko": "호스트: {0}",
+    "es": "Host: {0}",
+    "pt": "Host: {0}",
+    "ru": "Хост: {0}",
+    "fr": "Hébergeur : {0}",
+    "de": "Host: {0}"
+  },
+  "Choose the provider and the model": {
+    "ja": "プロバイダとモデルを選択",
+    "ko": "제공업체와 모델 선택",
+    "es": "Elige el proveedor y el modelo",
+    "pt": "Escolha o provedor e o modelo",
+    "ru": "Выбрать провайдера и модель",
+    "fr": "Choisir le fournisseur et le modèle",
+    "de": "Anbieter und Modell wählen"
+  },
+  "Search or type a model ID": {
+    "ja": "検索、またはモデル ID を入力",
+    "ko": "검색하거나 모델 ID 입력",
+    "es": "Busca o escribe un ID de modelo",
+    "pt": "Pesquise ou digite um ID de modelo",
+    "ru": "Поиск или ID модели",
+    "fr": "Rechercher ou saisir un ID de modèle",
+    "de": "Suchen oder Modell-ID eingeben"
+  },
+  "Use “{0}”": {
+    "ja": "「{0}」を使用",
+    "ko": "“{0}” 사용",
+    "es": "Usar «{0}»",
+    "pt": "Usar “{0}”",
+    "ru": "Использовать «{0}»",
+    "fr": "Utiliser « {0} »",
+    "de": "„{0}“ verwenden"
+  },
+  "Model: {0}, {1}": {
+    "ja": "モデル: {0}、{1}",
+    "ko": "모델: {0}, {1}",
+    "es": "Modelo: {0}, {1}",
+    "pt": "Modelo: {0}, {1}",
+    "ru": "Модель: {0}, {1}",
+    "fr": "Modèle : {0}, {1}",
+    "de": "Modell: {0}, {1}"
+  },
+  "Selected": {
+    "ja": "選択中",
+    "ko": "선택됨",
+    "es": "Seleccionado",
+    "pt": "Selecionado",
+    "ru": "Выбрано",
+    "fr": "Sélectionné",
+    "de": "Ausgewählt"
   }
 }

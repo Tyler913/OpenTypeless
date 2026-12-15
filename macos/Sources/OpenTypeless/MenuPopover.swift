@@ -6,10 +6,10 @@ import TypelessCore
 // design-tokens: strict
 // design-spacing: strict
 
-/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, the state's pill
-/// while something is under way, Settings), the hold card (how to dictate, the live line, today's figures), what needs
-/// fixing, the four modes, the last three dictations, this month's spend, and a band of commands. It says each thing
-/// once: the pill only while recording or processing, what needs fixing only in its banner.
+/// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, Settings), the
+/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the four modes, the
+/// last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
+/// card (round 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
     @ObservedObject var settings = AppSettings.shared
@@ -45,21 +45,13 @@ struct MenuPopoverView: View {
 
     // MARK: Sections
 
-    /// The app's tile and name, the state's pill while something is under way, and Settings at the end (round 9: the
-    /// gear moved here from the commands).
+    /// The app's tile and name, and Settings at the end (round 9: the gear moved here from the commands). The state is
+    /// the hold card's, just under it: amber bars while recording, the crimson caret and ring while processing.
     private var header: some View {
         HStack(spacing: Space.s) {
             AppTile(size: PanelMetrics.appTile)
             Text("OpenTypeless").textStyle(.headline)
             Spacer(minLength: Space.s)
-            // A pill only while something is under way; what needs setting up is said once, by its banner below.
-            // Recording is amber; processing a neutral pill with the crimson caret, never a red one (red reads as an
-            // error, or as "REC").
-            switch state {
-            case .idle: EmptyView()
-            case .recording: StatusPill(text: L("录音中", "Recording"), color: Brand.voice)
-            case .processing: ProcessingPill(text: L("处理中", "Processing"))
-            }
             Button { openSettings(nil) } label: {
                 Image(systemName: "gearshape")
                     .font(.icon(IconSize.medium))
@@ -91,7 +83,8 @@ struct MenuPopoverView: View {
                     }
                     .textStyle(.headline)
                 case .recording:
-                    Text(L("录音中", "Recording")).textStyle(.headline)
+                    // In the voice's amber, as the bars beside it (the header's pill said it before, round 9b judge).
+                    Text(L("录音中", "Recording")).textStyle(.headline).foregroundStyle(Brand.voice)
                 case .processing:
                     Text(L("处理中", "Processing")).textStyle(.headline)
                 }
@@ -136,6 +129,8 @@ struct MenuPopoverView: View {
                     settings.commandModeEnabled.toggle()
                 }
             }
+            // Each row as tall as its taller tile, when a title takes two lines.
+            .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Space.s) {
                 PanelModeTile(title: HomeMode.livePreview.title, caption: HomeMode.livePreview.fixedCaption ?? "",
                               symbol: HomeMode.livePreview.symbol, page: HomeMode.livePreview.page,
@@ -144,15 +139,34 @@ struct MenuPopoverView: View {
                 }
                 cleanUpTile
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    /// "→ English": where a translation goes, whether the mode is on or off (the tile's fill says which).
+    /// "→ English": where a translation goes, whether the mode is on or off (the tile's fill says which), the language
+    /// named in the app's language ("→ Englisch", "→ 英语"; round 9b judge).
     private var translationCaption: String {
         let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
             ? settings.translationOtherLanguage : settings.translationLanguage
         guard let target = TranslationTarget(id) else { return PolishStrength.off.displayName }
-        return "→ " + target.displayName
+        return "→ " + Self.languageName(target)
+    }
+
+    /// A listed language by its name in the app's language; one typed in, as it was typed. The same names on Windows
+    /// (`PopoverWindow.LanguageName`).
+    static func languageName(_ target: TranslationTarget) -> String {
+        guard let language = target.language else { return target.displayName }
+        switch language {
+        case .english: return L("英语", "English")
+        case .chinese: return L("简体中文", "Simplified Chinese")
+        case .japanese: return L("日语", "Japanese")
+        case .korean: return L("韩语", "Korean")
+        case .spanish: return L("西班牙语", "Spanish")
+        case .french: return L("法语", "French")
+        case .german: return L("德语", "German")
+        case .portuguese: return L("葡萄牙语", "Portuguese")
+        case .russian: return L("俄语", "Russian")
+        }
     }
 
     /// Clean-up's tile: its strength, and a menu of the four (Off, Light, Standard, Polished) in place of a switch.
@@ -207,10 +221,15 @@ struct MenuPopoverView: View {
         if !items.isEmpty || failedRecord != nil || updater.update != nil {
             VStack(spacing: Space.s) {
                 ForEach(items, id: \.text) { item in
-                    // The triangle in the system's own yellow (multicolor, see `Banner`).
+                    // The triangle in the system's own yellow (multicolor, see `Banner`), on a warning tint, with Fix as
+                    // an ink button (round 9b judge: a grey card with a grey mini button read as disabled; Windows shows
+                    // its warning bar).
                     Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
-                        Button(L("设置", "Fix")) { openSettings(item.page) }.controlSize(.small)
+                        Button(L("设置", "Fix")) { openSettings(item.page) }
+                            .buttonStyle(InkButtonStyle(prominent: false, large: false))
+                            .fixedSize()
                     }
+                    .background(RoundedRectangle(cornerRadius: Radius.banner, style: .continuous).fill(Brand.warning.opacity(0.12)))
                 }
                 if let failed = failedRecord {
                     Banner(symbol: "arrow.clockwise.circle.fill", color: .red,
@@ -278,6 +297,7 @@ struct MenuPopoverView: View {
     /// The commands, as a band of icon buttons (round 9, the same on both platforms): History, Scratchpad, Paste last
     /// dictation and Undo last insertion together at the start, Quit alone at the end. Each is named by its tooltip (with
     /// its shortcut, when it has one) and for VoiceOver; the status item's right-click menu still lists them by name.
+    /// Every glyph is an outline: Paste last is the bare clipboard here (round 9b judge: `doc.on.clipboard` drew heavy).
     private var band: some View {
         HStack(spacing: Space.xs) {
             BandButton(symbol: "clock", title: L("历史", "History")) { openSettings(.history) }
@@ -297,7 +317,7 @@ struct MenuPopoverView: View {
     /// `SessionController.pasteLastDictation`); its tooltip shows the shortcut, when there is one.
     private var pasteLastButton: some View {
         let action = ShortcutAction.pasteLastDictation
-        return BandButton(symbol: action.symbol, title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
+        return BandButton(symbol: "clipboard", title: action.title, shortcut: settings.shortcut(for: action)?.displayName) {
             close()
             controller.pasteLastDictation(releasing: nil)
         }
@@ -426,26 +446,6 @@ private struct PanelLiveLine: View {
     }
 }
 
-/// Processing's pill (round 9 judge, must-fix): neutral, the soft selection's ink with a 2 × 10 crimson caret where the
-/// recording pill has its dot. Crimson stays on the caret and the ring; a tinted red capsule read as an error.
-private struct ProcessingPill: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: Space.xs) {
-            Capsule()
-                .fill(Brand.caret)
-                .frame(width: 2, height: 10)
-            Text(text)
-                .font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, as the recording pill
-                .foregroundStyle(Brand.ink)
-        }
-        .padding(.horizontal, Space.s)
-        .frame(height: 20)
-        .background(Capsule().fill(Brand.selection))
-    }
-}
-
 /// A mode tile of the panel (round 9): a click switches the mode on or off.
 private struct PanelModeTile: View {
     let title: String
@@ -468,8 +468,11 @@ private struct PanelModeTile: View {
     }
 }
 
-/// What a mode tile shows: its glyph 16 in its page's hue (filled while on), the title in `body`, the state or chord in
-/// `caption`; 52 tall, on the soft selection while on, else the panel's module fill.
+/// What a mode tile shows: its glyph 16 in its page's hue (filled while on; the lifted hue in Dark, `HueGlyph`), the title
+/// in `body` on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in `caption` on one; at
+/// least 52 tall, growing with a title of two lines. On, it stands on ink at 10 % inside a 1.5-pt ink ring, as the
+/// onboarding's chosen provider (round 9b judge: the soft selection was 1.05:1 off the others in Light); off, on the
+/// panel's module fill.
 private struct PanelModeTileFace: View {
     let title: String
     let caption: String
@@ -484,18 +487,28 @@ private struct PanelModeTileFace: View {
             Image(systemName: symbol)
                 .symbolVariant(isOn ? .fill : .none)
                 .font(.icon(IconSize.medium))
-                .foregroundStyle(PageHue.color(page))
+                .foregroundStyle(HueGlyph.color(page))
                 .frame(width: RowMetrics.iconSide)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).textStyle(.body).foregroundStyle(.primary).lineLimit(1)
+                Text(title)
+                    .textStyle(.body)
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(caption).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Space.m)
-        .frame(maxWidth: .infinity, minHeight: PanelMetrics.modeTile, alignment: .leading)
-        .background(shape.fill(isOn ? Brand.selection : Color.primary.opacity(hovering ? 0.08 : 0.05)))
+        .padding(.vertical, Space.s)
+        .frame(maxWidth: .infinity, minHeight: PanelMetrics.modeTile, maxHeight: .infinity, alignment: .leading)
+        .background(shape.fill(isOn ? Brand.ink.opacity(hovering ? 0.14 : 0.10) : Color.primary.opacity(hovering ? 0.08 : 0.05)))
+        .overlay {
+            if isOn {
+                shape.strokeBorder(Brand.ink, lineWidth: 1.5).allowsHitTesting(false)
+            }
+        }
         .contentShape(shape)
         .onHover { hovering = $0 }
     }

@@ -111,6 +111,40 @@ enum Hue {
     static let monograms: [UInt32] = [monogram1, monogram2, monogram3, monogram4, monogram5, monogram6, monogram7, monogram8]
 }
 
+/// The page hues lifted for a glyph on a dark surface (round 9b judge, "a Dark hue ramp"): a page hue is a tile's fill,
+/// dark enough to carry white, so as a glyph on a dark card it sank to 2–3:1. Each keeps its hue's angle (within 5°) and
+/// stands at least 4.5:1 on the dark card and 3:1 on an "on" mode tile (scripts/ci/test_design_tokens.py). Glyphs only,
+/// in Dark mode only: a tile's fill and a glyph in Light keep the hue itself (`Hue`). Windows has the same values.
+enum HueGlyph {
+    static let history: UInt32 = 0x96A3BD // token: hue.history.dark
+    static let general: UInt32 = 0xA2A2A6 // token: hue.general.dark
+    static let shortcut: UInt32 = 0x9D9BE3 // token: hue.shortcut.dark
+    static let style: UInt32 = 0x2AB4B5 // token: hue.style.dark
+    static let apps: UInt32 = 0xB493E5 // token: hue.apps.dark
+    static let providers: UInt32 = 0x3CB779 // token: hue.providers.dark
+    static let models: UInt32 = 0x7FA3E1 // token: hue.models.dark
+
+    /// A page hue's lifted twin; a colour that isn't a page hue is its own.
+    static func dark(_ hue: UInt32) -> UInt32 {
+        switch hue {
+        case Hue.history: return history
+        case Hue.general: return general
+        case Hue.shortcut: return shortcut
+        case Hue.style: return style
+        case Hue.apps: return apps
+        case Hue.providers: return providers
+        case Hue.models: return models
+        default: return hue
+        }
+    }
+
+    /// A page's glyph colour: its hue in Light mode, the lifted hue in Dark mode; ink for Home.
+    static func color(_ page: SettingsPage) -> Color {
+        guard let hue = PageHue.hex(page) else { return Brand.ink }
+        return Color.dynamic(light: hue, dark: dark(hue))
+    }
+}
+
 /// The surfaces of the settings window (round 9, macOS only): the detail area is `canvas`, every card `card` with a
 /// hairline (`Theme.cardBorder`) and, in Light mode only, `shadow`, so a card is raised off the page as on Windows,
 /// where the system's card brushes on Mica already do this.
@@ -119,8 +153,9 @@ enum Surface {
     static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
     /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
     /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
-    /// sidebar flashed dark and grey as the window opened from the menu-bar panel.
-    static let sidebar = Color.dynamic(light: 0xE9E9EC, dark: 0x151517) // token: surface.sidebar
+    /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
+    /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
+    static let sidebar = Color.dynamic(light: 0xEEEEF1, dark: 0x151517) // token: surface.sidebar
     /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
@@ -1189,6 +1224,55 @@ struct HoverButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(Color.primary.opacity(configuration.isPressed ? 0.1 : hovering ? 0.055 : 0))
                 )
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// The app's own button with weight (round 9b judge, "one light-on-dark accent"): an ink fill with `onInk` text, dark in
+/// Light mode and light in Dark mode, as Windows draws its accent button. `.borderedProminent` takes the system accent
+/// instead, whose Dark value (`accent.system`, the mid grey AppKit draws white on) read as a disabled button. With
+/// `prominent: false` the quiet twin: ink text inside a hairline of ink, on no fill. `large` is the onboarding's footer
+/// size (at least 120 wide, as on Windows), else a small control's. Disabled, either fades to 40 %.
+struct InkButtonStyle: ButtonStyle {
+    var prominent = true
+    var large = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        InkBody(configuration: configuration, prominent: prominent, large: large)
+    }
+
+    private struct InkBody: View {
+        let configuration: Configuration
+        let prominent: Bool
+        let large: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+            let pressed = configuration.isPressed
+            configuration.label
+                .font((large ? TextStyle.body : TextStyle.caption).font().weight(.medium))
+                .foregroundStyle(prominent ? Brand.onInk : Brand.ink)
+                .lineLimit(1)
+                .padding(.horizontal, large ? Space.l + Space.xs : Space.s)
+                .padding(.vertical, large ? Space.s : Space.xs)
+                .frame(minWidth: large ? 120 : nil)
+                .background {
+                    if prominent {
+                        shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                    } else {
+                        shape.fill(Color.primary.opacity(pressed ? 0.10 : hovering ? 0.06 : 0))
+                    }
+                }
+                .overlay {
+                    if !prominent {
+                        shape.strokeBorder(Brand.ink.opacity(0.35), lineWidth: 1)
+                    }
+                }
+                .contentShape(shape)
+                .opacity(isEnabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
         }
     }

@@ -150,6 +150,37 @@ public static class Hue
     public const uint Monogram7 = 0x5E7D2E; // token: monogram.7
     public const uint Monogram8 = 0x3F5FA8; // token: monogram.8
     public static readonly uint[] Monograms = [Monogram1, Monogram2, Monogram3, Monogram4, Monogram5, Monogram6, Monogram7, Monogram8];
+
+    /// <summary>
+    /// The page hues lifted for a glyph on a dark surface (round 9b judge, "a Dark hue ramp"): a page hue is a tile's
+    /// fill, dark enough to carry white, so as a glyph on a dark card it sank to 2–3:1. Each keeps its hue's angle (within
+    /// 5°) and stands at least 4.5:1 on the dark card and 3:1 on an "on" mode tile (scripts/ci/test_design_tokens.py).
+    /// Glyphs only, in Dark only (<see cref="Glyph"/>): a tile's fill and a glyph in Light keep the hue itself. The same
+    /// values as macOS' <c>HueGlyph</c>.
+    /// </summary>
+    public const uint HistoryDark = 0x96A3BD; // token: hue.history.dark
+    public const uint GeneralDark = 0xA2A2A6; // token: hue.general.dark
+    public const uint ShortcutDark = 0x9D9BE3; // token: hue.shortcut.dark
+    public const uint StyleDark = 0x2AB4B5; // token: hue.style.dark
+    public const uint AppsDark = 0xB493E5; // token: hue.apps.dark
+    public const uint ProvidersDark = 0x3CB779; // token: hue.providers.dark
+    public const uint ModelsDark = 0x7FA3E1; // token: hue.models.dark
+
+    /// <summary>A page hue's lifted twin (<see cref="HistoryDark"/>…); a colour that isn't a page hue is its own.</summary>
+    public static uint Lifted(uint hue) => hue switch
+    {
+        History => HistoryDark,
+        General => GeneralDark,
+        Shortcut => ShortcutDark,
+        Style => StyleDark,
+        Apps => AppsDark,
+        Providers => ProvidersDark,
+        Models => ModelsDark,
+        _ => hue,
+    };
+
+    /// <summary>A hue as a glyph's colour in <paramref name="theme"/>: the hue itself in Light, its lifted twin in Dark.</summary>
+    public static uint Glyph(uint hue, ElementTheme theme) => theme == ElementTheme.Dark ? Lifted(hue) : hue;
 }
 
 /// <summary>The capsule's colours, each 0xRRGGBB with an opacity: fixed, the same in Light and Dark mode.</summary>

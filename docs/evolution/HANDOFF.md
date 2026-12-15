@@ -212,3 +212,18 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
   Shortcut links' FoldGroup.
 - Left for later: WO-34 asked for a SectionBody divider-inset hook in DesignSystem.cs (snippet editor line at 14/16);
   Home's HomeCard could become the shared Card; History not restyled this round.
+
+## Round 9 (2.15.0, Dec 14–15) "Ember Stage"
+
+- Flicker, second fix (WO-43): the CI burst (`--flicker`) shows no swings on the runner even on 2.14.1, so CI can't
+  reproduce the owner's flicker. Theory: macOS 26's Liquid Glass sidebar panel changes material with key state and the
+  content under it as the window opens from the menu-bar panel. The sidebar is now an opaque `surface.sidebar` split
+  item (legacy mode keeps the glass), on top of the WO-36 activation and highlight fixes. Needs the owner's Mac. If it
+  still flickers, next step: custom sidebar rows instead of `List`.
+- WO-37 foundation, WO-38..42 redesign of every page on both apps, WO-44..49 fixes after the round-9b judges.
+- Judge scores 2.14.1 → 9b → 9c (macOS/Windows) are in reviews/round-9b-judge-*.md and round-9c-judge-*.md; every
+  module rose each time (e.g. Models 5.0/4.5 → 6.0/5.0 → 7.5/6.5, General 6.5/6.5 → 7.5/7.0 → 8.0/7.5). HUD pictures
+  pixel-identical to main.
+- Owner asked to release after 9c without another fix loop. The 9c must-fixes (truncation in de/fr, Windows dark
+  sidebar glyphs, macOS Apps picker widths, Models fallbacks chip, seeded History timing for pictures) are the starting
+  list for round 10.

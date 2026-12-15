@@ -96,6 +96,9 @@ public sealed partial class SessionController
     /// <summary>The session's phase, for the views that watch it (see <see cref="StateChanged"/>).</summary>
     public SessionPhase State => _session.Phase;
 
+    /// <summary>Whether the recording runs hands-free (a tap started it): the tray panel then says to tap the key to finish.</summary>
+    public bool IsHandsFree => _session.HandsFree;
+
     public string? LastError { get; private set; }
 
     public HudController Hud { get; } = new();

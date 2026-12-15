@@ -115,23 +115,31 @@ public sealed record Hotkey(
     [JsonIgnore]
     public KeyChord Chord => new(KeyCode, (int)Modifiers, IsModifierOnly);
 
+    /// <summary>
+    /// A one-sided modifier's name, "Right Alt", with the side where each language puts it: one pattern per side, so
+    /// French says "Alt droite" and German "Alt rechts" rather than "Droite Alt" (round 9b). Home's key cap, the sidebar
+    /// chip and the tray panel all show this.
+    /// </summary>
     public static string ModifierName(int keyCode)
     {
-        var left = L("左 ", "Left ");
-        var right = L("右 ", "Right ");
-        return keyCode switch
-        {
-            VK_RCONTROL => right + "Ctrl",
-            VK_LCONTROL => left + "Ctrl",
-            VK_RMENU => right + "Alt",
-            VK_LMENU => left + "Alt",
-            VK_RSHIFT => right + "Shift",
-            VK_LSHIFT => left + "Shift",
-            VK_RWIN => right + "Win",
-            VK_LWIN => left + "Win",
-            _ => "?",
-        };
+        if (ModifierParts(keyCode) is not { } parts) return "?";
+        var key = parts.Key;
+        return parts.Right ? L($"右 {key}", $"Right {key}") : L($"左 {key}", $"Left {key}");
     }
+
+    /// <summary>A one-sided modifier's key ("Alt") and whether it's the right one; null for any other key.</summary>
+    public static (string Key, bool Right)? ModifierParts(int keyCode) => keyCode switch
+    {
+        VK_RCONTROL => ("Ctrl", true),
+        VK_LCONTROL => ("Ctrl", false),
+        VK_RMENU => ("Alt", true),
+        VK_LMENU => ("Alt", false),
+        VK_RSHIFT => ("Shift", true),
+        VK_LSHIFT => ("Shift", false),
+        VK_RWIN => ("Win", true),
+        VK_LWIN => ("Win", false),
+        _ => null,
+    };
 
     public static string Label(int keyCode)
     {

@@ -47,10 +47,15 @@ enum Brand {
     /// row, an "on" switch, a checkbox and a default button. Ink in Light mode; a mid grey in Dark mode, where white on
     /// ink would be unreadable. macOS only. App code uses `Brand.ink` with `Brand.onInk`, never the accent with white.
     static let systemAccent = Color.dynamic(light: 0x2C2C30, dark: 0x757579) // token: accent.system
-    /// An "on" switch's track. Ink in Light mode; in Dark mode lighter than the accent, which has to carry white text and
-    /// so drew "on" as a dim grey that read as off. The knob stays white on it, as on Apple's own graphite switches.
-    /// macOS only: a Windows switch already draws "on" in near-white ink with a dark knob.
-    static let switchOn = Color.dynamic(light: 0x2C2C30, dark: 0x98989D) // token: switch.on
+    /// An "on" switch's track (`InkSwitchStyle`, WO-37): ink in both modes, as a Windows switch draws "on", with an
+    /// `onInk` knob, so "on" stands at least 3:1 off the card and the canvas in Light and Dark alike, and stays ink while
+    /// the window is inactive (AppKit's own switch turned grey then, and in Dark drew "on" about 1.5:1 off "off").
+    /// macOS only: Windows' `ToggleSwitch` already draws this from the accent ramp.
+    static let switchOn = Color.dynamic(light: 0x2C2C30, dark: 0xE6E6EA) // token: switch.on
+    /// An "off" switch's track: the text colour faint, as AppKit's own off track, under a white (Light) or light grey
+    /// (Dark) knob, `switch.offKnob`.
+    static let switchOff = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.20) // token: switch.off
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0xD6D6DA) // token: switch.offKnob
     /// Text and glyphs on an `ink` fill.
     static let onInk = Color.dynamic(light: 0xFFFFFF, dark: 0x141416) // token: onInk
     /// Amber text and icons on the page background (4.7:1 on white).
@@ -76,6 +81,83 @@ enum Brand {
     /// The neutral tile under a settings row's icon (`RowIcon`, WO-32): ink at 7 % in Light mode, white at 10 % in Dark,
     /// a step off the card so the icon has a place of its own without colour (colour still means state).
     static let tile = Color.dynamic(light: 0x2C2C30, dark: 0xFFFFFF, lightOpacity: 0.07, darkOpacity: 0.10) // token: tile
+    /// The stage's wash (round 9, "Ember Stage"): `voiceFill` faint, the top-left of Home's stage band and the onboarding.
+    static let stageTint = Color.dynamic(light: 0xFFA000, dark: 0xFFB020, lightOpacity: 0.10, darkOpacity: 0.14) // token: stage.tint
+}
+
+/// The page hues (round 9, `PageHue`): one colour per settings page, the same in Light and Dark mode, as System Settings
+/// keeps its tiles. They appear only in the sidebar, a page's masthead tile and Home's mode tiles (as a glyph tint):
+/// amber, crimson and the warning yellow stay the only state colours. None lies within 25° of amber or crimson (greys
+/// aside), and white on each is at least 4.5:1 (scripts/ci/test_design_tokens.py). Raw 0xRRGGBB, for the cached tile
+/// images; `PageHue.color` gives the `Color`.
+enum Hue {
+    static let history: UInt32 = 0x5A6B8F // token: hue.history
+    static let general: UInt32 = 0x6B6B70 // token: hue.general
+    static let shortcut: UInt32 = 0x5B57D1 // token: hue.shortcut
+    static let style: UInt32 = 0x0B7F80 // token: hue.style
+    static let apps: UInt32 = 0x8A55D6 // token: hue.apps
+    static let providers: UInt32 = 0x2A8055 // token: hue.providers
+    static let models: UInt32 = 0x2D6CD8 // token: hue.models
+
+    /// The muted hues of a provider's or an app's `Monogram`, by `Monogram.hue(for:)`. The same rules as the page hues.
+    static let monogram1: UInt32 = 0x3A76BC // token: monogram.1
+    static let monogram2: UInt32 = 0x7A5CC9 // token: monogram.2
+    static let monogram3: UInt32 = 0x2A8264 // token: monogram.3
+    static let monogram4: UInt32 = 0x46728E // token: monogram.4
+    static let monogram5: UInt32 = 0x4F6D7A // token: monogram.5
+    static let monogram6: UInt32 = 0x9C4F96 // token: monogram.6
+    static let monogram7: UInt32 = 0x5E7D2E // token: monogram.7
+    static let monogram8: UInt32 = 0x3F5FA8 // token: monogram.8
+    static let monograms: [UInt32] = [monogram1, monogram2, monogram3, monogram4, monogram5, monogram6, monogram7, monogram8]
+}
+
+/// The page hues lifted for a glyph on a dark surface (round 9b judge, "a Dark hue ramp"): a page hue is a tile's fill,
+/// dark enough to carry white, so as a glyph on a dark card it sank to 2–3:1. Each keeps its hue's angle (within 5°) and
+/// stands at least 4.5:1 on the dark card and 3:1 on an "on" mode tile (scripts/ci/test_design_tokens.py). Glyphs only,
+/// in Dark mode only: a tile's fill and a glyph in Light keep the hue itself (`Hue`). Windows has the same values.
+enum HueGlyph {
+    static let history: UInt32 = 0x96A3BD // token: hue.history.dark
+    static let general: UInt32 = 0xA2A2A6 // token: hue.general.dark
+    static let shortcut: UInt32 = 0x9D9BE3 // token: hue.shortcut.dark
+    static let style: UInt32 = 0x2AB4B5 // token: hue.style.dark
+    static let apps: UInt32 = 0xB493E5 // token: hue.apps.dark
+    static let providers: UInt32 = 0x3CB779 // token: hue.providers.dark
+    static let models: UInt32 = 0x7FA3E1 // token: hue.models.dark
+
+    /// A page hue's lifted twin; a colour that isn't a page hue is its own.
+    static func dark(_ hue: UInt32) -> UInt32 {
+        switch hue {
+        case Hue.history: return history
+        case Hue.general: return general
+        case Hue.shortcut: return shortcut
+        case Hue.style: return style
+        case Hue.apps: return apps
+        case Hue.providers: return providers
+        case Hue.models: return models
+        default: return hue
+        }
+    }
+
+    /// A page's glyph colour: its hue in Light mode, the lifted hue in Dark mode; ink for Home.
+    static func color(_ page: SettingsPage) -> Color {
+        guard let hue = PageHue.hex(page) else { return Brand.ink }
+        return Color.dynamic(light: hue, dark: dark(hue))
+    }
+}
+
+/// The surfaces of the settings window (round 9, macOS only): the detail area is `canvas`, every card `card` with a
+/// hairline (`Theme.cardBorder`) and, in Light mode only, `shadow`, so a card is raised off the page as on Windows,
+/// where the system's card brushes on Mica already do this.
+enum Surface {
+    static let canvas = Color.dynamic(light: 0xF3F3F5, dark: 0x1C1C1E) // token: surface.canvas
+    static let card = Color.dynamic(light: 0xFFFFFF, dark: 0x2A2A2D) // token: surface.card
+    /// The settings sidebar (WO-43): opaque and a step dimmer than the canvas, as Linear's sidebar, in place of the
+    /// system's Liquid Glass panel, whose material changed with the window's key state and what lay under it, so the
+    /// sidebar flashed dark and grey as the window opened from the menu-bar panel. In Light a single step under the
+    /// canvas (round 9b judge: #E9E9EC made a third grey beside the canvas and the white cards).
+    static let sidebar = Color.dynamic(light: 0xEEEEF1, dark: 0x151517) // token: surface.sidebar
+    /// A card's shadow: black at 5 %, 1 pt down, 3 pt blur; none in Dark mode.
+    static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -100,16 +182,22 @@ enum KeyCapColors {
 
 // MARK: - Type
 
-/// The six text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(.secondary)`.
+/// The text styles, plus one size for reading; nothing else. Colour is separate: add `.foregroundStyle(.secondary)`.
 /// Old sizes map as 9–11.5 → caption; 12–12.5 → caption if secondary, else body; 13–14 → body (headline if bold);
 /// 15–16 → body (reading for editors); 17–22 → title2; 24–32 → title; 36–40 → display.
 enum TextStyle {
+    /// 56 pt semibold Rounded, tabular: the one hero figure of Home's stage band (round 9).
+    case hero
     /// 40 pt semibold Rounded: one hero figure per screen, the onboarding title.
     case display
-    /// 26 pt bold: page titles, the Home headline, onboarding step titles.
+    /// 28 pt bold: page titles (the masthead), the Home headline, onboarding step titles.
     case title
+    /// 28 pt semibold Rounded, tabular: a stat tile's number (`StatTile`).
+    case stat
     /// 20 pt semibold: secondary figures, the History detail heading.
     case title2
+    /// 15 pt semibold: a card's title (`FeatureCard`), a provider's or an app's name, the sidebar's app name.
+    case title3
     /// 13 pt semibold: section titles, row titles that need weight, buttons in cards.
     case headline
     /// 13 pt: rows, list text, popover text.
@@ -121,9 +209,12 @@ enum TextStyle {
 
     var size: CGFloat {
         switch self {
+        case .hero: return 56 // metric: text.hero
         case .display: return 40 // metric: text.display
-        case .title: return 26 // metric: text.title
+        case .title: return 28 // metric: text.title
+        case .stat: return 28 // metric: text.stat
         case .title2: return 20 // metric: text.title2
+        case .title3: return 15 // metric: text.title3
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
@@ -132,17 +223,26 @@ enum TextStyle {
 
     var weight: Font.Weight {
         switch self {
-        case .display, .title2, .headline: return .semibold
+        case .hero, .display, .stat, .title2, .title3, .headline: return .semibold
         case .title: return .bold
         case .body, .caption, .reading: return .regular
         }
     }
 
-    /// The font. `numeric` gives tabular digits, and for `title2` the Rounded design (`display` is always Rounded).
+    /// The font. `numeric` gives tabular digits, and for `title2` the Rounded design (`display` is always Rounded, `hero`
+    /// and `stat` always Rounded and tabular).
     func font(numeric: Bool = false) -> Font {
-        let rounded = self == .display || (numeric && self == .title2)
+        let figure = self == .hero || self == .stat
+        let rounded = figure || self == .display || (numeric && self == .title2)
         let font = Font.system(size: size, weight: weight, design: rounded ? .rounded : .default) // token-exempt: definition
-        return numeric ? font.monospacedDigit() : font
+        return numeric || figure ? font.monospacedDigit() : font
+    }
+
+    /// The font of the unit words beside a figure in this style ("h", "min", "小时", "wpm"): half its size, regular, so
+    /// "9 h 24 min" reads as Apple Fitness sets it (`FigureText`). `hero` takes `stat`'s size, `stat` `title3`'s.
+    var unitFont: Font {
+        let unit: CGFloat = self == .hero ? TextStyle.stat.size : self == .stat ? TextStyle.title3.size : TextStyle.body.size
+        return Font.system(size: unit, weight: .regular) // token-exempt: definition
     }
 }
 
@@ -161,6 +261,7 @@ private struct TextStyleModifier: ViewModifier {
         switch style {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
+        case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -202,8 +303,12 @@ enum Radius {
     static let banner: CGFloat = 12 // metric: radius.banner
     /// A card's corners (WO-32): every settings card, Home's and History's, the same on Windows (`Radius.Group`).
     static let card: CGFloat = 12 // metric: radius.card
-    /// The tile under a row's icon (`RowIcon`), the same on Windows.
+    /// A small neutral tile's corners (a chip's, the vocabulary's add field); since round 9 a row's icon has no tile.
     static let tile: CGFloat = 7 // metric: radius.tile
+    /// The sidebar's 20 pt `HueTile` (macOS only: Windows' navigation colours its glyph, with no tile).
+    static let hueTileSmall: CGFloat = 5 // metric: radius.hueTileSmall
+    /// A `KeyCapLarge`, the 72 × 64 keys of the Shortcut page's picker and the onboarding.
+    static let keycapLarge: CGFloat = 10 // metric: radius.keycapLarge
 }
 
 /// Animation curves. With `reduced`, use no spring (an instant change or a `quick` fade) and skip decorative motion.
@@ -216,6 +321,8 @@ enum Motion {
     static let emphasized = Animation.spring(response: 0.42, dampingFraction: 0.72) // metric: motion.emphasized
     /// How long a "Copied" / ✓ stays before the control goes back: History, Home's Recent, the panel, Links.
     static let feedback: TimeInterval = 1.5 // metric: motion.feedback
+    /// Between one tile and the next as a row of them comes in (Home's stat and mode tiles); none with Reduce Motion.
+    static let entranceStagger: TimeInterval = 0.04 // metric: motion.entranceStagger
 
     /// System Settings → Accessibility → Display → Reduce motion.
     static var reduced: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -231,38 +338,33 @@ enum Theme {
     static let formWidth: CGFloat = 720
     /// How wide Home gets: past this, its figures and lists only drift apart.
     static let dashboardWidth: CGFloat = 900
-    /// The fill of a card: the window's background a shade towards the text colour, the tint a grouped form gives its
-    /// sections, so Home and History sit on the page the way a page of settings does. Opaque, so that what stays put in
-    /// a card while its rows scroll (History's day headings) can be filled with it too.
-    static let cardFill = Color(nsColor: NSColor(name: nil) { appearance in
-        let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-        var base = NSColor.windowBackgroundColor
-        appearance.performAsCurrentDrawingAppearance {
-            base = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? base
-        }
-        return base.blended(withFraction: dark ? 0.05 : 0.04, of: dark ? .white : .black) ?? base
-    })
+    /// The fill of a card (round 9): `surface.card`, white in Light mode, raised off the settings window's `canvas`.
+    /// Opaque, so that what stays put in a card while its rows scroll (History's day headings) can be filled with it too.
+    static let cardFill = Surface.card
+    /// The settings window's detail area behind the cards (`surface.canvas`).
+    static let canvas = Surface.canvas
     /// A hairline inside a card: between rows, columns and panes.
     static let hairline = Color.primary.opacity(0.08)
     /// A card's edge (WO-32): the text colour at a low opacity, a hairline round the card's fill so it stands off the
-    /// window in Light and Dark mode alike.
-    static let cardBorder = Color.primary.opacity(0.07)
+    /// canvas in Light and Dark mode alike (black 6 % / white 8 % on the round-9 surfaces).
+    static let cardBorder = Color.dynamic(light: 0x000000, dark: 0xFFFFFF, lightOpacity: 0.06, darkOpacity: 0.08)
 }
 
-/// A settings row's measures (WO-32), shared by `CardRow`, `CardDivider` and the rows pages draw themselves.
+/// A settings row's measures (WO-32; round 9 took the tile away), shared by `CardRow`, `CardDivider` and the rows pages
+/// draw themselves. Windows' `CardRow` has the same glyph frame, a 16 inset and a 12 gap (its grid), and 48 for one line.
 enum RowMetrics {
     /// How far a card's row is set in from the card's edges.
-    static let inset: CGFloat = 14
-    /// The side of the tile under a row's icon (`RowIcon`).
-    static let iconSide: CGFloat = 28
-    /// Between a row's icon tile and its title.
-    static let iconGap: CGFloat = 8
+    static let inset: CGFloat = 14 // metric: row.inset
+    /// The frame of a row's leading glyph (`RowIcon`): a 16 pt symbol in 20, with no tile (round 9).
+    static let iconSide: CGFloat = 20 // metric: row.glyph
+    /// Between a row's glyph and its title.
+    static let iconGap: CGFloat = 10 // metric: row.glyphGap
     /// Where a row's text starts when it leads with a `RowIcon`: a hairline under such rows starts here, not under the
-    /// icon. 50, as the onboarding's and Home's rows have always set their dividers.
+    /// glyph. 44 (14 + 20 + 10).
     static let textInset: CGFloat = inset + iconSide + iconGap
     /// A row's height at least: with only a title, and with a line under it.
-    static let minHeight: CGFloat = 44
-    static let minHeightWithSubtitle: CGFloat = 52
+    static let minHeight: CGFloat = 44 // metric: row.minHeight
+    static let minHeightWithSubtitle: CGFloat = 56 // metric: row.minHeightWithSubtitle
     /// A row's padding above and below its content.
     static let verticalPadding: CGFloat = 8
 }
@@ -449,10 +551,10 @@ struct IconBadge: View {
     }
 }
 
-/// A settings row's leading icon (WO-32): a monochrome SF Symbol in the secondary colour on a small neutral tile
-/// (`Brand.tile`, `Radius.tile`), as System Settings leads its rows, but without colour, which is kept for state. Windows
-/// draws the same tile behind the row's Fluent glyph (`CardRow.Glyph`). `CardRow(icon:)` draws one; a row a page lays out
-/// itself can use it directly.
+/// A settings row's leading icon: a monochrome 16 pt SF Symbol in the secondary colour, centred in a 20 pt frame
+/// (`RowMetrics.iconSide`), with no tile (round 9: a column of grey tiles carried no information and pulled the eye down
+/// the tiles instead of across the titles). Windows draws the same glyph without its border (`CardRow.Glyph`).
+/// `CardRow(icon:)` draws one; a row a page lays out itself can use it directly.
 struct RowIcon: View {
     let symbol: String
 
@@ -462,7 +564,6 @@ struct RowIcon: View {
             .font(.icon(IconSize.medium))
             .foregroundStyle(.secondary)
             .frame(width: RowMetrics.iconSide, height: RowMetrics.iconSide)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Brand.tile))
             .accessibilityHidden(true)
     }
 }
@@ -516,8 +617,8 @@ private struct RowPadding: ViewModifier {
     }
 }
 
-/// A grouped container, filled like a grouped form's section, with a hairline edge (WO-32); in a settings form, a section
-/// of its own.
+/// A grouped container (round 9): a raised `surface.card` with a hairline edge and, in Light mode, `shadow.card`, on the
+/// settings window's `surface.canvas`; in a settings form, a section of its own.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
@@ -528,7 +629,11 @@ struct Card<Content: View>: View {
         } else {
             let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
-                .background(shape.fill(Theme.cardFill))
+                .background {
+                    shape.fill(Theme.cardFill)
+                        // Black at 5 %, 1 pt down, a 3 pt blur (a radius of 1.5); clear in Dark mode.
+                        .shadow(color: Surface.shadow, radius: 1.5, x: 0, y: 1)
+                }
                 .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
         }
     }
@@ -862,14 +967,67 @@ struct LandingProbe: NSViewRepresentable {
     }
 }
 
-/// The switch at the end of a row. It carries the row's title as its hidden label, so VoiceOver says what it turns on
+/// The switch at the end of a row: every switch in the app goes through it (`CardRow(isOn:)` and the rows that end in
+/// one), drawn by `InkSwitchStyle`. It carries the row's title as its hidden label, so VoiceOver says what it turns on
 /// (the title the row shows is a separate text).
 struct RowSwitch: View {
     let title: String
     @Binding var isOn: Bool
 
     var body: some View {
-        Toggle(title, isOn: $isOn).toggleStyle(.switch).labelsHidden().tint(Brand.switchOn)
+        Toggle(title, isOn: $isOn).toggleStyle(InkSwitchStyle()).labelsHidden()
+    }
+}
+
+/// The app's switch (WO-37): an ink track with an `onInk` knob when on (`switch.on`), a faint track with a white or
+/// light grey knob when off (`switch.off`, `switch.offKnob`), drawn by the app so that "on" is ink in Light and Dark mode
+/// and while the window is inactive, at least 3:1 off the card, as a Windows switch draws it. AppKit's own switch took
+/// the tint only while its window was key and in Dark mode drew "on" about 1.5:1 off "off". The size follows the
+/// control size (regular in a row, `.mini` on a mode tile). For VoiceOver and the keyboard it is a plain toggle with
+/// the toggle's own label (`accessibilityRepresentation`); Space or a click flips it; it dims when disabled.
+struct InkSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        InkSwitch(configuration: configuration)
+    }
+}
+
+private struct InkSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// Track width, track height and the knob's side for the control size.
+    private var metrics: (width: CGFloat, height: CGFloat, knob: CGFloat) {
+        switch controlSize {
+        case .mini: return (26, 15, 11)
+        case .small: return (32, 18, 14)
+        default: return (38, 22, 18)
+        }
+    }
+
+    var body: some View {
+        let m = metrics
+        let on = configuration.isOn
+        let inset = (m.height - m.knob) / 2
+        Button {
+            withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
+        } label: {
+            ZStack(alignment: on ? .trailing : .leading) {
+                Capsule().fill(on ? Brand.switchOn : Brand.switchOff)
+                Circle()
+                    .fill(on ? Brand.onInk : Brand.switchOffKnob)
+                    .shadow(color: .black.opacity(on ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
+                    .frame(width: m.knob, height: m.knob)
+                    .padding(inset)
+            }
+            .frame(width: m.width, height: m.height)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.4)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
     }
 }
 
@@ -1066,6 +1224,55 @@ struct HoverButtonStyle: ButtonStyle {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .fill(Color.primary.opacity(configuration.isPressed ? 0.1 : hovering ? 0.055 : 0))
                 )
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// The app's own button with weight (round 9b judge, "one light-on-dark accent"): an ink fill with `onInk` text, dark in
+/// Light mode and light in Dark mode, as Windows draws its accent button. `.borderedProminent` takes the system accent
+/// instead, whose Dark value (`accent.system`, the mid grey AppKit draws white on) read as a disabled button. With
+/// `prominent: false` the quiet twin: ink text inside a hairline of ink, on no fill. `large` is the onboarding's footer
+/// size (at least 120 wide, as on Windows), else a small control's. Disabled, either fades to 40 %.
+struct InkButtonStyle: ButtonStyle {
+    var prominent = true
+    var large = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        InkBody(configuration: configuration, prominent: prominent, large: large)
+    }
+
+    private struct InkBody: View {
+        let configuration: Configuration
+        let prominent: Bool
+        let large: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+            let pressed = configuration.isPressed
+            configuration.label
+                .font((large ? TextStyle.body : TextStyle.caption).font().weight(.medium))
+                .foregroundStyle(prominent ? Brand.onInk : Brand.ink)
+                .lineLimit(1)
+                .padding(.horizontal, large ? Space.l + Space.xs : Space.s)
+                .padding(.vertical, large ? Space.s : Space.xs)
+                .frame(minWidth: large ? 120 : nil)
+                .background {
+                    if prominent {
+                        shape.fill(Brand.ink.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                    } else {
+                        shape.fill(Color.primary.opacity(pressed ? 0.10 : hovering ? 0.06 : 0))
+                    }
+                }
+                .overlay {
+                    if !prominent {
+                        shape.strokeBorder(Brand.ink.opacity(0.35), lineWidth: 1)
+                    }
+                }
+                .contentShape(shape)
+                .opacity(isEnabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
         }
     }

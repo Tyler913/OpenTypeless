@@ -5,7 +5,7 @@ namespace TypelessCore.Tests;
 
 /// <summary>Word counts, request usage and pricing, and the ledger behind the Home page.</summary>
 [Collection("MockServer")]
-public class UsageTests
+public class UsageTests : EnglishUi
 {
     /// <summary>testdata/usage-cases.json, shared with the macOS tests so both apps agree.</summary>
     private static JsonObject Cases([CallerFilePath] string source = "") =>
@@ -400,7 +400,7 @@ public class UsageTests
     }
 }
 
-public class UsageFormatTests
+public class UsageFormatTests : EnglishUi
 {
     [Fact]
     public void Money()

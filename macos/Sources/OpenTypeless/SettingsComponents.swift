@@ -1,0 +1,359 @@
+// design-tokens: strict
+// design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
+import AppKit
+import Combine
+import SwiftUI
+import TypelessCore
+import UniformTypeIdentifiers
+
+// Helpers the settings pages share (WO-37 split SettingsPages.swift into one file per page): the fold of a group of
+// rows, the provider picker, the model ID field with its browse menu, OpenRouter's host row, and small formatting
+// extensions History, Home and the menu-bar panel use too.
+
+/// Lets a view switch between two button styles at runtime.
+struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
+    private let make: (Configuration) -> AnyView
+
+    init<S: PrimitiveButtonStyle>(_ style: S) {
+        make = { AnyView(style.makeBody(configuration: $0)) }
+    }
+
+    func makeBody(configuration: Configuration) -> some View { make(configuration) }
+}
+
+/// How a folded group's rows sit under its header (WO-35): their text where the header's title starts, past its icon
+/// tile (`RowMetrics.textInset`), with no icon of their own, and a hairline between them from there to the card's inset.
+enum FoldIndent {
+    /// The rows' leading padding, on top of their own inset.
+    static let rows = RowMetrics.textInset - RowMetrics.inset
+    /// A hairline's inset inside the padded rows: it starts where their text does.
+    static let divider = RowMetrics.inset
+}
+
+/// The header of a group of settings folded under one row (WO-29): its icon and title, a one-line summary while it's
+/// closed, what else the row holds (a switch), and a chevron that opens and closes the group, turning as a disclosure's
+/// does.
+struct FoldRow<Trailing: View>: View {
+    var icon: String? = nil
+    let title: String
+    let summary: String
+    var help: String? = nil
+    @Binding var isOpen: Bool
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        CardRow(icon: icon, title: title, subtitle: isOpen ? nil : summary, help: help) {
+            HStack(spacing: Space.m) {
+                trailing
+                Button {
+                    withAnimation(Motion.reduced ? nil : Motion.quick) { isOpen.toggle() }
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .frame(width: IconSize.medium, height: IconSize.medium)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(isOpen ? L("收起", "Collapse") : L("展开", "Expand"))
+                .accessibilityLabel(title)
+                .accessibilityValue(isOpen ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
+            }
+        }
+    }
+}
+
+/// The two widths of a control in a row's trailing column (round 9 §4.0), so the column has one left edge per kind: 160
+/// for short values (Off/On, languages, strengths), 280 for model IDs, hosts and providers.
+enum ColumnWidth {
+    static let short: CGFloat = 160
+    static let wide: CGFloat = 280
+    /// The narrowest a wide control gets, at the window's minimum.
+    static let wideMinimum: CGFloat = 210
+}
+
+extension View {
+    /// A wide control of a row's trailing column (`ColumnWidth.wide`): 280 from the default page width up, narrower by
+    /// what the page loses below it, down to `ColumnWidth.wideMinimum`, so the row's title keeps its room. The container
+    /// is the page's scroll view. A model's field with its list button, its provider's pop-up and a host's pop-up all take
+    /// this width, so they line up on both edges.
+    func wideColumn() -> some View {
+        containerRelativeFrame(.horizontal) { page, _ in
+            CGFloat(WindowLayout.fieldWidth(pageWidth: Double(page), minimum: Double(ColumnWidth.wideMinimum),
+                                            maximum: Double(ColumnWidth.wide)))
+        }
+    }
+}
+
+/// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed one per provider so that
+/// OpenRouter, OpenAI and Ollama no longer look alike. Not logos: no trademark is drawn. Custom keeps the neutral tile.
+/// The same table as Windows' `ProviderMark`.
+enum ProviderMark {
+    static func letters(_ id: ProviderID) -> String {
+        switch id {
+        case .openrouter: return "OR"
+        case .openai: return "OA"
+        case .groq: return "Gq"
+        case .siliconflow: return "SF"
+        case .deepseek: return "DS"
+        case .gemini: return "Gm"
+        case .anthropic: return "An"
+        case .mistral: return "Mi"
+        case .xai: return "xA"
+        case .dashscope: return "Qw"
+        case .zhipu: return "Zh"
+        case .moonshot: return "Ki"
+        case .volcengine: return "Db"
+        case .deepgram: return "Dg"
+        case .elevenlabs: return "EL"
+        case .ollama: return "Ol"
+        case .lmstudio: return "LM"
+        case .custom: return "C"
+        }
+    }
+
+    /// The provider's hue (`Hue.monograms`), nil for Custom.
+    static func hue(_ id: ProviderID) -> UInt32? {
+        let index: Int
+        switch id {
+        case .openrouter: index = 0
+        case .openai: index = 2
+        case .groq: index = 5
+        case .siliconflow: index = 1
+        case .deepseek: index = 7
+        case .gemini: index = 3
+        case .anthropic: index = 6
+        case .mistral: index = 4
+        case .xai: index = 1
+        case .dashscope: index = 5
+        case .zhipu: index = 7
+        case .moonshot: index = 6
+        case .volcengine: index = 0
+        case .deepgram: index = 4
+        case .elevenlabs: index = 3
+        case .ollama: index = 6
+        case .lmstudio: index = 1
+        case .custom: return nil
+        }
+        return Hue.monograms[index % Hue.monograms.count]
+    }
+
+    /// The mark at `size`.
+    static func view(_ id: ProviderID, size: CGFloat) -> Monogram {
+        Monogram(letters: letters(id), hue: hue(id), size: size)
+    }
+}
+
+/// A step's provider as a pop-up: in a fold's Backup provider row (the wide column's width) and in a model chip's picker
+/// (`wide` false: its own width there, where no page column is around it).
+struct ProviderPicker: View {
+    let selection: ProviderID
+    let options: [ProviderID]
+    @ObservedObject var settings: AppSettings
+    var wide = true
+    let onSelect: (ProviderID) -> Void
+
+    var body: some View {
+        if wide {
+            // The wide column's width, as the model's field under it (round 9: one edge for the column).
+            picker.wideColumn()
+        } else {
+            picker.fixedSize()
+        }
+    }
+
+    private var picker: some View {
+        // The providers set up on the Providers page first; the others, which need a key, after them.
+        let setUp = options.filter { $0 == selection || settings.isSetUp($0) }
+        let others = options.filter { !setUp.contains($0) }
+        // A pop-up like every other choice on the page, rather than a pull-down menu.
+        return Picker(L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect)) {
+            ForEach(setUp) { id in item(id) }
+            if !others.isEmpty {
+                Divider()
+                ForEach(others) { id in item(id) }
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.menu)
+    }
+
+    private func item(_ id: ProviderID) -> some View {
+        Text(id == selection || settings.isConfigured(id) ? id.displayName : id.displayName + L("（未配置）", " (not set)"))
+            .tag(id)
+    }
+}
+
+/// The hosts OpenRouter serves each model from, looked up by the Models page as its models change.
+@MainActor
+final class OpenRouterHosts: ObservableObject {
+    static let shared = OpenRouterHosts()
+    @Published private(set) var hosts: [String: [APIClient.ModelHost]] = [:]
+
+    func load(_ model: String, settings: AppSettings) async {
+        guard let endpoint = settings.endpoint(for: .openrouter) else { return }
+        hosts[model] = (try? await APIClient(endpoint: endpoint).listHosts(model: model)) ?? []
+    }
+}
+
+/// Which company serves an OpenRouter clean-up model: whichever answers fastest, or one the user picks. Shown only when
+/// the model has more than one host (or one was picked before).
+struct HostRow: View {
+    @ObservedObject var settings: AppSettings
+    let model: String
+    /// The row's icon at the top of the card (`HostRow.symbol`); none inside a fold.
+    var icon: String? = nil
+    /// Its hairline's inset: the default, or a fold's (`FoldIndent.divider`).
+    var dividerInset: CGFloat? = nil
+    @ObservedObject private var cache = OpenRouterHosts.shared
+
+    static let symbol = "server.rack"
+    private var hosts: [APIClient.ModelHost] { cache.hosts[model] ?? [] }
+
+    var body: some View {
+        // Nothing at all without a choice to show, so a settings form has no empty row for it. The page loads the hosts.
+        Group {
+            if hosts.count > 1 || chosen != nil {
+                CardDivider(inset: dividerInset)
+                CardRow(icon: icon, title: L("托管方", "Host"), help: subtitle) {
+                    Picker(L("托管方", "Host"), selection: Binding(
+                        get: { chosen },
+                        set: { settings.setOpenRouterHost($0, for: model) }
+                    )) {
+                        Text(automatic).tag(String?.none)
+                        Divider()
+                        if let chosen, !hosts.contains(where: { $0.tag == chosen }) {
+                            Text(chosen).tag(String?.some(chosen))
+                        }
+                        ForEach(hosts) { host in
+                            Text(detail(host)).tag(String?.some(host.tag))
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .wideColumn()
+                }
+            }
+        }
+    }
+
+    private var chosen: String? { settings.openRouterHost(for: model) }
+    private var automatic: String { L("自动（最快）", "Automatic (fastest)") }
+
+    private var subtitle: String {
+        guard let chosen else {
+            return L("OpenRouter 选当下延迟最低的托管方", "OpenRouter uses whichever host is answering fastest")
+        }
+        return L("先请求 \(label(chosen))；它出错或不可用时，OpenRouter 自动换最快的另一家",
+                 "\(label(chosen)) is asked first; if it errors or is down, OpenRouter falls back to the fastest other host")
+    }
+
+    /// "DeepInfra · turbo" for the tag "deepinfra/turbo".
+    private func label(_ tag: String) -> String {
+        guard let host = hosts.first(where: { $0.tag == tag }) else { return tag }
+        let variant = tag.split(separator: "/", maxSplits: 1).dropFirst().first.map { " · \($0)" } ?? ""
+        return host.name + variant
+    }
+
+    /// "DeepInfra · turbo — $0.15 / 1M in · 98% up"
+    private func detail(_ host: APIClient.ModelHost) -> String {
+        var parts: [String] = []
+        if let price = host.inputPrice { parts.append(L("输入 \(UsageFormat.rate(price * 1_000_000)) / 百万", "\(UsageFormat.rate(price * 1_000_000)) / 1M in")) }
+        if let uptime = host.uptime, uptime < 99.5 { parts.append(L("可用率 \(Int(uptime))%", "\(Int(uptime))% up")) }
+        return label(host.tag) + (parts.isEmpty ? "" : " — " + parts.joined(separator: " · "))
+    }
+}
+
+/// Free-text model ID with a browse menu of the provider's models (grouped by vendor when long). The field and its button
+/// are one control of the wide column (`wideColumn()`, round 9 §4.0), so they line up with the provider's pop-up above.
+struct ModelField: View {
+    @Binding var text: String
+    let models: [APIClient.ModelInfo]
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            TextField(L("模型 ID", "Model ID"), text: $text, prompt: Text(L("模型 ID", "Model ID")))
+                .labelsHidden()
+                .multilineTextAlignment(.leading)
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: .infinity)
+            ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
+                .equatable()
+        }
+        .wideColumn()
+    }
+}
+
+/// The browse menu. OpenRouter lists hundreds of models, and the Models page redraws on every key typed into any of
+/// its fields: compared by the models it lists, the menu is only built again when they change.
+struct ModelMenu: View, Equatable {
+    let models: [APIClient.ModelInfo]
+    /// Its one string is in the UI language.
+    let language: AppLanguage
+    let pick: (String) -> Void
+
+    static func == (a: ModelMenu, b: ModelMenu) -> Bool {
+        a.language == b.language && a.models.count == b.models.count
+            && zip(a.models, b.models).allSatisfy { $0.id == $1.id }
+    }
+
+    var body: some View {
+        Menu {
+            if models.isEmpty {
+                Text(L("填写 API Key 后可浏览模型", "Add an API key to browse models"))
+            } else if models.count > 40 {
+                ForEach(groups, id: \.0) { vendor, items in
+                    Menu(vendor) {
+                        ForEach(items) { model in Button(model.id) { pick(model.id) } }
+                    }
+                }
+            } else {
+                ForEach(models) { model in Button(model.id) { pick(model.id) } }
+            }
+        } label: {
+            Image(systemName: "list.bullet")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L("浏览可用模型", "Browse models"))
+    }
+
+    private var groups: [(String, [APIClient.ModelInfo])] {
+        let grouped = Dictionary(grouping: models) { $0.id.split(separator: "/").first.map(String.init) ?? $0.id }
+        return grouped.keys.sorted().map { ($0, grouped[$0]!) }
+    }
+}
+
+extension DictationRecord.Status {
+    var label: String {
+        switch self {
+        case .done: return L("完成", "Done")
+        case .polishFailed: return L("未整理", "Not cleaned up")
+        case .failed: return L("失败", "Failed")
+        case .cancelled: return L("已取消", "Cancelled")
+        case .recording, .processing: return L("进行中", "In progress")
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .done: return .green
+        case .polishFailed: return .orange
+        case .failed: return .red
+        case .cancelled: return .gray
+        // The brand's state roles (DESIGN.md): amber while the voice is taken, crimson while it's being worked on,
+        // as the menu-bar pill.
+        case .recording: return Brand.voice
+        case .processing: return Brand.caret
+        }
+    }
+}
+
+extension Double {
+    var durationLabel: String {
+        let seconds = Int(self.rounded())
+        return seconds >= 60 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : "\(seconds)s"
+    }
+}

@@ -71,6 +71,45 @@ public static class Onboarding
         settings.PolishProvider = id;
         settings.PolishModel = chat;
     }
+
+    /// <summary>
+    /// A provider tile's monogram (round 9 §4.8's letters): two where one would leave OpenRouter and OpenAI alike. The
+    /// same letters on macOS (<c>Onboarding.markLetters</c>).
+    /// </summary>
+    public static string MarkLetters(ProviderId id) => id switch
+    {
+        ProviderId.OpenRouter => "OR",
+        ProviderId.OpenAI => "OA",
+        ProviderId.Groq => "Gq",
+        ProviderId.SiliconFlow => "SF",
+        _ => Monogram.Letters(id.DisplayName()),
+    };
+
+    /// <summary>
+    /// Who makes a model, for its monogram in the summary: the part of the ID before "/" ("microsoft" in
+    /// "microsoft/mai-transcribe-2"), or the provider itself when the ID has none.
+    /// </summary>
+    public static string Maker(string model, ProviderId provider)
+    {
+        var slash = model.IndexOf('/');
+        return slash > 0 ? model[..slash] : provider.RawValue();
+    }
+
+    /// <summary>
+    /// The shortcut as one large key: a combination's last key with the others under it ("Space" over "Alt +"), a
+    /// one-sided modifier's key with its side under it ("Ctrl" over "Right"), or the key alone.
+    /// </summary>
+    public static (string Text, string? Detail) LargeKey(IReadOnlyList<string> caps)
+    {
+        if (caps.Count == 0) return ("?", null);
+        var last = caps[caps.Count - 1];
+        if (caps.Count > 1) return (last, string.Join(" ", caps.Take(caps.Count - 1)) + " +");
+        foreach (var side in new[] { L("左 ", "Left "), L("右 ", "Right ") })
+        {
+            if (last.StartsWith(side, StringComparison.Ordinal) && last.Length > side.Length) return (last[side.Length..], side.Trim());
+        }
+        return (last, null);
+    }
 }
 
 public enum OnboardingStep { Welcome, Provider, TryIt, Done }
@@ -86,8 +125,13 @@ public sealed class OnboardingWindow : Window
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly Action _onClose;
     private readonly StackPanel _dots = new() { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center };
-    /// <summary>The faint amber wash behind the top of every step.</summary>
-    private readonly Border _wash = new() { Height = 220, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false };
+    /// <summary>
+    /// The stage behind every step (round 9): the amber wash at the top, clear by 45 % of the way down, from the window's
+    /// top edge (it spans the title bar's row too). The mark's watermark that stood behind the top-right is gone (round 9b
+    /// judge, must-fix 1): no size or place of it cleared the centred title, tagline and hints, and it stood out past the
+    /// window's top edge, which the snapshots drew as a 16-px unwashed band above the wash (must-fix 10).
+    /// </summary>
+    private readonly Border _wash = new() { IsHitTestVisible = false };
     private readonly ContentControl _stepHost = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -114,6 +158,8 @@ public sealed class OnboardingWindow : Window
     private DateTimeOffset _tryStarted = DateTimeOffset.Now;
     private TextBox? _tryBox;
     private TextBlock? _tryStatus;
+    /// <summary>The shortcut's large key, lit while it's held.</summary>
+    private HeldKey? _tryKey;
     /// <summary>The on-device model's download, on the try step while it's under way.</summary>
     private NoticeBar? _modelNotice;
     private bool _micGranted = Permissions.MicrophoneGranted;
@@ -150,7 +196,7 @@ public sealed class OnboardingWindow : Window
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
-        Grid.SetRowSpan(_wash, 3);
+        Grid.SetRowSpan(_wash, 4);
         root.Children.Add(_wash);
         root.Children.Add(titleBar);
         foreach (var _ in Enum.GetValues<OnboardingStep>())
@@ -243,8 +289,8 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// The voice colour at 7 % fading to clear over the top 220 px in light mode; in dark mode 5 % over 180 px, as amber
-    /// any stronger on the dark background reads as brown (WO-18). High contrast keeps the system's plain background.
+    /// The stage (round 9, "Ember Stage"): <see cref="Brand.StageTint"/> at the top, clear by 45 % of the way down the
+    /// window. High contrast keeps the system's plain background.
     /// </summary>
     private void RenderWash()
     {
@@ -254,16 +300,15 @@ public sealed class OnboardingWindow : Window
             return;
         }
         var dark = Brand.ThemeOf(root) == ElementTheme.Dark;
-        var rgb = dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light;
-        _wash.Height = dark ? 180 : 220;
+        var tint = dark ? Brand.Rgb(Brand.StageTint.Dark, Brand.StageTint.DarkOpacity) : Brand.Rgb(Brand.StageTint.Light, Brand.StageTint.LightOpacity);
         _wash.Background = new LinearGradientBrush
         {
             StartPoint = new Windows.Foundation.Point(0.5, 0),
             EndPoint = new Windows.Foundation.Point(0.5, 1),
             GradientStops =
             {
-                new GradientStop { Color = Brand.Rgb(rgb, dark ? 0.05 : 0.07), Offset = 0 },
-                new GradientStop { Color = Brand.Rgb(rgb, 0), Offset = 1 },
+                new GradientStop { Color = tint, Offset = 0 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(0, tint.R, tint.G, tint.B), Offset = 0.45 },
             },
         };
     }
@@ -392,48 +437,39 @@ public sealed class OnboardingWindow : Window
 
     // MARK: Welcome
 
+    /// <summary>
+    /// The first step shows rather than tells (round 9 §4.11): the tile, the name, the promise, then a dictation as it was
+    /// said and as it lands, and three chips for what the app is.
+    /// </summary>
     private FrameworkElement WelcomeStep()
     {
-        var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(Space.XXXL, Space.L, Space.XXXL, 0) };
-        hero.Children.Add(new AppTile { TileSize = 84, HorizontalAlignment = HorizontalAlignment.Center });
-        var name = Centered(Ui.Text("OpenTypeless", TextRole.Display));
+        var hero = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Padding = new Thickness(Space.XXXL, Space.XL, Space.XXXL, Space.L) };
+        hero.Children.Add(new AppTile { TileSize = 72, HorizontalAlignment = HorizontalAlignment.Center });
+        var name = Centered(Ui.Text("OpenTypeless", TextRole.Title));
         name.Margin = new Thickness(0, Space.L, 0, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(name, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         hero.Children.Add(name);
         var tagline = Centered(Ui.Text(L("按住一个键说话，松开后整理好的文字就出现在光标处。", "Hold a key and speak. Let go, and clean text appears at your cursor."),
-                                       TextRole.Body, foreground: Ui.Secondary, wrap: true));
+                                       TextRole.Title2, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth);
         tagline.Margin = new Thickness(0, Space.S, 0, 0);
         hero.Children.Add(tagline);
-        // What it does: an icon in ink, a title and a line under it.
-        var features = new StackPanel { Spacing = Space.L, MaxWidth = 460, Margin = new Thickness(0, 28, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
-        features.Children.Add(Feature(Glyphs.Microphone, L("按住说话", "Hold to talk"),
-            L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")));
-        features.Children.Add(Feature(Glyphs.Paragraph, L("用 AI 整理文字", "Clean up with AI"),
-            L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists")));
-        features.Children.Add(Feature(Glyphs.Code, L("完全开源 · MIT 许可", "Fully open source · MIT licensed"),
-            L("录音会用你自己的 API Key 发给你选的服务商转写和整理。推荐 OpenRouter：一个 Key 就能同时用于两步。",
-              "Your recording goes to a provider you choose, with your own API key. OpenRouter is recommended: one key covers both transcription and clean-up.")));
-        hero.Children.Add(features);
-        return hero;
-    }
-
-    /// <summary>One thing the app does, on the welcome step: an icon in ink, a title and a line under it.</summary>
-    private static Grid Feature(string glyph, string title, string detail)
-    {
-        var text = new StackPanel
+        var card = new BeforeAfter();
+        card.Margin = new Thickness(0, Space.XXL, 0, 0);
+        hero.Children.Add(card);
+        hero.Children.Add(new StackPanel
         {
-            Spacing = 2,
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(title, TextRole.Headline), Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true) },
-        };
-        var grid = new Grid { ColumnSpacing = Space.M };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var icon = HomePage.IconTile(glyph, IconSize.Hero, Brand.InkBrush);
-        icon.VerticalAlignment = VerticalAlignment.Top;
-        grid.Children.Add(icon);
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-        return grid;
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, Space.L, 0, 0),
+            Children =
+            {
+                new MetaChip(L("按住说话", "Hold to talk"), Glyphs.Microphone),
+                new MetaChip(UiLines.AiCleanUp, Glyphs.Sparkle),
+                new MetaChip(UiLines.OpenSourceShort, Glyphs.Code),
+            },
+        });
+        return hero;
     }
 
     // MARK: Provider
@@ -455,11 +491,11 @@ public sealed class OnboardingWindow : Window
         for (var i = 0; i < Onboarding.Providers.Length; i++)
         {
             var id = Onboarding.Providers[i];
-            tiles.Add(ProviderTile(id == ProviderId.SiliconFlow ? L("硅基流动", "SiliconFlow") : id.DisplayName(),
+            tiles.Add(ProviderTile(id, id == ProviderId.SiliconFlow ? L("硅基流动", "SiliconFlow") : id.DisplayName(),
                                    id == ProviderId.OpenRouter ? L("推荐", "Recommended") : null,
                                    selected: !_onDevice && id == _provider, i, count));
         }
-        tiles.Add(ProviderTile(L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, count - 1, count));
+        tiles.Add(ProviderTile(null, L("本机", "On-device"), L("不用 Key", "No key"), selected: _onDevice, count - 1, count));
         var chosen = _onDevice ? count - 1 : Math.Max(0, Array.IndexOf(Onboarding.Providers, _provider));
         var choices = new RadioButtons { MaxColumns = count, HorizontalAlignment = HorizontalAlignment.Stretch };
         // No room for the empty header above the tiles.
@@ -581,9 +617,9 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt),
-                new CardDivider { Inset = 50 },
-                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat),
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, Onboarding.Maker(stt, _provider)),
+                new CardDivider { Inset = CardRow.TextInsetWithIcon },
+                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, Onboarding.Maker(chat, _provider)),
             },
         }));
         var note = Ui.Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
@@ -594,14 +630,38 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// A choice on the provider step: the card's fill, the name and a line under it (a no-break space keeps the height
-    /// when there's none). Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A radio button in a
+    /// A choice on the provider step (round 9 §4.11): the provider's monogram (32, on its hue; a shield on the neutral tile for
+    /// On-device), the name and a line under it (a no-break space keeps the height when there's none), on the card's
+    /// fill, about 104 × 72. Chosen, it gets a 2 px ink ring and its line turns ink; the fill stays. A radio button in a
     /// <see cref="RadioButtons"/> group, so Narrator hears a selection ("selected, 1 of 5"); it's re-templated to the bare
     /// card (no circle, no accent slab), and the look follows <paramref name="selected"/>, as the step is drawn anew on
     /// every choice.
     /// </summary>
-    private static RadioButton ProviderTile(string name, string? caption, bool selected, int index, int count)
+    private static RadioButton ProviderTile(ProviderId? provider, string name, string? caption, bool selected, int index, int count)
     {
+        FrameworkElement mark;
+        if (provider is { } id)
+        {
+            mark = Monogram.Make(Onboarding.MarkLetters(id), Monogram.Hue(id.RawValue()), ProviderMarkSide);
+        }
+        else
+        {
+            var shield = Ui.Icon(Glyphs.Shield, IconSize.Medium, Ui.Secondary);
+            shield.HorizontalAlignment = HorizontalAlignment.Center;
+            shield.VerticalAlignment = VerticalAlignment.Center;
+            var neutral = new Border
+            {
+                Width = ProviderMarkSide,
+                Height = ProviderMarkSide,
+                CornerRadius = new CornerRadius(Radius.Tile),
+                Child = shield,
+            };
+            neutral.Loaded += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
+            neutral.ActualThemeChanged += (_, _) => neutral.Background = Brand.TileBrush(Brand.ThemeOf(neutral));
+            mark = neutral;
+        }
+        mark.HorizontalAlignment = HorizontalAlignment.Center;
+        mark.Margin = new Thickness(0, 0, 0, Space.XS);
         var title = Centered(Ui.Text(name, TextRole.Headline, wrap: true));
         title.MaxLines = 2;
         var line = Centered(Ui.Text(caption ?? "\u00A0", TextRole.Caption, foreground: selected ? Brand.InkBrush : Ui.Secondary));
@@ -619,14 +679,15 @@ public sealed class OnboardingWindow : Window
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Space.XS + 1 - edge, Space.M + 1 - edge, Space.XS + 1 - edge, Space.M + 1 - edge),
+            Padding = new Thickness(Space.XS + 1 - edge, Space.S + 1 - edge, Space.XS + 1 - edge, Space.S + 1 - edge),
             MinWidth = 0,
-            CornerRadius = new CornerRadius(Radius.Overlay),
+            MinHeight = ProviderTileMinHeight,
+            CornerRadius = new CornerRadius(Radius.KeycapLarge),
             Background = fill,
             BorderBrush = ring,
             BorderThickness = new Thickness(edge),
             Foreground = Ui.Primary,
-            Content = new StackPanel { Spacing = 2, Children = { title, line } },
+            Content = new StackPanel { Spacing = 2, Children = { mark, title, line } },
         };
         tile.PointerEntered += (_, _) => tile.Background = hover;
         tile.PointerExited += (_, _) => tile.Background = fill;
@@ -636,6 +697,10 @@ public sealed class OnboardingWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetSizeOfSet(tile, count);
         return tile;
     }
+
+    /// <summary>A provider tile's monogram, and the least a tile is tall (round 9 §4.11: 104 × 72).</summary>
+    private const double ProviderMarkSide = 32;
+    private const double ProviderTileMinHeight = 72;
 
     /// <summary>
     /// The tile's template: the border and the content, nothing else. A radio button's circle and checked glyph are
@@ -667,7 +732,7 @@ public sealed class OnboardingWindow : Window
                     Help = L("语音在这台电脑上识别，录音不会离开电脑。文字整理仍然需要一个服务商；没有的话，文字会按原话插入。",
                              "Speech is recognised on this PC; your recordings never leave it. Clean-up still needs a provider; without one, your words go in as spoken."),
                 },
-                new CardDivider { Inset = 50 },
+                new CardDivider { Inset = CardRow.TextInsetWithIcon },
                 ModelRow(Glyphs.Download, L("语音模型", "Speech model"), $"{model.DisplayName} · {size}"),
             },
         });
@@ -680,11 +745,21 @@ public sealed class OnboardingWindow : Window
         Go(OnboardingStep.TryIt);
     }
 
-    private static CardRow ModelRow(string glyph, string title, string model)
+    /// <summary>A step and its model; with <paramref name="maker"/>, behind the monogram of who makes it (round 9 §4.11).</summary>
+    private static CardRow ModelRow(string glyph, string title, string model, string? maker = null)
     {
         var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
         text.IsTextSelectionEnabled = true;
-        return new CardRow { Glyph = glyph, Title = title, Trailing = text };
+        text.VerticalAlignment = VerticalAlignment.Center;
+        if (maker == null) return new CardRow { Glyph = glyph, Title = title, Trailing = text };
+        var mark = Monogram.Make(Monogram.Letters(maker), Monogram.Hue(maker));
+        mark.VerticalAlignment = VerticalAlignment.Center;
+        return new CardRow
+        {
+            Glyph = glyph,
+            Title = title,
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { mark, text } },
+        };
     }
 
     private void SaveKey()
@@ -706,7 +781,18 @@ public sealed class OnboardingWindow : Window
         panel.Children.Add(Header(L("试一试", "Try it out"),
             L($"点一下下面的框，按住 {hotkey.DisplayName} 说一句话，松开后文字就会出现在这里。",
               $"Click in the box below, hold {hotkey.DisplayName} and say something. Let go, and your words appear here.")));
-        panel.Children.Add(new KeyCaps { Caps = hotkey.KeyCaps, Large = true, HorizontalAlignment = HorizontalAlignment.Center });
+        // The shortcut as one large key, lit amber while it's held (round 9 §4.11, as on Shortcut), and right under it,
+        // centred, the one caveat about it.
+        _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
+        var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tryKey } };
+        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
+        {
+            key.Children.Add(Centered(Ui.Text(
+                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+                  "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
+                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: BeforeAfter.CardWidth));
+        }
+        panel.Children.Add(key);
 
         // The box first: this is where the first dictation lands. Body text (the TextBox's own 14 px).
         _tryBox = new TextBox
@@ -715,7 +801,7 @@ public sealed class OnboardingWindow : Window
             PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
-            Height = 140,
+            Height = 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
         _tryBox.TextChanged += (_, _) =>
@@ -767,14 +853,6 @@ public sealed class OnboardingWindow : Window
         _tryStatus.MinHeight = 18;
         panel.Children.Add(_tryStatus);
         UpdateTryStatus();
-
-        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
-        {
-            panel.Children.Add(Centered(Ui.Text(
-                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
-                  "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
-                TextRole.Caption, foreground: Ui.Secondary, wrap: true), maxWidth: 520));
-        }
         return panel;
     }
 
@@ -837,6 +915,7 @@ public sealed class OnboardingWindow : Window
             _ when !string.IsNullOrWhiteSpace(_tryText) => (L("成功了！在任何能打字的地方都可以这样用。", "It works! Use it anywhere you can type."), Palette.Brush(Tint.Green)),
             _ => ("", null),
         };
+        if (_tryKey != null) _tryKey.Held = _controller.State == SessionPhase.Recording;
         _tryStatus.Text = status.Text;
         if (status.Brush != null) _tryStatus.Foreground = status.Brush;
         ToolTipService.SetToolTip(_tryStatus, string.IsNullOrEmpty(status.Text) ? null : status.Text);
@@ -844,48 +923,127 @@ public sealed class OnboardingWindow : Window
 
     // MARK: Done
 
+    /// <summary>
+    /// The last step (round 9 §4.11): no tile (step 1 has it), the title and where the app waits, then the three gestures
+    /// of the dictation key as cards, each drawn as the key itself.
+    /// </summary>
     private FrameworkElement DoneStep()
     {
-        var panel = StepPanel(Space.L);
-        var mark = MarkTile(128);
-        mark.Margin = new Thickness(0, Space.XL, 0, 0);
-        panel.Children.Add(mark);
+        var panel = StepPanel(Space.XXL);
         var header = Header(L("一切就绪", "You're all set"),
             L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
               $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate."));
-        header.Margin = new Thickness(0);
+        header.Margin = new Thickness(0, Space.XXL, 0, 0);
         panel.Children.Add(header);
-        panel.Children.Add(DictationTips.Make());
+        var caps = _settings.Hotkey.KeyCaps;
+        // Pressed once: the key in a 2-px ink ring at 30 %, where the held key has its amber one (round 9b judge: a hand
+        // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
+        var tap = new HeldKey(caps) { Tapped = true, HorizontalAlignment = HorizontalAlignment.Center };
+        var escape = new HeldKey(["Esc"]) { HorizontalAlignment = HorizontalAlignment.Center };
+        var gestures = new Grid { ColumnSpacing = Space.M };
+        (FrameworkElement Key, string Title, string Detail)[] cards =
+        [
+            (new HeldKey(caps) { Held = true, HorizontalAlignment = HorizontalAlignment.Center }, L("按住说话", "Hold to talk"),
+             L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")),
+            (tap, L("轻点一下：免手持", "Tap once: hands-free"), L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")),
+            (escape, L("Esc 取消", "Esc to cancel"),
+             L("录音或处理过程中随时取消", "Cancel any time while recording or processing")),
+        ];
+        for (var i = 0; i < cards.Length; i++)
+        {
+            gestures.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var card = GestureCard(cards[i].Key, cards[i].Title, cards[i].Detail);
+            Grid.SetColumn(card, i);
+            gestures.Children.Add(card);
+        }
+        panel.Children.Add(gestures);
         return panel;
     }
 
-    /// <summary>
-    /// The finale: the app's tile (as <see cref="AppTile"/> draws it: white, 26 % corners and a hairline) with the mark
-    /// playing once on it, the amber bars rising and then the crimson caret blinking. With animation effects off, and in
-    /// the snapshots, it is drawn finished.
-    /// </summary>
-    private static Border MarkTile(double size) => new()
+    /// <summary>One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name, a line under it.</summary>
+    private static Border GestureCard(FrameworkElement key, string title, string detail)
     {
-        Width = size,
-        Height = size,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        CornerRadius = new CornerRadius(size * 0.26),
-        BorderThickness = new Thickness(Math.Max(0.5, size * 0.006)),
-        BorderBrush = new SolidColorBrush(Brand.Rgb(0x000000, 0.07)),
-        Background = new LinearGradientBrush
+        var picture = new Grid { Height = KeyCapLarge.KeyHeight + Space.M, Children = { key } };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var card = Card.Make(new StackPanel
         {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(0, 1),
-            GradientStops = { new GradientStop { Color = Logo.TileTop, Offset = 0 }, new GradientStop { Color = Logo.TileBottom, Offset = 1 } },
-        },
-        Child = new VoiceBars
+            Spacing = Space.S,
+            Padding = new Thickness(Space.M),
+            Children =
+            {
+                picture,
+                Centered(Ui.Text(title, TextRole.Headline, wrap: true)),
+                Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true)),
+            },
+        });
+        card.MinHeight = 120;
+        card.VerticalAlignment = VerticalAlignment.Stretch;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{title}. {detail}");
+        return card;
+    }
+}
+
+/// <summary>
+/// The dictation shortcut as one <see cref="KeyCapLarge"/> (<see cref="Onboarding.LargeKey"/>). Held, the key sits down on
+/// its lip inside an amber ring on the stage's amber: the voice colour, as the capsule shows it while recording. Tapped
+/// ("pressed once"), the key stays up inside a 2-px ink ring at 30 %. The same key as macOS' <c>LargeKey</c>.
+/// </summary>
+internal sealed class HeldKey : UserControl
+{
+    private readonly KeyCapLarge _key;
+    private readonly Border _ring;
+    private bool _held;
+    private bool _tapped;
+
+    public HeldKey(IReadOnlyList<string> caps)
+    {
+        var (text, detail) = Onboarding.LargeKey(caps);
+        _key = new KeyCapLarge(text, detail);
+        _ring = new Border
         {
-            TileSize = size,
-            BarBrush = Brand.VoiceFillBrush,
-            CaretBrush = Brand.CaretBrush,
-            Animated = !UISnapshots.Active,
-        },
-    };
+            CornerRadius = new CornerRadius(Radius.KeycapLarge + Space.XS),
+            BorderThickness = new Thickness(2),
+            Child = _key,
+        };
+        Content = _ring;
+        IsTabStop = false;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, string.Join(" ", caps));
+        // The stage's amber is the theme's: drawn again once the key knows its theme, and when it changes.
+        Loaded += (_, _) => Render();
+        ActualThemeChanged += (_, _) => Render();
+        Render();
+    }
+
+    public bool Held
+    {
+        get => _held;
+        set
+        {
+            if (_held == value) return;
+            _held = value;
+            Render();
+        }
+    }
+
+    public bool Tapped
+    {
+        get => _tapped;
+        set
+        {
+            if (_tapped == value) return;
+            _tapped = value;
+            Render();
+        }
+    }
+
+    private void Render()
+    {
+        _key.State = _held ? KeyCapState.Pressed : KeyCapState.Idle;
+        _ring.BorderBrush = _held ? Brand.VoiceFillBrush
+            : _tapped ? (Brand.HighContrast ? Ui.Primary : Brand.Brush(Brand.Ink, Brand.ThemeOf(this), 0.3))
+            : new SolidColorBrush(Colors.Transparent);
+        _ring.Background = _held && !Brand.HighContrast ? Brand.StageTintBrush(Brand.ThemeOf(this)) : null;
+    }
 }
 
 /// <summary>
@@ -978,5 +1136,142 @@ internal sealed class TileRow : NonVirtualizingLayout
             x += _widths[i] + Gap;
         }
         return finalSize;
+    }
+}
+
+/// <summary>
+/// A dictation before and after clean-up, on one card (round 9 §4.11, the welcome step): what was said (the clean-up
+/// strength sample's raw line), its fillers struck through one by one, 120 ms apart, and under it the cleaned line
+/// sliding in, in the reading style. The strikes are <see cref="CleanupDiff"/>'s removed runs, as History draws them.
+/// With animation effects off, and in the snapshots, it is drawn finished. The same card as macOS'
+/// <c>BeforeAfterCard</c>.
+/// </summary>
+internal sealed class BeforeAfter : UserControl
+{
+    public const double CardWidth = 520;
+    public const double CardHeight = 132;
+    private static readonly TimeSpan StrikeInterval = TimeSpan.FromMilliseconds(120);
+    private static readonly TimeSpan FirstStrike = TimeSpan.FromMilliseconds(600);
+
+    /// <summary>The raw line's runs, each with the step at which it's struck (0: never).</summary>
+    private readonly List<(Microsoft.UI.Xaml.Documents.Run Run, int Step)> _runs = [];
+    private readonly StackPanel _cleaned;
+    private readonly TranslateTransform _slide = new();
+    private readonly int _steps;
+    private DispatcherQueueTimer? _timer;
+    private int _struck;
+
+    public BeforeAfter()
+    {
+        var raw = UiLines.StrengthSampleRaw;
+        var cleaned = UiLines.StrengthSamplePolished;
+        var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        Ui.Style(line, TextRole.Body);
+        line.Foreground = Ui.Secondary;
+        // A removed run of whitespace goes with the word before it, so each step strikes a word or a mark.
+        var step = 0;
+        foreach (var segment in CleanupDiff.Diff(raw, cleaned) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
+        {
+            if (segment.Kind == CleanupDiff.Kind.Added) continue;
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
+            var at = 0;
+            if (segment.Kind == CleanupDiff.Kind.Removed)
+            {
+                if (segment.Text.Trim().Length > 0) step++;
+                at = Math.Max(step, 1);
+            }
+            _runs.Add((run, at));
+            line.Inlines.Add(run);
+        }
+        _steps = step;
+
+        var result = new TextBlock { Text = cleaned, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        Ui.Style(result, TextRole.Reading);
+        result.Foreground = Ui.Primary;
+        _cleaned = Row(Glyphs.Paragraph, Brand.CaretBrush, result);
+        _cleaned.RenderTransform = _slide;
+
+        var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Row(Glyphs.Speech, Brand.VoiceFillBrush, line), _cleaned } });
+        card.Width = CardWidth;
+        card.MinHeight = CardHeight;
+        card.HorizontalAlignment = HorizontalAlignment.Center;
+        Content = card;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
+
+        Loaded += (_, _) => Play();
+        Unloaded += (_, _) => _timer?.Stop();
+    }
+
+    /// <summary>A line of the card: its glyph (the voice in amber, the text in crimson), then the text.</summary>
+    private static StackPanel Row(string glyph, Brush brush, TextBlock text)
+    {
+        var icon = Ui.Icon(glyph, IconSize.Medium, brush);
+        icon.Width = IconSize.Hero;
+        icon.VerticalAlignment = VerticalAlignment.Top;
+        icon.Margin = new Thickness(0, 2, 0, 0);
+        text.MaxWidth = CardWidth - 2 * Card.FeaturePadding - IconSize.Hero - Space.M;
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Children = { icon, text } };
+    }
+
+    private void Play()
+    {
+        _timer?.Stop();
+        if (Motion.Reduced || UISnapshots.Active || _steps == 0)
+        {
+            Strike(_steps);
+            _cleaned.Opacity = 1;
+            _slide.Y = 0;
+            return;
+        }
+        Strike(0);
+        _cleaned.Opacity = 0;
+        _slide.Y = Space.S;
+        _timer = DispatcherQueue.CreateTimer();
+        _timer.Interval = FirstStrike;
+        _timer.Tick += (timer, _) =>
+        {
+            timer.Interval = StrikeInterval;
+            Strike(_struck + 1);
+            if (_struck < _steps) return;
+            timer.Stop();
+            Reveal();
+        };
+        _timer.Start();
+    }
+
+    private void Strike(int struck)
+    {
+        _struck = struck;
+        foreach (var (run, step) in _runs)
+        {
+            var isStruck = step > 0 && step <= struck;
+            run.TextDecorations = isStruck ? global::Windows.UI.Text.TextDecorations.Strikethrough : global::Windows.UI.Text.TextDecorations.None;
+            if (isStruck) run.Foreground = Ui.Tertiary;
+            else run.ClearValue(Microsoft.UI.Xaml.Documents.TextElement.ForegroundProperty);
+        }
+    }
+
+    /// <summary>The cleaned line fades in and rises into place (Motion.Emphasized).</summary>
+    private void Reveal()
+    {
+        var fade = new DoubleAnimation { To = 1, Duration = Motion.Emphasized, EnableDependentAnimation = true };
+        Storyboard.SetTarget(fade, _cleaned);
+        Storyboard.SetTargetProperty(fade, "Opacity");
+        var rise = new DoubleAnimation
+        {
+            To = 0,
+            Duration = Motion.Emphasized,
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            EnableDependentAnimation = true,
+        };
+        Storyboard.SetTarget(rise, _slide);
+        Storyboard.SetTargetProperty(rise, "Y");
+        var storyboard = new Storyboard { Children = { fade, rise } };
+        storyboard.Completed += (_, _) =>
+        {
+            _cleaned.Opacity = 1;
+            _slide.Y = 0;
+        };
+        storyboard.Begin();
     }
 }

@@ -42,6 +42,13 @@ enum UISnapshots {
         }
         // The General page's microphones are read in the background in the app; a snapshot is drawn at once.
         SystemStatus.shared.readNow()
+        // `--flicker` (WO-36): the settings window opened from the real menu-bar panel, its sidebar recorded in a burst of
+        // frames (`FlickerBurst`), instead of the pictures. Report only: it never fails the run.
+        if CommandLine.arguments.contains("--flicker") {
+            UserDefaults.standard.set((requested ?? .en).rawValue, forKey: AppLanguage.defaultsKey)
+            FlickerBurst.run(dir: dir, controller: controller)
+            return
+        }
         for language in requested.map { [$0] } ?? (live ? [AppLanguage.zh] : [AppLanguage.zh, .en]) {
             UserDefaults.standard.set(language.rawValue, forKey: AppLanguage.defaultsKey)
             for page in SettingsPage.allCases {
@@ -52,6 +59,17 @@ enum UISnapshots {
                     let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
                     window.center()
                     try showAndCapture(window, to: url)
+                    // Home and History also at the other sizes (round 9, WO-42), from the same real window: wide, then
+                    // the minimum, as a user drags it. Best effort.
+                    if liveResizedPages.contains(page) {
+                        let name = "\(language.rawValue)-\(page.rawValue).png"
+                        for (size, prefix) in [(settingsWide, "wide-"), (settingsMinimum, "narrow-")] {
+                            captureLive(window, to: dir.appendingPathComponent(prefix + name)) {
+                                window.setContentSize(size)
+                                window.center()
+                            }
+                        }
+                    }
                 } else {
                     // The sidebar beside the page, at the window's size, on the window's background as in the app: a
                     // dark page is white text over it, and over a transparent image the smoke test (which lays
@@ -102,6 +120,7 @@ enum UISnapshots {
             } else {
                 try captureSearch(language: language, controller: controller, dir: dir)
                 try captureLanded(language: language, controller: controller, dir: dir)
+                try captureModelsWarning(language: language, controller: controller, dir: dir)
             }
             for step in OnboardingStep.allCases {
                 let url = dir.appendingPathComponent("onboarding-\(language.rawValue)-\(step.rawValue + 1).png")
@@ -250,6 +269,30 @@ enum UISnapshots {
                  to: dir.appendingPathComponent("search-\(language.rawValue).png"))
     }
 
+    /// The provider clean-up is moved to for `warning-<lang>-models.png`: one the snapshots never have a key for (the
+    /// seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow when clean-up
+    /// is already on Groq.
+    static let warningProvider = ProviderID.groq
+
+    /// `warning-<lang>-models.png` (round 9, WO-42): Models at the default size with clean-up on a provider that has no
+    /// key (`warningProvider`), so the pipeline's warning shows beside a step that is set up (in the seeded scenarios;
+    /// in the first-run ones both steps have none). The clean-up provider and model are put back afterwards: they are
+    /// the app's saved settings.
+    private static func captureModelsWarning(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let provider = settings.polishProvider
+        let model = settings.polishModel
+        defer {
+            settings.polishProvider = provider
+            settings.polishModel = model
+        }
+        settings.selectPolishProvider(provider == warningProvider ? .siliconflow : warningProvider)
+        let navigation = SettingsNavigation()
+        navigation.page = .models
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
+                 to: dir.appendingPathComponent("warning-\(language.rawValue)-models.png"))
+    }
+
     /// `--live`: `search-<lang>.png` from the real Settings window on General (WO-26). The sidebar's search field takes
     /// the focus and the query is typed into it through the window's field editor, as a keyboard types it, so the
     /// picture shows the key window's focused field as someone typing sees it (the off-screen picture's field is never
@@ -351,6 +394,10 @@ enum UISnapshots {
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
     static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .models, .apps]
+
+    /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;
+    /// check_snapshots.py's WIDE_PAGES): `wide-<lang>-<page>.png`, `narrow-<lang>-<page>.png`.
+    static let liveResizedPages: [SettingsPage] = [.home, .history]
 
     /// `--live`: show windows on screen briefly and capture them with the window server, so Liquid
     /// Glass (which offscreen rendering can't draw) shows up as it really looks.

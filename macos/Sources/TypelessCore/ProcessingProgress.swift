@@ -39,6 +39,9 @@ public struct ProcessingProgress: Sendable, Equatable {
     public private(set) var next: Double
     /// What the bar shows now, 0…1.
     public private(set) var shown: Double = 0
+    /// Whether the transcript is in and its clean-up is under way: the menu-bar panel's stage line says "Cleaning up…"
+    /// then, "Transcribing…" before.
+    public var isCleaningUp: Bool { polishes && reached >= Self.transcribedAt }
     private var sinceMilestone: Double = 0
 
     public init(polishes: Bool) {

@@ -1,6 +1,7 @@
 // design-tokens: strict
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 import AppKit
+import Combine
 import SwiftUI
 import TypelessCore
 
@@ -203,25 +204,32 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         sidebarHost.sizingOptions = []
         detailHost.sizingOptions = []
         let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
-        sidebar.minimumThickness = 220
+        // 240 (round 9 §4.12), the system's glass sidebar, to the window's top (the toolbar's tracking separator).
+        sidebar.minimumThickness = ScratchpadMetrics.sidebar
         sidebar.maximumThickness = 320
         sidebar.canCollapse = false
+        sidebar.allowsFullHeightLayout = true
         let detail = NSSplitViewItem(viewController: detailHost)
         detail.minimumThickness = 360
         split.addSplitViewItem(sidebar)
         split.addSplitViewItem(detail)
 
-        let window = NSWindow(
+        let window = ScratchpadNSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 780, height: 520),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
         window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
+        // The window's name over "Edited 3:04 AM" (the subtitle), in the toolbar after the sidebar (round 9 §4.12).
+        window.titleVisibility = .visible
         window.title = L("草稿本", "Scratchpad")
-        window.toolbar = NSToolbar(identifier: "scratchpad")
-        window.toolbarStyle = .unifiedCompact
+        // New note over the sidebar, Copy and Delete at the trailing edge: the toolbar's own buttons (Liquid Glass on
+        // macOS 26), in place of the sidebar's "+" and the editor's header icons.
+        let toolbar = ScratchpadToolbar(store: store, model: model, window: window)
+        window.toolbarController = toolbar
+        window.toolbar = toolbar.make()
+        window.toolbarStyle = .unified
         window.contentViewController = split
         window.setContentSize(NSSize(width: 780, height: 520))
         window.contentMinSize = NSSize(width: 600, height: 360)
@@ -245,8 +253,17 @@ struct ScratchpadSidebar: View {
         // Rows as buttons, so the app draws the selection; ↑ and ↓ move it while the list has the focus, and VoiceOver
         // hears the selected note as selected.
         List {
-            ForEach(store.notes.notes) { note in
-                row(note, selected: note.id == model.selection)
+            // Day groups, as History's (round 9 §4.12): Today, then Earlier.
+            ForEach(ScratchpadDays.groups(store.notes.notes), id: \.title) { group in
+                Section {
+                    ForEach(group.notes) { note in
+                        row(note, selected: note.id == model.selection)
+                    }
+                } header: {
+                    Text(group.title)
+                        .font(TextStyle.caption.font().weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .listStyle(.sidebar)
@@ -258,25 +275,17 @@ struct ScratchpadSidebar: View {
         .onChange(of: model.selection) { _, selection in
             store.removeBlank(except: selection)
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(L("草稿本", "Scratchpad")).textStyle(.headline)
-                Spacer()
-                Button {
-                    model.deletedID = nil
-                    model.selection = store.add()
-                    model.focusEditor()
-                } label: {
-                    Image(systemName: "square.and.pencil").font(.icon(IconSize.medium))
-                }
-                .buttonStyle(.borderless)
-                .keyboardShortcut("n")
-                .help(L("新建笔记", "New Note"))
-                .accessibilityLabel(L("新建笔记", "New Note"))
+        // ⌘N, now that New note is a toolbar button (toolbar items take no key equivalents): a button that isn't drawn.
+        .background {
+            Button(L("新建笔记", "New Note")) {
+                model.deletedID = nil
+                model.selection = store.add()
+                model.focusEditor()
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, Space.s)
+            .keyboardShortcut("n")
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if let deleted = model.deletedID {
@@ -296,7 +305,8 @@ struct ScratchpadSidebar: View {
         }
     }
 
-    /// A note in the list: its first line in `headline`, when it was last edited in `caption`. The selected one is drawn
+    /// A note in the list, 56 tall (round 9 §4.12): its first line in `headline`; under it when it was last edited and the
+    /// first words of its next line, in `caption`. The selected one is drawn
     /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
     /// full height, behind the title in the text colour.
     private func row(_ note: ScratchpadNote, selected: Bool) -> some View {
@@ -311,12 +321,21 @@ struct ScratchpadSidebar: View {
                     .textStyle(.headline)
                     .foregroundStyle(titleStyle)
                     .lineLimit(1)
-                Text(note.modified.shortStamp)
-                    .textStyle(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: Space.s) {
+                    Text(note.modified.shortStamp)
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize()
+                    if let preview = ScratchpadDays.preview(of: note.text) {
+                        Text(preview)
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
             }
-            .padding(.vertical, 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Space.xs)
+            .frame(maxWidth: .infinity, minHeight: ScratchpadMetrics.row - 2 * Space.xs, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -341,21 +360,35 @@ struct ScratchpadSidebar: View {
     }
 }
 
-/// The selected note: when it was edited, Copy and Delete, and the editor.
+/// The selected note's editor, or New Note when there's none.
 struct ScratchpadDetail: View {
     @ObservedObject var store: ScratchpadStore
     @ObservedObject var model: ScratchpadModel
     @AppStorage(AppLanguage.defaultsKey) private var appLanguage: AppLanguage = .system
-    @State private var copied = false
 
     var body: some View {
         Group {
             if let id = model.selection, let note = store.notes.note(id), note.deleted == nil {
-                VStack(spacing: 0) {
-                    header(note)
-                    Divider()
-                    ScratchpadEditor(noteID: note.id, text: note.text, store: store, model: model)
-                }
+                // The note on the card surface, the text 32 in from the sides and 24 from the top; when it was edited is the
+                // window's subtitle and Copy and Delete are in the toolbar (round 9 §4.12).
+                ScratchpadEditor(noteID: note.id, text: note.text, store: store, model: model)
+                    .overlay(alignment: .topLeading) {
+                        if note.text.isEmpty {
+                            // Where the cursor is: the column's inset and the line fragment's own 5 pt padding.
+                            GeometryReader { geometry in
+                                let inset = ScratchpadEditor.inset(forWidth: geometry.size.width)
+                                Text(L("按住 \(AppSettings.shared.hotkey.displayName) 听写",
+                                       "Hold \(AppSettings.shared.hotkey.displayName) to dictate"))
+                                    .textStyle(.reading)
+                                    .foregroundStyle(.tertiary)
+                                    .padding(.leading, inset + 5) // spacing-exempt: the text view's 5 pt line fragment padding
+                                    .padding(.top, ScratchpadEditor.top)
+                            }
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                        }
+                    }
+                    .background(Surface.card)
             } else {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
@@ -369,50 +402,6 @@ struct ScratchpadDetail: View {
             }
         }
         .id(appLanguage)
-    }
-
-    private func header(_ note: ScratchpadNote) -> some View {
-        HStack(spacing: Space.s) {
-            Text(L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)"))
-                .textStyle(.caption)
-                .foregroundStyle(.secondary)
-                .help(L("创建于 \(note.created.shortStamp)", "Created \(note.created.shortStamp)"))
-            Spacer(minLength: 8)
-            Button {
-                TextInserter.copyToClipboard(note.text)
-                copied = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copied = false }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-            }
-            .buttonStyle(.borderless)
-            .disabled(note.isBlank)
-            .help(L("复制笔记", "Copy Note"))
-            .accessibilityLabel(L("复制笔记", "Copy Note"))
-            Button {
-                delete(note)
-            } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .help(L("删除笔记", "Delete Note"))
-            .accessibilityLabel(L("删除笔记", "Delete Note"))
-        }
-        // 20 pt, as the Windows note header: about where the text starts in a narrow pane (the editor's margin and
-        // the text view's 5 pt line fragment padding, 19 pt).
-        .padding(.horizontal, Space.l + Space.xs)
-        .frame(height: 38)
-    }
-
-    /// Takes the note off the list, with Undo under the list to bring it back; the next note down is selected.
-    private func delete(_ note: ScratchpadNote) {
-        let listed = store.notes.notes
-        let index = listed.firstIndex(where: { $0.id == note.id }) ?? 0
-        store.delete(note.id)
-        let rest = store.notes.notes
-        model.selection = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
-        // An empty note goes without a trace; one with text can be brought back.
-        model.deletedID = note.isBlank ? nil : note.id
     }
 }
 
@@ -435,7 +424,7 @@ struct ScratchpadEditor: NSViewRepresentable {
         textView.allowsUndo = true
         textView.drawsBackground = false
         Self.applyReadingStyle(to: textView)
-        textView.textContainerInset = NSSize(width: Self.margin, height: 12)
+        textView.textContainerInset = NSSize(width: Self.margin, height: Self.top)
         // The text in a column of at most 720, centred: the inset follows the pane's width, the scroll bar stays at
         // the pane's edge.
         textView.postsFrameChangedNotifications = true
@@ -474,8 +463,9 @@ struct ScratchpadEditor: NSViewRepresentable {
         if model.wantsFocus { DispatchQueue.main.async { model.focusEditor() } }
     }
 
-    /// The text's margin in a pane narrower than the column.
-    static let margin: CGFloat = 14
+    /// The text's margin in a pane narrower than the column (round 9 §4.12: 32), and its inset from the top (24).
+    static let margin: CGFloat = Space.xxl
+    static let top: CGFloat = Space.xl
 
     /// The space between the editor's lines: `TextStyle.reading`'s 6 pt, as SwiftUI's `.lineSpacing(6)` gives a `Text`.
     static let readingLineSpacing: CGFloat = 6
@@ -497,11 +487,16 @@ struct ScratchpadEditor: NSViewRepresentable {
         }
     }
 
+    /// The text's horizontal inset in a pane `width` wide: the column centred, never under `margin`.
+    static func inset(forWidth width: CGFloat) -> CGFloat {
+        CGFloat(WindowLayout.centringInset(paneWidth: Double(width), column: WindowLayout.scratchpadColumn,
+                                           minimum: Double(margin)))
+    }
+
     /// Sets the horizontal inset so the text is at most `WindowLayout.scratchpadColumn` wide, centred in the text
     /// view's width (the pane's, less the scroll bar), and never closer to its edges than `margin`.
     static func centreColumn(of textView: NSTextView) {
-        let inset = CGFloat(WindowLayout.centringInset(paneWidth: textView.frame.width,
-                                                       column: WindowLayout.scratchpadColumn, minimum: margin))
+        let inset = Self.inset(forWidth: textView.frame.width)
         guard abs(textView.textContainerInset.width - inset) >= 0.5 else { return }
         textView.textContainerInset = NSSize(width: inset, height: textView.textContainerInset.height)
     }
@@ -519,6 +514,193 @@ struct ScratchpadEditor: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let textView = notification.object as? NSTextView else { return }
             store?.setText(textView.string, of: noteID)
+        }
+    }
+}
+
+/// The Scratchpad's sizes (round 9 §4.12).
+enum ScratchpadMetrics {
+    static let sidebar: CGFloat = 240
+    static let row: CGFloat = 56
+}
+
+/// The notes in day groups, as History's (round 9 §4.12), and the first words of a note's second line for its row.
+enum ScratchpadDays {
+    struct Group {
+        let title: String
+        let notes: [ScratchpadNote]
+    }
+
+    /// Today's notes, then the rest under Earlier; a group with no notes isn't shown.
+    static func groups(_ notes: [ScratchpadNote], now: Date = Date()) -> [Group] {
+        let calendar = Calendar.current
+        let today = notes.filter { calendar.isDate($0.modified, inSameDayAs: now) }
+        let earlier = notes.filter { !calendar.isDate($0.modified, inSameDayAs: now) }
+        var groups: [Group] = []
+        if !today.isEmpty { groups.append(Group(title: L("今天", "Today"), notes: today)) }
+        if !earlier.isEmpty { groups.append(Group(title: L("更早", "Earlier"), notes: earlier)) }
+        return groups
+    }
+
+    /// The note's second line with text in it, trimmed, without a list's marker ("- ", "* ", "• ", "1. ") and at most 80
+    /// characters; nil when it has only one.
+    static func preview(of text: String) -> String? {
+        let lines = text.split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        guard lines.count > 1 else { return nil }
+        let line = withoutListMarker(lines[1])
+        return line.isEmpty ? nil : String(line.prefix(80))
+    }
+
+    /// A line without the list marker it starts with: "-", "*", "•" or a number and "." or ")", then a space (round 9b
+    /// judge: "- Check the demo set…"). The same rule on Windows.
+    static func withoutListMarker(_ line: String) -> String {
+        var rest = Substring(line)
+        if let first = rest.first, first == "-" || first == "*" || first == "•" {
+            rest = rest.dropFirst()
+        } else {
+            let digits = rest.prefix(while: { $0.isASCII && $0.isNumber })
+            let after = rest.dropFirst(digits.count)
+            guard !digits.isEmpty, digits.count <= 3, let mark = after.first, mark == "." || mark == ")" else { return line }
+            rest = after.dropFirst()
+        }
+        // Only a marker with a space after it: "-5 °C" and "3.5 hours" stay as they are.
+        guard let space = rest.first, space == " " || space == "\t" else { return line }
+        return rest.trimmingCharacters(in: .whitespaces)
+    }
+}
+
+/// The Scratchpad's window: it keeps its toolbar's delegate, which `NSToolbar` holds only weakly.
+final class ScratchpadNSWindow: NSWindow {
+    var toolbarController: ScratchpadToolbar?
+}
+
+/// The Scratchpad's toolbar (round 9 §4.12): New note over the sidebar, Copy and Delete at the trailing edge, as the
+/// toolbar's own bordered buttons (Liquid Glass on macOS 26); and when the note was edited as the window's subtitle.
+@MainActor
+final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidation {
+    private static let newNote = NSToolbarItem.Identifier("scratchpad.new")
+    private static let copy = NSToolbarItem.Identifier("scratchpad.copy")
+    private static let delete = NSToolbarItem.Identifier("scratchpad.delete")
+
+    private let store: ScratchpadStore
+    private let model: ScratchpadModel
+    private weak var window: NSWindow?
+    private weak var copyItem: NSToolbarItem?
+    private var subscriptions = Set<AnyCancellable>()
+
+    init(store: ScratchpadStore, model: ScratchpadModel, window: NSWindow) {
+        self.store = store
+        self.model = model
+        self.window = window
+        super.init()
+        // The subtitle follows the note shown and its edits; it is set only when its words change (once a minute at
+        // most while typing), so the title bar isn't redrawn on every key.
+        store.objectWillChange.merge(with: model.objectWillChange)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateSubtitle() }
+            .store(in: &subscriptions)
+        updateSubtitle()
+    }
+
+    func make() -> NSToolbar {
+        let toolbar = NSToolbar(identifier: "scratchpad")
+        toolbar.delegate = self
+        toolbar.allowsUserCustomization = false
+        toolbar.displayMode = .iconOnly
+        return toolbar
+    }
+
+    /// New note at the sidebar's trailing edge, as Notes puts compose (round 9b judge: after the sidebar it stood alone
+    /// next to Copy and Delete); the window's name and subtitle after the sidebar; Copy and Delete at the trailing edge.
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.flexibleSpace, Self.newNote, .sidebarTrackingSeparator, .flexibleSpace, Self.copy, Self.delete]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        toolbarDefaultItemIdentifiers(toolbar)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        let title: String
+        let symbol: String
+        switch itemIdentifier {
+        case Self.newNote:
+            title = L("新建笔记", "New Note")
+            symbol = "square.and.pencil"
+            item.action = #selector(newNote(_:))
+            item.toolTip = title + " (⌘N)"
+        case Self.copy:
+            title = L("复制笔记", "Copy Note")
+            symbol = "doc.on.doc"
+            item.action = #selector(copyNote(_:))
+            item.toolTip = title
+            copyItem = item
+        case Self.delete:
+            title = L("删除笔记", "Delete Note")
+            symbol = "trash"
+            item.action = #selector(deleteNote(_:))
+            item.toolTip = title
+        default:
+            return nil
+        }
+        item.label = title
+        item.paletteLabel = title
+        item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: title)
+        item.isBordered = true
+        item.target = self
+        return item
+    }
+
+    /// Copy wants a note with text; Copy and Delete want a note.
+    func validateToolbarItem(_ item: NSToolbarItem) -> Bool {
+        guard item.itemIdentifier != Self.newNote else { return true }
+        guard let id = model.selection, let note = store.notes.note(id), note.deleted == nil else { return false }
+        return item.itemIdentifier == Self.copy ? !note.isBlank : true
+    }
+
+    @objc private func newNote(_ sender: Any?) {
+        model.deletedID = nil
+        model.selection = store.add()
+        model.focusEditor()
+    }
+
+    /// Copies the note; the button shows a check for a moment.
+    @objc private func copyNote(_ sender: Any?) {
+        guard let id = model.selection, let note = store.notes.note(id), !note.isBlank else { return }
+        TextInserter.copyToClipboard(note.text)
+        copyItem?.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L("复制笔记", "Copy Note"))
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+            self?.copyItem?.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: L("复制笔记", "Copy Note"))
+        }
+    }
+
+    /// Takes the note off the list, with Undo under the list to bring it back; the next note down is selected.
+    @objc private func deleteNote(_ sender: Any?) {
+        guard let id = model.selection, let note = store.notes.note(id) else { return }
+        let listed = store.notes.notes
+        let index = listed.firstIndex(where: { $0.id == note.id }) ?? 0
+        store.delete(note.id)
+        let rest = store.notes.notes
+        model.selection = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
+        // An empty note goes without a trace; one with text can be brought back.
+        model.deletedID = note.isBlank ? nil : note.id
+    }
+
+    /// "Edited 3:04 AM" under the window's name while a note is shown (objectWillChange fires before the change, so this
+    /// reads on the next turn of the run loop).
+    private func updateSubtitle() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window else { return }
+            var subtitle = ""
+            if let id = self.model.selection, let note = self.store.notes.note(id), note.deleted == nil {
+                subtitle = L("编辑于 \(note.modified.shortStamp)", "Edited \(note.modified.shortStamp)")
+            }
+            if window.subtitle != subtitle { window.subtitle = subtitle }
+            if window.title != L("草稿本", "Scratchpad") { window.title = L("草稿本", "Scratchpad") }
         }
     }
 }

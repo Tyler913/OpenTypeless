@@ -236,6 +236,9 @@ struct SettingsDetailView: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Round 9 (WO-37): the pages stand on the canvas, their cards raised off it (`surface.canvas`, `surface.card`).
+            // A shape style as a background fills past the safe area by itself, under the toolbar too.
+            .background(Theme.canvas)
             // The landing, to the page it's on: its sections and rows highlight themselves, its scaffold scrolls.
             .environment(\.settingsLanding, navigation.landing?.anchor.page == navigation.page ? navigation.landing : nil)
             // Rebuild everything when the UI language changes so every L(…) string refreshes.
@@ -274,7 +277,7 @@ struct SettingsDetailView: View {
     }
 }
 
-/// Native sidebar list — on macOS 26+ this is drawn as a floating Liquid Glass panel. The selection is the List's own
+/// Native sidebar list on its own opaque surface (WO-43; on 2.14.1 a floating Liquid Glass panel). The selection is the List's own
 /// (`List(selection:)` bound to `navigation.page`), so the arrow keys, type-select, Full Keyboard Access and VoiceOver's
 /// "selected" come from the system's table as before; only its drawing is the app's. The system draws a focused sidebar's
 /// selection in the accent, ink: a near-black slab in Light mode, which turned light grey whenever another view had the
@@ -285,11 +288,17 @@ struct SettingsSidebar: View {
     @ObservedObject var permissions = PermissionsMonitor.shared
     /// The search field under the app's name (WO-22): while it holds text, its results take the pages' place.
     @ObservedObject var search: SettingsSearch
+    /// What the status chip at the sidebar's foot says (round 9). Not observed here: only the chip watches it, so a
+    /// dictation starting or ending redraws the chip and nothing else in the sidebar.
+    let status: SidebarStatus
 
-    init(navigation: SettingsNavigation, settings: AppSettings) {
+    /// `status` is the settings window's, which follows its session; without one (a sidebar drawn on its own) the chip
+    /// shows dictation at rest.
+    init(navigation: SettingsNavigation, settings: AppSettings, status: SidebarStatus? = nil) {
         _navigation = ObservedObject(wrappedValue: navigation)
         _settings = ObservedObject(wrappedValue: settings)
         _search = ObservedObject(wrappedValue: navigation.search)
+        self.status = status ?? SidebarStatus(controller: nil)
     }
 
     /// The pages that fix what still stands in the way of a dictation: the list Home and the menu-bar panel show.
@@ -320,23 +329,22 @@ struct SettingsSidebar: View {
                     }
                     if !searching {
                     ForEach(group) { page in
-                        // Plain symbols in the sidebar's own tint, as in Mail or Finder: no colour per page. A page
-                        // that fixes a setup issue has a warning dot at its end. The selected page: its name in the
-                        // headline weight, name and symbol in ink, on the soft fill.
+                        // Round 9: each page on its hue tile (20 pt, drawn once into an image and cached, so the rows
+                        // cost no layers and draw the same on every update), 8 pt to its name, the row 32 tall. The
+                        // selected page keeps the regular weight (its tile already marks the row): its name in ink on
+                        // the soft fill. A page that fixes a setup issue has a warning dot at its end.
                         HStack(spacing: Space.s) {
-                            Label {
-                                Text(page.title).fontWeight(page == current ? TextStyle.headline.weight : nil)
-                            } icon: {
-                                Image(systemName: page.symbol)
-                            }
+                            HueTile(page: page, size: .sidebar)
+                            Text(page.title).lineLimit(1)
                             Spacer(minLength: 0)
                             if attention.contains(page) {
                                 Circle()
                                     .fill(Brand.warning)
-                                    .frame(width: 7, height: 7)
+                                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
                                     .accessibilityLabel(L("需要处理", "Needs attention"))
                             }
                         }
+                        .padding(.vertical, Space.xs)
                         .modifier(SelectedRowInk(isSelected: page == current))
                         .listItemTint(.monochrome)
                         .listRowBackground(SidebarSelection(isSelected: page == current))
@@ -348,6 +356,16 @@ struct SettingsSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        // An opaque sidebar of the app's own colour (WO-43), not the system's glass: nothing under or behind it, and no
+        // key or active state, changes what it draws.
+        .scrollContentBackground(.hidden)
+        .background(Surface.sidebar.ignoresSafeArea())
+        // The status chip, pinned 12 from the sidebar's foot (round 9).
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            SidebarStatusChip(status: status, navigation: navigation)
+                .padding(.horizontal, SidebarSelection.inset)
+                .padding(.bottom, Space.m)
+        }
         .id(settings.appLanguage)
     }
 
@@ -395,7 +413,7 @@ struct SettingsSidebar: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        Image(systemName: SettingsPage(rawValue: result.entry.page)?.symbol ?? SettingsPage.general.symbol)
+                        HueTile(page: SettingsPage(rawValue: result.entry.page) ?? .general, size: .sidebar)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -414,16 +432,16 @@ struct SettingsSidebar: View {
     /// as when it sat above the list, in place of the row's insets, so the pages below keep their place.
     private func header(current: SettingsPage) -> some View {
         HStack(spacing: Space.s) {
-            AppTile(size: 28)
-            Text("OpenTypeless").textStyle(.headline)
+            AppTile(size: SidebarMetrics.appTile)
+            Text("OpenTypeless").textStyle(.title3)
             Spacer()
         }
         // The sidebar keeps its own row margin even with zero insets (the tile sat 10 pt right of the row icons at
         // Space.l, WO-09 review K3), so 6 pt more lines the tile's left edge up with the icons'.
         .padding(.leading, 6) // spacing-exempt: lines the tile up with the page icons past the sidebar's row margin
         .padding(.trailing, Space.l)
-        .padding(.top, Space.s)
-        .padding(.bottom, Space.m)
+        // Round 9: 52 tall, the search field 8 under it.
+        .frame(height: SidebarMetrics.header)
         // From inside the list's first row, the table the rows are in is found and its own highlight turned off.
         .background(SystemSelectionHidden(page: current).accessibilityHidden(true))
         .listRowInsets(EdgeInsets())
@@ -431,6 +449,150 @@ struct SettingsSidebar: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
+}
+
+/// The sidebar's sizes (round 9 §4.1): its width, the app's header row, the status chip at its foot and the dots.
+enum SidebarMetrics {
+    static let width: CGFloat = 232
+    static let header: CGFloat = 52
+    static let appTile: CGFloat = 28
+    static let chip: CGFloat = 28
+    static let dot: CGFloat = 8
+}
+
+/// What the sidebar's status chip says (round 9): ready, with the dictation key; recording; processing; or that something
+/// still needs setting up. Its own object, which publishes only when that changes: it watches the session's state, the
+/// settings and the permissions, works the chip's state out again from them on the next turn of the run loop, and keeps
+/// it if it's the same. So typing in a settings field, the window activating or the permissions being polled never
+/// redraws the chip, and the rest of the sidebar never watches it.
+@MainActor
+final class SidebarStatus: ObservableObject {
+    enum Kind: Equatable {
+        case ready(key: String)
+        case recording
+        case processing
+        case needsSetup
+    }
+
+    @Published private(set) var kind: Kind
+    /// The session whose state it shows; nil (the snapshots' sidebar alone) shows it at rest.
+    private weak var controller: SessionController?
+    private var watch: AnyCancellable?
+
+    init(controller: SessionController?) {
+        self.controller = controller
+        kind = Self.kind(of: controller?.state ?? .idle)
+        var sources: [AnyPublisher<Void, Never>] = [
+            AppSettings.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+            PermissionsMonitor.shared.objectWillChange.map { _ in () }.eraseToAnyPublisher(),
+        ]
+        if let controller { sources.append(controller.$state.map { _ in () }.eraseToAnyPublisher()) }
+        watch = Publishers.MergeMany(sources)
+            // Once the change is made (the publishers above fire before it).
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.update() }
+    }
+
+    private func update() {
+        let kind = Self.kind(of: controller?.state ?? .idle)
+        if kind != self.kind { self.kind = kind }
+    }
+
+    private static func kind(of state: SessionController.State) -> Kind {
+        switch state {
+        case .recording: return .recording
+        case .processing: return .processing
+        case .idle:
+            let issues = SetupIssue.current(settings: AppSettings.shared, permissions: PermissionsMonitor.shared)
+            return issues.isEmpty ? .ready(key: AppSettings.shared.hotkey.displayName) : .needsSetup
+        }
+    }
+}
+
+/// The status chip at the sidebar's foot (round 9): a capsule 28 tall across the sidebar less its selection insets, a
+/// dot and one line. An ink dot and "Ready · Fn" at rest, amber and "Recording", crimson and "Processing", the warning
+/// dot and "Needs setup" while something stands in the way of a dictation. A click opens Home.
+private struct SidebarStatusChip: View {
+    @ObservedObject var status: SidebarStatus
+    let navigation: SettingsNavigation
+
+    private var text: String {
+        switch status.kind {
+        case let .ready(key): return MetaChip.readyText(key: key)
+        case .recording: return L("录音中", "Recording")
+        case .processing: return L("处理中", "Processing")
+        case .needsSetup: return MetaChip.needsSetupText
+        }
+    }
+
+    private var dot: Color {
+        switch status.kind {
+        case .ready: return Brand.ink
+        case .recording: return Brand.voiceFill
+        case .processing: return Brand.caret
+        case .needsSetup: return Brand.warning
+        }
+    }
+
+    var body: some View {
+        let text = text
+        Button {
+            if navigation.page != .home { navigation.page = .home }
+        } label: {
+            HStack(spacing: Space.s) {
+                Circle()
+                    .fill(dot)
+                    .frame(width: SidebarMetrics.dot, height: SidebarMetrics.dot)
+                Text(text)
+                    .textStyle(.body)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, Space.m)
+            .frame(maxWidth: .infinity, minHeight: SidebarMetrics.chip)
+            .background(Capsule().fill(Brand.tile))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .help(SettingsPage.home.title)
+        .accessibilityLabel(text)
+        .accessibilityHint(SettingsPage.home.title)
+        .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// The toolbar of a window split into a sidebar and a page (Settings): no items of its own, only the sidebar's tracking
+/// separator, so on macOS 26 the sidebar's glass panel runs the window's full height and holds the traffic lights, as
+/// System Settings' and Finder's do. With an empty toolbar the panel started under a band of title bar the height of the
+/// toolbar, with nothing in it but the traffic lights (round 9 judge: "the dead title band").
+@MainActor
+final class SidebarToolbar: NSObject, NSToolbarDelegate {
+    static let shared = SidebarToolbar()
+
+    /// A toolbar with the tracking separator, for a window whose content is an `NSSplitViewController`.
+    static func make(identifier: String) -> NSToolbar {
+        let toolbar = NSToolbar(identifier: identifier)
+        toolbar.delegate = shared
+        toolbar.allowsUserCustomization = false
+        toolbar.displayMode = .iconOnly
+        return toolbar
+    }
+
+    /// The tracking separator only for the legacy split view (`SettingsOpenTrace.legacy`), whose sidebar is a sidebar
+    /// item it can track. Since WO-43 the sidebar is a plain split view item, which the separator has nothing to track:
+    /// it drew a stray 20 pt hairline beside the traffic lights (round 9b judge, must-fix 3), so the toolbar holds nothing.
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.items }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { Self.items }
+
+    /// `SettingsOpenTrace.legacy`, read here too: that type is main-actor isolated, and the delegate's methods needn't be.
+    private static let items: [NSToolbarItem.Identifier] =
+        ProcessInfo.processInfo.environment["OPENTYPELESS_SETTINGS_OPEN"] == "legacy" ? [.sidebarTrackingSeparator] : []
+
+    /// The tracking separator is the system's own item: AppKit makes it, for the split view the window holds.
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? { nil }
 }
 
 /// The selected sidebar row's fill, drawn by the app: a rounded rectangle with the inset and height of the system's own
@@ -463,59 +625,180 @@ private struct SelectedRowInk: ViewModifier {
     }
 }
 
+/// What the CI flicker burst (`FlickerBurst`, WO-36) and `app.log` read about opening the settings window, and the switch
+/// back to 2.14.1's way of opening it, so CI can record both. `OPENTYPELESS_SETTINGS_OPEN=legacy` (CI's
+/// `*-flicker-legacy` run only): the sidebar's highlight is corrected on the next turn after every update of the list,
+/// and the window comes on screen before the app is active, as in 2.14.1.
+@MainActor
+enum SettingsOpenTrace {
+    static let legacy = ProcessInfo.processInfo.environment["OPENTYPELESS_SETTINGS_OPEN"] == "legacy"
+    /// How many times something (SwiftUI, as it updates the list) put the system's highlight back on the sidebar's table.
+    static var highlightResets = 0
+    /// The sidebar's table, once the probe has found it.
+    static weak var sidebarTable: NSTableView?
+}
+
 /// Turns off the system's selection highlight on the sidebar's table (the `NSTableView` behind the SwiftUI `List`, found
 /// by walking up from a view inside one of its rows). Only the drawing goes: the table keeps its selection, so the arrow
 /// keys, type-select, Full Keyboard Access and VoiceOver's "selected" work as before; and with no highlight a row is
 /// never "emphasized", so the system doesn't turn its text white either.
 private struct SystemSelectionHidden: NSViewRepresentable {
-    /// The selected page: a new one re-applies the setting after SwiftUI's own update of the table.
+    /// The selected page (kept for the 2.14.1 behaviour, which re-applied the setting when it changed).
     let page: SettingsPage
 
     func makeNSView(context: Context) -> Probe { Probe() }
 
-    func updateNSView(_ probe: Probe, context: Context) { probe.apply() }
+    func updateNSView(_ probe: Probe, context: Context) { probe.update() }
 
+    /// The sidebar flicker (the owner's reports of Dec 12–14, almost every open from the menu bar; WO-36): until 2.14.1
+    /// this probe set the highlight style to `.none` on the next turn of the run loop after every update of the list.
+    /// SwiftUI puts `.sourceList` back as it updates the list, so after each update one frame was drawn in the
+    /// source-list style and the next in `.none`. The two don't only differ in the selection: a table allows vibrancy
+    /// only in the source-list style, so every row's text and symbol, and the table's background, changed with it, and
+    /// opening from the panel updates the list several times in a row (the window ordered front, the app activating, the
+    /// window becoming key, the focus moving). The whole sidebar blinked.
+    ///
+    /// Now the probe only finds the table, once, and hands it to `SidebarHighlightGuard`, which answers any change of its
+    /// highlight style or style in the same call, before anything is drawn. The probe does nothing on later updates.
     final class Probe: NSView {
+        private weak var table: NSTableView?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            apply()
+            update()
         }
 
-        /// On the next turn of the run loop: by then the row is in the table, and SwiftUI has finished configuring it.
-        ///
-        /// The sidebar flicker (the owner's report of Dec 12–13, almost every open from the menu bar): a table whose
-        /// highlight style is `.sourceList` draws no background of its own, so the sidebar's material shows; with
-        /// `.none` it draws its `backgroundColor` (the control background, near-black in Dark mode) and its scroll view
-        /// draws one too. SwiftUI puts the source-list style back as it updates the list, and opening from the panel
-        /// updates it several times in a row (the window opening, the app activating, permissions, the landing), so the
-        /// whole sidebar went material, black, material, black until this probe caught up each time. Now the table
-        /// and its scroll view never draw a background, whichever highlight style is in force at the moment, so a
-        /// moment on either style looks the same; and the style is only written when it differs.
-        func apply() {
+        /// Each update of the sidebar: until the table is found, looks for it on the next turn of the run loop (when
+        /// the row is in the table and SwiftUI has finished configuring it), and a few times more if it isn't there
+        /// yet; after that, nothing.
+        func update() {
+            if SettingsOpenTrace.legacy {
+                applyLegacy()
+                return
+            }
+            guard table == nil, window != nil, !looking else { return }
+            looking = true
+            DispatchQueue.main.async { [weak self] in self?.locate(attempt: 0) }
+        }
+
+        /// A search for the table is under way.
+        private var looking = false
+
+        private func locate(attempt: Int) {
+            guard table == nil, window != nil else {
+                looking = false
+                return
+            }
+            guard let table = enclosingTable() else {
+                if attempt < 10 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+                        self?.locate(attempt: attempt + 1)
+                    }
+                } else {
+                    looking = false
+                }
+                return
+            }
+            looking = false
+            self.table = table
+            SidebarHighlightGuard.watch(table)
+        }
+
+        private func enclosingTable() -> NSTableView? {
+            var view = superview
+            while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
+            return view as? NSTableView
+        }
+
+        /// 2.14.1's probe, kept only for CI's before-and-after burst (`SettingsOpenTrace.legacy`): on the next turn of
+        /// the run loop after every update, a frame after SwiftUI's own change was drawn.
+        private func applyLegacy() {
             DispatchQueue.main.async { [weak self] in
-                var view = self?.superview
-                while let candidate = view, !(candidate is NSTableView) { view = candidate.superview }
-                guard let table = view as? NSTableView else { return }
-                Self.clearBackground(of: table)
+                guard let table = self?.enclosingTable() else { return }
+                SettingsOpenTrace.sidebarTable = table
+                SidebarHighlightGuard.clearBackground(of: table)
                 guard table.selectionHighlightStyle != .none else { return }
-                // Each time SwiftUI put the style back (once as the window first opens is expected); a run of these on
-                // one open in app.log is the flicker's cause at work, now without a visible change.
+                SettingsOpenTrace.highlightResets += 1
                 AppLog.info("settings", "sidebar-highlight reset")
-                // A table's style follows its highlight style while it's automatic: keep the sidebar's.
                 if table.style == .automatic { table.style = table.effectiveStyle }
                 table.selectionHighlightStyle = .none
                 table.needsDisplay = true
             }
         }
+    }
+}
 
-        /// No background behind the rows from the table, its clip view or its scroll view: the sidebar's own material
-        /// (Liquid Glass on macOS 26) is all that's drawn there, in every highlight style. Written only when it differs.
-        private static func clearBackground(of table: NSTableView) {
-            if table.backgroundColor != .clear { table.backgroundColor = .clear }
-            if let scroll = table.enclosingScrollView {
-                if scroll.drawsBackground { scroll.drawsBackground = false }
-                if scroll.contentView.drawsBackground { scroll.contentView.drawsBackground = false }
-            }
+/// Keeps the system's highlight off the sidebar's table (WO-36): set up once per table, it watches the table's highlight
+/// style and style by key-value observing and puts them back in the same call that changed them (SwiftUI, as it updates
+/// the list), before anything is drawn. Kept apart from the probe, which lives in the list's first row: should that row
+/// leave the table (a long list of search results scrolled), the table stays watched.
+@MainActor
+private final class SidebarHighlightGuard {
+    private static var guards: [SidebarHighlightGuard] = []
+
+    private weak var table: NSTableView?
+    private var observations: [NSKeyValueObservation] = []
+    /// The style the table had from the sidebar list, kept when the highlight goes (an automatic style follows it).
+    private let pinnedStyle: NSTableView.Style
+    /// Inside a correction: the observers' own changes are not answered again.
+    private var correcting = false
+
+    /// Starts watching `table`, unless it already is.
+    static func watch(_ table: NSTableView) {
+        guards.removeAll { $0.table == nil }
+        guard !guards.contains(where: { $0.table === table }) else { return }
+        guards.append(SidebarHighlightGuard(table))
+    }
+
+    private init(_ table: NSTableView) {
+        self.table = table
+        SettingsOpenTrace.sidebarTable = table
+        Self.clearBackground(of: table)
+        // A table's style follows its highlight style while it's automatic: keep the sidebar's.
+        if table.style == .automatic { table.style = table.effectiveStyle }
+        pinnedStyle = table.style
+        hideHighlight(of: table)
+        observations = [
+            table.observe(\.selectionHighlightStyle) { [weak self] table, _ in
+                MainActor.assumeIsolated { self?.hideHighlight(of: table) }
+            },
+            table.observe(\.style) { [weak self] table, _ in
+                MainActor.assumeIsolated { self?.keepStyle(of: table) }
+            },
+        ]
+    }
+
+    /// The highlight style back to `.none`, in the same call that changed it.
+    private func hideHighlight(of table: NSTableView) {
+        guard !correcting, table.selectionHighlightStyle != .none else { return }
+        correcting = true
+        defer { correcting = false }
+        SettingsOpenTrace.highlightResets += 1
+        // Each time SwiftUI put the style back (once as the window first opens is expected), now without a visible
+        // change. The first few in app.log, then one in a hundred, with the count.
+        let count = SettingsOpenTrace.highlightResets
+        if count <= 20 || count % 100 == 0 { AppLog.info("settings", "sidebar-highlight reset (held) \(count)") }
+        if table.style != pinnedStyle { table.style = pinnedStyle }
+        table.selectionHighlightStyle = .none
+        Self.clearBackground(of: table)
+    }
+
+    /// The sidebar's style back, should something make it automatic again (which, with no highlight, would lay the rows
+    /// out full width).
+    private func keepStyle(of table: NSTableView) {
+        guard !correcting, table.style != pinnedStyle else { return }
+        correcting = true
+        defer { correcting = false }
+        table.style = pinnedStyle
+    }
+
+    /// No background behind the rows from the table, its clip view or its scroll view: the sidebar's own material
+    /// (Liquid Glass on macOS 26) is all that's drawn there, in every highlight style. Written only when it differs.
+    static func clearBackground(of table: NSTableView) {
+        if table.backgroundColor != .clear { table.backgroundColor = .clear }
+        if let scroll = table.enclosingScrollView {
+            if scroll.drawsBackground { scroll.drawsBackground = false }
+            if scroll.contentView.drawsBackground { scroll.contentView.drawsBackground = false }
         }
     }
 }
@@ -607,6 +890,10 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// `maxWidth` wide, centred, 24 pt apart, each a title over a card with a hairline edge whose rows lead with an icon
     /// tile. Nil goes by the page: the pages already moved to cards (`SettingsPage.drawsCards`).
     var cards: Bool? = nil
+    /// The page's description for its masthead (round 9, `Masthead`): set, a page of cards opens on the masthead (the
+    /// page's hue tile, its title and this line, the accessory at its end) instead of the title row, and it scrolls with
+    /// the page. `PageHue.subtitle(page)` gives each page's line. Nil keeps the title row; pages opt in one by one.
+    var masthead: String? = nil
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -688,18 +975,27 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// scroll view reports its own offset.
     private func cardsPage(maxWidth: CGFloat) -> some View {
         VStack(spacing: 0) {
-            header
-                .padding(.horizontal, Space.xxl)
-                .padding(.top, Space.xl)
-                .padding(.bottom, Space.m)
-                .frame(maxWidth: maxWidth + 2 * Space.xxl)
-                // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
-                // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
-                .frame(width: scrollWidth)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if masthead == nil {
+                header
+                    .padding(.horizontal, Space.xxl)
+                    .padding(.top, Space.xl)
+                    .padding(.bottom, Space.m)
+                    .frame(maxWidth: maxWidth + 2 * Space.xxl)
+                    // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
+                    // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
+                    .frame(width: scrollWidth)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xl) { content }
+                    VStack(alignment: .leading, spacing: Space.xl) {
+                        if let masthead {
+                            // 28 under the toolbar (the scroll view's own top padding gives 8 of it), 24 to the hero.
+                            Masthead(page: page, subtitle: masthead, help: help) { accessory }
+                                .padding(.top, Space.l + Space.xs)
+                        }
+                        content
+                    }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .environment(\.settingsCards, true)
                         .padding(.horizontal, Space.xxl)
@@ -863,9 +1159,10 @@ private struct FormScrollProbe: NSViewRepresentable {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, @ViewBuilder content: () -> Content) {
+         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, masthead: String? = nil,
+         @ViewBuilder content: () -> Content) {
         self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, form: form,
-                  cards: cards, accessory: { EmptyView() }, content: content)
+                  cards: cards, masthead: masthead, accessory: { EmptyView() }, content: content)
     }
 }
 
@@ -930,8 +1227,80 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         if let page, landsOnIssue, let anchor = Self.issueAnchor(on: page) { navigation.land(on: anchor) }
         updateTitle()
-        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
-        guard let window = window else { return }
+        if SettingsOpenTrace.legacy {
+            // 2.14.1, for CI's before-and-after burst only: the window comes on screen while the app may not be active yet.
+            if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
+            guard let window = window else { return }
+            if !(window.isVisible && window.isKeyWindow) { window.makeKeyAndOrderFront(nil) }
+            if appearing { keepSearchFieldUnfocused(in: window) }
+            return
+        }
+        if NSApp.isActive {
+            endActivationWait()
+            bringToFront()
+        } else {
+            frontOnceActive()
+        }
+    }
+
+    /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
+    /// the next turn of the run loop, once the panel's window has given up the key status. The app delegate and CI's
+    /// flicker burst (`FlickerBurst`) both open it through here, so CI records the path a click takes.
+    func showFromPopover(_ page: SettingsPage?, closing popover: StatusPopover) {
+        popover.closeAtOnce()
+        DispatchQueue.main.async { [weak self] in self?.show(page: page, from: .popover) }
+    }
+
+    /// The settings window, once made (CI's flicker burst watches it).
+    var currentWindow: NSWindow? { window }
+
+    /// How long a window waits for the app to become active before it comes on screen anyway (WO-36).
+    static let activationWait: TimeInterval = 0.25
+
+    private var activationObserver: NSObjectProtocol?
+    private var activationFallback: DispatchWorkItem?
+    private var activationAsked: TimeInterval = 0
+
+    /// The app isn't active yet (an open from the menu-bar panel, a link, the Dock): it asks to be, and the window comes
+    /// on screen once it is (WO-36). Since macOS 14 activation is cooperative and arrives a moment later, so a window
+    /// ordered front at once was drawn as a window in the background (grey traffic lights, the sidebar's inactive
+    /// material) and redrawn as the key window when the activation came, and the focus moved in it only then. Now its
+    /// first frame is already the key window's. Should the activation not come, the window comes on screen after
+    /// `activationWait` as before.
+    private func frontOnceActive() {
+        endActivationWait()
+        activationAsked = ProcessInfo.processInfo.systemUptime
+        activationObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                    object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.activationArrived(timedOut: false) }
+        }
+        let fallback = DispatchWorkItem { [weak self] in self?.activationArrived(timedOut: true) }
+        activationFallback = fallback
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.activationWait, execute: fallback)
+        NSApp.activate(ignoringOtherApps: true)
+        if NSApp.isActive { activationArrived(timedOut: false) }
+    }
+
+    /// The activation came (or the wait ran out): the window comes on screen, once.
+    private func activationArrived(timedOut: Bool) {
+        guard activationObserver != nil || activationFallback != nil else { return }
+        endActivationWait()
+        let waited = Int(((ProcessInfo.processInfo.systemUptime - activationAsked) * 1000).rounded())
+        AppLog.info("settings", "settings-front \(timedOut ? "without activation" : "active") after \(waited) ms")
+        bringToFront()
+    }
+
+    private func endActivationWait() {
+        if let activationObserver { NotificationCenter.default.removeObserver(activationObserver) }
+        activationObserver = nil
+        activationFallback?.cancel()
+        activationFallback = nil
+    }
+
+    /// Key and in front, once: the search field not given the focus by the window on its own (only ⌘F gives it).
+    private func bringToFront() {
+        guard let window else { return }
+        let appearing = !window.isVisible
         if !(window.isVisible && window.isKeyWindow) { window.makeKeyAndOrderFront(nil) }
         if appearing { keepSearchFieldUnfocused(in: window) }
     }
@@ -973,26 +1342,38 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         PermissionsMonitor.shared.setWatching(false, by: .settingsWindow)
     }
 
-    /// An AppKit split view with a sidebar item: on macOS 26+ AppKit draws that sidebar as a floating
-    /// Liquid Glass panel, with the page content extending underneath it.
+    /// An AppKit split view: the sidebar beside the page on its own opaque surface (WO-43), not AppKit's floating Liquid
+    /// Glass sidebar panel.
     static func makeWindow(navigation: SettingsNavigation, controller: SessionController) -> NSWindow {
         let split = NSSplitViewController()
-        let sidebarHost = NSHostingController(rootView: SettingsSidebar(navigation: navigation, settings: AppSettings.shared))
+        let status = SidebarStatus(controller: controller)
+        let sidebarHost = NSHostingController(rootView: SettingsSidebar(navigation: navigation, settings: AppSettings.shared,
+                                                                        status: status))
         let detailHost = NSHostingController(rootView: SettingsDetailView(navigation: navigation, controller: controller))
         // The split view and the window set the sizes (fixed sidebar, minimum page width, minimum window size). Left to
         // size themselves, the hosting views measured their whole page again for its smallest and largest size after
         // every change, a settings form twice more per click.
         sidebarHost.sizingOptions = []
         detailHost.sizingOptions = []
-        let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
-        sidebar.minimumThickness = 220
-        sidebar.maximumThickness = 220
+        // WO-43: a plain split item, so AppKit draws no Liquid Glass panel for it; the sidebar paints its own opaque
+        // `Surface.sidebar`. The glass's material followed the window's key state and the content under it, and so
+        // changed several times as the window opened from the menu-bar panel (the owner's flicker, which CI's runners,
+        // with no glass, never showed). The legacy open (CI's before-and-after burst) keeps the glass panel.
+        let sidebar = SettingsOpenTrace.legacy ? NSSplitViewItem(sidebarWithViewController: sidebarHost)
+                                               : NSSplitViewItem(viewController: sidebarHost)
+        split.splitView.dividerStyle = .thin
+        sidebar.minimumThickness = SidebarMetrics.width
+        sidebar.maximumThickness = SidebarMetrics.width
         sidebar.canCollapse = false
+        // The panel reaches the window's top, holding the traffic lights (with the toolbar's tracking separator).
+        sidebar.allowsFullHeightLayout = true
         let detail = NSSplitViewItem(viewController: detailHost)
-        detail.minimumThickness = 640
+        // What the minimum window leaves beside the sidebar (860 − 232).
+        detail.minimumThickness = 620
         split.addSplitViewItem(sidebar)
         split.addSplitViewItem(detail)
 
+        // 960 × 660 at first, at least 860 × 540: the sizes the UI snapshots are taken at (UISnapshots.settingsDefault).
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -1002,7 +1383,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.title = navigation.page.title
-        window.toolbar = NSToolbar(identifier: "settings")
+        window.toolbar = SidebarToolbar.make(identifier: "settings")
         window.toolbarStyle = .unifiedCompact
         window.contentViewController = split
         window.setContentSize(NSSize(width: 960, height: 660))

@@ -242,46 +242,20 @@ public sealed class PriceCatalog
     }
 }
 
-/// <summary>How the Home page writes money, durations and counts.</summary>
+/// <summary>How the Home page writes money, durations and counts, in the UI language's separators (<see cref="LocalNumbers"/>).</summary>
 public static class UsageFormat
 {
     /// <summary>"$0", "&lt; $0.0001", "$0.0042", "$0.034", "$1.20", "$1,234.50": enough digits to see small amounts.</summary>
-    public static string Money(double usd)
-    {
-        if (usd <= 0) return "$0";
-        if (usd < 0.0001) return "< $0.0001";
-        var digits = usd < 0.01 ? 4 : usd < 1 ? 3 : 2;
-        var format = digits == 4 ? "#,0.0000" : digits == 3 ? "#,0.000" : "#,0.00";
-        return "$" + RoundHalfUp(usd, digits).ToString(format, CultureInfo.InvariantCulture);
-    }
+    public static string Money(double usd) => LocalNumbers.Current.Money(usd);
 
     /// <summary>
     /// An amount summed over many dictations (Home's spend, the month in the tray panel, a limit's caption), in cents:
     /// "$0", "&lt;$0.01", "$0.18", "$1,234.50". <see cref="Money"/> keeps the precision of a single dictation's cost.
     /// </summary>
-    public static string Spend(double usd)
-    {
-        if (!(usd > 0)) return "$0";
-        if (usd < 0.005) return "<$0.01";
-        // Rounded half away from zero; the nudge keeps 0.175 (stored as 0.17499…) from rounding down.
-        var cents = (long)Math.Round(usd * 100 + 1e-7, MidpointRounding.AwayFromZero);
-        return "$" + (cents / 100).ToString("#,0", CultureInfo.InvariantCulture) + "." + (cents % 100).ToString("00", CultureInfo.InvariantCulture);
-    }
+    public static string Spend(double usd) => LocalNumbers.Current.Spend(usd);
 
     /// <summary>A price per million tokens or per minute: "$0.75", "$0.006", "$0" (no rounding up to cents).</summary>
-    public static string Rate(double usd) =>
-        "$" + (usd >= 1 ? RoundHalfUp(usd, 2).ToString("#,0.##", CultureInfo.InvariantCulture)
-                        : RoundHalfUp(usd, 6).ToString("0.######", CultureInfo.InvariantCulture));
-
-    /// <summary>
-    /// Half away from zero, the same rule as the macOS app (4.125 → 4.13); the nudge keeps a half stored just under it
-    /// (0.175 as 0.17499…) from rounding down.
-    /// </summary>
-    private static double RoundHalfUp(double value, int digits)
-    {
-        var scale = Math.Pow(10, digits);
-        return Math.Sign(value) * Math.Round(Math.Abs(value) * scale + 1e-7, MidpointRounding.AwayFromZero) / scale;
-    }
+    public static string Rate(double usd) => LocalNumbers.Current.Rate(usd);
 
     /// <summary>"45 s", "12 min", "3 h 12 min", "26 h" (Chinese: "45 秒", "12 分钟", "3 小时 12 分钟").</summary>
     public static string Duration(double seconds)
@@ -292,12 +266,14 @@ public static class UsageFormat
         if (minutes < 60) return L($"{minutes} 分钟", $"{minutes} min");
         var hours = minutes / 60;
         var rest = minutes % 60;
-        if (hours >= 24 || rest == 0) return L($"{hours} 小时", $"{hours} h");
-        return L($"{hours} 小时 {rest} 分钟", $"{hours} h {rest} min");
+        // Grouped as counts are ("1,250 h"); minutes and seconds never reach a thousand.
+        var h = Count(hours);
+        if (hours >= 24 || rest == 0) return L($"{h} 小时", $"{h} h");
+        return L($"{h} 小时 {rest} 分钟", $"{h} h {rest} min");
     }
 
     /// <summary>"12,345"</summary>
-    public static string Count(long value) => value.ToString("#,0", CultureInfo.InvariantCulture);
+    public static string Count(long value) => LocalNumbers.Current.Count(value);
 
     /// <summary>
     /// Today in one line, for the tray panel: "1,240 words · 9 min saved", only the words while speaking hasn't saved a

@@ -1,0 +1,809 @@
+{
+  "_comment": "LocalNumbers: numbers, money (US dollars) and sizes as each UI language writes them (WO-39): 'kind' is count, money (one dictation's cost), spend (an amount in cents), rate (a price), ratio (one decimal and ×) or bytes (thousands, one decimal under 10). Separators are written out per language rather than taken from the system's locale data, so both apps write the same characters: French groups with U+202F and puts U+00A0 before '$US'; Russian groups with U+00A0. Read by macos/Tests/TypelessCoreTests/LocalNumbersTests.swift and windows/tests/TypelessCore.Tests/LocalNumbersTests.cs.",
+  "cases": [
+    {
+      "language": "en",
+      "kind": "count",
+      "value": 176789,
+      "text": "176,789"
+    },
+    {
+      "language": "en",
+      "kind": "count",
+      "value": 2159,
+      "text": "2,159"
+    },
+    {
+      "language": "zh",
+      "kind": "count",
+      "value": 176789,
+      "text": "176,789"
+    },
+    {
+      "language": "zh",
+      "kind": "count",
+      "value": 2159,
+      "text": "2,159"
+    },
+    {
+      "language": "ja",
+      "kind": "count",
+      "value": 176789,
+      "text": "176,789"
+    },
+    {
+      "language": "ja",
+      "kind": "count",
+      "value": 2159,
+      "text": "2,159"
+    },
+    {
+      "language": "ko",
+      "kind": "count",
+      "value": 176789,
+      "text": "176,789"
+    },
+    {
+      "language": "ko",
+      "kind": "count",
+      "value": 2159,
+      "text": "2,159"
+    },
+    {
+      "language": "fr",
+      "kind": "count",
+      "value": 176789,
+      "text": "176 789"
+    },
+    {
+      "language": "fr",
+      "kind": "count",
+      "value": 2159,
+      "text": "2 159"
+    },
+    {
+      "language": "de",
+      "kind": "count",
+      "value": 176789,
+      "text": "176.789"
+    },
+    {
+      "language": "de",
+      "kind": "count",
+      "value": 2159,
+      "text": "2.159"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 176789,
+      "text": "176.789"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 2159,
+      "text": "2159"
+    },
+    {
+      "language": "pt",
+      "kind": "count",
+      "value": 176789,
+      "text": "176.789"
+    },
+    {
+      "language": "pt",
+      "kind": "count",
+      "value": 2159,
+      "text": "2.159"
+    },
+    {
+      "language": "ru",
+      "kind": "count",
+      "value": 176789,
+      "text": "176 789"
+    },
+    {
+      "language": "ru",
+      "kind": "count",
+      "value": 2159,
+      "text": "2 159"
+    },
+    {
+      "language": "en",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "en",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1,234,567"
+    },
+    {
+      "language": "en",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "$0.0006"
+    },
+    {
+      "language": "en",
+      "kind": "money",
+      "value": 0,
+      "text": "$0"
+    },
+    {
+      "language": "en",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< $0.0001"
+    },
+    {
+      "language": "en",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "$1,234.50"
+    },
+    {
+      "language": "en",
+      "kind": "money",
+      "value": 0.175,
+      "text": "$0.175"
+    },
+    {
+      "language": "en",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "$0.23"
+    },
+    {
+      "language": "en",
+      "kind": "spend",
+      "value": 0,
+      "text": "$0"
+    },
+    {
+      "language": "en",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<$0.01"
+    },
+    {
+      "language": "en",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "$1,234.50"
+    },
+    {
+      "language": "en",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "$0.006"
+    },
+    {
+      "language": "en",
+      "kind": "rate",
+      "value": 15,
+      "text": "$15"
+    },
+    {
+      "language": "en",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "$4.13"
+    },
+    {
+      "language": "en",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1.5×"
+    },
+    {
+      "language": "en",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 KB"
+    },
+    {
+      "language": "en",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 B"
+    },
+    {
+      "language": "en",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1.2 MB"
+    },
+    {
+      "language": "en",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 B"
+    },
+    {
+      "language": "fr",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "fr",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1 234 567"
+    },
+    {
+      "language": "fr",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "0,0006 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "money",
+      "value": 0,
+      "text": "0 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< 0,0001 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "1 234,50 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "money",
+      "value": 0.175,
+      "text": "0,175 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "0,23 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "spend",
+      "value": 0,
+      "text": "0 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<0,01 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "1 234,50 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "0,006 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "rate",
+      "value": 15,
+      "text": "15 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "4,13 $US"
+    },
+    {
+      "language": "fr",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1,5×"
+    },
+    {
+      "language": "fr",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 Ko"
+    },
+    {
+      "language": "fr",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 o"
+    },
+    {
+      "language": "fr",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1,2 Mo"
+    },
+    {
+      "language": "fr",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 o"
+    },
+    {
+      "language": "de",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "de",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1.234.567"
+    },
+    {
+      "language": "de",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "0,0006 $"
+    },
+    {
+      "language": "de",
+      "kind": "money",
+      "value": 0,
+      "text": "0 $"
+    },
+    {
+      "language": "de",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< 0,0001 $"
+    },
+    {
+      "language": "de",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "1.234,50 $"
+    },
+    {
+      "language": "de",
+      "kind": "money",
+      "value": 0.175,
+      "text": "0,175 $"
+    },
+    {
+      "language": "de",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "0,23 $"
+    },
+    {
+      "language": "de",
+      "kind": "spend",
+      "value": 0,
+      "text": "0 $"
+    },
+    {
+      "language": "de",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<0,01 $"
+    },
+    {
+      "language": "de",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "1.234,50 $"
+    },
+    {
+      "language": "de",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "0,006 $"
+    },
+    {
+      "language": "de",
+      "kind": "rate",
+      "value": 15,
+      "text": "15 $"
+    },
+    {
+      "language": "de",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "4,13 $"
+    },
+    {
+      "language": "de",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1,5×"
+    },
+    {
+      "language": "de",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 KB"
+    },
+    {
+      "language": "de",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 B"
+    },
+    {
+      "language": "de",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1,2 MB"
+    },
+    {
+      "language": "de",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 B"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1.234.567"
+    },
+    {
+      "language": "es",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "0,0006 US$"
+    },
+    {
+      "language": "es",
+      "kind": "money",
+      "value": 0,
+      "text": "0 US$"
+    },
+    {
+      "language": "es",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< 0,0001 US$"
+    },
+    {
+      "language": "es",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "1234,50 US$"
+    },
+    {
+      "language": "es",
+      "kind": "money",
+      "value": 0.175,
+      "text": "0,175 US$"
+    },
+    {
+      "language": "es",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "0,23 US$"
+    },
+    {
+      "language": "es",
+      "kind": "spend",
+      "value": 0,
+      "text": "0 US$"
+    },
+    {
+      "language": "es",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<0,01 US$"
+    },
+    {
+      "language": "es",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "1234,50 US$"
+    },
+    {
+      "language": "es",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "0,006 US$"
+    },
+    {
+      "language": "es",
+      "kind": "rate",
+      "value": 15,
+      "text": "15 US$"
+    },
+    {
+      "language": "es",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "4,13 US$"
+    },
+    {
+      "language": "es",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1,5×"
+    },
+    {
+      "language": "es",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 KB"
+    },
+    {
+      "language": "es",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 B"
+    },
+    {
+      "language": "es",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1,2 MB"
+    },
+    {
+      "language": "es",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 B"
+    },
+    {
+      "language": "pt",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "pt",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1.234.567"
+    },
+    {
+      "language": "pt",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "US$ 0,0006"
+    },
+    {
+      "language": "pt",
+      "kind": "money",
+      "value": 0,
+      "text": "US$ 0"
+    },
+    {
+      "language": "pt",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< US$ 0,0001"
+    },
+    {
+      "language": "pt",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "US$ 1.234,50"
+    },
+    {
+      "language": "pt",
+      "kind": "money",
+      "value": 0.175,
+      "text": "US$ 0,175"
+    },
+    {
+      "language": "pt",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "US$ 0,23"
+    },
+    {
+      "language": "pt",
+      "kind": "spend",
+      "value": 0,
+      "text": "US$ 0"
+    },
+    {
+      "language": "pt",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<US$ 0,01"
+    },
+    {
+      "language": "pt",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "US$ 1.234,50"
+    },
+    {
+      "language": "pt",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "US$ 0,006"
+    },
+    {
+      "language": "pt",
+      "kind": "rate",
+      "value": 15,
+      "text": "US$ 15"
+    },
+    {
+      "language": "pt",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "US$ 4,13"
+    },
+    {
+      "language": "pt",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1,5×"
+    },
+    {
+      "language": "pt",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 KB"
+    },
+    {
+      "language": "pt",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 B"
+    },
+    {
+      "language": "pt",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1,2 MB"
+    },
+    {
+      "language": "pt",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 B"
+    },
+    {
+      "language": "ru",
+      "kind": "count",
+      "value": 999,
+      "text": "999"
+    },
+    {
+      "language": "ru",
+      "kind": "count",
+      "value": 1234567,
+      "text": "1 234 567"
+    },
+    {
+      "language": "ru",
+      "kind": "money",
+      "value": 0.0006,
+      "text": "0,0006 $"
+    },
+    {
+      "language": "ru",
+      "kind": "money",
+      "value": 0,
+      "text": "0 $"
+    },
+    {
+      "language": "ru",
+      "kind": "money",
+      "value": 4e-05,
+      "text": "< 0,0001 $"
+    },
+    {
+      "language": "ru",
+      "kind": "money",
+      "value": 1234.5,
+      "text": "1 234,50 $"
+    },
+    {
+      "language": "ru",
+      "kind": "money",
+      "value": 0.175,
+      "text": "0,175 $"
+    },
+    {
+      "language": "ru",
+      "kind": "spend",
+      "value": 0.23,
+      "text": "0,23 $"
+    },
+    {
+      "language": "ru",
+      "kind": "spend",
+      "value": 0,
+      "text": "0 $"
+    },
+    {
+      "language": "ru",
+      "kind": "spend",
+      "value": 0.004,
+      "text": "<0,01 $"
+    },
+    {
+      "language": "ru",
+      "kind": "spend",
+      "value": 1234.5,
+      "text": "1 234,50 $"
+    },
+    {
+      "language": "ru",
+      "kind": "rate",
+      "value": 0.006,
+      "text": "0,006 $"
+    },
+    {
+      "language": "ru",
+      "kind": "rate",
+      "value": 15,
+      "text": "15 $"
+    },
+    {
+      "language": "ru",
+      "kind": "rate",
+      "value": 4.125,
+      "text": "4,13 $"
+    },
+    {
+      "language": "ru",
+      "kind": "ratio",
+      "value": 1.4567,
+      "text": "1,5×"
+    },
+    {
+      "language": "ru",
+      "kind": "bytes",
+      "value": 90000,
+      "text": "90 КБ"
+    },
+    {
+      "language": "ru",
+      "kind": "bytes",
+      "value": 512,
+      "text": "512 Б"
+    },
+    {
+      "language": "ru",
+      "kind": "bytes",
+      "value": 1234567,
+      "text": "1,2 МБ"
+    },
+    {
+      "language": "ru",
+      "kind": "bytes",
+      "value": 0,
+      "text": "0 Б"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 1234,
+      "text": "1234"
+    },
+    {
+      "language": "es",
+      "kind": "count",
+      "value": 12345,
+      "text": "12.345"
+    }
+  ]
+}

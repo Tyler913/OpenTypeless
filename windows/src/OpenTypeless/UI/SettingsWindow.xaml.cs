@@ -61,6 +61,7 @@ public sealed partial class SettingsWindow : Window
     public SettingsWindow(SessionController controller)
     {
         _controller = controller;
+        _status = StatusChip(out _statusDot, out _statusText);
         InitializeComponent();
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
@@ -72,7 +73,8 @@ public sealed partial class SettingsWindow : Window
             presenter.PreferredMinimumWidth = Scaled(860);
             presenter.PreferredMinimumHeight = Scaled(540);
         }
-        // 960 × 660, less on a screen whose work area can't hold it, never below the minimum; centred, title bar on screen.
+        // As on macOS: 960 × 660 (the UI snapshots' size), less on a screen whose work area can't hold it, never below the minimum
+        // (860 × 540); centred, title bar on screen.
         WindowHelpers.SizeToWorkArea(this, Hwnd, 960, 660, 860, 540);
 
         // Closing only hides: the window, its page and its state are kept, like the macOS settings window.
@@ -97,6 +99,14 @@ public sealed partial class SettingsWindow : Window
             AnnounceResults();
         };
         BuildNavigation();
+        // The status chip at the sidebar's foot (round 9): it follows the session's state as it changes.
+        Nav.PaneFooter = _status;
+        _status.Click += (_, _) =>
+        {
+            if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
+        };
+        _status.ActualThemeChanged += (_, _) => UpdateStatusChip(force: true);
+        _controller.StateChanged += OnStateChanged;
 
         // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+F gives it the focus (on History, History's
         // own search box takes it). Ctrl+1…8 open the pages (BuildNavigation).
@@ -164,6 +174,7 @@ public sealed partial class SettingsWindow : Window
         _refresh.Stop();
         _allowClose = true;
         _settings.PropertyChanged -= OnSettingsChanged;
+        _controller.StateChanged -= OnStateChanged;
         Close();
     }
 
@@ -279,7 +290,9 @@ public sealed partial class SettingsWindow : Window
         var path = result.Path.Length > 0 ? OneLine(Ui.Text(result.Path, TextRole.Caption, Ui.Secondary)) : null;
         var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { title } };
         if (path != null) text.Children.Add(path);
-        var icon = Ui.Icon(page.Glyph(), IconSize.Medium, Ui.Secondary);
+        // The page's glyph in its hue, as in the sidebar (round 9).
+        var icon = Ui.Icon(PageHue.Glyph(page), IconSize.Medium,
+                           page == SettingsPage.Home && !Brand.HighContrast ? Ui.Secondary : PageHue.Brush(page));
         icon.VerticalAlignment = VerticalAlignment.Center;
         var view = new Grid { ColumnSpacing = Space.M, Padding = new Thickness(0, Space.XS, 0, Space.XS), Tag = result };
         view.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -403,8 +416,8 @@ public sealed partial class SettingsWindow : Window
                 {
                     Tag = page,
                     Content = page.Title(),
-                    // The icon box is 16 px: the 16 px drawing, unscaled.
-                    Icon = Ui.Icon(page.Glyph(), IconSize.Medium),
+                    // The icon box is 16 px: the 16 px drawing, unscaled; in the page's hue (UpdateNavigationIcons).
+                    Icon = Ui.Icon(PageHue.Glyph(page), IconSize.Medium),
                     // Its Ctrl+number in the tooltip (WO-22).
                     KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
                 };
@@ -432,14 +445,80 @@ public sealed partial class SettingsWindow : Window
         UpdateSetupBadges();
     }
 
-    /// <summary>The selected page's icon is filled and the others regular, as in Fluent apps.</summary>
+    /// <summary>
+    /// The pages' glyphs in their hues (round 9, <see cref="PageHue"/>), as Windows 11 Settings colours its navigation, with
+    /// no tile: the selected page's filled and the others regular, as in Fluent apps. Home's in the text colour, as it has
+    /// no hue; in high contrast, every glyph in the system's button text colour.
+    /// </summary>
     private void UpdateNavigationIcons()
     {
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())
         {
-            if (item is { Tag: SettingsPage page, Icon: FontIcon icon })
-                Ui.SetGlyph(icon, page.Glyph(), filled: ReferenceEquals(item, Nav.SelectedItem));
+            if (item is not { Tag: SettingsPage page, Icon: FontIcon icon }) continue;
+            Ui.SetGlyph(icon, PageHue.Glyph(page), filled: ReferenceEquals(item, Nav.SelectedItem));
+            icon.Foreground = page == SettingsPage.Home && !Brand.HighContrast ? Ui.Primary : PageHue.Brush(page);
         }
+    }
+
+    /// <summary>
+    /// The status chip at the sidebar's foot (round 9, as on macOS): a capsule 28 tall, the subtle fill, a dot and one line.
+    /// An ink dot and "Ready · Right Alt" at rest, amber and "Recording", crimson and "Processing", the warning dot and
+    /// "Needs setup" while something stands in the way of a dictation. A click opens Home.
+    /// </summary>
+    private readonly Button _status;
+    private readonly Microsoft.UI.Xaml.Shapes.Ellipse _statusDot;
+    private readonly TextBlock _statusText;
+    /// <summary>What the chip shows now; it's changed only when this changes (no redraw on an activation or a keystroke).</summary>
+    private string? _statusKey;
+
+    private static Button StatusChip(out Microsoft.UI.Xaml.Shapes.Ellipse dot, out TextBlock text)
+    {
+        dot = new Microsoft.UI.Xaml.Shapes.Ellipse { Width = StatusDot, Height = StatusDot, VerticalAlignment = VerticalAlignment.Center };
+        text = Ui.Text("", TextRole.Body, Ui.Secondary);
+        text.MaxLines = 1;
+        text.TextTrimming = TextTrimming.CharacterEllipsis;
+        text.VerticalAlignment = VerticalAlignment.Center;
+        return new Button
+        {
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { dot, text } },
+            Height = StatusHeight,
+            CornerRadius = new CornerRadius(StatusHeight / 2),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            Margin = new Thickness(Space.M, Space.S, Space.M, Space.M),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            BorderThickness = new Thickness(0),
+            Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
+        };
+    }
+
+    /// <summary>The session's state changed (on any thread): the chip, on the UI thread, unless the window is closing for good.</summary>
+    private void OnStateChanged() => DispatcherQueue.TryEnqueue(() =>
+    {
+        if (!_allowClose) UpdateStatusChip();
+    });
+
+    private const double StatusHeight = 28;
+    private const double StatusDot = 8;
+
+    /// <summary>Sets the chip's dot and line from the session's state and the setup issues, when they say something new.</summary>
+    private void UpdateStatusChip(bool force = false)
+    {
+        var (text, brush, kind) = _controller.State switch
+        {
+            SessionPhase.Recording => (L("录音中", "Recording"), Brand.VoiceFillBrush, "recording"),
+            SessionPhase.Processing => (L("处理中", "Processing"), Brand.CaretBrush, "processing"),
+            _ when SetupIssues.Current(_settings).Count > 0 => (MetaChip.NeedsSetupText, Brand.WarningBrush, "setup"),
+            _ => (MetaChip.ReadyText(_settings.Hotkey.DisplayName), Brand.InkBrush, "ready"),
+        };
+        var key = kind + "\u001F" + text;
+        if (!force && key == _statusKey) return;
+        _statusKey = key;
+        _statusText.Text = text;
+        _statusDot.Fill = brush;
+        AutomationProperties.SetName(_status, text);
+        AutomationProperties.SetLiveSetting(_status, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Polite);
+        ToolTipService.SetToolTip(_status, SettingsPage.Home.Title());
     }
 
     /// <summary>
@@ -448,6 +527,7 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     private void UpdateSetupBadges()
     {
+        UpdateStatusChip();
         var pages = SetupIssues.Current(_settings).Select(issue => issue.Page).ToHashSet();
         var name = L("需要处理", "Needs attention");
         foreach (var item in Nav.MenuItems.OfType<NavigationViewItem>())

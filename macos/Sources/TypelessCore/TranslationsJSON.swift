@@ -1769,15 +1769,6 @@ extension Translations {
     "fr": "En direct d’OpenRouter, mis à jour : {0}. Chaque requête compte ce qu’OpenRouter a facturé.",
     "de": "Live von OpenRouter, aktualisiert: {0}. Jede Anfrage zählt, was OpenRouter berechnet hat."
   },
-  "As billed": {
-    "ja": "請求額どおり",
-    "ko": "청구 금액 기준",
-    "es": "Según lo cobrado",
-    "pt": "Conforme cobrado",
-    "ru": "По факту списания",
-    "fr": "Selon facturation",
-    "de": "Wie abgerechnet"
-  },
   "Not listed on OpenRouter": {
     "ja": "OpenRouter に掲載されていません",
     "ko": "OpenRouter에 없는 모델",
@@ -1849,15 +1840,6 @@ extension Translations {
     "ru": "Предпочтения очистки (необязательно)",
     "fr": "Préférences de nettoyage (facultatif)",
     "de": "Vorlieben für die Bereinigung (optional)"
-  },
-  "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”.": {
-    "ja": "例：「箇条書きは使わない」「くだけた口調を残す」「専門用語は小文字のまま」。",
-    "ko": "예: “글머리 기호 목록 쓰지 않기”, “편한 말투 유지”, “기술 용어는 소문자로”.",
-    "es": "p. ej., «Nunca uses listas con viñetas», «Mantén mi tono informal», «Deja los términos técnicos en minúsculas».",
-    "pt": "ex.: “Nunca use listas com marcadores”, “Mantenha meu tom informal”, “Deixe termos técnicos em minúsculas”.",
-    "ru": "Например: «Никогда не используй маркированные списки», «Сохраняй мой разговорный тон», «Пиши технические термины строчными».",
-    "fr": "p. ex. « Jamais de listes à puces », « Garde mon ton décontracté », « Termes techniques en minuscules ».",
-    "de": "z. B. „Keine Aufzählungen verwenden“, „Meinen lockeren Ton beibehalten“, „Fachbegriffe kleinschreiben“."
   },
   "Writing style": {
     "ja": "文体",
@@ -2750,15 +2732,6 @@ extension Translations {
     "fr": "Par défaut du système",
     "de": "Systemstandard"
   },
-  " ({0})": {
-    "ja": "（{0}）",
-    "ko": " ({0})",
-    "es": " ({0})",
-    "pt": " ({0})",
-    "ru": " ({0})",
-    "fr": " ({0})",
-    "de": " ({0})"
-  },
   "Disconnected device": {
     "ja": "未接続のデバイス",
     "ko": "연결되지 않은 장치",
@@ -2956,15 +2929,6 @@ extension Translations {
     "ru": "Удерживайте клавишу и говорите. Отпустите — и аккуратный текст появится у курсора.",
     "fr": "Maintenez une touche et parlez. Relâchez-la : un texte propre apparaît au curseur.",
     "de": "Halte eine Taste gedrückt und sprich. Lass los, und sauberer Text erscheint am Cursor."
-  },
-  "Fully open source · MIT licensed": {
-    "ja": "完全オープンソース · MIT ライセンス",
-    "ko": "완전한 오픈 소스 · MIT 라이선스",
-    "es": "Totalmente de código abierto · Licencia MIT",
-    "pt": "Totalmente de código aberto · Licença MIT",
-    "ru": "Полностью открытый код · Лицензия MIT",
-    "fr": "Entièrement open source · Licence MIT",
-    "de": "Vollständig Open Source · MIT-Lizenz"
   },
   "Skip the tour": {
     "ja": "ガイドをスキップ",
@@ -4370,15 +4334,6 @@ extension Translations {
     "fr": "Ils fonctionnent entre deux dictées. Utilisez une combinaison avec Ctrl / Alt / Shift / Win (Alt + Shift + Z…) ou F1–F24.",
     "de": "Sie wirken zwischen Diktaten. Nimm eine Kombination mit Ctrl / Alt / Shift / Win (Alt + Shift + Z …) oder F1–F24."
   },
-  "Change": {
-    "ja": "変更",
-    "ko": "변경",
-    "es": "Cambiar",
-    "pt": "Alterar",
-    "ru": "Изменить",
-    "fr": "Modifier",
-    "de": "Ändern"
-  },
   "Clear shortcut": {
     "ja": "ショートカットを解除",
     "ko": "단축키 지우기",
@@ -4432,15 +4387,6 @@ extension Translations {
     "ru": "Режим перевода",
     "fr": "Mode traduction",
     "de": "Übersetzungsmodus"
-  },
-  "Hold the dictation shortcut and press {0} too: that dictation goes in translated": {
-    "ja": "音声入力のショートカットを押したまま {0} も押すと、その音声入力は翻訳されて挿入されます",
-    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 그 받아쓰기는 번역되어 삽입됩니다",
-    "es": "Mantén pulsado el atajo de dictado y pulsa también {0}: ese dictado se inserta traducido",
-    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0}: esse ditado é inserido traduzido",
-    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}: эта диктовка будет вставлена в переводе",
-    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} : cette dictée est insérée traduite",
-    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}: Dieses Diktat wird übersetzt eingefügt"
   },
   "Translate into": {
     "ja": "翻訳先",
@@ -6152,15 +6098,6 @@ extension Translations {
     "fr": "30 derniers jours : {0} mots, {1} aujourd’hui",
     "de": "Letzte 30 Tage: {0} Wörter, {1} heute"
   },
-  "Each day you dictate fills a square.": {
-    "ja": "音声入力した日ごとに、マスがひとつ埋まります。",
-    "ko": "받아쓰기를 한 날마다 칸이 하나씩 채워집니다.",
-    "es": "Cada día que dictas llena un cuadro.",
-    "pt": "Cada dia em que você dita preenche um quadrado.",
-    "ru": "Каждый день с диктовкой закрашивает одну клетку.",
-    "fr": "Chaque jour où vous dictez remplit une case.",
-    "de": "Jeder Tag, an dem du diktierst, füllt ein Feld."
-  },
   "Add {0}": {
     "ja": "{0} を追加",
     "ko": "{0} 추가",
@@ -6214,15 +6151,6 @@ extension Translations {
     "ru": "Заново очистить последнюю диктовку: {0}",
     "fr": "Nettoyer à nouveau la dernière dictée : {0}",
     "de": "Letztes Diktat erneut bereinigen: {0}"
-  },
-  "Cleans up or translates the transcript again (one clean-up request) and copies the result": {
-    "ja": "文字起こしをもう一度整形または翻訳し（整形リクエスト1回分）、結果をコピーします",
-    "ko": "받아쓴 원문을 다시 다듬거나 번역하고(다듬기 요청 1회) 결과를 복사합니다",
-    "es": "Vuelve a limpiar o traduce la transcripción (una solicitud de limpieza) y copia el resultado",
-    "pt": "Limpa de novo ou traduz a transcrição (uma solicitação de limpeza) e copia o resultado",
-    "ru": "Заново очищает или переводит расшифровку (один запрос очистки) и копирует результат",
-    "fr": "Nettoie à nouveau ou traduit la transcription (une requête de nettoyage) et copie le résultat",
-    "de": "Bereinigt oder übersetzt die Transkription erneut (eine Bereinigungsanfrage) und kopiert das Ergebnis"
   },
   "Copy link": {
     "ja": "リンクをコピー",
@@ -6575,15 +6503,6 @@ extension Translations {
     "fr": "Annuler la dernière insertion",
     "de": "Letzte Einfügung widerrufen"
   },
-  "Redo clean-up": {
-    "ja": "整形し直す",
-    "ko": "다시 다듬기",
-    "es": "Rehacer limpieza",
-    "pt": "Refazer limpeza",
-    "ru": "Очистить заново",
-    "fr": "Refaire le nettoyage",
-    "de": "Erneut bereinigen"
-  },
   "Links can't start dictation — turn it on in Settings → Shortcut": {
     "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
     "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 단축키에서 켜세요",
@@ -6872,15 +6791,6 @@ extension Translations {
     "fr": "Le mode hors ligne requiert le modèle vocal",
     "de": "Offline braucht das Sprachmodell"
   },
-  "On · {0}": {
-    "ja": "オン · {0}",
-    "ko": "켬 · {0}",
-    "es": "Activado · {0}",
-    "pt": "Ligado · {0}",
-    "ru": "Вкл. · {0}",
-    "fr": "Activé · {0}",
-    "de": "An · {0}"
-  },
   "Expand": {
     "ja": "展開",
     "ko": "펼치기",
@@ -7033,6 +6943,834 @@ extension Translations {
     "ru": "Фрагментов: {0}",
     "fr": "{0} extraits",
     "de": "{0} Textbausteine"
+  },
+  "How text lands, what happens while you talk, and the app itself": {
+    "ja": "文字の入り方、話している間の動き、そしてアプリ自体",
+    "ko": "텍스트가 들어가는 방식, 말하는 동안의 동작, 그리고 앱 자체",
+    "es": "Cómo llega el texto, qué pasa mientras hablas y la propia app",
+    "pt": "Como o texto chega, o que acontece enquanto você fala e o próprio app",
+    "ru": "Как вставляется текст, что происходит, пока вы говорите, и само приложение",
+    "fr": "Comment le texte arrive, ce qui se passe pendant que vous parlez, et l’app elle-même",
+    "de": "Wie Text eingefügt wird, was beim Sprechen passiert, und die App selbst"
+  },
+  "Hold a key to talk. Add keys to translate or edit by voice.": {
+    "ja": "キーを押したまま話します。キーを追加すると、翻訳や音声での編集もできます。",
+    "ko": "키를 누른 채 말하세요. 키를 더하면 번역하거나 음성으로 편집할 수 있습니다.",
+    "es": "Mantén una tecla para hablar. Añade teclas para traducir o editar por voz.",
+    "pt": "Segure uma tecla para falar. Adicione teclas para traduzir ou editar por voz.",
+    "ru": "Удерживайте клавишу и говорите. Добавьте клавиши для перевода или правки голосом.",
+    "fr": "Maintenez une touche pour parler. Ajoutez des touches pour traduire ou modifier à la voix.",
+    "de": "Taste halten zum Sprechen. Weitere Tasten zum Übersetzen oder Bearbeiten per Stimme."
+  },
+  "Names to spell right, how clean-up writes, and translation": {
+    "ja": "正しく書く名前、整形の書き方、そして翻訳",
+    "ko": "정확히 써야 할 이름, 다듬기 방식, 그리고 번역",
+    "es": "Nombres bien escritos, cómo escribe la limpieza y la traducción",
+    "pt": "Nomes escritos certo, como a limpeza escreve e a tradução",
+    "ru": "Имена без ошибок, как пишет очистка, и перевод",
+    "fr": "Les noms à bien écrire, le style du nettoyage, et la traduction",
+    "de": "Namen richtig schreiben, wie die Bereinigung formuliert, und Übersetzung"
+  },
+  "Different clean-up and layout for the apps you dictate into": {
+    "ja": "音声入力するアプリごとに、整形とレイアウトを変える",
+    "ko": "받아쓰는 앱마다 다른 다듬기와 레이아웃",
+    "es": "Limpieza y formato distintos para cada app en la que dictas",
+    "pt": "Limpeza e formato diferentes para cada app em que você dita",
+    "ru": "Своя очистка и оформление для каждого приложения, куда вы диктуете",
+    "fr": "Un nettoyage et une mise en forme propres à chaque app où vous dictez",
+    "de": "Eigene Bereinigung und Formatierung für die Apps, in die Sie diktieren"
+  },
+  "Where your audio and text go, with your own API keys": {
+    "ja": "音声とテキストの送り先。あなた自身の API キーで",
+    "ko": "오디오와 텍스트를 보낼 곳, 직접 발급한 API 키로",
+    "es": "Adónde van tu audio y tu texto, con tus propias claves de API",
+    "pt": "Para onde vão seu áudio e seu texto, com suas próprias chaves de API",
+    "ru": "Куда отправляются аудио и текст — с вашими собственными ключами API",
+    "fr": "Où vont votre audio et votre texte, avec vos propres clés d’API",
+    "de": "Wohin Ihr Audio und Text gehen, mit Ihren eigenen API-Schlüsseln"
+  },
+  "What turns speech into text, and what cleans it up": {
+    "ja": "音声を文字にするもの、それを整えるもの",
+    "ko": "음성을 텍스트로 바꾸는 것, 그리고 다듬는 것",
+    "es": "Qué convierte la voz en texto y qué lo limpia",
+    "pt": "O que transforma a fala em texto e o que a limpa",
+    "ru": "Что превращает речь в текст и что его очищает",
+    "fr": "Ce qui transforme la parole en texte, et ce qui le nettoie",
+    "de": "Was Sprache in Text verwandelt und was ihn bereinigt"
+  },
+  "{0} dictations · {1}": {
+    "ja": "{0} 件の音声入力 · {1}",
+    "ko": "받아쓰기 {0}개 · {1}",
+    "es": "{0} dictados · {1}",
+    "pt": "{0} ditados · {1}",
+    "ru": "Диктовок: {0} · {1}",
+    "fr": "{0} dictées · {1}",
+    "de": "{0} Diktate · {1}"
+  },
+  "Let go, and clean text appears at your cursor.": {
+    "ja": "離すと、整ったテキストがカーソル位置に現れます。",
+    "ko": "손을 떼면 다듬어진 텍스트가 커서 위치에 나타납니다.",
+    "es": "Suelta y el texto limpio aparece en tu cursor.",
+    "pt": "Solte, e o texto limpo aparece no seu cursor.",
+    "ru": "Отпустите — и чистый текст появится у курсора.",
+    "fr": "Relâchez, et le texte propre apparaît à votre curseur.",
+    "de": "Loslassen, und sauberer Text erscheint an Ihrem Cursor."
+  },
+  "Get started": {
+    "ja": "はじめに",
+    "ko": "시작하기",
+    "es": "Primeros pasos",
+    "pt": "Primeiros passos",
+    "ru": "Начало работы",
+    "fr": "Pour commencer",
+    "de": "Erste Schritte"
+  },
+  "{0} of {1}": {
+    "ja": "{0}/{1}",
+    "ko": "{0}/{1}",
+    "es": "{0} de {1}",
+    "pt": "{0} de {1}",
+    "ru": "{0} из {1}",
+    "fr": "{0} sur {1}",
+    "de": "{0} von {1}"
+  },
+  "Add an API key": {
+    "ja": "API キーを追加",
+    "ko": "API 키 추가",
+    "es": "Añadir una clave de API",
+    "pt": "Adicionar uma chave de API",
+    "ru": "Добавить ключ API",
+    "fr": "Ajouter une clé d’API",
+    "de": "API-Schlüssel hinzufügen"
+  },
+  "Allow the microphone": {
+    "ja": "マイクを許可",
+    "ko": "마이크 허용",
+    "es": "Permitir el micrófono",
+    "pt": "Permitir o microfone",
+    "ru": "Разрешить микрофон",
+    "fr": "Autoriser le micro",
+    "de": "Mikrofon erlauben"
+  },
+  "Allow Accessibility": {
+    "ja": "アクセシビリティを許可",
+    "ko": "손쉬운 사용 허용",
+    "es": "Permitir Accesibilidad",
+    "pt": "Permitir Acessibilidade",
+    "ru": "Разрешить универсальный доступ",
+    "fr": "Autoriser l’accessibilité",
+    "de": "Bedienungshilfen erlauben"
+  },
+  "Allow keyboard & paste": {
+    "ja": "キーボードと貼り付けを許可",
+    "ko": "키보드 및 붙여넣기 허용",
+    "es": "Permitir teclado y pegado",
+    "pt": "Permitir teclado e colagem",
+    "ru": "Разрешить клавиатуру и вставку",
+    "fr": "Autoriser le clavier et le collage",
+    "de": "Tastatur und Einfügen erlauben"
+  },
+  "Try your first dictation": {
+    "ja": "最初の音声入力を試す",
+    "ko": "첫 받아쓰기 해 보기",
+    "es": "Prueba tu primer dictado",
+    "pt": "Faça seu primeiro ditado",
+    "ru": "Попробуйте первую диктовку",
+    "fr": "Essayez votre première dictée",
+    "de": "Erstes Diktat ausprobieren"
+  },
+  "Needed for dictation": {
+    "ja": "音声入力に必要",
+    "ko": "받아쓰기에 필요함",
+    "es": "Necesario para dictar",
+    "pt": "Necessário para ditar",
+    "ru": "Нужно для диктовки",
+    "fr": "Nécessaire pour la dictée",
+    "de": "Für das Diktieren nötig"
+  },
+  "Modes": {
+    "ja": "モード",
+    "ko": "모드",
+    "es": "Modos",
+    "pt": "Modos",
+    "ru": "Режимы",
+    "fr": "Modes",
+    "de": "Modi"
+  },
+  "Translate": {
+    "ja": "翻訳",
+    "ko": "번역",
+    "es": "Traducir",
+    "pt": "Traduzir",
+    "ru": "Перевод",
+    "fr": "Traduire",
+    "de": "Übersetzen"
+  },
+  "Edit selection": {
+    "ja": "選択範囲を編集",
+    "ko": "선택 영역 편집",
+    "es": "Editar selección",
+    "pt": "Editar seleção",
+    "ru": "Правка выделения",
+    "fr": "Modifier la sélection",
+    "de": "Auswahl bearbeiten"
+  },
+  "Live preview": {
+    "ja": "ライブプレビュー",
+    "ko": "실시간 미리보기",
+    "es": "Vista previa en vivo",
+    "pt": "Pré-visualização ao vivo",
+    "ru": "Предпросмотр",
+    "fr": "Aperçu en direct",
+    "de": "Live-Vorschau"
+  },
+  "Learn my style": {
+    "ja": "文体を学習",
+    "ko": "내 문체 학습",
+    "es": "Aprender mi estilo",
+    "pt": "Aprender meu estilo",
+    "ru": "Изучать мой стиль",
+    "fr": "Apprendre mon style",
+    "de": "Meinen Stil lernen"
+  },
+  "While you speak": {
+    "ja": "話している間に",
+    "ko": "말하는 동안",
+    "es": "Mientras hablas",
+    "pt": "Enquanto você fala",
+    "ru": "Пока вы говорите",
+    "fr": "Pendant que vous parlez",
+    "de": "Während Sie sprechen"
+  },
+  "From what you send": {
+    "ja": "送信した文章から",
+    "ko": "보낸 글에서",
+    "es": "De lo que envías",
+    "pt": "Do que você envia",
+    "ru": "По тому, что вы отправляете",
+    "fr": "D’après ce que vous envoyez",
+    "de": "Aus dem, was Sie senden"
+  },
+  "Ready · {0}": {
+    "ja": "準備完了 · {0}",
+    "ko": "준비됨 · {0}",
+    "es": "Listo · {0}",
+    "pt": "Pronto · {0}",
+    "ru": "Готово · {0}",
+    "fr": "Prêt · {0}",
+    "de": "Bereit · {0}"
+  },
+  "Needs setup": {
+    "ja": "設定が必要",
+    "ko": "설정 필요",
+    "es": "Requiere configuración",
+    "pt": "Precisa de configuração",
+    "ru": "Нужна настройка",
+    "fr": "Configuration requise",
+    "de": "Einrichtung nötig"
+  },
+  "Voice": {
+    "ja": "音声",
+    "ko": "음성",
+    "es": "Voz",
+    "pt": "Voz",
+    "ru": "Голос",
+    "fr": "Voix",
+    "de": "Stimme"
+  },
+  "Your cursor": {
+    "ja": "カーソル",
+    "ko": "커서",
+    "es": "Tu cursor",
+    "pt": "Seu cursor",
+    "ru": "Ваш курсор",
+    "fr": "Votre curseur",
+    "de": "Ihr Cursor"
+  },
+  "Add a provider": {
+    "ja": "プロバイダを追加",
+    "ko": "제공업체 추가",
+    "es": "Añadir un proveedor",
+    "pt": "Adicionar um provedor",
+    "ru": "Добавить провайдера",
+    "fr": "Ajouter un fournisseur",
+    "de": "Anbieter hinzufügen"
+  },
+  "Failing": {
+    "ja": "接続エラー",
+    "ko": "연결 실패",
+    "es": "Con fallos",
+    "pt": "Com falha",
+    "ru": "Сбой",
+    "fr": "En échec",
+    "de": "Fehlerhaft"
+  },
+  "{0} connected": {
+    "ja": "{0} 件接続済み",
+    "ko": "{0}개 연결됨",
+    "es": "{0} conectados",
+    "pt": "{0} conectados",
+    "ru": "Подключено: {0}",
+    "fr": "{0} connectés",
+    "de": "{0} verbunden"
+  },
+  "Open source · MIT licence": {
+    "ja": "オープンソース · MIT ライセンス",
+    "ko": "오픈 소스 · MIT 라이선스",
+    "es": "Código abierto · licencia MIT",
+    "pt": "Código aberto · licença MIT",
+    "ru": "Открытый код · лицензия MIT",
+    "fr": "Open source · licence MIT",
+    "de": "Open Source · MIT-Lizenz"
+  },
+  "Bottom": {
+    "ja": "下",
+    "ko": "아래",
+    "es": "Abajo",
+    "pt": "Embaixo",
+    "ru": "Снизу",
+    "fr": "En bas",
+    "de": "Unten"
+  },
+  "Top": {
+    "ja": "上",
+    "ko": "위",
+    "es": "Arriba",
+    "pt": "Em cima",
+    "ru": "Сверху",
+    "fr": "En haut",
+    "de": "Oben"
+  },
+  "Near the text": {
+    "ja": "テキストの近く",
+    "ko": "텍스트 옆",
+    "es": "Junto al texto",
+    "pt": "Perto do texto",
+    "ru": "Рядом с текстом",
+    "fr": "Près du texte",
+    "de": "Beim Text"
+  },
+  "um so I think we should, uh, ship it Friday": {
+    "ja": "えっと、たぶん、あの、金曜に出せばいいと思う",
+    "ko": "음 그러니까 우리, 어, 금요일에 내면 될 것 같아",
+    "es": "em, o sea, creo que deberíamos, eh, lanzarlo el viernes",
+    "pt": "hum, então acho que a gente devia, é, lançar na sexta",
+    "ru": "э-э, ну, думаю, нам стоит, м-м, выпустить в пятницу",
+    "fr": "euh, alors je pense qu’on devrait, euh, livrer vendredi",
+    "de": "ähm, also ich denke, wir sollten, äh, Freitag releasen"
+  },
+  "So I think we should ship it Friday.": {
+    "ja": "たぶん金曜に出せばいいと思う。",
+    "ko": "우리 금요일에 내면 될 것 같아.",
+    "es": "Creo que deberíamos lanzarlo el viernes.",
+    "pt": "Acho que a gente devia lançar na sexta.",
+    "ru": "Думаю, нам стоит выпустить в пятницу.",
+    "fr": "Je pense qu’on devrait livrer vendredi.",
+    "de": "Ich denke, wir sollten Freitag releasen."
+  },
+  "I think we should ship it on Friday.": {
+    "ja": "金曜日にリリースするのがよいと思います。",
+    "ko": "금요일에 출시하는 것이 좋겠습니다.",
+    "es": "Creo que deberíamos lanzarlo el viernes.",
+    "pt": "Acho que devemos lançá-lo na sexta-feira.",
+    "ru": "Думаю, нам стоит выпустить это в пятницу.",
+    "fr": "Je pense que nous devrions livrer vendredi.",
+    "de": "Ich denke, wir sollten es am Freitag veröffentlichen."
+  },
+  "AI clean-up": {
+    "ja": "AI 整形",
+    "ko": "AI 다듬기",
+    "es": "Limpieza con IA",
+    "pt": "Limpeza com IA",
+    "ru": "Очистка ИИ",
+    "fr": "Nettoyage par IA",
+    "de": "KI-Bereinigung"
+  },
+  "Open source · MIT": {
+    "ja": "オープンソース · MIT",
+    "ko": "오픈 소스 · MIT",
+    "es": "Código abierto · MIT",
+    "pt": "Código aberto · MIT",
+    "ru": "Открытый код · MIT",
+    "fr": "Open source · MIT",
+    "de": "Open Source · MIT"
+  },
+  "Add names, products, jargon": {
+    "ja": "人名、製品名、専門用語を追加",
+    "ko": "이름, 제품명, 전문 용어 추가",
+    "es": "Añade nombres, productos, jerga",
+    "pt": "Adicione nomes, produtos, jargões",
+    "ru": "Добавьте имена, продукты, жаргон",
+    "fr": "Ajoutez des noms, des produits, du jargon",
+    "de": "Namen, Produkte, Fachbegriffe hinzufügen"
+  },
+  "Release to finish": {
+    "ja": "離すと終了",
+    "ko": "놓으면 종료",
+    "es": "Suelta para terminar",
+    "pt": "Solte para terminar",
+    "ru": "Отпустите, чтобы закончить",
+    "fr": "Relâchez pour terminer",
+    "de": "Loslassen zum Beenden"
+  },
+  "Tap {0} to finish": {
+    "ja": "{0} をタップして終了",
+    "ko": "{0}을(를) 탭하여 종료",
+    "es": "Toca {0} para terminar",
+    "pt": "Toque em {0} para terminar",
+    "ru": "Нажмите {0}, чтобы закончить",
+    "fr": "Touchez {0} pour terminer",
+    "de": "{0} tippen zum Beenden"
+  },
+  "Transcribing…": {
+    "ja": "文字起こし中…",
+    "ko": "받아쓰는 중…",
+    "es": "Transcribiendo…",
+    "pt": "Transcrevendo…",
+    "ru": "Распознавание…",
+    "fr": "Transcription…",
+    "de": "Wird transkribiert…"
+  },
+  "Earlier": {
+    "ja": "それ以前",
+    "ko": "이전",
+    "es": "Anteriores",
+    "pt": "Anteriores",
+    "ru": "Ранее",
+    "fr": "Plus tôt",
+    "de": "Früher"
+  },
+  "Hold {0} to dictate": {
+    "ja": "{0} を押したまま音声入力",
+    "ko": "{0}을(를) 누른 채 받아쓰기",
+    "es": "Mantén {0} para dictar",
+    "pt": "Segure {0} para ditar",
+    "ru": "Удерживайте {0} для диктовки",
+    "fr": "Maintenez {0} pour dicter",
+    "de": "{0} halten zum Diktieren"
+  },
+  "Recordings: {0}": {
+    "ja": "録音: {0}",
+    "ko": "녹음: {0}",
+    "es": "Grabaciones: {0}",
+    "pt": "Gravações: {0}",
+    "ru": "Записи: {0}",
+    "fr": "Enregistrements : {0}",
+    "de": "Aufnahmen: {0}"
+  },
+  "Right": {
+    "ja": "右",
+    "ko": "오른쪽",
+    "es": "derecha",
+    "pt": "direita",
+    "ru": "правый",
+    "fr": "droite",
+    "de": "rechts"
+  },
+  "Left": {
+    "ja": "左",
+    "ko": "왼쪽",
+    "es": "izquierda",
+    "pt": "esquerda",
+    "ru": "левый",
+    "fr": "gauche",
+    "de": "links"
+  },
+  "No key needed": {
+    "ja": "キー不要",
+    "ko": "키 필요 없음",
+    "es": "Sin clave",
+    "pt": "Sem chave",
+    "ru": "Ключ не нужен",
+    "fr": "Aucune clé requise",
+    "de": "Kein Schlüssel nötig"
+  },
+  "Right {0}": {
+    "ja": "右{0}",
+    "ko": "오른쪽 {0}",
+    "es": "{0} derecha",
+    "pt": "{0} direita",
+    "ru": "Правый {0}",
+    "fr": "{0} droite",
+    "de": "{0} rechts"
+  },
+  "Left {0}": {
+    "ja": "左{0}",
+    "ko": "왼쪽 {0}",
+    "es": "{0} izquierda",
+    "pt": "{0} esquerda",
+    "ru": "Левый {0}",
+    "fr": "{0} gauche",
+    "de": "{0} links"
+  },
+  "{0} dictations": {
+    "ja": "{0} 件の音声入力",
+    "ko": "받아쓰기 {0}개",
+    "es": "{0} dictados",
+    "pt": "{0} ditados",
+    "ru": "Диктовок: {0}",
+    "fr": "{0} dictées",
+    "de": "{0} Diktate"
+  },
+  "1 dictation": {
+    "ja": "1 件の音声入力",
+    "ko": "받아쓰기 1개",
+    "es": "1 dictado",
+    "pt": "1 ditado",
+    "ru": "1 диктовка",
+    "fr": "1 dictée",
+    "de": "1 Diktat"
+  },
+  "More actions": {
+    "ja": "その他の操作",
+    "ko": "기타 작업",
+    "es": "Más acciones",
+    "pt": "Mais ações",
+    "ru": "Другие действия",
+    "fr": "Plus d’actions",
+    "de": "Weitere Aktionen"
+  },
+  "Details": {
+    "ja": "詳細",
+    "ko": "세부 정보",
+    "es": "Detalles",
+    "pt": "Detalhes",
+    "ru": "Подробности",
+    "fr": "Détails",
+    "de": "Details"
+  },
+  "Went to": {
+    "ja": "送り先",
+    "ko": "전달 위치",
+    "es": "Destino",
+    "pt": "Destino",
+    "ru": "Куда ушёл текст",
+    "fr": "Destination",
+    "de": "Ziel"
+  },
+  "Ready after": {
+    "ja": "離してから完成まで",
+    "ko": "떼고 나서 완료까지",
+    "es": "Listo tras",
+    "pt": "Pronto após",
+    "ru": "Готово через",
+    "fr": "Prêt après",
+    "de": "Fertig nach"
+  },
+  "Transcription": {
+    "ja": "文字起こし",
+    "ko": "변환",
+    "es": "Transcripción",
+    "pt": "Transcrição",
+    "ru": "Распознавание",
+    "fr": "Transcription",
+    "de": "Transkription"
+  },
+  " (first token {0})": {
+    "ja": "（最初のトークン {0}）",
+    "ko": " (첫 토큰 {0})",
+    "es": " (primer token {0})",
+    "pt": " (primeiro token {0})",
+    "ru": " (первый токен {0})",
+    "fr": " (premier jeton {0})",
+    "de": " (erstes Token {0})"
+  },
+  "Clean-up model": {
+    "ja": "整形モデル",
+    "ko": "다듬기 모델",
+    "es": "Modelo de limpieza",
+    "pt": "Modelo de limpeza",
+    "ru": "Модель очистки",
+    "fr": "Modèle de nettoyage",
+    "de": "Bereinigungsmodell"
+  },
+  "{0} (backup)": {
+    "ja": "{0}（予備）",
+    "ko": "{0} (백업)",
+    "es": "{0} (respaldo)",
+    "pt": "{0} (reserva)",
+    "ru": "{0} (резерв)",
+    "fr": "{0} (secours)",
+    "de": "{0} (Backup)"
+  },
+  "Context": {
+    "ja": "コンテキスト",
+    "ko": "맥락",
+    "es": "Contexto",
+    "pt": "Contexto",
+    "ru": "Контекст",
+    "fr": "Contexte",
+    "de": "Kontext"
+  },
+  "Text around the cursor": {
+    "ja": "カーソル周辺のテキストを参照",
+    "ko": "커서 주변 텍스트 참고",
+    "es": "Texto alrededor del cursor",
+    "pt": "Texto ao redor do cursor",
+    "ru": "Текст вокруг курсора",
+    "fr": "Texte autour du curseur",
+    "de": "Text um den Cursor"
+  },
+  "Pasted at the cursor": {
+    "ja": "カーソル位置に貼り付け",
+    "ko": "커서 위치에 붙여넣음",
+    "es": "Pegado en el cursor",
+    "pt": "Colado no cursor",
+    "ru": "Вставлено у курсора",
+    "fr": "Collé au curseur",
+    "de": "Am Cursor eingefügt"
+  },
+  "Typed into the Scratchpad": {
+    "ja": "スクラッチパッドに入力",
+    "ko": "스크래치패드에 입력됨",
+    "es": "Escrito en el bloc de notas",
+    "pt": "Escrito no bloco de notas",
+    "ru": "Записано в черновик",
+    "fr": "Saisi dans le bloc-notes",
+    "de": "In den Notizblock geschrieben"
+  },
+  "Copied (no text field)": {
+    "ja": "コピー（入力欄なし）",
+    "ko": "복사됨(입력란 없음)",
+    "es": "Copiado (sin campo de texto)",
+    "pt": "Copiado (sem campo de texto)",
+    "ru": "Скопировано (нет поля ввода)",
+    "fr": "Copié (aucun champ de texte)",
+    "de": "Kopiert (kein Textfeld)"
+  },
+  "Not pasted, on the clipboard": {
+    "ja": "貼り付けできず、クリップボードにあります",
+    "ko": "붙여넣지 못함, 클립보드에 있음",
+    "es": "No se pegó; está en el portapapeles",
+    "pt": "Não colado; está na área de transferência",
+    "ru": "Не вставлено, в буфере обмена",
+    "fr": "Non collé, dans le presse-papiers",
+    "de": "Nicht eingefügt, in der Zwischenablage"
+  },
+  "Now: {0}": {
+    "ja": "現在: {0}",
+    "ko": "현재: {0}",
+    "es": "Ahora: {0}",
+    "pt": "Agora: {0}",
+    "ru": "Сейчас: {0}",
+    "fr": "Actuel : {0}",
+    "de": "Aktuell: {0}"
+  },
+  "Hold the dictation shortcut and press {0} too to translate that dictation": {
+    "ja": "音声入力のショートカットを押したまま {0} も押すと、その音声入力を翻訳します",
+    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 그 받아쓰기를 번역합니다",
+    "es": "Mantén pulsado el atajo de dictado y pulsa también {0} para traducir ese dictado",
+    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0} para traduzir esse ditado",
+    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}, чтобы перевести эту диктовку",
+    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} pour traduire cette dictée",
+    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}, um dieses Diktat zu übersetzen"
+  },
+  "Your own rules for clean-up, one per line": {
+    "ja": "整形のための自分のルールを1行に1つずつ",
+    "ko": "다듬기에 쓸 나만의 규칙을 한 줄에 하나씩",
+    "es": "Tus propias reglas para la limpieza, una por línea",
+    "pt": "Suas próprias regras para a limpeza, uma por linha",
+    "ru": "Ваши правила для очистки, по одному в строке",
+    "fr": "Vos propres règles de nettoyage, une par ligne",
+    "de": "Deine eigenen Regeln für die Bereinigung, eine pro Zeile"
+  },
+  "Never use bullet lists": {
+    "ja": "箇条書きは使わない",
+    "ko": "글머리 기호 목록 쓰지 않기",
+    "es": "Nunca uses listas con viñetas",
+    "pt": "Nunca use listas com marcadores",
+    "ru": "Никогда не используй маркированные списки",
+    "fr": "Jamais de listes à puces",
+    "de": "Keine Aufzählungen verwenden"
+  },
+  "Keep my casual tone": {
+    "ja": "くだけた口調を残す",
+    "ko": "편한 말투 유지",
+    "es": "Mantén mi tono informal",
+    "pt": "Mantenha meu tom informal",
+    "ru": "Сохраняй мой разговорный тон",
+    "fr": "Garde mon ton décontracté",
+    "de": "Meinen lockeren Ton beibehalten"
+  },
+  "Keep technical terms lowercase": {
+    "ja": "専門用語は小文字のまま",
+    "ko": "기술 용어는 소문자로",
+    "es": "Deja los términos técnicos en minúsculas",
+    "pt": "Deixe termos técnicos em minúsculas",
+    "ru": "Пиши технические термины строчными",
+    "fr": "Termes techniques en minuscules",
+    "de": "Fachbegriffe kleinschreiben"
+  },
+  "Add “{0}”": {
+    "ja": "「{0}」を追加",
+    "ko": "“{0}” 추가",
+    "es": "Añadir «{0}»",
+    "pt": "Adicionar “{0}”",
+    "ru": "Добавить «{0}»",
+    "fr": "Ajouter « {0} »",
+    "de": "„{0}“ hinzufügen"
+  },
+  "e.g. “Use a more formal tone”": {
+    "ja": "例：「もっと丁寧な口調で」",
+    "ko": "예: “더 격식 있는 말투로”",
+    "es": "p. ej., «Usa un tono más formal»",
+    "pt": "ex.: “Use um tom mais formal”",
+    "ru": "Например: «Пиши более официально»",
+    "fr": "p. ex. « Adopte un ton plus formel »",
+    "de": "z. B. „Einen förmlicheren Ton verwenden“"
+  },
+  "Your providers": {
+    "ja": "使用中のプロバイダ",
+    "ko": "내 제공업체",
+    "es": "Tus proveedores",
+    "pt": "Seus provedores",
+    "ru": "Ваши провайдеры",
+    "fr": "Vos fournisseurs",
+    "de": "Ihre Anbieter"
+  },
+  "Automatic host": {
+    "ja": "ホストは自動",
+    "ko": "호스트 자동",
+    "es": "Host automático",
+    "pt": "Host automático",
+    "ru": "Хост автоматически",
+    "fr": "Hébergeur automatique",
+    "de": "Host automatisch"
+  },
+  "Host: {0}": {
+    "ja": "ホスト: {0}",
+    "ko": "호스트: {0}",
+    "es": "Host: {0}",
+    "pt": "Host: {0}",
+    "ru": "Хост: {0}",
+    "fr": "Hébergeur : {0}",
+    "de": "Host: {0}"
+  },
+  "Choose the provider and the model": {
+    "ja": "プロバイダとモデルを選択",
+    "ko": "제공업체와 모델 선택",
+    "es": "Elige el proveedor y el modelo",
+    "pt": "Escolha o provedor e o modelo",
+    "ru": "Выбрать провайдера и модель",
+    "fr": "Choisir le fournisseur et le modèle",
+    "de": "Anbieter und Modell wählen"
+  },
+  "Search or type a model ID": {
+    "ja": "検索、またはモデル ID を入力",
+    "ko": "검색하거나 모델 ID 입력",
+    "es": "Busca o escribe un ID de modelo",
+    "pt": "Pesquise ou digite um ID de modelo",
+    "ru": "Поиск или ID модели",
+    "fr": "Rechercher ou saisir un ID de modèle",
+    "de": "Suchen oder Modell-ID eingeben"
+  },
+  "Use “{0}”": {
+    "ja": "「{0}」を使用",
+    "ko": "“{0}” 사용",
+    "es": "Usar «{0}»",
+    "pt": "Usar “{0}”",
+    "ru": "Использовать «{0}»",
+    "fr": "Utiliser « {0} »",
+    "de": "„{0}“ verwenden"
+  },
+  "Model: {0}, {1}": {
+    "ja": "モデル: {0}、{1}",
+    "ko": "모델: {0}, {1}",
+    "es": "Modelo: {0}, {1}",
+    "pt": "Modelo: {0}, {1}",
+    "ru": "Модель: {0}, {1}",
+    "fr": "Modèle : {0}, {1}",
+    "de": "Modell: {0}, {1}"
+  },
+  "Selected": {
+    "ja": "選択中",
+    "ko": "선택됨",
+    "es": "Seleccionado",
+    "pt": "Selecionado",
+    "ru": "Выбрано",
+    "fr": "Sélectionné",
+    "de": "Ausgewählt"
+  },
+  "English": {
+    "ja": "英語",
+    "ko": "영어",
+    "es": "Inglés",
+    "pt": "Inglês",
+    "ru": "Английский",
+    "fr": "Anglais",
+    "de": "Englisch"
+  },
+  "Simplified Chinese": {
+    "ja": "簡体字中国語",
+    "ko": "중국어(간체)",
+    "es": "Chino simplificado",
+    "pt": "Chinês simplificado",
+    "ru": "Китайский (упрощённый)",
+    "fr": "Chinois simplifié",
+    "de": "Vereinfachtes Chinesisch"
+  },
+  "Japanese": {
+    "ja": "日本語",
+    "ko": "일본어",
+    "es": "Japonés",
+    "pt": "Japonês",
+    "ru": "Японский",
+    "fr": "Japonais",
+    "de": "Japanisch"
+  },
+  "Korean": {
+    "ja": "韓国語",
+    "ko": "한국어",
+    "es": "Coreano",
+    "pt": "Coreano",
+    "ru": "Корейский",
+    "fr": "Coréen",
+    "de": "Koreanisch"
+  },
+  "Spanish": {
+    "ja": "スペイン語",
+    "ko": "스페인어",
+    "es": "Español",
+    "pt": "Espanhol",
+    "ru": "Испанский",
+    "fr": "Espagnol",
+    "de": "Spanisch"
+  },
+  "French": {
+    "ja": "フランス語",
+    "ko": "프랑스어",
+    "es": "Francés",
+    "pt": "Francês",
+    "ru": "Французский",
+    "fr": "Français",
+    "de": "Französisch"
+  },
+  "German": {
+    "ja": "ドイツ語",
+    "ko": "독일어",
+    "es": "Alemán",
+    "pt": "Alemão",
+    "ru": "Немецкий",
+    "fr": "Allemand",
+    "de": "Deutsch"
+  },
+  "Portuguese": {
+    "ja": "ポルトガル語",
+    "ko": "포르투갈어",
+    "es": "Portugués",
+    "pt": "Português",
+    "ru": "Португальский",
+    "fr": "Portugais",
+    "de": "Portugiesisch"
+  },
+  "Russian": {
+    "ja": "ロシア語",
+    "ko": "러시아어",
+    "es": "Ruso",
+    "pt": "Russo",
+    "ru": "Русский",
+    "fr": "Russe",
+    "de": "Russisch"
   }
 }
 

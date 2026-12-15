@@ -129,6 +129,8 @@ final class InputLevels: ObservableObject {
 final class ProcessingBar: ObservableObject {
     @Published private(set) var shown: Double = 0
     private var progress = ProcessingProgress(polishes: true)
+    /// The transcript is in and being cleaned up (the menu-bar panel's stage line, WO-38).
+    var isCleaningUp: Bool { progress.isCleaningUp }
     private var timer: Timer?
     private var lastTick: TimeInterval = 0
 

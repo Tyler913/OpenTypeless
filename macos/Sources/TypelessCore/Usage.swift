@@ -213,53 +213,17 @@ public struct PriceCatalog: Sendable, Equatable, Codable {
     }
 }
 
-/// How the Home page writes money, durations and counts.
+/// How the Home page writes money, durations and counts, in the UI language's separators (`LocalNumbers`).
 public enum UsageFormat {
-    /// Fixed-point with `digits` decimals, then trailing zeros dropped down to `minimumDigits`; "," groups thousands.
-    private static func format(_ value: Double, digits: Int, minimumDigits: Int? = nil, grouping: Bool = true) -> String {
-        // Rounded half away from zero, as the Windows app does ("%.2f" alone rounds 4.125 to 4.12, Windows to 4.13); the
-        // nudge keeps a half stored just under it (0.175 as 0.17499…) from rounding down.
-        let scale = pow(10, Double(digits))
-        let rounded = (abs(value) * scale + 1e-7).rounded(.toNearestOrAwayFromZero) / scale * (value < 0 ? -1 : 1)
-        var text = String(format: "%.\(digits)f", rounded)
-        if let minimumDigits, let dot = text.firstIndex(of: ".") {
-            while text.last == "0", text.distance(from: dot, to: text.endIndex) - 1 > minimumDigits { text.removeLast() }
-            if text.last == "." { text.removeLast() }
-        }
-        guard grouping else { return text }
-        let integer = text.prefix { $0 != "." }
-        let fraction = text.dropFirst(integer.count)
-        var grouped = ""
-        for (i, digit) in integer.enumerated() {
-            if i > 0, (integer.count - i) % 3 == 0 { grouped.append(",") }
-            grouped.append(digit)
-        }
-        return grouped + fraction
-    }
-
     /// "$0", "< $0.0001", "$0.0042", "$0.034", "$1.20", "$1,234.50": enough digits to see small amounts.
-    public static func money(_ usd: Double) -> String {
-        if usd <= 0 { return "$0" }
-        if usd < 0.0001 { return "< $0.0001" }
-        let digits = usd < 0.01 ? 4 : usd < 1 ? 3 : 2
-        return "$" + format(usd, digits: digits)
-    }
+    public static func money(_ usd: Double) -> String { LocalNumbers.current.money(usd) }
 
     /// An amount summed over many dictations (Home's spend, the month in the menu-bar panel, a limit's caption), in
     /// cents: "$0", "<$0.01", "$0.18", "$1,234.50". `money` keeps the precision of a single dictation's cost.
-    public static func spend(_ usd: Double) -> String {
-        if !(usd > 0) { return "$0" }
-        if usd < 0.005 { return "<$0.01" }
-        // Rounded half away from zero; the nudge keeps 0.175 (stored as 0.17499…) from rounding down.
-        let cents = Int64((usd * 100 + 1e-7).rounded(.toNearestOrAwayFromZero))
-        let fraction = cents % 100
-        return "$" + format(Double(cents / 100), digits: 0) + "." + (fraction < 10 ? "0" : "") + String(fraction)
-    }
+    public static func spend(_ usd: Double) -> String { LocalNumbers.current.spend(usd) }
 
     /// A price per million tokens or per minute: "$0.75", "$0.006", "$15" (no rounding up to cents).
-    public static func rate(_ usd: Double) -> String {
-        "$" + (usd >= 1 ? format(usd, digits: 2, minimumDigits: 0) : format(usd, digits: 6, minimumDigits: 0, grouping: false))
-    }
+    public static func rate(_ usd: Double) -> String { LocalNumbers.current.rate(usd) }
 
     /// "45 s", "12 min", "3 h 12 min", "26 h" (Chinese: "45 秒", "12 分钟", "3 小时 12 分钟").
     public static func duration(_ seconds: Double) -> String {
@@ -269,12 +233,14 @@ public enum UsageFormat {
         if minutes < 60 { return L("\(minutes) 分钟", "\(minutes) min") }
         let hours = minutes / 60
         let rest = minutes % 60
-        if hours >= 24 || rest == 0 { return L("\(hours) 小时", "\(hours) h") }
-        return L("\(hours) 小时 \(rest) 分钟", "\(hours) h \(rest) min")
+        // Grouped as counts are ("1,250 h"); minutes and seconds never reach a thousand.
+        let h = count(hours)
+        if hours >= 24 || rest == 0 { return L("\(h) 小时", "\(h) h") }
+        return L("\(h) 小时 \(rest) 分钟", "\(h) h \(rest) min")
     }
 
     /// "12,345"
-    public static func count(_ value: Int) -> String { format(Double(value), digits: 0) }
+    public static func count(_ value: Int) -> String { LocalNumbers.current.count(value) }
 
     /// Today in one line, for the menu-bar panel: "1,240 words · 9 min saved", only the words while speaking hasn't saved
     /// a second yet, and nil before the day's first dictation.

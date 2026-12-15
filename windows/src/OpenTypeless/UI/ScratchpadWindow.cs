@@ -56,6 +56,7 @@ public sealed class ScratchpadWindow : Window
     private TextBox _editor = null!;
     private TextBlock _edited = null!;
     private Button _copy = null!;
+    private Button _delete = null!;
     private Grid _note = null!;
     private StackPanel _empty = null!;
     private Grid _undoBar = null!;
@@ -159,7 +160,8 @@ public sealed class ScratchpadWindow : Window
             },
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(260) },
+                // The list 240 wide (round 9 §4.12), the editor on a card beside it.
+                new ColumnDefinition { Width = new GridLength(ListWidth) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
         };
@@ -182,7 +184,8 @@ public sealed class ScratchpadWindow : Window
     }
 
     /// <summary>
-    /// New note as the first row, the notes, and Undo after a delete. The window's name is the title bar's alone.
+    /// The notes in day groups, and Undo after a delete. The window's name is the title bar's alone; New note is on the
+    /// editor card's command row (round 9 §4.12: round 5's lone "+" row is gone).
     /// </summary>
     private Grid Sidebar()
     {
@@ -190,21 +193,17 @@ public sealed class ScratchpadWindow : Window
         {
             RowDefinitions =
             {
-                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
 
-        grid.Children.Add(NewNoteRow());
-
         _list = new ListView { SelectionMode = ListViewSelectionMode.Single, Padding = new Thickness(0, 0, 0, 8) };
         _list.SelectionChanged += (_, _) =>
         {
             // Only a click: the list is also rebuilt and selected from code, which changes nothing here.
-            if (_list.SelectedItem is ListViewItem { Tag: string id } && id != _selectedId) Select(id);
+            if (_list.SelectedItem is ListViewItem { Tag: string id } && !IsGroupKey(id) && id != _selectedId) Select(id);
         };
-        Grid.SetRow(_list, 1);
         grid.Children.Add(_list);
 
         _undoBar = new Grid { Padding = new Thickness(Space.L, Space.S, Space.M, Space.M), Visibility = Visibility.Collapsed };
@@ -217,17 +216,16 @@ public sealed class ScratchpadWindow : Window
         undo.Click += (_, _) => Undo();
         Grid.SetColumn(undo, 1);
         _undoBar.Children.Add(undo);
-        Grid.SetRow(_undoBar, 2);
+        Grid.SetRow(_undoBar, 1);
         grid.Children.Add(_undoBar);
         return grid;
     }
 
     /// <summary>
-    /// The sidebar's first row, as Mail's and Sticky Notes' "New …" at the top of their lists: the + glyph and its name on
-    /// a full-width button that sits like the notes under it (the same inset, the glyph on their text's edge) and, like
-    /// them, has no fill until the pointer is over it. Ctrl+N anywhere in the window; the tooltip says so.
+    /// New note on the card's command row, as a command bar's first button: the + glyph and its name, no fill until the
+    /// pointer is over it. Ctrl+N anywhere in the window; the tooltip says so.
     /// </summary>
-    private Button NewNoteRow()
+    private Button NewNoteButton()
     {
         var name = L("新建笔记", "New Note");
         var add = new Button
@@ -238,21 +236,12 @@ public sealed class ScratchpadWindow : Window
                 Spacing = Space.S,
                 Children = { Ui.Icon(Glyphs.Add, IconSize.Medium), Ui.Text(name, TextRole.Body) },
             },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
             Padding = new Thickness(Space.S),
-            Margin = new Thickness(Space.XS, 0, Space.XS, Space.XS),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderBrush = new SolidColorBrush(Colors.Transparent),
             // The tooltip names the shortcut itself, so the accelerator doesn't add it a second time.
             KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden,
         };
-        // A list row's fills under the pointer and when pressed, never a border.
-        var clear = new SolidColorBrush(Colors.Transparent);
-        add.Resources["ButtonBackgroundPointerOver"] = Palette.Theme("SubtleFillColorSecondaryBrush");
-        add.Resources["ButtonBackgroundPressed"] = Palette.Theme("SubtleFillColorTertiaryBrush");
-        add.Resources["ButtonBorderBrushPointerOver"] = clear;
-        add.Resources["ButtonBorderBrushPressed"] = clear;
         ToolTipService.SetToolTip(add, name + " (Ctrl+N)");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, name);
         add.KeyboardAccelerators.Add(new KeyboardAccelerator { Key = Windows.System.VirtualKey.N, Modifiers = Windows.System.VirtualKeyModifiers.Control });
@@ -260,34 +249,33 @@ public sealed class ScratchpadWindow : Window
         return add;
     }
 
-    /// <summary>The selected note on a layer of its own, as in Windows 11 apps: when it was edited, Copy, Delete, the editor.</summary>
+    /// <summary>
+    /// The selected note on a layer of its own, as in Windows 11 apps (round 9 §4.12): a command row along its top (New
+    /// note, when the note was edited, Copy, Delete) and the editor under it.
+    /// </summary>
     private Border Detail()
     {
-        _note = new Grid
-        {
-            RowDefinitions =
-            {
-                new RowDefinition { Height = GridLength.Auto },
-                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-            },
-        };
-        var header = new Grid { Padding = new Thickness(20, Space.XS, Space.S, Space.XS), ColumnSpacing = 2 };
+        _note = new Grid();
+        var header = new Grid { Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS), ColumnSpacing = 2 };
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.Children.Add(NewNoteButton());
         _edited = Ui.Text("", TextRole.Caption, Ui.Secondary);
         _edited.VerticalAlignment = VerticalAlignment.Center;
         _edited.TextTrimming = TextTrimming.CharacterEllipsis;
+        _edited.Margin = new Thickness(Space.S, 0, Space.S, 0);
+        Grid.SetColumn(_edited, 1);
         header.Children.Add(_edited);
         _copy = IconButton(Glyphs.Copy, L("复制笔记", "Copy Note"));
         _copy.Click += (_, _) => CopyNote();
-        Grid.SetColumn(_copy, 1);
+        Grid.SetColumn(_copy, 2);
         header.Children.Add(_copy);
-        var delete = IconButton(Glyphs.Delete, L("删除笔记", "Delete Note"));
-        delete.Click += (_, _) => DeleteNote();
-        Grid.SetColumn(delete, 2);
-        header.Children.Add(delete);
-        _note.Children.Add(header);
+        _delete = IconButton(Glyphs.Delete, L("删除笔记", "Delete Note"));
+        _delete.Click += (_, _) => DeleteNote();
+        Grid.SetColumn(_delete, 3);
+        header.Children.Add(_delete);
 
         // The reading role's size, as on macOS (a text box has no line height to set: it keeps the font's own, about 20).
         var reading = Ui.Text("", TextRole.Reading);
@@ -296,7 +284,8 @@ public sealed class ScratchpadWindow : Window
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             FontSize = reading.FontSize,
-            Padding = new Thickness(20, Space.M, 20, Space.L),
+            // 32 in from the sides and 24 from the top (round 9 §4.12); wider, the column is centred (below).
+            Padding = new Thickness(MinInset, Space.XL, MinInset, Space.L),
             BorderThickness = new Thickness(0),
             Background = new SolidColorBrush(Colors.Transparent),
         };
@@ -317,7 +306,7 @@ public sealed class ScratchpadWindow : Window
         _editor.SizeChanged += (_, e) =>
         {
             var side = EditorInset(e.NewSize.Width);
-            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, Space.M, side, Space.L);
+            if (_editor.Padding.Left != side) _editor.Padding = new Thickness(side, Space.XL, side, Space.L);
         };
         _editor.TextChanged += (_, _) =>
         {
@@ -326,7 +315,6 @@ public sealed class ScratchpadWindow : Window
             var text = FromBox(_editor.Text);
             if (text != FromBox(note.Text)) _store.SetText(text, id);
         };
-        Grid.SetRow(_editor, 1);
         _note.Children.Add(_editor);
 
         _empty = new StackPanel { Spacing = Space.M, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -340,14 +328,23 @@ public sealed class ScratchpadWindow : Window
         create.Click += (_, _) => NewNote();
         _empty.Children.Add(create);
 
-        return new Border
+        var body = new Grid { Children = { _note, _empty } };
+        Grid.SetRow(body, 1);
+        var divider = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Theme("DividerStrokeColorDefaultBrush") };
+        var top = new Grid { Children = { header, divider } };
+        // A whole card, as History's detail (round 9b judge: a layer running into the window's right and bottom edges):
+        // the card's corners and stroke all round, 16 in from the window's right and bottom edges.
+        var card = Card.Make(new Grid
         {
-            Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1, 1, 0, 0),
-            CornerRadius = new CornerRadius(8, 0, 0, 0),
-            Child = new Grid { Children = { _note, _empty } },
-        };
+            RowDefinitions =
+            {
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+            },
+            Children = { top, body },
+        });
+        card.Margin = new Thickness(0, 0, Space.L, Space.L);
+        return card;
     }
 
     /// <summary>An icon button with no fill until the pointer is over it, as in Windows' own toolbars.</summary>
@@ -393,36 +390,149 @@ public sealed class ScratchpadWindow : Window
         if (_selectedId is { } shown && _store.Notes.Note(shown) is { Deleted: null } current) UpdateHeader(current);
     }
 
-    /// <summary>The list as the notes are now: rebuilt when they're in another order, otherwise only the rows' text.</summary>
+    /// <summary>
+    /// The list as the notes are now, in day groups as History's (round 9 §4.12: Today, then Earlier): rebuilt when the
+    /// notes or their groups are in another order, otherwise only the rows' text.
+    /// </summary>
     private void RefreshList()
     {
         var notes = _store.Notes.Notes;
+        var today = notes.Where(IsToday).ToList();
+        var earlier = notes.Where(n => !IsToday(n)).ToList();
+        var keys = new List<string>();
+        if (today.Count > 0) keys.Add(TodayKey);
+        keys.AddRange(today.Select(n => n.Id));
+        if (earlier.Count > 0) keys.Add(EarlierKey);
+        keys.AddRange(earlier.Select(n => n.Id));
+
         var items = _list.Items.OfType<ListViewItem>().ToList();
-        if (!notes.Select(n => (string?)n.Id).SequenceEqual(items.Select(i => i.Tag as string)))
+        if (!keys.Select(k => (string?)k).SequenceEqual(items.Select(i => i.Tag as string)))
         {
             _list.Items.Clear();
-            foreach (var note in notes) _list.Items.Add(new ListViewItem { Tag = note.Id, Content = Row(note), Padding = new Thickness(Space.M, Space.S, Space.M, Space.S) });
+            foreach (var key in keys)
+            {
+                if (IsGroupKey(key))
+                {
+                    _list.Items.Add(GroupHeader(key));
+                    continue;
+                }
+                var item = new ListViewItem
+                {
+                    Tag = key,
+                    MinHeight = RowHeight,
+                    Padding = new Thickness(Space.M, Space.S, Space.M, Space.S),
+                    CornerRadius = new CornerRadius(Radius.Overlay),
+                };
+                StyleSelection(item);
+                _list.Items.Add(item);
+            }
+            items = _list.Items.OfType<ListViewItem>().ToList();
         }
-        else
+        foreach (var item in items)
         {
-            for (var i = 0; i < notes.Count; i++) items[i].Content = Row(notes[i]);
+            if (item.Tag is string id && !IsGroupKey(id) && _store.Notes.Note(id) is { } note) item.Content = Row(note);
         }
         var selected = _list.Items.OfType<ListViewItem>().FirstOrDefault(i => i.Tag as string == _selectedId);
         if (!ReferenceEquals(_list.SelectedItem, selected)) _list.SelectedItem = selected;
     }
 
-    /// <summary>A note in the list: its first line, and when it was last edited.</summary>
+    private const string TodayKey = "#today", EarlierKey = "#earlier";
+
+    /// <summary>A day group's key in the list (note ids are GUIDs, never starting with #).</summary>
+    private static bool IsGroupKey(string key) => key.StartsWith('#');
+
+    private static bool IsToday(ScratchpadNote note) => note.Modified.ToLocalTime().Date == DateTime.Today;
+
+    /// <summary>A day group's title, in caption semibold as History's, never selectable.</summary>
+    private static ListViewItem GroupHeader(string key)
+    {
+        var title = Ui.Text(key == TodayKey ? L("今天", "Today") : L("更早", "Earlier"), TextRole.Caption, Ui.Secondary);
+        title.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, as History's day titles
+        var header = new ListViewItem
+        {
+            Tag = key,
+            Content = title,
+            IsEnabled = false,
+            IsTabStop = false,
+            MinHeight = 0,
+            Padding = new Thickness(Space.M, Space.S, Space.M, Space.XS),
+        };
+        // A title, not a row that's off: full strength.
+        header.Resources["ListViewItemDisabledThemeOpacity"] = 1.0;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(header, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return header;
+    }
+
+    /// <summary>The selected row on the soft selection (round 9), not the accent's, in the overlay radius.</summary>
+    private void StyleSelection(ListViewItem item)
+    {
+        var selection = Brand.SelectionBrush(Brand.ThemeOf(_list));
+        item.Resources["ListViewItemBackgroundSelected"] = selection;
+        item.Resources["ListViewItemBackgroundSelectedPointerOver"] = selection;
+        item.Resources["ListViewItemBackgroundSelectedPressed"] = selection;
+    }
+
+    /// <summary>
+    /// A note in the list, 56 tall (round 9 §4.12): its first line in Headline; under it when it was last edited and the
+    /// first words of its next line, in Caption.
+    /// </summary>
     private static StackPanel Row(ScratchpadNote note)
     {
         var title = Ui.Text(note.IsBlank ? L("新笔记", "New Note") : note.Title, TextRole.Headline,
                             note.IsBlank ? Ui.Secondary : null);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 1;
+        var stamp = Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary);
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { stamp } };
+        if (Preview(note.Text) is { } preview)
+        {
+            var words = Ui.Text(preview, TextRole.Caption, Ui.Secondary);
+            words.TextTrimming = TextTrimming.CharacterEllipsis;
+            words.MaxLines = 1;
+            line.Children.Add(words);
+        }
         return new StackPanel
         {
             Spacing = 1,
-            Children = { title, Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary) },
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { title, line },
         };
+    }
+
+    /// <summary>
+    /// The note's second line with text in it, trimmed, without a list's marker ("- ", "* ", "• ", "1. ") and at most 80
+    /// characters; null when it has only one.
+    /// </summary>
+    internal static string? Preview(string text)
+    {
+        var lines = text.Split('\n', '\r').Select(l => l.Trim()).Where(l => l.Length > 0).Take(2).ToList();
+        if (lines.Count < 2) return null;
+        var line = WithoutListMarker(lines[1]);
+        if (line.Length == 0) return null;
+        var info = new System.Globalization.StringInfo(line);
+        return info.LengthInTextElements <= 80 ? line : info.SubstringByTextElements(0, 80);
+    }
+
+    /// <summary>
+    /// A line without the list marker it starts with: "-", "*", "•" or a number and "." or ")", then a space (round 9b
+    /// judge: "- Check the demo set…"). The same rule on macOS.
+    /// </summary>
+    internal static string WithoutListMarker(string line)
+    {
+        var at = 0;
+        if (line.Length > 0 && line[0] is '-' or '*' or '•')
+        {
+            at = 1;
+        }
+        else
+        {
+            while (at < line.Length && at < 4 && line[at] is >= '0' and <= '9') at++;
+            if (at == 0 || at > 3 || at >= line.Length || line[at] is not ('.' or ')')) return line;
+            at++;
+        }
+        // Only a marker with a space after it: "-5 °C" and "3.5 hours" stay as they are.
+        if (at >= line.Length || line[at] is not (' ' or '\t')) return line;
+        return line[at..].Trim();
     }
 
     /// <summary>Shows <paramref name="id"/>'s note (none: null); moving on from a note never typed in drops it.</summary>
@@ -442,10 +552,17 @@ public sealed class ScratchpadWindow : Window
             _selectedId = null;
             _note.Visibility = Visibility.Collapsed;
             _empty.Visibility = Visibility.Visible;
+            _edited.Text = "";
+            _copy.IsEnabled = false;
+            _delete.IsEnabled = false;
             return;
         }
         _note.Visibility = Visibility.Visible;
         _empty.Visibility = Visibility.Collapsed;
+        _delete.IsEnabled = true;
+        // An empty note says how to fill it (round 9 judge, #12).
+        var key = AppSettings.Shared.Hotkey.DisplayName;
+        _editor.PlaceholderText = L($"按住 {key} 听写", $"Hold {key} to dictate");
         _editor.Text = ToBox(note.Text);
         _editor.Select(_editor.Text.Length, 0);
         UpdateHeader(note);
@@ -538,8 +655,11 @@ public sealed class ScratchpadWindow : Window
 
     private int Scaled(double dips) => (int)Math.Round(dips * Win32.GetDpiForWindow(Hwnd) / 96.0);
 
-    /// <summary>The widest the editor's text gets, and the least room beside it, in DIPs.</summary>
-    private const double TextColumn = 720, MinInset = 20;
+    /// <summary>The widest the editor's text gets, and the least room beside it (round 9 §4.12: 32), in DIPs.</summary>
+    private const double TextColumn = 720, MinInset = Space.XXL;
+
+    /// <summary>The list's width, and a note's row height (round 9 §4.12).</summary>
+    private const double ListWidth = 240, RowHeight = 56;
 
     /// <summary>The editor's left and right padding for a pane <paramref name="width"/> wide: the text at most 720, centred.</summary>
     internal static double EditorInset(double width) => Math.Max(MinInset, Math.Floor((width - TextColumn) / 2));

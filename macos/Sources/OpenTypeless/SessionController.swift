@@ -113,6 +113,8 @@ final class SessionController: ObservableObject {
     private var dictationSettings: DictationSettings?
     private var counter = SampleCounter()
     private var handsFree: Bool { session.handsFree }
+    /// Whether the recording runs hands-free (a tap started it): the menu-bar panel then says to tap the key to finish.
+    var isHandsFree: Bool { session.handsFree }
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for this
     /// dictation only. Off unless it was pressed.
     private var sendKey: SendKey { session.sendKey }

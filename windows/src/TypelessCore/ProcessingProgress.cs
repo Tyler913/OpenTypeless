@@ -43,6 +43,11 @@ public sealed class ProcessingProgress
     public double Next { get; private set; }
     /// <summary>What the bar shows now, 0…1.</summary>
     public double Shown { get; private set; }
+    /// <summary>
+    /// Whether the transcript is in and its clean-up is under way: the tray panel's stage line says "Cleaning up…" then,
+    /// "Transcribing…" before.
+    /// </summary>
+    public bool IsCleaningUp => Polishes && Reached >= TranscribedAt;
     private double _sinceMilestone;
 
     public ProcessingProgress(bool polishes)

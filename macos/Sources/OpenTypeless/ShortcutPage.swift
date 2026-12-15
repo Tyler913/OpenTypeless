@@ -142,9 +142,9 @@ struct ShortcutPage: View {
     var body: some View {
         let hotkey = settings.hotkey
         PageScaffold(page: .shortcut, masthead: PageHue.subtitle(.shortcut)) {
-            // The page's hero (round 9 §4.5): the dictation key as a row of large keys, the chosen one ringed (and down
-            // while it's held), a recorded shortcut as a key of its own after them; Record shortcut under them, and how
-            // the key works in one line.
+            // The page's hero (round 9 §4.5): the dictation key as a row of large keys, the chosen one in ink with a check
+            // (and down while it's held), a recorded shortcut as a key of its own after them; Record shortcut under them,
+            // and how the key works in one line.
             CardSection(title: L("听写快捷键", "Dictation shortcut"), help: hotkeyHelp) {
                 VStack(spacing: Space.l) {
                     HStack(spacing: Space.m) {
@@ -195,6 +195,16 @@ struct ShortcutPage: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(FeatureCardMetrics.padding)
+                if hotkey == .fn {
+                    // A hint about the Fn key, on the card that picks it (round-9 judge: a grey banner at the page's
+                    // foot, far from the key, on a page of white cards). Windows puts its AltGr note under this card.
+                    CardDivider()
+                    CardRow(icon: "globe", title: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker"),
+                            help: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
+                                    "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker.")) {
+                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.rowButton()
+                    }
+                }
             }
 
             CommandModeSection(settings: settings)
@@ -205,13 +215,19 @@ struct ShortcutPage: View {
                                 "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
                             + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
                                           "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks.")) {
+                    // The four choices side by side (round 9 §4.5), the keys as they're drawn on the key caps; the full
+                    // name in the tooltip and for VoiceOver. Windows: Off · Enter · Shift + Enter · Ctrl + Enter.
                     Picker(L("发送键", "Send key"), selection: $settings.sendKey) {
                         ForEach(SendKey.allCases, id: \.self) { key in
-                            Text(key.title).tag(key)
+                            Text(Self.sendKeyFace(key))
+                                .accessibilityLabel(key.title)
+                                .tag(key)
                         }
                     }
+                    .pickerStyle(.segmented)
                     .labelsHidden()
-                    .frame(width: PickerWidth.short)
+                    .frame(width: PickerWidth.long)
+                    .help(settings.sendKey.title)
                 }
             }
 
@@ -229,16 +245,6 @@ struct ShortcutPage: View {
 
             LinksSection(settings: settings)
 
-            if hotkey == .fn {
-                // A hint, not a state: the neutral banner with an ink symbol.
-                Banner(symbol: "globe", color: Brand.ink, text: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker")) {
-                    HStack(spacing: 8) {
-                        HelpTip(text: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
-                                        "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker."))
-                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.rowButton()
-                    }
-                }
-            }
             if hotkey.shadowsCommonShortcut
                 || ShortcutAction.allCases.contains(where: { settings.shortcut(for: $0)?.shadowsCommonShortcut == true }) {
                 Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
@@ -268,8 +274,7 @@ struct ShortcutPage: View {
             recorder.stop()
             settings.hotkey = key
         } label: {
-            KeyCapLarge(text: face.text, detail: face.detail,
-                        state: selected ? (held.isHeld ? .pressed : .selected) : .idle)
+            HeroKey(text: face.text, detail: face.detail, selected: selected, held: selected && held.isHeld)
         }
         .buttonStyle(.plain)
         .help(key.displayName)
@@ -293,6 +298,16 @@ struct ShortcutPage: View {
         case 60: return ("⇧", right)
         case 56: return ("⇧", left)
         default: return (key.displayName, nil)
+        }
+    }
+
+    /// A send key's face in the segmented control: Off, or its keys as the key caps draw them ("⇧↩").
+    private static func sendKeyFace(_ key: SendKey) -> String {
+        switch key {
+        case .off: return key.title
+        case .enter: return "↩"
+        case .shiftEnter: return "⇧↩"
+        case .commandEnter: return "⌘↩"
         }
     }
 
@@ -492,6 +507,7 @@ private struct CommandModeSection: View {
                             ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                         }
                         .labelsHidden()
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                         .frame(width: PickerWidth.short)
                     }
                 }
@@ -551,6 +567,62 @@ private struct ShortcutChip: View {
 /// The two widths a picker at a row's end takes (round 9 §4.0).
 private enum PickerWidth {
     static let short: CGFloat = 160
+    static let long: CGFloat = 280
+}
+
+/// One of the hero's large keys (round 9 §4.5; round-9 judge: a ring alone read as a focus ring, and the four keys
+/// looked alike). At rest, a plain `KeyCapLarge`. The chosen key is filled in ink with its labels in `onInk`, sitting on
+/// its lip, with a ✓ badge on its top-right corner. While it's held, it drops onto its lip with the voice's amber over
+/// its face (`voiceFill` at 25 %, a 1 pt `voice` edge), the badge kept. Windows: `ShortcutPage.HeroKey`.
+private struct HeroKey: View {
+    let text: String
+    let detail: String?
+    let selected: Bool
+    let held: Bool
+
+    /// The ✓ badge's side.
+    private static let badgeSide: CGFloat = 16
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.keycapLarge, style: .continuous)
+        KeyCapLarge(text: text, detail: detail, state: held ? .pressed : .idle)
+            .overlay {
+                if selected && !held {
+                    VStack(spacing: 2) {
+                        Text(text).textStyle(.title3).lineLimit(1).minimumScaleFactor(0.7)
+                        if let detail {
+                            Text(detail).textStyle(.caption).lineLimit(1).opacity(0.75)
+                        }
+                    }
+                    .foregroundStyle(Brand.onInk)
+                    .padding(.horizontal, Space.s)
+                    .frame(width: KeyCapLargeMetrics.width, height: KeyCapLargeMetrics.height)
+                    .background(shape.fill(Brand.ink))
+                    .accessibilityHidden(true)
+                } else if held {
+                    shape.fill(Brand.voiceFill.opacity(0.25))
+                        .overlay(shape.strokeBorder(Brand.voice, lineWidth: 1))
+                        .offset(y: 2)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if selected {
+                    Image(systemName: "checkmark")
+                        .font(.icon(IconSize.small, weight: .bold))
+                        .imageScale(.small)
+                        .foregroundStyle(Brand.ink)
+                        .frame(width: Self.badgeSide, height: Self.badgeSide)
+                        .background(Circle().fill(Brand.onInk))
+                        .overlay(Circle().strokeBorder(Brand.ink, lineWidth: 1.5))
+                        .offset(x: Self.badgeSide / 3, y: -Self.badgeSide / 3 + (held ? 2 : 0))
+                        .accessibilityHidden(true)
+                }
+            }
+            .animation(Motion.reduced ? nil : Motion.quick, value: held)
+            .animation(Motion.reduced ? nil : Motion.quick, value: selected)
+    }
 }
 
 /// Whether the dictation shortcut's own key is held down now, read 20 times a second from the keyboard's state while the

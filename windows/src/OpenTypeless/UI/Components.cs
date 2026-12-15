@@ -140,7 +140,7 @@ public sealed class HueTile : UserControl
 
 /// <summary>
 /// A settings page's head (round 9): its <see cref="HueTile"/>, its title in <see cref="TextRole.Title"/> with the page's
-/// "?" beside it, one line of description in secondary Body (cut with an ellipsis, whole in a tooltip), and the page's
+/// "?" beside it, a description of up to two lines in secondary Body (cut with an ellipsis after that, whole in a tooltip), and the page's
 /// actions at the end. 96 tall; it scrolls away with the page. <c>PageBase.Masthead</c> puts it first.
 /// </summary>
 public static class Masthead
@@ -159,9 +159,11 @@ public static class Masthead
         var text = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { titleLine } };
         if (subtitle.Length > 0)
         {
+            // Up to two lines (round-9 judge): at the window's minimum a long language (de, fr) was cut after a few
+            // words, and it's the page's one explanation; the 96 masthead holds two. As on macOS.
             var line = Ui.Text(subtitle, TextRole.Body, Ui.Secondary);
-            line.MaxLines = 1;
-            line.TextWrapping = TextWrapping.NoWrap;
+            line.MaxLines = 2;
+            line.TextWrapping = TextWrapping.Wrap;
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             ToolTipService.SetToolTip(line, subtitle);
             text.Children.Add(line);

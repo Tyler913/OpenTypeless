@@ -2741,15 +2741,6 @@ extension Translations {
     "fr": "Par défaut du système",
     "de": "Systemstandard"
   },
-  " ({0})": {
-    "ja": "（{0}）",
-    "ko": " ({0})",
-    "es": " ({0})",
-    "pt": " ({0})",
-    "ru": " ({0})",
-    "fr": " ({0})",
-    "de": " ({0})"
-  },
   "Disconnected device": {
     "ja": "未接続のデバイス",
     "ko": "연결되지 않은 장치",
@@ -7573,6 +7564,15 @@ extension Translations {
     "ru": "Не вставлено, в буфере обмена",
     "fr": "Non collé, dans le presse-papiers",
     "de": "Nicht eingefügt, in der Zwischenablage"
+  },
+  "Now: {0}": {
+    "ja": "現在: {0}",
+    "ko": "현재: {0}",
+    "es": "Ahora: {0}",
+    "pt": "Agora: {0}",
+    "ru": "Сейчас: {0}",
+    "fr": "Actuel : {0}",
+    "de": "Aktuell: {0}"
   }
 }
 

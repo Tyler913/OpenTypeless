@@ -701,6 +701,21 @@ public static class FloatingActionBar
         border.Translation = new System.Numerics.Vector3(0, 0, 16);
         return border;
     }
+
+    /// <summary>
+    /// A button of the bar drawn as a command bar's: no fill or border until the pointer is over it, so the bar's acrylic
+    /// is the one frame (round 9b judge: bordered buttons in a bordered bar). Off, it fades to 40 % and keeps no box.
+    /// </summary>
+    public static void Quiet(Control button)
+    {
+        var transparent = new SolidColorBrush(Colors.Transparent);
+        button.Background = transparent;
+        button.BorderBrush = transparent;
+        button.Resources["ButtonBackgroundDisabled"] = transparent;
+        button.Resources["ButtonBorderBrushDisabled"] = transparent;
+        button.Opacity = button.IsEnabled ? 1 : 0.4;
+        button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : 0.4;
+    }
 }
 
 /// <summary>

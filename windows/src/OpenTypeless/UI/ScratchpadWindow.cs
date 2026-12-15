@@ -332,22 +332,19 @@ public sealed class ScratchpadWindow : Window
         Grid.SetRow(body, 1);
         var divider = new Border { Height = 1, VerticalAlignment = VerticalAlignment.Bottom, Background = Palette.Theme("DividerStrokeColorDefaultBrush") };
         var top = new Grid { Children = { header, divider } };
-        return new Border
+        // A whole card, as History's detail (round 9b judge: a layer running into the window's right and bottom edges):
+        // the card's corners and stroke all round, 16 in from the window's right and bottom edges.
+        var card = Card.Make(new Grid
         {
-            Background = Palette.Theme("CardBackgroundFillColorDefaultBrush"),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1, 1, 0, 0),
-            CornerRadius = new CornerRadius(8, 0, 0, 0),
-            Child = new Grid
+            RowDefinitions =
             {
-                RowDefinitions =
-                {
-                    new RowDefinition { Height = GridLength.Auto },
-                    new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
-                },
-                Children = { top, body },
+                new RowDefinition { Height = GridLength.Auto },
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
             },
-        };
+            Children = { top, body },
+        });
+        card.Margin = new Thickness(0, 0, Space.L, Space.L);
+        return card;
     }
 
     /// <summary>An icon button with no fill until the pointer is over it, as in Windows' own toolbars.</summary>
@@ -502,13 +499,40 @@ public sealed class ScratchpadWindow : Window
         };
     }
 
-    /// <summary>The note's second line with text in it, trimmed and at most 80 characters; null when it has only one.</summary>
+    /// <summary>
+    /// The note's second line with text in it, trimmed, without a list's marker ("- ", "* ", "• ", "1. ") and at most 80
+    /// characters; null when it has only one.
+    /// </summary>
     internal static string? Preview(string text)
     {
         var lines = text.Split('\n', '\r').Select(l => l.Trim()).Where(l => l.Length > 0).Take(2).ToList();
         if (lines.Count < 2) return null;
-        var info = new System.Globalization.StringInfo(lines[1]);
-        return info.LengthInTextElements <= 80 ? lines[1] : info.SubstringByTextElements(0, 80);
+        var line = WithoutListMarker(lines[1]);
+        if (line.Length == 0) return null;
+        var info = new System.Globalization.StringInfo(line);
+        return info.LengthInTextElements <= 80 ? line : info.SubstringByTextElements(0, 80);
+    }
+
+    /// <summary>
+    /// A line without the list marker it starts with: "-", "*", "•" or a number and "." or ")", then a space (round 9b
+    /// judge: "- Check the demo set…"). The same rule on macOS.
+    /// </summary>
+    internal static string WithoutListMarker(string line)
+    {
+        var at = 0;
+        if (line.Length > 0 && line[0] is '-' or '*' or '•')
+        {
+            at = 1;
+        }
+        else
+        {
+            while (at < line.Length && at < 4 && line[at] is >= '0' and <= '9') at++;
+            if (at == 0 || at > 3 || at >= line.Length || line[at] is not ('.' or ')')) return line;
+            at++;
+        }
+        // Only a marker with a space after it: "-5 °C" and "3.5 hours" stay as they are.
+        if (at >= line.Length || line[at] is not (' ' or '\t')) return line;
+        return line[at..].Trim();
     }
 
     /// <summary>Shows <paramref name="id"/>'s note (none: null); moving on from a note never typed in drops it.</summary>

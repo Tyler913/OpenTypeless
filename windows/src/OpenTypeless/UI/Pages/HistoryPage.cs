@@ -62,9 +62,9 @@ public sealed class HistoryPage : PageBase
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
         Margin = new Thickness(Space.S, 0, Space.S, Space.XS), // as the macOS capsule's
     };
-    /// <summary>How much room History takes ("90 KB"), at the list's foot and in the head's line.</summary>
+    /// <summary>How much room History takes ("90 KB"), at the list's foot.</summary>
     private readonly TextBlock _storage = Ui.Text("…", TextRole.Caption, Ui.Secondary);
-    /// <summary>"128 dictations · 90 KB" under the title.</summary>
+    /// <summary>"128 dictations" under the title; the list's foot says how much room they take.</summary>
     private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, Ui.Secondary);
     /// <summary>"Recordings: 1 month" at the list's foot, opening the choices.</summary>
     private readonly TextBlock _retention = Ui.Text("", TextRole.Caption, Ui.Secondary);
@@ -227,7 +227,7 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations · 90 KB" under it; Export and
+    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations" under it; Export and
     /// Transcribe File… at its end. While History is empty only Transcribe File… shows: there's nothing to export.
     /// </summary>
     private Grid Head()
@@ -261,12 +261,22 @@ public sealed class HistoryPage : PageBase
         };
     }
 
-    /// <summary>"128 dictations · 90 KB" under the title, while there's something to count.</summary>
+    /// <summary>
+    /// "128 dictations" under the title, while there's something to count. The count alone: the list's foot says how much
+    /// room they take (round 9b judge).
+    /// </summary>
     private void UpdateSubtitle()
     {
         var count = _history.Records.Count;
-        _subtitle.Text = PageHue.HistorySubtitle(UsageFormat.Count(count), _storage.Text);
+        _subtitle.Text = CountLine(count);
         _subtitle.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>"128 dictations" ("1 dictation"), in the app's numbers.</summary>
+    internal static string CountLine(int count)
+    {
+        var n = UsageFormat.Count(count);
+        return count == 1 ? L("1 条听写", "1 dictation") : L($"{n} 条听写", $"{n} dictations");
     }
 
     /// <summary>Transcribe File…: the head's action (the accent button), and the empty page's.</summary>
@@ -773,6 +783,43 @@ public sealed class HistoryPage : PageBase
         Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
     };
 
+    /// <summary>"Details" (round 9b): the facts the chips leave out, as caption pairs in two columns, name and value.</summary>
+    private static StackPanel DetailsList(List<HistoryDetails.Row> rows)
+    {
+        var heading = Weighted(Ui.Text(L("详细信息", "Details"), TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+        var grid = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.XS };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var i = 0; i < rows.Count; i++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var name = Ui.Text(rows[i].Name, TextRole.Caption, Ui.Secondary);
+            var value = Ui.Text(rows[i].Value, TextRole.Caption, wrap: true);
+            value.IsTextSelectionEnabled = true;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(value, rows[i].Name + ": " + rows[i].Value);
+            Grid.SetRow(name, i);
+            Grid.SetRow(value, i);
+            Grid.SetColumn(value, 1);
+            grid.Children.Add(name);
+            grid.Children.Add(value);
+        }
+        return new StackPanel { Spacing = Space.S, Children = { heading, grid } };
+    }
+
+    /// <summary>
+    /// The culture's long date without the weekday, the month abbreviated, as macOS's abbreviated date: "MMM d, yyyy"
+    /// (en-US), "d. MMM yyyy" (de-DE), "yyyy年M月d日" (zh-CN); the short date if that leaves no day, month and year. The
+    /// tray panel's rule (PopoverWindow).
+    /// </summary>
+    private static string DayMonthYearPattern(DateTimeFormatInfo dates)
+    {
+        var pattern = System.Text.RegularExpressions.Regex.Replace(dates.LongDatePattern, @"\s*dddd[\s,，、]*|[\s,，、]*dddd", "").Trim();
+        return pattern.Contains('d') && pattern.Contains('M') && pattern.Contains('y')
+            ? pattern.Replace("MMMM", "MMM", StringComparison.Ordinal)
+            : dates.ShortDatePattern;
+    }
+
     /// <summary>
     /// A dictation or file that clean-up changed. A translation or an edit of a selection isn't the transcript tidied up,
     /// so those keep the raw transcript alone.
@@ -899,14 +946,24 @@ public sealed class HistoryPage : PageBase
         if (added.Count > 0)
         {
             // A Run has no background, so the added text is marked by a highlighter over its character ranges.
-            var highlighter = new Microsoft.UI.Xaml.Documents.TextHighlighter { Background = AddedTint(Brand.ThemeOf(text)) };
+            // The text colour set as well: without it WinUI draws highlighted text near-black, unreadable on the dark
+            // tint (round 9b judge).
+            var highlighter = new Microsoft.UI.Xaml.Documents.TextHighlighter
+            {
+                Background = AddedTint(Brand.ThemeOf(text)),
+                Foreground = AddedText(Brand.ThemeOf(text)),
+            };
             foreach (var (start, length) in added)
             {
                 highlighter.Ranges.Add(new Microsoft.UI.Xaml.Documents.TextRange { StartIndex = start, Length = length });
             }
             text.TextHighlighters.Add(highlighter);
-            // The tint is a fixed colour, so it's swapped when the theme changes while the page is open.
-            text.ActualThemeChanged += (_, _) => highlighter.Background = AddedTint(Brand.ThemeOf(text));
+            // The tint and the text colour are fixed colours, so they're swapped when the theme changes while the page is open.
+            text.ActualThemeChanged += (_, _) =>
+            {
+                highlighter.Background = AddedTint(Brand.ThemeOf(text));
+                highlighter.Foreground = AddedText(Brand.ThemeOf(text));
+            };
         }
         // The strike-through and tint are visual only: Narrator reads the text and then what changed.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, SpokenChanges(segments));
@@ -937,6 +994,13 @@ public sealed class HistoryPage : PageBase
     /// <summary>Han ideographs, kana (<see cref="WordCount"/>'s CJK word characters), CJK punctuation and full-width forms.</summary>
     private static bool IsCjk(System.Text.Rune rune) =>
         WordCount.IsCjkWordCharacter(rune.Value) || rune.Value is >= 0x3000 and <= 0x303F or >= 0xFF00 and <= 0xFFEF;
+
+    /// <summary>
+    /// The text colour on that tint: Fluent's primary text, white in Dark and black at 89.4 % in Light
+    /// (TextFillColorPrimary), for the theme the text is drawn in rather than the app's.
+    /// </summary>
+    private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedText(ElementTheme theme) =>
+        new(theme == ElementTheme.Dark ? Brand.Rgb(0xFFFFFF) : Brand.Rgb(0x000000, 0.894));
 
     /// <summary>The voice colour (amber) at 18 %: what clean-up added or changed, underlined as well.</summary>
     private static Microsoft.UI.Xaml.Media.SolidColorBrush AddedTint(ElementTheme theme) =>
@@ -1074,19 +1138,38 @@ public sealed class HistoryPage : PageBase
         // Recognised on this PC while the network was down: Re-transcribe asks the provider again.
         if (record.OnDeviceChunks is { Count: > 0 }) chips.Add((L("本机识别（离线）", "On-device (offline)"), Glyphs.Cloud));
 
-        // The date in Title2, any status and the play control at its end; the facts under it as chips.
-        var date = Ui.Text(record.Date.ToLocalTime().ToString("f", Formatting.DateCulture), TextRole.Title2);
-        date.MaxLines = 1;
-        date.TextTrimming = TextTrimming.CharacterEllipsis;
-        date.VerticalAlignment = VerticalAlignment.Center;
+        // The date in Title2, any status and the play control at its end; the facts under it as chips. As macOS's
+        // abbreviated date ("Dec 14, 2026", no weekday), then the time, apart: a narrow card shortens the day and never
+        // loses the time (round 9b judge: the long date cut the time off at every size).
+        var culture = Formatting.DateCulture;
+        var local = record.Date.ToLocalTime();
+        var day = Ui.Text(local.ToString(DayMonthYearPattern(culture.DateTimeFormat), culture), TextRole.Title2);
+        day.MaxLines = 1;
+        day.TextTrimming = TextTrimming.CharacterEllipsis;
+        var clock = Ui.Text(local.ToString("t", culture), TextRole.Title2);
+        clock.MaxLines = 1;
+        clock.Margin = new Thickness(Space.XS, 0, 0, 0);
+        var date = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Children = { day, clock },
+        };
+        // The day gets what the time leaves of the column.
+        var dateColumn = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { date } };
+        dateColumn.SizeChanged += (_, e) =>
+        {
+            clock.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            day.MaxWidth = Math.Max(0, e.NewSize.Width - clock.DesiredSize.Width);
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(date, day.Text + " " + clock.Text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(date, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
         if (record.Status != DictationStatus.Done) trailing.Children.Add(new StatusPill(record.Status.Label(), record.Status.Tint()) { VerticalAlignment = VerticalAlignment.Center });
         if (record.IsPlayable) trailing.Children.Add(PlaybackControl(record));
         var facts = new ChipPanel { Spacing = Space.XS, LineSpacing = Space.XS };
         foreach (var (text, glyph) in chips) facts.Children.Add(new MetaChip(text, glyph));
-        // Where the wait after releasing the key went.
-        if (record.Timing?.Summary is { } timing) facts.Children.Add(new HelpTip(timing));
         var header = new Grid
         {
             Padding = new Thickness(Space.L),
@@ -1103,7 +1186,7 @@ public sealed class HistoryPage : PageBase
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
-        header.Children.Add(date);
+        header.Children.Add(dateColumn);
         Grid.SetColumn(trailing, 1);
         header.Children.Add(trailing);
         Grid.SetRow(facts, 1);
@@ -1159,32 +1242,32 @@ public sealed class HistoryPage : PageBase
             {
                 body.Children.Add(Disclosure(L("原始转写", "Raw transcript"), EarlierText(record.RawText)));
             }
+            // Where the text went and where the wait after letting go of the key went (round 9b).
+            var details = HistoryDetails.Rows(record.Timing);
+            if (details.Count > 0) body.Children.Add(DetailsList(details));
         }
 
-        // The actions float over the text's bottom edge (round 9), in the widest of three tiers that fits (WO-20): all
-        // labelled; Copy and Re-transcribe labelled and the menus as icons; all icons. Delete is in a column of its own
-        // at the end, after a divider, outside the tiers, so it is never pushed out of the bar; the actions' column is a
-        // star that clips rather than grows.
-        var buttons = new Grid { ColumnSpacing = Space.S };
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Left };
-        // Copy and Re-transcribe (or Cancel) keep their labels in the first two tiers, the menus in the first only.
-        var primaryActions = new List<RowAction>();
-        var secondaryActions = new List<RowAction>();
-        // The tier in use, the widths the first two tiers want with Copy's label as it is and as "Copied" (measured once),
-        // the room the row has, and whether the copy confirmation shows: as macOS's ViewThatFits, the tier is chosen
-        // again while "Copied" shows, so the default size keeps its labels and the confirmation never clips the row.
-        var tier = -1;
-        var tierWidths = new double[2];
-        var copiedWidths = new double[2];
+        // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe (or
+        // Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider, as quiet buttons in
+        // the bar's acrylic (round 9b judge: bordered buttons in a bordered bar, stretched across the pane). Copy and
+        // Re-transcribe keep their labels when they fit (they do at the default size), otherwise every action is an icon
+        // (WO-20); the bar is never wider than the pane less 16 either side.
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS };
+        var leading = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS };
+        var labelledActions = new List<RowAction>();
+        // Whether the labels show, the width the actions want labelled with Copy's label as it is and as "Copied"
+        // (measured once), the room the bar leaves them, and whether the copy confirmation shows: as macOS's
+        // ViewThatFits, the choice is made again while "Copied" shows, so the confirmation never clips the bar.
+        bool? labelled = null;
+        var labelledWidth = 0.0;
+        var copiedWidth = 0.0;
         var measured = false;
         var copying = false;
         var room = 0.0;
         var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
         var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: null, out var copyContent);
         var copy = new Button { Content = copyContent, IsEnabled = record.OutputText.Length > 0 };
+        FloatingActionBar.Quiet(copy);
         copyAction.Attach(copy);
         copy.Click += async (_, _) =>
         {
@@ -1192,24 +1275,25 @@ public sealed class HistoryPage : PageBase
             copying = true;
             copyAction.Rename(L("已复制", "Copied"));
             Ui.SetGlyph(copyIcon, Glyphs.CheckMark);
-            ChooseTier();
+            ChooseLabels();
             // One feedback timing everywhere (WO-20).
             await Task.Delay(Motion.Feedback);
             copying = false;
             copyAction.Rename(L("复制", "Copy"));
             Ui.SetGlyph(copyIcon, Glyphs.Copy);
-            ChooseTier();
+            ChooseLabels();
         };
-        primaryActions.Add(copyAction);
+        labelledActions.Add(copyAction);
         leading.Children.Add(copy);
         var active = _files.IsActive(record.Id);
         if (active)
         {
             var cancelAction = RowAction.Make(Ui.Icon(Glyphs.Cancel, IconSize.Medium), L("取消", "Cancel"), help: null, out var cancelContent);
             var cancel = new Button { Content = cancelContent };
+            FloatingActionBar.Quiet(cancel);
             cancelAction.Attach(cancel);
             cancel.Click += (_, _) => _files.Cancel(record.Id);
-            primaryActions.Add(cancelAction);
+            labelledActions.Add(cancelAction);
             leading.Children.Add(cancel);
         }
         else if (record.HasAudio && record.IsFile)
@@ -1218,9 +1302,10 @@ public sealed class HistoryPage : PageBase
             var againAction = RowAction.Make(Ui.Icon(Glyphs.Refresh, IconSize.Medium), L("重新转写", "Re-transcribe"),
                                              L("用保存的音频重新转写", "Transcribes the saved audio again"), out var againContent);
             var again = new Button { Content = againContent };
+            FloatingActionBar.Quiet(again);
             againAction.Attach(again);
             again.Click += (_, _) => _files.Retry(record);
-            primaryActions.Add(againAction);
+            labelledActions.Add(againAction);
             leading.Children.Add(again);
         }
         // An edit of a selection can't be run again without its selection, which isn't kept.
@@ -1229,89 +1314,78 @@ public sealed class HistoryPage : PageBase
             var retryAction = RowAction.Make(Ui.Icon(Glyphs.Refresh, IconSize.Medium), L("重新转写", "Re-transcribe"),
                                              L("完成后复制到剪贴板", "Copies the result to the clipboard"), out var retryContent);
             var retry = new Button { Content = retryContent, IsEnabled = _controller.State == SessionPhase.Idle };
+            FloatingActionBar.Quiet(retry);
             retryAction.Attach(retry);
             retry.Click += (_, _) => _controller.Retry(record, paste: false);
-            primaryActions.Add(retryAction);
+            labelledActions.Add(retryAction);
             leading.Children.Add(retry);
         }
-        if (!active && RedoMenu.AppliesTo(record))
+        var redoes = !active && RedoMenu.AppliesTo(record);
+        if (redoes || record.HasAudio)
         {
-            var redo = RedoMenu.Button(record, _controller, out var redoLabel);
-            secondaryActions.Add(RowAction.Wrap(redo, redoLabel));
-            leading.Children.Add(redo);
-        }
-        if (record.HasAudio)
-        {
-            // Showing it in File Explorer on a click, saving a copy from the arrow, as on macOS. An icon in every tier.
-            var folderIcon = Ui.Icon(Glyphs.Folder, IconSize.Medium);
-            // An icon in every tier, so an icon button's padding, as the tiered actions have.
-            var folder = new SplitButton { Content = folderIcon, Padding = RowAction.ButtonPadding };
-            Ui.Label(folder, L("在文件资源管理器中显示录音", "Show recording in File Explorer"));
-            folder.Click += (_, _) => RevealRecording(record);
-            var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
-            reveal.Click += (_, _) => RevealRecording(record);
-            var save = new MenuFlyoutItem
+            // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
+            // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
+            // recording is saved.
+            var moreName = L("更多操作", "More actions");
+            // Windows' own "more" glyph (Segoe Fluent Icons, a FontIcon's default font): the app's icon font has none.
+            var moreIcon = new FontIcon { Glyph = "\uE712", FontSize = IconSize.Medium };
+            var savedIcon = Ui.Icon(Glyphs.CheckMark, IconSize.Medium);
+            savedIcon.Visibility = Visibility.Collapsed;
+            var menu = new MenuFlyout();
+            if (redoes)
             {
-                Text = L("将录音另存为…", "Save recording…"),
-                // Still being written while it records; a copy then would stop part way.
-                IsEnabled = record.Status is not (DictationStatus.Recording or DictationStatus.Processing),
-            };
-            save.Click += async (_, _) => await SaveRecording(record, folderIcon);
-            folder.Flyout = new MenuFlyout { Items = { reveal, save } };
-            leading.Children.Add(folder);
-        }
-        // The tier is chosen from the room the star column gives: the widths the first two tiers want are measured once,
-        // the first time the row is laid out (this detail is rebuilt for another dictation or language), never per pixel.
-        var actionsHost = new Border { Child = leading, HorizontalAlignment = HorizontalAlignment.Stretch };
-        void ApplyTier(int t)
-        {
-            foreach (var action in primaryActions) action.SetLabelled(t < 2);
-            foreach (var action in secondaryActions) action.SetLabelled(t < 1);
-            // All icons, as a command bar's: 4 apart rather than 8, so the row fits beside Delete at the window's minimum.
-            leading.Spacing = t < 2 ? Space.S : Space.XS;
-        }
-        double[] MeasureTiers()
-        {
-            var widths = new double[2];
-            for (var t = 0; t < 2; t++)
-            {
-                ApplyTier(t);
-                leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-                widths[t] = leading.DesiredSize.Width;
+                foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
             }
-            return widths;
+            if (redoes && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
+            if (record.HasAudio)
+            {
+                var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
+                reveal.Click += (_, _) => RevealRecording(record);
+                var save = new MenuFlyoutItem
+                {
+                    Text = L("将录音另存为…", "Save recording…"),
+                    // Still being written while it records; a copy then would stop part way.
+                    IsEnabled = record.Status is not (DictationStatus.Recording or DictationStatus.Processing),
+                };
+                save.Click += async (_, _) => await SaveRecording(record, saved =>
+                {
+                    moreIcon.Visibility = saved ? Visibility.Collapsed : Visibility.Visible;
+                    savedIcon.Visibility = saved ? Visibility.Visible : Visibility.Collapsed;
+                });
+                menu.Items.Add(reveal);
+                menu.Items.Add(save);
+            }
+            var more = new Button { Content = new Grid { Children = { moreIcon, savedIcon } }, Flyout = menu };
+            FloatingActionBar.Quiet(more);
+            more.Padding = RowAction.ButtonPadding;
+            Ui.Label(more, moreName);
+            leading.Children.Add(more);
         }
-        void ChooseTier()
+        void ApplyLabels(bool show)
+        {
+            foreach (var action in labelledActions) action.SetLabelled(show);
+        }
+        double MeasureLabelled()
+        {
+            ApplyLabels(true);
+            leading.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return leading.DesiredSize.Width;
+        }
+        void ChooseLabels()
         {
             if (!measured) return;
-            var widths = copying ? copiedWidths : tierWidths;
-            // A wider tier only with 2 DIP to spare, so a width right at a boundary doesn't flicker between two tiers.
-            var next = room >= widths[0] + (tier > 0 ? 2 : 0) ? 0
-                     : room >= widths[1] + (tier > 1 ? 2 : 0) ? 1
-                     : 2;
-            if (next == tier) return;
-            tier = next;
-            ApplyTier(tier);
+            var width = copying ? copiedWidth : labelledWidth;
+            // Labelled again only with 2 DIP to spare, so a width right at the boundary doesn't flicker between the two.
+            var next = room >= width + (labelled == false ? 2 : 0);
+            if (next == labelled) return;
+            labelled = next;
+            ApplyLabels(next);
             leading.InvalidateMeasure();
         }
-        actionsHost.SizeChanged += (_, e) =>
-        {
-            if (!measured)
-            {
-                measured = true;
-                // With "Copy", and with "Copied", the label the confirmation shows for 1.5 s.
-                tierWidths = MeasureTiers();
-                copyAction.Rename(L("已复制", "Copied"));
-                copiedWidths = MeasureTiers();
-                if (!copying) copyAction.Rename(L("复制", "Copy"));
-                // Measuring left the last tier measured applied: make the choice below apply one again.
-                tier = -1;
-            }
-            room = e.NewSize.Width;
-            ChooseTier();
-        };
-        buttons.Children.Add(actionsHost);
+        buttons.Children.Add(leading);
         var delete = new Button { Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)), IsEnabled = !active };
+        FloatingActionBar.Quiet(delete);
+        delete.Padding = RowAction.ButtonPadding;
         Ui.Label(delete, L("删除", "Delete"));
         delete.Click += async (_, _) =>
         {
@@ -1326,16 +1400,15 @@ public sealed class HistoryPage : PageBase
             Height = Space.L,
             Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
             VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(Space.XS, 0, Space.XS, 0),
         };
-        Grid.SetColumn(separator, 1);
         buttons.Children.Add(separator);
-        Grid.SetColumn(delete, 2);
         buttons.Children.Add(delete);
-        // The bar: FloatingActionBar's acrylic, corners and shadow, across the pane less 16 either side.
+        // The bar: FloatingActionBar's acrylic, corners and shadow, centred over the text and sized to its buttons.
         var floating = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
         floating.Child = buttons;
-        floating.HorizontalAlignment = HorizontalAlignment.Stretch;
-        floating.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
+        floating.HorizontalAlignment = HorizontalAlignment.Center;
+        floating.Margin = new Thickness(Space.L, 0, Space.L, Space.L);
 
         var layout = new Grid();
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -1350,6 +1423,31 @@ public sealed class HistoryPage : PageBase
         layout.Children.Add(scroll);
         Grid.SetRow(floating, 2);
         layout.Children.Add(floating);
+        // The labels are chosen from the room the card leaves the bar: what the actions want labelled is measured once,
+        // the first time the card is laid out (this detail is rebuilt for another dictation or language), never per pixel.
+        layout.SizeChanged += (_, e) =>
+        {
+            if (!measured)
+            {
+                measured = true;
+                // With "Copy", and with "Copied", the label the confirmation shows for 1.5 s.
+                labelledWidth = MeasureLabelled();
+                copyAction.Rename(L("已复制", "Copied"));
+                copiedWidth = MeasureLabelled();
+                if (!copying) copyAction.Rename(L("复制", "Copy"));
+                // Measuring left the labels shown: make the choice below apply one again.
+                labelled = null;
+            }
+            // The bar's own chrome: its padding and border, the separator with its margins, Delete and the spacing.
+            separator.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            delete.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var chrome = floating.Padding.Left + floating.Padding.Right + floating.BorderThickness.Left + floating.BorderThickness.Right
+                         + separator.DesiredSize.Width + delete.DesiredSize.Width + 2 * buttons.Spacing;
+            var widest = Math.Max(0, e.NewSize.Width - 2 * Space.L);
+            floating.MaxWidth = widest;
+            room = widest - chrome;
+            ChooseLabels();
+        };
         return layout;
     }
 
@@ -1378,14 +1476,6 @@ public sealed class HistoryPage : PageBase
             text.Margin = new Thickness(Space.XS, 0, 0, 0);
             content = new StackPanel { Orientation = Orientation.Horizontal, Children = { icon, text } };
             return new RowAction(text, help);
-        }
-
-        /// <summary>A control built elsewhere (Redo clean-up's menu) with its label; the tooltip it has is its help.</summary>
-        public static RowAction Wrap(FrameworkElement element, TextBlock label)
-        {
-            var action = new RowAction(label, ToolTipService.GetToolTip(element) as string);
-            action.Attach(element);
-            return action;
         }
 
         /// <summary>
@@ -1485,15 +1575,15 @@ public sealed class HistoryPage : PageBase
 
     private static void RevealRecording(DictationRecord record) => Process.Start("explorer.exe", $"/select,\"{record.AudioPath}\"");
 
-    /// <summary>Copies the recording (16 kHz mono WAV) to where the user chooses.</summary>
-    private async Task SaveRecording(DictationRecord record, FontIcon icon)
+    /// <summary>Copies the recording (16 kHz mono WAV) to where the user chooses; <paramref name="showSaved"/> shows a check for a moment.</summary>
+    private async Task SaveRecording(DictationRecord record, Action<bool> showSaved)
     {
         var saved = await Exports.Copy(this, _window.Hwnd, Exports.FileName("OpenTypeless", record.Date, time: true), "WAV", "wav",
                                        record.AudioPath, L("无法保存录音", "Couldn't save the recording"));
         if (!saved) return;
-        Ui.SetGlyph(icon, Glyphs.CheckMark);
+        showSaved(true);
         await Task.Delay(Motion.Feedback);
-        Ui.SetGlyph(icon, Glyphs.Folder);
+        showSaved(false);
     }
 
     // MARK: Transcribing files
@@ -1734,4 +1824,55 @@ public sealed class HistoryPage : PageBase
             _confirming = false;
         }
     }
+}
+
+/// <summary>
+/// The rows of History's "Details" (round 9b): where the text went and where the wait after letting go of the key went,
+/// from what was measured (<see cref="DictationTiming"/>). The same rows, in the same order, on macOS.
+/// </summary>
+internal static class HistoryDetails
+{
+    internal sealed record Row(string Name, string Value);
+
+    public static List<Row> Rows(DictationTiming? timing)
+    {
+        var rows = new List<Row>();
+        if (timing == null) return rows;
+        if (timing.Delivery is { } delivery && DeliveryText(delivery) is { } went) rows.Add(new Row(L("去向", "Went to"), went));
+        if (timing.Delivered is { } delivered) rows.Add(new Row(L("松键到出字", "Ready after"), Seconds(delivered)));
+        if (timing.Transcription is { } transcription)
+        {
+            var value = Seconds(transcription);
+            if (timing.TranscriptionBackupChunks is { } backup)
+            {
+                value += backup == 1 ? L("（备用转写 1 段）", " (backup for 1 segment)") : L($"（备用转写 {backup} 段）", $" (backup for {backup} segments)");
+            }
+            rows.Add(new Row(L("转写", "Transcription"), value));
+        }
+        if (timing.Polish is { } polish)
+        {
+            var value = Seconds(polish);
+            if (timing.PolishFirstToken is { } first) value += L($"（首字 {Seconds(first)}）", $" (first token {Seconds(first)})");
+            rows.Add(new Row(L("整理", "Clean-up"), value));
+        }
+        if (timing.PolishModel is { } model)
+        {
+            rows.Add(new Row(L("整理模型", "Clean-up model"), timing.UsedBackup == true ? L($"{model}（备用）", $"{model} (backup)") : model));
+        }
+        if (timing.UsedContext == true) rows.Add(new Row(L("上下文", "Context"), L("参考了光标附近的文字", "Text around the cursor")));
+        return rows;
+    }
+
+    /// <summary>"Pasted at the cursor", "Typed into the Scratchpad", "Copied (no text field)", "Not pasted, on the clipboard".</summary>
+    internal static string? DeliveryText(string delivery) => delivery switch
+    {
+        "pasted" => L("粘贴到光标处", "Pasted at the cursor"),
+        "scratchpad" => L("写进了草稿本", "Typed into the Scratchpad"),
+        "copied" => L("已复制（没有输入框）", "Copied (no text field)"),
+        "failed" => L("没有粘贴上，已在剪贴板", "Not pasted, on the clipboard"),
+        _ => null,
+    };
+
+    /// <summary>"1.2 s" ("1.2 秒"), as the timing summary writes it.</summary>
+    internal static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + L(" 秒", " s");
 }

@@ -224,7 +224,7 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         // The window's name over "Edited 3:04 AM" (the subtitle), in the toolbar after the sidebar (round 9 §4.12).
         window.titleVisibility = .visible
         window.title = L("草稿本", "Scratchpad")
-        // New note after the sidebar, Copy and Delete at the trailing edge: the toolbar's own buttons (Liquid Glass on
+        // New note over the sidebar, Copy and Delete at the trailing edge: the toolbar's own buttons (Liquid Glass on
         // macOS 26), in place of the sidebar's "+" and the editor's header icons.
         let toolbar = ScratchpadToolbar(store: store, model: model, window: window)
         window.toolbarController = toolbar
@@ -542,13 +542,32 @@ enum ScratchpadDays {
         return groups
     }
 
-    /// The note's second line with text in it, trimmed and at most 80 characters; nil when it has only one.
+    /// The note's second line with text in it, trimmed, without a list's marker ("- ", "* ", "• ", "1. ") and at most 80
+    /// characters; nil when it has only one.
     static func preview(of text: String) -> String? {
         let lines = text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
         guard lines.count > 1 else { return nil }
-        return String(lines[1].prefix(80))
+        let line = withoutListMarker(lines[1])
+        return line.isEmpty ? nil : String(line.prefix(80))
+    }
+
+    /// A line without the list marker it starts with: "-", "*", "•" or a number and "." or ")", then a space (round 9b
+    /// judge: "- Check the demo set…"). The same rule on Windows.
+    static func withoutListMarker(_ line: String) -> String {
+        var rest = Substring(line)
+        if let first = rest.first, first == "-" || first == "*" || first == "•" {
+            rest = rest.dropFirst()
+        } else {
+            let digits = rest.prefix(while: { $0.isASCII && $0.isNumber })
+            let after = rest.dropFirst(digits.count)
+            guard !digits.isEmpty, digits.count <= 3, let mark = after.first, mark == "." || mark == ")" else { return line }
+            rest = after.dropFirst()
+        }
+        // Only a marker with a space after it: "-5 °C" and "3.5 hours" stay as they are.
+        guard let space = rest.first, space == " " || space == "\t" else { return line }
+        return rest.trimmingCharacters(in: .whitespaces)
     }
 }
 
@@ -557,7 +576,7 @@ final class ScratchpadNSWindow: NSWindow {
     var toolbarController: ScratchpadToolbar?
 }
 
-/// The Scratchpad's toolbar (round 9 §4.12): New note after the sidebar, Copy and Delete at the trailing edge, as the
+/// The Scratchpad's toolbar (round 9 §4.12): New note over the sidebar, Copy and Delete at the trailing edge, as the
 /// toolbar's own bordered buttons (Liquid Glass on macOS 26); and when the note was edited as the window's subtitle.
 @MainActor
 final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidation {
@@ -593,8 +612,10 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
         return toolbar
     }
 
+    /// New note at the sidebar's trailing edge, as Notes puts compose (round 9b judge: after the sidebar it stood alone
+    /// next to Copy and Delete); the window's name and subtitle after the sidebar; Copy and Delete at the trailing edge.
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.sidebarTrackingSeparator, Self.newNote, .flexibleSpace, Self.copy, Self.delete]
+        [.flexibleSpace, Self.newNote, .sidebarTrackingSeparator, .flexibleSpace, Self.copy, Self.delete]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {

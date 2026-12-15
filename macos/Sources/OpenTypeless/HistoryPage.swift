@@ -113,7 +113,7 @@ struct HistoryPage: View {
     /// What the page is for, behind the title's "?".
     private static var help: String { L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried") }
 
-    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations · 90 KB" under it; Export
+    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations" under it; Export
     /// and Transcribe File… at its end. While History is empty only Transcribe File… shows: there's nothing to export.
     private func head(_ records: [DictationRecord]) -> some View {
         HStack(alignment: .center, spacing: Space.s) {
@@ -126,7 +126,8 @@ struct HistoryPage: View {
                     HelpTip(text: Self.help, topic: SettingsPage.history.title)
                 }
                 if !history.records.isEmpty {
-                    Text(PageHue.historySubtitle(count: UsageFormat.count(history.records.count), size: sizeText))
+                    // The count alone: the list's foot says how much room it takes (round 9b judge).
+                    Text(Self.countLine(history.records.count))
                         .textStyle(.caption, numeric: true)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -144,6 +145,11 @@ struct HistoryPage: View {
     }
 
     private static let headHeight: CGFloat = 72
+
+    /// "128 dictations" ("1 dictation"), in the app's numbers.
+    static func countLine(_ count: Int) -> String {
+        count == 1 ? L("1 条听写", "1 dictation") : L("\(UsageFormat.count(count)) 条听写", "\(UsageFormat.count(count)) dictations")
+    }
 
     /// What History takes on disk, in the app's language ("90 KB", "90 Ko").
     private var sizeText: String { storageBytes.map { LocalNumbers.current.bytes($0) } ?? "…" }
@@ -210,10 +216,21 @@ struct HistoryPage: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    Text(Self.retentionLine(settings.historyRetention)).textStyle(.caption)
+                    // Caption in the secondary colour, as the size beside it: a borderless menu drew its title in
+                    // the text colour (round 9b judge).
+                    HStack(spacing: 2) {
+                        Text(Self.retentionLine(settings.historyRetention))
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.down")
+                            .font(.icon(IconSize.small))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
-                .foregroundStyle(.secondary)
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
                 .fixedSize()
                 .help(L("保留录音", "Keep recordings"))
                 .accessibilityLabel(L("保留录音", "Keep recordings"))
@@ -512,17 +529,27 @@ private struct HistoryDetail: View {
 
     /// Room under the text for the floating action bar, so the last line can scroll clear of it.
     private static let barClearance: CGFloat = 64
+    /// How tall the text's fade at the card's foot is.
+    private static let fade: CGFloat = 24
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // The date in title2, the play control and any status at its end; the facts under it as chips.
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .center, spacing: Space.s) {
-                    Text(record.date.appFormatted(date: .abbreviated, time: .shortened))
-                        .textStyle(.title2)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .accessibilityAddTraits(.isHeader)
+                    // The day and the time apart, so a narrow card shortens the day and never loses the time (as
+                    // on Windows).
+                    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+                        Text(record.date.appFormatted(date: .abbreviated))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                        Text(record.date.appFormatted(time: .shortened))
+                            .lineLimit(1)
+                            .fixedSize()
+                    }
+                    .textStyle(.title2)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
                     if record.status != .done { StatusPill(text: record.status.label, color: record.status.color) }
                     if record.isPlayable {
@@ -533,8 +560,6 @@ private struct HistoryDetail: View {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
                         MetaChip(text: chip.text, symbol: chip.symbol)
                     }
-                    // Where the wait after letting go of the key went.
-                    if let timing = record.timing?.summary { HelpTip(text: timing) }
                 }
             }
             .padding(Space.l)
@@ -586,6 +611,9 @@ private struct HistoryDetail: View {
                         } else if record.polishedText != nil, !record.rawText.isEmpty {
                             disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
                         }
+                        // Where the text went and where the wait after letting go of the key went (round 9b).
+                        let details = HistoryDetails.rows(record.timing)
+                        if !details.isEmpty { detailsList(details) }
                     }
                 }
                 .padding(Space.l)
@@ -593,21 +621,28 @@ private struct HistoryDetail: View {
                 .padding(.bottom, Self.barClearance)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            // The actions float over the text's bottom edge (round 9), in the widest of three tiers that fits (WO-20):
-            // all labelled; Copy and Re-transcribe labelled and the menus as icons; all icons. Delete stays at the end
-            // in every tier, after a divider, outside them.
+            // Lines fade out over the card's last 24 pt rather than meet the bar's edge (round 9b judge).
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.fade)
+                }
+            }
+            // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
+            // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
+            // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
             .overlay(alignment: .bottom) {
                 FloatingActionBar {
                     ViewThatFits(in: .horizontal) {
-                        actions(.full)
-                        actions(.primary)
-                        actions(.icons)
+                        actions(labelled: true)
+                        actions(labelled: false)
                     }
                     Divider().frame(height: Space.l)
                     deleteButton
                 }
                 .padding(.horizontal, Space.l)
-                .padding(.bottom, Space.s)
+                .padding(.bottom, Space.l)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -625,20 +660,10 @@ private struct HistoryDetail: View {
 
     // MARK: Actions
 
-    /// How much of the action row is labelled (WO-20). Apple Mail's toolbar drops labels before it ever clips a control.
-    private enum ActionTier {
-        /// Every action with its label.
-        case full
-        /// Copy and Re-transcribe (or Cancel) labelled; Redo clean-up and the recording menu as icons.
-        case primary
-        /// Every action as an icon, with its label as the tooltip and the accessible name.
-        case icons
-    }
-
-    /// The row's actions but Delete, labelled as `tier` says.
-    private func actions(_ tier: ActionTier) -> some View {
-        let primaryLabelled = tier != .icons
-        return HStack(spacing: Space.s) {
+    /// The bar's actions but Delete: Copy and Re-transcribe (or Cancel) with their labels when `labelled`, else as icons
+    /// with their labels as tooltips and accessible names (WO-20); More is an icon in both.
+    private func actions(labelled: Bool) -> some View {
+        HStack(spacing: Space.xs) {
             Button {
                 TextInserter.copyToClipboard(record.outputText)
                 withAnimation(Motion.reduced ? nil : Motion.quick) { copied = true }
@@ -654,55 +679,62 @@ private struct HistoryDetail: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
-            .modifier(ActionLabel(labelled: primaryLabelled, name: copyTitle))
+            .modifier(ActionLabel(labelled: labelled, name: copyTitle))
             .disabled(record.outputText.isEmpty)
             if files.isActive(record.id) {
                 Button { files.cancel(record.id) } label: {
                     Label(L("取消", "Cancel"), systemImage: "xmark.circle")
                 }
-                .modifier(ActionLabel(labelled: primaryLabelled, name: L("取消", "Cancel")))
+                .modifier(ActionLabel(labelled: labelled, name: L("取消", "Cancel")))
             } else if record.hasAudio, record.isFile {
                 // A file goes back through the file queue: a long one mustn't hold up dictating.
                 Button { files.retry(record) } label: {
                     Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
                 }
-                .modifier(ActionLabel(labelled: primaryLabelled, name: L("重新转写", "Re-transcribe"),
+                .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("用保存的音频重新转写", "Transcribes the saved audio again")))
             } else if record.hasAudio, !record.isCommand {
                 // An edit of a selection can't be run again without its selection, which isn't kept.
                 Button { controller.retry(record, paste: false) } label: {
                     Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
                 }
-                .modifier(ActionLabel(labelled: primaryLabelled, name: L("重新转写", "Re-transcribe"),
+                .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) {
-                RedoMenu(record: record, controller: controller, labelled: tier == .full)
-            }
-            if record.hasAudio {
-                recordingMenu
+            if RedoMenu.applies(to: record) || record.hasAudio {
+                moreMenu
             }
         }
     }
 
     private var copyTitle: String { copied ? L("已复制", "Copied") : L("复制", "Copy") }
 
-    /// Showing the recording in Finder on a click, saving a copy from the arrow: an icon in every tier.
-    private var recordingMenu: some View {
+    /// More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording in
+    /// Finder and saving a copy of it. An icon in every tier; a check for a moment once the recording is saved.
+    private var moreMenu: some View {
         Menu {
-            Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
-            Button(L("将录音另存为…", "Save recording…")) { saveRecording() }
-                // Still being written while it records; a copy then would stop part way.
-                .disabled(savingRecording || record.status == .recording || record.status == .processing)
+            if RedoMenu.applies(to: record) {
+                RedoSubmenus(record: record, controller: controller)
+            }
+            if RedoMenu.applies(to: record) && record.hasAudio {
+                Divider()
+            }
+            if record.hasAudio {
+                Button(L("在访达中显示录音", "Show recording in Finder")) { revealRecording() }
+                Button(L("将录音另存为…", "Save recording…")) { saveRecording() }
+                    // Still being written while it records; a copy then would stop part way.
+                    .disabled(savingRecording || record.status == .recording || record.status == .processing)
+            }
         } label: {
-            Image(systemName: savedRecording ? "checkmark" : "folder")
-                .contentTransition(.symbolEffect(.replace))
-        } primaryAction: {
-            revealRecording()
+            Label {
+                Text(L("更多操作", "More actions"))
+            } icon: {
+                Image(systemName: savedRecording ? "checkmark" : "ellipsis")
+                    .contentTransition(.symbolEffect(.replace))
+            }
         }
+        .modifier(ActionLabel(labelled: false, name: L("更多操作", "More actions")))
         .fixedSize()
-        .help(L("在访达中显示录音", "Show recording in Finder"))
-        .accessibilityLabel(L("在访达中显示录音", "Show recording in Finder"))
     }
 
     /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
@@ -766,6 +798,31 @@ private struct HistoryDetail: View {
                 .textStyle(.body)
                 .foregroundStyle(.secondary)
         }
+    }
+
+    /// "Details" (round 9b): the facts the chips leave out, as caption pairs in two columns, name and value.
+    private func detailsList(_ rows: [HistoryDetails.Row]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text(L("详细信息", "Details"))
+                .font(TextStyle.caption.font().weight(.semibold))
+                .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader)
+            Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
+                ForEach(rows) { row in
+                    GridRow {
+                        Text(row.name)
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(row.value)
+                            .textStyle(.caption, numeric: true)
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.
@@ -1161,29 +1218,34 @@ private struct FileImportSheet: View {
 
 
 /// "Redo": the dictation's transcript cleaned up again at another strength, or translated, without transcribing the
-/// recording again (see `SessionController.redo`). The result replaces the entry's text and goes to the clipboard.
-struct RedoMenu: View {
-    let record: DictationRecord
-    let controller: SessionController
-    /// False in History's narrower tiers (WO-20): the icon and its ⌄, with the label as tooltip and accessible name.
-    var labelled = true
-
+/// recording again (see `SessionController.redo`). The result replaces the entry's text and goes to the clipboard. In
+/// History's More menu (`RedoSubmenus`) and the menu-bar panel's context menu (`RedoMenuItems`).
+enum RedoMenu {
     /// A finished dictation with a transcript: not a transcribed file, nor an edit of a selection.
     static func applies(to record: DictationRecord) -> Bool {
         (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isCommand
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+}
+
+/// History's More menu's first part (round 9b): Clean up again › and Translate into ›, as submenus, as on Windows.
+private struct RedoSubmenus: View {
+    let record: DictationRecord
+    let controller: SessionController
 
     var body: some View {
-        Menu {
-            RedoMenuItems(record: record, controller: controller)
-        } label: {
-            Label(L("重新整理", "Redo clean-up"), systemImage: "wand.and.stars")
+        Menu(L("重新整理", "Clean up again")) {
+            ForEach(PolishStrength.allCases) { strength in
+                Button(strength == .off ? L("原始转写", "Raw transcript") : strength.displayName) {
+                    controller.redo(record, as: .cleanUp(strength))
+                }
+            }
         }
-        .modifier(ActionLabel(labelled: labelled, name: L("重新整理", "Redo clean-up"),
-                              help: L("换一种整理方式或翻译，只发整理请求，完成后复制到剪贴板",
-                                      "Cleans up or translates the transcript again (one clean-up request) and copies the result")))
-        .fixedSize()
+        Menu(L("翻译成", "Translate into")) {
+            ForEach(TranslationLanguage.allCases, id: \.self) { language in
+                Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
+            }
+        }
     }
 }
 
@@ -1227,5 +1289,64 @@ struct RedoMenuItems: View {
                 Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
             }
         }
+    }
+}
+
+/// The rows of History's "Details" (round 9b): where the text went and where the wait after letting go of the key went,
+/// from what was measured (`DictationRecord.Timing`). The same rows, in the same order, on Windows.
+enum HistoryDetails {
+    struct Row: Identifiable {
+        let name: String
+        let value: String
+        var id: String { name }
+    }
+
+    static func rows(_ timing: DictationRecord.Timing?) -> [Row] {
+        guard let timing else { return [] }
+        var rows: [Row] = []
+        if let delivery = timing.delivery.flatMap(deliveryText) {
+            rows.append(Row(name: L("去向", "Went to"), value: delivery))
+        }
+        if let delivered = timing.delivered {
+            rows.append(Row(name: L("松键到出字", "Ready after"), value: seconds(delivered)))
+        }
+        if let transcription = timing.transcription {
+            var value = seconds(transcription)
+            if let backup = timing.transcriptionBackupChunks {
+                value += backup == 1 ? L("（备用转写 1 段）", " (backup for 1 segment)") : L("（备用转写 \(backup) 段）", " (backup for \(backup) segments)")
+            }
+            rows.append(Row(name: L("转写", "Transcription"), value: value))
+        }
+        if let polish = timing.polish {
+            var value = seconds(polish)
+            if let first = timing.polishFirstToken {
+                value += L("（首字 \(seconds(first))）", " (first token \(seconds(first)))")
+            }
+            rows.append(Row(name: L("整理", "Clean-up"), value: value))
+        }
+        if let model = timing.polishModel {
+            rows.append(Row(name: L("整理模型", "Clean-up model"),
+                            value: timing.usedBackup == true ? L("\(model)（备用）", "\(model) (backup)") : model))
+        }
+        if timing.usedContext == true {
+            rows.append(Row(name: L("上下文", "Context"), value: L("参考了光标附近的文字", "Text around the cursor")))
+        }
+        return rows
+    }
+
+    /// "Pasted at the cursor", "Typed into the Scratchpad", "Copied (no text field)", "Not pasted, on the clipboard".
+    static func deliveryText(_ delivery: String) -> String? {
+        switch delivery {
+        case "pasted": return L("粘贴到光标处", "Pasted at the cursor")
+        case "scratchpad": return L("写进了草稿本", "Typed into the Scratchpad")
+        case "copied": return L("已复制（没有输入框）", "Copied (no text field)")
+        case "failed": return L("没有粘贴上，已在剪贴板", "Not pasted, on the clipboard")
+        default: return nil
+        }
+    }
+
+    /// "1.2 s" ("1.2 秒"), as the timing summary writes it.
+    static func seconds(_ value: Double) -> String {
+        String(format: "%.1f", value) + L(" 秒", " s")
     }
 }

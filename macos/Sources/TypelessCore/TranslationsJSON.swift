@@ -1841,15 +1841,6 @@ extension Translations {
     "fr": "Préférences de nettoyage (facultatif)",
     "de": "Vorlieben für die Bereinigung (optional)"
   },
-  "e.g. “Never use bullet lists”, “Keep my casual tone”, “Keep technical terms lowercase”.": {
-    "ja": "例：「箇条書きは使わない」「くだけた口調を残す」「専門用語は小文字のまま」。",
-    "ko": "예: “글머리 기호 목록 쓰지 않기”, “편한 말투 유지”, “기술 용어는 소문자로”.",
-    "es": "p. ej., «Nunca uses listas con viñetas», «Mantén mi tono informal», «Deja los términos técnicos en minúsculas».",
-    "pt": "ex.: “Nunca use listas com marcadores”, “Mantenha meu tom informal”, “Deixe termos técnicos em minúsculas”.",
-    "ru": "Например: «Никогда не используй маркированные списки», «Сохраняй мой разговорный тон», «Пиши технические термины строчными».",
-    "fr": "p. ex. « Jamais de listes à puces », « Garde mon ton décontracté », « Termes techniques en minuscules ».",
-    "de": "z. B. „Keine Aufzählungen verwenden“, „Meinen lockeren Ton beibehalten“, „Fachbegriffe kleinschreiben“."
-  },
   "Writing style": {
     "ja": "文体",
     "ko": "글쓰기 스타일",
@@ -4396,15 +4387,6 @@ extension Translations {
     "ru": "Режим перевода",
     "fr": "Mode traduction",
     "de": "Übersetzungsmodus"
-  },
-  "Hold the dictation shortcut and press {0} too: that dictation goes in translated": {
-    "ja": "音声入力のショートカットを押したまま {0} も押すと、その音声入力は翻訳されて挿入されます",
-    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 그 받아쓰기는 번역되어 삽입됩니다",
-    "es": "Mantén pulsado el atajo de dictado y pulsa también {0}: ese dictado se inserta traducido",
-    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0}: esse ditado é inserido traduzido",
-    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}: эта диктовка будет вставлена в переводе",
-    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} : cette dictée est insérée traduite",
-    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}: Dieses Diktat wird übersetzt eingefügt"
   },
   "Translate into": {
     "ja": "翻訳先",
@@ -7573,6 +7555,69 @@ extension Translations {
     "ru": "Сейчас: {0}",
     "fr": "Actuel : {0}",
     "de": "Aktuell: {0}"
+  },
+  "Hold the dictation shortcut and press {0} too to translate that dictation": {
+    "ja": "音声入力のショートカットを押したまま {0} も押すと、その音声入力を翻訳します",
+    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 그 받아쓰기를 번역합니다",
+    "es": "Mantén pulsado el atajo de dictado y pulsa también {0} para traducir ese dictado",
+    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0} para traduzir esse ditado",
+    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}, чтобы перевести эту диктовку",
+    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} pour traduire cette dictée",
+    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}, um dieses Diktat zu übersetzen"
+  },
+  "Your own rules for clean-up, one per line": {
+    "ja": "整形のための自分のルールを1行に1つずつ",
+    "ko": "다듬기에 쓸 나만의 규칙을 한 줄에 하나씩",
+    "es": "Tus propias reglas para la limpieza, una por línea",
+    "pt": "Suas próprias regras para a limpeza, uma por linha",
+    "ru": "Ваши правила для очистки, по одному в строке",
+    "fr": "Vos propres règles de nettoyage, une par ligne",
+    "de": "Deine eigenen Regeln für die Bereinigung, eine pro Zeile"
+  },
+  "Never use bullet lists": {
+    "ja": "箇条書きは使わない",
+    "ko": "글머리 기호 목록 쓰지 않기",
+    "es": "Nunca uses listas con viñetas",
+    "pt": "Nunca use listas com marcadores",
+    "ru": "Никогда не используй маркированные списки",
+    "fr": "Jamais de listes à puces",
+    "de": "Keine Aufzählungen verwenden"
+  },
+  "Keep my casual tone": {
+    "ja": "くだけた口調を残す",
+    "ko": "편한 말투 유지",
+    "es": "Mantén mi tono informal",
+    "pt": "Mantenha meu tom informal",
+    "ru": "Сохраняй мой разговорный тон",
+    "fr": "Garde mon ton décontracté",
+    "de": "Meinen lockeren Ton beibehalten"
+  },
+  "Keep technical terms lowercase": {
+    "ja": "専門用語は小文字のまま",
+    "ko": "기술 용어는 소문자로",
+    "es": "Deja los términos técnicos en minúsculas",
+    "pt": "Deixe termos técnicos em minúsculas",
+    "ru": "Пиши технические термины строчными",
+    "fr": "Termes techniques en minuscules",
+    "de": "Fachbegriffe kleinschreiben"
+  },
+  "Add “{0}”": {
+    "ja": "「{0}」を追加",
+    "ko": "“{0}” 추가",
+    "es": "Añadir «{0}»",
+    "pt": "Adicionar “{0}”",
+    "ru": "Добавить «{0}»",
+    "fr": "Ajouter « {0} »",
+    "de": "„{0}“ hinzufügen"
+  },
+  "e.g. “Use a more formal tone”": {
+    "ja": "例：「もっと丁寧な口調で」",
+    "ko": "예: “더 격식 있는 말투로”",
+    "es": "p. ej., «Usa un tono más formal»",
+    "pt": "ex.: “Use um tom mais formal”",
+    "ru": "Например: «Пиши более официально»",
+    "fr": "p. ex. « Adopte un ton plus formel »",
+    "de": "z. B. „Einen förmlicheren Ton verwenden“"
   }
 }
 

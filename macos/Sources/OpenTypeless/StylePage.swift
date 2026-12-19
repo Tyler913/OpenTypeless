@@ -282,7 +282,7 @@ private struct StrengthSection: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(maxWidth: .infinity)
+                .fixedSize()
                 Text(Self.subtitle(strength))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)

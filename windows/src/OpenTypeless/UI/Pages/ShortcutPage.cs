@@ -211,7 +211,7 @@ public sealed class ShortcutPage : PageBase
     /// </summary>
     private DropDownButton KeyMenu(Hotkey hotkey)
     {
-        Hotkey[] choices = Hotkey.Presets.Contains(hotkey) ? Hotkey.Presets : [.. Hotkey.Presets, hotkey];
+        var choices = Hotkey.Presets.Contains(hotkey) ? Hotkey.Presets : Hotkey.Presets.Append(hotkey).ToArray();
         var flyout = new MenuFlyout();
         foreach (var choice in choices)
         {

@@ -15,18 +15,30 @@ public sealed class StylePage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
-    /// <summary>The vocabulary's terms as chips, then the field that adds more.</summary>
-    private readonly ChipPanel _chips = new();
-    private readonly TextBox _addTerm = new() { Width = 140, PlaceholderText = L("添加词条", "Add a term") };
     /// <summary>
-    /// The add field as the next chip (round-9b judge: a bare underlined box): a + and <see cref="_addTerm"/> in a dashed
-    /// capsule, solid while it has the focus, as macOS' addField.
+    /// The vocabulary as a sheet's rows (round 11): the add field at the top, a row for each term, newest first, and the
+    /// count with Import and Export last (<see cref="RenderTerms"/>).
     /// </summary>
-    private readonly Grid _addField = new();
-    /// <summary>The hero's figure: how many terms the vocabulary holds ("5" in the stat size, "terms" beside it).</summary>
-    private readonly ContentControl _termCount = new() { IsTabStop = false, VerticalAlignment = VerticalAlignment.Center };
-    /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the chips.</summary>
-    private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Caption, Ui.Secondary, wrap: true);
+    private readonly CardSection _vocabulary = new()
+    {
+        Title = L("专有名词 / 词汇表", "Vocabulary"),
+        Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
+                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
+    };
+    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条", "Add a term") };
+    /// <summary>
+    /// The add field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill,
+    /// an accent edge while it has the focus; what couldn't go in under it.
+    /// </summary>
+    private readonly Border _addField = new();
+    private StackPanel? _addRow;
+    /// <summary>The last row: how many terms the vocabulary holds, with Import and Export.</summary>
+    private CardRow? _countRow;
+    private bool _showAllTerms;
+    /// <summary>How many terms show before "Show all": the newest ones.</summary>
+    private const int TermsShown = 12;
+    /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the field.</summary>
+    private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly DropDownButton _export = new();
     private readonly TextBlock _exportLabel = Ui.Text(L("导出", "Export"), TextRole.Body);
     /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
@@ -76,45 +88,27 @@ public sealed class StylePage : PageBase
     {
         _window = window;
         MastheadSubtitle = PageHue.Subtitle(PageId);
-        var vocabulary = new CardSection
-        {
-            Title = L("专有名词 / 词汇表", "Vocabulary"),
-            Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
-                     "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
-        };
-        // The page's hero (round 9 §4.6): how many terms there are as a figure with Import and Export, and the terms as
-        // chips under it, in a feature card's padding. As on macOS.
-        var header = new Grid { ColumnSpacing = Space.M };
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(_termCount);
-        var transfer = TransferButtons();
-        transfer.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(transfer, 1);
-        header.Children.Add(transfer);
-        vocabulary.Body.Add(new StackPanel
-        {
-            Spacing = Space.L, Padding = new Thickness(Card.FeaturePadding),
-            Children = { header, VocabularyEditor() },
-        });
-        Body.Children.Add(vocabulary);
-
+        // Round 11: a quiet sheet in two columns (SheetColumns). Left, the words: Vocabulary (an add field at the top, the
+        // terms as rows, import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up
+        // strength with what it does to one sentence, Writing style, Clean-up preferences, Translation. One column on a
+        // narrow window, left first. As on macOS.
+        var columns = new SheetColumns();
+        _countRow = new CardRow { Glyph = Glyphs.Dictionary, Title = TermCount(_settings.VocabularyList.Count), Trailing = TransferButtons() };
+        VocabularyEditor();
+        RenderTerms();
         RenderLearning();
-        Body.Children.Add(_spelling);
 
         var preferences = new CardSection { Title = L("整理偏好（可选）", "Clean-up preferences (optional)") };
-        // The field as a sheet of paper (round 9 §4.6): the card is the page, the text in the reading size, set in by a
-        // feature card's padding all round. Short while it's empty and not being typed in (round-9b judge: a tall empty
-        // sheet), with examples under it as chips that add their line. As on macOS.
+        // The field on the sheet's control fill (round 11; round 9 drew it as a sheet of paper on its card), short while
+        // it's empty and not being typed in, with examples under it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 120,
                                   L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
-                                  text => _settings.ExtraInstructions = text, paper: true, collapsedHeight: 64);
+                                  text => _settings.ExtraInstructions = text, collapsedHeight: 64);
         preferences.Body.Add(new StackPanel
         {
-            Spacing = Space.M, Padding = new Thickness(Card.FeaturePadding),
+            Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
             Children = { instructions, InstructionExamples(instructions) },
         });
-        Body.Children.Add(preferences);
 
         // Writing style: the note and its buttons show while the switch is on.
         var learnStyle = new ToggleSwitch { IsOn = _settings.LearnStyle, OnContent = "", OffContent = "", MinWidth = 0 };
@@ -137,10 +131,11 @@ public sealed class StylePage : PageBase
                             text => _settings.StyleNote = text);
         _learnNow.Click += (_, _) => StyleLearner.Shared.LearnNow();
         _clearStyle.Click += (_, _) => StyleLearner.Shared.Clear();
-        // The note and its buttons belong to the switch above them: no line between, set in to its title (WO-34).
+        // The note and its buttons belong to the switch above them: no line between, set in by the sheet's fold indent
+        // (round 11; round 9 set them in to the title, 48).
         _styleDetails = new StackPanel
         {
-            Spacing = Space.S, Padding = new Thickness(CardRow.TextInsetWithIcon, 0, CardRow.Inset, Space.M),
+            Spacing = Space.S, Padding = new Thickness(Sheet.FoldIndent, 0, 0, Space.M),
             Children =
             {
                 _styleNote,
@@ -149,10 +144,8 @@ public sealed class StylePage : PageBase
         };
         _style.Body.Add(new StackPanel { Children = { learnRow, _styleDetails } });
         UpdateStyle();
-        Body.Children.Add(_style);
 
         RenderSnippets();
-        Body.Children.Add(_snippets);
 
         // Translation: the rows past the switch show while it's on, the language's name only for another language.
         var enabled = new ToggleSwitch { IsOn = _settings.TranslationEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
@@ -172,7 +165,7 @@ public sealed class StylePage : PageBase
         AddTranslationDetail(new CardDivider());
         AddTranslationDetail(new CardRow { Glyph = Glyphs.Globe, Title = L("翻译成", "Translate into"), Trailing = language });
 
-        var otherName = new TextBox { Text = _settings.TranslationOtherLanguage, Width = 180, PlaceholderText = L("语言", "Language") };
+        var otherName = SheetBox(new TextBox { Text = _settings.TranslationOtherLanguage, Width = 180, PlaceholderText = L("语言", "Language") });
         otherName.TextChanged += (_, _) => _settings.TranslationOtherLanguage = otherName.Text;
         _otherLanguage.Add(new CardDivider());
         var otherRow = new CardRow
@@ -200,7 +193,15 @@ public sealed class StylePage : PageBase
             Trailing = chord,
         });
         UpdateTranslation();
-        Body.Children.Add(_translation);
+
+        columns.Left.Add(_vocabulary);
+        columns.Left.Add(_spelling);
+        columns.Left.Add(_snippets);
+        columns.Right.Add(StrengthSection());
+        columns.Right.Add(_style);
+        columns.Right.Add(preferences);
+        columns.Right.Add(_translation);
+        UseColumns(columns);
 
         _settings.PropertyChanged += OnSettingsChanged;
         StyleLearner.Shared.Changed += OnStyleChanged;
@@ -258,7 +259,8 @@ public sealed class StylePage : PageBase
     {
         IsTabStop = false,
         HorizontalAlignment = HorizontalAlignment.Left,
-        Padding = new Thickness(CardRow.Inset, Space.M, CardRow.Inset, Space.M),
+        // On the column's edge, as every row on a sheet (round 11).
+        Padding = new Thickness(0, Space.M, 0, Space.M),
     };
 
     /// <summary>The language translations go into, by its own name; another language by the name typed for it.</summary>
@@ -307,25 +309,26 @@ public sealed class StylePage : PageBase
                 });
                 break;
             case nameof(AppSettings.Vocabulary):
-                // A term was added, removed, learned or forgotten: show the chips again (the add field keeps its text).
-                DispatcherQueue.TryEnqueue(RenderChips);
+                // A term was added, removed, learned or forgotten: show the rows again (the add field keeps its text).
+                DispatcherQueue.TryEnqueue(RenderTerms);
                 break;
         }
     }
 
-    // MARK: Vocabulary chips
+    // MARK: Vocabulary rows
 
     /// <summary>
-    /// The vocabulary as chips, each with a ✕ to remove it, wrapping in rows, and a field at the end that adds what's typed
-    /// on Enter or at a comma (a pasted list is split at commas, 、 and line breaks). The stored value stays the
-    /// comma-separated string the prompts and VocabularyHints read; adding goes through ImportVocabulary, so duplicates
-    /// and over-long terms are left out as an import leaves them out. The same as macOS' VocabularyChips.
+    /// The add field at the top of the vocabulary (round 11): a + and the box on the sheet's control fill across the row,
+    /// adding what's typed on Enter or at a comma (a pasted list is split at commas, 、 and line breaks), what couldn't go
+    /// in under it. The stored value stays the comma-separated string the prompts and VocabularyHints read; adding goes
+    /// through ImportVocabulary, so duplicates and over-long terms are left out as an import leaves them out. The same as
+    /// macOS' VocabularyList.
     /// </summary>
-    private StackPanel VocabularyEditor()
+    private void VocabularyEditor()
     {
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_addTerm, L("添加词条", "Add a term"));
         _addTerm.VerticalAlignment = VerticalAlignment.Center;
-        // A bare box in a chip's capsule, so it reads as the next chip: no fill, edge or accent line of its own.
+        // A bare box on the field's fill, so the fill is the field: no fill, edge or accent line of its own.
         _addTerm.MinHeight = 0;
         _addTerm.Padding = new Thickness(0, Space.XS, 0, Space.XS);
         _addTerm.BorderThickness = new Thickness(0);
@@ -338,36 +341,24 @@ public sealed class StylePage : PageBase
         {
             _addTerm.Resources[key] = clear;
         }
-        var outline = new Microsoft.UI.Xaml.Shapes.Rectangle
-        {
-            RadiusX = ChipHeight / 2,
-            RadiusY = ChipHeight / 2,
-            StrokeThickness = 1,
-            StrokeDashArray = new DoubleCollection { 3, 2 },
-            Stroke = Palette.Theme("CardStrokeColorDefaultBrush"),
-            IsHitTestVisible = false,
-        };
-        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Ui.Secondary);
+        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Sheet.SecondaryBrush);
         plus.VerticalAlignment = VerticalAlignment.Center;
-        _addField.Height = ChipHeight;
-        _addField.Children.Add(outline);
-        _addField.Children.Add(new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.XS, Padding = new Thickness(Space.M, 0, Space.M, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Children = { plus, _addTerm },
-        });
-        // Solid ink while it has the focus, dashed at rest.
-        _addTerm.GotFocus += (_, _) =>
-        {
-            outline.StrokeDashArray = new DoubleCollection();
-            outline.Stroke = Brand.InkBrush;
-        };
-        _addTerm.LostFocus += (_, _) =>
-        {
-            outline.StrokeDashArray = new DoubleCollection { 3, 2 };
-            outline.Stroke = Palette.Theme("CardStrokeColorDefaultBrush");
-        };
+        var inside = new Grid { ColumnSpacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        inside.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        inside.Children.Add(plus);
+        Grid.SetColumn(_addTerm, 1);
+        inside.Children.Add(_addTerm);
+        _addField.MinHeight = Sheet.ControlHeight;
+        _addField.CornerRadius = new CornerRadius(Sheet.ControlRadius);
+        _addField.Background = Sheet.ControlFillBrush;
+        _addField.BorderThickness = new Thickness(1);
+        _addField.BorderBrush = clear;
+        _addField.Padding = new Thickness(Space.M, 0, Space.M, 0);
+        _addField.Child = inside;
+        // The accent's edge while it has the focus, none at rest.
+        _addTerm.GotFocus += (_, _) => _addField.BorderBrush = Brand.Brush(Sheet.Accent, Brand.ThemeOf(_addField), 0.6);
+        _addTerm.LostFocus += (_, _) => _addField.BorderBrush = clear;
         _addTerm.KeyDown += (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
@@ -400,9 +391,14 @@ public sealed class StylePage : PageBase
             }
         };
         _vocabularyMessage.Visibility = Visibility.Collapsed;
-        RenderChips();
-        // Under the hero's figure, in the card's padding (round 9 §4.6).
-        return new StackPanel { Spacing = Space.S, Children = { _chips, _vocabularyMessage } };
+        // The first row: a sheet row's padding and height, the field across it.
+        _addRow = new StackPanel
+        {
+            Spacing = Space.XS,
+            Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
+            MinHeight = Sheet.RowMinHeight,
+            Children = { _addField, _vocabularyMessage },
+        };
     }
 
     /// <summary>Where a typed or pasted list is split: the vocabulary's own separators plus the ideographic comma.</summary>
@@ -418,11 +414,11 @@ public sealed class StylePage : PageBase
         _addTerm.Text = "";
         if (terms.Count == 0) return;
         var plan = _settings.ImportVocabulary(terms);
-        // What couldn't go in is said under the chips.
+        // What couldn't go in is said under the field.
         var leftOut = plan with { Added = [], Known = 0 };
         _vocabularyMessage.Text = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(leftOut) : "";
         _vocabularyMessage.Visibility = _vocabularyMessage.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        RenderChips();
+        RenderTerms();
     }
 
     private void RemoveTerm(int index)
@@ -432,29 +428,49 @@ public sealed class StylePage : PageBase
         list.RemoveAt(index);
         _settings.Vocabulary = string.Join(", ", list);
         _vocabularyMessage.Visibility = Visibility.Collapsed;
-        RenderChips();
+        RenderTerms();
     }
 
     /// <summary>
-    /// The chips for the vocabulary as it is now, then the add field (kept, with whatever is typed in it), and the count
-    /// and Export in the first row.
+    /// The vocabulary's rows as it is now: the add field (kept, with whatever is typed in it), a row for each term, newest
+    /// first (the first <see cref="TermsShown"/>, then "Show all"), and the count with Import and Export last.
     /// </summary>
-    private void RenderChips()
+    private void RenderTerms()
     {
-        _termCount.Content = FigureRuns.Text(TermCount(_settings.VocabularyList.Count), TextRole.Stat);
-        _export.IsEnabled = _settings.VocabularyList.Count > 0;
+        if (_addRow == null || _countRow == null) return;
         var hadFocus = _addTerm.FocusState != FocusState.Unfocused;
-        _chips.Children.Clear();
+        _countRow.Title = TermCount(_settings.VocabularyList.Count);
+        _export.IsEnabled = _settings.VocabularyList.Count > 0;
+        _vocabulary.Body.Clear();
+        _vocabulary.Body.Add(_addRow);
         var terms = _settings.VocabularyList;
-        for (var i = 0; i < terms.Count; i++) _chips.Children.Add(VocabularyChip(terms[i], i));
-        _chips.Children.Add(_addField);
+        var shown = 0;
+        for (var i = terms.Count - 1; i >= 0 && (_showAllTerms || shown < TermsShown); i--, shown++)
+        {
+            _vocabulary.Body.Add(TermRow(terms[i], i));
+        }
+        if (!_showAllTerms && terms.Count > TermsShown)
+        {
+            var all = new Button { Content = L("显示全部", "Show all") };
+            all.Click += (_, _) =>
+            {
+                _showAllTerms = true;
+                RenderTerms();
+            };
+            _vocabulary.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.List, Title = L($"还有 {terms.Count - TermsShown} 个", $"{terms.Count - TermsShown} more"),
+                Trailing = all,
+            });
+        }
+        _vocabulary.Body.Add(_countRow);
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
     }
 
-    /// <summary>A chip's height (round 9 §4.6), the add field's too, so a row of chips and the field line up; as macOS.</summary>
+    /// <summary>A chip's height (round 9 §4.6): the clean-up examples' and a snippet's trigger; as macOS.</summary>
     private const double ChipHeight = 28;
 
-    /// <summary>The hero's figure: how many terms the vocabulary holds.</summary>
+    /// <summary>The last row's title: how many terms the vocabulary holds.</summary>
     private static string TermCount(int count) => count switch
     {
         0 => L("还没有词", "No terms yet"),
@@ -463,41 +479,33 @@ public sealed class StylePage : PageBase
     };
 
     /// <summary>
-    /// A term on the rows' neutral tile fill (<see cref="Brand.Tile"/>, as a row's icon sits on), in a capsule, with a ✕
-    /// that removes it (WO-34), as on macOS.
+    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, shown while the
+    /// pointer is over the row or the ✕ has the keyboard focus (always there for Narrator).
     /// </summary>
-    private Border VocabularyChip(string term, int index)
+    private CardRow TermRow(string term, int index)
     {
-        var text = Ui.Text(term, TextRole.Body);
-        text.VerticalAlignment = VerticalAlignment.Center;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.MaxWidth = 400; // a long term is cut with an ellipsis rather than running past the row
-        var remove = new Button
-        {
-            Content = Ui.Icon(Glyphs.Cancel, IconSize.Small, Ui.Secondary),
-            Padding = new Thickness(Space.XS),
-            MinWidth = 0,
-            MinHeight = 0,
-            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        Ui.Label(remove, L($"移除 {term}", $"Remove {term}"));
+        var remove = IconButton(Glyphs.Cancel, L($"移除 {term}", $"Remove {term}"));
+        ToolTipService.SetToolTip(remove, L($"移除 {term}", $"Remove {term}"));
+        remove.Opacity = 0;
         remove.Click += (_, _) => RemoveTerm(index);
-        var chip = new Border
+        var row = new CardRow { Title = term, Trailing = remove };
+        var hovering = false;
+        row.PointerEntered += (_, _) =>
         {
-            Background = Brand.TileBrush(Brand.ThemeOf(this)),
-            CornerRadius = new CornerRadius(ChipHeight / 2),
-            MinHeight = ChipHeight,
-            Padding = new Thickness(Space.M, 0, Space.XS, 0),
-            Child = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
-                Children = { text, remove },
-            },
+            hovering = true;
+            remove.Opacity = 1;
         };
-        chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
-        return chip;
+        row.PointerExited += (_, _) =>
+        {
+            hovering = false;
+            remove.Opacity = 0;
+        };
+        remove.GotFocus += (_, _) => remove.Opacity = 1;
+        remove.LostFocus += (_, _) =>
+        {
+            if (!hovering) remove.Opacity = 0;
+        };
+        return row;
     }
 
     // MARK: Import and export
@@ -669,6 +677,107 @@ public sealed class StylePage : PageBase
         };
     }
 
+    // MARK: Clean-up strength
+
+    /// <summary>
+    /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side
+    /// by side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it
+    /// drops struck through in grey as History shows a change. The same setting as Models' Clean up with AI; Apps can
+    /// override it. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. macOS: StrengthSection.
+    /// </summary>
+    private CardSection StrengthSection()
+    {
+        var section = new CardSection { Title = UiLines.AiCleanUp, Help = StrengthHelp };
+        var strengths = PolishStrengths.All;
+        var current = _settings.PolishStrength;
+        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
+            Math.Max(0, Array.IndexOf(strengths, current)), L("用 AI 整理文字", "Clean up with AI"))
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        var line = Ui.Text(StrengthSubtitle(current), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+        var raw = Ui.Text(UiLines.StrengthSampleRaw, TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
+        var after = new ContentControl { IsTabStop = false, Content = StrengthSample(current) };
+        var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
+        example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        example.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var beforeLabel = Ui.Text(L("原话", "Before"), TextRole.Detail, Sheet.SecondaryBrush);
+        var afterLabel = Ui.Text(L("整理后", "After"), TextRole.Detail, Sheet.SecondaryBrush);
+        Grid.SetColumn(raw, 1);
+        Grid.SetRow(afterLabel, 1);
+        Grid.SetRow(after, 1);
+        Grid.SetColumn(after, 1);
+        example.Children.Add(beforeLabel);
+        example.Children.Add(raw);
+        example.Children.Add(afterLabel);
+        example.Children.Add(after);
+        selector.SelectionChanged = index =>
+        {
+            if (index < 0 || index >= strengths.Length) return;
+            var strength = strengths[index];
+            line.Text = StrengthSubtitle(strength);
+            after.Content = StrengthSample(strength);
+            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
+        };
+        section.Body.Add(new StackPanel
+        {
+            Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),
+            Children = { selector, line, example },
+        });
+        return section;
+    }
+
+    /// <summary>The sentence as it goes in at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
+    private static TextBlock StrengthSample(PolishStrength strength)
+    {
+        var result = strength switch
+        {
+            PolishStrength.Off => UiLines.StrengthSampleRaw,
+            PolishStrength.Polished => UiLines.StrengthSamplePolished,
+            _ => UiLines.StrengthSampleLight,
+        };
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
+        Ui.Style(text, TextRole.RowTitle);
+        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result);
+        if (segments == null)
+        {
+            text.Text = result;
+        }
+        else
+        {
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
+                if (segments[i].Kind == CleanupDiff.Kind.Removed)
+                {
+                    run.Foreground = Sheet.SecondaryBrush;
+                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+                }
+                text.Inlines.Add(run);
+                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+            }
+        }
+        // The strike-through is visual only: Narrator reads the result, then what the strength does.
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, result);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(text, StrengthSubtitle(strength));
+        return text;
+    }
+
+    /// <summary>What the clean-up does at <paramref name="strength"/>, in a line (as Models says it).</summary>
+    private static string StrengthSubtitle(PolishStrength strength) => strength switch
+    {
+        PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
+        PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
+        PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
+        _ => L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists"),
+    };
+
+    private static string StrengthHelp =>
+        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
+          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
+
     // MARK: Snippets
 
     /// <summary>
@@ -732,16 +841,16 @@ public sealed class StylePage : PageBase
         trigger.TextTrimming = TextTrimming.CharacterEllipsis;
         trigger.MaxLines = 1;
         trigger.MaxWidth = 240; // a long trigger is cut with an ellipsis, leaving the expansion room
+        // The trigger on the sheet's control fill (round 11), as its buttons and fields.
         var chip = new Border
         {
-            Background = Brand.TileBrush(Brand.ThemeOf(this)),
+            Background = Sheet.ControlFillBrush,
             CornerRadius = new CornerRadius(ChipHeight / 2),
             Height = ChipHeight,
             Padding = new Thickness(Space.M, 0, Space.M, 0),
             VerticalAlignment = VerticalAlignment.Center,
             Child = trigger,
         };
-        chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
         var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
         arrow.VerticalAlignment = VerticalAlignment.Center;
         var expansion = Ui.Text(Preview(snippet.Expansion), TextRole.Body, Ui.Secondary);
@@ -754,10 +863,11 @@ public sealed class StylePage : PageBase
             Margin = new Thickness(Space.M, 0, 0, 0),
             Children = { edit, delete },
         };
+        // A sheet's row (round 11): on the column's edges, the sheet's padding and height.
         var row = new Grid
         {
-            Padding = new Thickness(CardRow.Inset, Space.S, CardRow.Inset, Space.S),
-            MinHeight = SnippetRowHeight,
+            Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
+            MinHeight = Sheet.RowMinHeight,
             ColumnSpacing = Space.S,
             ColumnDefinitions =
             {
@@ -777,9 +887,6 @@ public sealed class StylePage : PageBase
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, snippet.Trigger);
         return row;
     }
-
-    /// <summary>A snippet row's height at least: a settings row's (<see cref="CardRow"/>'s 48).</summary>
-    private const double SnippetRowHeight = 48;
 
     /// <summary>The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.</summary>
     private static string Preview(string expansion)
@@ -808,6 +915,7 @@ public sealed class StylePage : PageBase
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
             Height = 100,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(expansion, ScrollBarVisibility.Auto);
         var taken = Ui.Text(L("已经有这个触发词了", "That trigger is already in use"), TextRole.Caption, Palette.Brush(Tint.Orange));
@@ -854,7 +962,8 @@ public sealed class StylePage : PageBase
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, save } };
         Grid.SetColumn(buttons, 1);
         footer.Children.Add(buttons);
-        return new StackPanel { Spacing = 8, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Children = { trigger, expansion, footer } };
+        // On the column's edges, as the rows (round 11).
+        return new StackPanel { Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M), Children = { SheetBox(trigger), expansion, footer } };
     }
 
     /// <summary>A borderless button showing only a glyph, named for Narrator.</summary>
@@ -873,6 +982,19 @@ public sealed class StylePage : PageBase
     }
 
     private static string Normalize(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+
+    /// <summary>
+    /// A one-line box on a sheet (round 11 §2, as macOS' sheetField): the sheet's control fill (Sheet.PageResources), 26
+    /// tall, the control's corners, no border.
+    /// </summary>
+    private static TextBox SheetBox(TextBox box)
+    {
+        box.MinHeight = Sheet.ControlHeight;
+        box.CornerRadius = new CornerRadius(Sheet.ControlRadius);
+        box.Padding = new Thickness(Space.S, Space.XS, Space.S, Space.XS);
+        box.VerticalAlignment = VerticalAlignment.Center;
+        return box;
+    }
 
     /// <summary>
     /// A field of several lines in a card, in the TextBox's own look, as macOS' NoteEditor draws a field (WO-34). Its place
@@ -894,6 +1016,8 @@ public sealed class StylePage : PageBase
             Height = height,
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
+            // The sheet's control corners (round 11); its fill is the sheet's control fill (Sheet.PageResources).
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
         if (paper)
         {
@@ -956,8 +1080,8 @@ public sealed class StylePage : PageBase
                 CornerRadius = new CornerRadius(ChipHeight / 2),
                 BorderThickness = new Thickness(0),
             };
-            chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
-            chip.ActualThemeChanged += (_, _) => chip.Background = Brand.TileBrush(Brand.ThemeOf(chip));
+            // The sheet's control fill (round 11), as its buttons and fields.
+            chip.Background = Sheet.ControlFillBrush;
             Ui.Label(chip, L($"添加「{example}」", $"Add “{example}”"));
             chip.Click += (_, _) =>
             {

@@ -30,7 +30,7 @@ public sealed class GeneralPage : PageBase
     private bool _updating;
     private readonly MicrophoneTester _tester = new();
     private readonly CardSection _microphone = new() { Title = L("麦克风", "Microphone") };
-    private readonly ComboBox _micPicker = new() { Width = MicrophonePickerWidth };
+    private readonly ComboBox _micPicker = new() { MinWidth = 0, MaxWidth = MicrophonePickerMaxWidth };
     private readonly LevelMeter _meter = new() { Width = Space.XXXL * 2 };
     private readonly Button _testButton = new();
     private readonly CardRow _testRow;
@@ -152,7 +152,7 @@ public sealed class GeneralPage : PageBase
         {
             Glyph = Glyphs.Timer, Title = L("单次最长录音", "Maximum recording"),
             Help = L("到时间会自动结束并处理", "Stops and processes automatically at the limit"),
-            Trailing = Sheet.UnitField(minutes, L("分钟", "min")),
+            Trailing = Sheet.NumberField(minutes, L("分钟", "min"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(minutes, L("单次最长录音", "Maximum recording"));
         columns.Right.Add(recording);
@@ -249,7 +249,7 @@ public sealed class GeneralPage : PageBase
             Help = L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                 + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                     "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text."),
-            Trailing = Sheet.UnitField(typing, L("字/分钟", "wpm")),
+            Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
         columns.Right.Add(_preferences);
@@ -290,9 +290,8 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// A whole number in a box (the sheet's field, with its unit beside it in <see cref="Sheet.UnitField"/>): compact spin
-    /// buttons (round-9 judge: the inline ones were 120 px of chrome for a two-digit number); a box left empty goes back
-    /// to the saved value.
+    /// A whole number in a box, for the sheet's field (<see cref="Sheet.NumberField"/>: its unit and a small stepper in the
+    /// same fill, round 11a); a box left empty goes back to the saved value.
     /// </summary>
     private static NumberBox NumberField(double minimum, double maximum, double small, double large, double value, Action<int> set, Func<int> saved)
     {
@@ -300,8 +299,6 @@ public sealed class GeneralPage : PageBase
         {
             Minimum = minimum, Maximum = maximum, SmallChange = small, LargeChange = large,
             Value = value,
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            MinWidth = NumberWidth,
         };
         box.ValueChanged += (_, e) =>
         {
@@ -382,13 +379,16 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// The microphone pop-up's width in a column of the sheet (round 11): a device's name is long, and the column about
-    /// 400 wide; the others take their value's width, as the mockup's pop-ups.
+    /// The widest the microphone pop-up gets (round 11a): it takes its value's width, as the other pop-ups and macOS'
+    /// (which cuts a long name in the middle), up to this; a device's name is long, and a column about 400 wide.
     /// </summary>
-    private const double MicrophonePickerWidth = 220;
+    private const double MicrophonePickerMaxWidth = 260;
 
-    /// <summary>A number box at a row's end, its spin buttons compact: room for three digits and the spin glyph.</summary>
-    private const double NumberWidth = 96;
+    /// <summary>
+    /// The number fields' width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
+    /// and the stepper, so Maximum recording's and Typing speed's fields share their left edge in every language.
+    /// </summary>
+    private const double NumberWidth = 140;
 
     /// <summary>The platform a settings file says it was written on.</summary>
     private const string SettingsFilePlatform = "Windows";

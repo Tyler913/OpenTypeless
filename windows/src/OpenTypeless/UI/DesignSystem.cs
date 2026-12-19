@@ -408,6 +408,96 @@ public static class Sheet
         };
     }
 
+    /// <summary>
+    /// A whole number with its unit and a small stepper in one filled field, as macOS' <c>SheetNumberField</c> (§2,
+    /// round 11a: "20 min ⌃⌄"): <paramref name="box"/> with its own spin buttons hidden, no fill and the control's height,
+    /// its number set against the unit; the unit in the secondary colour; and up and down at the end, which step it by its
+    /// SmallChange (the arrow keys and the wheel still do, in the box). At least <paramref name="width"/> wide, so the
+    /// fields down a column share their left edge whatever their unit.
+    /// </summary>
+    public static Border NumberField(NumberBox box, string unit, double width)
+    {
+        var clear = new SolidColorBrush(Colors.Transparent);
+        box.SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Hidden;
+        box.Background = clear;
+        box.BorderThickness = new Thickness(0);
+        box.MinWidth = 0;
+        box.MinHeight = 0;
+        box.Height = ControlHeight;
+        box.VerticalAlignment = VerticalAlignment.Center;
+        // The box's text field is WinUI's 32 tall with its padding: brought to the sheet's 26, the number at its end.
+        box.Loaded += (_, _) =>
+        {
+            foreach (var input in PageBase.Descendants<TextBox>(box))
+            {
+                input.MinHeight = 0;
+                input.MinWidth = 0;
+                input.Height = ControlHeight;
+                input.Padding = new Thickness(Space.S, 2, 0, 2);
+                input.TextAlignment = Microsoft.UI.Xaml.TextAlignment.Right;
+                input.Background = clear;
+                input.BorderThickness = new Thickness(0);
+            }
+        };
+        var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        label.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
+        RepeatButton Step(int direction)
+        {
+            var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, SecondaryBrush);
+            glyph.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
+            glyph.RenderTransform = new RotateTransform { Angle = direction > 0 ? -90 : 90 };
+            var step = new RepeatButton
+            {
+                Content = glyph,
+                Width = IconSize.Medium,
+                Height = ControlHeight / 2,
+                MinWidth = 0,
+                MinHeight = 0,
+                Padding = new Thickness(0),
+                Background = clear,
+                BorderThickness = new Thickness(0),
+                IsTabStop = false,
+            };
+            step.Resources["RepeatButtonBackgroundPointerOver"] = clear;
+            step.Resources["RepeatButtonBackgroundPressed"] = clear;
+            // The box itself is what Narrator and the keyboard use (its value, the arrow keys).
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(step, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            step.Click += (_, _) =>
+            {
+                var value = double.IsNaN(box.Value) ? box.Minimum : box.Value;
+                box.Value = Math.Clamp(value + direction * box.SmallChange, box.Minimum, box.Maximum);
+            };
+            return step;
+        }
+        var stepper = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { Step(1), Step(-1) } };
+        var grid = new Grid
+        {
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        Grid.SetColumn(label, 1);
+        Grid.SetColumn(stepper, 2);
+        grid.Children.Add(box);
+        grid.Children.Add(label);
+        grid.Children.Add(stepper);
+        return new Border
+        {
+            Background = ControlFillBrush,
+            CornerRadius = new CornerRadius(ControlRadius),
+            Height = ControlHeight,
+            MinWidth = width,
+            Padding = new Thickness(0, 0, Space.XS, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Child = grid,
+        };
+    }
+
     /// <summary>Whether <paramref name="element"/> is on a sheet page (<see cref="PageBase.IsSheet"/>), going by its place in the tree.</summary>
     public static bool IsOn(DependencyObject element)
     {

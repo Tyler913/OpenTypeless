@@ -16,13 +16,17 @@ public sealed class HistorySearchIndex
     /// <summary>One dictation: its ID and the texts a search looks in (what went in, the clean-up, the transcript, a file's name).</summary>
     public sealed record Document(string Id, IReadOnlyList<string> Texts);
 
-    private sealed record Folded(IReadOnlyList<string> Texts, string Text);
+    /// <summary>Where a document's folded texts are in <see cref="_buffer"/>, with the texts they were folded from.</summary>
+    private sealed record Folded(IReadOnlyList<string> Texts, int Start, int Length);
 
-    /// <summary>Folded texts by ID, with the texts they were folded from: a rebuild reuses the ones that didn't change.</summary>
+    /// <summary>
+    /// Each document's place in <see cref="_buffer"/> by ID: a rebuild copies the ones whose texts didn't change rather
+    /// than fold them again.
+    /// </summary>
     private readonly Dictionary<string, Folded> _folded = new();
     /// <summary>The documents' IDs, in their order.</summary>
     private readonly List<string> _ids = new();
-    /// <summary>Every document's folded texts, each followed by a NUL (which nothing typed contains).</summary>
+    /// <summary>Every document's folded texts, each followed by a NUL (which nothing typed contains). Each is held only here, once.</summary>
     private string _buffer = "";
     /// <summary>Where each document starts in <see cref="_buffer"/>.</summary>
     private readonly List<int> _starts = new();
@@ -39,28 +43,23 @@ public sealed class HistorySearchIndex
         next._folded.EnsureCapacity(documents.Count);
         next._ids.Capacity = documents.Count;
         next._starts.Capacity = documents.Count;
-        var total = 0;
-        var entries = new List<Folded>(documents.Count);
+        var buffer = new StringBuilder(_buffer.Length + _buffer.Length / 8);
         foreach (var document in documents)
         {
-            Folded entry;
-            if ((_folded.TryGetValue(document.Id, out var known) || next._folded.TryGetValue(document.Id, out known))
-                && known.Texts.SequenceEqual(document.Texts, StringComparer.Ordinal))
+            var start = buffer.Length;
+            if (_folded.TryGetValue(document.Id, out var known) && known.Texts.SequenceEqual(document.Texts, StringComparer.Ordinal))
             {
-                entry = known;
+                buffer.Append(_buffer, known.Start, known.Length);
             }
             else
             {
-                entry = new Folded(document.Texts, Fold(string.Join(FieldSeparator, document.Texts)));
+                buffer.Append(Fold(string.Join(FieldSeparator, document.Texts)));
             }
-            next._folded[document.Id] = entry;
+            next._folded[document.Id] = new Folded(document.Texts, start, buffer.Length - start);
             next._ids.Add(document.Id);
-            next._starts.Add(total);
-            total += entry.Text.Length + 1;
-            entries.Add(entry);
+            next._starts.Add(start);
+            buffer.Append('\0');
         }
-        var buffer = new StringBuilder(total);
-        foreach (var entry in entries) buffer.Append(entry.Text).Append('\0');
         next._buffer = buffer.ToString();
         return next;
     }

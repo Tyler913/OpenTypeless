@@ -17,16 +17,19 @@ public struct HistorySearchIndex: Sendable {
         }
     }
 
+    /// Where a document's folded texts are in `buffer`, with the texts they were folded from.
     private struct Folded: Sendable {
         let texts: [String]
-        let bytes: [UInt8]
+        let range: Range<Int>
     }
 
-    /// Folded texts by ID, with the texts they were folded from: a rebuild reuses the ones that didn't change.
+    /// Each document's place in `buffer` by ID: a rebuild copies the ones whose texts didn't change rather than fold
+    /// them again.
     private var folded: [String: Folded] = [:]
     /// The documents' IDs, in their order.
     private var ids: [String] = []
-    /// Every document's folded texts in UTF-8, each followed by a 0 (which nothing typed contains).
+    /// Every document's folded texts in UTF-8, each followed by a 0 (which nothing typed contains). Each is held only
+    /// here, once.
     private var buffer: [UInt8] = []
     /// Where each document starts in `buffer`.
     private var starts: [Int] = []
@@ -42,25 +45,17 @@ public struct HistorySearchIndex: Sendable {
         next.folded.reserveCapacity(documents.count)
         next.ids.reserveCapacity(documents.count)
         next.starts.reserveCapacity(documents.count)
-        var total = 0
-        var entries: [Folded] = []
-        entries.reserveCapacity(documents.count)
+        next.buffer.reserveCapacity(buffer.count + buffer.count / 8)
         for document in documents {
-            let entry: Folded
-            if let known = folded[document.id] ?? next.folded[document.id], known.texts == document.texts {
-                entry = known
+            let start = next.buffer.count
+            if let known = folded[document.id], known.texts == document.texts {
+                next.buffer.append(contentsOf: buffer[known.range])
             } else {
-                entry = Folded(texts: document.texts, bytes: Self.fold(document.texts.joined(separator: Self.fieldSeparator)))
+                next.buffer.append(contentsOf: Self.fold(document.texts.joined(separator: Self.fieldSeparator)))
             }
-            next.folded[document.id] = entry
+            next.folded[document.id] = Folded(texts: document.texts, range: start..<next.buffer.count)
             next.ids.append(document.id)
-            next.starts.append(total)
-            total += entry.bytes.count + 1
-            entries.append(entry)
-        }
-        next.buffer.reserveCapacity(total)
-        for entry in entries {
-            next.buffer.append(contentsOf: entry.bytes)
+            next.starts.append(start)
             next.buffer.append(0)
         }
         return next

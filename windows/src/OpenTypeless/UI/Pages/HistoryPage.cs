@@ -585,8 +585,14 @@ public sealed class HistoryPage : PageBase
     private void Reindex()
     {
         var documents = _history.Records.Select(SearchDocument).ToList();
-        var previous = _indexing;
-        _indexing = Task.Run(async () => (await previous).Updated(documents));
+        Task<HistorySearchIndex>? previous = _indexing;
+        _indexing = Task.Run(async () =>
+        {
+            var basis = await previous!;
+            // Let go of the build before, so the chain of builds doesn't keep every index alive.
+            previous = null;
+            return basis.Updated(documents);
+        });
     }
 
     /// <summary>What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.</summary>

@@ -1643,24 +1643,45 @@ struct SheetStatus: View {
 /// edge, the left sections first and then the right ones, `Space.xl` apart as sections are. Sections never split. Each
 /// column is a `VStack` of its sections, `Space.xl` apart. Landings and VoiceOver go left column first.
 ///
+/// `last` (optional) holds sections that close the page: at the foot of the left column when two columns stand, and
+/// after the right column's sections in one column, so a page's About ends the page rather than its middle (round 11a).
+///
 ///     SheetColumns {
 ///         CardSection(title: …) { … }      // left
 ///     } right: {
 ///         CardSection(title: …) { … }      // right
+///     } last: {
+///         CardSection(title: …) { … }      // under the left column; last of all in one column
 ///     }
-struct SheetColumns<Left: View, Right: View>: View {
+struct SheetColumns<Left: View, Right: View, Last: View>: View {
     @ViewBuilder var left: Left
     @ViewBuilder var right: Right
+    @ViewBuilder var last: Last
+
+    init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right, @ViewBuilder last: () -> Last) {
+        self.left = left()
+        self.right = right()
+        self.last = last()
+    }
 
     var body: some View {
         SheetColumnsLayout {
             VStack(alignment: .leading, spacing: Space.xl) { left }
             VStack(alignment: .leading, spacing: Space.xl) { right }
+            VStack(alignment: .leading, spacing: Space.xl) { last }
         }
     }
 }
 
-/// `SheetColumns`' layout: two subviews, the left column and the right one.
+extension SheetColumns where Last == EmptyView {
+    /// Two columns with nothing set apart to close the page.
+    init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right) {
+        self.init(left: left, right: right, last: { EmptyView() })
+    }
+}
+
+/// `SheetColumns`' layout: three subviews, the left column, the right one, and what closes the page (`last`): under the
+/// left column when two stand, after the right one in one column. An empty one takes no room and no gap.
 struct SheetColumnsLayout: Layout {
     /// The width of one column and whether the two stand side by side, for a width offered.
     static func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
@@ -1672,23 +1693,28 @@ struct SheetColumnsLayout: Layout {
         let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
         let (column, sideBySide) = Self.columns(for: offered)
         let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
-        let height = sideBySide ? (heights.max() ?? 0) : stacked(heights)
+        let height: CGFloat
+        if sideBySide {
+            // The left column with `last` under it, beside the right one.
+            let left = stacked(heights.enumerated().filter { $0.offset != 1 }.map(\.element))
+            height = max(left, heights.count > 1 ? heights[1] : 0)
+        } else {
+            height = stacked(heights)
+        }
         return CGSize(width: offered, height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let (column, sideBySide) = Self.columns(for: bounds.width)
-        var y = bounds.minY
+        let size = ProposedViewSize(width: column, height: nil)
+        // Where the next subview goes in each column: one column uses the first.
+        var y: [CGFloat] = [bounds.minY, bounds.minY]
         for (index, subview) in subviews.enumerated() {
-            let size = ProposedViewSize(width: column, height: nil)
-            if sideBySide {
-                let x = bounds.minX + CGFloat(index) * (column + Sheet.gutter)
-                subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: size)
-            } else {
-                let height = subview.sizeThatFits(size).height
-                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: size)
-                if height > 0 { y += height + Space.xl }
-            }
+            let lane = sideBySide && index == 1 ? 1 : 0
+            let x = bounds.minX + CGFloat(lane) * (column + Sheet.gutter)
+            let height = subview.sizeThatFits(size).height
+            subview.place(at: CGPoint(x: x, y: y[lane]), anchor: .topLeading, proposal: size)
+            if height > 0 { y[lane] += height + Space.xl }
         }
     }
 

@@ -11,9 +11,9 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// General, as the round 11 sheet (design-direction-round11.md §4, the mockup F-General): two columns on a wide window
-/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text, Microphone, About),
-/// the right how it behaves and the app itself (While recording, Preferences, Settings file, Updates); one column, left
-/// first, on a narrow one. Every setting is a row the settings search lands on, as on macOS.
+/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text, Microphone), the
+/// right how it behaves and the app itself (While recording, Preferences, Settings file, Updates), and About closing the
+/// page (under the left column; last in one column, on a narrow window, after the left's and the right's). Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
@@ -263,8 +263,8 @@ public sealed class GeneralPage : PageBase
         _updater.Changed += RefreshUpdates;
         RefreshUpdates();
 
-        // About (WO-24): last in the left column.
-        columns.Left.Add(AboutSection());
+        // About (WO-24) closes the page: under the left column in two columns, after Updates in one (round 11a).
+        columns.Last.Add(AboutSection());
         UseColumns(columns);
 
         RefreshPermissions();

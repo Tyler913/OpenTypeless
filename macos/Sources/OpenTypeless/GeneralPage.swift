@@ -24,18 +24,20 @@ struct GeneralPage: View {
 
     var body: some View {
         // Round 11: a quiet sheet in two columns on a wide window (left: what dictation needs and where text goes; right:
-        // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first.
+        // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first. About closes the page:
+        // under the left column in two columns, after Updates in one (round 11a: it stood mid-page there).
         PageScaffold(page: .general, masthead: PageHue.subtitle(.general), wide: true) {
             SheetColumns {
                 permissionsSection
                 insertingSection
                 microphoneSection
-                AboutSection()
             } right: {
                 recordingSection
                 preferencesSection
                 SettingsFileSection(settings: settings)
                 UpdatesSection(settings: settings)
+            } last: {
+                AboutSection()
             }
         }
         .onAppear { status.setWatching(true) }

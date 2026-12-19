@@ -369,29 +369,36 @@ public static class StatusStyle
 /// below it, one column of at most <see cref="Sheet.SingleColumnMax"/>, the left column's sections and then the right's.
 /// It re-flows as its width changes (it's a panel: every layout pass measures it again). The sections are its children in
 /// reading order, left then right, so the keyboard and Narrator go down the left column and then the right in both
-/// layouts. A hidden section takes no room and no gap.
+/// layouts. A hidden section takes no room and no gap. <see cref="Last"/> (optional) holds sections that close the page:
+/// at the foot of the left column when two columns stand, and after the right column's in one column, so a page's About
+/// ends the page rather than its middle (round 11a); they come last in reading order too.
 /// </summary>
 /// <example><code>
 /// var columns = new SheetColumns();
 /// columns.Left.Add(permissions); columns.Left.Add(inserting);
 /// columns.Right.Add(recording); columns.Right.Add(preferences);
+/// columns.Last.Add(about);   // optional: under the left column; last of all in one column
 /// UseColumns(columns);   // on a PageBase
 /// </code></example>
 public sealed class SheetColumns : Panel
 {
     private readonly List<UIElement> _left = [];
     private readonly List<UIElement> _right = [];
+    private readonly List<UIElement> _last = [];
 
     public SheetColumns()
     {
         Left = new Column(this, _left);
         Right = new Column(this, _right);
+        Last = new Column(this, _last);
     }
 
     /// <summary>The left column's sections, top to bottom.</summary>
     public Column Left { get; }
     /// <summary>The right column's sections, top to bottom.</summary>
     public Column Right { get; }
+    /// <summary>The sections that close the page, top to bottom: under the left column in two columns, last in one.</summary>
+    public Column Last { get; }
 
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
@@ -422,10 +429,10 @@ public sealed class SheetColumns : Panel
         }
     }
 
-    /// <summary>The children in reading order: the left column's, then the right's.</summary>
+    /// <summary>The children in reading order: the left column's, then the right's, then the closing ones.</summary>
     private void Reorder()
     {
-        var order = _left.Concat(_right).ToList();
+        var order = _left.Concat(_right).Concat(_last).ToList();
         for (var i = 0; i < order.Count; i++)
         {
             var index = Children.IndexOf(order[i]);
@@ -460,7 +467,7 @@ public sealed class SheetColumns : Panel
         var two = TwoColumnsAt(availableSize.Width);
         var column = WidthOfColumn(availableSize.Width, two);
         foreach (var child in Children) child.Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
-        var height = two ? Math.Max(Stack(_left), Stack(_right)) : Stack(_left.Concat(_right));
+        var height = two ? Math.Max(Stack(_left.Concat(_last)), Stack(_right)) : Stack(_left.Concat(_right).Concat(_last));
         var width = two ? availableSize.Width : column;
         return new Windows.Foundation.Size(double.IsInfinity(width) ? column : width, height);
     }
@@ -488,12 +495,12 @@ public sealed class SheetColumns : Panel
         }
         if (two)
         {
-            Lay(_left, 0);
+            Lay(_left.Concat(_last), 0);
             Lay(_right, column + Sheet.Gutter);
         }
         else
         {
-            Lay(_left.Concat(_right), 0);
+            Lay(_left.Concat(_right).Concat(_last), 0);
         }
         return finalSize;
     }

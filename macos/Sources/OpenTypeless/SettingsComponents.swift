@@ -10,17 +10,6 @@ import UniformTypeIdentifiers
 // rows, the provider picker, the model ID field with its browse menu, OpenRouter's host row, and small formatting
 // extensions History, Home and the menu-bar panel use too.
 
-/// Lets a view switch between two button styles at runtime.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-
-    init<S: PrimitiveButtonStyle>(_ style: S) {
-        make = { AnyView(style.makeBody(configuration: $0)) }
-    }
-
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
-}
-
 /// How a folded group's rows sit under its header. On a sheet (round 11 §1) they are set in 16 (`Sheet.foldIndent`) with
 /// the same hairlines as every row, starting at the indent (the padded rows' own edge: a sheet's `CardDivider` takes no
 /// inset). Only the settings pages fold rows, and they are all sheets.
@@ -467,5 +456,61 @@ struct SheetSegmented<Value: Hashable>: View {
         .fixedSize()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+}
+
+/// What a clean-up strength does, for the Models page's Clean up with AI row and Vocabulary & Style's AI clean-up section
+/// alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that teach") as
+/// said (Off) or as it goes in, the words it drops struck through in the sheet's secondary colour as History shows a
+/// change. The sentences are fixed pairs (`UiLines`), not a model's output. As Windows' `StrengthText`.
+enum StrengthText {
+    /// What the clean-up does at `strength`, in a line.
+    static func line(_ strength: PolishStrength) -> String {
+        switch strength {
+        case .off: return L("按识别结果直接插入", "Text goes in as recognised")
+        case .light: return L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips")
+        case .standard: return L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists")
+        case .polished: return L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning")
+        }
+    }
+
+    static var help: String {
+        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
+          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.")
+    }
+
+    /// The sample sentence as it goes in at `strength`.
+    static func result(_ strength: PolishStrength) -> String {
+        switch strength {
+        case .off: return UiLines.strengthSampleRaw
+        case .light: return UiLines.strengthSampleLight
+        case .standard: return UiLines.strengthSampleStandard
+        case .polished: return UiLines.strengthSamplePolished
+        }
+    }
+
+    /// The result with the words it drops struck through in the secondary colour; Off, the sentence as said.
+    static func attributed(_ strength: PolishStrength) -> AttributedString {
+        let raw = UiLines.strengthSampleRaw
+        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength), ignoringCase: true) else {
+            return AttributedString(result(strength))
+        }
+        var text = AttributedString()
+        for index in segments.indices {
+            let segment = segments[index]
+            var run = AttributedString(segment.text)
+            if segment.kind == .removed {
+                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
+                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+            }
+            text.append(run)
+            // A space after a struck run that would touch the next word, as History draws it (not between CJK).
+            if segment.kind == .removed, index + 1 < segments.count,
+               let last = segment.text.unicodeScalars.last, let first = segments[index + 1].text.unicodeScalars.first,
+               !last.properties.isWhitespace, !first.properties.isWhitespace, !(last.value >= 0x2E80 && first.value >= 0x2E80) {
+                text.append(AttributedString(" "))
+            }
+        }
+        return text
     }
 }

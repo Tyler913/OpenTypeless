@@ -334,7 +334,7 @@ struct SettingsSidebar: View {
                         // selected page keeps the regular weight (its tile already marks the row): its name in ink on
                         // the soft fill. A page that fixes a setup issue has a warning dot at its end.
                         HStack(spacing: Space.s) {
-                            HueTile(page: page, size: .sidebar)
+                            HueTile(page: page)
                             Text(page.title).lineLimit(1)
                             Spacer(minLength: 0)
                             if attention.contains(page) {
@@ -417,7 +417,7 @@ struct SettingsSidebar: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        HueTile(page: SettingsPage(rawValue: result.entry.page) ?? .general, size: .sidebar)
+                        HueTile(page: SettingsPage(rawValue: result.entry.page) ?? .general)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -943,11 +943,9 @@ private struct SidebarSearchField: NSViewRepresentable {
 }
 
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
-/// Shared by every page. A page of settings is either a quiet sheet (`cards`, round 11: every settings page, see
-/// `sheetPage`) or a grouped `Form`, drawn by the system as in System Settings; Home and History lay out their own
-/// content. Over cards or a grouped form the title stays put while the page scrolls under it, and once it is
-/// scrolled down from its top a hairline marks the edge it passes under (WO-26), as System Settings marks it under its
-/// toolbar; at the top there is none.
+/// Shared by every page. Every settings page is a quiet sheet (round 11, see `sheetPage`); Home and History lay out their
+/// own content. Once a sheet is scrolled down from its top a hairline marks the toolbar's edge (WO-26), as System
+/// Settings marks it; at the top there is none.
 struct PageScaffold<Accessory: View, Content: View>: View {
     let page: SettingsPage
     var help: String? = nil
@@ -956,15 +954,6 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     var maxWidth: CGFloat? = Theme.formWidth
     /// False for a page that opens on a headline of its own (Home).
     var showsTitle = true
-    /// Whether a scrolling page of limited width is a grouped form, drawn by the system; false lays the content out as given.
-    var form = true
-    /// Whether a scrolling page of limited width is laid out as the app's own cards (WO-32): its sections a column at most
-    /// `maxWidth` wide, centred, 24 pt apart, each a title over a card with a hairline edge whose rows lead with an icon
-    /// tile. Nil goes by the page: the pages already moved to cards (`SettingsPage.drawsCards`).
-    var cards: Bool? = nil
-    /// The page's description for its masthead (round 9, `Masthead`). Since round 11 a page of cards is a quiet sheet with
-    /// a plain title and no masthead, so this line isn't shown; it stays in the API (and in `PageHue.subtitle`) for now.
-    var masthead: String? = nil
     /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
     /// a sheet of one column is up to `Sheet.singleColumnMax`.
     var wide = false
@@ -986,38 +975,12 @@ struct PageScaffold<Accessory: View, Content: View>: View {
 
     /// A landing on this page (`SettingsNavigation.land(on:)`): scrolled to once the page is up.
     @Environment(\.settingsLanding) private var landing
-    /// Whether the grouped form is scrolled down from its top (`FormScrollProbe`): the hairline under the title shows.
+    /// Whether the sheet is scrolled down from its top: the hairline under the toolbar shows.
     @State private var scrolled = false
 
-    /// Whether this page is laid out as cards (`cards`, else the page's own choice).
-    private var drawsCards: Bool { cards ?? page.drawsCards }
-
     var body: some View {
-        if scrolls, drawsCards, maxWidth != nil {
+        if scrolls, page.drawsCards, maxWidth != nil {
             sheetPage
-        } else if scrolls, form, let maxWidth {
-            VStack(spacing: 0) {
-                header
-                    .padding(.horizontal, Space.xxl)
-                    .padding(.top, Space.xl)
-                    .frame(maxWidth: maxWidth + 2 * Space.xxl)
-                ScrollViewReader { proxy in
-                    Form { content }
-                        .formStyle(.grouped)
-                        // The window's own background behind the sections, as under the title.
-                        .scrollContentBackground(.hidden)
-                        .environment(\.inSettingsForm, true)
-                        .frame(maxWidth: maxWidth + 40)
-                        .background(FormScrollProbe(scrolled: $scrolled).allowsHitTesting(false).accessibilityHidden(true))
-                        .onAppear { scroll(proxy) }
-                        .onChange(of: landing?.serial) { scroll(proxy) }
-                }
-                // Across the page, along the form's top edge: where the scrolled rows pass under the title. It takes no
-                // room, so a page at its top is laid out exactly as without it.
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .top) { TitleEdge(shown: scrolled) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             let stack = VStack(alignment: .leading, spacing: Space.xl) {
                 if showsTitle { header }
@@ -1083,7 +1046,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .overlay(alignment: .top) { TitleEdge(shown: scrolled, colour: Sheet.hairline) }
+        .overlay(alignment: .top) { TitleEdge(shown: scrolled) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself), over
         // the window's canvas, which Home and History keep.
@@ -1103,6 +1066,8 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .foregroundStyle(Sheet.primary)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
+                // The page's one-line description, as Windows' Narrator reads it with the title (round 9's masthead line).
+                .accessibilityHint(PageHue.subtitle(page))
             if let help { HelpTip(text: help, topic: page.title) }
             Spacer(minLength: Space.m)
             accessory
@@ -1150,15 +1115,14 @@ struct SheetPlacement {
     }
 }
 
-/// The hairline under a page's title while its form is scrolled (WO-26): `Theme.hairline`, the design system's line,
-/// fading in and out on `Motion.quick` (at once with Reduce Motion, and in the snapshots, which capture a still page).
+/// The hairline under the toolbar while a sheet is scrolled (WO-26): `Sheet.hairline`, fading in and out on
+/// `Motion.quick` (at once with Reduce Motion, and in the snapshots, which capture a still page).
 private struct TitleEdge: View {
     let shown: Bool
-    var colour: Color = Theme.hairline
 
     var body: some View {
         Rectangle()
-            .fill(colour)
+            .fill(Sheet.hairline)
             .frame(height: 1)
             .opacity(shown ? 1 : 0)
             .animation(Motion.reduced || UISnapshots.active ? nil : Motion.quick, value: shown)
@@ -1167,124 +1131,18 @@ private struct TitleEdge: View {
     }
 }
 
-/// Tells whether a page's grouped form is scrolled down from its top. It sits behind the form, finds the form's own
-/// scroll view (of the scroll views in the window under the probe's middle, the largest) and watches its clip view's
-/// bounds, so it sees the reader's scrolling, a landing's and the snapshots' alike: a grouped form is an AppKit
-/// scroll view that SwiftUI's own scroll-geometry modifiers aren't documented to report for.
-private struct FormScrollProbe: NSViewRepresentable {
-    @Binding var scrolled: Bool
-
-    func makeNSView(context: Context) -> Probe {
-        let probe = Probe()
-        let binding = $scrolled
-        probe.onChange = { binding.wrappedValue = $0 }
-        return probe
-    }
-
-    func updateNSView(_ probe: Probe, context: Context) {
-        let binding = $scrolled
-        probe.onChange = { binding.wrappedValue = $0 }
-        probe.attachSoon()
-    }
-
-    final class Probe: NSView {
-        var onChange: ((Bool) -> Void)?
-        private weak var clip: NSClipView?
-        private var reported: Bool?
-        private var attempts = 0
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window == nil { detach() } else { attachSoon() }
-        }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-        /// On the next turn of the run loop: the form's scroll view is in the window by then, or soon after.
-        func attachSoon() {
-            guard window != nil, clip == nil else { return }
-            DispatchQueue.main.async { [weak self] in self?.attach() }
-        }
-
-        private func attach() {
-            guard let window, clip == nil else { return }
-            guard let scrollView = formScrollView(in: window) else {
-                // Laid out a moment later: look again, a few times.
-                attempts += 1
-                if attempts < 10 {
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.attach() }
-                }
-                return
-            }
-            let clip = scrollView.contentView
-            self.clip = clip
-            clip.postsBoundsChangedNotifications = true
-            NotificationCenter.default.addObserver(self, selector: #selector(boundsChanged(_:)),
-                                                   name: NSView.boundsDidChangeNotification, object: clip)
-            update()
-        }
-
-        private func detach() {
-            NotificationCenter.default.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
-            clip = nil
-            attempts = 0
-        }
-
-        @objc private func boundsChanged(_ notification: Notification) { update() }
-
-        /// How far the form is scrolled down from its top, from the clip view (SwiftUI's documents are flipped: their
-        /// top is the clip's least y), reported when it goes from none to some or back.
-        private func update() {
-            guard let clip, let document = clip.documentView else { return }
-            let inset = clip.contentInsets.top
-            let offset = document.isFlipped ? clip.bounds.minY + inset : document.frame.maxY + inset - clip.bounds.maxY
-            let scrolled = offset > 0.5
-            guard scrolled != reported else { return }
-            reported = scrolled
-            // Not during the update that moved the clip view.
-            let onChange = onChange
-            DispatchQueue.main.async { onChange?(scrolled) }
-        }
-
-        /// The form's scroll view: of the scroll views in the window whose frame holds this probe's middle, the largest
-        /// (a text editor inside the form is smaller; the sidebar's list is beside it).
-        private func formScrollView(in window: NSWindow) -> NSScrollView? {
-            guard let root = window.contentView else { return nil }
-            let middle = convert(NSPoint(x: bounds.midX, y: bounds.midY), to: nil)
-            var best: NSScrollView?
-            var bestArea: CGFloat = 0
-            func visit(_ view: NSView) {
-                if let scrollView = view as? NSScrollView, !scrollView.isHiddenOrHasHiddenAncestor {
-                    let frame = scrollView.convert(scrollView.bounds, to: nil)
-                    let area = frame.width * frame.height
-                    if frame.contains(middle), area > bestArea {
-                        best = scrollView
-                        bestArea = area
-                    }
-                }
-                view.subviews.forEach(visit)
-            }
-            visit(root)
-            return best
-        }
-    }
-}
-
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, masthead: String? = nil, wide: Bool = false,
-         @ViewBuilder content: () -> Content) {
-        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, form: form,
-                  cards: cards, masthead: masthead, wide: wide, accessory: { EmptyView() }, content: content)
+         showsTitle: Bool = true, wide: Bool = false, @ViewBuilder content: () -> Content) {
+        self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, wide: wide,
+                  accessory: { EmptyView() }, content: content)
     }
 }
 
 extension SettingsPage {
-    /// Whether the page's settings are laid out as the app's own cards (WO-32) rather than a grouped form: General and
-    /// Shortcut first, the reference the other pages follow. A page moves over by being added here.
+    /// Whether the page is a quiet sheet of settings (`PageScaffold.sheetPage`): every page but Home and History.
     var drawsCards: Bool {
         switch self {
-        // Round 8 phase B moves the other settings pages over (WO-34, WO-35); each Worker adapts its own page.
         case .general, .shortcut, .style, .apps, .providers, .models: return true
         default: return false
         }

@@ -49,7 +49,6 @@ public sealed class GeneralPage : PageBase
     public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
     {
         _window = window;
-        MastheadSubtitle = PageHue.Subtitle(PageId);
         var columns = new SheetColumns();
 
         // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…. Keyboard &

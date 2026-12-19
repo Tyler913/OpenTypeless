@@ -39,7 +39,6 @@ public sealed class AppsPage : PageBase
                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."))
     {
         _window = window;
-        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Apps);
         // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
         if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
         Render();

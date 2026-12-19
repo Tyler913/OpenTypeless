@@ -84,28 +84,6 @@ public static class Wav
         return null;
     }
 
-    /// <summary>
-    /// Describes the "fmt " chunk of a WAV file, or null. Used to decide whether a file can be read directly
-    /// (16 kHz mono PCM16) or needs converting first.
-    /// </summary>
-    public static (int Format, int Channels, int SampleRate, int BitsPerSample)? ReadFormat(ReadOnlySpan<byte> data)
-    {
-        if (data.Length < 12 || !data[..4].SequenceEqual("RIFF"u8) || !data[8..12].SequenceEqual("WAVE"u8)) return null;
-        var offset = 12;
-        while (offset + 8 <= data.Length)
-        {
-            var size = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(data.Slice(offset + 4, 4)), int.MaxValue);
-            if (data.Slice(offset, 4).SequenceEqual("fmt "u8) && offset + 8 + 16 <= data.Length)
-            {
-                var f = data.Slice(offset + 8);
-                return (BinaryPrimitives.ReadUInt16LittleEndian(f), BinaryPrimitives.ReadUInt16LittleEndian(f[2..]),
-                        (int)BinaryPrimitives.ReadUInt32LittleEndian(f[4..]), BinaryPrimitives.ReadUInt16LittleEndian(f[14..]));
-            }
-            offset = (int)Math.Min((long)offset + 8 + size + (size % 2), int.MaxValue);
-        }
-        return null;
-    }
-
     internal static uint ReadLE32(byte[] data, int offset) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(offset));
 }
 

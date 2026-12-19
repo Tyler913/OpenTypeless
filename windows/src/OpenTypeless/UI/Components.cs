@@ -14,16 +14,16 @@ namespace OpenTypeless.UI;
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 //
-// The round 9 ("Ember Stage") building blocks, docs/evolution/research/design-direction-round9.md §5.2: the page hues
-// and their tiles, the masthead, the feature card (Card.Feature, in DesignSystem.cs), stat and mode tiles, the large key
-// cap and a chord, monograms, the meta chip, the floating action bar, the setup checklist and the picture picker. macOS
+// The round 9 ("Ember Stage") building blocks, docs/evolution/research/design-direction-round9.md §5.2: the page hues,
+// the feature card (Card.Feature, in DesignSystem.cs), stat and mode tiles, the large key cap and a chord, monograms, the
+// meta chip, the floating action bar and the setup checklist. macOS
 // has the same names in macos/Sources/OpenTypeless/Components.swift. They take every colour, size and space from
 // DesignSystem.cs; the words the round 9 pages share are here too (HomeMode, SetupStep, UiLines), so both platforms say
 // the same thing.
 
 /// <summary>
 /// The page hues (<see cref="Hue"/>): one colour per settings page, the same in Light and Dark mode. They mark the
-/// navigation, a page's masthead tile and Home's mode tiles (as a glyph tint), nowhere else; amber, crimson and the
+/// navigation and Home's mode tiles (as a glyph tint), nowhere else; amber, crimson and the
 /// warning yellow stay the only state colours. Home has no hue: its tile is the app's own (<see cref="AppTile"/>). In high
 /// contrast the hue gives way to the system's button text colour.
 /// </summary>
@@ -63,8 +63,8 @@ public static class PageHue
     };
 
     /// <summary>
-    /// The page's one-line description under its masthead title (<c>PageBase.Masthead</c>). Home and History have heads
-    /// of their own: empty for Home, and History's line counts its dictations (<see cref="HistorySubtitle"/>).
+    /// The page's one-line description: what Narrator reads with its title (<see cref="PageBase"/>; round 9's masthead
+    /// line). Empty for Home and History, whose heads say it themselves.
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
@@ -76,121 +76,6 @@ public static class PageHue
         SettingsPage.Models => L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up"),
         _ => "",
     };
-
-    /// <summary>History's head line: "2,159 dictations · 90 KB", with both figures already formatted for the UI language.</summary>
-    public static string HistorySubtitle(string count, string size) => L($"{count} 条听写 · {size}", $"{count} dictations · {size}");
-}
-
-/// <summary>
-/// A page's hue tile for the masthead (52, the card's corners): the hue, a white highlight from 18 % at the top to nothing
-/// at the middle, and the page's filled glyph in white. In high contrast, no fill and a 1 px outline in the text colour.
-/// Home's tile is the app tile. Narrator skips it: the page's title says it. (The sidebar colours its glyphs instead.)
-/// </summary>
-public sealed class HueTile : UserControl
-{
-    /// <summary>The masthead's tile.</summary>
-    public const double MastheadSide = 52;
-
-    public HueTile(SettingsPage page, double side = MastheadSide)
-    {
-        AutomationProperties.SetAccessibilityView(this, AccessibilityView.Raw);
-        Width = side;
-        Height = side;
-        if (PageHue.Rgb(page) is not { } rgb)
-        {
-            Content = new AppTile { TileSize = side };
-            return;
-        }
-        var corners = new CornerRadius(side >= MastheadSide ? Radius.Group : Radius.Control);
-        var highContrast = Brand.HighContrast;
-        var glyph = Ui.Icon(PageHue.Glyph(page), side / 2, highContrast ? Ui.Primary : new SolidColorBrush(Colors.White), filled: true);
-        glyph.HorizontalAlignment = HorizontalAlignment.Center;
-        glyph.VerticalAlignment = VerticalAlignment.Center;
-        var grid = new Grid();
-        if (!highContrast)
-        {
-            grid.Children.Add(new Border
-            {
-                CornerRadius = corners,
-                Background = new LinearGradientBrush
-                {
-                    StartPoint = new Windows.Foundation.Point(0.5, 0),
-                    EndPoint = new Windows.Foundation.Point(0.5, 0.5),
-                    GradientStops =
-                    {
-                        new GradientStop { Color = Brand.Rgb(0xFFFFFF, 0.18), Offset = 0 },
-                        new GradientStop { Color = Brand.Rgb(0xFFFFFF, 0), Offset = 1 },
-                    },
-                },
-            });
-        }
-        grid.Children.Add(glyph);
-        Content = new Border
-        {
-            Width = side,
-            Height = side,
-            CornerRadius = corners,
-            Background = highContrast ? null : new SolidColorBrush(Brand.Rgb(rgb)),
-            BorderBrush = highContrast ? Ui.Primary : null,
-            BorderThickness = new Thickness(highContrast ? 1 : 0),
-            Child = grid,
-        };
-    }
-}
-
-/// <summary>
-/// A settings page's head (round 9): its <see cref="HueTile"/>, its title in <see cref="TextRole.Title"/> with the page's
-/// "?" beside it, a description of up to two lines in secondary Body (cut with an ellipsis after that, whole in a tooltip), and the page's
-/// actions at the end. 96 tall; it scrolls away with the page. <c>PageBase.Masthead</c> puts it first.
-/// </summary>
-public static class Masthead
-{
-    /// <summary>The masthead's height: the 52 tile and two lines of text, centred.</summary>
-    public const double Height = 96;
-
-    public static FrameworkElement Make(SettingsPage page, string subtitle, UIElement? trailing = null, string? help = null)
-    {
-        var title = Ui.Text(page.Title(), TextRole.Title);
-        title.MaxLines = 1;
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        AutomationProperties.SetHeadingLevel(title, AutomationHeadingLevel.Level1);
-        var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { title } };
-        if (help != null) titleLine.Children.Add(new HelpTip(help, page.Title()));
-        var text = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { titleLine } };
-        if (subtitle.Length > 0)
-        {
-            // Up to two lines (round-9 judge): at the window's minimum a long language (de, fr) was cut after a few
-            // words, and it's the page's one explanation; the 96 masthead holds two. As on macOS.
-            var line = Ui.Text(subtitle, TextRole.Body, Ui.Secondary);
-            line.MaxLines = 2;
-            line.TextWrapping = TextWrapping.Wrap;
-            line.TextTrimming = TextTrimming.CharacterEllipsis;
-            ToolTipService.SetToolTip(line, subtitle);
-            text.Children.Add(line);
-        }
-        var tile = new HueTile(page) { VerticalAlignment = VerticalAlignment.Center };
-        var grid = new Grid
-        {
-            MinHeight = Height,
-            ColumnSpacing = Space.L,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(tile);
-        grid.Children.Add(text);
-        if (trailing is FrameworkElement end)
-        {
-            end.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(end, 2);
-            grid.Children.Add(end);
-        }
-        return grid;
-    }
 }
 
 /// <summary>
@@ -573,7 +458,7 @@ public static class Monogram
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(size >= HueTile.MastheadSide ? Radius.Group : Radius.Tile),
+            CornerRadius = new CornerRadius(Radius.Tile),
             Child = letter,
         };
         if (hue is { } rgb && !Brand.HighContrast)
@@ -865,157 +750,19 @@ public sealed class SetupChecklist : UserControl
     }
 }
 
-/// <summary>Where the dictation capsule sits, as <see cref="PicturePicker"/> draws it: the capsule picker's three pictures.</summary>
-public enum CapsulePicture { Bottom, Top, NearText }
-
-public static class CapsulePictures
-{
-    public static string Title(this CapsulePicture picture) => picture switch
-    {
-        CapsulePicture.Bottom => L("底部", "Bottom"),
-        CapsulePicture.Top => L("顶部", "Top"),
-        _ => L("文字旁", "Near the text"),
-    };
-}
-
-/// <summary>
-/// A radio group of small drawn pictures, each with its name under it (round 9: where the capsule sits): a
-/// <see cref="RadioButtons"/> group of radio buttons re-templated to their content, so the arrow keys move the choice and
-/// Narrator hears "Bottom, selected, 1 of 3". The picked one has a 2 px ink ring.
-/// </summary>
-public sealed class PicturePicker : UserControl
-{
-    public const double PictureWidth = 88;
-    public const double PictureHeight = 56;
-
-    private readonly RadioButtons _group = new();
-    private readonly List<(Border Ring, TextBlock Label)> _looks = [];
-
-    /// <summary>The index of the picked picture, as the user picks it.</summary>
-    public event EventHandler<int>? Picked;
-
-    public PicturePicker(IReadOnlyList<CapsulePicture> pictures, int selected, string name, IReadOnlyList<string>? titles = null)
-    {
-        _group.MaxColumns = Math.Max(1, pictures.Count);
-        _group.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
-        for (var i = 0; i < pictures.Count; i++)
-        {
-            var title = titles != null && i < titles.Count ? titles[i] : pictures[i].Title();
-            var ring = new Border
-            {
-                Padding = new Thickness(Space.XS),
-                CornerRadius = new CornerRadius(Radius.Control + Space.XS),
-                BorderBrush = Brand.InkBrush,
-                Child = Picture(pictures[i]),
-            };
-            var label = Ui.Text(title, TextRole.Caption);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            _looks.Add((ring, label));
-            var button = new RadioButton
-            {
-                Template = BareTemplate(),
-                MinWidth = 0,
-                Padding = new Thickness(0),
-                Content = new StackPanel { Spacing = Space.XS, Children = { ring, label } },
-            };
-            AutomationProperties.SetName(button, title);
-            AutomationProperties.SetPositionInSet(button, i + 1);
-            AutomationProperties.SetSizeOfSet(button, pictures.Count);
-            _group.Items.Add(button);
-        }
-        _group.SelectedIndex = selected;
-        AutomationProperties.SetName(_group, name);
-        _group.SelectionChanged += (_, _) =>
-        {
-            Show();
-            if (_group.SelectedIndex >= 0) Picked?.Invoke(this, _group.SelectedIndex);
-        };
-        Show();
-        Content = _group;
-    }
-
-    public int SelectedIndex
-    {
-        get => _group.SelectedIndex;
-        set { _group.SelectedIndex = value; Show(); }
-    }
-
-    private void Show()
-    {
-        for (var i = 0; i < _looks.Count; i++)
-        {
-            var picked = i == _group.SelectedIndex;
-            _looks[i].Ring.BorderThickness = new Thickness(picked ? 2 : 0);
-            _looks[i].Ring.Padding = new Thickness(picked ? 2 : Space.XS);
-            _looks[i].Label.Foreground = picked ? Ui.Primary : Ui.Secondary;
-        }
-    }
-
-    /// <summary>A screen in miniature: a few lines of text and the capsule where the picture puts it.</summary>
-    private static FrameworkElement Picture(CapsulePicture picture)
-    {
-        var lines = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.S, 0, Space.S, 0) };
-        lines.Children.Add(Line(52));
-        lines.Children.Add(Line(40));
-        var last = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { Line(28) } };
-        if (picture == CapsulePicture.NearText) last.Children.Add(Capsule());
-        lines.Children.Add(last);
-        var grid = new Grid { Width = PictureWidth, Height = PictureHeight, Children = { lines } };
-        if (picture != CapsulePicture.NearText)
-        {
-            var capsule = Capsule();
-            capsule.HorizontalAlignment = HorizontalAlignment.Center;
-            capsule.VerticalAlignment = picture == CapsulePicture.Top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            capsule.Margin = new Thickness(0, Space.XS, 0, Space.XS);
-            grid.Children.Add(capsule);
-        }
-        var screen = new Border
-        {
-            CornerRadius = new CornerRadius(Radius.Control),
-            Background = Palette.Theme("ControlFillColorSecondaryBrush"),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            Child = grid,
-        };
-        AutomationProperties.SetAccessibilityView(screen, AccessibilityView.Raw);
-        return screen;
-    }
-
-    private static Rectangle Line(double width)
-    {
-        var line = new Rectangle { Width = width, Height = 4, RadiusX = 2, RadiusY = 2, HorizontalAlignment = HorizontalAlignment.Left };
-        line.Loaded += (_, _) => line.Fill = Brand.TileBrush(Brand.ThemeOf(line));
-        return line;
-    }
-
-    private static Rectangle Capsule() =>
-        new() { Width = 24, Height = 8, RadiusX = 4, RadiusY = 4, Fill = HudColors.Brush(HudColors.Fill) };
-
-    private static ControlTemplate BareTemplate() => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-        "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" TargetType=\"RadioButton\">" +
-        "<ContentPresenter Content=\"{TemplateBinding Content}\" Background=\"Transparent\"/>" +
-        "</ControlTemplate>");
-}
-
 /// <summary>
 /// Short words the round 9 pages share, so both platforms say the same (docs/evolution/research/design-direction-round9.md
 /// §5.5). Each later order uses the ones its pages show.
 /// </summary>
 public static class UiLines
 {
-    /// <summary>Models' pipeline: where it starts and where it ends.</summary>
-    public static string PipelineVoice => L("语音", "Voice");
-    public static string PipelineCursor => L("你的光标", "Your cursor");
     /// <summary>Providers.</summary>
     public static string AddProvider => L("添加服务商", "Add a provider");
     public static string Failing => L("连接失败", "Failing");
-    public static string ConnectedCount(string count) => L($"已连接 {count} 个", $"{count} connected");
     /// <summary>General's About card.</summary>
     public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
-    /// <summary>Vocabulary's empty state.</summary>
-    public static string VocabularyEmpty => L("添加人名、产品名、行话", "Add names, products, jargon");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
@@ -1024,4 +771,67 @@ public static class UiLines
     public static string StrengthSampleLight => L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.");
     public static string StrengthSampleStandard => L("我觉得我们周五发吧。", "I think we should ship it Friday.");
     public static string StrengthSamplePolished => L("我觉得我们可以周五发布。", "I think we should ship it on Friday.");
+}
+
+/// <summary>
+/// What a clean-up strength does, for the Models page's Clean up with AI row and Vocabulary &amp; Style's AI clean-up
+/// section alike: a line, the "?" that explains every strength, and one fixed sentence (round 9 §4.9, "settings that
+/// teach") as said (Off) or as it goes in, the words it drops struck through in the sheet's secondary colour as History
+/// shows a change. The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output. As macOS's
+/// <c>StrengthText</c>.
+/// </summary>
+public static class StrengthText
+{
+    /// <summary>What the clean-up does at <paramref name="strength"/>, in a line.</summary>
+    public static string Line(TypelessCore.PolishStrength strength) => strength switch
+    {
+        TypelessCore.PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
+        TypelessCore.PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
+        TypelessCore.PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
+        _ => L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists"),
+    };
+
+    public static string Help =>
+        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
+          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
+
+    /// <summary>The sample sentence as it goes in at <paramref name="strength"/>.</summary>
+    public static string Result(TypelessCore.PolishStrength strength) => strength switch
+    {
+        TypelessCore.PolishStrength.Off => UiLines.StrengthSampleRaw,
+        TypelessCore.PolishStrength.Standard => UiLines.StrengthSampleStandard,
+        TypelessCore.PolishStrength.Polished => UiLines.StrengthSamplePolished,
+        _ => UiLines.StrengthSampleLight,
+    };
+
+    /// <summary>The sample at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
+    public static TextBlock Sample(TypelessCore.PolishStrength strength)
+    {
+        var result = Result(strength);
+        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
+        Ui.Style(text, TextRole.RowTitle);
+        var segments = strength == TypelessCore.PolishStrength.Off ? null : TypelessCore.CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
+        if (segments == null)
+        {
+            text.Text = result;
+        }
+        else
+        {
+            for (var i = 0; i < segments.Count; i++)
+            {
+                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
+                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed)
+                {
+                    run.Foreground = Sheet.SecondaryBrush;
+                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+                }
+                text.Inlines.Add(run);
+                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
+            }
+        }
+        // The strike-through is visual only: Narrator reads the result, then what the strength does.
+        AutomationProperties.SetName(text, result);
+        AutomationProperties.SetHelpText(text, Line(strength));
+        return text;
+    }
 }

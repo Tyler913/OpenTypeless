@@ -284,3 +284,19 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
   shows Anthropic.
 - App icon: the mark on a warm charcoal tile with a top-lit white hairline (`scripts/make_icon.py`), the in-app
   `AppTile` to match.
+
+## 3.0.1: clean-up pass
+
+- Dec 19: Tyler asked for a pass over both apps for redundant code and logic, keeping every feature, plus any bugs found.
+- Dead code: a scan for declarations named nowhere else (comments ignored) on both platforms; 30-odd removed (the
+  picture picker, StatusPill, round 9's onboarding letter marks, unused UiLines strings, Win32 imports…) and 8 orphaned
+  strings. Kept on purpose: the HUD palette (`HudColors`/`HUDColors`) is unused by both capsules now, but
+  `test_design_tokens.py` pins it as a required token set ("never fewer"); it's the owner's call to drop it there.
+- Legacy paths: macOS `PageScaffold`'s grouped-`Form` branch, `FormScrollProbe` and `inSettingsForm` were unreachable
+  since round 11 made every settings page a sheet; round 9's masthead (and Windows' 52 pt `HueTile`) hadn't been drawn
+  since then either. The page description it carried is now each title's VoiceOver hint / Narrator help text, on both.
+- Duplication: a copy-paste scan (runs of 5+ code lines) found little; the one real copy, the clean-up strength's line,
+  help and sample, is now `StrengthText` on each platform (macOS Models struck words now take `Sheet.secondary`, as the
+  other three places did).
+- Checked and left alone: the cores' constants agree across all 62 Swift/C# file pairs; the CI runs' app logs show no
+  hangs or errors; the Windows `async void` handlers already guard their failures.

@@ -35,7 +35,6 @@ public sealed class ProvidersPage : PageBase
                                                                                                 "Keys stay on this PC, in Windows Credential Manager."))
     {
         _window = window;
-        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Providers);
         // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
         _expanded = new[] { _settings.SttProvider, _settings.PolishProvider }
             .Where(id => _settings.IsInUse(id) && !_settings.IsConfigured(id)).ToHashSet();
@@ -637,33 +636,6 @@ internal static class ProviderMark
         ProviderId.LMStudio => "LM",
         _ => "C",
     };
-
-    /// <summary>The provider's hue (<see cref="Hue.Monograms"/>), null for Custom.</summary>
-    public static uint? HueOf(ProviderId id)
-    {
-        int index = id switch
-        {
-            ProviderId.OpenRouter => 0,
-            ProviderId.OpenAI => 2,
-            ProviderId.Groq => 5,
-            ProviderId.SiliconFlow => 1,
-            ProviderId.DeepSeek => 7,
-            ProviderId.Gemini => 3,
-            ProviderId.Anthropic => 6,
-            ProviderId.Mistral => 4,
-            ProviderId.XAI => 1,
-            ProviderId.DashScope => 5,
-            ProviderId.Zhipu => 7,
-            ProviderId.Moonshot => 6,
-            ProviderId.Volcengine => 0,
-            ProviderId.Deepgram => 4,
-            ProviderId.ElevenLabs => 3,
-            ProviderId.Ollama => 6,
-            ProviderId.LMStudio => 1,
-            _ => -1,
-        };
-        return index < 0 ? null : OpenTypeless.UI.Hue.Monograms[index];
-    }
 
     /// <summary>The provider's own mark, or its letters (or Custom's glyph) where the set has none.</summary>
     public static Border Make(ProviderId id, double size)

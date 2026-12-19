@@ -408,8 +408,6 @@ enum Theme {
     static let cardRadius: CGFloat = Radius.card
     /// How wide a page of settings gets: past this, rows only put more space between a title and its control.
     static let formWidth: CGFloat = 720
-    /// How wide Home gets: past this, its figures and lists only drift apart.
-    static let dashboardWidth: CGFloat = 900
     /// The fill of a card (round 9): `surface.card`, white in Light mode, raised off the settings window's `canvas`.
     /// Opaque, so that what stays put in a card while its rows scroll (History's day headings) can be filled with it too.
     static let cardFill = Surface.card
@@ -645,18 +643,7 @@ struct RowIcon: View {
     }
 }
 
-/// True inside a settings page's grouped `Form`: the building blocks below then become the form's own sections and rows,
-/// drawn by the system like System Settings, instead of drawing cards of their own.
-private struct InSettingsFormKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 extension EnvironmentValues {
-    var inSettingsForm: Bool {
-        get { self[InSettingsFormKey.self] }
-        set { self[InSettingsFormKey.self] = newValue }
-    }
-
     /// True on a settings page's quiet sheet (round 11; `PageScaffold` sets it on General, Shortcut, Vocabulary & Style,
     /// Apps, Providers and Models): the building blocks then draw the sheet's look (`Sheet`): a section is a label over
     /// its rows with no card, a row has no icon and a hairline on its top, a `Card` is flat, a `Banner` is a tinted
@@ -680,33 +667,20 @@ extension View {
 }
 
 extension View {
-    /// Padding for a card's own rows, which a grouped form's rows already have.
+    /// Padding for a card's own rows.
     func rowPadding(_ edges: Edge.Set = .all, _ length: CGFloat) -> some View {
-        modifier(RowPadding(edges: edges, length: length))
-    }
-}
-
-private struct RowPadding: ViewModifier {
-    let edges: Edge.Set
-    let length: CGFloat
-    @Environment(\.inSettingsForm) private var inForm
-
-    func body(content: Content) -> some View {
-        content.padding(edges, inForm ? 0 : length)
+        padding(edges, length)
     }
 }
 
 /// A grouped container (round 9): a raised `surface.card` with a hairline edge and, in Light mode, `shadow.card`, on the
-/// settings window's `surface.canvas`; in a settings form, a section of its own.
+/// settings window's `surface.canvas`.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
-        if inForm {
-            Section { content }
-        } else if onSheet {
+        if onSheet {
             // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
             VStack(alignment: .leading, spacing: 0) { content }
         } else {
@@ -792,15 +766,11 @@ struct HelpTip: View {
 struct SectionTitle: View {
     let title: String
     var help: String? = nil
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
         HStack(spacing: 5) {
-            if inForm {
-                // The form's own section-header style.
-                Text(title)
-            } else if onSheet {
+            if onSheet {
                 // A quiet label (round 11): 13 pt medium in the secondary colour, no uppercase, no icon.
                 Text(title)
                     .textStyle(.sectionLabel)
@@ -815,7 +785,7 @@ struct SectionTitle: View {
             }
             if let help { HelpTip(text: help, topic: title) }
         }
-        .padding(.leading, inForm || onSheet ? 0 : RowMetrics.inset)
+        .padding(.leading, onSheet ? 0 : RowMetrics.inset)
     }
 }
 
@@ -826,7 +796,6 @@ struct CardSection<Content: View>: View {
     var help: String? = nil
     var footer: String? = nil
     @ViewBuilder var content: Content
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
 
@@ -839,20 +808,7 @@ struct CardSection<Content: View>: View {
     }
 
     var body: some View {
-        if inForm {
-            Section {
-                content
-            } header: {
-                heading
-            } footer: {
-                if let footer {
-                    Text(footer)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .environment(\.landingSection, title)
-        } else if onSheet {
+        if onSheet {
             // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`Sheet.panel`, a 1 px edge) whose rows
             // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
             // first or under the last. A footer under the panel, at the label's inset.
@@ -905,7 +861,6 @@ struct CardRow<Trailing: View>: View {
     var subtitle: String? = nil
     var help: String? = nil
     @ViewBuilder var trailing: Trailing
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
     @Environment(\.landingSection) private var section
@@ -972,9 +927,9 @@ struct CardRow<Trailing: View>: View {
             Spacer(minLength: Space.m)
             trailing
         }
-        .padding(.horizontal, inForm ? 0 : RowMetrics.inset)
-        .padding(.vertical, inForm ? 1 : RowMetrics.verticalPadding)
-        .frame(minHeight: inForm ? 22 : subtitle == nil ? RowMetrics.minHeight : RowMetrics.minHeightWithSubtitle)
+        .padding(.horizontal, RowMetrics.inset)
+        .padding(.vertical, RowMetrics.verticalPadding)
+        .frame(minHeight: subtitle == nil ? RowMetrics.minHeight : RowMetrics.minHeightWithSubtitle)
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
@@ -1015,8 +970,7 @@ extension EnvironmentValues {
 }
 
 /// What a section's title or a row draws for a landing: the soft selection behind it while a landing on it is lit (edge
-/// to edge on a card's row; in a grouped form, out to `Space.xs` from the section's edge, the form's own row inset being
-/// 10 pt), and, while a landing is on it, the identity the page scrolls to and a probe that centres it in its scroll view
+/// to edge on a card's row, 8 past a sheet row's ends), and, while a landing is on it, the identity the page scrolls to and a probe that centres it in its scroll view
 /// should the page's own scrolling not reach it. The content itself is the same view with or without a landing, so a
 /// landing starting or ending never rebuilds the row under the pointer (its hover, an open field's editing, a shortcut
 /// being recorded): the fill is always there, only its opacity changes, and the identity and the probe go on a view of
@@ -1026,12 +980,8 @@ extension EnvironmentValues {
 struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
     @AccessibilityFocusState private var voiceOverFocus: Bool
-
-    /// How far a grouped form's rows sit in from its sections' edges.
-    private static let formRowInset: CGFloat = 10
 
     /// The last landing whose row or section took VoiceOver's focus: `SettingsNavigation.land(on:)` announces a
     /// landing only when none did. Only read and written on the main thread (view updates, the main queue).
@@ -1043,11 +993,10 @@ struct LandingTarget: ViewModifier {
             .onAppear { takeFocus() }
             .onChange(of: landing?.serial) { takeFocus() }
             .background {
-                RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
+                RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .fill(Brand.selection)
                     // On a sheet the rows have no inset: the soft selection reaches 8 past their ends.
-                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : onSheet ? -Space.s : 0)
-                    .padding(.vertical, inForm ? -Space.s : 0)
+                    .padding(.horizontal, onSheet ? -Space.s : 0)
                     .opacity(landing?.lit == true ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -1195,25 +1144,22 @@ private struct InkSwitch: View {
     }
 }
 
-/// A hairline between a card's rows; a grouped form draws its own. Nil `inset` starts it where the rows' text starts: on a
-/// page of cards (`settingsCards`), whose rows lead with an icon, under the title (`RowMetrics.textInset`), and there it
-/// stops the rows' inset short of the trailing edge too; elsewhere at the rows' inset (14).
+/// A hairline between a card's rows. On a sheet (`settingsCards`) it runs across the rows' whole width; elsewhere it
+/// starts at `inset`, by default the rows' inset (14).
 struct CardDivider: View {
     var inset: CGFloat? = nil
-    @Environment(\.inSettingsForm) private var inForm
-    @Environment(\.settingsCards) private var cards
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
-        if cards {
+        if onSheet {
             // On a sheet (round 11) the hairline on top of the next row: across the rows' whole width (a fold's rows are
             // set in by their container, so theirs starts at the fold's indent). `inset` is for the cards elsewhere.
             SheetHairline()
-        } else if !inForm {
+        } else {
             Rectangle()
                 .fill(Theme.hairline)
                 .frame(height: 1)
-                .padding(.leading, inset ?? (cards ? RowMetrics.textInset : RowMetrics.inset))
-                .padding(.trailing, cards ? RowMetrics.inset : 0)
+                .padding(.leading, inset ?? RowMetrics.inset)
         }
     }
 }
@@ -1313,31 +1259,13 @@ struct KeyCaps: View {
     }
 }
 
-struct StatusPill: View {
-    let text: String
-    let color: Color
-    var pulsing = false
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(text).font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(color.opacity(0.13)))
-        .foregroundStyle(color)
-    }
-}
-
 /// An inline banner for warnings and hints: a neutral fill, with the symbol carrying the state's colour (the warning
-/// triangle in the system's own yellow); in a settings form, a row of its own with the symbol in colour.
+/// triangle in the system's own yellow).
 struct Banner<Trailing: View>: View {
     let symbol: String
     let color: Color
     let text: String
     @ViewBuilder var trailing: Trailing
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
@@ -1359,19 +1287,6 @@ struct Banner<Trailing: View>: View {
             .padding(.horizontal, Space.m)
             .padding(.vertical, Space.s)
             .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
-        } else if inForm {
-            Section {
-                HStack(alignment: .center, spacing: 10) {
-                    Image(systemName: symbol)
-                        .symbolRenderingMode(.multicolor)
-                        .foregroundStyle(color)
-                        .font(.icon(IconSize.medium))
-                        .frame(width: 22)
-                    Text(text).fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 8)
-                    trailing
-                }
-            }
         } else {
             let shape = RoundedRectangle(cornerRadius: Radius.banner, style: .continuous)
             HStack(alignment: .center, spacing: 10) {

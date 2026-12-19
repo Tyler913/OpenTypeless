@@ -15,7 +15,6 @@ public static partial class Win32
     public const int WM_KEYUP = 0x0101;
     public const int WM_SYSKEYDOWN = 0x0104;
     public const int WM_SYSKEYUP = 0x0105;
-    public const int LLKHF_EXTENDED = 0x01;
     public const int LLKHF_INJECTED = 0x10;
 
     [StructLayout(LayoutKind.Sequential)]
@@ -47,9 +46,6 @@ public static partial class Win32
 
     [DllImport("user32.dll")]
     public static extern uint MapVirtualKey(uint uCode, uint uMapType);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    public static extern int GetKeyNameText(int lParam, [Out] char[] lpString, int cchSize);
 
     [DllImport("user32.dll")]
     public static extern short GetKeyState(int nVirtKey);
@@ -103,7 +99,6 @@ public static partial class Win32
         public int ptY;
     }
 
-    public const uint WM_QUIT = 0x0012;
     public const uint WM_TIMER = 0x0113;
     public const uint WM_APP = 0x8000;
 
@@ -251,24 +246,17 @@ public static partial class Win32
     // MARK: Windows
 
     public const int GWL_EXSTYLE = -20;
-    public const int GWL_STYLE = -16;
     public const long WS_EX_TOPMOST = 0x00000008;
     public const long WS_EX_TRANSPARENT = 0x00000020;
     public const long WS_EX_TOOLWINDOW = 0x00000080;
     public const long WS_EX_LAYERED = 0x00080000;
     public const long WS_EX_NOACTIVATE = 0x08000000;
-    public const long WS_EX_APPWINDOW = 0x00040000;
     public const int SW_HIDE = 0;
     public const int SW_SHOWNOACTIVATE = 4;
-    public const int SW_SHOW = 5;
-    public const int SW_RESTORE = 9;
     public static readonly nint HWND_TOPMOST = -1;
     public const uint SWP_NOSIZE = 0x0001;
     public const uint SWP_NOMOVE = 0x0002;
-    public const uint SWP_NOZORDER = 0x0004;
     public const uint SWP_NOACTIVATE = 0x0010;
-    public const uint SWP_FRAMECHANGED = 0x0020;
-    public const uint SWP_SHOWWINDOW = 0x0040;
     public const uint WM_MOUSEACTIVATE = 0x0021;
     public const uint WM_NCHITTEST = 0x0084;
     public const int MA_NOACTIVATE = 3;
@@ -516,8 +504,6 @@ public static partial class Win32
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern uint RegisterWindowMessage(string lpString);
 
-    public static readonly nint HWND_MESSAGE = -3;
-
     // MARK: Session and power
 
     public const uint WM_WTSSESSION_CHANGE = 0x02B1;
@@ -592,7 +578,6 @@ public static partial class Win32
     public const uint NIN_KEYSELECT = 0x0401;
     public const uint WM_CONTEXTMENU = 0x007B;
     public const uint WM_LBUTTONUP = 0x0202;
-    public const uint WM_RBUTTONUP = 0x0205;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     public struct NOTIFYICONDATA
@@ -747,18 +732,4 @@ public static partial class Win32
 
     [DllImport("advapi32.dll")]
     public static extern void CredFree(nint buffer);
-
-    // MARK: Shell
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    public static extern int SHOpenFolderAndSelectItems(nint pidlFolder, uint cidl, nint[]? apidl, uint dwFlags);
-
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
-    public static extern nint ILCreateFromPath(string pszPath);
-
-    [DllImport("shell32.dll")]
-    public static extern void ILFree(nint pidl);
-
-    [DllImport("kernel32.dll")]
-    public static extern bool AttachConsole(int processId);
 }

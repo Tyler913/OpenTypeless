@@ -38,7 +38,6 @@ public sealed class TrayIcon : IDisposable
     private const uint WM_SETTINGCHANGE = 0x001A;
     private const uint WM_DPICHANGED = 0x02E0;
     private const uint WM_DISPLAYCHANGE = 0x007E;
-    private static readonly Guid IconGuid = new("7f1e2c4a-4b1d-4d6e-9a53-0e3c5a1f7b21");
 
     private readonly uint _taskbarCreated = Win32.RegisterWindowMessage("TaskbarCreated");
     private readonly Win32.WNDPROC _wndProc; // kept alive for the window's lifetime

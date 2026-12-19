@@ -6971,15 +6971,6 @@ extension Translations {
     "fr": "Ce qui transforme la parole en texte, et ce qui le nettoie",
     "de": "Was Sprache in Text verwandelt und was ihn bereinigt"
   },
-  "{0} dictations · {1}": {
-    "ja": "{0} 件の音声入力 · {1}",
-    "ko": "받아쓰기 {0}개 · {1}",
-    "es": "{0} dictados · {1}",
-    "pt": "{0} ditados · {1}",
-    "ru": "Диктовок: {0} · {1}",
-    "fr": "{0} dictées · {1}",
-    "de": "{0} Diktate · {1}"
-  },
   "Let go, and clean text appears at your cursor.": {
     "ja": "離すと、整ったテキストがカーソル位置に現れます。",
     "ko": "손을 떼면 다듬어진 텍스트가 커서 위치에 나타납니다.",
@@ -7142,24 +7133,6 @@ extension Translations {
     "fr": "Configuration requise",
     "de": "Einrichtung nötig"
   },
-  "Voice": {
-    "ja": "音声",
-    "ko": "음성",
-    "es": "Voz",
-    "pt": "Voz",
-    "ru": "Голос",
-    "fr": "Voix",
-    "de": "Stimme"
-  },
-  "Your cursor": {
-    "ja": "カーソル",
-    "ko": "커서",
-    "es": "Tu cursor",
-    "pt": "Seu cursor",
-    "ru": "Ваш курсор",
-    "fr": "Votre curseur",
-    "de": "Ihr Cursor"
-  },
   "Add a provider": {
     "ja": "プロバイダを追加",
     "ko": "제공업체 추가",
@@ -7178,15 +7151,6 @@ extension Translations {
     "fr": "En échec",
     "de": "Fehlerhaft"
   },
-  "{0} connected": {
-    "ja": "{0} 件接続済み",
-    "ko": "{0}개 연결됨",
-    "es": "{0} conectados",
-    "pt": "{0} conectados",
-    "ru": "Подключено: {0}",
-    "fr": "{0} connectés",
-    "de": "{0} verbunden"
-  },
   "Open source · MIT licence": {
     "ja": "オープンソース · MIT ライセンス",
     "ko": "오픈 소스 · MIT 라이선스",
@@ -7195,33 +7159,6 @@ extension Translations {
     "ru": "Открытый код · лицензия MIT",
     "fr": "Open source · licence MIT",
     "de": "Open Source · MIT-Lizenz"
-  },
-  "Bottom": {
-    "ja": "下",
-    "ko": "아래",
-    "es": "Abajo",
-    "pt": "Embaixo",
-    "ru": "Снизу",
-    "fr": "En bas",
-    "de": "Unten"
-  },
-  "Top": {
-    "ja": "上",
-    "ko": "위",
-    "es": "Arriba",
-    "pt": "Em cima",
-    "ru": "Сверху",
-    "fr": "En haut",
-    "de": "Oben"
-  },
-  "Near the text": {
-    "ja": "テキストの近く",
-    "ko": "텍스트 옆",
-    "es": "Junto al texto",
-    "pt": "Perto do texto",
-    "ru": "Рядом с текстом",
-    "fr": "Près du texte",
-    "de": "Beim Text"
   },
   "um so I think we should, uh, ship it Friday": {
     "ja": "えっと、たぶん、あの、金曜に出せばいいと思う",
@@ -7276,15 +7213,6 @@ extension Translations {
     "ru": "Открытый код · MIT",
     "fr": "Open source · MIT",
     "de": "Open Source · MIT"
-  },
-  "Add names, products, jargon": {
-    "ja": "人名、製品名、専門用語を追加",
-    "ko": "이름, 제품명, 전문 용어 추가",
-    "es": "Añade nombres, productos, jerga",
-    "pt": "Adicione nomes, produtos, jargões",
-    "ru": "Добавьте имена, продукты, жаргон",
-    "fr": "Ajoutez des noms, des produits, du jargon",
-    "de": "Namen, Produkte, Fachbegriffe hinzufügen"
   },
   "Release to finish": {
     "ja": "離すと終了",

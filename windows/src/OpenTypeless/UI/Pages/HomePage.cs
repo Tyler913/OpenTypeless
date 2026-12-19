@@ -1437,13 +1437,6 @@ public sealed class HomePage : PageBase
         return button;
     }
 
-    /// <summary>
-    /// A Fluent icon, in the secondary text colour unless <paramref name="foreground"/> says otherwise: one colour for every
-    /// icon, so colour is left to mean state (a warning, a recording, a selection).
-    /// </summary>
-    internal static FontIcon IconTile(string glyph, double size = IconSize.Large, Brush? foreground = null) =>
-        Ui.Icon(glyph, size, foreground ?? Ui.Secondary);
-
     /// <summary>"Speech $2.12 · Clean-up $2.55": what the two steps cost of <paramref name="totals"/>.</summary>
     private static string SplitText(UsageTotals totals) =>
         L($"转写 {UsageFormat.Spend(totals.TranscriptionCost)} · 整理 {UsageFormat.Spend(totals.CleanupCost)}",

@@ -205,10 +205,6 @@ public enum CorrectionLearner {
         return tokenizer.tokens(for: text.startIndex..<text.endIndex)
     }
 
-    static func isLearnable(_ c: Correction, isCommonWord: (String) -> Bool) -> Bool {
-        rejection(c, isCommonWord: isCommonWord) == nil
-    }
-
     /// Why a replacement isn't learned, or nil when it is.
     static func rejection(_ c: Correction, isCommonWord: (String) -> Bool) -> String? {
         let heard = c.heard.trimmingCharacters(in: .whitespacesAndNewlines)

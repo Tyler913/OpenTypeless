@@ -53,7 +53,6 @@ public static class Glyphs
     public const string ChevronRight = "\uE029"; // chevron_right
     public const string ArrowRight   = "\uE02A"; // arrow_right
     public const string ArrowUp      = "\uE02B"; // arrow_up
-    public const string TextStyle    = "\uE02C"; // text_edit_style
     public const string Enter        = "\uE02D"; // arrow_enter_left
     public const string Paragraph    = "\uE02E"; // text_paragraph
     public const string Mute         = "\uE02F"; // speaker_mute
@@ -68,8 +67,6 @@ public static class Glyphs
     public const string Wand         = "\uE038"; // wand
     public const string Shift        = "\uE039"; // keyboard_shift
     public const string Send         = "\uE03A"; // send
-    public const string Server       = "\uE03B"; // server
-    public const string Brain        = "\uE03C"; // brain_circuit
     public const string Money        = "\uE03D"; // money
     public const string Translate    = "\uE03E"; // translate
     public const string Backup       = "\uE03F"; // arrow_repeat_all
@@ -77,7 +74,6 @@ public static class Glyphs
     public const string Lightbulb    = "\uE041"; // lightbulb
     public const string TextExpand   = "\uE042"; // text_expand
     public const string Globe        = "\uE043"; // globe
-    public const string Rocket       = "\uE044"; // rocket
     public const string Shield       = "\uE045"; // shield_checkmark
     public const string Cloud        = "\uE046"; // cloud
     public const string DataUsage    = "\uE047"; // data_usage

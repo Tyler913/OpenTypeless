@@ -125,6 +125,10 @@ public abstract class PageBase : UserControl
         _titleText.TextTrimming = TextTrimming.CharacterEllipsis;
         _titleText.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_titleText, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
+        // The page's one-line description (round 9's masthead line), which Narrator reads with the title; the page's "?"
+        // holds the rest. As macOS's VoiceOver hint.
+        var description = PageHue.Subtitle(page);
+        if (description.Length > 0) Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, description);
         var title = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S,
@@ -190,15 +194,6 @@ public abstract class PageBase : UserControl
 
     /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>
     protected UIElement? Accessory { set => _accessory.Content = value; }
-
-    /// <summary>
-    /// The page's one-line description (round 9's masthead). The quiet sheet (round 11 §1) has no masthead and no
-    /// subtitle under the title: the line stays the title's description for Narrator, and the page's "?" holds the rest.
-    /// </summary>
-    protected string MastheadSubtitle
-    {
-        set => Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, value);
-    }
 
     /// <summary>
     /// Lays the page's sections out in two columns (<see cref="SheetColumns"/>) on a wide window, and lets the page grow

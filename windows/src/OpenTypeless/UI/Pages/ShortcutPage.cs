@@ -31,7 +31,6 @@ public sealed class ShortcutPage : PageBase
 
     public ShortcutPage(SettingsWindow window) : base(SettingsPage.Shortcut)
     {
-        MastheadSubtitle = PageHue.Subtitle(PageId);
         _recorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd);
         _recorder.Changed += Render;
         _actionRecorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd) { AllowsModifierOnly = false };

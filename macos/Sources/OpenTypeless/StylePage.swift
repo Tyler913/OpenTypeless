@@ -33,7 +33,7 @@ struct StylePage: View {
         // import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up strength with
         // what it does to one sentence, Writing style, Clean-up preferences, Translation. One column below
         // `Sheet.twoColumnsFrom`, left first.
-        PageScaffold(page: .style, masthead: PageHue.subtitle(.style), wide: true) {
+        PageScaffold(page: .style, wide: true) {
             SheetColumns {
                 CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
@@ -277,12 +277,12 @@ private struct StrengthSection: View {
 
     var body: some View {
         let strength = settings.polishStrength
-        CardSection(title: UiLines.aiCleanUp, help: Self.help) {
+        CardSection(title: UiLines.aiCleanUp, help: StrengthText.help) {
             VStack(alignment: .leading, spacing: Space.m) {
                 // The sheet's neutral segments (round 11a), not the system's green-filled ones.
                 SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
                                options: PolishStrength.allCases) { $0.displayName }
-                Text(Self.subtitle(strength))
+                Text(StrengthText.line(strength))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -296,67 +296,17 @@ private struct StrengthSection: View {
                     }
                     GridRow {
                         Text(L("整理后", "After")).textStyle(.detail).foregroundStyle(Sheet.secondary)
-                        Text(Self.attributed(strength))
+                        Text(StrengthText.attributed(strength))
                             .textStyle(.body)
                             .foregroundStyle(Sheet.primary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityLabel(Self.result(strength))
+                            .accessibilityLabel(StrengthText.result(strength))
                     }
                 }
                 .accessibilityElement(children: .contain)
             }
             .padding(.vertical, Space.m)
         }
-    }
-
-    /// What the clean-up does at `strength`, in a line (as Models says it).
-    static func subtitle(_ strength: PolishStrength) -> String {
-        switch strength {
-        case .off: return L("按识别结果直接插入", "Text goes in as recognised")
-        case .light: return L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips")
-        case .standard: return L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists")
-        case .polished: return L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning")
-        }
-    }
-
-    static var help: String {
-        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
-          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.")
-    }
-
-    /// The sentence as it goes in at `strength`.
-    static func result(_ strength: PolishStrength) -> String {
-        switch strength {
-        case .off: return UiLines.strengthSampleRaw
-        case .light: return UiLines.strengthSampleLight
-        case .standard: return UiLines.strengthSampleStandard
-        case .polished: return UiLines.strengthSamplePolished
-        }
-    }
-
-    /// The result with the words it drops struck through in the secondary colour; Off, the sentence as said.
-    static func attributed(_ strength: PolishStrength) -> AttributedString {
-        let raw = UiLines.strengthSampleRaw
-        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength), ignoringCase: true) else {
-            return AttributedString(result(strength))
-        }
-        var text = AttributedString()
-        for index in segments.indices {
-            let segment = segments[index]
-            var run = AttributedString(segment.text)
-            if segment.kind == .removed {
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
-            }
-            text.append(run)
-            // A space after a struck run that would touch the next word, as History draws it (not between CJK).
-            if segment.kind == .removed, index + 1 < segments.count,
-               let last = segment.text.unicodeScalars.last, let first = segments[index + 1].text.unicodeScalars.first,
-               !last.properties.isWhitespace, !first.properties.isWhitespace, !(last.value >= 0x2E80 && first.value >= 0x2E80) {
-                text.append(AttributedString(" "))
-            }
-        }
-        return text
     }
 }
 

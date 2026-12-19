@@ -419,9 +419,10 @@ public final class TranscriptionPipeline: @unchecked Sendable {
 
     private func schedule(_ chunk: AudioChunk) {
         lock.lock()
-        if case .done = results[chunk.index] {
+        // The preset's answer read under the lock: other chunks' tasks write `results` as they finish (as Windows does).
+        if let preset = results[chunk.index], case .done = preset {
             lock.unlock()
-            observer?(chunk.index, results[chunk.index]!)
+            observer?(chunk.index, preset)
             return
         }
         chunks[chunk.index] = chunk

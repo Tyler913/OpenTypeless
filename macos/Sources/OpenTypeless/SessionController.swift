@@ -118,10 +118,6 @@ final class SessionController: ObservableObject {
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for this
     /// dictation only. Off unless it was pressed.
     private var sendKey: SendKey { session.sendKey }
-    /// Second keys that switch the recording's mode while the hotkey is held (see `ModeChords`): the translation chord's,
-    /// while translation mode is on (see `updateModeChords`, which also gives the hotkey monitor the keys to keep from
-    /// the focused app).
-    var modeChords: ModeChords<RecordingMode> { session.chords }
     /// What the running recording is for; plain dictation at every start.
     var mode: RecordingMode { session.mode }
     /// Command mode: the selection being read (or read) when the chord was pressed, and where (see `readSelection`).

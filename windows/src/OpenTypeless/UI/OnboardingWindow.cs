@@ -73,29 +73,6 @@ public static class Onboarding
     }
 
     /// <summary>
-    /// A provider tile's monogram (round 9 §4.8's letters): two where one would leave OpenRouter and OpenAI alike. The
-    /// same letters on macOS (<c>Onboarding.markLetters</c>).
-    /// </summary>
-    public static string MarkLetters(ProviderId id) => id switch
-    {
-        ProviderId.OpenRouter => "OR",
-        ProviderId.OpenAI => "OA",
-        ProviderId.Groq => "Gq",
-        ProviderId.SiliconFlow => "SF",
-        _ => Monogram.Letters(id.DisplayName()),
-    };
-
-    /// <summary>
-    /// Who makes a model, for its monogram in the summary: the part of the ID before "/" ("microsoft" in
-    /// "microsoft/mai-transcribe-2"), or the provider itself when the ID has none.
-    /// </summary>
-    public static string Maker(string model, ProviderId provider)
-    {
-        var slash = model.IndexOf('/');
-        return slash > 0 ? model[..slash] : provider.RawValue();
-    }
-
-    /// <summary>
     /// The shortcut as one large key: a combination's last key with the others under it ("Space" over "Alt +"), a
     /// one-sided modifier's key with its side under it ("Ctrl" over "Right"), or the key alone.
     /// </summary>
@@ -617,9 +594,9 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, Onboarding.Maker(stt, _provider), _provider),
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, _provider),
                 new CardDivider { Inset = CardRow.TextInsetWithIcon },
-                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, Onboarding.Maker(chat, _provider), _provider),
+                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },
         }));
         var note = Ui.Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
@@ -745,14 +722,14 @@ public sealed class OnboardingWindow : Window
         Go(OnboardingStep.TryIt);
     }
 
-    /// <summary>A step and its model; with <paramref name="maker"/>, behind the mark of who makes it (3.0: its logo, <see cref="ProviderMark"/>).</summary>
-    private static CardRow ModelRow(string glyph, string title, string model, string? maker = null, ProviderId provider = ProviderId.Custom)
+    /// <summary>A step and its model; with <paramref name="provider"/>, behind the mark of who makes it (3.0: its logo, <see cref="ProviderMark"/>).</summary>
+    private static CardRow ModelRow(string glyph, string title, string model, ProviderId? provider = null)
     {
         var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
         text.IsTextSelectionEnabled = true;
         text.VerticalAlignment = VerticalAlignment.Center;
-        if (maker == null) return new CardRow { Glyph = glyph, Title = title, Trailing = text };
-        var mark = ProviderMark.Make(model, provider, CardRow.GlyphSide);
+        if (provider is not { } maker) return new CardRow { Glyph = glyph, Title = title, Trailing = text };
+        var mark = ProviderMark.Make(model, maker, CardRow.GlyphSide);
         mark.VerticalAlignment = VerticalAlignment.Center;
         return new CardRow
         {

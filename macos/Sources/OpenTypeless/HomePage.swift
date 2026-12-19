@@ -30,7 +30,7 @@ struct HomePage: View {
         let wpm = min(300, max(10, settings.typingWordsPerMinute))
 
         // One page frame with History (WO-39): the same centred column, the same width, the title at the same place.
-        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false, form: false) {
+        PageScaffold(page: .home, maxWidth: PageFrame.maxWidth, showsTitle: false) {
             VStack(alignment: .leading, spacing: Space.l) {
                 if ledger.isEmpty {
                     StageBand {

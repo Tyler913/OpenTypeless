@@ -26,7 +26,7 @@ struct GeneralPage: View {
         // Round 11: a quiet sheet in two columns on a wide window (left: what dictation needs and where text goes; right:
         // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first. About is in the
         // sidebar's foot since 3.0.
-        PageScaffold(page: .general, masthead: PageHue.subtitle(.general), wide: true) {
+        PageScaffold(page: .general, wide: true) {
             SheetColumns {
                 permissionsSection
                 insertingSection

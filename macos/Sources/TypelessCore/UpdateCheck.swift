@@ -98,7 +98,6 @@ public struct AvailableUpdate: Equatable, Sendable {
 public enum UpdateCheck {
     public static let repository = "Tyler913/OpenTypeless"
     public static let releasesURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=30")!
-    public static let releasesPageURL = URL(string: "https://github.com/\(repository)/releases")!
 
     /// The file-name suffix of this platform's zip: `macOS-arm64`, `macOS-x64`, `windows-x64`, `windows-arm64`.
     #if arch(arm64)

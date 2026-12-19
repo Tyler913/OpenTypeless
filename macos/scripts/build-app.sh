@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-VERSION="3.0.0"
+VERSION="3.0.1"
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"
@@ -142,8 +142,23 @@ if $PACKAGE; then
     mkdir -p "$DMG_ROOT"
     ditto "$STAGED" "$DMG_ROOT/$APP_NAME.app"
     ln -s /Applications "$DMG_ROOT/Applications"
-    hdiutil create -quiet -volname "$APP_NAME $VERSION" -srcfolder "$DMG_ROOT" -fs HFS+ -format UDZO -ov "$DMG"
-    hdiutil verify -quiet "$DMG"
+    # The image is sized here, with room to spare, rather than by hdiutil's own estimate of the folder: on a CI arm64
+    # runner that estimate gave an image hdiutil create called fine and hdiutil verify found corrupt, every time for one
+    # bundle. Created and verified as one step, three tries in all, each failure's message shown.
+    DMG_MEGABYTES=$(( $(du -sm "$DMG_ROOT" | cut -f1) * 5 / 4 + 16 ))
+    for attempt in 1 2 3; do
+        rm -f "$DMG"
+        if ! output="$(hdiutil create -volname "$APP_NAME $VERSION" -srcfolder "$DMG_ROOT" -size "${DMG_MEGABYTES}m" \
+                -fs HFS+ -format UDZO -ov "$DMG" 2>&1)"; then
+            echo "hdiutil create failed (attempt $attempt of 3, ${DMG_MEGABYTES} MB): $output" >&2
+        elif ! output="$(hdiutil verify "$DMG" 2>&1)"; then
+            echo "hdiutil verify failed (attempt $attempt of 3, ${DMG_MEGABYTES} MB, $(du -h "$DMG" | cut -f1 | xargs)): $output" >&2
+        else
+            break
+        fi
+        [[ $attempt -lt 3 ]] || exit 1
+        sleep $((attempt * 5))
+    done
     if [[ -n "${OPENTYPELESS_SIGNING_IDENTITY:-}" ]]; then
         codesign --force --sign "$OPENTYPELESS_SIGNING_IDENTITY" "$DMG"
     fi

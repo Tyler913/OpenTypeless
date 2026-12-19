@@ -17,12 +17,14 @@ from PIL import Image
 # (output, platform, picture in the artifact, widest it may be in px, crop box as fractions of the source or None).
 # CI renders at a scale of 1, so today nothing is wider than its limit; a 2x capture would be scaled down to it.
 PICTURES = [
-    ("home.png", "macos", "en-dark-live/settings-en-home.png", 1600, None),
-    ("home-windows.png", "windows", "en-dark/settings-en-home.png", 1600, None),
-    ("history.png", "macos", "en-dark-live/settings-en-history.png", 1600, None),
-    ("history-windows.png", "windows", "en-dark/settings-en-history.png", 1600, None),
-    ("models.png", "macos", "en-dark-live/settings-en-models.png", 1600, None),
-    ("vocabulary.png", "macos", "en-dark-live/settings-en-style.png", 1600, None),
+    # The Settings pages at the size the window opens at, where they have two columns: the real macOS window
+    # (`opening-*`, 1180 × 760) and the Windows window widened (`wide-*`, as wide as the runner's screen lets it).
+    ("home.png", "macos", "en-dark-live/opening-en-home.png", 1600, None),
+    ("home-windows.png", "windows", "en-dark/wide-en-home.png", 1600, None),
+    ("history.png", "macos", "en-dark-live/opening-en-history.png", 1600, None),
+    ("history-windows.png", "windows", "en-dark/wide-en-history.png", 1600, None),
+    ("models.png", "macos", "en-dark-live/opening-en-models.png", 1600, None),
+    ("vocabulary.png", "macos", "en-dark-live/opening-en-style.png", 1600, None),
     ("menu-bar.png", "macos", "en-dark-live/popover-live.png", 720, None),
     ("tray-windows.png", "windows", "en-dark/popover-en.png", 720, None),
     ("recording.png", "macos", "en-dark-live/hud-preview.png", 840, None),

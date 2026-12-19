@@ -59,6 +59,12 @@ enum UISnapshots {
                     let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
                     window.center()
                     try showAndCapture(window, to: url)
+                    // Every page also at the size the window opens at (`SettingsWindowSize.opening`), two columns where
+                    // the page has them, from the same real window: the README's pictures. Best effort.
+                    captureLive(window, to: dir.appendingPathComponent("opening-\(language.rawValue)-\(page.rawValue).png")) {
+                        window.setContentSize(SettingsWindowSize.opening)
+                        window.center()
+                    }
                     // Home and History also at the other sizes (round 9, WO-42), from the same real window: wide, then
                     // the minimum, as a user drags it. Best effort.
                     if liveResizedPages.contains(page) {

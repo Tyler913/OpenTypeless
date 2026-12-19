@@ -5765,7 +5765,7 @@ extension Translations {
     "fr": "{0} au total, reconnu gratuitement sur ce PC. Les silences sont ignorés.",
     "de": "Insgesamt {0}, kostenlos auf diesem PC erkannt. Stille wird übersprungen."
   },
-  "Used for speech-to-text and clean-up": {
+  "Used for speech to text and clean-up": {
     "ja": "音声認識と整形に使用中",
     "ko": "음성 인식 및 정리에 사용 중",
     "es": "Se usa para voz a texto y limpieza",
@@ -5774,7 +5774,7 @@ extension Translations {
     "fr": "Utilisé pour la transcription et le nettoyage",
     "de": "Für Spracherkennung und Bereinigung verwendet"
   },
-  "Used for speech-to-text": {
+  "Used for speech to text": {
     "ja": "音声認識に使用中",
     "ko": "음성 인식에 사용 중",
     "es": "Se usa para voz a texto",
@@ -5792,7 +5792,7 @@ extension Translations {
     "fr": "Utilisé pour le nettoyage",
     "de": "Für Bereinigung verwendet"
   },
-  "Can do speech-to-text and clean-up": {
+  "Can do speech to text and clean-up": {
     "ja": "音声認識と整形に対応",
     "ko": "음성 인식 및 정리 지원",
     "es": "Admite voz a texto y limpieza",

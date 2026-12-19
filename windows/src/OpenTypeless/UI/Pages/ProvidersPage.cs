@@ -174,12 +174,21 @@ public sealed class ProvidersPage : PageBase
     {
         var tile = ProviderMark.GlyphTile(Glyphs.Drive, MarkSide);
         var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
-                               ? L("用于语音转文字", "Used for speech-to-text")
+                               ? L("用于语音转文字", "Used for speech to text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
         var open = Sheet.Link(SettingsPage.Models.Title(), () =>
             _window.Land(new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("转写方式", "Engine"))));
         ToolTipService.SetToolTip(open, L("转写方式", "Engine"));
+        // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status). As macOS.
+        if (open.Content is TextBlock label)
+        {
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+            chevron.VerticalAlignment = VerticalAlignment.Center;
+            open.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { label, chevron } };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, label.Text);
+        }
         return RowGrid(tile, L("本机", "On-device"), line, open);
     }
 
@@ -425,10 +434,10 @@ internal sealed class ProviderRow : UserControl
     {
         var stt = _settings.SttProvider == _id;
         var chat = _settings.PolishEnabled && _settings.PolishProvider == _id;
-        if (stt && chat) return L("用于语音转文字和文字整理", "Used for speech-to-text and clean-up");
-        if (stt) return L("用于语音转文字", "Used for speech-to-text");
+        if (stt && chat) return L("用于语音转文字和文字整理", "Used for speech to text and clean-up");
+        if (stt) return L("用于语音转文字", "Used for speech to text");
         if (chat) return L("用于文字整理", "Used for clean-up");
-        if (_id.SupportsStt() && _id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up");
+        if (_id.SupportsStt() && _id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech to text and clean-up");
         return _id.SupportsStt() ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only");
     }
 
@@ -665,8 +674,8 @@ internal sealed class ProviderRow : UserControl
 /// <summary>
 /// A provider's or a model maker's mark (3.0, the owner's ask): the company's own logo (<see cref="ModelLogo"/>, drawn from
 /// LobeHub's MIT icon set by <c>scripts/make_logos.py</c>) on a small neutral tile with a hairline edge, the same tile for
-/// every mark so a list of them reads as one. A provider with no logo in the set (Deepgram) keeps its letters, on the same
-/// neutral tile; Custom, any server of the user's own, a glyph ("&lt;/&gt;") on it, as On-device has. A model's mark goes
+/// every mark so a list of them reads as one. A provider with no logo in the set (Deepgram) has a glyph for what it does
+/// (speech, round 13a: "Dg" was the one monogram among real marks), on the same neutral tile; Custom, any server of the user's own, a glyph ("&lt;/&gt;") on it, as On-device has. A model's mark goes
 /// by the model's name ("claude-…" is Anthropic's whoever serves it), else its provider's. The same as macOS'
 /// <c>ProviderMark</c>.
 /// </summary>
@@ -698,7 +707,13 @@ internal static class ProviderMark
     public static Border Make(ProviderId id, double size)
     {
         if (ModelLogo.ForProvider(id) is { } logo) return LogoTile(logo, size);
-        return id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : LetterTile(Letters(id), size);
+        // Deepgram isn't in the set: a glyph for what it does (speech to text), not "Dg" among real marks (round 13a).
+        return id switch
+        {
+            ProviderId.Custom => GlyphTile(Glyphs.Code, size),
+            ProviderId.Deepgram => GlyphTile(Glyphs.Speech, size),
+            _ => LetterTile(Letters(id), size),
+        };
     }
 
     /// <summary>A model's mark: its maker's by its name (<see cref="ModelLogo.ForModel"/>), else its provider's.</summary>

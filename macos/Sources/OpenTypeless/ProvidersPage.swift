@@ -396,11 +396,11 @@ private struct ProviderRow: View {
         let stt = settings.speechEngine == .provider && settings.sttProvider == id
         let chat = settings.polishEnabled && settings.polishProvider == id
         switch (stt, chat) {
-        case (true, true): return L("用于语音转文字和文字整理", "Used for speech-to-text and clean-up")
-        case (true, false): return L("用于语音转文字", "Used for speech-to-text")
+        case (true, true): return L("用于语音转文字和文字整理", "Used for speech to text and clean-up")
+        case (true, false): return L("用于语音转文字", "Used for speech to text")
         case (false, true): return L("用于文字整理", "Used for clean-up")
         case (false, false):
-            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
+            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech to text and clean-up") }
             return id.supportsSTT ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only")
         }
     }
@@ -458,16 +458,26 @@ private struct OnDeviceRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
                 Text(settings.speechEngine == .onDevice
-                     ? L("用于语音转文字", "Used for speech-to-text")
+                     ? L("用于语音转文字", "Used for speech to text")
                      : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
                     .textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
             }
             Spacer(minLength: Space.l)
-            Button(SettingsPage.models.title) {
+            // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status).
+            Button {
                 navigation.land(on: SettingsAnchor(page: .models, section: L("语音转文字", "Speech to text"),
                                                    row: L("转写方式", "Engine")))
+            } label: {
+                HStack(spacing: Space.xs) {
+                    Text(SettingsPage.models.title)
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
             }
             .buttonStyle(SheetLinkButtonStyle(style: .body))
+            .accessibilityLabel(SettingsPage.models.title)
             .help(L("转写方式", "Engine"))
         }
         .padding(.vertical, Space.s)

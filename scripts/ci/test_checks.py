@@ -119,9 +119,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 43)
+        self.assertEqual(len(expected_files("en")), 49)
         resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-"))}
-        self.assertEqual(len(resized), 16)
+        self.assertEqual(len(resized), 22)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -225,15 +225,17 @@ class SnapshotChecks(unittest.TestCase):
     def test_every_page_at_the_minimum_and_home_and_history_wide_right_after_their_page(self):
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
+            # The Shortcut page's links picture sits between its minimum and its wide one (see the links test).
+            names = [n for n in names if not n.startswith("links-")]
             for page in PAGES:
                 at = names.index(f"settings-{language}-{page}.png")
                 bottom = [f"bottom-{language}-{page}.png"] if language in ("en", "de") and page in BOTTOM_PAGES else []
-                wide = [f"wide-{language}-{page}.png"] if page in ("home", "history") else []
+                wide = [f"wide-{language}-{page}.png"]  # every page wide off screen (round 11)
                 self.assertEqual(names[at + 1:at + 2 + len(bottom) + len(wide)],
                                  [*bottom, f"narrow-{language}-{page}.png", *wide])
             self.assertEqual(len(names), len(set(names)))
         self.assertEqual(sorted(n for n in inventory("fr") if n.startswith("wide-")),
-                         ["wide-fr-history.png", "wide-fr-home.png"])
+                         sorted(f"wide-fr-{page}.png" for page in PAGES))
         self.assertIn("fr", run_snapshots.LANGUAGES)
 
     def test_a_picture_taken_without_the_resize_fails(self):

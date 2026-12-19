@@ -25,6 +25,18 @@
                     <SolidColorBrush x:Key="BrandCaretBrush" Color="#D41239" />
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#A87E00" />
 
+                    <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
+                    <SolidColorBrush x:Key="SheetPageBrush" Color="#FBFBFA" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#E8E8E6" />
+                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#6B6B6B" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#EFEFEE" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6E4" />
+                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#3E9B6E" />
+                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#D9D9D9" />
+                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
+
                     <Color x:Key="SystemAccentColor">#2C2C30</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
                     <Color x:Key="SystemAccentColorDark2">#232326</Color>
@@ -49,6 +61,17 @@
                     <SolidColorBrush x:Key="BrandCaretBrush" Color="#FF4D6A" />
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#FFD60A" />
 
+                    <SolidColorBrush x:Key="SheetPageBrush" Color="#151515" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#262626" />
+                    <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDED" />
+                    <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#9A9A9A" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#212121" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#2A2A2A" />
+                    <SolidColorBrush x:Key="SheetAccentBrush" Color="#5FB38A" />
+                    <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#F2F2F2" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#383838" />
+                    <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9A9A9A" />
+
                     <Color x:Key="SystemAccentColor">#E6E6EA</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
                     <Color x:Key="SystemAccentColorDark2">#232326</Color>
@@ -66,6 +89,133 @@
                     <SolidColorBrush x:Key="TextOnAccentFillColorPrimaryBrush" Color="#141416" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
+            <!--
+                The quiet sheet's switch (round 11 §2, UI/DesignSystem.cs `Sheet`): 28 × 16, a 12 px knob 2 in from the
+                track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and the calm green on. The
+                ToggleSwitch itself, with WinUI's template parts and states (the knob drags and animates as the system
+                switch's does); only the drawing is the sheet's. Set by Sheet.Shape on a sheet page's rows, never in high
+                contrast (there the system switch stays).
+            -->
+            <Style x:Key="SheetToggleSwitchStyle" TargetType="ToggleSwitch">
+                <Setter Property="Foreground" Value="{ThemeResource ToggleSwitchContentForeground}" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="FontFamily" Value="{ThemeResource ContentControlThemeFontFamily}" />
+                <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
+                <Setter Property="ManipulationMode" Value="System,TranslateX" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="FocusVisualMargin" Value="-4" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleSwitch">
+                            <Grid Background="{TemplateBinding Background}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver" />
+                                        <VisualState x:Name="Pressed" />
+                                        <VisualState x:Name="Disabled">
+                                            <VisualState.Setters>
+                                                <Setter Target="SwitchArea.Opacity" Value="0.4" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="ToggleStates">
+                                        <VisualStateGroup.Transitions>
+                                            <VisualTransition x:Name="DraggingToOnTransition" From="Dragging" To="On" GeneratedDuration="0">
+                                                <Storyboard>
+                                                    <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding TemplateSettings.KnobCurrentToOnOffset, RelativeSource={RelativeSource TemplatedParent}}" />
+                                                </Storyboard>
+                                            </VisualTransition>
+                                            <VisualTransition x:Name="DraggingToOffTransition" From="Dragging" To="Off" GeneratedDuration="0">
+                                                <Storyboard>
+                                                    <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding TemplateSettings.KnobCurrentToOffOffset, RelativeSource={RelativeSource TemplatedParent}}" />
+                                                </Storyboard>
+                                            </VisualTransition>
+                                            <VisualTransition x:Name="OnToOffTransition" From="On" To="Off" GeneratedDuration="0">
+                                                <Storyboard>
+                                                    <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding TemplateSettings.KnobOnToOffOffset, RelativeSource={RelativeSource TemplatedParent}}" />
+                                                </Storyboard>
+                                            </VisualTransition>
+                                            <VisualTransition x:Name="OffToOnTransition" From="Off" To="On" GeneratedDuration="0">
+                                                <Storyboard>
+                                                    <RepositionThemeAnimation TargetName="SwitchKnob" FromHorizontalOffset="{Binding TemplateSettings.KnobOffToOnOffset, RelativeSource={RelativeSource TemplatedParent}}" />
+                                                </Storyboard>
+                                            </VisualTransition>
+                                        </VisualStateGroup.Transitions>
+                                        <VisualState x:Name="Dragging" />
+                                        <VisualState x:Name="Off" />
+                                        <VisualState x:Name="On">
+                                            <!-- The knob's travel: the track less the knob's 16 frame (28 − 16). -->
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="12" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="SwitchKnobOff" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="ContentStates">
+                                        <VisualState x:Name="OffContent">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="OffContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                        <VisualState x:Name="OnContent">
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="OnContentPresenter" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
+                                            </Storyboard>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="HeaderContentPresenter" Grid.Row="0" Margin="0,0,0,8"
+                                                  Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
+                                                  Foreground="{ThemeResource ToggleSwitchHeaderForeground}" IsHitTestVisible="False"
+                                                  TextWrapping="Wrap" VerticalAlignment="Top" Visibility="Collapsed" x:DeferLoadStrategy="Lazy" />
+                                <Grid Grid.Row="1" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid x:Name="SwitchAreaGrid" Grid.ColumnSpan="2" Background="Transparent" Control.IsTemplateFocusTarget="True" />
+                                    <Grid x:Name="SwitchArea" Width="28" Height="16" VerticalAlignment="Center">
+                                        <Rectangle x:Name="OuterBorder" RadiusX="8" RadiusY="8" Fill="{ThemeResource SheetSwitchOffBrush}" />
+                                        <Rectangle x:Name="SwitchKnobBounds" RadiusX="8" RadiusY="8" Fill="{ThemeResource SheetAccentBrush}" Opacity="0" />
+                                        <Grid x:Name="SwitchKnob" HorizontalAlignment="Left" Width="16" Height="16">
+                                            <Ellipse x:Name="SwitchKnobOn" Width="12" Height="12" Fill="{ThemeResource SheetOnAccentBrush}" Opacity="0" />
+                                            <Ellipse x:Name="SwitchKnobOff" Width="12" Height="12" Fill="{ThemeResource SheetSwitchOffKnobBrush}" />
+                                            <Grid.RenderTransform>
+                                                <TranslateTransform x:Name="KnobTranslateTransform" />
+                                            </Grid.RenderTransform>
+                                        </Grid>
+                                    </Grid>
+                                    <ContentPresenter x:Name="OffContentPresenter" Grid.Column="1" Margin="8,0,0,0" Opacity="0"
+                                                      Content="{TemplateBinding OffContent}" ContentTemplate="{TemplateBinding OffContentTemplate}"
+                                                      Foreground="{TemplateBinding Foreground}" IsHitTestVisible="False" VerticalAlignment="Center" />
+                                    <ContentPresenter x:Name="OnContentPresenter" Grid.Column="1" Margin="8,0,0,0" Opacity="0"
+                                                      Content="{TemplateBinding OnContent}" ContentTemplate="{TemplateBinding OnContentTemplate}"
+                                                      Foreground="{TemplateBinding Foreground}" IsHitTestVisible="False" VerticalAlignment="Center" />
+                                    <Thumb x:Name="SwitchThumb" Grid.ColumnSpan="2" AutomationProperties.AccessibilityView="Raw">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Rectangle Fill="Transparent" />
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Grid>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- The onboarding provider tiles, the app's one RadioButtons group: the template reads its spacing from
                  here, not from the group's own resources (WO-14 review R1). Space.S between tiles, none between rows. -->
             <x:Double x:Key="RadioButtonsColumnSpacing">8</x:Double>

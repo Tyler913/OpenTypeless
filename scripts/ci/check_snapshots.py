@@ -117,7 +117,9 @@ def settings_pictures(language, page, live=False):
         names.append(f"narrow-{language}-{page}.png")
     if has_links(language, live) and page == LINKS_PAGE:
         names.append(f"links-{language}.png")
-    if page in WIDE_PAGES:
+    # Off screen every page is kept wide too (round 11: General and the other settings pages go to two columns there);
+    # live, only Home and History are resized.
+    if not live or page in WIDE_PAGES:
         names.append(f"wide-{language}-{page}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")

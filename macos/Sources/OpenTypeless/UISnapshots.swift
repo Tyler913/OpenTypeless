@@ -85,7 +85,8 @@ enum UISnapshots {
                     // then the minimum, captured after each resize. A view that measured itself and never shrank (the
                     // activity grid before 306b88c) shows up in the default and narrow pictures.
                     let name = "\(language.rawValue)-\(page.rawValue).png"
-                    let wide = page == .home || page == .history
+                    // Every page wide too (round 11: the settings pages go to two columns there).
+                    let wide = true
                     // `--bottom`: the long pages at the default size scrolled to their end too, right after their
                     // first screen (check_snapshots.py checks that the two differ).
                     let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil

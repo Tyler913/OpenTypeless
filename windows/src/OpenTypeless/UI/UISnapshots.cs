@@ -97,8 +97,7 @@ public static class UISnapshots
                         var outer = window.AppWindow.Size;
                         var client = window.AppWindow.ClientSize;
                         sizes.Add($"{prefix}-{name}: asked {width} × {height} DIP; window {outer.Width} × {outer.Height} px, client {client.Width} × {client.Height} px");
-                        // Only Home's and History's wide pictures are kept: the other pages stop at their form width.
-                        if (prefix == "wide" && page is not (SettingsPage.Home or SettingsPage.History)) continue;
+                        // Every page's wide picture is kept (round 11: the settings pages go to two columns there).
                         await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"{prefix}-{name}.png"));
                         if (prefix == "settings" && bottom && BottomPages.Contains(page))
                         {

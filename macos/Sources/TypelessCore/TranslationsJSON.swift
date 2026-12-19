@@ -1302,13 +1302,13 @@ extension Translations {
     "de": "Tastenkürzel aufnehmen"
   },
   "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)": {
-    "ja": "修飾キー1つ（Fn、右 ⌘ など）または組み合わせ（⌥ Space、F5 など）",
-    "ko": "보조 키 하나(Fn, 오른쪽 ⌘ 등) 또는 조합(⌥ Space, F5 등)",
-    "es": "Un solo modificador (Fn, ⌘ derecha…) o una combinación (⌥ Espacio, F5…)",
-    "pt": "Um único modificador (Fn, ⌘ direito…) ou uma combinação (⌥ Espaço, F5…)",
-    "ru": "Одна клавиша-модификатор (Fn, правая ⌘…) или сочетание (⌥ Пробел, F5…)",
-    "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
-    "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
+    "ja": "修飾キー1つ（Fn、右 ⌘ など）または組み合わせ（⌥ Space、F5 など）",
+    "ko": "보조 키 하나(Fn, 오른쪽 ⌘ 등) 또는 조합(⌥ Space, F5 등)",
+    "es": "Un solo modificador (Fn, ⌘ derecha…) o una combinación (⌥ Espacio, F5…)",
+    "pt": "Um único modificador (Fn, ⌘ direito…) ou uma combinação (⌥ Espaço, F5…)",
+    "ru": "Одна клавиша-модификатор (Fn, правая ⌘…) или сочетание (⌥ Пробел, F5…)",
+    "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
+    "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
   "Hold to talk": {
     "ja": "押したまま話す",
@@ -3137,6 +3137,33 @@ extension Translations {
     "fr": "Commencer à dicter",
     "de": "Los diktieren"
   },
+  "Common keys": {
+    "ja": "よく使うキー",
+    "ko": "자주 쓰는 키",
+    "es": "Teclas habituales",
+    "pt": "Teclas comuns",
+    "ru": "Частые клавиши",
+    "fr": "Touches courantes",
+    "de": "Häufige Tasten"
+  },
+  "Right Alt is AltGr on German or French layouts": {
+    "ja": "ドイツ語やフランス語などの配列では右 Alt は AltGr",
+    "ko": "독일어·프랑스어 등의 자판에서 오른쪽 Alt는 AltGr",
+    "es": "En distribuciones como la alemana o la francesa, Alt derecha es AltGr",
+    "pt": "Em layouts como o alemão ou o francês, o Alt direito é AltGr",
+    "ru": "В немецкой, французской и подобных раскладках правый Alt — это AltGr",
+    "fr": "Sur les dispositions allemande ou française, Alt droite est AltGr",
+    "de": "Auf deutschen oder französischen Layouts ist die rechte Alt-Taste AltGr"
+  },
+  "Ctrl + Alt shortcuts block AltGr characters": {
+    "ja": "Ctrl + Alt のショートカットは AltGr の文字入力を妨げます",
+    "ko": "Ctrl + Alt 단축키는 AltGr 문자 입력을 막습니다",
+    "es": "Los atajos con Ctrl + Alt bloquean los caracteres de AltGr",
+    "pt": "Atalhos com Ctrl + Alt bloqueiam os caracteres de AltGr",
+    "ru": "Сочетания с Ctrl + Alt мешают вводить символы AltGr",
+    "fr": "Les raccourcis Ctrl + Alt bloquent les caractères AltGr",
+    "de": "Kürzel mit Strg + Alt blockieren AltGr-Zeichen"
+  },
   "Skip": {
     "ja": "スキップ",
     "ko": "건너뛰기",
@@ -3765,7 +3792,7 @@ extension Translations {
     "pt": "Importar…",
     "ru": "Импорт…",
     "fr": "Importer…",
-    "de": "Importieren …"
+    "de": "Importieren…"
   },
   "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported.": {
     "ja": "CSV（1 列目）またはテキストファイルから語彙を追加します。すでにある語は重複して追加されません。書き出した CSV の聞き間違いの形は参考用で、読み込まれません。",

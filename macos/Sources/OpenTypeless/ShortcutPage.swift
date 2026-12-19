@@ -176,7 +176,9 @@ struct ShortcutPage: View {
     // MARK: The shortcuts (left)
 
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
-    /// the ready-made keys, Record and (once changed) Reset before it. Then, with Fn, the emoji-picker hint.
+    /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
+    /// the pointer). Under it the ready-made keys side by side, one click each, as 2.15.0's key caps were. Then, with Fn,
+    /// the emoji-picker hint.
     private var dictationSection: some View {
         let hotkey = settings.hotkey
         let recording = recorder.isRecording
@@ -193,13 +195,15 @@ struct ShortcutPage: View {
             }
         }
         return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
-            ShortcutRow(title: L("开始听写", "Start dictating"), actions: actions, revealed: recording) {
+            ShortcutRow(title: L("开始听写", "Start dictating"), actions: actions, revealed: true) {
                 if recording {
                     RecordingChip()
                 } else {
                     keyMenu
                 }
             }
+            CardDivider()
+            CardRow(title: L("常用按键", "Common keys")) { presetPicker }
             if hotkey == .fn {
                 // A hint about the Fn key, on the section that picks it. Windows puts its AltGr note under this section.
                 CardDivider()
@@ -253,6 +257,27 @@ struct ShortcutPage: View {
         .help(hotkey.displayName)
         .accessibilityLabel(L("听写快捷键", "Dictation shortcut"))
         .accessibilityValue(hotkey.displayName)
+    }
+
+    /// The ready-made dictation keys side by side (Fn · Right ⌘ · Right ⌥ · Right ⌃), the chosen one selected; none is
+    /// while a recorded key is in use. One click picks one.
+    private var presetPicker: some View {
+        let presets = Hotkey.presets
+        let chosen = Binding<Int>(
+            get: { presets.firstIndex(of: settings.hotkey) ?? -1 },
+            set: { index in
+                guard presets.indices.contains(index), presets[index] != settings.hotkey else { return }
+                recorder.stop()
+                settings.hotkey = presets[index]
+            })
+        return Picker(L("常用按键", "Common keys"), selection: chosen) {
+            ForEach(presets.indices, id: \.self) { index in
+                Text(presets[index].displayName).tag(index)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     /// Records a new dictation key. An action's keys would start a dictation instead, and the action would never fire.
@@ -404,8 +429,8 @@ private struct RowAction: Identifiable {
 }
 
 /// A shortcut as a sheet row (round 11): its title and, at its end, its keys as a chip with its quiet text actions before
-/// it. The actions show while the pointer is over the row, or always when `revealed` (while recording, Cancel); out of
-/// sight they're still there for the keyboard and VoiceOver.
+/// it. The actions show while the pointer is over the row, or always when `revealed` (the dictation key's, and an
+/// action's while recording, Cancel); out of sight they're still there for the keyboard and VoiceOver.
 private struct ShortcutRow<Chip: View>: View {
     var icon: String? = nil
     let title: String

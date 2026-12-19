@@ -129,8 +129,8 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>
     /// Round 11: a quiet sheet in two columns (<see cref="SheetColumns"/>). Left, the shortcuts: a row for each, its keys
-    /// as a chip at the end and Record / Reset / Clear as quiet text before it; the AltGr notes under the dictation key;
-    /// the edit-by-voice key under them. Right, how the key works and the options. One column on a narrow window, left
+    /// as a chip at the end and Record / Reset / Clear as quiet text before it; the AltGr notes as rows of the sections
+    /// they're about; the edit-by-voice key under them. Right, how the key works and the options. One column on a narrow window, left
     /// first. No hero: the dictation key is the first row. As on macOS.
     /// </summary>
     private void Render()
@@ -141,29 +141,17 @@ public sealed class ShortcutPage : PageBase
         _held = false;
         var columns = new SheetColumns();
 
+        // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
+        // they're about, as macOS' (round 11a: the InfoBar was the loudest thing on the page).
         columns.Left.Add(DictationSection(hotkey));
-        if (_recorder.Message is { } message) columns.Left.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, message));
-        // The AltGr notes under the dictation key, by the Right Alt key they're about. macOS sets its Fn hint in the
-        // dictation key's section the same way.
+        if (_recorder.Message is { } message) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
         var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
-        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
-        {
-            columns.Left.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
-                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
-                  "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")));
-        }
-        if (actionShortcuts.Any(shortcut => shortcut.BlocksAltGr))
-        {
-            columns.Left.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
-                L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
-                  "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut.")));
-        }
-        columns.Left.Add(ActionsSection());
-        if (_actionRecorder.Message is { } actionMessage) columns.Left.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, actionMessage));
+        columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr)));
+        if (_actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
         columns.Left.Add(CommandModeSection());
         if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
         {
-            columns.Left.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
+            columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange,
                 L("这个组合会在所有应用里覆盖同名的快捷键。", "This combination overrides the same shortcut in every app.")));
         }
 
@@ -175,7 +163,9 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
-    /// the ready-made keys, Record and (once changed) Reset before it.
+    /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
+    /// the pointer). Under it the ready-made keys side by side, one click each. Then, with Right Alt, the AltGr note as a
+    /// row, as macOS sets its Fn hint (round 11a: as a filled message bar it broke the sheet).
     /// </summary>
     private CardSection DictationSection(Hotkey hotkey)
     {
@@ -198,9 +188,40 @@ public sealed class ShortcutPage : PageBase
                 }));
             }
         }
-        section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, recording,
+        section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, true,
                                      recording ? RecordingChip() : KeyMenu(hotkey)));
+        section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
+        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
+        {
+            section.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.Info, Title = L("右 Alt 在德语、法语等布局里是 AltGr", "Right Alt is AltGr on German or French layouts"),
+                Help = L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+                         "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
+            });
+        }
         return section;
+    }
+
+    /// <summary>
+    /// The ready-made dictation keys side by side (Right Alt · Right Ctrl · Right Shift), the chosen one selected; none is
+    /// while a recorded key is in use. One click picks one. As macOS' presetPicker.
+    /// </summary>
+    private SegmentedChoice PresetPicker(Hotkey hotkey)
+    {
+        var presets = Hotkey.Presets;
+        var picker = new SegmentedChoice(presets.Select(key => key.DisplayName).ToList(), Array.IndexOf(presets, hotkey),
+                                         L("常用按键", "Common keys"))
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        picker.SelectionChanged = index =>
+        {
+            if (index < 0 || index >= presets.Length || presets[index] == _settings.Hotkey) return;
+            _recorder.Stop();
+            _settings.Hotkey = presets[index];
+        };
+        return picker;
     }
 
     /// <summary>
@@ -259,8 +280,11 @@ public sealed class ShortcutPage : PageBase
         _recorder.Start();
     }
 
-    /// <summary>The actions with a shortcut of their own, a row each, as the dictation key's.</summary>
-    private CardSection ActionsSection()
+    /// <summary>
+    /// The actions with a shortcut of their own, a row each, as the dictation key's; when one of them is Ctrl + Alt with
+    /// a key that types (<paramref name="blocksAltGr"/>), the AltGr note as a last row (round 11a, as the dictation key's).
+    /// </summary>
+    private CardSection ActionsSection(bool blocksAltGr)
     {
         var actions = new CardSection
         {
@@ -269,6 +293,15 @@ public sealed class ShortcutPage : PageBase
                      "They work between dictations. Use a combination with Ctrl / Alt / Shift / Win (Alt + Shift + Z…) or F1–F24."),
         };
         foreach (var action in ShortcutActions.All) actions.Body.Add(ActionRow(action));
+        if (blocksAltGr)
+        {
+            actions.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.Info, Title = L("Ctrl + Alt 快捷键会挡住 AltGr 字符", "Ctrl + Alt shortcuts block AltGr characters"),
+                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
+                         "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut."),
+            });
+        }
         return actions;
     }
 

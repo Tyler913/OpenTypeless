@@ -980,7 +980,8 @@ public sealed class HistoryPage : PageBase
                 }
                 else if (!comparison.IsCompletedSuccessfully || comparison.Result is not { } segments)
                 {
-                    // Nothing to compare when it's too long: the raw transcript is all there is.
+                    // Nothing to compare when it's too long (past CleanupDiff.MaxCells: two texts of some 20,000 characters
+                    // that differ throughout, rare): the raw transcript is all there is.
                     selector.SelectedItem = rawItem;
                     selector.IsEnabled = false;
                     shown.Child = new StackPanel

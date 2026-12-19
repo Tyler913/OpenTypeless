@@ -5,17 +5,29 @@ import Testing
 @Suite struct CleanupDiffTests {
     private struct DiffCase: Decodable {
         let name: String
-        let raw: String
-        let cleaned: String
+        let raw: String?
+        let cleaned: String?
         let repetitions: Int?
+        let generate: Generator?
         let segments: [[String]]?
+        let segmentCount: Int?
+        let checksum: String?
         let removedWords: Int
         let addedWords: Int
 
         private enum CodingKeys: String, CodingKey {
-            case name, raw, cleaned, segments, removedWords, addedWords
+            case name, raw, cleaned, generate, segments, segmentCount, checksum, removedWords, addedWords
             case repetitions = "repeat"
         }
+    }
+
+    /// A case's "generate": texts built instead of given (the fixture's _generateComment).
+    private struct Generator: Decodable {
+        let seed: UInt32
+        let length: Int
+        let delete: UInt32
+        let replace: UInt32
+        let insert: UInt32
     }
 
     private struct SpokenCase: Decodable {
@@ -29,6 +41,7 @@ import Testing
     private struct CaseFile: Decodable {
         let cases: [DiffCase]
         let spoken: [SpokenCase]
+        let alphabet: String
     }
 
     /// testdata/cleanup-diff-cases.json, shared with the Windows tests so both apps show the same changes.
@@ -78,6 +91,55 @@ import Testing
         text.unicodeScalars.map(\.value)
     }
 
+    /// A transcript of `length` picked characters and its clean-up, as the Windows tests build it.
+    private static func generate(seed: UInt32, length: Int, delete: UInt32, replace: UInt32, insert: UInt32,
+                                 alphabet: String) -> (raw: String, cleaned: String) {
+        let letters = Array(alphabet.unicodeScalars)
+        var state = seed
+        func next() -> UInt32 {
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return state >> 8
+        }
+        func pick() -> Unicode.Scalar { letters[Int(next() % UInt32(letters.count))] }
+        var raw = String.UnicodeScalarView()
+        for _ in 0..<length { raw.append(pick()) }
+        var cleaned = String.UnicodeScalarView()
+        for letter in raw {
+            // Left out below `delete`, replaced below `delete + replace`, kept otherwise.
+            let draw = next() % 100
+            if draw >= delete { cleaned.append(draw < delete + replace ? pick() : letter) }
+            if next() % 100 < insert { cleaned.append(pick()) }
+        }
+        return (String(raw), String(cleaned))
+    }
+
+    /// The texts of a case: given (and repeated), or built from its "generate".
+    private static func texts(_ c: DiffCase, alphabet: String) -> (raw: String, cleaned: String) {
+        if let g = c.generate {
+            return generate(seed: g.seed, length: g.length, delete: g.delete, replace: g.replace, insert: g.insert,
+                            alphabet: alphabet)
+        }
+        return (String(repeating: c.raw ?? "", count: c.repetitions ?? 1),
+                String(repeating: c.cleaned ?? "", count: c.repetitions ?? 1))
+    }
+
+    /// FNV-1a 64 of the segments, one step per 32-bit value: the kind, each scalar, then 0xFFFFFFFF.
+    private static func checksum(_ segments: [CleanupDiff.Segment]) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        func step(_ value: UInt32) { hash = (hash ^ UInt64(value)) &* 0x100_0000_01b3 }
+        for segment in segments {
+            switch segment.kind {
+            case .same: step(0)
+            case .removed: step(1)
+            case .added: step(2)
+            }
+            for scalar in segment.text.unicodeScalars { step(scalar.value) }
+            step(0xFFFF_FFFF)
+        }
+        let hex = String(hash, radix: 16)
+        return String(repeating: "0", count: 16 - hex.count) + hex
+    }
+
     private static func counts(_ segments: [CleanupDiff.Segment]) -> [Int] {
         let summary = CleanupDiff.summary(segments)
         return [summary.removedWords, summary.addedWords]
@@ -85,20 +147,27 @@ import Testing
 
     /// testdata/cleanup-diff-cases.json, compared scalar by scalar.
     @Test func sharedCases() throws {
-        let cases = try Self.cases()
+        let file = try Self.caseFile()
+        let cases = file.cases
         #expect(cases.count >= 16)
         for c in cases {
-            let raw = String(repeating: c.raw, count: c.repetitions ?? 1)
-            let cleaned = String(repeating: c.cleaned, count: c.repetitions ?? 1)
+            let (raw, cleaned) = Self.texts(c, alphabet: file.alphabet)
             let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned)
-            guard let expected = c.segments else {
+            let actual: [CleanupDiff.Segment]
+            if let checksum = c.checksum {
+                // A long case: how many segments and their checksum, as the Windows suite finds them.
+                actual = try #require(segments, "\(c.name): expected a comparison")
+                #expect(actual.count == c.segmentCount, "\(c.name): \(actual.count) segments")
+                #expect(Self.checksum(actual) == checksum, "\(c.name): checksum \(Self.checksum(actual))")
+            } else if let expected = c.segments {
+                actual = try #require(segments, "\(c.name): expected a comparison")
+                let actualKeys = actual.map { [Self.scalars(Self.name($0.kind))] + [Self.scalars($0.text)] }
+                let expectedKeys = expected.map { $0.map(Self.scalars) }
+                #expect(actualKeys == expectedKeys, "\(c.name): got \(actual.map { "\(Self.name($0.kind)):\($0.text)" })")
+            } else {
                 #expect(segments == nil, "\(c.name): expected too long to compare")
                 continue
             }
-            let actual = try #require(segments, "\(c.name): expected a comparison")
-            let actualKeys = actual.map { [Self.scalars(Self.name($0.kind))] + [Self.scalars($0.text)] }
-            let expectedKeys = expected.map { $0.map(Self.scalars) }
-            #expect(actualKeys == expectedKeys, "\(c.name): got \(actual.map { "\(Self.name($0.kind)):\($0.text)" })")
             #expect(Self.counts(actual) == [c.removedWords, c.addedWords], "\(c.name): \(Self.counts(actual))")
             Self.expectProperties(c.name, raw: raw, cleaned: cleaned, actual)
         }
@@ -139,11 +208,15 @@ import Testing
     }
 
     @Test func longDictationsAreComparedUpToTheCap() throws {
-        // 1,400 tokens a side, all different but the spaces: 1,399 × 1,399 cells, just under the cap.
+        // 1,400 tokens a side, all different but the spaces: 1,399 × 1,399 cells, just under the whole table.
         let under = try #require(CleanupDiff.diff(raw: String(repeating: "one two ", count: 350),
                                                   cleaned: String(repeating: "uno dos ", count: 350)))
         #expect(Self.counts(under) == [700, 700])
-        #expect(CleanupDiff.diff(raw: String(repeating: "one two ", count: 400), cleaned: String(repeating: "uno dos ", count: 400)) == nil)
+        // Past the whole table it's compared in parts; past the cap (23,999 × 23,999 cells) it's too long.
+        let parts = try #require(CleanupDiff.diff(raw: String(repeating: "one two ", count: 400),
+                                                  cleaned: String(repeating: "uno dos ", count: 400)))
+        #expect(Self.counts(parts) == [800, 800])
+        #expect(CleanupDiff.diff(raw: String(repeating: "one two ", count: 6000), cleaned: String(repeating: "uno dos ", count: 6000)) == nil)
         // A fix in the middle of a very long dictation: the shared start and end aren't in the table.
         let words = Self.longText(3000)
         var fixedWords = words
@@ -153,6 +226,38 @@ import Testing
         #expect(changes.map { Self.name($0.kind) } == ["removed", "added"])
         #expect(changes.map(\.text) == [words[1500], "Typeless"])
         #expect(Self.counts(fix) == [1, 1])
+    }
+
+    /// Compared in parts (split down to tables of a few cells), the changes are still a longest common subsequence: as
+    /// many unchanged tokens as the whole table finds, and the texts kept, for words, spaces, Chinese and punctuation.
+    @Test func partsKeepAsMuchAsTheWholeTable() throws {
+        let pieces = ["we", "so", "um", "ship", " ", "  ", "\n", "的", "那", "个", "，", "。", ",", ".", "So", "it"]
+        var state: UInt32 = 12345
+        func next(_ below: Int) -> Int {
+            state = state &* 1_664_525 &+ 1_013_904_223
+            return Int((state >> 8) % UInt32(below))
+        }
+        func text(_ count: Int) -> String { (0..<count).map { _ in pieces[next(pieces.count)] }.joined() }
+        func kept(_ segments: [CleanupDiff.Segment]) -> Int {
+            segments.filter { $0.kind == .same }.map { CleanupDiff.tokens($0.text).count }.reduce(0, +)
+        }
+        func keys(_ segments: [CleanupDiff.Segment]) -> [[UInt32]] {
+            segments.map { Self.scalars(Self.name($0.kind) + ":" + $0.text) }
+        }
+        for round in 0..<300 {
+            let raw = text(next(60))
+            let cleaned = next(3) == 0
+                ? text(next(60))
+                : raw.unicodeScalars.map { next(5) == 0 ? pieces[next(pieces.count)] : String($0) }.joined()
+            let whole = try #require(CleanupDiff.diff(raw: raw, cleaned: cleaned, ignoringCase: false, tableCells: .max))
+            for tableCells in [0, 1, 7, 40] {
+                let split = try #require(CleanupDiff.diff(raw: raw, cleaned: cleaned, ignoringCase: false, tableCells: tableCells))
+                #expect(kept(split) == kept(whole), "round \(round), tables of \(tableCells)")
+                Self.expectProperties("round \(round), tables of \(tableCells)", raw: raw, cleaned: cleaned, split)
+            }
+            // Within the whole table the comparison is the whole table's, as it always was.
+            #expect(keys(try #require(CleanupDiff.diff(raw: raw, cleaned: cleaned))) == keys(whole))
+        }
     }
 
     @Test func summaryLeavesOutCapitalsAndAccentEncoding() throws {
@@ -191,9 +296,10 @@ import Testing
     }
 
     /// History compares a dictation off the main thread when it's selected. Two 1,500-word texts with 10 % of the words
-    /// changed: in one passage (compared), and spread through the whole text (over the cap, so the answer is "too long",
-    /// found without building the table); and the most the cap lets through, two 700-word texts with every tenth word
-    /// changed (about 1,960,000 cells). The same budgets as the Windows suite; run with `scripts/perf.sh`.
+    /// changed: in one passage, and spread through the whole text (past the whole table, so compared in parts); the
+    /// most the whole table takes, two 700-word texts with every tenth word changed (about 1,960,000 cells); and two
+    /// 10,000-character Chinese texts that differ throughout (100,000,000 cells, in parts). The same budgets as the
+    /// Windows suite; run with `scripts/perf.sh`.
     @Test(.enabled(if: Performance.isEnabled)) func comparingLongDictations() throws {
         let words = Self.longText(1500)
         var passage = words
@@ -206,19 +312,27 @@ import Testing
 
         var spread = words
         for i in stride(from: 0, to: spread.count, by: 10) { spread[i] = "changed\(i)" }
-        result = []
+        result = nil
         Performance.measure("What clean-up changed: 1,500 words, 10 % changed throughout", budget: 150) {
             result = CleanupDiff.diff(raw: words.joined(separator: " "), cleaned: spread.joined(separator: " "))
         }
-        #expect(result == nil)
+        let spreadResult = try #require(result)
+        #expect(Self.counts(spreadResult) == [150, 150])
 
         let short1 = Self.longText(700)
         var short2 = short1
         for i in stride(from: 0, to: short2.count, by: 10) { short2[i] = "changed\(i)" }
-        Performance.measure("What clean-up changed: 700 words, 10 % changed throughout (the cap)", budget: 150) {
+        Performance.measure("What clean-up changed: 700 words, 10 % changed throughout (the whole table)", budget: 150) {
             result = CleanupDiff.diff(raw: short1.joined(separator: " "), cleaned: short2.joined(separator: " "))
         }
         let capped = try #require(result)
         #expect(Self.counts(capped) == [70, 70])
+
+        let alphabet = try Self.caseFile().alphabet
+        let (raw, cleaned) = Self.generate(seed: 10, length: 10_000, delete: 0, replace: 100, insert: 0, alphabet: alphabet)
+        Performance.measure("What clean-up changed: 10,000 Chinese characters, different throughout", budget: 1000) {
+            result = CleanupDiff.diff(raw: raw, cleaned: cleaned)
+        }
+        #expect(result != nil)
     }
 }

@@ -6,9 +6,9 @@ namespace TypelessCore;
 /// What clean-up changed: the transcript as spoken against the cleaned-up text, token by token, for History's
 /// "What clean-up changed". Tokens are whitespace runs, single Chinese characters and kana (as <see cref="WordCount"/>
 /// counts them), words (letters, marks and digits, with ' ’ - inside them) and any other single character. The tokens
-/// both texts start and end with are left out of the table, and the rest is a longest common subsequence, so a small
-/// fix to a long dictation stays cheap. Two whitespace runs always count as the same token: a line break the clean-up
-/// put in for a list isn't a change of words.
+/// both texts start and end with are left out, and the rest is a longest common subsequence, so a small fix to a long
+/// dictation stays cheap, and a long rewrite is compared in parts in little memory (<see cref="TableCells"/>). Two
+/// whitespace runs always count as the same token: a line break the clean-up put in for a list isn't a change of words.
 /// The macOS twin (macos/Sources/TypelessCore/CleanupDiff.swift) is the same code line by line; both run
 /// testdata/cleanup-diff-cases.json.
 /// </summary>
@@ -19,8 +19,19 @@ public static class CleanupDiff
     /// <summary>A run of text that both have (<see cref="Kind.Same"/>), only the transcript has, or only the cleaned-up text has.</summary>
     public readonly record struct Segment(Kind Kind, string Text);
 
-    /// <summary>The largest table the comparison builds (cells, after the shared start and end are left out): about 8 MB.</summary>
-    public const long MaxCells = 2_000_000;
+    /// <summary>
+    /// The largest table the comparison builds whole (cells, after the shared start and end are left out): about 8 MB.
+    /// Texts that differ over more than this are split in half, again and again, until each part fits
+    /// (<see cref="Align"/>), so the memory stays this table and two rows the length of the cleaned-up text.
+    /// </summary>
+    public const long TableCells = 2_000_000;
+
+    /// <summary>
+    /// The most cells compared (rows × columns, after the shared start and end are left out): two texts of 20,000
+    /// Chinese characters each that differ throughout, about a second on a laptop, off the UI thread. Past it the texts
+    /// differ over too long a stretch to be worth reading as changes, and the comparison stops before it starts.
+    /// </summary>
+    public const long MaxCells = 400_000_000;
 
     /// <summary>
     /// The segments that turn <paramref name="raw"/> into <paramref name="cleaned"/>: the non-removed texts joined are
@@ -29,7 +40,11 @@ public static class CleanupDiff
     /// a word that only changed its capitals ("so" → "So") is the same word, shown as the cleaned-up text has it (the
     /// strength samples; History shows a capital as a change).
     /// </summary>
-    public static List<Segment>? Diff(string raw, string cleaned, bool ignoringCase = false)
+    public static List<Segment>? Diff(string raw, string cleaned, bool ignoringCase = false) =>
+        Diff(raw, cleaned, ignoringCase, TableCells);
+
+    /// <summary><see cref="Diff(string, string, bool)"/> with the largest table built whole as given (the tests split smaller ones).</summary>
+    internal static List<Segment>? Diff(string raw, string cleaned, bool ignoringCase, long tableCells)
     {
         var a = Tokens(raw);
         var b = Tokens(cleaned);
@@ -48,14 +63,79 @@ public static class CleanupDiff
         var segments = new List<Segment>(rows + columns + 2);
         // The shared start and end take their text from the cleaned-up side (they differ at most in whitespace).
         for (var k = 0; k < start; k++) segments.Add(new Segment(Kind.Same, b[k]));
-        // lcs[i, j]: the longest common subsequence of the middles' suffixes from i and j.
+        Align(a, b, x, y, start, start + rows, start, start + columns, tableCells, segments);
+        for (var k = m - end; k < m; k++) segments.Add(new Segment(Kind.Same, b[k]));
+        return Tidy(Merge(segments));
+    }
+
+    /// <summary>
+    /// The changes between tokens <paramref name="i0"/>..<paramref name="i1"/> of the transcript and
+    /// <paramref name="j0"/>..<paramref name="j1"/> of the cleaned-up text. A part that fits a table of
+    /// <paramref name="tableCells"/> (or is one token long) is compared whole (<see cref="Table"/>); a larger one is split
+    /// at its middle row where the two halves together keep the most tokens, the first such column, and each half is
+    /// compared the same way (Hirschberg's split): about twice the work of the whole table, in two rows of memory.
+    /// </summary>
+    private static void Align(List<string> a, List<string> b, int[] x, int[] y, int i0, int i1, int j0, int j1,
+                              long tableCells, List<Segment> segments)
+    {
+        if ((long)(i1 - i0) * (j1 - j0) <= tableCells || i1 - i0 < 2)
+        {
+            Table(a, b, x, y, i0, i1, j0, j1, segments);
+            return;
+        }
+        var mid = i0 + (i1 - i0) / 2;
+        var width = j1 - j0;
+        // forward[j]: the longest common subsequence of the transcript's i0..mid and the cleaned-up text's j0..j0+j.
+        var forward = new int[width + 1];
+        for (var i = i0; i < mid; i++)
+        {
+            var diagonal = 0;
+            for (var j = 1; j <= width; j++)
+            {
+                var above = forward[j];
+                forward[j] = x[i] == y[j0 + j - 1] ? diagonal + 1 : Math.Max(above, forward[j - 1]);
+                diagonal = above;
+            }
+        }
+        // backward[j]: the longest common subsequence of the transcript's mid..i1 and the cleaned-up text's j0+j..j1.
+        var backward = new int[width + 1];
+        for (var i = i1 - 1; i >= mid; i--)
+        {
+            var diagonal = 0;
+            for (var j = width - 1; j >= 0; j--)
+            {
+                var below = backward[j];
+                backward[j] = x[i] == y[j0 + j] ? diagonal + 1 : Math.Max(below, backward[j + 1]);
+                diagonal = below;
+            }
+        }
+        // The first column keeps removals ahead of additions, as the table does when it can go either way.
+        int split = 0, best = -1;
+        for (var j = 0; j <= width; j++)
+        {
+            if (forward[j] + backward[j] > best)
+            {
+                best = forward[j] + backward[j];
+                split = j;
+            }
+        }
+        Align(a, b, x, y, i0, mid, j0, j0 + split, tableCells, segments);
+        Align(a, b, x, y, mid, i1, j0 + split, j1, tableCells, segments);
+    }
+
+    /// <summary>The changes between two parts of the texts (as <see cref="Align"/>), from the whole table of the longest common subsequence.</summary>
+    private static void Table(List<string> a, List<string> b, int[] x, int[] y, int i0, int i1, int j0, int j1,
+                              List<Segment> segments)
+    {
+        int rows = i1 - i0, columns = j1 - j0;
+        // lcs[i, j]: the longest common subsequence of the parts' suffixes from i and j.
         var width = columns + 1;
         var lcs = new int[(rows + 1) * width];
         for (var i = rows - 1; i >= 0; i--)
         {
             for (var j = columns - 1; j >= 0; j--)
             {
-                lcs[i * width + j] = x[start + i] == y[start + j]
+                lcs[i * width + j] = x[i0 + i] == y[j0 + j]
                     ? lcs[(i + 1) * width + j + 1] + 1
                     : Math.Max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
             }
@@ -63,27 +143,25 @@ public static class CleanupDiff
         int p = 0, q = 0;
         while (p < rows && q < columns)
         {
-            if (x[start + p] == y[start + q])
+            if (x[i0 + p] == y[j0 + q])
             {
-                segments.Add(new Segment(Kind.Same, b[start + q]));
+                segments.Add(new Segment(Kind.Same, b[j0 + q]));
                 p++;
                 q++;
             }
             else if (lcs[(p + 1) * width + q] >= lcs[p * width + q + 1])
             {
-                segments.Add(new Segment(Kind.Removed, a[start + p]));
+                segments.Add(new Segment(Kind.Removed, a[i0 + p]));
                 p++;
             }
             else
             {
-                segments.Add(new Segment(Kind.Added, b[start + q]));
+                segments.Add(new Segment(Kind.Added, b[j0 + q]));
                 q++;
             }
         }
-        for (; p < rows; p++) segments.Add(new Segment(Kind.Removed, a[start + p]));
-        for (; q < columns; q++) segments.Add(new Segment(Kind.Added, b[start + q]));
-        for (var k = m - end; k < m; k++) segments.Add(new Segment(Kind.Same, b[k]));
-        return Tidy(Merge(segments));
+        for (; p < rows; p++) segments.Add(new Segment(Kind.Removed, a[i0 + p]));
+        for (; q < columns; q++) segments.Add(new Segment(Kind.Added, b[j0 + q]));
     }
 
     /// <summary>

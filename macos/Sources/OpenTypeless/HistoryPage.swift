@@ -1007,7 +1007,8 @@ private enum CleanupView: Hashable {
 @MainActor private final class CleanupComparisons: ObservableObject {
     enum Outcome: Sendable {
         case compared([CleanupDiff.Segment])
-        /// Different over too long a stretch to compare (`CleanupDiff.maxCells`).
+        /// Different over too long a stretch to compare (past `CleanupDiff.maxCells`: two texts of some 20,000 characters
+        /// that differ throughout, rare).
         case tooLong
 
         var isTooLong: Bool {

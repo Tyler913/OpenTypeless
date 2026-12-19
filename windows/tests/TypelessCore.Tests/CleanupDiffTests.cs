@@ -16,8 +16,58 @@ public class CleanupDiffTests
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
             ["spoken"]!.AsArray();
 
+    private static string Alphabet([CallerFilePath] string source = "") =>
+        (string)JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "cleanup-diff-cases.json")))!
+            ["alphabet"]!;
+
     private static string Repeated(JsonNode item, string key) =>
         string.Concat(Enumerable.Repeat((string)item[key]!, item["repeat"] is { } repeat ? (int)repeat : 1));
+
+    /// <summary>The texts of a case: given (and repeated), or built from its "generate" (the fixture's _generateComment).</summary>
+    private static (string Raw, string Cleaned) Texts(JsonNode item, string alphabet)
+    {
+        if (item["generate"] is not JsonObject spec) return (Repeated(item, "raw"), Repeated(item, "cleaned"));
+        return Generate((uint)spec["seed"]!, (int)spec["length"]!, (int)spec["delete"]!, (int)spec["replace"]!,
+                        (int)spec["insert"]!, alphabet);
+    }
+
+    /// <summary>A transcript of <paramref name="length"/> picked characters and its clean-up, as the macOS tests build it.</summary>
+    internal static (string Raw, string Cleaned) Generate(uint seed, int length, int delete, int replace, int insert, string alphabet)
+    {
+        var letters = alphabet.EnumerateRunes().ToArray();
+        var state = seed;
+        uint Next()
+        {
+            state = unchecked(state * 1664525u + 1013904223u);
+            return state >> 8;
+        }
+        Rune Pick() => letters[(int)(Next() % (uint)letters.Length)];
+        var raw = new List<Rune>(length);
+        for (var i = 0; i < length; i++) raw.Add(Pick());
+        var cleaned = new StringBuilder();
+        foreach (var letter in raw)
+        {
+            // Left out below delete, replaced below delete + replace, kept otherwise.
+            var draw = Next() % 100;
+            if (draw >= delete) cleaned.Append((draw < delete + replace ? Pick() : letter).ToString());
+            if (Next() % 100 < insert) cleaned.Append(Pick().ToString());
+        }
+        return (string.Concat(raw.Select(r => r.ToString())), cleaned.ToString());
+    }
+
+    /// <summary>FNV-1a 64 of the segments, one step per 32-bit value: the kind, each scalar, then 0xFFFFFFFF.</summary>
+    internal static string Checksum(IEnumerable<Segment> segments)
+    {
+        var hash = 0xcbf29ce484222325UL;
+        void Step(uint value) => hash = unchecked((hash ^ value) * 0x100000001b3UL);
+        foreach (var segment in segments)
+        {
+            Step(segment.Kind switch { Kind.Same => 0u, Kind.Removed => 1u, _ => 2u });
+            foreach (var scalar in segment.Text.EnumerateRunes()) Step((uint)scalar.Value);
+            Step(0xFFFFFFFFu);
+        }
+        return hash.ToString("x16");
+    }
 
     private static string Name(Kind kind) => kind switch
     {
@@ -30,23 +80,33 @@ public class CleanupDiffTests
     public void SharedCases()
     {
         var cases = Cases();
+        var alphabet = Alphabet();
         Assert.True(cases.Count >= 16);
         foreach (var item in cases)
         {
             var name = (string)item!["name"]!;
-            var raw = Repeated(item, "raw");
-            var cleaned = Repeated(item, "cleaned");
+            var (raw, cleaned) = Texts(item, alphabet);
             var segments = Diff(raw, cleaned);
-            if (item["segments"] is not JsonArray expected)
+            if (item["checksum"] is { } checksum)
+            {
+                // A long case: how many segments and their checksum, as the macOS suite finds them.
+                Assert.True(segments != null, $"{name}: expected a comparison");
+                Assert.True((int)item["segmentCount"]! == segments.Count, $"{name}: {segments.Count} segments");
+                Assert.True((string)checksum! == Checksum(segments), $"{name}: checksum {Checksum(segments)}");
+            }
+            else if (item["segments"] is not JsonArray expected)
             {
                 Assert.True(segments == null, $"{name}: expected too long to compare");
                 continue;
             }
-            Assert.True(segments != null, $"{name}: expected a comparison");
-            var actual = segments.Select(s => $"{Name(s.Kind)}:{s.Text}").ToArray();
-            var wanted = expected.Select(n => $"{(string)n![0]!}:{(string)n[1]!}").ToArray();
-            Assert.True(wanted.SequenceEqual(actual, StringComparer.Ordinal),
-                        $"{name}: expected [{string.Join(" | ", wanted)}], got [{string.Join(" | ", actual)}]");
+            else
+            {
+                Assert.True(segments != null, $"{name}: expected a comparison");
+                var actual = segments.Select(s => $"{Name(s.Kind)}:{s.Text}").ToArray();
+                var wanted = expected.Select(n => $"{(string)n![0]!}:{(string)n[1]!}").ToArray();
+                Assert.True(wanted.SequenceEqual(actual, StringComparer.Ordinal),
+                            $"{name}: expected [{string.Join(" | ", wanted)}], got [{string.Join(" | ", actual)}]");
+            }
             var (removed, added) = Summary(segments);
             Assert.True((int)item["removedWords"]! == removed, $"{name}: removed {removed} words");
             Assert.True((int)item["addedWords"]! == added, $"{name}: added {added} words");
@@ -121,11 +181,15 @@ public class CleanupDiffTests
     [Fact]
     public void LongDictationsAreComparedUpToTheCap()
     {
-        // 1,400 tokens a side, all different but the spaces: 1,399 × 1,399 cells, just under the cap.
+        // 1,400 tokens a side, all different but the spaces: 1,399 × 1,399 cells, just under the whole table.
         var under = Diff(string.Concat(Enumerable.Repeat("one two ", 350)), string.Concat(Enumerable.Repeat("uno dos ", 350)));
         Assert.NotNull(under);
         Assert.Equal((700, 700), Summary(under));
-        Assert.Null(Diff(string.Concat(Enumerable.Repeat("one two ", 400)), string.Concat(Enumerable.Repeat("uno dos ", 400))));
+        // Past the whole table it's compared in parts; past the cap (23,999 × 23,999 cells) it's too long.
+        var parts = Diff(string.Concat(Enumerable.Repeat("one two ", 400)), string.Concat(Enumerable.Repeat("uno dos ", 400)));
+        Assert.NotNull(parts);
+        Assert.Equal((800, 800), Summary(parts));
+        Assert.Null(Diff(string.Concat(Enumerable.Repeat("one two ", 6000)), string.Concat(Enumerable.Repeat("uno dos ", 6000))));
         // A fix in the middle of a very long dictation: the shared start and end aren't in the table.
         var words = LongText(3000);
         var fixedWords = (string[])words.Clone();
@@ -135,6 +199,59 @@ public class CleanupDiffTests
         Assert.Equal([new Segment(Kind.Removed, words[1500]), new Segment(Kind.Added, "Typeless")],
                      fix.Where(s => s.Kind != Kind.Same).ToArray());
         Assert.Equal((1, 1), Summary(fix));
+    }
+
+    /// <summary>
+    /// Compared in parts (split down to tables of a few cells), the changes are still a longest common subsequence: as
+    /// many unchanged tokens as the whole table finds, and the texts kept, for words, spaces, Chinese and punctuation.
+    /// </summary>
+    [Fact]
+    public void PartsKeepAsMuchAsTheWholeTable()
+    {
+        string[] pieces = ["we", "so", "um", "ship", " ", "  ", "\n", "的", "那", "个", "，", "。", ",", ".", "So", "it"];
+        var state = 12345u;
+        int Next(int below)
+        {
+            state = unchecked(state * 1664525u + 1013904223u);
+            return (int)((state >> 8) % (uint)below);
+        }
+        string Text(int count) => string.Concat(Enumerable.Range(0, count).Select(_ => pieces[Next(pieces.Length)]));
+        for (var round = 0; round < 300; round++)
+        {
+            var raw = Text(Next(60));
+            var cleaned = Next(3) == 0 ? Text(Next(60)) : string.Concat(raw.Select(c => Next(5) == 0 ? pieces[Next(pieces.Length)] : c.ToString()));
+            var whole = Diff(raw, cleaned, false, long.MaxValue)!;
+            foreach (var tableCells in new long[] { 0, 1, 7, 40 })
+            {
+                var split = Diff(raw, cleaned, false, tableCells);
+                Assert.NotNull(split);
+                Assert.Equal(Kept(whole), Kept(split));
+                AssertProperties($"round {round}, tables of {tableCells}", raw, cleaned, split);
+            }
+            // Within the whole table the comparison is the whole table's, as it always was.
+            Assert.Equal(whole, Diff(raw, cleaned));
+        }
+    }
+
+    /// <summary>How many tokens a comparison keeps unchanged (whitespace runs count as one each).</summary>
+    private static int Kept(List<Segment> segments) =>
+        segments.Where(s => s.Kind == Kind.Same).Sum(s => CleanupDiff.Tokens(s.Text).Count);
+
+    /// <summary>
+    /// The owner dictates thousands of characters: two 10,000-character Chinese texts that differ throughout
+    /// (100,000,000 cells, compared in parts) still compare, in a few seconds at most even in a debug build. Lenient:
+    /// the real budget is in the performance suite.
+    /// </summary>
+    [Fact]
+    public void TenThousandCharactersCompareQuickly()
+    {
+        var (raw, cleaned) = Generate(10, 10_000, 0, 100, 0, Alphabet());
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var segments = Diff(raw, cleaned);
+        watch.Stop();
+        Assert.NotNull(segments);
+        AssertProperties("10,000 characters", raw, cleaned, segments);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed.TotalMilliseconds:F0} ms");
     }
 
     [Fact]
@@ -175,9 +292,9 @@ public class CleanupDiffTests
 
     /// <summary>
     /// History compares a dictation off the UI thread when it's selected. Two 1,500-word texts with 10 % of the words
-    /// changed: in one passage (compared), and spread through the whole text (over the cap, so the answer is "too long",
-    /// found without building the table); and the most the cap lets through, two 700-word texts with every tenth word
-    /// changed (about 1,960,000 cells).
+    /// changed: in one passage, and spread through the whole text (past the whole table, so compared in parts); the
+    /// most the whole table takes, two 700-word texts with every tenth word changed (about 1,960,000 cells); and two
+    /// 10,000-character Chinese texts that differ throughout (100,000,000 cells, in parts).
     /// </summary>
     [PerformanceFact]
     public void ComparingLongDictations()
@@ -192,17 +309,23 @@ public class CleanupDiffTests
 
         var spread = (string[])words.Clone();
         for (var i = 0; i < spread.Length; i += 10) spread[i] = "changed" + i;
-        result = [];
+        result = null;
         Performance.Measure("What clean-up changed: 1,500 words, 10 % changed throughout", budget: 150,
             () => result = Diff(string.Join(" ", words), string.Join(" ", spread)));
-        Assert.Null(result);
+        Assert.NotNull(result);
+        Assert.Equal((150, 150), Summary(result));
 
         var short1 = LongText(700);
         var short2 = (string[])short1.Clone();
         for (var i = 0; i < short2.Length; i += 10) short2[i] = "changed" + i;
-        Performance.Measure("What clean-up changed: 700 words, 10 % changed throughout (the cap)", budget: 150,
+        Performance.Measure("What clean-up changed: 700 words, 10 % changed throughout (the whole table)", budget: 150,
             () => result = Diff(string.Join(" ", short1), string.Join(" ", short2)));
         Assert.NotNull(result);
         Assert.Equal((70, 70), Summary(result));
+
+        var (raw, cleaned) = Generate(10, 10_000, 0, 100, 0, Alphabet());
+        Performance.Measure("What clean-up changed: 10,000 Chinese characters, different throughout", budget: 1000,
+            () => result = Diff(raw, cleaned));
+        Assert.NotNull(result);
     }
 }

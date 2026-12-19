@@ -3,9 +3,9 @@ import Foundation
 /// What clean-up changed: the transcript as spoken against the cleaned-up text, token by token, for History's
 /// "What clean-up changed". Tokens are whitespace runs, single Chinese characters and kana (as `WordCount` counts them),
 /// words (letters, marks and digits, with ' ’ - inside them) and any other single character. The tokens both texts start
-/// and end with are left out of the table, and the rest is a longest common subsequence, so a small fix to a long
-/// dictation stays cheap. Two whitespace runs always count as the same token: a line break the clean-up put in for a
-/// list isn't a change of words.
+/// and end with are left out, and the rest is a longest common subsequence, so a small fix to a long dictation stays
+/// cheap, and a long rewrite is compared in parts in little memory (`tableCells`). Two whitespace runs always count as
+/// the same token: a line break the clean-up put in for a list isn't a change of words.
 /// The Windows twin (windows/src/TypelessCore/CleanupDiff.cs) is the same code line by line; both run
 /// testdata/cleanup-diff-cases.json. Tokens are compared scalar by scalar, as Windows compares strings, not by Swift's
 /// canonical equivalence: a decomposed accent the clean-up composed is a change.
@@ -25,14 +25,26 @@ public enum CleanupDiff {
         }
     }
 
-    /// The largest table the comparison builds (cells, after the shared start and end are left out): about 8 MB.
-    public static let maxCells = 2_000_000
+    /// The largest table the comparison builds whole (cells, after the shared start and end are left out): about 8 MB.
+    /// Texts that differ over more than this are split in half, again and again, until each part fits (`align`), so the
+    /// memory stays this table and two rows the length of the cleaned-up text.
+    public static let tableCells = 2_000_000
+
+    /// The most cells compared (rows × columns, after the shared start and end are left out): two texts of 20,000
+    /// Chinese characters each that differ throughout, about a second on a laptop, off the main thread. Past it the texts
+    /// differ over too long a stretch to be worth reading as changes, and the comparison stops before it starts.
+    public static let maxCells = 400_000_000
 
     /// The segments that turn `raw` into `cleaned`: the non-removed texts joined are `cleaned` exactly, and the
     /// non-added ones are `raw` but for whitespace. Nil when the texts differ over too long a stretch to compare
     /// (`maxCells`). With `ignoringCase`, a word that only changed its capitals ("so" → "So") is the same word, shown
     /// as the cleaned-up text has it (the strength samples; History shows a capital as a change).
     public static func diff(raw: String, cleaned: String, ignoringCase: Bool = false) -> [Segment]? {
+        diff(raw: raw, cleaned: cleaned, ignoringCase: ignoringCase, tableCells: tableCells)
+    }
+
+    /// `diff(raw:cleaned:ignoringCase:)` with the largest table built whole as given (the tests split smaller ones).
+    static func diff(raw: String, cleaned: String, ignoringCase: Bool, tableCells: Int) -> [Segment]? {
         let a = tokens(raw)
         let b = tokens(cleaned)
         // Each distinct token as a number, every whitespace run as 0, so comparing tokens is comparing numbers.
@@ -51,14 +63,73 @@ public enum CleanupDiff {
         segments.reserveCapacity(rows + columns + 2)
         // The shared start and end take their text from the cleaned-up side (they differ at most in whitespace).
         for k in 0..<start { segments.append(Segment(.same, b[k])) }
-        // lcs[i, j]: the longest common subsequence of the middles' suffixes from i and j.
+        align(a, b, x, y, start, start + rows, start, start + columns, tableCells, &segments)
+        for k in (m - end)..<m { segments.append(Segment(.same, b[k])) }
+        return tidy(merge(segments))
+    }
+
+    /// The changes between tokens `i0..<i1` of the transcript and `j0..<j1` of the cleaned-up text. A part that fits a
+    /// table of `tableCells` (or is one token long) is compared whole (`table`); a larger one is split at its middle row
+    /// where the two halves together keep the most tokens, the first such column, and each half is compared the same way
+    /// (Hirschberg's split): about twice the work of the whole table, in two rows of memory.
+    private static func align(_ a: [String], _ b: [String], _ x: [Int], _ y: [Int], _ i0: Int, _ i1: Int, _ j0: Int,
+                              _ j1: Int, _ tableCells: Int, _ segments: inout [Segment]) {
+        if (i1 - i0) * (j1 - j0) <= tableCells || i1 - i0 < 2 {
+            table(a, b, x, y, i0, i1, j0, j1, &segments)
+            return
+        }
+        let mid = i0 + (i1 - i0) / 2
+        let width = j1 - j0
+        // forward[j]: the longest common subsequence of the transcript's i0..<mid and the cleaned-up text's j0..<j0+j.
+        var forward = [Int32](repeating: 0, count: width + 1)
+        for i in i0..<mid {
+            var diagonal: Int32 = 0
+            var j = 1
+            while j <= width {
+                let above = forward[j]
+                forward[j] = x[i] == y[j0 + j - 1] ? diagonal + 1 : max(above, forward[j - 1])
+                diagonal = above
+                j += 1
+            }
+        }
+        // backward[j]: the longest common subsequence of the transcript's mid..<i1 and the cleaned-up text's j0+j..<j1.
+        var backward = [Int32](repeating: 0, count: width + 1)
+        var i = i1 - 1
+        while i >= mid {
+            var diagonal: Int32 = 0
+            var j = width - 1
+            while j >= 0 {
+                let below = backward[j]
+                backward[j] = x[i] == y[j0 + j] ? diagonal + 1 : max(below, backward[j + 1])
+                diagonal = below
+                j -= 1
+            }
+            i -= 1
+        }
+        // The first column keeps removals ahead of additions, as the table does when it can go either way.
+        var split = 0, best: Int32 = -1
+        for j in 0...width {
+            if forward[j] + backward[j] > best {
+                best = forward[j] + backward[j]
+                split = j
+            }
+        }
+        align(a, b, x, y, i0, mid, j0, j0 + split, tableCells, &segments)
+        align(a, b, x, y, mid, i1, j0 + split, j1, tableCells, &segments)
+    }
+
+    /// The changes between two parts of the texts (as `align`), from the whole table of the longest common subsequence.
+    private static func table(_ a: [String], _ b: [String], _ x: [Int], _ y: [Int], _ i0: Int, _ i1: Int, _ j0: Int,
+                              _ j1: Int, _ segments: inout [Segment]) {
+        let rows = i1 - i0, columns = j1 - j0
+        // lcs[i, j]: the longest common subsequence of the parts' suffixes from i and j.
         let width = columns + 1
         var lcs = [Int32](repeating: 0, count: (rows + 1) * width)
         var i = rows - 1
         while i >= 0 {
             var j = columns - 1
             while j >= 0 {
-                lcs[i * width + j] = x[start + i] == y[start + j]
+                lcs[i * width + j] = x[i0 + i] == y[j0 + j]
                     ? lcs[(i + 1) * width + j + 1] + 1
                     : max(lcs[(i + 1) * width + j], lcs[i * width + j + 1])
                 j -= 1
@@ -67,28 +138,26 @@ public enum CleanupDiff {
         }
         var p = 0, q = 0
         while p < rows, q < columns {
-            if x[start + p] == y[start + q] {
-                segments.append(Segment(.same, b[start + q]))
+            if x[i0 + p] == y[j0 + q] {
+                segments.append(Segment(.same, b[j0 + q]))
                 p += 1
                 q += 1
             } else if lcs[(p + 1) * width + q] >= lcs[p * width + q + 1] {
-                segments.append(Segment(.removed, a[start + p]))
+                segments.append(Segment(.removed, a[i0 + p]))
                 p += 1
             } else {
-                segments.append(Segment(.added, b[start + q]))
+                segments.append(Segment(.added, b[j0 + q]))
                 q += 1
             }
         }
         while p < rows {
-            segments.append(Segment(.removed, a[start + p]))
+            segments.append(Segment(.removed, a[i0 + p]))
             p += 1
         }
         while q < columns {
-            segments.append(Segment(.added, b[start + q]))
+            segments.append(Segment(.added, b[j0 + q]))
             q += 1
         }
-        for k in (m - end)..<m { segments.append(Segment(.same, b[k])) }
-        return tidy(merge(segments))
     }
 
     /// The words clean-up removed and added, counted as `WordCount` counts them (a Chinese character or kana is a

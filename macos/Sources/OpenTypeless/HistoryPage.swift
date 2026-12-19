@@ -26,6 +26,8 @@ struct HistoryPage: View {
     @State private var dropTargeted = false
     /// What clean-up changed in each dictation shown, compared once while the page is open.
     @StateObject private var comparisons = CleanupComparisons()
+    /// What the search field finds, searched off the main thread (WO-56).
+    @StateObject private var search = HistorySearch()
 
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
@@ -112,6 +114,14 @@ struct HistoryPage: View {
             }
         }
         .onChange(of: settings.historyRetention) { history.applyRetention() }
+        // The search's index follows the records (folding only what changed), from when the page opens, so the first
+        // keystroke doesn't wait for every dictation to be folded.
+        .onAppear { search.index(history.records) }
+        .onChange(of: history.records) {
+            search.index(history.records)
+            if search.isActive { search.find(query, debounced: false) }
+        }
+        .onChange(of: query) { search.find(query, debounced: true) }
         .task(id: history.changeCount) {
             storageBytes = await Task.detached { HistoryStore.storageBytes() }.value
         }
@@ -362,14 +372,11 @@ struct HistoryPage: View {
 
     // MARK: List
 
+    /// What the list shows: every dictation, or what the search found (see `HistorySearch`). While a new search runs
+    /// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
     private var filtered: [DictationRecord] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return history.records }
-        return history.records.filter {
-            $0.outputText.localizedCaseInsensitiveContains(needle) || $0.finalText.localizedCaseInsensitiveContains(needle)
-                || $0.rawText.localizedCaseInsensitiveContains(needle)
-                || $0.sourceName?.localizedCaseInsensitiveContains(needle) == true
-        }
+        guard let matches = search.matches else { return history.records }
+        return history.records.filter { matches.contains($0.id) }
     }
 
     private func selectedID(in records: [DictationRecord]) -> DictationRecord.ID? {
@@ -383,15 +390,16 @@ struct HistoryPage: View {
         var id: String { title }
     }
 
-    /// Records grouped by the day they were made, newest day first ("Today", "Yesterday", "Fri, Sep 26").
+    /// Records grouped by the day they were made, newest day first ("Today", "Yesterday", "Fri, Sep 26"). The calendar
+    /// is asked once a day rather than once a record: with thousands of dictations that was most of a redraw (WO-56).
     private static func sections(of records: [DictationRecord]) -> [DaySection] {
         let calendar = Calendar.current
         var result: [DaySection] = []
-        var currentDay: Date?
+        var currentDay: DateInterval?
         for record in records {
-            let day = calendar.startOfDay(for: record.date)
-            if day != currentDay {
-                currentDay = day
+            if currentDay.map({ record.date >= $0.start && record.date < $0.end }) != true {
+                let day = calendar.startOfDay(for: record.date)
+                currentDay = calendar.dateInterval(of: .day, for: day) ?? DateInterval(start: day, duration: 24 * 60 * 60)
                 result.append(DaySection(title: Self.dayTitle(day, calendar: calendar), records: []))
             }
             result[result.count - 1].records.append(record)
@@ -1016,6 +1024,64 @@ enum HistoryDetailDate {
 /// The two views under "What clean-up changed".
 private enum CleanupView: Hashable {
     case changes, raw
+}
+
+/// History's search (WO-56): its index (`HistorySearchIndex`) is built and searched off the main thread, a search
+/// waits for typing to pause (`debounce`), and a newer one cancels the one before. The main thread only filters the
+/// records by the IDs found.
+@MainActor private final class HistorySearch: ObservableObject {
+    /// The IDs of the dictations the search found; nil while the field is empty (or before the first search answers).
+    @Published private(set) var matches: Set<DictationRecord.ID>?
+    /// The field holds a search.
+    private(set) var isActive = false
+    /// The latest index, or its build: each build starts from the one before it, so only what changed is folded again.
+    private var indexing: Task<HistorySearchIndex, Never>?
+    private var finding: Task<Void, Never>?
+
+    /// How long typing pauses before the search runs.
+    static let debounce: Duration = .milliseconds(120)
+
+    /// Rebuilds the index for `records` off the main thread.
+    func index(_ records: [DictationRecord]) {
+        let previous = indexing
+        indexing = Task.detached(priority: .utility) {
+            let base = await previous?.value ?? HistorySearchIndex()
+            return base.updated(records.map(HistorySearch.document))
+        }
+    }
+
+    /// Searches for `query` (after the pause, when `debounced`), replacing any search still under way.
+    func find(_ query: String, debounced: Bool) {
+        finding?.cancel()
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        isActive = !needle.isEmpty
+        guard isActive else {
+            // Cleared: everything at once.
+            matches = nil
+            return
+        }
+        let indexing = indexing
+        finding = Task {
+            if debounced {
+                try? await Task.sleep(for: Self.debounce)
+                guard !Task.isCancelled else { return }
+            }
+            guard let index = await indexing?.value else { return }
+            let found = await Task.detached(priority: .userInitiated) { Set(index.matches(needle) ?? []) }.value
+            guard !Task.isCancelled else { return }
+            matches = found
+        }
+    }
+
+    /// What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.
+    nonisolated static func document(_ record: DictationRecord) -> HistorySearchIndex.Document {
+        var texts: [String] = []
+        for text in [record.outputText, record.finalText, record.rawText, record.sourceName ?? ""]
+        where !text.isEmpty && !texts.contains(text) {
+            texts.append(text)
+        }
+        return HistorySearchIndex.Document(id: record.id, texts: texts)
+    }
 }
 
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time

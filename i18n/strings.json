@@ -7810,5 +7810,14 @@
     "ru": "Нужна для подсчёта сэкономленного времени",
     "fr": "Sert à calculer le temps gagné",
     "de": "Damit wird die gesparte Zeit berechnet"
+  },
+  "App profiles": {
+    "ja": "アプリ別の設定",
+    "ko": "앱별 설정",
+    "es": "Perfiles de apps",
+    "pt": "Perfis de apps",
+    "ru": "Профили приложений",
+    "fr": "Profils d’apps",
+    "de": "App-Profile"
   }
 }

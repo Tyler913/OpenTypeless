@@ -1180,8 +1180,11 @@ internal sealed class BeforeAfter : UserControl
 
         var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Row(Glyphs.Speech, Brand.VoiceFillBrush, line), _cleaned } });
         card.Width = CardWidth;
-        card.MinHeight = CardHeight;
         card.HorizontalAlignment = HorizontalAlignment.Center;
+        // The card hugs its two lines (WO-54: a 132 minimum on the card left ~55 empty under them); the room stays round
+        // it, the card centred in it, as macOS' frame does, so the step doesn't move as the cleaned line slides in.
+        card.VerticalAlignment = VerticalAlignment.Center;
+        MinHeight = CardHeight;
         Content = card;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
 

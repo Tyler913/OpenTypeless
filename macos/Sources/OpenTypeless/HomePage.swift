@@ -84,8 +84,11 @@ struct HomePage: View {
             SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
                 ActivityLegend()
             } content: {
+                // As tall as the figures beside it, the grid centred in the room under the title rather than leaving
+                // ~50 pt empty under it (WO-54).
                 ActivityHeatmap(ledger: ledger, today: today)
                     .padding(.horizontal, Space.l)
+                    .frame(maxHeight: .infinity)
                     .padding(.bottom, Space.l)
             }
         }
@@ -1005,6 +1008,10 @@ struct DictationTips: View {
 
     var layout: Layout = .rows
 
+    /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
+    /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
+    @State private var titleHeights: [Int: CGFloat] = [:]
+
     private struct Tip {
         let symbol: String
         /// The outline symbol, for the columns.
@@ -1055,6 +1062,8 @@ struct DictationTips: View {
                                 Text(tip.title)
                                     .textStyle(.headline)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights[index] = $0 }
+                                    .frame(minHeight: titleHeights.values.max() ?? 0, alignment: .topLeading)
                                 Text(tip.subtitle)
                                     .textStyle(.caption)
                                     .foregroundStyle(.secondary)

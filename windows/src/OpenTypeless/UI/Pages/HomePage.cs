@@ -321,7 +321,12 @@ public sealed class HomePage : PageBase
             // (the figures as a strip) where the row is too narrow, as macOS' GoldenRow. A new heatmap on every render: XAML
             // refuses (E_INVALIDARG) to put an element into a second card, and one thrown from a dispatcher callback (a new
             // price list, a finished dictation) ends the app with 0xC000027B.
-            var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
+            // Centred in the room under the title: the card is as tall as the figures beside it, and a grid at the top
+            // left a strip empty under it (WO-54).
+            var heatmap = new ActivityHeatmap
+            {
+                Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger, VerticalAlignment = VerticalAlignment.Center,
+            };
             // The legend at the header's end (§4.2), so the grid ends the card.
             body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm),
                                SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
@@ -1659,10 +1664,17 @@ internal static class DictationTips
         return Card.Make(rows, large: true);
     }
 
-    /// <summary>Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it.</summary>
+    /// <summary>
+    /// Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it. The icons, the
+    /// titles and the lines each share a grid row, so a title that wraps to two lines (a narrow window, a long language)
+    /// doesn't drop its line below the others' (WO-54).
+    /// </summary>
     private static Border Columns()
     {
-        var grid = new Grid();
+        var grid = new Grid { Padding = new Thickness(0, Space.L, 0, Space.L) };
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var tips = Tips();
         for (var i = 0; i < tips.Length; i++)
         {
@@ -1674,36 +1686,31 @@ internal static class DictationTips
                 {
                     Width = 1,
                     Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
-                    Margin = new Thickness(0, Space.L, 0, Space.L),
                     VerticalAlignment = VerticalAlignment.Stretch,
                 };
                 Grid.SetColumn(divider, grid.ColumnDefinitions.Count - 1);
+                Grid.SetRowSpan(divider, 3);
                 grid.Children.Add(divider);
             }
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var column = grid.ColumnDefinitions.Count - 1;
             var icon = Ui.Icon(glyph, IconSize.Large, Brand.InkBrush);
             icon.HorizontalAlignment = HorizontalAlignment.Left;
-            var column = new StackPanel
+            icon.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
+            var heading = Ui.Text(title, TextRole.Headline, wrap: true);
+            heading.Margin = new Thickness(Space.L, 0, Space.L, 2);
+            var line = Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+            line.Margin = new Thickness(Space.L, 0, Space.L, 0);
+            // One stop for Narrator per tip, as the column was: the title carries both, the line is left out.
+            AutomationProperties.SetName(heading, $"{title}. {subtitle}");
+            AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            FrameworkElement[] cells = [icon, heading, line];
+            for (var row = 0; row < cells.Length; row++)
             {
-                Spacing = Space.S,
-                Padding = new Thickness(Space.L),
-                Children =
-                {
-                    icon,
-                    new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            Ui.Text(title, TextRole.Headline, wrap: true),
-                            Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true),
-                        },
-                    },
-                },
-            };
-            AutomationProperties.SetName(column, $"{title}. {subtitle}");
-            Grid.SetColumn(column, grid.ColumnDefinitions.Count - 1);
-            grid.Children.Add(column);
+                Grid.SetColumn(cells[row], column);
+                Grid.SetRow(cells[row], row);
+                grid.Children.Add(cells[row]);
+            }
         }
         return HomePage.HomeCard(grid);
     }

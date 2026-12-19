@@ -30,14 +30,15 @@ public enum CleanupDiff {
 
     /// The segments that turn `raw` into `cleaned`: the non-removed texts joined are `cleaned` exactly, and the
     /// non-added ones are `raw` but for whitespace. Nil when the texts differ over too long a stretch to compare
-    /// (`maxCells`).
-    public static func diff(raw: String, cleaned: String) -> [Segment]? {
+    /// (`maxCells`). With `ignoringCase`, a word that only changed its capitals ("so" → "So") is the same word, shown
+    /// as the cleaned-up text has it (the strength samples; History shows a capital as a change).
+    public static func diff(raw: String, cleaned: String, ignoringCase: Bool = false) -> [Segment]? {
         let a = tokens(raw)
         let b = tokens(cleaned)
         // Each distinct token as a number, every whitespace run as 0, so comparing tokens is comparing numbers.
         var table: [[UInt32]: Int] = [:]
-        let x = ids(a, &table)
-        let y = ids(b, &table)
+        let x = ids(a, &table, ignoringCase)
+        let y = ids(b, &table, ignoringCase)
         let n = a.count, m = b.count
         var start = 0
         while start < n, start < m, x[start] == y[start] { start += 1 }
@@ -263,11 +264,11 @@ public enum CleanupDiff {
         !token.unicodeScalars.isEmpty && token.unicodeScalars.allSatisfy { $0.properties.isWhitespace }
     }
 
-    private static func ids(_ tokens: [String], _ table: inout [[UInt32]: Int]) -> [Int] {
+    private static func ids(_ tokens: [String], _ table: inout [[UInt32]: Int], _ ignoringCase: Bool) -> [Int] {
         var result = [Int](repeating: 0, count: tokens.count)
         for i in tokens.indices {
             if isWhitespace(tokens[i]) { continue }
-            let key = tokens[i].unicodeScalars.map(\.value)
+            let key = ignoringCase ? lowerKey(tokens[i]) : tokens[i].unicodeScalars.map(\.value)
             if let id = table[key] {
                 result[i] = id
             } else {
@@ -330,17 +331,22 @@ public enum CleanupDiff {
         for token in tokens(text) {
             guard let first = token.unicodeScalars.first else { continue }
             if !WordCount.isCJKWordCharacter(first.value), !isWordScalar(first) { continue }
-            var key: [UInt32] = []
-            for scalar in token.precomposedStringWithCanonicalMapping.unicodeScalars {
-                // Unicode's full lower-case mapping (Windows maps İ the same way by hand).
-                if scalar.value == 0x130 {
-                    key += [0x69, 0x307]
-                } else {
-                    key += scalar.properties.lowercaseMapping.unicodeScalars.map(\.value)
-                }
-            }
-            keys.append(key)
+            keys.append(lowerKey(token))
         }
         return keys
+    }
+
+    /// A token composed (NFC) and in lower case, scalar by scalar.
+    private static func lowerKey(_ token: String) -> [UInt32] {
+        var key: [UInt32] = []
+        for scalar in token.precomposedStringWithCanonicalMapping.unicodeScalars {
+            // Unicode's full lower-case mapping (Windows maps İ the same way by hand).
+            if scalar.value == 0x130 {
+                key += [0x69, 0x307]
+            } else {
+                key += scalar.properties.lowercaseMapping.unicodeScalars.map(\.value)
+            }
+        }
+        return key
     }
 }

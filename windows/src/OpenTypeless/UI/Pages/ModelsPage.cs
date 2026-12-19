@@ -660,12 +660,13 @@ public sealed class ModelsPage : PageBase
         var result = strength switch
         {
             PolishStrength.Off => UiLines.StrengthSampleRaw,
+            PolishStrength.Standard => UiLines.StrengthSampleStandard,
             PolishStrength.Polished => UiLines.StrengthSamplePolished,
             _ => UiLines.StrengthSampleLight,
         };
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
         Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result);
+        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
         if (segments == null)
         {
             text.Text = result;

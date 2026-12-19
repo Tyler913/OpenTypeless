@@ -329,15 +329,16 @@ private struct StrengthSection: View {
     static func result(_ strength: PolishStrength) -> String {
         switch strength {
         case .off: return UiLines.strengthSampleRaw
+        case .light: return UiLines.strengthSampleLight
+        case .standard: return UiLines.strengthSampleStandard
         case .polished: return UiLines.strengthSamplePolished
-        default: return UiLines.strengthSampleLight
         }
     }
 
     /// The result with the words it drops struck through in the secondary colour; Off, the sentence as said.
     static func attributed(_ strength: PolishStrength) -> AttributedString {
         let raw = UiLines.strengthSampleRaw
-        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength)) else {
+        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength), ignoringCase: true) else {
             return AttributedString(result(strength))
         }
         var text = AttributedString()

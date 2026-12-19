@@ -1764,7 +1764,30 @@ internal sealed class FoldGroup : UserControl
         trailing.Children.Add(_chevron);
         header.Trailing = trailing;
         Content = new StackPanel { Children = { header, _rows } };
+        Loaded += (_, _) =>
+        {
+            if (!_sheet && Sheet.IsOn(this)) UseSheetLook();
+        };
         Apply();
+    }
+
+    private bool _sheet;
+
+    /// <summary>
+    /// The quiet sheet's fold (round 11 §1): the header and rows as a sheet's (<see cref="CardRow.SheetLook"/>), the rows
+    /// set in <see cref="Sheet.FoldIndent"/>, a hairline on top of each from where the rows start.
+    /// </summary>
+    internal void UseSheetLook()
+    {
+        if (_sheet) return;
+        _sheet = true;
+        _rows.Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0);
+        CardRow.UseSheetLook(_header);
+        foreach (var (row, divider) in _dividers)
+        {
+            divider.Inset = 0;
+            CardRow.UseSheetLook(row);
+        }
     }
 
     public bool IsOpen
@@ -1793,8 +1816,9 @@ internal sealed class FoldGroup : UserControl
     /// <summary>Adds a row at the end of the group, a hairline above it that follows the row's visibility.</summary>
     public void Add(UIElement element)
     {
-        // From where the rows' text starts, as the section's own hairlines do.
-        var divider = new CardDivider { Inset = CardRow.Inset, Visibility = element.Visibility };
+        // From where the rows' text starts, as the section's own hairlines do (on a sheet, from the rows' indent).
+        var divider = new CardDivider { Inset = _sheet ? 0 : CardRow.Inset, Visibility = element.Visibility };
+        if (_sheet) CardRow.UseSheetLook(element);
         element.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (sender, _) => divider.Visibility = ((UIElement)sender).Visibility);
         _dividers[element] = divider;
         _rows.Children.Add(divider);

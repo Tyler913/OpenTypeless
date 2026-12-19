@@ -1092,27 +1092,29 @@ internal sealed class TitleLine : UserControl
 }
 
 /// <summary>
-/// A group of settings under a title (WO-32): the title in the headline weight, 8 px above one card that holds the
-/// section's rows with a hairline between them, as macOS draws a section. <see cref="Help"/> explains the section; the
-/// footer is for what needs noticing now, such as a warning.
+/// A group of settings under a label (round 11, the quiet sheet; <see cref="Sheet"/>): the label in
+/// <see cref="TextRole.SectionLabel"/> and the secondary colour, <see cref="Sheet.LabelGap"/> above the section's rows,
+/// each with a hairline on top (the first row's sits under the label). No card: no fill, no border, no corners. Used on
+/// the settings pages only (Home has cards of its own). <see cref="Help"/> explains the section; the footer is for what
+/// needs noticing now, such as a warning.
 /// </summary>
 public sealed class CardSection : UserControl
 {
-    private readonly TitleLine _title = new(Ui.Text("", TextRole.Headline));
-    private readonly TextBlock _footer = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+    private readonly TitleLine _title = new(Ui.Text("", TextRole.SectionLabel, Sheet.SecondaryBrush));
+    private readonly TextBlock _footer = Ui.Text("", TextRole.Detail, foreground: Sheet.SecondaryBrush, wrap: true);
     /// <summary>The soft fill behind the title while the section is landed on (<see cref="Land"/>).</summary>
     private readonly LandingHighlight _highlight = new(new Thickness(-8, -4, -8, -4), Card.Radius);
 
     public CardSection()
     {
-        _title.Margin = new Thickness(1, 0, 0, 0);
-        _footer.Margin = new Thickness(1, 0, Space.XS, 0);
+        _footer.Margin = new Thickness(0, Space.XS, Space.XS, 0);
         _footer.Visibility = Visibility.Collapsed;
-        var card = Card.Make();
+        // The rows' holder: no fill, border or corners on a sheet (round 11), only what holds the rows and their hairlines.
+        var card = new Border();
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
         Heading = new Grid { Children = { _highlight.Fill, _title } };
-        Content = new StackPanel { Spacing = Space.S, Children = { Heading, card, _footer } };
+        Content = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
     }
 
     /// <summary>The section title, for landing on the section (<see cref="PageBase.Land"/>).</summary>
@@ -1140,10 +1142,11 @@ public sealed class CardSection : UserControl
 }
 
 /// <summary>
-/// A section's rows, on its one card (WO-32), a hairline between each visible row and the one before it: inset to a
-/// <see cref="CardRow"/>'s text (past its icon tile), at the rows' inset for anything else. The hairlines follow the rows'
-/// visibility, so a row that's hidden takes its line with it, and a card with nothing showing is hidden too. A
-/// <see cref="CardDivider"/> added here draws nothing (the card draws its own lines) but still counts.
+/// A section's rows (round 11, the quiet sheet): a 1 px <see cref="Sheet.Hairline"/> on top of every visible row, the
+/// first's included (it sits under the section's label), the whole width of the column. The rows it holds take the
+/// sheet's look (<see cref="CardRow.SheetLook"/>). The hairlines follow the rows' visibility, so a row that's hidden takes
+/// its line with it, and a section with nothing showing hides its rows' holder too. A <see cref="CardDivider"/> added
+/// here draws nothing (the section draws its own lines) but still counts.
 /// </summary>
 public sealed class SectionBody
 {
@@ -1168,13 +1171,13 @@ public sealed class SectionBody
     {
         Count++;
         if (element is CardDivider) return;
+        CardRow.UseSheetLook(element);
         var line = new Rectangle
         {
             Height = 1,
             VerticalAlignment = VerticalAlignment.Top,
             IsHitTestVisible = false,
-            Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
-            Margin = new Thickness(DividerInset(element), 0, 0, 0),
+            Fill = Sheet.HairlineBrush,
         };
         var holder = new Grid { Visibility = element.Visibility };
         holder.Children.Add(element);
@@ -1214,34 +1217,17 @@ public sealed class SectionBody
         Restyle();
     }
 
-    /// <summary>
-    /// Where the hairline above <paramref name="element"/> starts: a row's text (past its icon tile), a folded group's
-    /// header's, and the rows' inset for anything else (a page's own panel), as macOS sets its dividers.
-    /// </summary>
-    private static double DividerInset(UIElement element) => element switch
-    {
-        CardRow row => row.TextInset,
-        FoldGroup => CardRow.TextInsetWithIcon,
-        _ => CardRow.Inset,
-    };
-
     private static void Detach(Item item)
     {
         item.Element.UnregisterPropertyChangedCallback(UIElement.VisibilityProperty, item.Token);
         item.Holder.Children.Remove(item.Element);
     }
 
-    /// <summary>A hairline above every visible row but the first; the card only while a row shows.</summary>
+    /// <summary>A hairline on top of every row (each follows its row's visibility); the holder only while a row shows.</summary>
     private void Restyle()
     {
-        var first = true;
-        foreach (var item in _items)
-        {
-            if (item.Holder.Visibility != Visibility.Visible) continue;
-            item.Line.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
-            first = false;
-        }
-        _card.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
+        var shown = _items.Any(item => item.Holder.Visibility == Visibility.Visible);
+        _card.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
     }
 }
 
@@ -1278,6 +1264,7 @@ public sealed class CardRow : UserControl
     private readonly Grid _grid;
     private readonly TitleLine _title = new(Ui.Text("", TextRole.Body));
     private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+    private readonly StackPanel _textStack;
     private readonly ContentPresenter _trailing = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.L, 0, 0, 0) };
     /// <summary>The accessible name this row gave its control, so a later title replaces it but a control's own name stays.</summary>
     private string? _givenName;
@@ -1288,8 +1275,17 @@ public sealed class CardRow : UserControl
     /// </summary>
     private readonly LandingHighlight _highlight = new(new Thickness(-Inset, -Space.S, -Inset, -Space.S), LandingHighlight.Inside(Card.LargeRadius));
 
+    /// <summary>Whether the row is drawn as a sheet's (<see cref="SheetLook"/>).</summary>
+    private bool _sheet;
+
     public CardRow()
     {
+        // A row a section didn't mark (a page's own panel) takes the sheet's look once it's on a sheet page; Home's rows
+        // keep theirs.
+        Loaded += (_, _) =>
+        {
+            if (!_sheet && Sheet.IsOn(this)) SheetLook = true;
+        };
         _icon.HorizontalAlignment = HorizontalAlignment.Center;
         _icon.VerticalAlignment = VerticalAlignment.Center;
         // The glyph's frame: no fill, no corners (round 9), only the room the glyph is centred in.
@@ -1303,7 +1299,7 @@ public sealed class CardRow : UserControl
             Child = _icon,
         };
         _subtitle.Visibility = Visibility.Collapsed;
-        var text = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
+        var text = _textStack = new StackPanel { Spacing = 1, VerticalAlignment = VerticalAlignment.Center, Children = { _title, _subtitle } };
         _grid = new Grid
         {
             Padding = new Thickness(Inset, Space.S, Inset, Space.S),
@@ -1332,7 +1328,10 @@ public sealed class CardRow : UserControl
         Content = _grid;
     }
 
-    /// <summary>The Fluent glyph the row leads with (no tile since round 9).</summary>
+    /// <summary>
+    /// The Fluent glyph the row leads with (no tile since round 9). On a sheet (round 11) it isn't drawn: it stays for
+    /// the code that reads it.
+    /// </summary>
     public string Glyph
     {
         get => _glyph;
@@ -1340,12 +1339,85 @@ public sealed class CardRow : UserControl
         {
             _glyph = value;
             Ui.SetGlyph(_icon, value);
-            _tile.Visibility = Visibility.Visible;
+            _tile.Visibility = _sheet ? Visibility.Collapsed : Visibility.Visible;
         }
     }
 
-    /// <summary>Where the row's text starts: past the tile when there is an icon.</summary>
-    public double TextInset => _glyph.Length > 0 ? TextInsetWithIcon : Inset;
+    /// <summary>Where the row's text starts: past the tile when there is an icon, at the row's edge on a sheet.</summary>
+    public double TextInset => _sheet ? 0 : _glyph.Length > 0 ? TextInsetWithIcon : Inset;
+
+    /// <summary>
+    /// The quiet sheet's row (round 11 §1): no icon, no inset, at least <see cref="Sheet.RowMinHeight"/> tall with
+    /// <see cref="Sheet.RowVerticalPadding"/> above and below, the title in <see cref="TextRole.RowTitle"/>, the line under
+    /// it in <see cref="TextRole.Detail"/> and the secondary colour, and the controls at its end shaped as the sheet's
+    /// (<see cref="Sheet.Shape"/>), <see cref="Sheet.ControlGap"/> apart. The hairline on top is the section's
+    /// (<see cref="SectionBody"/>). Set by the section that holds the row, or once the row is on a sheet page; never undone.
+    /// </summary>
+    public bool SheetLook
+    {
+        get => _sheet;
+        set
+        {
+            if (!value || _sheet) return;
+            _sheet = true;
+            _tile.Visibility = Visibility.Collapsed;
+            _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
+            _grid.MinHeight = Sheet.RowMinHeight;
+            Ui.Style(_title.Label, TextRole.RowTitle);
+            _title.Label.Foreground = Sheet.PrimaryBrush;
+            Ui.Style(_subtitle, TextRole.Detail);
+            _subtitle.Foreground = Sheet.SecondaryBrush;
+            _textStack.Spacing = 0;
+            _highlight.Fill.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
+            _highlight.Fill.CornerRadius = Card.Radius;
+            ShapeTrailing(_trailing.Content);
+        }
+    }
+
+    /// <summary>
+    /// Gives every <see cref="CardRow"/> in <paramref name="element"/> (a row, a panel of rows, a folded group) the
+    /// sheet's look, before it's laid out: a section calls it for what it's given.
+    /// </summary>
+    internal static void UseSheetLook(object? element)
+    {
+        switch (element)
+        {
+            case CardRow row:
+                row.SheetLook = true;
+                break;
+            case FoldGroup fold:
+                fold.UseSheetLook();
+                break;
+            case Panel panel:
+                foreach (var child in panel.Children) UseSheetLook(child);
+                break;
+            case Border border:
+                UseSheetLook(border.Child);
+                break;
+            case ContentControl control:
+                UseSheetLook(control.Content);
+                break;
+        }
+    }
+
+    /// <summary>The sheet's shape for the controls at the row's end, and its gap between them.</summary>
+    private void ShapeTrailing(object? content)
+    {
+        if (!_sheet) return;
+        switch (content)
+        {
+            case Control control:
+                Sheet.Shape(control);
+                break;
+            case StackPanel { Orientation: Orientation.Horizontal } panel:
+                panel.Spacing = Sheet.ControlGap;
+                foreach (var child in panel.Children.OfType<Control>()) Sheet.Shape(child);
+                break;
+            case Panel panel:
+                foreach (var child in panel.Children.OfType<Control>()) Sheet.Shape(child);
+                break;
+        }
+    }
 
     public string Title
     {
@@ -1365,7 +1437,7 @@ public sealed class CardRow : UserControl
             _subtitle.Text = value ?? "";
             var shown = !string.IsNullOrEmpty(value);
             _subtitle.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-            _grid.MinHeight = shown ? MinRowHeightWithSubtitle : MinRowHeight;
+            _grid.MinHeight = _sheet ? Sheet.RowMinHeight : shown ? MinRowHeightWithSubtitle : MinRowHeight;
         }
     }
 
@@ -1379,6 +1451,7 @@ public sealed class CardRow : UserControl
         {
             _trailing.Content = value;
             NameControl();
+            ShapeTrailing(value);
             AlignSwitches(value);
         }
     }
@@ -1559,6 +1632,11 @@ public sealed class CardDivider : UserControl
         _line.Fill = Palette.Theme("DividerStrokeColorDefaultBrush");
         Content = _line;
         Inset = 14;
+        // On a sheet page (round 11) a hairline is the sheet's colour; where it starts is still its holder's to say.
+        Loaded += (_, _) =>
+        {
+            if (Sheet.IsOn(this)) _line.Fill = Sheet.HairlineBrush;
+        };
     }
 
     public double Inset
@@ -1736,8 +1814,9 @@ public sealed class StatusPill : UserControl
 }
 
 /// <summary>
-/// An inline banner for warnings and hints: a neutral fill, with the filled icon carrying the state's colour (a warning in
-/// the Brand warning colour, not orange, so it can't be taken for the voice's amber).
+/// An inline banner for warnings and hints, flat (round 11 §1): no fill, a 1 px hairline box in the state's colour, with
+/// the filled icon carrying the state's colour (a warning in the Brand warning colour, not orange, so it can't be taken
+/// for the voice's amber).
 /// </summary>
 [ContentProperty(Name = nameof(Trailing))]
 public sealed class Banner : UserControl
@@ -1797,9 +1876,11 @@ public sealed class Banner : UserControl
 
     private void Update()
     {
-        _icon.Foreground = _tint == Tint.Orange ? Brand.WarningBrush : Palette.Brush(_tint);
-        _border.Background = Palette.Theme("ControlFillColorSecondaryBrush");
-        _border.BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush");
+        var tint = _tint == Tint.Orange ? Brand.WarningBrush : Palette.Brush(_tint);
+        _icon.Foreground = tint;
+        _border.Background = null;
+        // The state's colour, faded to a hairline's weight.
+        _border.BorderBrush = tint is SolidColorBrush solid ? new SolidColorBrush(solid.Color) { Opacity = 0.45 } : Sheet.HairlineBrush;
     }
 }
 

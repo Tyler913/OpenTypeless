@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Services;
+using Windows.Foundation;
 
 namespace OpenTypeless.UI;
 
@@ -65,28 +66,39 @@ public sealed record SettingsAnchor(SettingsPage Page, string Section, string? R
 
 /// <summary>
 /// The page's title, with an explanation behind a "?" and controls for the whole page at its end, above the (optionally
-/// scrolling) content. Shared by every page.
+/// scrolling) content. Shared by every page. A settings page (<see cref="IsSheet"/>) is a quiet sheet (round 11,
+/// <see cref="Sheet"/>): on <see cref="Sheet.Page"/>, a plain title in <see cref="TextRole.PageTitle"/>
+/// <see cref="Sheet.TitleTop"/> under the title bar and <see cref="Sheet.TitleBottom"/> above the first section, the
+/// content <see cref="Sheet.Padding"/> in from the sides, and the system controls re-keyed to the sheet's colours
+/// (<see cref="Sheet.PageResources"/>). Home keeps its own page; History its own list, under the same title.
 /// </summary>
 public abstract class PageBase : UserControl
 {
     /// <summary>
-    /// How wide a page of settings gets, margins included: a column of 720 for the sections (WO-32, the same as macOS'
-    /// <c>Theme.formWidth</c>), centred in a wide window; past this, rows only put more space between a title and its control.
+    /// How wide a page of one column gets, margins included: <see cref="Sheet.SingleColumnMax"/> for the sections,
+    /// centred in a wide window; past this, rows only put more space between a title and its control. A page laid out in
+    /// two columns (<see cref="UseColumns"/>) goes to <see cref="Sheet.ColumnMax"/>.
     /// </summary>
-    private const double FormWidth = 720 + 2 * 36;
+    private const double FormWidth = Sheet.SingleColumnMax + 2 * Sheet.Padding;
 
     /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
     protected readonly StackPanel Body = new() { Spacing = Space.XL };
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
     protected readonly Grid Fill = new();
     private readonly ContentPresenter _accessory = new() { VerticalAlignment = VerticalAlignment.Center };
-    /// <summary>The title row, and the stack it heads on a page that scrolls (where a masthead can take its place).</summary>
+    /// <summary>The title row, and the stack it heads on a page that scrolls.</summary>
     private readonly Grid _header;
+    private readonly TextBlock _titleText;
     private readonly StackPanel? _stack;
-    private readonly string? _help;
 
     /// <summary>Which page this is: the settings window lands on the page it already shows without building it again (WO-26).</summary>
     public SettingsPage PageId { get; }
+
+    /// <summary>
+    /// Whether the page is a quiet sheet (round 11): every settings page (General, Shortcut, Vocabulary &amp; Style, Apps,
+    /// Providers, Models), not Home or History. The shared rows, sections and controls take the sheet's look on it.
+    /// </summary>
+    public bool IsSheet => PageId is not (SettingsPage.Home or SettingsPage.History);
 
     /// <param name="page">The page.</param>
     /// <param name="help">What the title's "?" explains.</param>
@@ -98,15 +110,21 @@ public abstract class PageBase : UserControl
                        bool showsTitle = true)
     {
         PageId = page;
+        // Before the page's controls are made, so their templates find the sheet's brushes.
+        if (IsSheet && Sheet.PageResources() is { } resources) Resources.MergedDictionaries.Add(resources);
+        // The plain title (round 11): 24 px semibold, the page's "?" beside it, one line.
+        _titleText = Ui.Text(page.Title(), TextRole.PageTitle, IsSheet ? Sheet.PrimaryBrush : null);
+        _titleText.MaxLines = 1;
+        _titleText.TextTrimming = TextTrimming.CharacterEllipsis;
+        _titleText.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(_titleText, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
         var title = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S,
-            // The Title role: Windows' TitleTextBlockStyle, as Settings' page titles.
-            Children = { Ui.Text(page.Title(), TextRole.Title) },
+            Children = { _titleText },
         };
         if (help != null) title.Children.Add(new HelpTip(help, page.Title()));
-        _help = help;
-        var header = _header = new Grid { ColumnSpacing = 12 };
+        var header = _header = new Grid { ColumnSpacing = 12, MinHeight = Space.XXL };
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.Children.Add(title);
@@ -114,18 +132,33 @@ public abstract class PageBase : UserControl
         header.Children.Add(_accessory);
         if (scrolls)
         {
-            // 20 from the title to the first section's, as macOS' title stands over its cards.
-            var stack = _stack = new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
+            // On a sheet the title 8 under the title bar and 28 over the first section (round 11 §1), 40 in from the
+            // sides; Home keeps its own (36 in, its band 16 under the title bar).
+            var stack = _stack = IsSheet
+                ? new StackPanel
+                {
+                    Spacing = Sheet.TitleBottom,
+                    Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Sheet.Padding),
+                }
+                : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
             if (showsTitle) stack.Children.Add(header);
             stack.Children.Add(Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
             else if (formWidth) stack.MaxWidth = FormWidth;
             // In a grid so that the width limit centres it.
-            Content = new ScrollViewer { Content = new Grid { Children = { stack } }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+            // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
+            // content area under a short page too.
+            Content = new ScrollViewer
+            {
+                Content = new Grid { Children = { stack } }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Background = IsSheet ? Sheet.PageBrush : null,
+            };
         }
         else
         {
-            var grid = new Grid { Padding = new Thickness(36, Space.S, 36, 28), RowSpacing = 20 };
+            // History's list keeps its own margins under the sheet's title.
+            var side = IsSheet ? Sheet.Padding : 36;
+            var grid = new Grid { Padding = new Thickness(side, Sheet.TitleTop, side, 28), RowSpacing = 20, Background = IsSheet ? Sheet.PageBrush : null };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetRow(Fill, 1);
@@ -136,29 +169,26 @@ public abstract class PageBase : UserControl
         Unloaded += (_, _) => OnClosed();
     }
 
-    /// <summary>Controls for the whole page, at the end of the title (or of the masthead, once it has one).</summary>
+    /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>
     protected UIElement? Accessory { set => _accessory.Content = value; }
 
     /// <summary>
-    /// The page's description for its masthead (round 9, <see cref="Masthead"/>): set on a page that scrolls, the page
-    /// opens on the masthead (the page's hue tile, its title and this line, the accessory at its end) in place of the
-    /// title row, 28 under the title bar and scrolling with the page. <see cref="PageHue.Subtitle"/> gives each page's
-    /// line. Unset keeps the title row; pages opt in one by one.
+    /// The page's one-line description (round 9's masthead). The quiet sheet (round 11 §1) has no masthead and no
+    /// subtitle under the title: the line stays the title's description for Narrator, and the page's "?" holds the rest.
     /// </summary>
     protected string MastheadSubtitle
     {
-        set
-        {
-            if (_stack == null) return;
-            var index = _stack.Children.IndexOf(_header);
-            if (index < 0) return;
-            _header.Children.Remove(_accessory);
-            _stack.Children.RemoveAt(index);
-            var masthead = Masthead.Make(PageId, value, _accessory, _help);
-            // 28 under the title bar (the stack's own top padding gives 8 of it), and 24 to the first card (the stack's 20 and 4).
-            masthead.Margin = new Thickness(0, Space.L + Space.XS, 0, Space.XS);
-            _stack.Children.Insert(index, masthead);
-        }
+        set => Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_titleText, value);
+    }
+
+    /// <summary>
+    /// Lays the page's sections out in two columns (<see cref="SheetColumns"/>) on a wide window, and lets the page grow
+    /// to <see cref="Sheet.ColumnMax"/> for them. Put after any section already in <see cref="Body"/>.
+    /// </summary>
+    protected void UseColumns(SheetColumns columns)
+    {
+        if (_stack != null) _stack.MaxWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
+        Body.Children.Add(columns);
     }
 
     /// <summary>Called when the page leaves the window (navigation, language change, window hidden).</summary>
@@ -204,6 +234,9 @@ public abstract class PageBase : UserControl
         var cards = Descendants<CardSection>(this).Where(s => s.Visibility == Visibility.Visible && s.Title == section).ToList();
         var rows = row == null ? null
             : cards.SelectMany(s => Descendants<CardRow>(s)).FirstOrDefault(r => r.Title == row && IsShown(r));
+        // A setting that is a link in another row (About's links, round 11): the row that holds it lights, the link takes the focus.
+        var link = rows != null || row == null ? null
+            : cards.SelectMany(s => Descendants<Control>(s)).FirstOrDefault(c => LandingRow.Get(c) == row && IsShown(c));
         FrameworkElement? target;
         Control? focus = null;
         if (rows != null)
@@ -211,6 +244,12 @@ public abstract class PageBase : UserControl
             rows.Land(hold);
             target = rows;
             focus = rows.TrailingControl;
+        }
+        else if (link != null && Ancestor<CardRow>(link) is { } host)
+        {
+            host.Land(hold);
+            target = host;
+            focus = link;
         }
         else if (cards.FirstOrDefault() is { } card)
         {
@@ -233,7 +272,7 @@ public abstract class PageBase : UserControl
             VerticalAlignmentRatio = 0.5,
             AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
         });
-        if (!UISnapshots.Active && !focused) Announce(this, rows != null ? $"{section}, {row}" : section);
+        if (!UISnapshots.Active && !focused) Announce(this, rows != null || link != null ? $"{section}, {row}" : section);
     }
 
     /// <summary>Whether <paramref name="element"/> and everything above it on the page is visible.</summary>
@@ -289,6 +328,19 @@ public abstract class PageBase : UserControl
     }
 }
 
+/// <summary>
+/// A setting the settings search knows as a row but that is drawn as a control in another row (round 11: About's links
+/// in its one row): <see cref="PageBase.Land"/> finds it by this title, lights the row that holds it and focuses it.
+/// </summary>
+public static class LandingRow
+{
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<DependencyObject, string> Rows = new();
+
+    public static void Set(DependencyObject element, string row) => Rows.AddOrUpdate(element, row);
+
+    public static string? Get(DependencyObject element) => Rows.TryGetValue(element, out var row) ? row : null;
+}
+
 public static class StatusStyle
 {
     public static string Label(this DictationStatus status) => status switch
@@ -310,4 +362,140 @@ public static class StatusStyle
         DictationStatus.Recording => UI.Tint.Voice,
         _ => UI.Tint.Caret,
     };
+}
+
+/// <summary>
+/// A sheet page's two columns (round 11 §1): from <see cref="Sheet.TwoColumnsFrom"/> wide up, two equal columns
+/// <see cref="Sheet.Gutter"/> apart, each a stack of whole sections <see cref="Space.XL"/> apart (a section never splits);
+/// below it, one column of at most <see cref="Sheet.SingleColumnMax"/>, the left column's sections and then the right's.
+/// It re-flows as its width changes (it's a panel: every layout pass measures it again). The sections are its children in
+/// reading order, left then right, so the keyboard and Narrator go down the left column and then the right in both
+/// layouts. A hidden section takes no room and no gap.
+/// </summary>
+/// <example><code>
+/// var columns = new SheetColumns();
+/// columns.Left.Add(permissions); columns.Left.Add(inserting);
+/// columns.Right.Add(recording); columns.Right.Add(preferences);
+/// UseColumns(columns);   // on a PageBase
+/// </code></example>
+public sealed class SheetColumns : Panel
+{
+    private readonly List<UIElement> _left = [];
+    private readonly List<UIElement> _right = [];
+
+    public SheetColumns()
+    {
+        Left = new Column(this, _left);
+        Right = new Column(this, _right);
+    }
+
+    /// <summary>The left column's sections, top to bottom.</summary>
+    public Column Left { get; }
+    /// <summary>The right column's sections, top to bottom.</summary>
+    public Column Right { get; }
+
+    /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
+    public bool IsTwoColumns { get; private set; }
+
+    /// <summary>One column's sections: adding one puts it in the panel too, after the column's others.</summary>
+    public sealed class Column
+    {
+        private readonly SheetColumns _owner;
+        private readonly List<UIElement> _items;
+
+        internal Column(SheetColumns owner, List<UIElement> items)
+        {
+            _owner = owner;
+            _items = items;
+        }
+
+        public IReadOnlyList<UIElement> Items => _items;
+
+        public void Add(UIElement section)
+        {
+            _items.Add(section);
+            _owner.Reorder();
+        }
+
+        public void Remove(UIElement section)
+        {
+            if (_items.Remove(section)) _owner.Children.Remove(section);
+        }
+    }
+
+    /// <summary>The children in reading order: the left column's, then the right's.</summary>
+    private void Reorder()
+    {
+        var order = _left.Concat(_right).ToList();
+        for (var i = 0; i < order.Count; i++)
+        {
+            var index = Children.IndexOf(order[i]);
+            if (index == i) continue;
+            if (index >= 0) Children.RemoveAt(index);
+            Children.Insert(i, order[i]);
+        }
+    }
+
+    private bool TwoColumnsAt(double width) => !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
+
+    private double ColumnWidth(double width, bool two) =>
+        two ? Math.Max(0, (width - Sheet.Gutter) / 2) : double.IsInfinity(width) ? Sheet.SingleColumnMax : Math.Min(width, Sheet.SingleColumnMax);
+
+    /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
+    private static double Stack(IEnumerable<UIElement> items)
+    {
+        var height = 0.0;
+        var any = false;
+        foreach (var item in items)
+        {
+            if (item.Visibility != Visibility.Visible) continue;
+            if (any) height += Space.XL;
+            height += item.DesiredSize.Height;
+            any = true;
+        }
+        return height;
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        var two = TwoColumnsAt(availableSize.Width);
+        var column = ColumnWidth(availableSize.Width, two);
+        foreach (var child in Children) child.Measure(new Size(column, double.PositiveInfinity));
+        var height = two ? Math.Max(Stack(_left), Stack(_right)) : Stack(_left.Concat(_right));
+        var width = two ? availableSize.Width : column;
+        return new Size(double.IsInfinity(width) ? column : width, height);
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        var two = IsTwoColumns = TwoColumnsAt(finalSize.Width);
+        var column = ColumnWidth(finalSize.Width, two);
+        void Lay(IEnumerable<UIElement> items, double x)
+        {
+            var y = 0.0;
+            var any = false;
+            foreach (var item in items)
+            {
+                if (item.Visibility != Visibility.Visible)
+                {
+                    item.Arrange(new Rect(x, y, 0, 0));
+                    continue;
+                }
+                if (any) y += Space.XL;
+                item.Arrange(new Rect(x, y, column, item.DesiredSize.Height));
+                y += item.DesiredSize.Height;
+                any = true;
+            }
+        }
+        if (two)
+        {
+            Lay(_left, 0);
+            Lay(_right, column + Sheet.Gutter);
+        }
+        else
+        {
+            Lay(_left.Concat(_right), 0);
+        }
+        return finalSize;
+    }
 }

@@ -110,6 +110,16 @@ public sealed class HistoryPage : PageBase
     };
     private readonly DispatcherQueueTimer _searchDelay;
     /// <summary>
+    /// The search's index (WO-56), or its build: each build starts from the one before it, off the UI thread, so only what
+    /// changed is folded again, and a search runs over it off the UI thread too.
+    /// </summary>
+    private Task<HistorySearchIndex> _indexing = Task.FromResult(HistorySearchIndex.Empty);
+    /// <summary>The IDs of the dictations the search found; null while the box is empty (or before the first search answers).</summary>
+    private HashSet<string>? _matches;
+    /// <summary>Counts the searches, so one that answers after a newer one started is dropped.</summary>
+    private int _searchGeneration;
+    private bool _closed;
+    /// <summary>
     /// The list is bound to <see cref="_entries"/> and updated in place, so only the rows on screen exist, a new or
     /// changed dictation redraws just its row, and the list keeps its scroll position and selection.
     /// </summary>
@@ -219,11 +229,11 @@ public sealed class HistoryPage : PageBase
 
         InstallHead();
         Fill.Children.Add(_content);
-        // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses.
+        // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses (WO-56: 120 ms, as on macOS).
         _searchDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _searchDelay.Interval = TimeSpan.FromMilliseconds(150);
+        _searchDelay.Interval = TimeSpan.FromMilliseconds(120);
         _searchDelay.IsRepeating = false;
-        _searchDelay.Tick += (_, _) => Render();
+        _searchDelay.Tick += (_, _) => _ = RunSearch(rebuild: true);
         _search.TextChanged += (_, _) =>
         {
             _searchDelay.Stop();
@@ -237,11 +247,13 @@ public sealed class HistoryPage : PageBase
         if (Content is Panel { Background: null } root) root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         DragOver += OnDragOver;
         Drop += OnDrop;
+        Reindex();
         Render();
     }
 
     protected override void OnClosed()
     {
+        _closed = true;
         _searchDelay.Stop();
         RecordingPlayer.Shared.Stop();
         _history.Changed -= OnHistoryChanged;
@@ -250,7 +262,10 @@ public sealed class HistoryPage : PageBase
 
     private void OnHistoryChanged()
     {
+        Reindex();
         Update();
+        // A search finds the new and changed dictations at once, without the pause.
+        if (_search.Text.Trim().Length > 0) _ = RunSearch(rebuild: false);
         RefreshStorage();
     }
 
@@ -559,17 +574,50 @@ public sealed class HistoryPage : PageBase
 
     // MARK: List
 
-    private List<DictationRecord> Filtered
+    /// <summary>
+    /// What the list shows: every dictation, or what the search found (see <see cref="RunSearch"/>). While a new search runs
+    /// the last one's finds stay; after a change to the history the search runs again at once.
+    /// </summary>
+    private List<DictationRecord> Filtered =>
+        _matches is { } matches ? _history.Records.Where(r => matches.Contains(r.Id)).ToList() : _history.Records.ToList();
+
+    /// <summary>Rebuilds the search's index for the history as it is now, off the UI thread.</summary>
+    private void Reindex()
     {
-        get
+        var documents = _history.Records.Select(SearchDocument).ToList();
+        var previous = _indexing;
+        _indexing = Task.Run(async () => (await previous).Updated(documents));
+    }
+
+    /// <summary>What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.</summary>
+    private static HistorySearchIndex.Document SearchDocument(DictationRecord record)
+    {
+        var texts = new List<string>(4);
+        foreach (var text in new[] { record.OutputText, record.FinalText, record.RawText, record.SourceName ?? "" })
         {
-            var needle = _search.Text.Trim();
-            if (needle.Length == 0) return _history.Records.ToList();
-            return _history.Records.Where(r => r.OutputText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.FinalText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.RawText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.SourceName?.Contains(needle, StringComparison.CurrentCultureIgnoreCase) == true).ToList();
+            if (text.Length > 0 && !texts.Contains(text)) texts.Add(text);
         }
+        return new HistorySearchIndex.Document(record.Id, texts);
+    }
+
+    /// <summary>
+    /// Searches for what the box holds, off the UI thread, then shows what it found: the list from scratch for a new
+    /// search (<paramref name="rebuild"/>), or changed in place after a change to the history. A search that answers after
+    /// a newer one started is dropped; an empty box shows everything.
+    /// </summary>
+    private async Task RunSearch(bool rebuild)
+    {
+        var generation = ++_searchGeneration;
+        var needle = _search.Text.Trim();
+        HashSet<string>? found = null;
+        if (needle.Length > 0)
+        {
+            var indexing = _indexing;
+            found = await Task.Run(async () => (await indexing).Matches(needle)?.ToHashSet(StringComparer.Ordinal));
+            if (generation != _searchGeneration || _closed) return;
+        }
+        _matches = found;
+        if (rebuild) Render(); else Update();
     }
 
     /// <summary>"Today", "Yesterday", "Fri, Sep 26" (with the year when it isn't this year).</summary>
@@ -617,11 +665,25 @@ public sealed class HistoryPage : PageBase
         UpdateSubtitle();
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
         _export.IsEnabled = records.Count > 0 && !_exporting;
+        var wanted = Entries(records);
         _syncing = true;
-        Sync(_entries, Entries(records));
+        if (Math.Abs(wanted.Count - _entries.Count) > LargeChange)
+        {
+            // The rest of the history read in after launch (WO-56): thousands of inserts one at a time would each tell the
+            // list; a new collection tells it once.
+            _entries = new ObservableCollection<Entry>(wanted);
+            _list.ItemsSource = _entries;
+        }
+        else
+        {
+            Sync(_entries, wanted);
+        }
         _syncing = false;
         SelectAndShow(records);
     }
+
+    /// <summary>More entries than this coming or going at once replace the list's collection rather than change it in place.</summary>
+    private const int LargeChange = 200;
 
     /// <summary>
     /// The first run, built like Windows' and macOS' empty states: the brand mark's bars, 72 px in the tertiary colour, a

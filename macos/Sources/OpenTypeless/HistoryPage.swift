@@ -575,7 +575,10 @@ private struct HistoryDetail: View {
     @State private var saveFailure: String?
 
     /// Room under the text for the floating action bar, so the last line can scroll clear of it.
-    private static let barClearance: CGFloat = 64
+    private static let barClearance: CGFloat = 80
+    /// The floating bar's band at the card's foot (its 40 and the 16 under it): masked out under the fade, so rows beside
+    /// the narrower bar don't show at full contrast (round 11b).
+    private static let barBand: CGFloat = 56
     /// How tall the text's fade at the card's foot is.
     private static let fade: CGFloat = 24
 
@@ -691,6 +694,7 @@ private struct HistoryDetail: View {
                     Color.black
                     LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
                         .frame(height: Self.fade)
+                    Color.clear.frame(height: Self.barBand)
                 }
             }
             // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
@@ -1434,6 +1438,7 @@ enum HistoryDetails {
 
     /// "1.2 s" ("1.2 秒"), as the timing summary writes it.
     static func seconds(_ value: Double) -> String {
-        String(format: "%.1f", value) + L(" 秒", " s")
+        // In the UI language's digits, as the cost beside it ("0,9 s" in German; round 11b).
+        LocalNumbers.current.decimal(value, digits: 1, minimumDigits: 1) + L(" 秒", " s")
     }
 }

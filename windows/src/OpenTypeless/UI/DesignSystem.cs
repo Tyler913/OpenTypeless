@@ -319,6 +319,17 @@ public static class Sheet
             Set(Of(Hairline), "InfoBarBorderBrush");
             resources.ThemeDictionaries[name] = dictionary;
         }
+        // The keys above don't reach a field's placeholder: the TextBox template falls back to the app's own
+        // TextControlPlaceholderForeground, not the page's (round 11b: empty fields read as filled in Dark). So the
+        // page's text fields also take an implicit style that sets the placeholder's colour itself.
+        if (Application.Current.Resources.TryGetValue("DefaultTextBoxStyle", out var textBoxStyle) && textBoxStyle is Style basedOn)
+        {
+            resources[typeof(TextBox)] = new Style(typeof(TextBox))
+            {
+                BasedOn = basedOn,
+                Setters = { new Setter(TextBox.PlaceholderForegroundProperty, SecondaryBrush) },
+            };
+        }
         return resources;
     }
 
@@ -371,6 +382,11 @@ public static class Sheet
             VerticalAlignment = VerticalAlignment.Center,
         };
         button.Click += (_, _) => click();
+        // The label's colour is set on it, so the button's disabled state never reaches it: dim it here (round 11b), as
+        // macOS dims a disabled link.
+        void Dim() => label.Opacity = button.IsEnabled ? 1 : 0.45;
+        button.IsEnabledChanged += (_, _) => Dim();
+        button.Loaded += (_, _) => Dim();
         return button;
     }
 

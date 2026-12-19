@@ -41,7 +41,10 @@ public sealed class HistoryPage : PageBase
     /// <summary>A list row's least height.</summary>
     private const double RowHeight = 56;
     /// <summary>Room under the detail's text for the floating action bar, so the last line can scroll clear of it.</summary>
-    private const double BarClearance = 64;
+    private const double BarClearance = 80;
+    /// <summary>The floating bar's band at the detail's foot (its 40 and the 16 under it), solid page under the fade, so
+    /// rows beside the narrower bar don't show at full contrast (round 11b).</summary>
+    private const double BarBand = 56;
     /// <summary>How tall the fade over the detail's foot is, and the list's, as on macOS.</summary>
     private const double DetailFade = 24, ListFade = 16;
 
@@ -49,9 +52,9 @@ public sealed class HistoryPage : PageBase
     /// A fade into the sheet's page, <paramref name="height"/> tall at the foot of what it's laid over, so text ends in it
     /// rather than mid-glyph at an edge (round 9c and 11a, as macOS's masks). Drawn again when the theme changes.
     /// </summary>
-    private static Rectangle PageFade(double height)
+    private static Rectangle PageFade(double height, double solid = 0)
     {
-        var fade = new Rectangle { Height = height, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+        var fade = new Rectangle { Height = height + solid, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
         void Paint()
         {
             var page = Brand.Of(Sheet.Page, Brand.ThemeOf(fade));
@@ -62,6 +65,7 @@ public sealed class HistoryPage : PageBase
                 GradientStops =
                 {
                     new Microsoft.UI.Xaml.Media.GradientStop { Color = Windows.UI.Color.FromArgb(0, page.R, page.G, page.B), Offset = 0 },
+                    new Microsoft.UI.Xaml.Media.GradientStop { Color = page, Offset = height / (height + solid) },
                     new Microsoft.UI.Xaml.Media.GradientStop { Color = page, Offset = 1 },
                 },
             };
@@ -1569,7 +1573,7 @@ public sealed class HistoryPage : PageBase
         layout.Children.Add(scroll);
         // Lines fade out over the detail's last 24 px rather than meet the window's edge mid-glyph (round 9c, as macOS's
         // mask): a gradient into the sheet's page over the text's foot, under the bar.
-        var fade = PageFade(DetailFade);
+        var fade = PageFade(DetailFade, BarBand);
         Grid.SetRow(fade, 2);
         layout.Children.Add(fade);
         Grid.SetRow(floating, 2);
@@ -2025,5 +2029,6 @@ internal static class HistoryDetails
     };
 
     /// <summary>"1.2 s" ("1.2 秒"), as the timing summary writes it.</summary>
-    internal static string Seconds(double value) => value.ToString("0.0", CultureInfo.InvariantCulture) + L(" 秒", " s");
+    // In the UI language's digits, as the cost beside it ("0,9 s" in German; round 11b).
+    internal static string Seconds(double value) => LocalNumbers.Current.Decimal(value, 1, 1) + L(" 秒", " s");
 }

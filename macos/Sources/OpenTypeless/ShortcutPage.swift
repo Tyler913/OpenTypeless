@@ -270,13 +270,10 @@ struct ShortcutPage: View {
                 recorder.stop()
                 settings.hotkey = presets[index]
             })
-        return Picker(L("常用按键", "Common keys"), selection: chosen) {
-            ForEach(presets.indices, id: \.self) { index in
-                Text(presets[index].displayName).tag(index)
-            }
+        // The sheet's own segments, as Send key's below (round 11b): the system's segmented picker drew a grey selection.
+        return SheetSegmented(L("常用按键", "Common keys"), selection: chosen, options: Array(presets.indices)) { index in
+            presets[index].displayName
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
         .fixedSize()
     }
 

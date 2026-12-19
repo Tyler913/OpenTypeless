@@ -190,6 +190,17 @@ These follow from how Windows works rather than from missing features:
   in a borderless window cut to that shape. Mica covers the whole window, so the glow round the capsule as a recording
   starts has a window of its own behind it.
 
+- **The quiet sheet (round 11)**: the settings pages (General, Shortcut, Vocabulary & Style, Apps, Providers, Models)
+  are flat sheets on `Sheet.Page`, the same design and tokens as macOS (`UI/DesignSystem.cs` `Sheet`, App.xaml's
+  `Sheet…Brush` brushes). `PageBase.IsSheet` turns it on: a plain 24 px title, 40 px margins, the system controls'
+  brushes re-keyed to the sheet's (`Sheet.PageResources`, WinUI's lightweight styling: buttons, pop-ups and fields
+  filled with no border, message bars flat). `CardSection` is a label and rows with a hairline on top of each, no card;
+  `CardRow` on a sheet draws no icon (`SheetLook`), and `Sheet.Shape` gives the controls at its end the sheet's 26 px
+  shape and the switch `SheetToggleSwitchStyle` (WinUI's ToggleSwitch re-templated to 28 × 16, the calm green on; in
+  high contrast the system switch stays). `SheetColumns` lays a page out in two columns from 860 px of content (General
+  uses it); `LandingRow` lets the search land on a setting drawn as a link inside another row (About's links). Home,
+  History's list, the sidebar, the capsule and the onboarding keep their own look.
+
 ## Verification
 
 - `windows/tests/TypelessCore.Tests`: xUnit tests, all Swift test cases ported (WAV, chunker, joiner, SSE, retry
@@ -213,7 +224,7 @@ These follow from how Windows works rather than from missing features:
 ## UI parity checklist
 
 - **Popover**: header (tile, name, status pill), setup warnings with Fix, last failed dictation with Retry, 5 recent items (click to copy, check mark; with none yet, "Hold [keys] and speak" and the tip), footer (Settings, History, Scratchpad, Paste last dictation, Undo last insertion, Quit); a right-click on a recent item offers Redo clean-up.
-- **General**: permissions, language (System or one of the nine UI languages), open at login (+ error / approval footer), restore clipboard, fit spacing and capitalisation to the surrounding text, press Return / Enter after inserting, spoken line breaks, sounds, maximum recording (1–60 min).
+- **General** (two columns on a wide window: permissions, inserting text, microphone, about | while recording, preferences, settings file, updates): permissions, language (System or one of the nine UI languages), open at login (+ error / approval footer), restore clipboard, fit spacing and capitalisation to the surrounding text, press Return / Enter after inserting, spoken line breaks, sounds, maximum recording (1–60 min).
 - **Shortcut**: current keys (large key caps), record / cancel, presets, how it works (with "Hold + Shift: translate" while translation mode is on, "Hold + Ctrl: edit the selection" while command mode is), edit selected text by voice (switch; switch key picker, with the clash with translation's named), finish and send (send key picker), more shortcuts (record / change / clear per action, refusal reason), warnings.
 - **Providers**: an expandable card for each provider set up (in use, with a key or address, or added): usage tags, configured pill, API key (password box + Paste), Base URL (+ Reset), get-a-key link, Test connection, what it does and Remove; **Add provider** under the cards, its flyout grouped by what the providers do.
 - **Models**: STT provider (or On-device, with the speech model's Download / progress and Cancel / Remove) / model (free text + browse, grouped by vendor when > 40) / spoken language; clean-up toggle / provider / model; backup model toggle / provider / model; missing-key banners.

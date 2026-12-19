@@ -272,8 +272,8 @@ private struct ProviderRow: View {
                 ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
-                // Monospaced inside the sheet's field (the field's own text style is the outer one).
-                .font(TextStyle.body.font().monospaced())
+                // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
+                .font(TextStyle.detail.font().monospaced())
                 .sheetField()
                 if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
@@ -287,11 +287,18 @@ private struct ProviderRow: View {
     private var actions: some View {
         HStack(spacing: Sheet.controlGap) {
             if let url = id.keysURL {
+                // A text link, as Remove and Windows draw it (round 11a M2): not the section's filled button.
                 Link(destination: url) {
-                    Label(L("获取 API Key", "Get an API key"), systemImage: "arrow.up.right.square")
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
+                    Label {
+                        Text(L("获取 API Key", "Get an API key"))
+                    } icon: {
+                        Image(systemName: "arrow.up.right")
+                            .font(.icon(IconSize.small, weight: .medium))
+                            .foregroundStyle(Sheet.secondary)
+                    }
                 }
+                .buttonStyle(SheetLinkButtonStyle(style: .detail))
+                .help(url.absoluteString)
             } else {
                 Text(id.isLocal
                      ? L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed")

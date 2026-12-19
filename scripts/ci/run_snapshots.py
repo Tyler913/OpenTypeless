@@ -12,6 +12,10 @@ the bare binary's aren't, the scenario is first tried again through LaunchServic
 window server, a capture that fails, a hang) is reported under "Live (best effort)" and doesn't fail the run, since a
 runner that can't capture windows mustn't turn CI red.
 
+The Windows app also writes `trimmed.txt` in each scenario (WO-55): every text block whose text is cut off with "…",
+as `<picture>\t<text>`, and `window-sizes.txt`, the sizes the settings window really had. Both are listed under
+"Trimmed text (Windows)" in the summary: report only, but a Windows scenario that ends without `trimmed.txt` fails.
+
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
@@ -98,6 +102,13 @@ SAMPLE_TIMINGS = {
 # format both apps record (16 kHz, mono, 16-bit PCM).
 RECORDING_SECONDS = 2
 RECORDING_RATE = 16_000
+
+# What the Windows app writes beside the pictures (WO-55): every text cut off with "…", one `<picture>\t<text>` a line;
+# and the sizes the settings window really had.
+TRIMMED = "trimmed.txt"
+WINDOW_SIZES = "window-sizes.txt"
+# How many trimmed texts the summary lists per scenario; the rest are in the artifact's trimmed.txt.
+TRIMMED_SHOWN = 40
 
 # The contact sheets: every image of a scenario at half size, its name under it, a few to a row, on neutral grey.
 SHEET_COLUMNS = 4
@@ -278,6 +289,54 @@ def write_contact_sheet(directory, language, live, path):
     return path
 
 
+def is_windows(executable):
+    """Whether `executable` is the Windows app (OpenTypeless.exe), which writes `trimmed.txt`."""
+    return executable.suffix.lower() == ".exe"
+
+
+def read_trimmed(directory):
+    """The texts the Windows app found cut off in a scenario (`trimmed.txt`): (picture, text) pairs, in its order. None
+    when the file isn't there."""
+    path = directory / TRIMMED
+    if not path.is_file():
+        return None
+    entries = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        picture, _, text = line.partition("\t")
+        entries.append((picture.strip(), text.strip()))
+    return entries
+
+
+def wide_size(directory):
+    """The first `wide-*` line of a Windows scenario's `window-sizes.txt` (what the wide window really was), or None."""
+    path = directory / WINDOW_SIZES
+    if not path.is_file():
+        return None
+    return next((line.strip() for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+                 if line.startswith("wide-")), None)
+
+
+def trimmed_report(results):
+    """The summary's section on cut-off text (WO-55), from [(scenario, entries or None, wide window line or None)]."""
+    lines = ["#### Trimmed text (Windows, report only)", "",
+             "Every `TextBlock` whose text is cut off with \"…\" (`IsTextTrimmed`) in each picture, from the app's "
+             f"`{TRIMMED}` (the whole list is in each scenario's folder of the snapshots artifact; at most "
+             f"{TRIMMED_SHOWN} are shown here per scenario). The wide window's real size is from `{WINDOW_SIZES}`.", ""]
+    for scenario, entries, wide in results:
+        size = f" — {wide}" if wide else ""
+        if entries is None:
+            lines.append(f"- **{scenario}**: no `{TRIMMED}`{size}")
+            continue
+        lines.append(f"- **{scenario}**: {len(entries)} trimmed{size}")
+        for picture, text in entries[:TRIMMED_SHOWN]:
+            lines.append(f"  - `{picture}`: {text}")
+        if len(entries) > TRIMMED_SHOWN:
+            lines.append(f"  - … and {len(entries) - TRIMMED_SHOWN} more in `{scenario}/{TRIMMED}`")
+    return "\n".join(lines) + "\n"
+
+
 def report(errors, live_errors, live, not_key=()):
     # Each scenario's pictures from its own language: English and German also scroll the long pages to their end
     # (WO-19 note 4), so the scenarios don't all write as many.
@@ -287,8 +346,9 @@ def report(errors, live_errors, live, not_key=()):
     text = "### Native UI rendering smoke test\n\n"
     text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
              f"data the dark ones have); {len(normal)} scenarios, {each} images each: every Settings "
-             "page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each "
-             "captured after resizing one window; Models with clean-up on a provider that has no key, the pipeline's "
+             "page at the one-column size, at the size the app opens at (1180 × 760, `default-*`), at the minimum "
+             "(`narrow-*`) and wide (`wide-*`, on Windows at least 1400 px at 1x), each captured after resizing one "
+             "window; Models with clean-up on a provider that has no key, the pipeline's "
              "warning beside a step that is set up (`warning-*`); in English and German the long pages scrolled to their end too "
              "(`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its "
              "results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first "
@@ -381,6 +441,8 @@ def main():
     not_key = []  # live windows that weren't key: unlike the rest of live_errors, these fail the run
     hung = False
     live_hung = False
+    windows = is_windows(executable)
+    trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -439,12 +501,19 @@ def main():
             else:
                 hung = True
         found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
+        if windows:
+            entries = read_trimmed(directory)
+            trimmed.append((scenario, entries, wide_size(directory)))
+            if entries is None and not process_errors:
+                found.append(f"{scenario}: missing {TRIMMED} (the Windows app writes it, empty when nothing is cut off)")
         # Outside the scenario's folder, so the inventory check never sees it.
         try:
             write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png")
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
     text = report(errors, live_errors, args.live, not_key)
+    if windows:
+        text += "\n\n" + trimmed_report(trimmed)
     if args.flicker:
         try:
             text += "\n\n" + run_flicker(executable, output)

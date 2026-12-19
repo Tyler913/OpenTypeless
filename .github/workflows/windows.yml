@@ -73,6 +73,13 @@ jobs:
           New-ItemProperty -Force $key -Name DumpType -PropertyType DWord -Value 1 | Out-Null
           New-ItemProperty -Force $key -Name DumpCount -PropertyType DWord -Value 10 | Out-Null
 
+      # The runner's 1024 × 768 screen held the wide pictures under the two columns' width (WO-55): raised first, the
+      # size obtained logged and on the summary page. Never fails; check_snapshots.py judges the pictures.
+      - name: Raise the display for the UI snapshots
+        timeout-minutes: 2
+        shell: pwsh
+        run: ../scripts/ci/raise_display.ps1
+
       # Exercise the actual portable ZIP on both native architectures, not just the publish staging folder. It is
       # unpacked into a folder with a space and Chinese in its name, like many users' folders.
       - name: Check portable package and all UI snapshots

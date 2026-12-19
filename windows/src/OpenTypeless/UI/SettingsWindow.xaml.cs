@@ -522,14 +522,15 @@ public sealed partial class SettingsWindow : Window
         var links = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = Space.XS,
+            // The links touch (each has its own hover square), as on macOS, so the version line keeps its room.
+            Spacing = 0,
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
                 AboutLink(github, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"), ProjectLinks.Repository),
-                AboutLink(Ui.Icon(Glyphs.News, IconSize.Small, Ui.Secondary), L("所有版本", "All releases"),
+                AboutLink(Ui.Icon(Glyphs.News, IconSize.Regular, Ui.Secondary), L("所有版本", "All releases"),
                           L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases),
-                AboutLink(Ui.Icon(Glyphs.Message, IconSize.Small, Ui.Secondary), L("报告问题", "Report an issue"),
+                AboutLink(Ui.Icon(Glyphs.Message, IconSize.Regular, Ui.Secondary), L("报告问题", "Report an issue"),
                           L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"), ProjectLinks.NewIssue),
             },
         };

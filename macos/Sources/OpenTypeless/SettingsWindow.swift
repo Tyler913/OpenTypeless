@@ -574,14 +574,17 @@ private struct SidebarAbout: View {
     @ObservedObject private var updater = Updater.shared
 
     var body: some View {
-        HStack(spacing: Space.xs) {
+        // The links touch (each has its own hover square), so the version line keeps its room and never truncates.
+        HStack(spacing: 0) {
             Text("OpenTypeless \(updater.currentVersionText)")
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
+                .fixedSize()
                 .help(UiLines.openSourceLicence)
                 .padding(.leading, Space.m)
-            Spacer(minLength: 0)
+                .layoutPriority(1)
+            Spacer(minLength: Space.xs)
             SidebarLink(title: L("项目主页", "Project page"), help: L("开源，MIT 许可证", "Open source, MIT licence"),
                         url: ProjectLinks.repository) {
                 if let image = LogoImages.image("github") {

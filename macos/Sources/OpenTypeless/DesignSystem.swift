@@ -1009,6 +1009,7 @@ struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @AccessibilityFocusState private var voiceOverFocus: Bool
 
     /// How far a grouped form's rows sit in from its sections' edges.
@@ -1026,7 +1027,8 @@ struct LandingTarget: ViewModifier {
             .background {
                 RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
                     .fill(Brand.selection)
-                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : 0)
+                    // On a sheet the rows have no inset: the soft selection reaches 8 past their ends.
+                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : onSheet ? -Space.s : 0)
                     .padding(.vertical, inForm ? -Space.s : 0)
                     .opacity(landing?.lit == true ? 1 : 0)
                     .allowsHitTesting(false)

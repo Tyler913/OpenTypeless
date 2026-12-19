@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using OpenTypeless.Services;
-using Windows.Foundation;
 
 namespace OpenTypeless.UI;
 
@@ -436,9 +435,9 @@ public sealed class SheetColumns : Panel
         }
     }
 
-    private bool TwoColumnsAt(double width) => !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
+    private static bool TwoColumnsAt(double width) => !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
 
-    private double ColumnWidth(double width, bool two) =>
+    private static double WidthOfColumn(double width, bool two) =>
         two ? Math.Max(0, (width - Sheet.Gutter) / 2) : double.IsInfinity(width) ? Sheet.SingleColumnMax : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
@@ -456,20 +455,20 @@ public sealed class SheetColumns : Panel
         return height;
     }
 
-    protected override Size MeasureOverride(Size availableSize)
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var two = TwoColumnsAt(availableSize.Width);
-        var column = ColumnWidth(availableSize.Width, two);
-        foreach (var child in Children) child.Measure(new Size(column, double.PositiveInfinity));
+        var column = WidthOfColumn(availableSize.Width, two);
+        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
         var height = two ? Math.Max(Stack(_left), Stack(_right)) : Stack(_left.Concat(_right));
         var width = two ? availableSize.Width : column;
-        return new Size(double.IsInfinity(width) ? column : width, height);
+        return new Windows.Foundation.Size(double.IsInfinity(width) ? column : width, height);
     }
 
-    protected override Size ArrangeOverride(Size finalSize)
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
     {
         var two = IsTwoColumns = TwoColumnsAt(finalSize.Width);
-        var column = ColumnWidth(finalSize.Width, two);
+        var column = WidthOfColumn(finalSize.Width, two);
         void Lay(IEnumerable<UIElement> items, double x)
         {
             var y = 0.0;
@@ -478,11 +477,11 @@ public sealed class SheetColumns : Panel
             {
                 if (item.Visibility != Visibility.Visible)
                 {
-                    item.Arrange(new Rect(x, y, 0, 0));
+                    item.Arrange(new Windows.Foundation.Rect(x, y, 0, 0));
                     continue;
                 }
                 if (any) y += Space.XL;
-                item.Arrange(new Rect(x, y, column, item.DesiredSize.Height));
+                item.Arrange(new Windows.Foundation.Rect(x, y, column, item.DesiredSize.Height));
                 y += item.DesiredSize.Height;
                 any = true;
             }

@@ -821,10 +821,16 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
+    /// The glyph is painted red itself (WO-52): through the button's role it came out near-white in the window's
+    /// pictures, invisible on the bar in Light mode. Dimmed with the bar's other actions when it's off.
     private var deleteButton: some View {
-        Button(role: .destructive) {
+        Button {
             if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
-        } label: { Image(systemName: "trash") }
+        } label: {
+            Image(systemName: "trash")
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Self.deleteRed)
+        }
             .disabled(files.isActive(record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
@@ -840,6 +846,10 @@ private struct HistoryDetail: View {
                          "Its recording is deleted too, so it can't be re-transcribed."))
             }
     }
+
+    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
+    /// system red in Dark mode.
+    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])

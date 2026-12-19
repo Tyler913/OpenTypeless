@@ -4,12 +4,12 @@ import Testing
 
 /// History's search index and its loading order at launch (WO-56). The same cases on Windows (HistorySearchTests.cs).
 @Suite struct HistorySearchTests {
-    private func index(_ documents: (String, [String])...) -> HistorySearchIndex {
+    private func makeIndex(_ documents: (String, [String])...) -> HistorySearchIndex {
         HistorySearchIndex().updated(documents.map { HistorySearchIndex.Document(id: $0.0, texts: $0.1) })
     }
 
     @Test func findsTextIgnoringCaseAccentsWidthAndSpacing() {
-        let index = index(("a", ["Meet at the Café", "meet at the cafe"]),
+        let index = makeIndex(("a", ["Meet at the Café", "meet at the cafe"]),
                           ("b", ["明天下午三点开会"]),
                           ("c", ["Line one\n\n  line two"]),
                           ("d", ["ＦＵＬＬ width"]))
@@ -22,26 +22,26 @@ import Testing
     }
 
     @Test func aBlankQueryIsNoSearch() {
-        let index = index(("a", ["text"]))
+        let index = makeIndex(("a", ["text"]))
         #expect(index.matches("") == nil)
         #expect(index.matches("  \n") == nil)
     }
 
     @Test func keepsTheDocumentsOrderAndCountsEachOnce() {
-        let index = index(("new", ["release notes", "release"]), ("mid", ["nothing"]), ("old", ["the release"]))
+        let index = makeIndex(("new", ["release notes", "release"]), ("mid", ["nothing"]), ("old", ["the release"]))
         #expect(index.matches("release") == ["new", "old"])
         #expect(index.count == 3)
     }
 
     @Test func aQueryDoesNotMatchAcrossTwoTextsOrTwoDocuments() {
-        let index = index(("a", ["ends with foo", "bar starts"]), ("b", ["baz"]))
+        let index = makeIndex(("a", ["ends with foo", "bar starts"]), ("b", ["baz"]))
         #expect(index.matches("foo bar") == [])
         #expect(index.matches("starts baz") == [])
         #expect(index.matches("bar") == ["a"])
     }
 
     @Test func aRebuildFollowsChangesAndRemovals() {
-        let index = index(("a", ["first draft"]), ("b", ["second"]))
+        let index = makeIndex(("a", ["first draft"]), ("b", ["second"]))
         let updated = index.updated([.init(id: "c", texts: ["a third draft"]), .init(id: "a", texts: ["first final"])])
         #expect(updated.matches("draft") == ["c"])
         #expect(updated.matches("f") == ["c", "a"])

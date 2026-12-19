@@ -7358,24 +7358,6 @@ extension Translations {
     "fr": "Enregistrements : {0}",
     "de": "Aufnahmen: {0}"
   },
-  "Right": {
-    "ja": "右",
-    "ko": "오른쪽",
-    "es": "derecha",
-    "pt": "direita",
-    "ru": "правый",
-    "fr": "droite",
-    "de": "rechts"
-  },
-  "Left": {
-    "ja": "左",
-    "ko": "왼쪽",
-    "es": "izquierda",
-    "pt": "esquerda",
-    "ru": "левый",
-    "fr": "gauche",
-    "de": "links"
-  },
   "No key needed": {
     "ja": "キー不要",
     "ko": "키 필요 없음",
@@ -7816,6 +7798,24 @@ extension Translations {
     "ru": "Нужна для подсчёта сэкономленного времени",
     "fr": "Sert à calculer le temps gagné",
     "de": "Damit wird die gesparte Zeit berechnet"
+  },
+  "How it works": {
+    "ja": "使い方",
+    "ko": "사용 방법",
+    "es": "Cómo funciona",
+    "pt": "Como funciona",
+    "ru": "Как это работает",
+    "fr": "Fonctionnement",
+    "de": "So funktioniert’s"
+  },
+  "Record": {
+    "ja": "記録",
+    "ko": "기록",
+    "es": "Grabar",
+    "pt": "Gravar",
+    "ru": "Записать",
+    "fr": "Enregistrer",
+    "de": "Aufnehmen"
   }
 }
 

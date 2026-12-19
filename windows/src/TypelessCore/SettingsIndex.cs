@@ -125,6 +125,8 @@ public static class SettingsIndex
         Row("general", ("关于", "About"), ("报告问题", "Report an issue"), "bug, issue, feedback, report, 反馈, 问题", Platform.Both),
         Page("shortcut", ("快捷键", "Shortcut"), "keyboard, keys, 按键", Platform.Both),
         Section("shortcut", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", Platform.Both),
+        Row("shortcut", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", Platform.Both),
+        Section("shortcut", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", Platform.Both),
         Section("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", Platform.Both),
         Row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", Platform.Both),
         Row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("切换键", "Switch key"), "modifier, key, 切换", Platform.Both),

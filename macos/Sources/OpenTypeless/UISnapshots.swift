@@ -394,7 +394,7 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .models, .apps]
+    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .apps] // Models fits one screen since round 11
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;
     /// check_snapshots.py's WIDE_PAGES): `wide-<lang>-<page>.png`, `narrow-<lang>-<page>.png`.

@@ -119,9 +119,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 49)
+        self.assertEqual(len(expected_files("en")), 48)
         resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-"))}
-        self.assertEqual(len(resized), 22)
+        self.assertEqual(len(resized), 21)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -315,7 +315,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"general", "shortcut", "providers", "style", "models", "apps"})
+        self.assertEqual(set(BOTTOM_PAGES), {"general", "shortcut", "providers", "style", "apps"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])

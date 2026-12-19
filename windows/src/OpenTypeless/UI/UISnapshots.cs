@@ -47,7 +47,7 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Providers, SettingsPage.Style, SettingsPage.Models, SettingsPage.Apps];
+        [SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Providers, SettingsPage.Style, SettingsPage.Apps];
 
     public static async Task Run(string directory)
     {

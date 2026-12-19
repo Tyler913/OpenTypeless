@@ -809,13 +809,16 @@ private struct DoneStep: View {
                     LargeKey(caps: ["esc"], held: false)
                 }
             }
+            // The three cards as tall as the tallest (WO-54: Hold to talk wraps to three lines, the others two): each
+            // fills the row's height, and the row is as tall as its tallest card.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 44)
     }
 }
 
 /// One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name in headline, a line
-/// in caption.
+/// in caption. It fills the height it's offered, so the three in a row stand equally tall.
 private struct GestureCard<Illustration: View>: View {
     let title: String
     let detail: String
@@ -838,7 +841,7 @@ private struct GestureCard<Illustration: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Space.m)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity, alignment: .top)
         .background(shape.fill(Theme.cardFill))
         .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
         .accessibilityElement(children: .combine)

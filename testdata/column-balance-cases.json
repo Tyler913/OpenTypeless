@@ -1,0 +1,13 @@
+{
+  "about": "WO-54: where the sections that close a two-column page go (ColumnBalance on both platforms). Each closing section, in order, goes under the column that ends higher (the left on a tie); a section of height 0 shows nothing, goes left and takes no gap. left/right are the columns' own heights, gap the space between sections; lanes 0 = left, 1 = right; ends are the columns' heights after.",
+  "cases": [
+    {"name": "nothing closes", "left": 300, "right": 200, "closing": [], "gap": 24, "lanes": [], "ends": [300, 200]},
+    {"name": "under the shorter right", "left": 354, "right": 333, "closing": [113], "gap": 24, "lanes": [1], "ends": [354, 470]},
+    {"name": "a tie goes left", "left": 200, "right": 200, "closing": [50], "gap": 24, "lanes": [0], "ends": [274, 200]},
+    {"name": "General: settings file and updates under the left", "left": 402, "right": 646, "closing": [74, 123], "gap": 24, "lanes": [0, 0], "ends": [647, 646]},
+    {"name": "greedy: the second crosses over", "left": 100, "right": 150, "closing": [100, 60], "gap": 24, "lanes": [0, 1], "ends": [224, 234]},
+    {"name": "an empty column takes no gap", "left": 0, "right": 120, "closing": [80], "gap": 24, "lanes": [0], "ends": [80, 120]},
+    {"name": "a hidden section takes no room", "left": 100, "right": 300, "closing": [0, 50], "gap": 24, "lanes": [0, 0], "ends": [174, 300]},
+    {"name": "both empty", "left": 0, "right": 0, "closing": [40, 40], "gap": 24, "lanes": [0, 1], "ends": [40, 40]}
+  ]
+}

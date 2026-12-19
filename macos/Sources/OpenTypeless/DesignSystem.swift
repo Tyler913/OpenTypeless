@@ -160,6 +160,57 @@ enum Surface {
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
 
+/// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
+/// (General, Shortcut, Vocabulary & Style, Apps, Providers, Models). A flat page with no cards: a plain title, quiet
+/// section labels, rows between hairlines, a control at each row's end. Home, the sidebar, the capsule and the onboarding
+/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `CardDivider`, `Card`, `Banner`, the
+/// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
+enum Sheet {
+    /// The page behind the sections.
+    static let page = Color.dynamic(light: 0xFBFBFA, dark: 0x151515) // token: sheet.page
+    /// The 1 px line on top of every row (and under a section's label, the first row's line).
+    static let hairline = Color.dynamic(light: 0xE8E8E6, dark: 0x262626) // token: sheet.hairline
+    /// A row's title, a control's value.
+    static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
+    /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.
+    static let secondary = Color.dynamic(light: 0x6B6B6B, dark: 0x9A9A9A) // token: sheet.secondary
+    /// The fill of a pop-up, a button and a field (no border).
+    static let controlFill = Color.dynamic(light: 0xEFEFEE, dark: 0x212121) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xE6E6E4, dark: 0x2A2A2A) // token: sheet.controlFillHover
+    /// An "on" switch's track and the selection: a calm green.
+    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// An "on" switch's knob, and text on an `accent` fill.
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
+    /// An "off" switch: a neutral track and knob.
+    static let switchOff = Color.dynamic(light: 0xD9D9D9, dark: 0x383838) // token: sheet.switchOff
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
+
+    /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
+    static let columnMax: CGFloat = 912 // metric: sheet.columnMax
+    static let padding: CGFloat = 40 // metric: sheet.padding
+    /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
+    /// below it, which is also how wide a page of one column gets.
+    static let twoColumnsFrom: CGFloat = 860 // metric: sheet.twoColumnsFrom
+    static let gutter: CGFloat = 48 // metric: sheet.gutter
+    static let singleColumnMax: CGFloat = 640 // metric: sheet.singleColumnMax
+    /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
+    static let titleTop: CGFloat = 8 // metric: sheet.titleTop
+    static let titleBottom: CGFloat = 28 // metric: sheet.titleBottom
+    /// Between a section's label and its first row's hairline.
+    static let labelGap: CGFloat = 8 // metric: sheet.labelGap
+    /// How far a folded group's rows are set in (`FoldRow`).
+    static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
+    /// A pop-up's, a button's and a field's height and corners.
+    static let controlHeight: CGFloat = 26 // metric: sheet.controlHeight
+    static let controlRadius: CGFloat = 8 // metric: sheet.controlRadius
+    /// Between two controls at a row's end.
+    static let controlGap: CGFloat = 10 // metric: sheet.controlGap
+    /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
+    static let switchWidth: CGFloat = 28 // metric: sheet.switchWidth
+    static let switchHeight: CGFloat = 16 // metric: sheet.switchHeight
+    static let switchKnob: CGFloat = 12 // metric: sheet.switchKnob
+}
+
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
 enum HUDColors {
     static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill
@@ -206,6 +257,12 @@ enum TextStyle {
     case caption
     /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
     case reading
+    /// 24 pt semibold, tight: a settings page's plain title on its sheet (round 11; Windows 24 px Semibold).
+    case pageTitle
+    /// 13 pt medium: a section's label on a sheet, in the secondary colour (round 11).
+    case sectionLabel
+    /// 12 pt: a row's short description under its title on a sheet (round 11), a link-like action.
+    case detail
 
     var size: CGFloat {
         switch self {
@@ -218,14 +275,18 @@ enum TextStyle {
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
+        case .pageTitle: return 24 // metric: text.pageTitle
+        case .sectionLabel: return 13 // metric: text.sectionLabel
+        case .detail: return 12 // metric: text.detail
         }
     }
 
     var weight: Font.Weight {
         switch self {
-        case .hero, .display, .stat, .title2, .title3, .headline: return .semibold
+        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle: return .semibold
         case .title: return .bold
-        case .body, .caption, .reading: return .regular
+        case .sectionLabel: return .medium
+        case .body, .caption, .reading, .detail: return .regular
         }
     }
 
@@ -262,6 +323,8 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
+        // −0.015 em, as the round 11 mockup sets the title.
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.36)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -367,6 +430,9 @@ enum RowMetrics {
     static let minHeightWithSubtitle: CGFloat = 56 // metric: row.minHeightWithSubtitle
     /// A row's padding above and below its content.
     static let verticalPadding: CGFloat = 8
+    /// A row on a sheet (round 11): no inset and no icon, at least 36 tall, 5 above and below its content.
+    static let sheetMinHeight: CGFloat = 36 // metric: row.sheetMinHeight
+    static let sheetVerticalPadding: CGFloat = 5 // metric: row.sheetVerticalPadding
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same

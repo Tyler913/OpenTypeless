@@ -316,6 +316,7 @@ private struct UpdatesSection: View {
                         .buttonStyle(SheetLinkButtonStyle(style: .body))
                     Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }
                 }
+                .fixedSize()
             }
         }
         .onAppear { diagnostics.refresh() }
@@ -369,18 +370,23 @@ private struct UpdatesSection: View {
     }
 }
 
-/// Where the app comes from (WO-24), last in General's left column: one row, the app's name and version with its licence
-/// under it, and at its end the repository, every release and where to report a problem as text links (round 11). Each
-/// link keeps its title as the settings search knows it and lights for a landing on it; what each opens is in its
-/// tooltip. The addresses are `ProjectLinks`'.
+/// Where the app comes from (WO-24), closing General: one row, the app's name and version, its licence under it, and
+/// under that the repository, every release and where to report a problem as text links (round 11a: at the row's end
+/// they were cut off in a column, "Report an iss…"). Each link keeps its title as the settings search knows it and lights
+/// for a landing on it; what each opens is in its tooltip. The addresses are `ProjectLinks`'.
 private struct AboutSection: View {
     @ObservedObject private var updater = Updater.shared
 
     var body: some View {
         CardSection(title: L("关于", "About")) {
-            CardRow(icon: "info.circle", title: "OpenTypeless \(updater.currentVersionText)",
-                    subtitle: UiLines.openSourceLicence) {
-                HStack(spacing: Sheet.controlGap) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("OpenTypeless \(updater.currentVersionText)")
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                Text(UiLines.openSourceLicence)
+                    .textStyle(.detail)
+                    .foregroundStyle(Sheet.secondary)
+                HStack(spacing: Space.l) {
                     AboutLink(title: L("项目主页", "Project page"),
                               help: L("开源，MIT 许可证", "Open source, MIT licence"),
                               action: L("打开项目主页", "Open the project page"),
@@ -394,7 +400,11 @@ private struct AboutSection: View {
                               action: L("报告问题", "Report an issue"),
                               url: ProjectLinks.newIssue)
                 }
+                .fixedSize()
             }
+            .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
+            .padding(.vertical, RowMetrics.sheetVerticalPadding)
+            .accessibilityElement(children: .contain)
         }
     }
 }

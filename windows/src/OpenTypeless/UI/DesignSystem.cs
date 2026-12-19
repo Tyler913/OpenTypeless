@@ -347,7 +347,10 @@ public static class Sheet
         else if (control.ReadLocalValue(Control.PaddingProperty) == DependencyProperty.UnsetValue) control.Padding = new Thickness(Space.M, 0, Space.M, 0);
     }
 
-    /// <summary>A link-like action at a row's end (§2: "Check now", "Project page"): text only, in the secondary colour.</summary>
+    /// <summary>
+    /// A link-like action at a row's end (§2: "Check now", "Project page"): text only, in the secondary colour. Its text
+    /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
+    /// </summary>
     public static Button Link(string text, Action click)
     {
         var label = Ui.Text(text, TextRole.Detail, SecondaryBrush);
@@ -355,6 +358,7 @@ public static class Sheet
         {
             Content = label,
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+            Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
             MinWidth = 0,
             MinHeight = ControlHeight,
             Height = ControlHeight,
@@ -1443,6 +1447,28 @@ public sealed class CardRow : UserControl
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }
+
+    /// <summary>
+    /// Something under the title and its line, at the row's leading edge (round 11a: About's links, which a column's width
+    /// cut off at the row's end). Null for none.
+    /// </summary>
+    public UIElement? Below
+    {
+        get => _below?.Content as UIElement;
+        set
+        {
+            if (_below == null)
+            {
+                if (value == null) return;
+                _below = new ContentPresenter { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0) };
+                _textStack.Children.Add(_below);
+            }
+            _below.Content = value;
+            _below.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private ContentPresenter? _below;
 
     public object? Trailing
     {

@@ -1513,7 +1513,8 @@ struct SheetButtonStyle: ButtonStyle {
     }
 }
 
-/// A link-like action on a sheet ("Check now", "Project page"): text only, secondary, `primary` under the pointer.
+/// A link-like action on a sheet ("Check now", "Project page"): text only, secondary, `primary` under the pointer. Its
+/// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail
 
@@ -1537,6 +1538,7 @@ struct SheetLinkButtonStyle: ButtonStyle {
                 .contentShape(Rectangle())
                 .opacity(isEnabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
+                .padding(.horizontal, -Space.xs)
         }
     }
 }

@@ -492,6 +492,9 @@ public sealed class ShortcutPage : PageBase
         var header = new CardRow { Glyph = Glyphs.Code, Title = L("用于启动器和脚本的链接", "Links for launchers and scripts") };
         var fold = new FoldGroup(header, new ContentControl { Content = count, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
         foreach (var link in AppLink.Examples) fold.Add(LinkRow(link));
+        // The fold's chevron button has 8 px of padding round its glyph: pulled out by that much, so the chevron ends on
+        // the column's edge with the copy buttons and every other control (round 11a).
+        if (header.Trailing is FrameworkElement end) end.Margin = new Thickness(0, 0, -Space.S, 0);
         fold.IsOpen = _linksOpen;
         fold.OpenChanged = open => _linksOpen = open;
         section.Body.Add(new CardDivider());
@@ -517,7 +520,8 @@ public sealed class ShortcutPage : PageBase
         };
         var glyph = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
         // Borderless (round 9): ten bordered boxes down the list were the heaviest thing on the page.
-        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S), VerticalAlignment = VerticalAlignment.Center };
+        // No padding on its right: the glyph ends on the column's edge, as every other control (round 11a: 15 px short).
+        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S, Space.S, 0, Space.S), VerticalAlignment = VerticalAlignment.Center };
         Borderless(copy);
         ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, L($"复制链接：{summary}", $"Copy link: {summary}"));

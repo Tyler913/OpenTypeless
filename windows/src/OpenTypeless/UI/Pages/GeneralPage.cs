@@ -333,37 +333,39 @@ public sealed class GeneralPage : PageBase
             Glyph = Glyphs.Export, Title = L("导出或导入设置", "Export or import settings"),
             Help = L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
                      "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file."),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { import, export } },
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { import, export } },
         };
     }
 
     /// <summary>
-    /// Where the app comes from (WO-24), last in the left column: one row (round 11, the mockup), the app's name and
-    /// version with its licence under it, and at its end the repository, every release and where to report a problem as
-    /// text links that open them in the browser (<see cref="ProjectLinks"/>). Each link keeps its title as the settings
-    /// search knows it (<see cref="LandingRow"/>), so a landing on it lights the row and focuses the link; what each opens
-    /// is in its tooltip, and for Narrator. As on macOS.
+    /// Where the app comes from (WO-24), closing the page: one row, the app's name and version, its licence under it, and
+    /// under that the repository, every release and where to report a problem as text links that open them in the browser
+    /// (<see cref="ProjectLinks"/>); round 11a: at the row's end they were cut off in a column. Each link keeps its title
+    /// as the settings search knows it (<see cref="LandingRow"/>), so a landing on it lights the row and focuses the link;
+    /// what each opens is in its tooltip, and for Narrator. As on macOS.
     /// </summary>
     private CardSection AboutSection()
     {
         var about = new CardSection { Title = L("关于", "About") };
+        var links = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.L,
+            Children =
+            {
+                AboutLink(L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
+                          L("打开项目主页", "Open the project page"), ProjectLinks.Repository),
+                AboutLink(L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
+                          L("打开所有版本", "Open all releases"), ProjectLinks.Releases),
+                AboutLink(L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+                          L("报告问题", "Report an issue"), ProjectLinks.NewIssue),
+            },
+        };
         about.Body.Add(new CardRow
         {
             Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}",
             Subtitle = UiLines.OpenSourceLicence,
-            Trailing = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Children =
-                {
-                    AboutLink(L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
-                              L("打开项目主页", "Open the project page"), ProjectLinks.Repository),
-                    AboutLink(L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
-                              L("打开所有版本", "Open all releases"), ProjectLinks.Releases),
-                    AboutLink(L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
-                              L("报告问题", "Report an issue"), ProjectLinks.NewIssue),
-                },
-            },
+            Below = links,
         });
         return about;
     }

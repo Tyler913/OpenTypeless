@@ -101,6 +101,8 @@ public sealed class HistoryPage : PageBase
     private string _size = "…";
     /// <summary>"Recordings: 1 month" at the end of the list's foot, opening the choices.</summary>
     private readonly TextBlock _retention = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    /// <summary>The waveform before "1 month" in the foot's short form, which keeps the subject (WO-52).</summary>
+    private readonly FontIcon _retentionIcon = Ui.Icon(Glyphs.Speech, IconSize.Small, Sheet.SecondaryBrush);
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -367,8 +369,8 @@ public sealed class HistoryPage : PageBase
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes ("128
     /// dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it (no fill or border
     /// until the pointer is over it). The count and the size are the facts and always show whole (round 11a): where
-    /// "Recordings: 1 month" doesn't fit beside them, the menu says only "1 month" (<see cref="FitFooter"/>), its name
-    /// and tooltip "Keep recordings". On the title's edge, as the hairlines above it.
+    /// "Recordings: 1 month" doesn't fit beside them, the menu says "1 month" after a waveform (<see cref="FitFooter"/>,
+    /// WO-52), its name "Keep recordings" and its tooltip the whole line. On the title's edge, as the hairlines above it.
     /// </summary>
     private Grid Footer()
     {
@@ -410,10 +412,17 @@ public sealed class HistoryPage : PageBase
         if (_footerRow is not { ActualWidth: > 0 } row || _retentionButton is not { } button) return;
         var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         _retention.Text = RetentionLine(_settings.HistoryRetention);
+        _retentionIcon.Visibility = Visibility.Collapsed;
+        ToolTipService.SetToolTip(button, L("保留录音", "Keep recordings"));
         _storage.Measure(unbounded);
         button.Measure(unbounded);
         if (_storage.DesiredSize.Width + row.ColumnSpacing + button.DesiredSize.Width > row.ActualWidth)
+        {
+            // The short form keeps its subject: a waveform before "1 month", the whole line on its tooltip (WO-52).
             _retention.Text = _settings.HistoryRetention.Label();
+            _retentionIcon.Visibility = Visibility.Visible;
+            ToolTipService.SetToolTip(button, RetentionLine(_settings.HistoryRetention));
+        }
     }
 
     /// <summary>"Recordings: 1 month" (Chinese: "录音保存 1 个月"); "Don't keep recordings" says itself.</summary>
@@ -428,9 +437,12 @@ public sealed class HistoryPage : PageBase
     private DropDownButton RetentionButton()
     {
         _retention.Text = RetentionLine(_settings.HistoryRetention);
+        _retentionIcon.VerticalAlignment = VerticalAlignment.Center;
+        _retentionIcon.Visibility = Visibility.Collapsed;
+        _retention.VerticalAlignment = VerticalAlignment.Center;
         var button = new DropDownButton
         {
-            Content = _retention,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _retentionIcon, _retention } },
             Padding = new Thickness(Space.XS, 2, Space.XS, 2),
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),

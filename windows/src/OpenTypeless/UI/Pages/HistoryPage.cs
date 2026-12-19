@@ -342,7 +342,7 @@ public sealed class HistoryPage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.RowTitle) },
+                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe file…"), TextRole.RowTitle) },
             },
         };
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -1049,19 +1049,21 @@ public sealed class HistoryPage : PageBase
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
-            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
             if (segment.Kind == CleanupDiff.Kind.Removed)
             {
-                run.Foreground = Ui.Secondary;
-                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+                AddStruck(text.Inlines, segment.Text, Ui.Secondary);
             }
-            else if (segment.Kind == CleanupDiff.Kind.Added)
+            else
             {
-                // Underlined on an amber tint: crimson read as an error (round 9 judge).
-                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
-                added.Add((offset, segment.Text.Length));
+                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
+                if (segment.Kind == CleanupDiff.Kind.Added)
+                {
+                    // Underlined on an amber tint: crimson read as an error (round 9 judge).
+                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+                    added.Add((offset, segment.Text.Length));
+                }
+                text.Inlines.Add(run);
             }
-            text.Inlines.Add(run);
             offset += segment.Text.Length;
             if (GapAfter(segments, i))
             {
@@ -1097,6 +1099,27 @@ public sealed class HistoryPage : PageBase
         var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
         return view;
+    }
+
+    /// <summary>
+    /// A removed run as runs: its words struck through in <paramref name="foreground"/>, the whitespace it starts and
+    /// ends with plain (<see cref="CleanupDiff.StrikeParts"/>; round 13a: "~~um so ~~I" ran into the next word). The
+    /// same characters as the run, so offsets after it don't move. As macOS' attributed text.
+    /// </summary>
+    internal static void AddStruck(Microsoft.UI.Xaml.Documents.InlineCollection inlines, string text, Microsoft.UI.Xaml.Media.Brush foreground)
+    {
+        var (lead, body, trail) = CleanupDiff.StrikeParts(text);
+        if (lead.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = lead });
+        if (body.Length > 0)
+        {
+            inlines.Add(new Microsoft.UI.Xaml.Documents.Run
+            {
+                Text = body,
+                Foreground = foreground,
+                TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough,
+            });
+        }
+        if (trail.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = trail });
     }
 
     /// <summary>
@@ -1876,7 +1899,7 @@ public sealed class HistoryPage : PageBase
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = L("转写文件", "Transcribe Files"),
+                Title = L("转写文件", "Transcribe files"),
                 Content = content,
                 PrimaryButtonText = L("开始转写", "Transcribe"),
                 CloseButtonText = L("取消", "Cancel"),

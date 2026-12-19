@@ -227,7 +227,7 @@ public sealed class ScratchpadWindow : Window
     /// </summary>
     private Button NewNoteButton()
     {
-        var name = L("新建笔记", "New Note");
+        var name = L("新建笔记", "New note");
         var add = new Button
         {
             Content = new StackPanel
@@ -268,11 +268,11 @@ public sealed class ScratchpadWindow : Window
         _edited.Margin = new Thickness(Space.S, 0, Space.S, 0);
         Grid.SetColumn(_edited, 1);
         header.Children.Add(_edited);
-        _copy = IconButton(Glyphs.Copy, L("复制笔记", "Copy Note"));
+        _copy = IconButton(Glyphs.Copy, L("复制笔记", "Copy note"));
         _copy.Click += (_, _) => CopyNote();
         Grid.SetColumn(_copy, 2);
         header.Children.Add(_copy);
-        _delete = IconButton(Glyphs.Delete, L("删除笔记", "Delete Note"));
+        _delete = IconButton(Glyphs.Delete, L("删除笔记", "Delete note"));
         _delete.Click += (_, _) => DeleteNote();
         Grid.SetColumn(_delete, 3);
         header.Children.Add(_delete);
@@ -324,7 +324,7 @@ public sealed class ScratchpadWindow : Window
         var none = Ui.Text(L("没有选中的笔记", "No note selected"), TextRole.Body, Ui.Secondary);
         none.HorizontalAlignment = HorizontalAlignment.Center;
         _empty.Children.Add(none);
-        var create = new Button { Content = L("新建笔记", "New Note"), HorizontalAlignment = HorizontalAlignment.Center };
+        var create = new Button { Content = L("新建笔记", "New note"), HorizontalAlignment = HorizontalAlignment.Center };
         create.Click += (_, _) => NewNote();
         _empty.Children.Add(create);
 
@@ -478,7 +478,7 @@ public sealed class ScratchpadWindow : Window
     /// </summary>
     private static StackPanel Row(ScratchpadNote note)
     {
-        var title = Ui.Text(note.IsBlank ? L("新笔记", "New Note") : note.Title, TextRole.Headline,
+        var title = Ui.Text(note.IsBlank ? L("新笔记", "New note") : note.Title, TextRole.Headline,
                             note.IsBlank ? Ui.Secondary : null);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 1;

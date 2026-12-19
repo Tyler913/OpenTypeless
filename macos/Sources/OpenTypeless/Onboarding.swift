@@ -342,16 +342,20 @@ private struct BeforeAfterCard: View {
     private let raw = UiLines.strengthSampleRaw
     private let cleaned = UiLines.strengthSamplePolished
 
-    /// The raw line's runs, each with the step at which it's struck (0: never). A removed run of whitespace goes with
-    /// the word before it, so each step strikes a word or a mark.
+    /// The raw line's runs, each with the step at which it's struck (0: never): each step strikes a removed run's words
+    /// or mark, and the whitespace round them stays plain.
     private var runs: [(text: String, step: Int)] {
         let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) ?? [CleanupDiff.Segment(.same, raw)]
         var runs: [(text: String, step: Int)] = []
         var step = 0
         for segment in segments where segment.kind != .added {
             if segment.kind == .removed {
-                if !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { step += 1 }
-                runs.append((segment.text, max(step, 1)))
+                // The words struck, the spaces round them never (round 13a: "~~um so ~~I").
+                let parts = CleanupDiff.strikeParts(segment.text)
+                if !parts.body.isEmpty { step += 1 }
+                if !parts.lead.isEmpty { runs.append((parts.lead, 0)) }
+                if !parts.body.isEmpty { runs.append((parts.body, step)) }
+                if !parts.trail.isEmpty { runs.append((parts.trail, 0)) }
             } else {
                 runs.append((segment.text, 0))
             }
@@ -597,7 +601,7 @@ private struct ModelSummary: View {
         let models = Onboarding.models(for: provider)
         VStack(alignment: .leading, spacing: Space.s) {
             Card {
-                row(icon: "waveform", title: L("语音转文字", "Speech-to-text"), model: models.stt)
+                row(icon: "waveform", title: L("语音转文字", "Speech to text"), model: models.stt)
                 CardDivider(inset: Self.textInset)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }

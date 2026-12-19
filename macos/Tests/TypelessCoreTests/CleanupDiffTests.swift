@@ -273,6 +273,23 @@ import Testing
         #expect(CleanupDiff.hasChanges(try #require(CleanupDiff.diff(raw: "hello", cleaned: "Hello"))))
     }
 
+    /// A strike covers the words, not the spaces round them (round 13a: "~~um so ~~I").
+    @Test func strikePartsLeaveTheEdgeSpacesUnstruck() throws {
+        func parts(_ text: String) -> [String] {
+            let p = CleanupDiff.strikeParts(text)
+            return [p.lead, p.body, p.trail]
+        }
+        #expect(parts("um so ") == ["", "um so", " "])
+        #expect(parts(" , uh,") == [" ", ", uh,", ""])
+        #expect(parts("\n嗯  ") == ["\n", "嗯", "  "])
+        #expect(parts("like") == ["", "like", ""])
+        #expect(parts(" ") == [" ", "", ""])
+        #expect(parts("") == ["", "", ""])
+        let segments = try #require(CleanupDiff.diff(raw: "um so I think we should, uh, ship it Friday",
+                                                     cleaned: "So I think we should ship it Friday.", ignoringCase: true))
+        for segment in segments { #expect(parts(segment.text).joined() == segment.text) }
+    }
+
     /// The strength samples: "so" → "So" is the same word, shown with the cleaned-up capital, not a strike and a re-add.
     @Test func ignoringCaseKeepsACapitalisedWord() throws {
         let segments = try #require(CleanupDiff.diff(raw: "um so I think we should, uh, ship it Friday",

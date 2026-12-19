@@ -160,7 +160,7 @@ struct HistoryPage: View {
     /// Transcribe File…: the head's action, and the empty page's.
     private var transcribeButton: some View {
         Button { picking = true } label: {
-            Label(L("转写文件…", "Transcribe File…"), systemImage: "doc.badge.plus").lineLimit(1)
+            Label(L("转写文件…", "Transcribe file…"), systemImage: "doc.badge.plus").lineLimit(1)
         }
         .fixedSize()
         .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -1083,8 +1083,12 @@ private enum CleanupView: Hashable {
             case .same:
                 break
             case .removed:
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             case .added:
                 // Amber, the voice colour, underlined: crimson read as an error (round 9 judge).
                 run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.voiceFill.opacity(0.18)
@@ -1218,7 +1222,7 @@ private struct FileImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("转写文件", "Transcribe Files")).textStyle(.title2)
+            Text(L("转写文件", "Transcribe files")).textStyle(.title2)
             Card {
                 ScrollView {
                     VStack(spacing: 0) {

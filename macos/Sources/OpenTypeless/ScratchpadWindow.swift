@@ -277,7 +277,7 @@ struct ScratchpadSidebar: View {
         }
         // ⌘N, now that New note is a toolbar button (toolbar items take no key equivalents): a button that isn't drawn.
         .background {
-            Button(L("新建笔记", "New Note")) {
+            Button(L("新建笔记", "New note")) {
                 model.deletedID = nil
                 model.selection = store.add()
                 model.focusEditor()
@@ -317,7 +317,7 @@ struct ScratchpadSidebar: View {
             model.selection = note.id
         } label: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(note.isBlank ? L("新笔记", "New Note") : note.title)
+                Text(note.isBlank ? L("新笔记", "New note") : note.title)
                     .textStyle(.headline)
                     .foregroundStyle(titleStyle)
                     .lineLimit(1)
@@ -393,7 +393,7 @@ struct ScratchpadDetail: View {
                 VStack(spacing: Space.m) {
                     Image(systemName: "note.text").font(.icon(IconSize.hero)).foregroundStyle(.tertiary)
                     Text(L("没有选中的笔记", "No note selected")).textStyle(.body).foregroundStyle(.secondary)
-                    Button(L("新建笔记", "New Note")) {
+                    Button(L("新建笔记", "New note")) {
                         model.selection = store.add()
                         model.focusEditor()
                     }
@@ -629,18 +629,18 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
         let symbol: String
         switch itemIdentifier {
         case Self.newNote:
-            title = L("新建笔记", "New Note")
+            title = L("新建笔记", "New note")
             symbol = "square.and.pencil"
             item.action = #selector(newNote(_:))
             item.toolTip = title + " (⌘N)"
         case Self.copy:
-            title = L("复制笔记", "Copy Note")
+            title = L("复制笔记", "Copy note")
             symbol = "doc.on.doc"
             item.action = #selector(copyNote(_:))
             item.toolTip = title
             copyItem = item
         case Self.delete:
-            title = L("删除笔记", "Delete Note")
+            title = L("删除笔记", "Delete note")
             symbol = "trash"
             item.action = #selector(deleteNote(_:))
             item.toolTip = title
@@ -672,9 +672,9 @@ final class ScratchpadToolbar: NSObject, NSToolbarDelegate, NSToolbarItemValidat
     @objc private func copyNote(_ sender: Any?) {
         guard let id = model.selection, let note = store.notes.note(id), !note.isBlank else { return }
         TextInserter.copyToClipboard(note.text)
-        copyItem?.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L("复制笔记", "Copy Note"))
+        copyItem?.image = NSImage(systemSymbolName: "checkmark", accessibilityDescription: L("复制笔记", "Copy note"))
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-            self?.copyItem?.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: L("复制笔记", "Copy Note"))
+            self?.copyItem?.image = NSImage(systemSymbolName: "doc.on.doc", accessibilityDescription: L("复制笔记", "Copy note"))
         }
     }
 

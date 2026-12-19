@@ -1466,15 +1466,6 @@
     "fr": "Tester",
     "de": "Testen"
   },
-  "Speech-to-text": {
-    "ja": "文字起こし",
-    "ko": "음성 인식",
-    "es": "Voz a texto",
-    "pt": "Voz para texto",
-    "ru": "Распознавание речи",
-    "fr": "Transcription",
-    "de": "Spracherkennung"
-  },
   "Speech to text": {
     "ja": "文字起こし",
     "ko": "음성 인식",
@@ -1871,7 +1862,7 @@
     "fr": "Ce qui est appris sur votre façon d'écrire s'affiche ici. Vous pouvez aussi le modifier.",
     "de": "Hier erscheint, was über deinen Schreibstil gelernt wurde. Du kannst es auch bearbeiten."
   },
-  "Learn Now": {
+  "Learn now": {
     "ja": "今すぐ学習",
     "ko": "지금 학습",
     "es": "Aprender ahora",
@@ -2096,7 +2087,7 @@
     "fr": "Vocabulaire et style",
     "de": "Vokabular & Stil"
   },
-  "Add API keys. Speech-to-text and clean-up can use different providers.": {
+  "Add API keys. Speech to text and clean-up can use different providers.": {
     "ja": "API キーを追加します。文字起こしと整形には別々のプロバイダを使えます。",
     "ko": "API 키를 추가하세요. 음성 인식과 다듬기에 서로 다른 제공업체를 쓸 수 있습니다.",
     "es": "Añade claves de API. Voz a texto y limpieza pueden usar proveedores distintos.",
@@ -3140,15 +3131,6 @@
     "fr": "Touches courantes",
     "de": "Häufige Tasten"
   },
-  "Right Alt is AltGr on German or French layouts": {
-    "ja": "ドイツ語やフランス語などの配列では右 Alt は AltGr",
-    "ko": "독일어·프랑스어 등의 자판에서 오른쪽 Alt는 AltGr",
-    "es": "En distribuciones como la alemana o la francesa, Alt derecha es AltGr",
-    "pt": "Em layouts como o alemão ou o francês, o Alt direito é AltGr",
-    "ru": "В немецкой, французской и подобных раскладках правый Alt — это AltGr",
-    "fr": "Sur les dispositions allemande ou française, Alt droite est AltGr",
-    "de": "Auf deutschen oder französischen Layouts ist die rechte Alt-Taste AltGr"
-  },
   "Ctrl + Alt shortcuts block AltGr characters": {
     "ja": "Ctrl + Alt のショートカットは AltGr の文字入力を妨げます",
     "ko": "Ctrl + Alt 단축키는 AltGr 문자 입력을 막습니다",
@@ -3347,7 +3329,7 @@
     "fr": "Son enregistrement est aussi supprimé : impossible de la retranscrire ensuite.",
     "de": "Die Aufnahme wird mitgelöscht und kann nicht neu transkribiert werden."
   },
-  "Transcribe File…": {
+  "Transcribe file…": {
     "ja": "ファイルを文字起こし…",
     "ko": "파일 변환…",
     "es": "Transcribir archivo…",
@@ -3383,7 +3365,7 @@
     "fr": "Déposez des fichiers audio ou vidéo pour les transcrire",
     "de": "Audio- oder Videodateien ablegen, um sie zu transkribieren"
   },
-  "Transcribe Files": {
+  "Transcribe files": {
     "ja": "ファイルを文字起こし",
     "ko": "파일 변환",
     "es": "Transcribir archivos",
@@ -4094,7 +4076,7 @@
     "fr": "Par exemple, dites « mon e-mail » pour insérer name@example.com",
     "de": "Sag zum Beispiel „meine E-Mail“, um name@example.com einzufügen"
   },
-  "Add Snippet": {
+  "Add snippet": {
     "ja": "スニペットを追加",
     "ko": "스니펫 추가",
     "es": "Añadir fragmento",
@@ -4202,7 +4184,7 @@
     "fr": "Bloc-notes",
     "de": "Notizblock"
   },
-  "New Note": {
+  "New note": {
     "ja": "新規メモ",
     "ko": "새 메모",
     "es": "Nueva nota",
@@ -4247,7 +4229,7 @@
     "fr": "Créée : {0}",
     "de": "Erstellt: {0}"
   },
-  "Copy Note": {
+  "Copy note": {
     "ja": "メモをコピー",
     "ko": "메모 복사",
     "es": "Copiar nota",
@@ -4256,7 +4238,7 @@
     "fr": "Copier la note",
     "de": "Notiz kopieren"
   },
-  "Delete Note": {
+  "Delete note": {
     "ja": "メモを削除",
     "ko": "메모 삭제",
     "es": "Eliminar nota",
@@ -5426,7 +5408,7 @@
     "fr": "Fonctionne sur cet ordinateur ; aucune clé API requise",
     "de": "Läuft auf diesem Computer; kein API-Schlüssel nötig"
   },
-  "Speech-to-text and clean-up": {
+  "Speech to text and clean-up": {
     "ja": "音声認識と整形",
     "ko": "음성 인식 및 정리",
     "es": "Voz a texto y limpieza",
@@ -5435,7 +5417,7 @@
     "fr": "Transcription et nettoyage",
     "de": "Spracherkennung und Bereinigung"
   },
-  "Speech-to-text only": {
+  "Speech to text only": {
     "ja": "音声認識のみ",
     "ko": "음성 인식 전용",
     "es": "Solo voz a texto",
@@ -5777,7 +5759,7 @@
     "fr": "{0} au total, reconnu gratuitement sur ce PC. Les silences sont ignorés.",
     "de": "Insgesamt {0}, kostenlos auf diesem PC erkannt. Stille wird übersprungen."
   },
-  "Used for speech-to-text and clean-up": {
+  "Used for speech to text and clean-up": {
     "ja": "音声認識と整形に使用中",
     "ko": "음성 인식 및 정리에 사용 중",
     "es": "Se usa para voz a texto y limpieza",
@@ -5786,7 +5768,7 @@
     "fr": "Utilisé pour la transcription et le nettoyage",
     "de": "Für Spracherkennung und Bereinigung verwendet"
   },
-  "Used for speech-to-text": {
+  "Used for speech to text": {
     "ja": "音声認識に使用中",
     "ko": "음성 인식에 사용 중",
     "es": "Se usa para voz a texto",
@@ -5804,7 +5786,7 @@
     "fr": "Utilisé pour le nettoyage",
     "de": "Für Bereinigung verwendet"
   },
-  "Can do speech-to-text and clean-up": {
+  "Can do speech to text and clean-up": {
     "ja": "音声認識と整形に対応",
     "ko": "음성 인식 및 정리 지원",
     "es": "Admite voz a texto y limpieza",
@@ -7864,5 +7846,14 @@
     "ru": "Ничего не найдено по запросу «{0}»",
     "fr": "Rien ne correspond à « {0} »",
     "de": "Nichts passt zu „{0}“"
+  },
+  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page.": {
+    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは下の強さで決まり（「語彙とスタイル」でも変更できます）、アプリごとの設定は「アプリ」ページで行えます。",
+    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 아래 강도로 정하고('어휘 및 스타일'에서도 변경 가능), 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
+    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide la intensidad de abajo (también en Vocabulario y estilo); cada app puede tener la suya en la página Apps.",
+    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade abaixo (também em Vocabulário e estilo); cada app pode ter a sua na página Apps.",
+    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень ниже (её можно изменить и в разделе «Словарь и стиль»); для отдельного приложения — на странице «Приложения».",
+    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. L’intensité ci-dessous règle à quel point il le modifie (aussi dans Vocabulaire et style) ; une app peut avoir la sienne dans la page Apps.",
+    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke darunter fest (auch unter Vokabular & Stil); eine App kann auf der Seite Apps ihre eigene haben."
   }
 }

@@ -28,7 +28,7 @@ public sealed class ProvidersPage : PageBase
     private readonly HashSet<ProviderId> _shown;
 
     public ProvidersPage(SettingsWindow window) : base(SettingsPage.Providers, help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                                                                                     "Add API keys. Speech-to-text and clean-up can use different providers.")
+                                                                                     "Add API keys. Speech to text and clean-up can use different providers.")
                                                                                    + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                                                                                 "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
@@ -174,12 +174,21 @@ public sealed class ProvidersPage : PageBase
     {
         var tile = ProviderMark.GlyphTile(Glyphs.Drive, MarkSide);
         var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
-                               ? L("用于语音转文字", "Used for speech-to-text")
+                               ? L("用于语音转文字", "Used for speech to text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
         var open = Sheet.Link(SettingsPage.Models.Title(), () =>
             _window.Land(new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("转写方式", "Engine"))));
         ToolTipService.SetToolTip(open, L("转写方式", "Engine"));
+        // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status). As macOS.
+        if (open.Content is TextBlock label)
+        {
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+            chevron.VerticalAlignment = VerticalAlignment.Center;
+            open.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { label, chevron } };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, label.Text);
+        }
         return RowGrid(tile, L("本机", "On-device"), line, open);
     }
 
@@ -266,7 +275,7 @@ public sealed class ProvidersPage : PageBase
     /// <summary>The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.</summary>
     internal static string GroupTitle(ProviderGroup group) => group switch
     {
-        ProviderGroup.Both => L("语音转文字和文字整理", "Speech-to-text and clean-up"),
+        ProviderGroup.Both => L("语音转文字和文字整理", "Speech to text and clean-up"),
         ProviderGroup.Chat => L("文字整理", "Clean-up"),
         ProviderGroup.Speech => L("语音转文字", "Speech to text"),
         _ => L("本机或自建服务", "On this computer or your own server"),
@@ -310,6 +319,8 @@ internal sealed class ProviderRow : UserControl
     private readonly Button _reset = new();
     /// <summary>The address's field: across both columns of its row's end while Reset is hidden, as macOS draws it.</summary>
     private TextBox? _url;
+    /// <summary>The address's field with its at-rest face over it (<see cref="AddressFace"/>): what takes the row's columns.</summary>
+    private Grid? _urlCell;
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
@@ -408,7 +419,7 @@ internal sealed class ProviderRow : UserControl
         }
         var resetShown = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
         _reset.Visibility = resetShown ? Visibility.Visible : Visibility.Collapsed;
-        if (_url != null) Grid.SetColumnSpan(_url, resetShown ? 1 : 2);
+        if (_urlCell != null) Grid.SetColumnSpan(_urlCell, resetShown ? 1 : 2);
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
@@ -423,11 +434,11 @@ internal sealed class ProviderRow : UserControl
     {
         var stt = _settings.SttProvider == _id;
         var chat = _settings.PolishEnabled && _settings.PolishProvider == _id;
-        if (stt && chat) return L("用于语音转文字和文字整理", "Used for speech-to-text and clean-up");
-        if (stt) return L("用于语音转文字", "Used for speech-to-text");
+        if (stt && chat) return L("用于语音转文字和文字整理", "Used for speech to text and clean-up");
+        if (stt) return L("用于语音转文字", "Used for speech to text");
         if (chat) return L("用于文字整理", "Used for clean-up");
-        if (_id.SupportsStt() && _id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up");
-        return _id.SupportsStt() ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only");
+        if (_id.SupportsStt() && _id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech to text and clean-up");
+        return _id.SupportsStt() ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only");
     }
 
     /// <summary>A field at a row's end on the sheet (round 11 §2): its fill from the page's resources, 26 tall, the row's text size.</summary>
@@ -444,11 +455,47 @@ internal sealed class ProviderRow : UserControl
     }
 
     /// <summary>
+    /// The address field with its value drawn over it at rest, cut with an ellipsis where it doesn't fit (round 13a: in
+    /// German at the narrow width a TextBox clipped "…/api/v1" mid-glyph). The field's own text is clear while it hasn't
+    /// the focus (its pointer-over colour too) and comes back with it, so a click edits as ever; the face lets clicks
+    /// through and isn't read by Narrator (the field is). The whole address in the tooltip. As macOS' address row.
+    /// </summary>
+    private static Grid AddressFace(TextBox url)
+    {
+        var face = Ui.Text("", TextRole.Detail, Sheet.PrimaryBrush);
+        face.FontFamily = url.FontFamily;
+        face.TextTrimming = TextTrimming.CharacterEllipsis;
+        face.TextWrapping = TextWrapping.NoWrap;
+        face.VerticalAlignment = VerticalAlignment.Center;
+        face.IsHitTestVisible = false;
+        // At the field's text inset: its 1 px border, then its padding.
+        face.Margin = new Thickness(url.Padding.Left + 1, 0, url.Padding.Right + 1, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(face, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        url.Resources["TextControlForegroundPointerOver"] = clear;
+        var focused = false;
+        void Show()
+        {
+            var atRest = !focused && url.Text.Length > 0;
+            face.Text = url.Text;
+            face.Visibility = atRest ? Visibility.Visible : Visibility.Collapsed;
+            if (atRest) url.Foreground = clear;
+            else url.ClearValue(Control.ForegroundProperty);
+            ToolTipService.SetToolTip(url, url.Text.Length > 0 ? url.Text : null);
+        }
+        url.GotFocus += (_, _) => { focused = true; Show(); };
+        url.LostFocus += (_, _) => { focused = false; Show(); };
+        url.TextChanged += (_, _) => Show();
+        Show();
+        return new Grid { Children = { url, face } };
+    }
+
+    /// <summary>
     /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
     /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
     /// begin at one x and the address runs to the edge while Reset is hidden (round 11a M3).
     /// </summary>
-    private static Grid FieldEnd(Control field, Button button)
+    private static Grid FieldEnd(FrameworkElement field, Button button)
     {
         var grid = new Grid
         {
@@ -533,6 +580,7 @@ internal sealed class ProviderRow : UserControl
         _url = url;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(url, UrlLabel);
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
+        _urlCell = AddressFace(url);
         _reset.Content = L("恢复默认", "Reset");
         _reset.Click += (_, _) =>
         {
@@ -542,7 +590,7 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            Trailing = FieldEnd(url, _reset),
+            Trailing = FieldEnd(_urlCell, _reset),
         });
 
         // The actions: link or hint, the test's result, Remove, Test.
@@ -626,8 +674,8 @@ internal sealed class ProviderRow : UserControl
 /// <summary>
 /// A provider's or a model maker's mark (3.0, the owner's ask): the company's own logo (<see cref="ModelLogo"/>, drawn from
 /// LobeHub's MIT icon set by <c>scripts/make_logos.py</c>) on a small neutral tile with a hairline edge, the same tile for
-/// every mark so a list of them reads as one. A provider with no logo in the set (Deepgram) keeps its letters, on the same
-/// neutral tile; Custom, any server of the user's own, a glyph ("&lt;/&gt;") on it, as On-device has. A model's mark goes
+/// every mark so a list of them reads as one. A provider with no logo in the set (Deepgram) has a glyph for what it does
+/// (speech, round 13a: "Dg" was the one monogram among real marks), on the same neutral tile; Custom, any server of the user's own, a glyph ("&lt;/&gt;") on it, as On-device has. A model's mark goes
 /// by the model's name ("claude-…" is Anthropic's whoever serves it), else its provider's. The same as macOS'
 /// <c>ProviderMark</c>.
 /// </summary>
@@ -659,7 +707,13 @@ internal static class ProviderMark
     public static Border Make(ProviderId id, double size)
     {
         if (ModelLogo.ForProvider(id) is { } logo) return LogoTile(logo, size);
-        return id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : LetterTile(Letters(id), size);
+        // Deepgram isn't in the set: a glyph for what it does (speech to text), not "Dg" among real marks (round 13a).
+        return id switch
+        {
+            ProviderId.Custom => GlyphTile(Glyphs.Code, size),
+            ProviderId.Deepgram => GlyphTile(Glyphs.Speech, size),
+            _ => LetterTile(Letters(id), size),
+        };
     }
 
     /// <summary>A model's mark: its maker's by its name (<see cref="ModelLogo.ForModel"/>), else its provider's.</summary>

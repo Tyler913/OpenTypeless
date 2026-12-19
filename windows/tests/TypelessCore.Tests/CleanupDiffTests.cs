@@ -268,6 +268,25 @@ public class CleanupDiffTests
         Assert.True(HasChanges(Diff("hello", "Hello")!));
     }
 
+    /// <summary>A strike covers the words, not the spaces round them (round 13a: "~~um so ~~I").</summary>
+    [Fact]
+    public void StrikePartsLeaveTheEdgeSpacesUnstruck()
+    {
+        Assert.Equal(("", "um so", " "), StrikeParts("um so "));
+        Assert.Equal((" ", ", uh,", ""), StrikeParts(" , uh,"));
+        Assert.Equal(("\n", "嗯", "  "), StrikeParts("\n嗯  "));
+        Assert.Equal(("", "like", ""), StrikeParts("like"));
+        Assert.Equal((" ", "", ""), StrikeParts(" "));
+        Assert.Equal(("", "", ""), StrikeParts(""));
+        // The pieces put back together are the run, and the diff's own segments don't change.
+        var segments = Diff("um so I think we should, uh, ship it Friday", "So I think we should ship it Friday.", ignoringCase: true)!;
+        foreach (var segment in segments)
+        {
+            var (lead, body, trail) = StrikeParts(segment.Text);
+            Assert.Equal(segment.Text, lead + body + trail);
+        }
+    }
+
     /// <summary>The strength samples: "so" → "So" is the same word, shown with the cleaned-up capital, not a strike and a re-add.</summary>
     [Fact]
     public void IgnoringCaseKeepsACapitalisedWord()

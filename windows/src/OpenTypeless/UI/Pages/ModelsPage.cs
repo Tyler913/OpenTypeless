@@ -444,7 +444,13 @@ public sealed class ModelsPage : PageBase
 
     private CardSection CleanUpSection()
     {
-        var polish = new CardSection { Title = CleanUpTitle };
+        // What clean-up does and where its strength lives, as Speech to text's ⓘ says how it transcribes (round 13a).
+        var polish = new CardSection
+        {
+            Title = CleanUpTitle,
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由下面的整理强度决定（「词汇与风格」页也能改），某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page."),
+        };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
         if (!_settings.PolishEnabled) mark.Opacity = 0.5;

@@ -163,12 +163,20 @@ public sealed class ShortcutPage : PageBase
     /// <summary>
     /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
     /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
-    /// the pointer). Under it the ready-made keys side by side, one click each. Then, with Right Alt, the AltGr note as a
-    /// row, as macOS sets its Fn hint (round 11a: as a filled message bar it broke the sheet).
+    /// the pointer). Under it the ready-made keys side by side, one click each. Under the section, what the key can be
+    /// and, with Right Alt, the AltGr caution, in the footer's caption (round 13a).
     /// </summary>
     private CardSection DictationSection(Hotkey hotkey)
     {
-        var section = new CardSection { Title = L("听写快捷键", "Dictation shortcut") };
+        // What the key can be, under the section that sets it (round 13a: it hung under How it works). With Right Alt,
+        // the AltGr caution under it in the same caption (round 13a: a full row read as primary text on any layout).
+        var footer = L("可以是单个修饰键（如 右 Ctrl、右 Alt），也可以是组合键（如 Alt + Space、F5）", "A single modifier (Right Ctrl, Right Alt…) or a combination (Alt + Space, F5…)");
+        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
+        {
+            footer += "\n" + L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+                               "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.");
+        }
+        var section = new CardSection { Title = L("听写快捷键", "Dictation shortcut"), Footer = footer };
         var recording = _recorder.IsRecording;
         var links = new List<Button>();
         if (recording)
@@ -190,15 +198,6 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, true,
                                      recording ? RecordingChip() : KeyMenu(hotkey)));
         section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
-        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
-        {
-            section.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.Info, Title = L("右 Alt 在德语、法语等布局里是 AltGr", "Right Alt is AltGr on German or French layouts"),
-                Help = L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
-                         "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
-            });
-        }
         return section;
     }
 
@@ -410,15 +409,11 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>
     /// How the dictation key works, as a legend (round 11): hold, tap, Esc, each with its keys at the row's end; what the
-    /// key can be under them. What the round 9 hero said in a line, and its "?" at length. As on macOS.
+    /// key can be is the Dictation shortcut section's footer. What the round 9 hero said in a line, and its "?" at length. As on macOS.
     /// </summary>
     private static CardSection UsageSection(Hotkey hotkey)
     {
-        var section = new CardSection
-        {
-            Title = L("用法", "How it works"),
-            Footer = L("可以是单个修饰键（如 右 Ctrl、右 Alt），也可以是组合键（如 Alt + Space、F5）", "A single modifier (Right Ctrl, Right Alt…) or a combination (Alt + Space, F5…)"),
-        };
+        var section = new CardSection { Title = L("用法", "How it works") };
         section.Body.Add(new CardRow
         {
             Title = L("按住说话", "Hold to talk"),

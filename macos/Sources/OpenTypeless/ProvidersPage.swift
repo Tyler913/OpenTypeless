@@ -26,7 +26,7 @@ struct ProvidersPage: View {
     var body: some View {
         PageScaffold(page: .providers,
                      help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                             "Add API keys. Speech-to-text and clean-up can use different providers.")
+                             "Add API keys. Speech to text and clean-up can use different providers.")
                          + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                        "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
@@ -171,7 +171,7 @@ extension ProviderGroup {
     /// The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.
     var title: String {
         switch self {
-        case .both: return L("语音转文字和文字整理", "Speech-to-text and clean-up")
+        case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
         case .local: return L("本机或自建服务", "On this computer or your own server")
@@ -198,6 +198,7 @@ private struct ProviderRow: View {
     @State private var testResult: (ok: Bool, text: String, color: Color)?
     @State private var testing = false
     @FocusState private var keyFocused: Bool
+    @FocusState private var addressFocused: Bool
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this provider: its name as the section, no row.
@@ -297,8 +298,15 @@ private struct ProviderRow: View {
         }
     }
 
+    /// The address, and at rest (not being edited) its value drawn over the field cut in the middle where it doesn't fit,
+    /// "https://openrou…/api/v1" (round 13a: in German at the narrow width the field clipped it mid-glyph). The field's
+    /// own text is clear meanwhile and comes back with the focus, so a click edits as ever; the face lets clicks through
+    /// and VoiceOver reads the field. The whole address in the tooltip. Windows draws the same face, cut at the end.
     private var addressRow: some View {
-        CardRow(title: L("接口地址", "Base URL")) {
+        let address = settings.baseURL(for: id)
+        let atRest = !addressFocused && !address.isEmpty
+        let font = TextStyle.detail.font().monospaced()
+        return CardRow(title: L("接口地址", "Base URL")) {
             HStack(spacing: Sheet.controlGap) {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },
@@ -307,8 +315,23 @@ private struct ProviderRow: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
-                .font(TextStyle.detail.font().monospaced())
+                .font(font)
+                .foregroundStyle(atRest ? Color.clear : Sheet.primary)
+                .focused($addressFocused)
                 .sheetField()
+                .overlay(alignment: .leading) {
+                    if atRest {
+                        Text(verbatim: address)
+                            .font(font)
+                            .foregroundStyle(Sheet.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .padding(.horizontal, Space.s)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .help(address)
                 if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }
@@ -373,12 +396,12 @@ private struct ProviderRow: View {
         let stt = settings.speechEngine == .provider && settings.sttProvider == id
         let chat = settings.polishEnabled && settings.polishProvider == id
         switch (stt, chat) {
-        case (true, true): return L("用于语音转文字和文字整理", "Used for speech-to-text and clean-up")
-        case (true, false): return L("用于语音转文字", "Used for speech-to-text")
+        case (true, true): return L("用于语音转文字和文字整理", "Used for speech to text and clean-up")
+        case (true, false): return L("用于语音转文字", "Used for speech to text")
         case (false, true): return L("用于文字整理", "Used for clean-up")
         case (false, false):
-            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
-            return id.supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
+            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech to text and clean-up") }
+            return id.supportsSTT ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only")
         }
     }
 
@@ -435,16 +458,26 @@ private struct OnDeviceRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
                 Text(settings.speechEngine == .onDevice
-                     ? L("用于语音转文字", "Used for speech-to-text")
+                     ? L("用于语音转文字", "Used for speech to text")
                      : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
                     .textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
             }
             Spacer(minLength: Space.l)
-            Button(SettingsPage.models.title) {
+            // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status).
+            Button {
                 navigation.land(on: SettingsAnchor(page: .models, section: L("语音转文字", "Speech to text"),
                                                    row: L("转写方式", "Engine")))
+            } label: {
+                HStack(spacing: Space.xs) {
+                    Text(SettingsPage.models.title)
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
             }
             .buttonStyle(SheetLinkButtonStyle(style: .body))
+            .accessibilityLabel(SettingsPage.models.title)
             .help(L("转写方式", "Engine"))
         }
         .padding(.vertical, Space.s)

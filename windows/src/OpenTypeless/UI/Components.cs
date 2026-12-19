@@ -821,13 +821,9 @@ public static class StrengthText
         {
             for (var i = 0; i < segments.Count; i++)
             {
-                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
-                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed)
-                {
-                    run.Foreground = Sheet.SecondaryBrush;
-                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
-                }
-                text.Inlines.Add(run);
+                // The words struck, the spaces round them plain, as History draws them.
+                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed) HistoryPage.AddStruck(text.Inlines, segments[i].Text, Sheet.SecondaryBrush);
+                else text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text });
                 if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
             }
         }

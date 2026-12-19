@@ -1660,6 +1660,180 @@ struct SheetColumnsLayout: Layout {
     }
 }
 
+// MARK: - Bounded lists (WO-51)
+
+/// How far a list of rows may grow on a page (WO-51): no section grows with its data, so a page keeps its proportions
+/// with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column past the other. The same
+/// numbers on Windows (`BoundedList`).
+enum BoundedListMetrics {
+    /// The most a list shows before it scrolls inside its panel: about seven rows, so the row cut by the edge says there
+    /// is more.
+    static let maxHeight: CGFloat = 340 // metric: list.maxHeight
+    /// A list whose rows open in place (a provider's key, an app's settings, a snippet's editor): room for one open row.
+    static let tallMaxHeight: CGFloat = 520 // metric: list.maxHeightTall
+    /// From this many rows a list has a search field over it.
+    static let searchFrom = 9 // metric: list.searchFrom
+    /// The fade over an edge with more rows past it.
+    static let edgeFade: CGFloat = 24 // metric: list.edgeFade
+}
+
+/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows, a hairline between
+/// them, as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
+/// fade over the edge that has more rows past it. From `BoundedListMetrics.searchFrom` rows it has a search field over
+/// it (`searchKey` gives an item's text, `ListFilter` keeps the rows it finds), unless the page filters it from a field
+/// of its own (`query`, the vocabulary's add field). `divided`: rows stand above it in the section, so a hairline goes on
+/// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
+/// it, when it changes (a row just opened or added). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
+struct BoundedList<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    var searchPrompt: String = ""
+    var searchKey: ((Item) -> String)? = nil
+    /// The page's own field's text, filtering the list in place of a field of the list's own.
+    var query: String? = nil
+    var maxHeight: CGFloat = BoundedListMetrics.maxHeight
+    var divided = false
+    var reveal: Item.ID? = nil
+    @ViewBuilder var row: (Item) -> Row
+
+    @State private var ownQuery = ""
+    /// The rows' height as last measured; until then, a sheet row's each.
+    @State private var contentHeight: CGFloat?
+    @State private var edges = ScrollEdges()
+
+    private struct ScrollEdges: Equatable {
+        var top = false
+        var bottom = false
+    }
+
+    /// The list's own search field shows: long enough, or something is typed in it (so removing a row while searching
+    /// doesn't take the field away under the pointer).
+    private var searches: Bool {
+        query == nil && searchKey != nil && (items.count >= BoundedListMetrics.searchFrom || !ownQuery.isEmpty)
+    }
+
+    private var shown: [Item] {
+        guard let searchKey else { return items }
+        let text = query ?? (searches ? ownQuery : "")
+        return ListFilter.filter(items, query: text, key: searchKey)
+    }
+
+    var body: some View {
+        let shown = shown
+        let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
+        let scrolls = natural > maxHeight + 1
+        VStack(alignment: .leading, spacing: 0) {
+            if searches {
+                if divided { CardDivider() }
+                SheetSearchField(prompt: searchPrompt, text: $ownQuery)
+                    .padding(.vertical, RowMetrics.sheetVerticalPadding)
+            }
+            if !items.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                                if index > 0 || divided || searches { CardDivider() }
+                                row(item).id(item.id)
+                            }
+                            if shown.isEmpty, query == nil {
+                                if divided || searches { CardDivider() }
+                                Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
+                                    .textStyle(.detail)
+                                    .foregroundStyle(Sheet.secondary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
+                            }
+                        }
+                        // The scroller stands at the panel's edge, and a row's hover fill reaching past its ends isn't
+                        // cut: the scroll view takes the panel's inset back, and its rows keep it.
+                        .padding(.horizontal, Sheet.panelInset)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    }
+                    .padding(.horizontal, -Sheet.panelInset)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(scrolls ? .automatic : .never)
+                    .frame(height: min(natural, maxHeight))
+                    .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+                        let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                        return ScrollEdges(top: offset > 1,
+                                           bottom: offset + geometry.containerSize.height < geometry.contentSize.height - 1)
+                    } action: { _, new in
+                        edges = new
+                    }
+                    .overlay(alignment: .top) { EdgeFade(towardTop: true).opacity(scrolls && edges.top ? 1 : 0) }
+                    .overlay(alignment: .bottom) { EdgeFade(towardTop: false).opacity(scrolls && edges.bottom ? 1 : 0) }
+                    .animation(Motion.reduced ? nil : Motion.quick, value: edges)
+                    .onChange(of: reveal) { _, id in
+                        guard let id else { return }
+                        // After the row has opened, so the scroll knows its height; the least scroll that shows it.
+                        DispatchQueue.main.async {
+                            withAnimation(Motion.reduced ? nil : Motion.standard) { proxy.scrollTo(id) }
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The panel's colour fading to nothing over the list's edge, the panel's whole width; never in the way of a click.
+    private struct EdgeFade: View {
+        let towardTop: Bool
+
+        var body: some View {
+            LinearGradient(colors: [Sheet.panel, Sheet.panel.opacity(0)],
+                           startPoint: towardTop ? .top : .bottom, endPoint: towardTop ? .bottom : .top)
+                .frame(height: BoundedListMetrics.edgeFade)
+                .padding(.horizontal, -Sheet.panelInset)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A list's search field on a sheet (WO-51): a magnifier and the text on the control fill, the control's height and
+/// corners, an accent ring while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
+struct SheetSearchField: View {
+    let prompt: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.primary)
+                .multilineTextAlignment(.leading)
+                .focused($focused)
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.icon(IconSize.small, weight: .medium))
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(L("清除", "Clear"))
+                .accessibilityLabel(L("清除", "Clear"))
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
+        .background(shape.fill(Sheet.controlFill))
+        .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1))
+        .contentShape(shape)
+        .onTapGesture { focused = true }
+        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+    }
+}
+
 extension String {
     /// The text on one line, for a preview of a line or two: a dictation's own line breaks (a list, paragraphs) would
     /// otherwise end the preview at its first line and leave the next one empty.

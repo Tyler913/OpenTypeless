@@ -57,6 +57,7 @@ public static class UISnapshots
         Permissions.AssumeGranted = args.Contains("--demo");
         var bottom = args.Contains("--bottom");
         var links = args.Contains("--links");
+        var crowded = args.Contains("--crowded");
         var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         AppLanguage[] languages = Localization.ParseLanguage(lang) is var one and not AppLanguage.System
             ? [one]
@@ -116,6 +117,13 @@ public static class UISnapshots
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
                 await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-models.png"));
+                if (crowded)
+                {
+                    var (_, wideWidth, wideHeight) = SettingsSizes[0];
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(wideWidth * scale), (int)Math.Round(wideHeight * scale)));
+                    await CaptureCrowded(window, directory, language, sizes);
+                }
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -333,6 +341,87 @@ public static class UISnapshots
         {
             settings.PolishProvider = provider;
             settings.PolishModel = model;
+        }
+    }
+
+    /// <summary>
+    /// The pages with lists that grow with the user's data (check_snapshots.py's CROWDED_PAGES): with <c>--crowded</c>
+    /// (run_snapshots.py passes it in the English scenarios), each is also captured wide with far more in its lists than
+    /// anyone starts with, as <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51), so a judge sees every list stay bounded.
+    /// </summary>
+    private static readonly SettingsPage[] CrowdedPages = [SettingsPage.Providers, SettingsPage.Style, SettingsPage.Apps];
+
+    /// <summary>
+    /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's search
+    /// threshold), as if each had been added; nothing is saved. Empty otherwise. As macOS.
+    /// </summary>
+    public static IReadOnlyCollection<ProviderId> CrowdedProviders { get; private set; } = [];
+
+    /// <summary>
+    /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
+    /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// </summary>
+    private static async Task CaptureCrowded(SettingsWindow window, string directory, AppLanguage language, List<string> sizes)
+    {
+        string[] terms =
+        [
+            "Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
+            "Linear", "Vercel", "Supabase", "Tailwind", "TypeScript", "WebAssembly", "Grafana", "Prometheus",
+            "Terraform", "Datadog", "Sentry", "Cloudflare", "Redis", "Kafka", "GraphQL", "Svelte", "Next.js",
+            "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
+            "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
+            "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
+            "Hong Tyler", "欧阳娜娜", "罗技", "张小龙", "小红书",
+        ];
+        var now = DateTimeOffset.Now;
+        var learned = Enumerable.Range(0, 14).Select(index => new LearnedTerm
+        {
+            Term = terms[index * 3 % terms.Length],
+            HeardAs = [$"{terms[index * 3 % terms.Length].ToLowerInvariant()} one"],
+            Date = now.AddDays(-index),
+        }).ToList();
+        var snippets = Enumerable.Range(1, 14).Select(index => new Snippet
+        {
+            Id = $"crowded-snippet-{index}",
+            Trigger = $"snippet {index}",
+            Expansion = $"The text snippet {index} puts in, on one line or several.",
+        }).ToList();
+        string[] apps =
+        [
+            "Slack", "Outlook", "Terminal", "Teams", "WeChat", "Notion", "Linear", "Figma", "Visual Studio", "Edge",
+            "Chrome", "Arc", "Telegram", "Discord", "Zoom", "Word", "Excel", "Obsidian", "Cursor", "VS Code",
+            "PowerPoint", "OneNote", "Notepad", "Thunderbird",
+        ];
+        var profiles = apps.Select((name, index) => new AppProfile
+        {
+            Id = $"crowded-app-{index}",
+            App = name.ToLowerInvariant().Replace(" ", "") + ".exe",
+            Name = name,
+            PressEnter = index % 3 == 0 ? true : null,
+        }).ToList();
+        var restore = AppSettings.Shared.ShowCrowdedSamples(terms, learned, snippets, profiles);
+        CrowdedProviders =
+        [
+            ProviderId.OpenAI, ProviderId.Groq, ProviderId.DeepSeek, ProviderId.Gemini, ProviderId.Anthropic,
+            ProviderId.Mistral, ProviderId.XAI, ProviderId.DashScope, ProviderId.Zhipu, ProviderId.Moonshot,
+        ];
+        try
+        {
+            foreach (var page in CrowdedPages)
+            {
+                window.Navigate(page);
+                await Task.Delay(900);
+                var name = $"crowded-{language.RawValue()}-{page.RawValue()}.png";
+                sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                          + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+                await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            }
+        }
+        finally
+        {
+            restore();
+            CrowdedProviders = [];
+            AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
     }
 

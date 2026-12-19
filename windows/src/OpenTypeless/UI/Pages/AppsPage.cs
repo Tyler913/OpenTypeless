@@ -51,20 +51,27 @@ public sealed class AppsPage : PageBase
         var columns = new SheetColumns();
         var section = new CardSection { Title = L("应用配置", "App profiles") };
         section.Body.Add(AddRow());
+        // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
+        // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
+        var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
         foreach (var profile in _settings.AppProfiles)
         {
             var open = profile.Id == _expanded;
             var row = ProfileRow(profile, open, out var summary);
+            var key = $"{profile.Name} {profile.App}";
             if (!open)
             {
-                section.Body.Add(row);
+                list.Add(row, key);
                 continue;
             }
-            // The row and its settings are one item of the section: the hairline over the row is the section's, the ones
-            // in the fold start at its indent.
+            // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
+            // the fold start at its indent.
             var fold = new AppProfileFold(profile, changed => summary.Text = AppProfileFold.Summary(changed), Close, Close);
-            section.Body.Add(new StackPanel { Children = { row, fold } });
+            var item = new StackPanel { Children = { row, fold } };
+            list.Add(item, key);
+            list.Reveal(item);
         }
+        section.Body.Add(list);
         columns.Left.Add(section);
         columns.Right.Add(RecommendedSection());
         UseColumns(columns);

@@ -113,6 +113,7 @@ enum UISnapshots {
                     }
                 }
             }
+            if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
                 // missing, and the rest of the live run goes on.
@@ -395,6 +396,60 @@ enum UISnapshots {
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
     static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .apps] // Models fits one screen since round 11
+
+    /// `--crowded` (WO-51; run_snapshots.py passes it in the English scenarios): `crowdedPages` are also captured wide
+    /// with far more in their lists than anyone starts with, as `crowded-<lang>-<page>.png`, so a judge sees that every
+    /// list stays bounded. Not in a `--live` run.
+    static var crowded: Bool { CommandLine.arguments.contains("--crowded") && !live }
+
+    /// The pages with lists that grow with the user's data (check_snapshots.py's CROWDED_PAGES).
+    static let crowdedPages: [SettingsPage] = [.providers, .style, .apps]
+
+    /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's
+    /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
+    nonisolated(unsafe) static var crowdedProviders: Set<ProviderID> = []
+
+    /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
+    /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let terms = ["Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
+                     "Linear", "Vercel", "Supabase", "Tailwind", "TypeScript", "WebAssembly", "Grafana", "Prometheus",
+                     "Terraform", "Datadog", "Sentry", "Cloudflare", "Redis", "Kafka", "GraphQL", "Svelte", "Next.js",
+                     "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
+                     "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
+                     "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
+                     "Hong Tyler", "欧阳娜娜", "罗技", "张小龙", "小红书"]
+        let now = Date()
+        let learned = (0..<14).map { index in
+            LearnedTerm(term: terms[index * 3 % terms.count], heardAs: ["\(terms[index * 3 % terms.count].lowercased()) one"],
+                        date: now.addingTimeInterval(-Double(index) * 86_400))
+        }
+        let snippets = (1...14).map { index in
+            Snippet(id: "crowded-snippet-\(index)", trigger: "snippet \(index)",
+                    expansion: "The text snippet \(index) puts in, on one line or several.")
+        }
+        let apps = ["Slack", "Mail", "Terminal", "Messages", "WeChat", "Notion", "Linear", "Figma", "Xcode", "Safari",
+                    "Chrome", "Arc", "Telegram", "Discord", "Zoom", "Teams", "Outlook", "Obsidian", "Cursor", "VS Code",
+                    "Pages", "Keynote", "Notes", "Reminders"]
+        let profiles = apps.enumerated().map { index, name in
+            AppProfile(id: "crowded-app-\(index)", app: "com.example.\(name.lowercased().replacingOccurrences(of: " ", with: ""))",
+                       name: name, pressEnter: index % 3 == 0)
+        }
+        let restore = settings.showCrowdedSamples(vocabulary: terms, learned: learned, snippets: snippets, profiles: profiles)
+        crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
+        defer {
+            restore()
+            crowdedProviders = []
+            settings.showSampleAppProfiles(sampleAppProfiles)
+        }
+        for page in crowdedPages {
+            let navigation = SettingsNavigation()
+            navigation.page = page
+            try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                     to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
+        }
+    }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;
     /// check_snapshots.py's WIDE_PAGES): `wide-<lang>-<page>.png`, `narrow-<lang>-<page>.png`.

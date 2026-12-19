@@ -32,12 +32,17 @@ struct AppsPage: View {
             SheetColumns {
                 CardSection(title: L("应用配置", "App profiles")) {
                     AddAppRow { showAddMenu() }
-                    ForEach(settings.appProfiles) { profile in
-                        CardDivider()
-                        AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
-                        if expanded == profile.id {
-                            AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
-                                .transition(.opacity)
+                    // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
+                    // a search field over it once there are enough, so forty apps don't run the column down the page.
+                    BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
+                                searchKey: { "\($0.name) \($0.app)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
+                                divided: true, reveal: expanded) { profile in
+                        VStack(alignment: .leading, spacing: 0) {
+                            AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
+                            if expanded == profile.id {
+                                AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
+                                    .transition(.opacity)
+                            }
                         }
                     }
                 }

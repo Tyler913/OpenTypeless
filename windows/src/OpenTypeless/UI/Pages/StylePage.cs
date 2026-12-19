@@ -34,9 +34,8 @@ public sealed class StylePage : PageBase
     private StackPanel? _addRow;
     /// <summary>The last row: how many terms the vocabulary holds, with Import and Export.</summary>
     private CardRow? _countRow;
-    private bool _showAllTerms;
-    /// <summary>How many terms show before "Show all": the newest ones.</summary>
-    private const int TermsShown = 12;
+    /// <summary>The terms, newest first, bounded (WO-51) and filtered by what's typed in the add field.</summary>
+    private readonly BoundedList _terms = new();
     /// <summary>What a term typed in couldn't go in for (too long, the vocabulary full), under the field.</summary>
     private readonly TextBlock _vocabularyMessage = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
     private readonly DropDownButton _export = new();
@@ -44,9 +43,6 @@ public sealed class StylePage : PageBase
     /// <summary>A tray-out arrow, as macOS' square.and.arrow.up (round-9b judge: Glyphs.Export read as a Tab key).</summary>
     private readonly FontIcon _exportIcon = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular);
     private readonly CardSection _spelling = new() { Title = L("拼写", "Spelling") };
-    private bool _showAllLearned;
-    /// <summary>How many learned terms show before "Show all": the newest ones.</summary>
-    private const int LearnedShown = 5;
     private readonly CardSection _snippets = new()
     {
         Title = L("快捷短语", "Snippets"),
@@ -368,6 +364,8 @@ public sealed class StylePage : PageBase
         _addTerm.TextChanged += (_, _) =>
         {
             if (_addTerm.Text.IndexOfAny(TermSeparators) >= 0) AddTerms(_addTerm.Text);
+            // WO-51: what's typed finds the terms like it (as macOS).
+            else _terms.Filter(_addTerm.Text);
         };
         // A one-line box would keep only a pasted list's first line: take the clipboard's text whole.
         _addTerm.Paste += async (_, e) =>
@@ -432,7 +430,7 @@ public sealed class StylePage : PageBase
 
     /// <summary>
     /// The vocabulary's rows as it is now: the add field (kept, with whatever is typed in it), a row for each term, newest
-    /// first (the first <see cref="TermsShown"/>, then "Show all"), and the count with Import and Export last.
+    /// first (a bounded list, WO-51), and the count with Import and Export last.
     /// </summary>
     private void RenderTerms()
     {
@@ -442,26 +440,13 @@ public sealed class StylePage : PageBase
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
         _vocabulary.Body.Clear();
         _vocabulary.Body.Add(_addRow);
+        // WO-51: every term, newest first, in a list that scrolls inside the panel past about seven rows (no Show all
+        // that ran the column down the page); what's typed in the add field finds the terms like it.
         var terms = _settings.VocabularyList;
-        var shown = 0;
-        for (var i = terms.Count - 1; i >= 0 && (_showAllTerms || shown < TermsShown); i--, shown++)
-        {
-            _vocabulary.Body.Add(TermRow(terms[i], i));
-        }
-        if (!_showAllTerms && terms.Count > TermsShown)
-        {
-            var all = new Button { Content = L("显示全部", "Show all") };
-            all.Click += (_, _) =>
-            {
-                _showAllTerms = true;
-                RenderTerms();
-            };
-            _vocabulary.Body.Add(new CardRow
-            {
-                Glyph = Glyphs.List, Title = L($"还有 {terms.Count - TermsShown} 个", $"{terms.Count - TermsShown} more"),
-                Trailing = all,
-            });
-        }
+        _terms.Clear();
+        for (var i = terms.Count - 1; i >= 0; i--) _terms.Add(TermRow(terms[i], i), terms[i]);
+        _terms.Filter(_addTerm.Text);
+        _vocabulary.Body.Add(_terms);
         _vocabulary.Body.Add(_countRow);
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
     }
@@ -643,25 +628,15 @@ public sealed class StylePage : PageBase
                      "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't, the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this PC."),
             Trailing = toggle,
         });
-        var learned = Enumerable.Reverse(_settings.LearnedTerms).ToList();
-        foreach (var term in _showAllLearned ? learned : learned.Take(LearnedShown))
+        // WO-51: every learned term, newest first, in a list that scrolls inside the panel past about seven rows, with a
+        // search field over it once there are enough (as macOS).
+        var learned = new BoundedList(L("搜索学到的词", "Search learned terms"));
+        foreach (var term in Enumerable.Reverse(_settings.LearnedTerms))
         {
-            _spelling.Body.Add(new CardDivider());
-            _spelling.Body.Add(LearnedRow(term));
+            learned.Add(LearnedRow(term), $"{term.Term} {string.Join(" ", term.HeardAs)}");
         }
-        if (_showAllLearned || learned.Count <= LearnedShown) return;
         _spelling.Body.Add(new CardDivider());
-        var all = new Button { Content = L("显示全部", "Show all") };
-        all.Click += (_, _) =>
-        {
-            _showAllLearned = true;
-            RenderLearning();
-        };
-        _spelling.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.List, Title = L($"还有 {learned.Count - LearnedShown} 个", $"{learned.Count - LearnedShown} more"),
-            Trailing = all,
-        });
+        _spelling.Body.Add(learned);
     }
 
     /// <summary>A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.</summary>
@@ -750,11 +725,18 @@ public sealed class StylePage : PageBase
             Subtitle = snippets.Count == 0 ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : null,
             Trailing = add,
         });
+        // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and a
+        // search field over it once there are enough (as macOS).
+        var list = new BoundedList(L("搜索快捷短语", "Search snippets"), BoundedList.TallMaxHeight);
         foreach (var snippet in snippets)
         {
             // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
-            _snippets.Body.Add(_editing?.Id == snippet.Id ? SnippetEditor(snippet, snippets) : SnippetRow(snippet));
+            var open = _editing?.Id == snippet.Id;
+            var item = open ? SnippetEditor(snippet, snippets) : SnippetRow(snippet);
+            list.Add(item, $"{snippet.Trigger} {snippet.Expansion}");
+            if (open) list.Reveal(item);
         }
+        _snippets.Body.Add(list);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
     }
 

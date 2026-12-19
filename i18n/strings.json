@@ -3140,15 +3140,6 @@
     "fr": "Touches courantes",
     "de": "Häufige Tasten"
   },
-  "Right Alt is AltGr on German or French layouts": {
-    "ja": "ドイツ語やフランス語などの配列では右 Alt は AltGr",
-    "ko": "독일어·프랑스어 등의 자판에서 오른쪽 Alt는 AltGr",
-    "es": "En distribuciones como la alemana o la francesa, Alt derecha es AltGr",
-    "pt": "Em layouts como o alemão ou o francês, o Alt direito é AltGr",
-    "ru": "В немецкой, французской и подобных раскладках правый Alt — это AltGr",
-    "fr": "Sur les dispositions allemande ou française, Alt droite est AltGr",
-    "de": "Auf deutschen oder französischen Layouts ist die rechte Alt-Taste AltGr"
-  },
   "Ctrl + Alt shortcuts block AltGr characters": {
     "ja": "Ctrl + Alt のショートカットは AltGr の文字入力を妨げます",
     "ko": "Ctrl + Alt 단축키는 AltGr 문자 입력을 막습니다",

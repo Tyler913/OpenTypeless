@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -14,11 +15,14 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
-/// default size (with <c>--bottom</c>, the long ones scrolled to their end too) and at the minimum (with
-/// <c>--links</c>, the Shortcut page scrolled to its links there too), the onboarding,
+/// size the window opens at (1180 × 760, WO-55), at the one-column size (with <c>--bottom</c>, the long ones scrolled
+/// to their end too) and at the minimum (with <c>--links</c>, the Shortcut page scrolled to its links there too), the
+/// onboarding,
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
+/// Every text cut off with "…" in a picture is listed in <c>trimmed.txt</c> (WO-55), which run_snapshots.py puts in
+/// the run's summary.
 /// </summary>
 public static class UISnapshots
 {
@@ -35,11 +39,16 @@ public static class UISnapshots
 
     /// <summary>
     /// The settings window's sizes in DIPs, of the whole window as <see cref="SettingsWindow"/> sets them, in the order
-    /// each page goes through them (WO-11): wide (a smaller screen clamps it), the default, and the minimum the window
-    /// allows (its PreferredMinimumWidth/Height). The pictures are of the client area inside the frame.
+    /// each page goes through them (WO-11): wide (the window may grow past a smaller screen, WO-55), the size the window
+    /// opens at (<see cref="SettingsWindow"/>'s 1180 × 760, <c>default-*</c>, WO-55), the one-column size the older
+    /// pictures call the default (<c>settings-*</c>), and the minimum the window allows (its
+    /// PreferredMinimumWidth/Height). The pictures are of the client area inside the frame.
     /// </summary>
     private static readonly (string Prefix, double Width, double Height)[] SettingsSizes =
-        [("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)];
+        [("wide", 1600, 1000), ("default", 1180, 760), ("settings", 960, 660), ("narrow", 860, 540)];
+
+    /// <summary>The one-column size (<c>settings-*</c>): the search, the landing and Models' warning are taken at it.</summary>
+    private static (string Prefix, double Width, double Height) OneColumnSize => SettingsSizes.First(size => size.Prefix == "settings");
 
     /// <summary>
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES): with
@@ -82,6 +91,11 @@ public static class UISnapshots
                     presenter.PreferredMaximumWidth = (int)Math.Round(SettingsSizes[0].Width * scale);
                     presenter.PreferredMaximumHeight = (int)Math.Round(SettingsSizes[0].Height * scale);
                 }
+                // That maximum alone wasn't enough: the window still stopped at the screen's size plus its frame (the
+                // system's maximum tracking size), 1028 × 779 on the runner's 1024 × 768 screen, under the two columns'
+                // width (WO-55). CI raises the display; should that fail, the window is let grow past the screen.
+                LetGrowPastScreen(window.Hwnd, (int)Math.Round(SettingsSizes[0].Width * scale) + MaxTrackSlack,
+                                  (int)Math.Round(SettingsSizes[0].Height * scale) + MaxTrackSlack);
                 sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {
@@ -110,9 +124,9 @@ public static class UISnapshots
                         }
                     }
                 }
-                // Find a setting and landing on one (WO-22), at the default size. The landing first (WO-26): as after a
-                // Fix, the search box is at rest in it, never left focused by the search's picture.
-                var (_, defaultWidth, defaultHeight) = SettingsSizes[1];
+                // Find a setting and landing on one (WO-22), at the one-column size. The landing first (WO-26): as after
+                // a Fix, the search box is at rest in it, never left focused by the search's picture.
+                var (_, defaultWidth, defaultHeight) = OneColumnSize;
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
@@ -200,6 +214,9 @@ public static class UISnapshots
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);
+            // Every text cut off with "…" (WO-55), one "<picture>\t<text>" a line; empty when none is.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
+            Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -425,6 +442,89 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// Every text cut off with "…" in the pictures so far, as "&lt;picture&gt;\t&lt;text&gt;" (WO-55): written to
+    /// <c>trimmed.txt</c>, which run_snapshots.py lists in the run's summary. Truncation was found by eye before.
+    /// </summary>
+    private static readonly List<string> Trimmed = [];
+
+    /// <summary>
+    /// Adds each <see cref="TextBlock"/> under <paramref name="root"/> whose text is cut off (<see
+    /// cref="TextBlock.IsTextTrimmed"/>) to <see cref="Trimmed"/>, as in <paramref name="picture"/>. Hidden subtrees
+    /// (collapsed, or fully transparent) are skipped: what they hold isn't in the picture.
+    /// </summary>
+    private static void AuditTrimmed(DependencyObject root, string picture)
+    {
+        var seen = new HashSet<string>();
+        Visit(root);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBlock { IsTextTrimmed: true } block)
+            {
+                var text = TextOf(block).ReplaceLineEndings(" ").Trim();
+                if (text.Length > 0 && seen.Add(text)) Trimmed.Add($"{picture}\t{text}");
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+    }
+
+    /// <summary>A text block's whole text: its <see cref="TextBlock.Text"/>, or its runs' when it's built of inlines.</summary>
+    private static string TextOf(TextBlock block)
+    {
+        if (!string.IsNullOrEmpty(block.Text)) return block.Text;
+        return string.Concat(block.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>().Select(run => run.Text));
+    }
+
+    private const uint WM_GETMINMAXINFO = 0x0024;
+
+    /// <summary>Pixels beyond the wide size the window may grow to, for its frame.</summary>
+    private const int MaxTrackSlack = 64;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public Win32.POINT ptReserved;
+        public Win32.POINT ptMaxSize;
+        public Win32.POINT ptMaxPosition;
+        public Win32.POINT ptMinTrackSize;
+        public Win32.POINT ptMaxTrackSize;
+    }
+
+    /// <summary>The largest window <see cref="GrowPastScreen"/> allows, in pixels.</summary>
+    private static int _maxTrackWidth, _maxTrackHeight;
+
+    /// <summary>Kept for as long as the windows it's installed on, so the collector never frees it.</summary>
+    private static readonly Win32.SUBCLASSPROC GrowPastScreenProc = GrowPastScreen;
+
+    /// <summary>
+    /// Lets the window at <paramref name="hwnd"/> be sized up to <paramref name="width"/> × <paramref name="height"/>
+    /// pixels, past the screen it's on (WO-55): Windows otherwise stops a window at its screen's size plus the frame (the
+    /// maximum tracking size of WM_GETMINMAXINFO), so on the runner's small screen the wide pictures were never wide.
+    /// Snapshots only.
+    /// </summary>
+    private static void LetGrowPastScreen(nint hwnd, int width, int height)
+    {
+        _maxTrackWidth = width;
+        _maxTrackHeight = height;
+        Win32.SetWindowSubclass(hwnd, GrowPastScreenProc, 0x5755, 0);
+    }
+
+    /// <summary>The window's own answer to WM_GETMINMAXINFO, with the maximum tracking size raised to the wide size.</summary>
+    private static nint GrowPastScreen(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
+    {
+        var result = Win32.DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (msg == WM_GETMINMAXINFO && lParam != 0)
+        {
+            var info = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            info.ptMaxTrackSize.X = Math.Max(info.ptMaxTrackSize.X, _maxTrackWidth);
+            info.ptMaxTrackSize.Y = Math.Max(info.ptMaxTrackSize.Y, _maxTrackHeight);
+            Marshal.StructureToPtr(info, lParam, false);
+        }
+        return result;
+    }
+
     /// <summary>The first element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>
     private static T? Descendant<T>(DependencyObject root) where T : class
     {
@@ -460,6 +560,7 @@ public static class UISnapshots
         }
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
+        AuditTrimmed(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)
         {

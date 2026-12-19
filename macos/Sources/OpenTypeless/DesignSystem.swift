@@ -455,7 +455,9 @@ enum Logo {
     /// Two colours, one per part: amber for the voice, crimson for the caret.
     static let voiceColor = rgb(0xFFA000)
     static let caretColor = rgb(0xE8173F)
-    static let tile = LinearGradient(colors: [rgb(0xFFFFFF), rgb(0xEEEEF2)], startPoint: .top, endPoint: .bottom)
+    static let tile = LinearGradient(colors: [rgb(0x2E2D31), rgb(0x161618)], startPoint: .top, endPoint: .bottom)
+    /// The white hairline inside the tile's edge, lit from above.
+    static let edge = LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.04)], startPoint: .top, endPoint: .bottom)
 
     private static func rgb(_ hex: Int) -> Color {
         Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
@@ -545,7 +547,7 @@ struct LogoStroke: Shape {
     }
 }
 
-/// The app's tile: the mark on a white tile, the same artwork as the macOS app icon.
+/// The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.
 struct AppTile: View {
     var size: CGFloat = 32
 
@@ -553,7 +555,7 @@ struct AppTile: View {
         let tile = RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
         ZStack {
             tile.fill(Logo.tile)
-            tile.strokeBorder(Color.black.opacity(0.07), lineWidth: max(0.5, size * 0.006))
+            tile.strokeBorder(Logo.edge, lineWidth: max(0.5, size * 0.006))
             ForEach(Logo.bars.indices, id: \.self) { i in
                 LogoStroke(item: Logo.bars[i]).fill(Logo.voiceColor)
             }

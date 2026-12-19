@@ -883,14 +883,14 @@ public static class Logo
     /// <summary>Two colours, one per part: amber for the voice, crimson for the caret.</summary>
     public static readonly Color VoiceColor = Color.FromArgb(255, 0xFF, 0xA0, 0x00);
     public static readonly Color CaretColor = Color.FromArgb(255, 0xE8, 0x17, 0x3F);
-    public static readonly Color TileTop = Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-    public static readonly Color TileBottom = Color.FromArgb(255, 0xEE, 0xEE, 0xF2);
+    public static readonly Color TileTop = Color.FromArgb(255, 0x2E, 0x2D, 0x31);
+    public static readonly Color TileBottom = Color.FromArgb(255, 0x16, 0x16, 0x18);
 
     /// <summary>Horizontal centre of the whole mark, bars and caret.</summary>
     public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Stroke / 2) / 2;
 }
 
-/// <summary>The app's tile: the mark on a white tile, the same artwork as the macOS app icon.</summary>
+/// <summary>The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.</summary>
 public sealed class AppTile : UserControl
 {
     private double _tileSize = 32;
@@ -919,9 +919,18 @@ public sealed class AppTile : UserControl
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(size * 0.26),
-            // A black hairline inside the edge, so the white tile holds on a white background.
+            // A white hairline inside the edge, lit from above, so the dark tile holds on a dark background.
             BorderThickness = new Thickness(Math.Max(0.5, size * 0.006)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(18, 0, 0, 0)),
+            BorderBrush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(0, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(41, 0xFF, 0xFF, 0xFF), Offset = 0 },
+                    new GradientStop { Color = Color.FromArgb(10, 0xFF, 0xFF, 0xFF), Offset = 1 },
+                },
+            },
             Background = new LinearGradientBrush
             {
                 StartPoint = new Windows.Foundation.Point(0, 0),

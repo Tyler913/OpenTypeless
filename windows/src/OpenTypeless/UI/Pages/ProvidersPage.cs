@@ -266,6 +266,8 @@ internal sealed class ProviderRow : UserControl
         },
     };
     private readonly Button _reset = new();
+    /// <summary>The address's field: across both columns of its row's end while Reset is hidden, as macOS draws it.</summary>
+    private TextBox? _url;
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
@@ -276,9 +278,6 @@ internal sealed class ProviderRow : UserControl
                                                    TextRole.Detail, foreground: Palette.Brush(Tint.Red), wrap: true);
     private bool _expanded;
     private bool _testing;
-
-    /// <summary>A field's width at a row's end: the key's and the address's, with Paste or Reset after it.</summary>
-    private const double FieldWidth = 240;
 
     public ProviderId Id => _id;
 
@@ -365,7 +364,9 @@ internal sealed class ProviderRow : UserControl
             if (tail != null) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(status, L("已填写 Key", "Key set"));
             _status.Content = status;
         }
-        _reset.Visibility = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl() ? Visibility.Visible : Visibility.Collapsed;
+        var resetShown = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
+        _reset.Visibility = resetShown ? Visibility.Visible : Visibility.Collapsed;
+        if (_url != null) Grid.SetColumnSpan(_url, resetShown ? 1 : 2);
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
@@ -390,13 +391,42 @@ internal sealed class ProviderRow : UserControl
     /// <summary>A field at a row's end on the sheet (round 11 §2): its fill from the page's resources, 26 tall, the row's text size.</summary>
     private static void ShapeField(Control field)
     {
-        field.Width = FieldWidth;
+        field.HorizontalAlignment = HorizontalAlignment.Stretch;
+        field.MinWidth = 0;
         field.MinHeight = Sheet.ControlHeight;
         field.Height = Sheet.ControlHeight;
         field.CornerRadius = new CornerRadius(Sheet.ControlRadius);
         field.Padding = new Thickness(Space.S, 2, Space.S, 2);
         field.FontSize = Ui.SizeOf(TextRole.RowTitle);
         field.VerticalContentAlignment = VerticalAlignment.Center;
+    }
+
+    /// <summary>
+    /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
+    /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
+    /// begin at one x and the address runs to the edge while Reset is hidden (round 11a M3).
+    /// </summary>
+    private static Grid FieldEnd(Control field, Button button)
+    {
+        var grid = new Grid
+        {
+            ColumnSpacing = Sheet.ControlGap,
+            Width = ColumnWidth.Wide,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        button.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(field);
+        grid.Children.Add(button);
+        ColumnWidth.FollowRow(grid, width =>
+        {
+            if (grid.Width != width) grid.Width = width;
+        });
+        return grid;
     }
 
     /// <summary>A hairline on top of a row inside the open provider, from the rows' indent.</summary>
@@ -441,7 +471,7 @@ internal sealed class ProviderRow : UserControl
                 ? L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                     "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set")
                 : null,
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Children = { key, paste } },
+            Trailing = FieldEnd(key, paste),
         };
         AddDetail(keyRow);
         _keyError.Margin = new Thickness(0, 0, 0, Space.S);
@@ -454,10 +484,11 @@ internal sealed class ProviderRow : UserControl
             PlaceholderText = _id == ProviderId.Custom ? "http://localhost:8000/v1" : _id.DefaultBaseUrl(),
             Text = _settings.BaseUrl(_id),
             FontFamily = new FontFamily("Cascadia Mono,Consolas"),
-            // The mono face set light, so the address sits with the key's field as one form (round 9).
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiLight,
         };
         ShapeField(url);
+        // Mono at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
+        url.FontSize = Ui.SizeOf(TextRole.Detail);
+        _url = url;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(url, UrlLabel);
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
         _reset.Content = L("恢复默认", "Reset");
@@ -469,7 +500,7 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Children = { url, _reset } },
+            Trailing = FieldEnd(url, _reset),
         });
 
         // The actions: link or hint, the test's result, Remove, Test.

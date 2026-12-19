@@ -360,11 +360,15 @@ struct SettingsSidebar: View {
         // key or active state, changes what it draws.
         .scrollContentBackground(.hidden)
         .background(Surface.sidebar.ignoresSafeArea())
-        // The status chip, pinned 12 from the sidebar's foot (round 9).
+        // The status chip and, under it, the app's version and its links (3.0: About moved here from General, as open
+        // source apps keep it), pinned 12 from the sidebar's foot.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            SidebarStatusChip(status: status, navigation: navigation)
-                .padding(.horizontal, SidebarSelection.inset)
-                .padding(.bottom, Space.m)
+            VStack(spacing: Space.s) {
+                SidebarStatusChip(status: status, navigation: navigation)
+                SidebarAbout()
+            }
+            .padding(.horizontal, SidebarSelection.inset)
+            .padding(.bottom, Space.m)
         }
         .id(settings.appLanguage)
     }
@@ -458,6 +462,8 @@ enum SidebarMetrics {
     static let appTile: CGFloat = 28
     static let chip: CGFloat = 28
     static let dot: CGFloat = 8
+    /// One of the links under the chip (3.0).
+    static let link: CGFloat = 24
 }
 
 /// What the sidebar's status chip says (round 9): ready, with the dictation key; recording; processing; or that something
@@ -559,6 +565,69 @@ private struct SidebarStatusChip: View {
         .accessibilityLabel(text)
         .accessibilityHint(SettingsPage.home.title)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// The sidebar's last line (3.0): "OpenTypeless 3.0.0" (open source, MIT, in its tooltip) and three quiet icon buttons,
+/// the project on GitHub, every release and a new issue (`ProjectLinks`). Windows has the same line under its chip.
+private struct SidebarAbout: View {
+    @ObservedObject private var updater = Updater.shared
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            Text("OpenTypeless \(updater.currentVersionText)")
+                .textStyle(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .help(UiLines.openSourceLicence)
+                .padding(.leading, Space.m)
+            Spacer(minLength: 0)
+            SidebarLink(title: L("项目主页", "Project page"), help: L("开源，MIT 许可证", "Open source, MIT licence"),
+                        url: ProjectLinks.repository) {
+                if let image = LogoImages.image("github") {
+                    Image(nsImage: image).resizable().renderingMode(.template).aspectRatio(contentMode: .fit)
+                        .frame(width: IconSize.regular, height: IconSize.regular)
+                } else {
+                    Image(systemName: "chevron.left.forwardslash.chevron.right").font(.icon(IconSize.small))
+                }
+            }
+            SidebarLink(title: L("所有版本", "All releases"), help: L("每个版本及其改动", "Every version and what changed"),
+                        url: ProjectLinks.releases) {
+                Image(systemName: "newspaper").font(.icon(IconSize.small))
+            }
+            SidebarLink(title: L("报告问题", "Report an issue"), help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+                        url: ProjectLinks.newIssue) {
+                Image(systemName: "text.bubble").font(.icon(IconSize.small))
+            }
+        }
+        .frame(height: SidebarMetrics.chip)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// One of the sidebar's links: an icon in the secondary colour on a soft square under the pointer, its title as the
+/// tooltip and VoiceOver's label.
+private struct SidebarLink<Icon: View>: View {
+    let title: String
+    let help: String
+    let url: URL
+    @ViewBuilder var icon: Icon
+    @State private var hovering = false
+
+    var body: some View {
+        Button { NSWorkspace.shared.open(url) } label: {
+            icon
+                .foregroundStyle(hovering ? .primary : .secondary)
+                .frame(width: SidebarMetrics.link, height: SidebarMetrics.link)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                    .fill(hovering ? Brand.selection : Color.clear))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(title + " · " + help)
+        .accessibilityLabel(title)
+        .accessibilityHint(help)
     }
 }
 
@@ -1056,6 +1125,12 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     }
 }
 
+/// The settings window's size as it first opens (3.0): wide enough for the pages' two columns (`Sheet.twoColumnsFrom`
+/// beside the 232 pt sidebar and the sheet's margins). Windows opens at the same size.
+enum SettingsWindowSize {
+    static let opening = NSSize(width: 1180, height: 760)
+}
+
 /// Where a sheet's column stands in a detail area `width` wide (round 11a): `Sheet.padding` in from the sides and at most
 /// `Sheet.columnMax` wide, centred. Every sheet and History start at `leading`, so a page's title is in the same place
 /// on every page at every width; a page of one column ends `Sheet.singleColumnMax` after it. Windows: `PageBase`.
@@ -1064,7 +1139,10 @@ struct SheetPlacement {
     let column: CGFloat
 
     init(width: CGFloat) {
-        column = max(0, min(Sheet.columnMax, width - 2 * Sheet.padding))
+        let room = max(0, min(Sheet.columnMax, width - 2 * Sheet.padding))
+        // 3.0: where two columns don't fit, the one column (at most `Sheet.singleColumnMax`) is centred, so its margins
+        // match on both sides instead of the frame's right part standing empty.
+        column = room >= Sheet.twoColumnsFrom ? room : min(room, Sheet.singleColumnMax)
         leading = max(Sheet.padding, (width - column) / 2)
     }
 }
@@ -1410,9 +1488,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         split.addSplitViewItem(sidebar)
         split.addSplitViewItem(detail)
 
-        // 960 × 660 at first, at least 860 × 540: the sizes the UI snapshots are taken at (UISnapshots.settingsDefault).
+        // 3.0: 1180 × 760 at first, wide enough that the settings pages open in their two columns (the owner's ask),
+        // less on a screen that can't hold it; at least 860 × 540. The UI snapshots also draw 960 × 660 (one column),
+        // 860 × 540 and 1600 × 1000 (UISnapshots).
+        // The UI snapshots' real windows (`--live`) open at their default size, which the checks measure.
+        let visible = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1440, height: 900)
+        let opening = UISnapshots.active ? UISnapshots.settingsDefault : NSSize(width: max(860, min(SettingsWindowSize.opening.width, visible.width - 48)),
+                             height: max(540, min(SettingsWindowSize.opening.height, visible.height - 48)))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 960, height: 660),
+            contentRect: NSRect(origin: .zero, size: opening),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -1423,7 +1507,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.toolbar = SidebarToolbar.make(identifier: "settings")
         window.toolbarStyle = .unifiedCompact
         window.contentViewController = split
-        window.setContentSize(NSSize(width: 960, height: 660))
+        window.setContentSize(opening)
         window.contentMinSize = NSSize(width: 860, height: 540)
         window.isReleasedWhenClosed = false
         return window

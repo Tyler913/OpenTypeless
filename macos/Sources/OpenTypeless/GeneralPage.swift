@@ -24,8 +24,8 @@ struct GeneralPage: View {
 
     var body: some View {
         // Round 11: a quiet sheet in two columns on a wide window (left: what dictation needs and where text goes; right:
-        // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first. About closes the page:
-        // under the left column in two columns, after Updates in one (round 11a: it stood mid-page there).
+        // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first. About is in the
+        // sidebar's foot since 3.0.
         PageScaffold(page: .general, masthead: PageHue.subtitle(.general), wide: true) {
             SheetColumns {
                 permissionsSection
@@ -36,8 +36,6 @@ struct GeneralPage: View {
                 preferencesSection
                 SettingsFileSection(settings: settings)
                 UpdatesSection(settings: settings)
-            } last: {
-                AboutSection()
             }
         }
         .onAppear { status.setWatching(true) }
@@ -367,67 +365,6 @@ private struct UpdatesSection: View {
                     .buttonStyle(SheetLinkButtonStyle(style: .body))
             }
         }
-    }
-}
-
-/// Where the app comes from (WO-24), closing General: one row, the app's name and version, its licence under it, and
-/// under that the repository, every release and where to report a problem as text links (round 11a: at the row's end
-/// they were cut off in a column, "Report an iss…"). Each link keeps its title as the settings search knows it and lights
-/// for a landing on it; what each opens is in its tooltip. The addresses are `ProjectLinks`'.
-private struct AboutSection: View {
-    @ObservedObject private var updater = Updater.shared
-
-    var body: some View {
-        CardSection(title: L("关于", "About")) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text("OpenTypeless \(updater.currentVersionText)")
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.primary)
-                Text(UiLines.openSourceLicence)
-                    .textStyle(.detail)
-                    .foregroundStyle(Sheet.secondary)
-                HStack(spacing: Space.l) {
-                    AboutLink(title: L("项目主页", "Project page"),
-                              help: L("开源，MIT 许可证", "Open source, MIT licence"),
-                              action: L("打开项目主页", "Open the project page"),
-                              url: ProjectLinks.repository)
-                    AboutLink(title: L("所有版本", "All releases"),
-                              help: L("每个版本及其改动", "Every version and what changed"),
-                              action: L("打开所有版本", "Open all releases"),
-                              url: ProjectLinks.releases)
-                    AboutLink(title: L("报告问题", "Report an issue"),
-                              help: L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
-                              action: L("报告问题", "Report an issue"),
-                              url: ProjectLinks.newIssue)
-                }
-                .fixedSize()
-            }
-            .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-            .padding(.vertical, RowMetrics.sheetVerticalPadding)
-            .accessibilityElement(children: .contain)
-        }
-    }
-}
-
-/// One of About's links: its title as a text link that opens `url` in the browser, `help` and what it does in its
-/// tooltip and for VoiceOver. A landing on its title (settings search: About › Project page) lights it as it lights a
-/// row, and scrolls to it.
-private struct AboutLink: View {
-    let title: String
-    let help: String
-    let action: String
-    let url: URL
-    @Environment(\.settingsLanding) private var landing
-    @Environment(\.landingSection) private var section
-
-    private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
-
-    var body: some View {
-        Button(title) { NSWorkspace.shared.open(url) }
-            .buttonStyle(SheetLinkButtonStyle())
-            .help(action + " · " + help)
-            .accessibilityHint(help)
-            .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 }
 

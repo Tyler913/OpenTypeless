@@ -73,9 +73,9 @@ public sealed partial class SettingsWindow : Window
             presenter.PreferredMinimumWidth = Scaled(860);
             presenter.PreferredMinimumHeight = Scaled(540);
         }
-        // As on macOS: 960 × 660 (the UI snapshots' size), less on a screen whose work area can't hold it, never below the minimum
-        // (860 × 540); centred, title bar on screen.
-        WindowHelpers.SizeToWorkArea(this, Hwnd, 960, 660, 860, 540);
+        // As on macOS (3.0): 1180 × 760, wide enough that the settings pages open in their two columns, less on a screen
+        // whose work area can't hold it, never below the minimum (860 × 540); centred, title bar on screen.
+        WindowHelpers.SizeToWorkArea(this, Hwnd, 1180, 760, 860, 540);
 
         // Closing only hides: the window, its page and its state are kept, like the macOS settings window.
         AppWindow.Closing += (_, e) =>
@@ -99,8 +99,9 @@ public sealed partial class SettingsWindow : Window
             AnnounceResults();
         };
         BuildNavigation();
-        // The status chip at the sidebar's foot (round 9): it follows the session's state as it changes.
-        Nav.PaneFooter = _status;
+        // The status chip at the sidebar's foot (round 9): it follows the session's state as it changes. Under it the
+        // app's version and its links (3.0: About moved here from General, as macOS has it).
+        Nav.PaneFooter = new StackPanel { Children = { _status, AboutLine() } };
         _status.Click += (_, _) =>
         {
             if (!Shows(SettingsPage.Home)) Navigate(SettingsPage.Home);
@@ -490,13 +491,85 @@ public sealed partial class SettingsWindow : Window
             Height = StatusHeight,
             CornerRadius = new CornerRadius(StatusHeight / 2),
             Padding = new Thickness(Space.M, 0, Space.M, 0),
-            Margin = new Thickness(Space.M, Space.S, Space.M, Space.M),
+            Margin = new Thickness(Space.M, Space.S, Space.M, Space.S),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             BorderThickness = new Thickness(0),
             Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
         };
     }
+
+    /// <summary>
+    /// The sidebar's last line (3.0, as on macOS): "OpenTypeless 3.0.0" (open source, MIT, in its tooltip) and three quiet
+    /// icon buttons, the project on GitHub, every release and a new issue (<see cref="ProjectLinks"/>).
+    /// </summary>
+    private static Grid AboutLine()
+    {
+        var version = Ui.Text($"OpenTypeless {Updater.Shared.CurrentVersion}", TextRole.Caption, Ui.Secondary);
+        version.MaxLines = 1;
+        version.TextTrimming = TextTrimming.CharacterEllipsis;
+        version.VerticalAlignment = VerticalAlignment.Center;
+        version.Margin = new Thickness(Space.M, 0, 0, 0);
+        ToolTipService.SetToolTip(version, UiLines.OpenSourceLicence);
+        var github = new Image { Width = IconSize.Regular, Height = IconSize.Regular, Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform };
+        void LoadGitHub()
+        {
+            var dark = Brand.ThemeOf(github) == ElementTheme.Dark;
+            github.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"ms-appx:///Assets/Logos/github{(dark ? "-dark" : "")}.png"));
+        }
+        LoadGitHub();
+        github.ActualThemeChanged += (_, _) => LoadGitHub();
+        var links = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.XS,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children =
+            {
+                AboutLink(github, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"), ProjectLinks.Repository),
+                AboutLink(Ui.Icon(Glyphs.News, IconSize.Small, Ui.Secondary), L("所有版本", "All releases"),
+                          L("每个版本及其改动", "Every version and what changed"), ProjectLinks.Releases),
+                AboutLink(Ui.Icon(Glyphs.Message, IconSize.Small, Ui.Secondary), L("报告问题", "Report an issue"),
+                          L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"), ProjectLinks.NewIssue),
+            },
+        };
+        var line = new Grid
+        {
+            Height = StatusHeight,
+            Margin = new Thickness(Space.M, 0, Space.M, Space.M),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        Grid.SetColumn(links, 1);
+        line.Children.Add(version);
+        line.Children.Add(links);
+        return line;
+    }
+
+    /// <summary>One of the sidebar's links: an icon on a subtle square under the pointer, its title as the tooltip and Narrator's name.</summary>
+    private static Button AboutLink(UIElement icon, string title, string help, Uri url)
+    {
+        var link = new Button
+        {
+            Content = icon,
+            Width = AboutLinkSide,
+            Height = AboutLinkSide,
+            Padding = new Thickness(0),
+            BorderThickness = new Thickness(0),
+            CornerRadius = Card.Radius,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        link.Click += (_, _) => Updater.OpenInBrowser(url);
+        ToolTipService.SetToolTip(link, title + " · " + help);
+        AutomationProperties.SetName(link, title);
+        AutomationProperties.SetHelpText(link, help);
+        return link;
+    }
+
+    private const double AboutLinkSide = 24;
 
     /// <summary>The session's state changed (on any thread): the chip, on the UI thread, unless the window is closing for good.</summary>
     private void OnStateChanged() => DispatcherQueue.TryEnqueue(() =>

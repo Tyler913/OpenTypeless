@@ -251,21 +251,16 @@ public sealed class ModelsPage : PageBase
         _backupField.Text = _settings.PolishBackupModel;
         _sttBackupField.Text = _settings.SttBackupModel;
 
-        // A provider a step uses with no key yet: a flat warning each, above the steps (round 11 §1).
+        // The providers the steps use with no key yet: one flat warning naming them all, above the steps, its Add key
+        // landing on the first (round 11a M6: one hairline box, not one per provider), as macOS draws it.
         var missing = MissingKeys();
         if (missing.Count > 0)
         {
-            var warnings = new StackPanel { Spacing = Space.S };
-            foreach (var id in missing)
-            {
-                var add = new Button { Content = L("去填写", "Add key") };
-                var target = id;
-                add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Providers, target.DisplayName()));
-                Sheet.Shape(add);
-                warnings.Children.Add(new Banner(Glyphs.Warning, Tint.Orange,
-                    L($"{id.DisplayName()} 还没有配置 API Key", $"{id.DisplayName()} has no API key yet"), add));
-            }
-            Body.Children.Add(warnings);
+            var add = new Button { Content = missing.Count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key") };
+            var target = missing[0];
+            add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Providers, target.DisplayName()));
+            Sheet.Shape(add);
+            Body.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, MissingKeysLine(missing), add));
         }
 
         Body.Children.Add(SpeechSection());
@@ -584,7 +579,18 @@ public sealed class ModelsPage : PageBase
         return section;
     }
 
-    /// <summary>The providers a step uses that have no key yet, each once: a warning each above the steps, with Add key.</summary>
+    /// <summary>"OpenRouter has no API key yet", "OpenRouter and Groq have no API key yet", or for more the count and the names.</summary>
+    internal static string MissingKeysLine(List<ProviderId> ids)
+    {
+        var names = ids.Select(id => id.DisplayName()).ToList();
+        if (names.Count == 1) return L($"{names[0]} 还没有配置 API Key", $"{names[0]} has no API key yet");
+        if (names.Count == 2) return L($"{names[0]} 和 {names[1]} 还没有配置 API Key", $"{names[0]} and {names[1]} have no API key yet");
+        var count = names.Count;
+        var list = string.Join(L("、", ", "), names);
+        return L($"{count} 个服务商还没有配置 API Key：{list}", $"{count} providers have no API key yet: {list}");
+    }
+
+    /// <summary>The providers a step uses that have no key yet, each once: named in the one warning above the steps.</summary>
     private List<ProviderId> MissingKeys()
     {
         var ids = new List<ProviderId>();

@@ -88,8 +88,8 @@ extension View {
 }
 
 /// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed one per provider so that
-/// OpenRouter, OpenAI and Ollama no longer look alike. Not logos: no trademark is drawn. Custom keeps the neutral tile.
-/// The same table as Windows' `ProviderMark`.
+/// OpenRouter, OpenAI and Ollama no longer look alike. Not logos: no trademark is drawn. Custom, any server of the user's
+/// own, is a glyph ("</>") on the neutral tile, as On-device is (round 11a M7). The same table as Windows' `ProviderMark`.
 enum ProviderMark {
     static func letters(_ id: ProviderID) -> String {
         switch id {
@@ -141,8 +141,28 @@ enum ProviderMark {
     }
 
     /// The mark at `size`.
-    static func view(_ id: ProviderID, size: CGFloat) -> Monogram {
-        Monogram(letters: letters(id), hue: hue(id), size: size)
+    @ViewBuilder static func view(_ id: ProviderID, size: CGFloat) -> some View {
+        if id == .custom {
+            GlyphMark(symbol: "chevron.left.forwardslash.chevron.right", size: size)
+        } else {
+            Monogram(letters: letters(id), hue: hue(id), size: size)
+        }
+    }
+}
+
+/// A mark that is a glyph, not letters (Custom, On-device): the symbol in secondary ink on the sheet's control fill, the
+/// size and corners of a provider's mark.
+struct GlyphMark: View {
+    let symbol: String
+    var size: CGFloat = RowMetrics.iconSide
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.icon(IconSize.medium))
+            .foregroundStyle(Sheet.secondary)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
+            .accessibilityHidden(true)
     }
 }
 

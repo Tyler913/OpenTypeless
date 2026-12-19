@@ -12,11 +12,11 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Your providers as a quiet sheet (round 11 §4), as macOS draws them: a list of rows, one per provider (its mark, its
-/// name, what it's used for and its key, masked, under it, and where it stands at the end: Key set, Add key, Recommended
-/// or Failing); a row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set
-/// up (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
-/// this computer or your own server with on-device recognition, then the rest under Add a provider, a row each with Add.
-/// Add provider at the title's end has the same.
+/// name, what it's used for under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a
+/// row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set up
+/// (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
+/// this computer or your own server with on-device recognition and the local ones to add, then the rest under Add a
+/// provider, a row each with Add. Add provider at the title's end has the same.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
@@ -76,20 +76,25 @@ public sealed class ProvidersPage : PageBase
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local)) yours.Body.Add(Row(id, focus));
         Body.Children.Add(yours);
 
-        // On this computer or your own server: on-device recognition, then the local providers set up.
-        var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
-        local.Body.Add(OnDeviceRow());
-        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
-        Body.Children.Add(local);
-
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
         var available = Enum.GetValues<ProviderGroup>()
             .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !listed.Contains(p)))
             .ToList();
         Accessory = available.Count > 0 ? AddMenu(available) : null;
-        if (available.Count == 0) return;
+
+        // On this computer or your own server: on-device recognition, the local providers set up, then the local ones not
+        // set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
+        var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
+        local.Body.Add(OnDeviceRow());
+        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
+        foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
+        Body.Children.Add(local);
+
+        // The cloud providers not set up yet, a row each with Add.
+        var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
+        if (cloud.Count == 0) return;
         var add = new CardSection { Title = UiLines.AddProvider };
-        foreach (var id in available) add.Body.Add(AddRow(id));
+        foreach (var id in cloud) add.Body.Add(AddRow(id));
         Body.Children.Add(add);
     }
 
@@ -145,14 +150,7 @@ public sealed class ProvidersPage : PageBase
     /// </summary>
     private Grid OnDeviceRow()
     {
-        var tile = new Border
-        {
-            Width = MarkSide,
-            Height = MarkSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Background = Sheet.ControlFillBrush,
-            Child = Ui.Icon(Glyphs.Drive, IconSize.Medium, Sheet.SecondaryBrush),
-        };
+        var tile = ProviderMark.GlyphTile(Glyphs.Drive, MarkSide);
         var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
                                ? L("用于语音转文字", "Used for speech-to-text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
@@ -164,19 +162,41 @@ public sealed class ProvidersPage : PageBase
     }
 
     /// <summary>
-    /// A provider not set up yet (round 11: a sheet's row in place of round 9's tile): its mark, its name, what it does
-    /// under it (and No key for those that need none), and Add at its end.
+    /// A provider not set up yet (round 11: a sheet's row in place of round 9's tile), as macOS' <c>AddProviderRow</c>: its
+    /// mark, its name, what it does under it, and Add at its end. The whole row is the button and Add is quiet text that
+    /// brightens under the pointer (round 11a N1: no column of filled pills beside the coloured marks).
     /// </summary>
-    private Grid AddRow(ProviderId id)
+    private Button AddRow(ProviderId id)
     {
-        var line = Ui.Text(id.IsLocal() ? $"{GroupTitle(id.Group())} · {L("不用 Key", "No key")}" : GroupTitle(id.Group()),
-                           TextRole.Detail, Sheet.SecondaryBrush);
-        var add = new Button { Content = L("添加", "Add") };
-        Sheet.Shape(add);
-        var label = L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, label);
-        add.Click += (_, _) => Add(id);
-        return RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, add);
+        var line = Ui.Text(AddLine(id), TextRole.Detail, Sheet.SecondaryBrush);
+        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Sheet.SecondaryBrush);
+        plus.VerticalAlignment = VerticalAlignment.Center;
+        var text = Ui.Text(L("添加", "Add"), TextRole.RowTitle, Sheet.SecondaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, text } };
+        var row = new Button
+        {
+            Content = RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, action),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            CornerRadius = Card.Radius,
+        };
+        row.PointerEntered += (_, _) => plus.Foreground = text.Foreground = Sheet.PrimaryBrush;
+        row.PointerExited += (_, _) => plus.Foreground = text.Foreground = Sheet.SecondaryBrush;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
+        row.Click += (_, _) => Add(id);
+        return row;
+    }
+
+    /// <summary>What a provider not set up yet does: its group for a cloud one; under On this computer, where it runs.</summary>
+    private static string AddLine(ProviderId id)
+    {
+        if (id.IsLocal()) return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed");
+        if (id.Group() == ProviderGroup.Local) return L("任何兼容 OpenAI 接口的服务", "Any OpenAI-compatible server");
+        return GroupTitle(id.Group());
     }
 
     /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
@@ -233,7 +253,7 @@ public sealed class ProvidersPage : PageBase
 
 /// <summary>
 /// A provider set up (round 11 §4), as macOS' <c>ProviderRow</c>: a sheet's row that opens and closes as a whole, its
-/// mark, its name, what it's used for and its key, masked, under it, where it stands at its end and the fold's chevron;
+/// mark, its name, what it's used for under it, where it stands at its end and the fold's chevron;
 /// open, its key, its address and a row of actions (where to get a key, the test's result, Remove, Test) set in under it
 /// as a fold's rows are (<see cref="Sheet.FoldIndent"/>), a hairline on top of each.
 /// </summary>
@@ -266,6 +286,8 @@ internal sealed class ProviderRow : UserControl
         },
     };
     private readonly Button _reset = new();
+    /// <summary>The address's field: across both columns of its row's end while Reset is hidden, as macOS draws it.</summary>
+    private TextBox? _url;
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
@@ -276,9 +298,6 @@ internal sealed class ProviderRow : UserControl
                                                    TextRole.Detail, foreground: Palette.Brush(Tint.Red), wrap: true);
     private bool _expanded;
     private bool _testing;
-
-    /// <summary>A field's width at a row's end: the key's and the address's, with Paste or Reset after it.</summary>
-    private const double FieldWidth = 240;
 
     public ProviderId Id => _id;
 
@@ -340,8 +359,8 @@ internal sealed class ProviderRow : UserControl
 
     public void RefreshHeader()
     {
-        // What it's used for, then its key, masked ("sk-or-v1-…a1b2").
-        _usage.Text = ProviderKey.Masked(_settings.ApiKey(_id)) is { } masked ? $"{UsageLine()} · {masked}" : UsageLine();
+        // What it's used for; the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
+        _usage.Text = UsageLine();
         if (!_settings.IsConfigured(_id))
         {
             // OpenRouter, the default, until it has a key or the user adds it: it counts as set up while a step uses it,
@@ -359,9 +378,15 @@ internal sealed class ProviderRow : UserControl
         }
         else
         {
-            _status.Content = Sheet.Status(_id.RequiresKey() ? L("已填写 Key", "Key set") : L("不用 Key", "No key"));
+            var tail = _id.RequiresKey() ? ProviderKey.Tail(_settings.ApiKey(_id)) : null;
+            var status = Sheet.Status(tail is { } t ? L($"Key {t}", $"Key {t}")
+                                      : _id.RequiresKey() ? L("已填写 Key", "Key set") : L("不用 Key", "No key"));
+            if (tail != null) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(status, L("已填写 Key", "Key set"));
+            _status.Content = status;
         }
-        _reset.Visibility = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl() ? Visibility.Visible : Visibility.Collapsed;
+        var resetShown = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
+        _reset.Visibility = resetShown ? Visibility.Visible : Visibility.Collapsed;
+        if (_url != null) Grid.SetColumnSpan(_url, resetShown ? 1 : 2);
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
@@ -386,13 +411,42 @@ internal sealed class ProviderRow : UserControl
     /// <summary>A field at a row's end on the sheet (round 11 §2): its fill from the page's resources, 26 tall, the row's text size.</summary>
     private static void ShapeField(Control field)
     {
-        field.Width = FieldWidth;
+        field.HorizontalAlignment = HorizontalAlignment.Stretch;
+        field.MinWidth = 0;
         field.MinHeight = Sheet.ControlHeight;
         field.Height = Sheet.ControlHeight;
         field.CornerRadius = new CornerRadius(Sheet.ControlRadius);
         field.Padding = new Thickness(Space.S, 2, Space.S, 2);
         field.FontSize = Ui.SizeOf(TextRole.RowTitle);
         field.VerticalContentAlignment = VerticalAlignment.Center;
+    }
+
+    /// <summary>
+    /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
+    /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
+    /// begin at one x and the address runs to the edge while Reset is hidden (round 11a M3).
+    /// </summary>
+    private static Grid FieldEnd(Control field, Button button)
+    {
+        var grid = new Grid
+        {
+            ColumnSpacing = Sheet.ControlGap,
+            Width = ColumnWidth.Wide,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        button.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(button, 1);
+        grid.Children.Add(field);
+        grid.Children.Add(button);
+        ColumnWidth.FollowRow(grid, width =>
+        {
+            if (grid.Width != width) grid.Width = width;
+        });
+        return grid;
     }
 
     /// <summary>A hairline on top of a row inside the open provider, from the rows' indent.</summary>
@@ -437,7 +491,7 @@ internal sealed class ProviderRow : UserControl
                 ? L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                     "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set")
                 : null,
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Children = { key, paste } },
+            Trailing = FieldEnd(key, paste),
         };
         AddDetail(keyRow);
         _keyError.Margin = new Thickness(0, 0, 0, Space.S);
@@ -450,10 +504,11 @@ internal sealed class ProviderRow : UserControl
             PlaceholderText = _id == ProviderId.Custom ? "http://localhost:8000/v1" : _id.DefaultBaseUrl(),
             Text = _settings.BaseUrl(_id),
             FontFamily = new FontFamily("Cascadia Mono,Consolas"),
-            // The mono face set light, so the address sits with the key's field as one form (round 9).
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiLight,
         };
         ShapeField(url);
+        // Mono at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
+        url.FontSize = Ui.SizeOf(TextRole.Detail);
+        _url = url;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(url, UrlLabel);
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
         _reset.Content = L("恢复默认", "Reset");
@@ -465,7 +520,7 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Children = { url, _reset } },
+            Trailing = FieldEnd(url, _reset),
         });
 
         // The actions: link or hint, the test's result, Remove, Test.
@@ -548,8 +603,8 @@ internal sealed class ProviderRow : UserControl
 
 /// <summary>
 /// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed table so OpenRouter, OpenAI
-/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom has
-/// no hue (the neutral tile).
+/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom, any
+/// server of the user's own, is a glyph ("&lt;/&gt;") on the neutral tile, as On-device is (round 11a M7).
 /// </summary>
 internal static class ProviderMark
 {
@@ -602,23 +657,36 @@ internal static class ProviderMark
         return index < 0 ? null : OpenTypeless.UI.Hue.Monograms[index];
     }
 
-    public static Border Make(ProviderId id, double size) => Monogram.Make(Letters(id), HueOf(id), size);
+    public static Border Make(ProviderId id, double size) =>
+        id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : Monogram.Make(Letters(id), HueOf(id), size);
+
+    /// <summary>A mark that is a glyph, not letters (Custom, On-device): the glyph in the secondary colour on the sheet's control fill.</summary>
+    public static Border GlyphTile(string glyph, double size)
+    {
+        var tile = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Background = Sheet.ControlFillBrush,
+            Child = Ui.Icon(glyph, IconSize.Medium, Sheet.SecondaryBrush),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
 }
 
 /// <summary>
-/// A key as the card shows it, never whole: its prefix up to the last "-" in its first ten characters ("sk-or-v1-"), then
-/// its last four ("sk-or-v1-…a1b2"); a short key shows only dots. The same as macOS' <c>ProviderKey</c>.
+/// A key as a set-up provider's status shows it, never whole: its last four ("…a1b2"); a short key shows only dots. The
+/// same as macOS' <c>ProviderKey</c>.
 /// </summary>
 internal static class ProviderKey
 {
-    public static string? Masked(string key)
+    public static string? Tail(string key)
     {
         var trimmed = key.Trim();
         if (trimmed.Length == 0) return null;
         if (trimmed.Length < 12) return "••••";
-        var head = trimmed[..10];
-        var dash = head.LastIndexOf('-');
-        var prefix = dash < 0 ? "" : head[..(dash + 1)];
-        return prefix + "…" + trimmed[^4..];
+        return "…" + trimmed[^4..];
     }
 }

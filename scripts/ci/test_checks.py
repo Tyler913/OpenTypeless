@@ -44,10 +44,10 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded")
-WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
+WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded")
+WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
                  "landed": 960, "warning": 960, "crowded": 1600}
-WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
+WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
                   "landed": 660, "warning": 660, "crowded": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
@@ -119,9 +119,10 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 51)
-        resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-", "crowded-"))}
-        self.assertEqual(len(resized), 24)
+        self.assertEqual(len(expected_files("en")), 59)
+        resized = {name for name in expected_files("en")
+                   if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-"))}
+        self.assertEqual(len(resized), 32)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -277,16 +278,18 @@ class SnapshotChecks(unittest.TestCase):
                 if not ok:
                     self.assertTrue(errors[0].startswith("narrow-en-style.png: "), errors)
         picture("narrow-en-style.png").save(narrow)
-        # Wide: 1600 on macOS; on Windows (whose runner's screen may clamp it) at least 1000.
-        for width, mac, windows in ((1600, True, True), (1700, True, True), (1584, False, True), (1000, False, True),
-                                    (999, False, False), (960, False, False)):
+        # Wide: 1600 on macOS; on Windows at least 1400 (WO-55: the runner's 1024 × 768 screen clamped it to about 1012,
+        # under the two columns, which then were never pictured).
+        for width, mac, windows in ((1600, True, True), (1700, True, True), (1584, False, True), (1400, False, True),
+                                    (1399, False, False), (1012, False, False), (1000, False, False),
+                                    (960, False, False)):
             picture("wide", width).save(wide)
             self.assertEqual(check(self.directory, "en", platform="macos") == [], mac, width)
             self.assertEqual(check(self.directory, "en", platform="windows") == [], windows, width)
         # What the Windows app writes at 100 %: the area inside the frame of 1600, 960 and 860 DIP windows, and a log
         # of the sizes it got, which the check leaves alone.
         for name in expected_files("en"):
-            if (width := {"settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944,
+            if (width := {"default": 1164, "settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944,
                           "warning": 944, "crowded": 1584}.get(name.split("-")[0])):
                 picture(name, width).save(self.directory / name)
         (self.directory / "window-sizes.txt").write_text("work area 1024 x 728\n")
@@ -303,6 +306,33 @@ class SnapshotChecks(unittest.TestCase):
         # A missing default picture is reported as missing, not as a size.
         (self.directory / "settings-en-style.png").unlink()
         self.assertEqual(check(self.directory, "en", platform="windows"), ["missing settings-en-style.png"])
+
+    def test_a_picture_not_at_the_size_the_app_opens_at_fails(self):
+        # WO-55: `default-*` is the window at 1180 × 760, every page, before its `settings-*` picture, off screen only.
+        for language in ("en", "zh", "de", "fr"):
+            names = inventory(language)
+            for page in PAGES:
+                at = names.index(f"default-{language}-{page}.png")
+                self.assertEqual(names[at + 1], f"settings-{language}-{page}.png")
+            self.assertFalse([n for n in inventory(language, live=True) if n.startswith("default-")], language)
+        opening = self.directory / "default-en-apps.png"
+        # macOS draws the content at exactly 1180 ± 2 px; Windows captures inside the frame of a 1180 window (about
+        # 1164), so from 1156 to 1182. The one-column size or the wide one (a resize that didn't happen) fails on both.
+        for width, mac, windows in ((1180, True, True), (1178, True, True), (1182, True, True), (1164, False, True),
+                                    (1156, False, True), (1155, False, False), (1183, False, False),
+                                    (960, False, False), (1600, False, False)):
+            picture("default", width).save(opening)
+            for platform, ok in (("macos", mac), ("windows", windows)):
+                errors = check(self.directory, "en", platform=platform)
+                self.assertEqual(errors == [], ok, (width, platform, errors))
+                if not ok:
+                    self.assertTrue(errors[0].startswith("default-en-apps.png: "), errors)
+        # macOS: 760 tall.
+        picture("default", height=1000).save(opening)
+        errors = check(self.directory, "en", platform="macos")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-en-apps.png: 1000 px tall, not 760 "), errors)
+        self.assertEqual(check(self.directory, "en", platform="windows"), [])
 
     def test_a_mac_page_that_pushes_its_window_taller_fails(self):
         # WO-18 R1: the empty History reported a minimum height that held the off-screen window at 2056 pt (en),
@@ -564,7 +594,14 @@ class SnapshotChecks(unittest.TestCase):
         self.assertIn('"wide-" + name', swift)
         self.assertIn('"narrow-" + name', swift)
         cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
-        self.assertIn('[("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)]', cs)
+        self.assertIn('[("wide", 1600, 1000), ("default", 1180, 760), ("settings", 960, 660), ("narrow", 860, 540)]', cs)
+        # WO-55: the size the app opens at, from the app's own constant, between wide and the one-column size.
+        self.assertIn("static let settingsOpening = SettingsWindowSize.opening", swift)
+        self.assertIn("static let opening = NSSize(width: 1180, height: 760)",
+                      (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text())
+        self.assertIn('WindowHelpers.SizeToWorkArea(this, Hwnd, 1180, 760, 860, 540);',
+                      (ROOT / "windows/src/OpenTypeless/UI/SettingsWindow.xaml.cs").read_text())
+        self.assertIn('"default-" + name', swift)
         # Both apps scroll the same pages to their end, with `--bottom`, named as the inventory names them.
         mac_pages = re.search(r"static let bottomPages: \[SettingsPage\] = \[([^\]]+)\]", swift)[1]
         self.assertEqual({page.strip().lstrip(".") for page in mac_pages.split(",")}, set(BOTTOM_PAGES))
@@ -1007,6 +1044,39 @@ class SnapshotProcessChecks(unittest.TestCase):
             summary = (out / "summary.md").read_text(encoding="utf-8")
             self.assertIn(run_snapshots.LIGHT_USED, summary)
             self.assertIn(f"All {scenario_pictures()} images decoded", summary)
+
+    def test_windows_trimmed_text_is_in_the_summary_and_required(self):
+        # WO-55: the Windows app writes trimmed.txt (every text cut off with "…") and window-sizes.txt beside the
+        # pictures; the summary lists both. A scenario that ends cleanly without trimmed.txt fails; the macOS app
+        # writes none and isn't asked for one.
+        many = [f"wide-en-home.png\tCaption {index} that is cut off" for index in range(run_snapshots.TRIMMED_SHOWN + 3)]
+        for windows, written, code in ((True, True, 0), (True, False, 1), (False, False, 0)):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    folder = Path(command[2])
+                    if written:
+                        lines = many if folder.name == "en-light" else []
+                        (folder / run_snapshots.TRIMMED).write_text("\n".join(lines), encoding="utf-8")
+                        (folder / run_snapshots.WINDOW_SIZES).write_text(
+                            "en: work area 1920 × 1160 px at (0, 0), scale 1\n"
+                            "wide-en-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px\n",
+                            encoding="utf-8")
+                    return self.render(command, **kwargs)
+
+                executable = Path(directory) / "app" / ("OpenTypeless.exe" if windows else "OpenTypeless")
+                self.assertEqual(self.run_main(out, run, executable=executable), code, (windows, written))
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertEqual("Trimmed text (Windows" in summary, windows)
+                if windows and written:
+                    self.assertIn(f"**en-light**: {len(many)} trimmed — wide-en-home: asked 1600 × 1000 DIP", summary)
+                    self.assertIn("`wide-en-home.png`: Caption 0 that is cut off", summary)
+                    self.assertNotIn(f"Caption {run_snapshots.TRIMMED_SHOWN} that", summary)
+                    self.assertIn(f"… and 3 more in `en-light/{run_snapshots.TRIMMED}`", summary)
+                    self.assertIn("**en-dark**: 0 trimmed", summary)
+                if windows and not written:
+                    self.assertIn(f"en-light: missing {run_snapshots.TRIMMED}", summary)
 
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:

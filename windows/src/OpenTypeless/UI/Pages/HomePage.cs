@@ -1349,32 +1349,13 @@ public sealed class HomePage : PageBase
         return SectionCard(L("最近", "Recent"), null, list, all);
     }
 
-    /// <summary>
-    /// A dictation's text on one line, its lines joined by " · " and a list's bullets dropped, so a dictated list reads as
-    /// its items rather than "… - Update the changelog - Tag the build" (WO-39).
-    /// </summary>
-    internal static string RecentLine(string text)
-    {
-        var items = new List<string>();
-        foreach (var line in text.Split(['\r', '\n', '\u2028', '\u2029'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var item = line.Trim();
-            foreach (var bullet in new[] { "- ", "• ", "* " })
-            {
-                if (item.StartsWith(bullet, StringComparison.Ordinal)) item = item[bullet.Length..];
-            }
-            if (item.Length > 0) items.Add(item);
-        }
-        return string.Join(" · ", items);
-    }
-
     /// <summary>One row, 44 tall.</summary>
     private const double RecentRowHeight = 44;
 
     private Button RecentRow(DictationRecord record)
     {
         // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
-        var text = Ui.Text(RecentLine(record.OutputText), TextRole.Body);
+        var text = Ui.Text(ListLine.Of(record.OutputText), TextRole.Body);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.TextWrapping = TextWrapping.NoWrap;
         text.MaxLines = 1;

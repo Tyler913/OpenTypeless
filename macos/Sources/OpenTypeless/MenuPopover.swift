@@ -628,7 +628,7 @@ private struct RecentRow: View {
     var body: some View {
         let glyph = copied || hovering
         HStack(spacing: Space.s) {
-            Text(record.outputText.onOneLine)
+            Text(record.outputText.asListLine)
                 .textStyle(.body)
                 .lineLimit(1)
                 .truncationMode(.tail)

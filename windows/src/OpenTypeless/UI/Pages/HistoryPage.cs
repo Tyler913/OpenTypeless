@@ -1150,7 +1150,7 @@ public sealed class HistoryPage : PageBase
     private static string Preview(DictationRecord record)
     {
         // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
-        if (record.OutputText.Length > 0) return HomePage.RecentLine(record.OutputText);
+        if (record.OutputText.Length > 0) return ListLine.Of(record.OutputText);
         return record.Status switch
         {
             DictationStatus.Recording => L("正在录音…", "Recording…"),

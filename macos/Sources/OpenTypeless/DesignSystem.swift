@@ -1835,27 +1835,10 @@ struct SheetSearchField: View {
 }
 
 extension String {
-    /// The text on one line, for a preview of a line or two: a dictation's own line breaks (a list, paragraphs) would
-    /// otherwise end the preview at its first line and leave the next one empty.
-    var onOneLine: String {
-        split(whereSeparator: \.isNewline).joined(separator: " ")
-    }
-
-    /// The text on one line for a list of dictations (History's entries, as Home's Recent reads them, WO-39): its lines
-    /// joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… - Update the
-    /// changelog - Tag the build". Windows: `HomePage.RecentLine`.
-    var asListLine: String {
-        split(whereSeparator: \.isNewline)
-            .map { line -> String in
-                var item = line.trimmingCharacters(in: .whitespaces)
-                for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
-                    item = String(item.dropFirst(bullet.count))
-                }
-                return item
-            }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
-    }
+    /// The text on one line for a list of dictations (History's entries, Home's and the panel's Recent, WO-39, WO-52):
+    /// its lines joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… -
+    /// Update the changelog - Tag the build". `ListLine.of`, as on Windows.
+    var asListLine: String { ListLine.of(self) }
 }
 
 extension Locale {

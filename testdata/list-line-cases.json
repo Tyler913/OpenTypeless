@@ -1,0 +1,16 @@
+{
+  "comment": "WO-52: a dictation on one line for a list (Home's and the panel's Recent, History's entries), and a caption of items that wraps only between them. Read by macos/Tests/TypelessCoreTests/ListLineTests.swift and windows/tests/TypelessCore.Tests/ListLineTests.cs.",
+  "lines": [
+    { "text": "A few things for the release:\n- Update the changelog\n- Tag the build", "line": "A few things for the release: · Update the changelog · Tag the build" },
+    { "text": "• one\r\n• two\n\n* three", "line": "one · two · three" },
+    { "text": "  plain text  ", "line": "plain text" },
+    { "text": "first paragraph\n\nsecond paragraph", "line": "first paragraph · second paragraph" },
+    { "text": "-not a bullet\n  - indented bullet", "line": "-not a bullet · indented bullet" },
+    { "text": "", "line": "" }
+  ],
+  "captions": [
+    { "text": "Speech $0.19 · Clean-up $0.10", "caption": "Speech\u00a0$0.19\u00a0· Clean-\u2060up\u00a0$0.10" },
+    { "text": "Rede 0,19 $ · Bereinigung 0,10 $", "caption": "Rede\u00a00,19\u00a0$\u00a0· Bereinigung\u00a00,10\u00a0$" },
+    { "text": "转写 $0.19 · 整理 $0.10", "caption": "转写\u00a0$0.19\u00a0· 整理\u00a0$0.10" }
+  ]
+}

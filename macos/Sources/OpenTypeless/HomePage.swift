@@ -1226,21 +1226,6 @@ private struct RecentDictations: View {
     }
 }
 
-/// A dictation's text on one line, its lines joined by " · " and a list's bullets dropped, so a dictated list reads as
-/// its items rather than "… - Update the changelog - Tag the build" (WO-39).
-private func recentLine(_ text: String) -> String {
-    text.split(whereSeparator: \.isNewline)
-        .map { line -> String in
-            var item = line.trimmingCharacters(in: .whitespaces)
-            for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
-                item = String(item.dropFirst(bullet.count))
-            }
-            return item
-        }
-        .filter { !$0.isEmpty }
-        .joined(separator: " · ")
-}
-
 /// One row, 44 tall: the text in `body`; at the end when it was said and how long it took in `caption`, which the copy
 /// glyph replaces under the pointer and turns into a check once copied.
 private struct RecentDictationRow: View {
@@ -1250,7 +1235,7 @@ private struct RecentDictationRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Text(recentLine(record.outputText))
+            Text(record.outputText.asListLine)
                 .textStyle(.body)
                 .foregroundStyle(.primary)
                 .lineLimit(1)

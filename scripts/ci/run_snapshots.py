@@ -83,6 +83,16 @@ SAMPLE_DICTATIONS = (
      None),
 )
 
+# Where the wait after the key was released went (`timing` in session.json, DictationRecord.Timing / DictationTiming),
+# by the sample's age in hours, so History's Details list shows (round 9c / 11a judges): in full for the newest, which
+# History selects, and shorter for two others. The rest have none, as older dictations don't.
+SAMPLE_TIMINGS = {
+    0.4: {"delivery": "pasted", "delivered": 1.4, "transcription": 0.9, "polish": 0.5, "polishFirstToken": 0.2,
+          "polishModel": "deepseek/deepseek-v4.1-flash", "usedContext": True},
+    1.2: {"delivery": "pasted", "delivered": 1.1, "transcription": 0.7, "polish": 0.4},
+    2.1: {"delivery": "copied", "delivered": 0.8, "transcription": 0.8},
+}
+
 # The newest seeded dictation's recording (`audio.wav` beside its session.json, as both apps keep one): silence, in the
 # format both apps record (16 kHz, mono, 16-bit PCM).
 RECORDING_SECONDS = 2
@@ -107,7 +117,8 @@ def write_silence(path, seconds=RECORDING_SECONDS, rate=RECORDING_RATE):
 
 def seed_sample_data(data, now=None):
     """Writes half a year of usage and a few dictations into a scenario's data folder, in the format both apps read
-    (`usage.json`, and `Sessions/<id>/session.json`: see UsageLedger and DictationRecord). The newest dictation also has
+    (`usage.json`, and `Sessions/<id>/session.json`: see UsageLedger and DictationRecord), three of them with their
+    timing (SAMPLE_TIMINGS), so History shows its Details. The newest dictation also has
     its recording, `audio.wav`: a record has one when that file is there (`hasAudio`, `HasAudio`), nothing in
     session.json says so."""
     now = now or datetime.now().astimezone()
@@ -133,11 +144,14 @@ def seed_sample_data(data, now=None):
         record = date.strftime("%Y%m%d-%H%M%S") + "-demo"
         folder = data / "Sessions" / record
         folder.mkdir(parents=True, exist_ok=True)
-        (folder / "session.json").write_text(json.dumps({
+        session = {
             "id": record, "date": date.strftime("%Y-%m-%dT%H:%M:%SZ"), "duration": seconds, "status": "done",
             "rawText": raw or text, "polishedText": text, "chunkTexts": {}, "cost": round(seconds * 0.00005, 6),
             "counted": True,
-        }, ensure_ascii=False, indent=2), encoding="utf-8")
+        }
+        if hours in SAMPLE_TIMINGS:
+            session["timing"] = SAMPLE_TIMINGS[hours]
+        (folder / "session.json").write_text(json.dumps(session, ensure_ascii=False, indent=2), encoding="utf-8")
         if hours == newest:
             write_silence(folder / "audio.wav")
 

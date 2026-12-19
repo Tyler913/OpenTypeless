@@ -5,11 +5,12 @@ import SwiftUI
 import TypelessCore
 import UniformTypeIdentifiers
 
-/// Every dictation (round 9, "Ember Stage" §4.3). The head: the title with its "?", how many dictations and how much
-/// room they take, Export and Transcribe File… (also by dropping files on the page). Under it two panes with no card
-/// round them: the list on the canvas, newest first and grouped by day under a search field, how long recordings are
-/// kept at its foot; and the selected dictation on a card, its date and facts as chips, its text, and its actions on a
-/// bar floating over the text. The page keeps Home's frame (WO-39), so its title stands where Home's band does.
+/// Every dictation, on the quiet sheet's page (round 11 §4: its colours, its plain title and type, hairlines for cards).
+/// The head: the title with its "?", Export and Transcribe File… at its end (also by dropping files on the page). Under
+/// it two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
+/// time and length, a hairline on top of each, under a search field, with how many dictations there are, how much room
+/// they take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and
+/// facts, its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a).
 struct HistoryPage: View {
     @ObservedObject var history: HistoryStore
     @ObservedObject var settings: AppSettings
@@ -29,11 +30,14 @@ struct HistoryPage: View {
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
         let records = filtered
-        // One page frame with Home (WO-39): the same centred column, at most 960 wide, and no dead strip beside the
-        // detail at wide sizes.
-        PageScaffold(page: .history, scrolls: false, maxWidth: PageFrame.maxWidth, showsTitle: false) {
-            VStack(alignment: .leading, spacing: Space.l) {
+        // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
+        // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
+        // the rest of `Sheet.padding`.
+        PageScaffold(page: .history, scrolls: false, maxWidth: Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
+                     showsTitle: false) {
+            VStack(alignment: .leading, spacing: 0) {
                 head(records)
+                    .padding(.bottom, Sheet.titleBottom)
                 if history.records.isEmpty {
                     emptyState
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -45,29 +49,39 @@ struct HistoryPage: View {
                             list(records, selected: selected)
                             storageFooter
                         }
-                        // One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it swaps.
-                        Card {
-                            ZStack {
-                                if let record = records.first(where: { $0.id == selected }) {
-                                    HistoryDetail(record: record, controller: controller, history: history, files: files,
-                                                  comparisons: comparisons)
-                                        .id(record.id)
-                                        .transition(.opacity)
-                                } else {
-                                    Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-                                }
+                        // One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it swaps. No
+                        // card round it (round 11): a hairline down its leading edge parts it from the list.
+                        ZStack {
+                            if let record = records.first(where: { $0.id == selected }) {
+                                HistoryDetail(record: record, controller: controller, history: history, files: files,
+                                              comparisons: comparisons)
+                                    .id(record.id)
+                                    .transition(.opacity)
+                            } else {
+                                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .animation(Motion.reduced ? nil : Motion.standard, value: selected)
-                            // The text scrolling under the bar stays inside the card's corners.
-                            .clipShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .animation(Motion.reduced ? nil : Motion.standard, value: selected)
+                        .clipped()
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(Sheet.hairline).frame(width: 1).accessibilityHidden(true)
+                        }
+                        // The detail's building blocks as the sheet draws them: its banners outlined, its divider a hairline.
+                        .environment(\.settingsCards, true)
                     }
                     .frame(maxHeight: .infinity)
                 }
             }
+            // The sheet's measures (round 11 §1): 40 in from the sides, the title 8 under the toolbar.
+            .padding(.horizontal, Sheet.padding - Space.xxl)
+            .padding(.top, Sheet.titleTop - Space.xl)
             .frame(maxHeight: .infinity, alignment: .top)
+            .foregroundStyle(Sheet.primary, Sheet.secondary)
+            .tint(Sheet.accent)
         }
+        // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself).
+        .background(Sheet.page)
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -113,38 +127,27 @@ struct HistoryPage: View {
     /// What the page is for, behind the title's "?".
     private static var help: String { L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried") }
 
-    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations" under it; Export
-    /// and Transcribe File… at its end. While History is empty only Transcribe File… shows: there's nothing to export.
+    /// The head, as a sheet's title row (round 11 §1): the title in `pageTitle` with its "?", Export and Transcribe File…
+    /// at its end as the sheet's filled buttons. While History is empty neither shows: there's nothing to export, and the
+    /// empty state holds Transcribe File…. How many dictations there are is at the list's foot.
     private func head(_ records: [DictationRecord]) -> some View {
         HStack(alignment: .center, spacing: Space.s) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Space.s) {
-                    Text(SettingsPage.history.title)
-                        .textStyle(.title)
-                        .lineLimit(1)
-                        .accessibilityAddTraits(.isHeader)
-                    HelpTip(text: Self.help, topic: SettingsPage.history.title)
-                }
-                if !history.records.isEmpty {
-                    // The count alone: the list's foot says how much room it takes (round 9b judge).
-                    Text(Self.countLine(history.records.count))
-                        .textStyle(.caption, numeric: true)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
+            Text(SettingsPage.history.title)
+                .textStyle(.pageTitle)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            HelpTip(text: Self.help, topic: SettingsPage.history.title)
             Spacer(minLength: Space.m)
+            // While History is empty the empty state's own Transcribe File… is the page's one action (round 11a).
             if !history.records.isEmpty {
                 exportMenu(records)
+                transcribeButton
+                    .buttonStyle(SheetButtonStyle())
             }
-            transcribeButton
-                .buttonStyle(.borderedProminent)
-                .tint(Brand.ink)
         }
-        .frame(minHeight: Self.headHeight)
+        .frame(minHeight: Space.xxl)
     }
-
-    private static let headHeight: CGFloat = 72
 
     /// "128 dictations" ("1 dictation"), in the app's numbers.
     static func countLine(_ count: Int) -> String {
@@ -185,6 +188,7 @@ struct HistoryPage: View {
                 .foregroundStyle(.secondary)
             // 16 under the lines: the stack's 8 and 8 more.
             transcribeButton
+                .buttonStyle(SheetButtonStyle())
                 .padding(.top, Space.s)
         }
         .multilineTextAlignment(.center)
@@ -197,48 +201,64 @@ struct HistoryPage: View {
     /// The empty state's mark, as on Windows (an empty state's own size, not one of the `IconSize` steps).
     private static let emptySymbol: CGFloat = 72
 
-    /// The list's foot, 36 tall under a hairline: how much room History takes ("90 KB"), then how long recordings are
-    /// kept, a quiet menu that changes it.
+    /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
+    /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
+    /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
+    /// the menu says only "1 month", its title and tooltip "Keep recordings".
     private var storageFooter: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(Theme.hairline).frame(height: 1)
+            SheetHairline()
+            ViewThatFits(in: .horizontal) {
+                footerRow(short: false)
+                footerRow(short: true)
+            }
+            .frame(height: Self.footerHeight - 1)
+        }
+    }
+
+    /// The foot's line, its retention menu labelled in full or, `short`, with the period alone.
+    private func footerRow(short: Bool) -> some View {
+        HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
+                Text(Self.countLine(history.records.count))
+                    .textStyle(.detail, numeric: true)
+                Text(verbatim: "·").textStyle(.detail)
                 Text(sizeText)
-                    .textStyle(.caption, numeric: true)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .textStyle(.detail, numeric: true)
                     .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                             "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
-                Text(verbatim: "·").textStyle(.caption).foregroundStyle(.tertiary)
-                Menu {
-                    Picker(L("保留录音", "Keep recordings"), selection: $settings.historyRetention) {
-                        ForEach(HistoryRetention.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                } label: {
-                    // Caption in the secondary colour, as the size beside it: a borderless menu drew its title in
-                    // the text colour (round 9b judge).
-                    HStack(spacing: 2) {
-                        Text(Self.retentionLine(settings.historyRetention))
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.down")
-                            .font(.icon(IconSize.small))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .fixedSize()
-                .help(L("保留录音", "Keep recordings"))
-                .accessibilityLabel(L("保留录音", "Keep recordings"))
-                .accessibilityValue(settings.historyRetention.label)
-                Spacer(minLength: 0)
             }
-            .padding(.horizontal, Space.s)
-            .frame(height: Self.footerHeight - 1)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fixedSize()
+            .layoutPriority(1)
+            Spacer(minLength: Space.s)
+            Menu {
+                Picker(L("保留录音", "Keep recordings"), selection: $settings.historyRetention) {
+                    ForEach(HistoryRetention.allCases) { Text($0.label).tag($0) }
+                }
+                .pickerStyle(.inline)
+            } label: {
+                // Caption in the secondary colour, as the size beside it: a borderless menu drew its title in
+                // the text colour (round 9b judge).
+                HStack(spacing: 2) {
+                    Text(short ? settings.historyRetention.label : Self.retentionLine(settings.historyRetention))
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.icon(IconSize.small))
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(L("保留录音", "Keep recordings"))
+            .accessibilityLabel(L("保留录音", "Keep recordings"))
+            .accessibilityValue(settings.historyRetention.label)
         }
     }
 
@@ -256,7 +276,7 @@ struct HistoryPage: View {
 
     private var searchField: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            Image(systemName: "magnifyingglass").foregroundStyle(Sheet.secondary)
             TextField(L("搜索听写内容", "Search dictations"), text: $query)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
@@ -268,11 +288,13 @@ struct HistoryPage: View {
             }
         }
         .font(TextStyle.body.font())
+        .foregroundStyle(Sheet.primary)
         .padding(.horizontal, Space.m)
-        .padding(.vertical, Space.s) // 32 pt tall (round 9)
-        .background(Capsule().fill(Color.primary.opacity(0.06)))
-        .padding(.horizontal, Space.s) // the capsule's edges on the rows' edges
-        .padding(.bottom, Space.xs)
+        // The sheet's field (round 11 §2): its fill and corners, a little taller than a row's control for a field you type in.
+        .frame(height: Sheet.controlHeight + Space.xs)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        // On the title's edge, as the hairlines under it (round 11a).
+        .padding(.bottom, Space.s)
     }
 
     /// Exports what the list shows: everything, or what the search found.
@@ -295,6 +317,9 @@ struct HistoryPage: View {
                   systemImage: exported ? "checkmark" : "square.and.arrow.up")
                 .lineLimit(1)
         }
+        .menuStyle(.button)
+        .buttonStyle(SheetButtonStyle(popUp: true))
+        .menuIndicator(.hidden)
         .fixedSize()
         .help(exported ? L("已导出", "Exported") : L("导出", "Export"))
         .accessibilityLabel(L("导出", "Export"))
@@ -387,27 +412,49 @@ struct HistoryPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.xs, pinnedViews: [.sectionHeaders]) {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
                     ForEach(sections) { section in
                         Section {
+                            // A hairline on top of every entry, the first's under the day's label, as a sheet's rows.
                             ForEach(section.records) { record in
-                                HistoryRow(record: record, progress: files.progress[record.id],
-                                           selected: record.id == selected) { selection = record.id }
+                                // The hairline on the column's edge; the entry's fill (selected, under the pointer)
+                                // reaches 8 past it on each side, as a sheet's landed row does (round 11a).
+                                VStack(spacing: 0) {
+                                    SheetHairline()
+                                    HistoryRow(record: record, progress: files.progress[record.id],
+                                               selected: record.id == selected) { selection = record.id }
+                                        .padding(.horizontal, -Space.s)
+                                }
                             }
                         } header: {
+                            // A quiet label, as a sheet's section (round 11): 13 pt medium in the secondary colour.
                             Text(section.title)
-                                .font(TextStyle.caption.font().weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .padding(.horizontal, Space.s)
-                                .padding(.top, Space.s)
-                                .padding(.bottom, 4)
+                                .textStyle(.sectionLabel)
+                                .foregroundStyle(Sheet.secondary)
+                                .lineLimit(1)
+                                .padding(.top, Space.l)
+                                .padding(.bottom, Sheet.labelGap)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(Theme.canvas)
+                                // Over the entries' fill too, which reaches 8 past the column, as it scrolls under.
+                                .background(Sheet.page.padding(.horizontal, -Space.s))
+                                .accessibilityAddTraits(.isHeader)
                         }
                     }
                 }
-                .padding(Space.s)
+                // Room for an entry's fill 8 past the column on each side, inside the scroll view's clip; at the
+                // end, room for the last entry to clear the fade.
+                .padding(.horizontal, Space.s)
+                .padding(.bottom, Space.l)
             }
+            // The entries fade out over the list's last 16 pt rather than end mid-line at the foot's hairline.
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Space.l)
+                }
+            }
+            .padding(.horizontal, -Space.s)
         }
     }
 }
@@ -444,61 +491,61 @@ private struct HistoryRow: View {
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: Space.xs) {
-                    Text(record.date.appFormatted(time: .shortened))
-                        .font(TextStyle.caption.font().weight(.medium))
-                        .foregroundStyle(.secondary)
-                    if record.status != .done {
-                        Circle().fill(record.status.color).frame(width: 6, height: 6)
-                        Text(record.status.label).font(TextStyle.caption.font().weight(.medium)).foregroundStyle(record.status.color)
-                    }
-                    Spacer(minLength: 4)
-                    Text(record.duration.durationLabel)
-                        .textStyle(.caption, numeric: true)
-                        .monospacedDigit()
-                        .foregroundStyle(.tertiary)
-                }
                 if let name = record.sourceName, record.isFile {
                     Label(name, systemImage: "doc")
-                        .font(TextStyle.caption.font().weight(.medium))
+                        .textStyle(.detail)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Sheet.secondary)
                 }
+                // The text is the entry (round 11, as Typeless' History): first, in the row's title style.
                 if let progress {
-                    Text(progress.label).textStyle(.caption, numeric: true).foregroundStyle(.secondary).monospacedDigit()
+                    Text(progress.label).textStyle(.body, numeric: true).foregroundStyle(Sheet.secondary).monospacedDigit()
                     FileProgressBar(progress: progress)
                 } else {
                     Text(preview)
                         .textStyle(.body)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
-                        .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
+                        .foregroundStyle(record.outputText.isEmpty ? Sheet.secondary : Sheet.primary)
                 }
+                // Then, quietly: the time and the length, and a status when it isn't simply done.
+                HStack(spacing: Space.xs) {
+                    Text(record.date.appFormatted(time: .shortened))
+                        .textStyle(.detail, numeric: true)
+                    Text(verbatim: "·").textStyle(.detail)
+                    Text(record.duration.durationLabel)
+                        .textStyle(.detail, numeric: true)
+                        .monospacedDigit()
+                    if record.status != .done {
+                        Circle().fill(record.status.color).frame(width: 6, height: 6).padding(.leading, Space.xs)
+                        Text(record.status.label).textStyle(.detail).foregroundStyle(record.status.color)
+                    }
+                }
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
             }
-            .padding(.horizontal, Space.m)
+            // The text on the column's edge, 8 in from the entry's fill, which the list sets 8 past it (round 11a).
+            .padding(.horizontal, Space.s)
             .padding(.vertical, Space.s)
             .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
-            // The selected row stands on the canvas as a card (round 9): the card's fill and hairline, radius 10.
+            // The selected entry on the control's fill (round 11), no card.
             .background {
                 if selected {
-                    RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                        .fill(Theme.cardFill)
-                        .overlay(RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
-                            .strokeBorder(Theme.cardBorder, lineWidth: 1))
+                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill)
                 }
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(HoverButtonStyle(cornerRadius: Self.radius))
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    static let height: CGFloat = 64
-    static let radius: CGFloat = 10
+    static let height: CGFloat = 56
 
     private var preview: String {
-        if !record.outputText.isEmpty { return record.outputText.onOneLine }
+        // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
+        if !record.outputText.isEmpty { return record.outputText.asListLine }
         switch record.status {
         case .recording: return L("正在录音…", "Recording…")
         case .processing: return L("正在处理…", "Processing…")
@@ -537,28 +584,45 @@ private struct HistoryDetail: View {
             // The date in title2, the play control and any status at its end; the facts under it as chips.
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(alignment: .center, spacing: Space.s) {
-                    // The day and the time apart, so a narrow card shortens the day and never loses the time (as
-                    // on Windows).
-                    HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
-                        Text(record.date.appFormatted(date: .abbreviated))
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                        Text(record.date.appFormatted(time: .shortened))
-                            .lineLimit(1)
-                            .fixedSize()
+                    // The day and the time apart, so a narrow column shortens the day and never loses the time: first
+                    // without the year, for a dictation of this year ("Dec 19 · 10:50 AM", round 11a), and only then
+                    // cut (as on Windows).
+                    ViewThatFits(in: .horizontal) {
+                        dateLine(day: record.date.appFormatted(date: .abbreviated), separated: false, cut: false)
+                        if let short = HistoryDetailDate.dayWithoutYear(record.date) {
+                            dateLine(day: short, separated: true, cut: false)
+                        }
+                        dateLine(day: HistoryDetailDate.dayWithoutYear(record.date) ?? record.date.appFormatted(date: .abbreviated),
+                                 separated: true, cut: true)
                     }
                     .textStyle(.title2)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: Space.s)
-                    if record.status != .done { StatusPill(text: record.status.label, color: record.status.color) }
+                    if record.status != .done {
+                        // A status as a sheet says one (round 11 §2): a dot and the word, no pill.
+                        HStack(spacing: Space.xs) {
+                            Circle().fill(record.status.color).frame(width: 6, height: 6)
+                            Text(record.status.label).textStyle(.detail)
+                        }
+                        .foregroundStyle(record.status.color)
+                        .accessibilityElement(children: .combine)
+                    }
                     if record.isPlayable {
                         PlaybackControl(record: record, player: RecordingPlayer.shared, controller: controller)
                     }
                 }
-                ChipFlow(spacing: Space.xs, lineSpacing: Space.xs) {
+                // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
+                ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                        MetaChip(text: chip.text, symbol: chip.symbol)
+                        HStack(spacing: Space.xs) {
+                            Image(systemName: chip.symbol)
+                                .font(.icon(IconSize.small))
+                                .accessibilityHidden(true)
+                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1)
+                        }
+                        .foregroundStyle(Sheet.secondary)
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
@@ -576,8 +640,8 @@ private struct HistoryDetail: View {
                     }
                     if let name = record.sourceName, record.isFile {
                         Label(name, systemImage: "doc")
-                            .font(TextStyle.caption.font().weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .textStyle(.detail)
+                            .foregroundStyle(Sheet.secondary)
                             .textSelection(.enabled)
                     }
                     if let error = record.error {
@@ -655,6 +719,21 @@ private struct HistoryDetail: View {
             Button(L("好", "OK")) {}
         } message: {
             Text(saveFailure ?? "")
+        }
+    }
+
+    /// The detail's date: the day and the time, " · " between them when the day is shortened; `cut` lets the day
+    /// shorten with an ellipsis, the time never.
+    private func dateLine(day: String, separated: Bool, cut: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            Text(day)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .fixedSize(horizontal: !cut, vertical: false)
+            if separated { Text(verbatim: "·").accessibilityHidden(true) }
+            Text(record.date.appFormatted(time: .shortened))
+                .lineLimit(1)
+                .fixedSize()
         }
     }
 
@@ -804,18 +883,18 @@ private struct HistoryDetail: View {
     private func detailsList(_ rows: [HistoryDetails.Row]) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(L("详细信息", "Details"))
-                .font(TextStyle.caption.font().weight(.semibold))
-                .foregroundStyle(.secondary)
+                .textStyle(.sectionLabel)
+                .foregroundStyle(Sheet.secondary)
                 .accessibilityAddTraits(.isHeader)
             Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
                 ForEach(rows) { row in
                     GridRow {
                         Text(row.name)
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
+                            .textStyle(.detail)
+                            .foregroundStyle(Sheet.secondary)
                         Text(row.value)
-                            .textStyle(.caption, numeric: true)
-                            .foregroundStyle(.primary)
+                            .textStyle(.detail, numeric: true)
+                            .foregroundStyle(Sheet.primary)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -833,7 +912,7 @@ private struct HistoryDetail: View {
             .textSelection(.enabled)
             .padding(Space.m)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.primary.opacity(0.04)))
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
@@ -842,18 +921,17 @@ private struct HistoryDetail: View {
         let outcome = comparisons.outcome(for: record)
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
-            Picker(L("整理改了什么", "What clean-up changed"), selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 })) {
-                Text(L("改动", "Changes")).tag(CleanupView.changes)
-                Text(L("原始转写", "Raw transcript")).tag(CleanupView.raw)
+            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
+            SheetSegmented(L("整理改了什么", "What clean-up changed"),
+                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
+                           options: [CleanupView.changes, .raw]) {
+                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
             // Nothing to compare when it's too long: the raw transcript is all there is.
             .disabled(tooLong)
             if tooLong {
                 Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."))
-                    .textStyle(.caption)
+                    .textStyle(.detail)
                     .foregroundStyle(.secondary)
             }
             if tooLong || cleanupView == .raw {
@@ -865,12 +943,12 @@ private struct HistoryDetail: View {
                     .textSelection(.enabled)
                     .padding(Space.m)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Color.primary.opacity(0.04)))
+                    .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
                     // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                     .accessibilityLabel(CleanupComparisons.spoken(segments))
                 if let caption = CleanupComparisons.caption(segments) {
                     Text(caption)
-                        .textStyle(.caption)
+                        .textStyle(.detail)
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
@@ -903,6 +981,15 @@ private struct HistoryDetail: View {
         // Recognised on this Mac while the network was down: Re-transcribe asks the provider again.
         if record.onDeviceChunks?.isEmpty == false { chips.append((L("设备端识别（离线）", "On-device (offline)"), "wifi.slash")) }
         return chips
+    }
+}
+
+/// The detail's date when the full one doesn't fit (round 11a).
+enum HistoryDetailDate {
+    /// "Dec 19" ("19. Dez."), for a date in the current year; nil for an earlier year, which keeps its year.
+    static func dayWithoutYear(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String? {
+        guard calendar.isDate(date, equalTo: now, toGranularity: .year) else { return nil }
+        return date.formatted(.dateTime.month(.abbreviated).day().locale(Locale.app))
     }
 }
 

@@ -268,7 +268,7 @@ struct SettingsDetailView: View {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings)
         case .shortcut: ShortcutPage(settings: settings)
-        case .providers: ProvidersPage(settings: settings)
+        case .providers: ProvidersPage(settings: settings, navigation: navigation)
         case .models: ModelsPage(settings: settings, navigation: navigation, controller: controller)
         case .style: StylePage(settings: settings)
         case .apps: AppsPage(settings: settings)
@@ -871,9 +871,9 @@ private struct SidebarSearchField: NSViewRepresentable {
 }
 
 /// The page's title (the sidebar already shows its icon), with an explanation behind a "?" and controls for the whole page at its end, above the content.
-/// Shared by every page. A page of settings is either the app's own cards (`cards`, WO-32: General and Shortcut, and
-/// the pages that follow them) or a grouped `Form`, drawn by the system as in System Settings; Home and History lay out
-/// their own content. Over cards or a grouped form the title stays put while the page scrolls under it, and once it is
+/// Shared by every page. A page of settings is either a quiet sheet (`cards`, round 11: every settings page, see
+/// `sheetPage`) or a grouped `Form`, drawn by the system as in System Settings; Home and History lay out their own
+/// content. Over cards or a grouped form the title stays put while the page scrolls under it, and once it is
 /// scrolled down from its top a hairline marks the edge it passes under (WO-26), as System Settings marks it under its
 /// toolbar; at the top there is none.
 struct PageScaffold<Accessory: View, Content: View>: View {
@@ -890,10 +890,12 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     /// `maxWidth` wide, centred, 24 pt apart, each a title over a card with a hairline edge whose rows lead with an icon
     /// tile. Nil goes by the page: the pages already moved to cards (`SettingsPage.drawsCards`).
     var cards: Bool? = nil
-    /// The page's description for its masthead (round 9, `Masthead`): set, a page of cards opens on the masthead (the
-    /// page's hue tile, its title and this line, the accessory at its end) instead of the title row, and it scrolls with
-    /// the page. `PageHue.subtitle(page)` gives each page's line. Nil keeps the title row; pages opt in one by one.
+    /// The page's description for its masthead (round 9, `Masthead`). Since round 11 a page of cards is a quiet sheet with
+    /// a plain title and no masthead, so this line isn't shown; it stays in the API (and in `PageHue.subtitle`) for now.
     var masthead: String? = nil
+    /// A sheet whose sections stand in two columns (`SheetColumns`, round 11): its column is up to `Sheet.columnMax` wide;
+    /// a sheet of one column is up to `Sheet.singleColumnMax`.
+    var wide = false
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
@@ -914,15 +916,13 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     @Environment(\.settingsLanding) private var landing
     /// Whether the grouped form is scrolled down from its top (`FormScrollProbe`): the hairline under the title shows.
     @State private var scrolled = false
-    /// The width the scroll view gives its content (less a legacy scroller's), so the title row lines up with the cards.
-    @State private var scrollWidth: CGFloat?
 
     /// Whether this page is laid out as cards (`cards`, else the page's own choice).
     private var drawsCards: Bool { cards ?? page.drawsCards }
 
     var body: some View {
-        if scrolls, drawsCards, let maxWidth {
-            cardsPage(maxWidth: maxWidth)
+        if scrolls, drawsCards, maxWidth != nil {
+            sheetPage
         } else if scrolls, form, let maxWidth {
             VStack(spacing: 0) {
                 header
@@ -970,40 +970,35 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         }
     }
 
-    /// A page of cards (WO-32): the title over a scroll view of the sections, the same column for both, centred in a wide
-    /// window. The hairline under the title shows once the page is scrolled from its top, as over a grouped form; here the
-    /// scroll view reports its own offset.
-    private func cardsPage(maxWidth: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            if masthead == nil {
-                header
-                    .padding(.horizontal, Space.xxl)
-                    .padding(.top, Space.xl)
-                    .padding(.bottom, Space.m)
-                    .frame(maxWidth: maxWidth + 2 * Space.xxl)
-                    // Centred in the same width as the cards: with a scroller that takes room (a mouse, or "always show
-                    // scroll bars") the title's button stood out past the cards' edge by the scroller's width.
-                    .frame(width: scrollWidth)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+    /// A settings page as a quiet sheet (round 11, design-direction-round11.md §1): on `sheet.page`, a frame centred in
+    /// the detail area, `Sheet.padding` in from its sides and at most `Sheet.columnMax` wide (`SheetPlacement`); a page
+    /// of two columns (`wide`) fills it, a page of one takes its left `Sheet.singleColumnMax`; at its top the page's plain title in `pageTitle` (its "?" beside it, the page's one quiet
+    /// action at its end), 8 under the toolbar and 28 above the first section; then the sections, 24 apart. The title
+    /// scrolls with the page; once the page is scrolled from its top a hairline marks the toolbar's edge. Everything in it
+    /// takes the sheet's look (`\.settingsCards`): its building blocks, its secondary colour, its accent, its buttons.
+    private var sheetPage: some View {
+        // Placed against the detail area's own width, measured outside the scroll view: a legacy scroller ("Show scroll
+        // bars: Always", a mouse) narrows the scroll view's content when the page overflows, and centring in that moved
+        // the column 9 pt between a page that scrolls and one that doesn't (round 11a Models M5). The scroller now only
+        // takes room from the right margin.
+        GeometryReader { outer in
+            let place = SheetPlacement(width: outer.size.width)
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Space.xl) {
-                        if let masthead {
-                            // 28 under the toolbar (the scroll view's own top padding gives 8 of it), 24 to the hero.
-                            Masthead(page: page, subtitle: masthead, help: help) { accessory }
-                                .padding(.top, Space.l + Space.xs)
-                        }
-                        content
+                    VStack(alignment: .leading, spacing: 0) {
+                        sheetTitle
+                            .padding(.top, Sheet.titleTop)
+                            .padding(.bottom, Sheet.titleBottom)
+                        VStack(alignment: .leading, spacing: Space.xl) { content }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .environment(\.settingsCards, true)
-                        .padding(.horizontal, Space.xxl)
-                        .padding(.top, Space.s)
-                        .padding(.bottom, Space.xxl)
-                        .frame(maxWidth: maxWidth + 2 * Space.xxl)
-                        .frame(maxWidth: .infinity)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { scrollWidth = $0 }
+                    .environment(\.settingsCards, true)
+                    // One left edge on every page (round 11a Apps A3): a page of one column takes the left part of the
+                    // two-column pages' frame, so the title doesn't jump as you move between pages.
+                    .frame(width: wide ? place.column : min(place.column, Sheet.singleColumnMax), alignment: .leading)
+                    .padding(.leading, place.leading)
+                    .padding(.bottom, Space.xxxl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .scrollIndicators(.automatic)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -1014,10 +1009,33 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                 .onAppear { scroll(proxy) }
                 .onChange(of: landing?.serial) { scroll(proxy) }
             }
-            .frame(maxWidth: .infinity)
-            .overlay(alignment: .top) { TitleEdge(shown: scrolled) }
         }
+        .frame(maxWidth: .infinity)
+        .overlay(alignment: .top) { TitleEdge(shown: scrolled, colour: Sheet.hairline) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself), over
+        // the window's canvas, which Home and History keep.
+        .background(Sheet.page)
+        // `.secondary` on the sheet is the sheet's own secondary; its accent is the calm green; a button that names no
+        // style of its own is the sheet's filled one.
+        .foregroundStyle(Sheet.primary, Sheet.secondary)
+        .tint(Sheet.accent)
+        .buttonStyle(SheetButtonStyle())
+    }
+
+    /// The sheet's title: 24 pt semibold, the page's "?" beside it, its one action at the end.
+    private var sheetTitle: some View {
+        HStack(spacing: Space.s) {
+            Text(page.title)
+                .textStyle(.pageTitle)
+                .foregroundStyle(Sheet.primary)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            if let help { HelpTip(text: help, topic: page.title) }
+            Spacer(minLength: Space.m)
+            accessory
+        }
+        .frame(minHeight: Space.xxl)
     }
 
     /// Brings the landed-on row (or section, or the view the anchor names) to the middle of the page, a moment after the
@@ -1038,14 +1056,28 @@ struct PageScaffold<Accessory: View, Content: View>: View {
     }
 }
 
+/// Where a sheet's column stands in a detail area `width` wide (round 11a): `Sheet.padding` in from the sides and at most
+/// `Sheet.columnMax` wide, centred. Every sheet and History start at `leading`, so a page's title is in the same place
+/// on every page at every width; a page of one column ends `Sheet.singleColumnMax` after it. Windows: `PageBase`.
+struct SheetPlacement {
+    let leading: CGFloat
+    let column: CGFloat
+
+    init(width: CGFloat) {
+        column = max(0, min(Sheet.columnMax, width - 2 * Sheet.padding))
+        leading = max(Sheet.padding, (width - column) / 2)
+    }
+}
+
 /// The hairline under a page's title while its form is scrolled (WO-26): `Theme.hairline`, the design system's line,
 /// fading in and out on `Motion.quick` (at once with Reduce Motion, and in the snapshots, which capture a still page).
 private struct TitleEdge: View {
     let shown: Bool
+    var colour: Color = Theme.hairline
 
     var body: some View {
         Rectangle()
-            .fill(Theme.hairline)
+            .fill(colour)
             .frame(height: 1)
             .opacity(shown ? 1 : 0)
             .animation(Motion.reduced || UISnapshots.active ? nil : Motion.quick, value: shown)
@@ -1159,10 +1191,10 @@ private struct FormScrollProbe: NSViewRepresentable {
 
 extension PageScaffold where Accessory == EmptyView {
     init(page: SettingsPage, help: String? = nil, scrolls: Bool = true, maxWidth: CGFloat? = Theme.formWidth,
-         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, masthead: String? = nil,
+         showsTitle: Bool = true, form: Bool = true, cards: Bool? = nil, masthead: String? = nil, wide: Bool = false,
          @ViewBuilder content: () -> Content) {
         self.init(page: page, help: help, scrolls: scrolls, maxWidth: maxWidth, showsTitle: showsTitle, form: form,
-                  cards: cards, masthead: masthead, accessory: { EmptyView() }, content: content)
+                  cards: cards, masthead: masthead, wide: wide, accessory: { EmptyView() }, content: content)
     }
 }
 

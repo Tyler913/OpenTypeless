@@ -9,14 +9,17 @@ using TypelessCore;
 
 namespace OpenTypeless.UI;
 
+/// <summary>
+/// General, as the round 11 sheet (design-direction-round11.md §4, the mockup F-General): two columns on a wide window
+/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text, Microphone), the
+/// right how it behaves and the app itself (While recording, Preferences, Settings file, Updates), and About closing the
+/// page (under the left column; last in one column, on a narrow window, after the left's and the right's). Every setting is a row the settings search lands on, as on macOS.
+/// </summary>
 public sealed class GeneralPage : PageBase
 {
     private readonly AppSettings _settings = AppSettings.Shared;
-    /// <summary>The page's hero: the permissions as two status tiles, made again when one changes (<see cref="RefreshPermissions"/>).</summary>
-    private readonly ContentControl _permissionTiles = new()
-    {
-        HorizontalContentAlignment = HorizontalAlignment.Stretch, IsTabStop = false,
-    };
+    private readonly CardSection _permissions = new() { Title = L("权限", "Permissions") };
+    private readonly CardRow _microphonePermission;
     private readonly ToggleSwitch _launchToggle = new() { OnContent = "", OffContent = "", MinWidth = 0 };
     private readonly CardSection _preferences;
     private readonly List<UIElement> _showHomeRow = [];
@@ -27,8 +30,8 @@ public sealed class GeneralPage : PageBase
     private bool _updating;
     private readonly MicrophoneTester _tester = new();
     private readonly CardSection _microphone = new() { Title = L("麦克风", "Microphone") };
-    private readonly ComboBox _micPicker = new() { Width = LongPickerWidth };
-    private readonly LevelMeter _meter = new() { Width = 130 };
+    private readonly ComboBox _micPicker = new() { MinWidth = 0, MaxWidth = MicrophonePickerMaxWidth };
+    private readonly LevelMeter _meter = new() { Width = Space.XXXL * 2 };
     private readonly Button _testButton = new();
     private readonly CardRow _testRow;
     private readonly CardRow _inputRow;
@@ -47,11 +50,24 @@ public sealed class GeneralPage : PageBase
     {
         _window = window;
         MastheadSubtitle = PageHue.Subtitle(PageId);
-        // Permissions: the page's hero (round 9), the two permissions dictation needs side by side as status tiles. Fine
-        // is quiet (one line each, a check and "Allowed"); a missing one says it's needed and offers Grant….
-        var permissions = new CardSection { Title = L("权限", "Permissions") };
-        permissions.Body.Add(_permissionTiles);
-        Body.Children.Add(permissions);
+        var columns = new SheetColumns();
+
+        // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…. Keyboard &
+        // paste is always in place on Windows (nothing to grant).
+        _microphonePermission = new CardRow
+        {
+            Glyph = Glyphs.Microphone, Title = L("麦克风", "Microphone"),
+            Help = L("用来录下你的语音", "To record your voice"),
+        };
+        _permissions.Body.Add(_microphonePermission);
+        _permissions.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Keyboard, Title = L("键盘与粘贴", "Keyboard & paste"),
+            Help = L("用来监听快捷键，并把文字粘贴到光标处。Windows 不需要额外授权，但无法粘贴到以管理员身份运行的程序（此时会复制到剪贴板）。",
+                     "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
+            Trailing = Sheet.Status(L("已允许", "Allowed")),
+        });
+        columns.Left.Add(_permissions);
 
         // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
         var dictation = new CardSection { Title = L("插入文字", "Inserting text") };
@@ -61,7 +77,6 @@ public sealed class GeneralPage : PageBase
             Help = L("插入文字后，把剪贴板恢复成原来的内容", "Put your previous clipboard back after inserting"),
             Trailing = Toggle(_settings.RestoreClipboard, on => _settings.RestoreClipboard = on),
         });
-        dictation.Body.Add(new CardDivider());
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Page, Title = L("没有地方输入时存进草稿本", "Save to Scratchpad when there's nowhere to type"),
@@ -69,15 +84,14 @@ public sealed class GeneralPage : PageBase
                      "When a dictation has nowhere to go (no text field has focus, or you switched windows), it's copied to the clipboard as usual and also added to today's note in the Scratchpad. Open the Scratchpad from the tray icon."),
             Trailing = Toggle(_settings.SaveToScratchpad, on => _settings.SaveToScratchpad = on),
         });
-        dictation.Body.Add(new CardDivider());
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Font, Title = L("贴合前后文", "Fit to surrounding text"),
+            Subtitle = L("自动调整空格、大小写和标点", "Match spacing, capitals and punctuation"),
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
         });
-        dictation.Body.Add(new CardDivider());
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
@@ -85,7 +99,6 @@ public sealed class GeneralPage : PageBase
                      "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
             Trailing = Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),
         });
-        dictation.Body.Add(new CardDivider());
         dictation.Body.Add(new CardRow
         {
             Glyph = Glyphs.Paragraph, Title = L("说“换行”另起一行", "Say “new line” for a line break"),
@@ -93,94 +106,56 @@ public sealed class GeneralPage : PageBase
                      "Say “new line” or “new paragraph” on its own, with a short pause before and after, for a line break or a blank line; 换行 / 新段落 and the other languages’ words work too. Said within a sentence, the words stay as they are; said on their own in a list (“spaces, new line, tabs”), they become a break too."),
             Trailing = Toggle(_settings.SpokenLayoutCommands, on => _settings.SpokenLayoutCommands = on),
         });
-        Body.Children.Add(dictation);
+        columns.Left.Add(dictation);
 
-        dictation = new CardSection { Title = L("录音时", "While recording") };
-        dictation.Body.Add(new CardRow
+        var recording = new CardSection { Title = L("录音时", "While recording") };
+        recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Volume, Title = L("提示音", "Sounds"),
             Help = L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
             Trailing = Toggle(_settings.PlaySounds, on => _settings.PlaySounds = on),
         });
-        dictation.Body.Add(new CardDivider());
-        dictation.Body.Add(new CardRow
+        recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Mute, Title = L("录音时静音", "Mute audio while recording"),
             Help = L("录音期间把扬声器静音，音乐和视频不会打扰你说话，结束后自动恢复。",
                      "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop."),
             Trailing = Toggle(_settings.MuteWhileRecording, on => _settings.MuteWhileRecording = on),
         });
-        dictation.Body.Add(new CardDivider());
-        dictation.Body.Add(new CardRow
+        recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Eye, Title = L("实时预览（测试版）", "Live preview (beta)"),
+            Subtitle = L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
             Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
                      "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
             Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
         });
-        dictation.Body.Add(new CardDivider());
-        // Where the capsule sits, drawn (round 9): a screen in miniature for each place, the picked one ringed.
+        // Where the capsule sits: a pop-up (round 11, the mockup), as macOS'.
         var positions = HudPositions.All;
-        var pictures = positions.Select(position => position switch
+        var position = new ComboBox { MinWidth = 0 };
+        foreach (var option in positions) position.Items.Add(option.Title());
+        position.SelectedIndex = Math.Max(0, Array.IndexOf(positions, _settings.HudPosition));
+        position.SelectionChanged += (_, _) =>
         {
-            HudPosition.Top => CapsulePicture.Top,
-            HudPosition.Caret => CapsulePicture.NearText,
-            _ => CapsulePicture.Bottom,
-        }).ToList();
-        var positionPicker = new PicturePicker(pictures, Math.Max(0, Array.IndexOf(positions, _settings.HudPosition)),
-                                               L("录音条位置", "Capsule position"))
-        {
-            HorizontalAlignment = HorizontalAlignment.Left,
+            if (position.SelectedIndex >= 0 && position.SelectedIndex < positions.Length) _settings.HudPosition = positions[position.SelectedIndex];
         };
-        positionPicker.Picked += (_, index) =>
-        {
-            if (index >= 0 && index < positions.Length) _settings.HudPosition = positions[index];
-        };
-        // On the row's second line, under its title (round-9 judge: squeezed in beside the title, the pictures crowded it),
-        // as Models sets the clean-up strengths under theirs. As on macOS.
-        var positionRow = new CardRow
+        recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Placement, Title = L("录音条位置", "Capsule position"),
             Help = L("录音条显示在你正在用的窗口所在的屏幕上。选「光标附近」时，它出现在正在输入的那一行下方（下方放不下就在上方），不会挡住这一行；读不到光标位置的应用里显示在屏幕底部。",
                      "The capsule shows on the screen of the window you're working in. Near the text cursor puts it just below the line you're typing in (above it when there's no room below), never over it; in apps that don't say where the cursor is, it shows at the bottom of the screen."),
-        };
-        dictation.Body.Add(new StackPanel
-        {
-            Children =
-            {
-                positionRow,
-                new StackPanel
-                {
-                    Padding = new Thickness(CardRow.TextInsetWithIcon, Space.XS, CardRow.Inset, Space.M),
-                    Children = { positionPicker },
-                },
-            },
+            Trailing = position,
         });
-        dictation.Body.Add(new CardDivider());
-        var minutes = new NumberBox
-        {
-            Minimum = 1, Maximum = 60, SmallChange = 1, LargeChange = 5,
-            Value = _settings.MaxRecordingMinutes,
-            // Compact (round-9 judge): the inline spin buttons were 120 px of chrome for a two-digit number.
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            MinWidth = NumberWidth,
-        };
-        minutes.ValueChanged += (_, e) =>
-        {
-            if (!double.IsNaN(e.NewValue)) _settings.MaxRecordingMinutes = (int)Math.Round(e.NewValue);
-            else minutes.Value = _settings.MaxRecordingMinutes;
-        };
-        dictation.Body.Add(new CardRow
+        var minutes = NumberField(1, 60, 1, 5, _settings.MaxRecordingMinutes, value => _settings.MaxRecordingMinutes = value,
+                                  () => _settings.MaxRecordingMinutes);
+        recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Timer, Title = L("单次最长录音", "Maximum recording"),
             Help = L("到时间会自动结束并处理", "Stops and processes automatically at the limit"),
-            Trailing = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { minutes, new TextBlock { Text = L("分钟", "min"), VerticalAlignment = VerticalAlignment.Center } },
-            },
+            Trailing = Sheet.NumberField(minutes, L("分钟", "min"), NumberWidth),
         });
-        Body.Children.Add(dictation);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(minutes, L("单次最长录音", "Maximum recording"));
+        columns.Right.Add(recording);
 
         // Microphone: which input to record from, and a live level meter to check it hears you.
         _micPicker.SelectionChanged += (_, _) =>
@@ -198,7 +173,6 @@ public sealed class GeneralPage : PageBase
             Trailing = _micPicker,
         };
         _microphone.Body.Add(_inputRow);
-        _microphone.Body.Add(new CardDivider());
         _testButton.Click += (_, _) =>
         {
             if (_tester.IsRunning) _tester.Stop(); else _tester.Start(SelectedMicrophoneId);
@@ -209,24 +183,28 @@ public sealed class GeneralPage : PageBase
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { _meter, _testButton } },
         };
         _microphone.Body.Add(_testRow);
-        _microphone.Body.Add(new CardDivider());
         _microphone.Body.Add(new CardRow
         {
             Glyph = Glyphs.Flash, Title = L("预热麦克风", "Keep microphone ready"),
+            Subtitle = L("录音开始得更快", "Starts recording faster"),
             Help = L("按下快捷键立刻开始录音，并带上按键前的一小段，第一个字不会被吞掉（蓝牙耳机尤其明显）。麦克风会一直开着，蓝牙耳机会切到通话模式，音乐音质会下降。",
                      "Recording starts the instant you press the key and includes the moment before it, so the first word isn't clipped (noticeable with Bluetooth headsets). The microphone stays on, and Bluetooth headphones switch to call mode, which lowers music quality."),
             Trailing = Toggle(_settings.KeepMicrophoneWarm, on => _settings.KeepMicrophoneWarm = on),
         });
         _tester.Changed += RefreshTester;
-        Body.Children.Add(_microphone);
+        columns.Left.Add(_microphone);
         RefreshMicrophones();
         RefreshTester();
 
         // Preferences
         _preferences = new CardSection { Title = L("偏好", "Preferences") };
-        var language = new ComboBox { Width = ShortPickerWidth };
+        var language = new ComboBox { MinWidth = 0 };
         AppLanguage[] languages = [AppLanguage.System, .. Localization.Supported];
-        foreach (var option in languages) language.Items.Add(option == AppLanguage.System ? L("跟随系统", "System") : option.NativeName());
+        foreach (var option in languages)
+        {
+            // "System (English)", as the mockup and macOS: which language "System" is now.
+            language.Items.Add(option == AppLanguage.System ? L("跟随系统", "System") + " (" + Localization.Resolved.NativeName() + ")" : option.NativeName());
+        }
         language.SelectedIndex = Math.Max(0, Array.IndexOf(languages, _settings.AppLanguage));
         language.SelectionChanged += (_, _) =>
         {
@@ -249,14 +227,12 @@ public sealed class GeneralPage : PageBase
             }
             RefreshLaunchState();
         };
-        _preferences.Body.Add(new CardDivider());
         _preferences.Body.Add(new CardRow
         {
             Glyph = Glyphs.Power, Title = L("登录时自动启动", "Open at login"),
             Help = L("登录后在任务栏通知区域待命", "Waits in the notification area after you sign in"),
             Trailing = _launchToggle,
         });
-        _showHomeRow.Add(new CardDivider());
         _showHomeRow.Add(new CardRow
         {
             Glyph = Glyphs.Home, Title = L("自动启动时打开主页", "Show Home when opened at login"),
@@ -264,44 +240,32 @@ public sealed class GeneralPage : PageBase
             Trailing = Toggle(_settings.ShowHomeAtLogin, on => _settings.ShowHomeAtLogin = on),
         });
         foreach (var element in _showHomeRow) _preferences.Body.Add(element);
-        _preferences.Body.Add(new CardDivider());
-        var typing = new NumberBox
-        {
-            Minimum = 10, Maximum = 300, SmallChange = 5, LargeChange = 20,
-            Value = _settings.TypingWordsPerMinute,
-            SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact,
-            MinWidth = NumberWidth,
-        };
-        typing.ValueChanged += (_, e) =>
-        {
-            if (!double.IsNaN(e.NewValue)) _settings.TypingWordsPerMinute = (int)Math.Round(e.NewValue);
-            else typing.Value = _settings.TypingWordsPerMinute;
-        };
+        var typing = NumberField(10, 300, 5, 20, _settings.TypingWordsPerMinute, value => _settings.TypingWordsPerMinute = value,
+                                 () => _settings.TypingWordsPerMinute);
         _preferences.Body.Add(new CardRow
         {
             Glyph = Glyphs.Speed, Title = L("你的打字速度", "Your typing speed"),
+            Subtitle = L("用来计算节省的时间", "Used to work out time saved"),
             Help = L("用来计算节省的时间（默认每分钟 100 字）", "Used to work out the time saved (100 wpm by default)") + "\n\n"
                 + L("「节省的时间」= 按这个速度打出同样的字所需的时间 − 一次听写的全部用时：先说话，再等文字出来。",
                     "“Time saved” is how long typing the same words at this speed would take, minus the whole time a dictation took: speaking, then waiting for the text."),
-            Trailing = new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = 8,
-                Children = { typing, new TextBlock { Text = L("字/分钟", "wpm"), VerticalAlignment = VerticalAlignment.Center } },
-            },
+            Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
-        Body.Children.Add(_preferences);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
+        columns.Right.Add(_preferences);
 
         // Settings file
         _settingsFile.Body.Add(SettingsFileRow());
-        Body.Children.Add(_settingsFile);
+        columns.Right.Add(_settingsFile);
 
-        // Updates
-        Body.Children.Add(_updates);
+        // Updates, and diagnostics with them.
+        columns.Right.Add(_updates);
         _updater.Changed += RefreshUpdates;
         RefreshUpdates();
 
-        // About (WO-24): last, as in Windows Settings and PowerToys.
-        Body.Children.Add(AboutSection());
+        // About (WO-24) closes the page: under the left column in two columns, after Updates in one (round 11a).
+        columns.Last.Add(AboutSection());
+        UseColumns(columns);
 
         RefreshPermissions();
         RefreshLaunchState();
@@ -326,6 +290,25 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
+    /// A whole number in a box, for the sheet's field (<see cref="Sheet.NumberField"/>: its unit and a small stepper in the
+    /// same fill, round 11a); a box left empty goes back to the saved value.
+    /// </summary>
+    private static NumberBox NumberField(double minimum, double maximum, double small, double large, double value, Action<int> set, Func<int> saved)
+    {
+        var box = new NumberBox
+        {
+            Minimum = minimum, Maximum = maximum, SmallChange = small, LargeChange = large,
+            Value = value,
+        };
+        box.ValueChanged += (_, e) =>
+        {
+            if (!double.IsNaN(e.NewValue)) set((int)Math.Round(e.NewValue));
+            else box.Value = saved();
+        };
+        return box;
+    }
+
+    /// <summary>
     /// Settings to and from a file, for another PC or Mac (see <see cref="SettingsTransfer"/>): everything but API keys.
     /// An import says what it replaces and asks first.
     /// </summary>
@@ -347,74 +330,65 @@ public sealed class GeneralPage : PageBase
             Glyph = Glyphs.Export, Title = L("导出或导入设置", "Export or import settings"),
             Help = L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
                      "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file."),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { export, import } },
+            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { import, export } },
         };
     }
 
     /// <summary>
-    /// Where the app comes from (WO-24): the app's tile, its name and licence (round 9: a footer card, not three
-    /// look-alike rows), then the repository, every release, and where to report a problem, each a row ending in a
-    /// borderless ↗ that opens it. The addresses are <see cref="ProjectLinks"/>'. The rows keep their titles, so settings
-    /// search still lands on each.
+    /// Where the app comes from (WO-24), closing the page: one row, the app's name and version, its licence under it, and
+    /// under that the repository, every release and where to report a problem as text links that open them in the browser
+    /// (<see cref="ProjectLinks"/>); round 11a: at the row's end they were cut off in a column. Each link keeps its title
+    /// as the settings search knows it (<see cref="LandingRow"/>), so a landing on it lights the row and focuses the link;
+    /// what each opens is in its tooltip, and for Narrator. As on macOS.
     /// </summary>
-    private static CardSection AboutSection()
+    private CardSection AboutSection()
     {
         var about = new CardSection { Title = L("关于", "About") };
-        var name = new StackPanel
+        var links = new StackPanel
         {
-            Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.L,
             Children =
             {
-                Ui.Text("OpenTypeless", TextRole.Title3),
-                Ui.Text(UiLines.OpenSourceLicence, TextRole.Caption, Ui.Secondary),
+                AboutLink(L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
+                          L("打开项目主页", "Open the project page"), ProjectLinks.Repository),
+                AboutLink(L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
+                          L("打开所有版本", "Open all releases"), ProjectLinks.Releases),
+                AboutLink(L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
+                          L("报告问题", "Report an issue"), ProjectLinks.NewIssue),
             },
         };
-        var tile = new AppTile { TileSize = 40, VerticalAlignment = VerticalAlignment.Center };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        about.Body.Add(new StackPanel
+        about.Body.Add(new CardRow
         {
-            Orientation = Orientation.Horizontal, Spacing = Space.M,
-            Padding = new Thickness(CardRow.Inset, Space.L, CardRow.Inset, Space.L),
-            Children = { tile, name },
+            Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}",
+            Subtitle = UiLines.OpenSourceLicence,
+            Below = links,
         });
-        about.Body.Add(new CardDivider());
-        about.Body.Add(AboutRow(Glyphs.Code, L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
-                                L("打开项目主页", "Open the project page"), ProjectLinks.Repository));
-        about.Body.Add(new CardDivider());
-        about.Body.Add(AboutRow(Glyphs.List, L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
-                                L("打开所有版本", "Open all releases"), ProjectLinks.Releases));
-        about.Body.Add(new CardDivider());
-        about.Body.Add(AboutRow(Glyphs.Message, L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
-                                L("报告问题", "Report an issue"), ProjectLinks.NewIssue));
         return about;
     }
 
-    /// <summary>
-    /// A row of About: a word about the page behind the row's "?" (WO-32: the title says enough on its own), and at its
-    /// end a borderless ↗ that opens the page in the browser, as Windows Settings' links end (round 9: the bordered icon
-    /// boxes read as checkboxes), named (and with a tooltip saying) what it does.
-    /// </summary>
-    private static CardRow AboutRow(string glyph, string title, string help, string action, Uri url)
+    /// <summary>One of About's links: its title as a text link (<see cref="Sheet.Link"/>), what it opens and a word about it in its tooltip.</summary>
+    private static Button AboutLink(string title, string help, string action, Uri url)
     {
-        var open = new Button
-        {
-            Content = Ui.Icon(Glyphs.OpenInNew, IconSize.Regular, Ui.Secondary),
-            Padding = new Thickness(Space.S),
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            BorderThickness = new Thickness(0),
-        };
-        Ui.Label(open, action);
-        open.Click += (_, _) => Updater.OpenInBrowser(url);
-        return new CardRow { Glyph = glyph, Title = title, Help = help, Trailing = open };
+        var link = Sheet.Link(title, () => Updater.OpenInBrowser(url));
+        ToolTipService.SetToolTip(link, action + " · " + help);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, action + ". " + help);
+        LandingRow.Set(link, title);
+        return link;
     }
 
-    /// <summary>The two widths a picker at a row's end takes (round 9 §4.0): short values (languages) and long ones (devices).</summary>
-    private const double ShortPickerWidth = 160;
-    private const double LongPickerWidth = 280;
+    /// <summary>
+    /// The widest the microphone pop-up gets (round 11a): it takes its value's width, as the other pop-ups and macOS'
+    /// (which cuts a long name in the middle), up to this; a device's name is long, and a column about 400 wide.
+    /// </summary>
+    private const double MicrophonePickerMaxWidth = 260;
 
-    /// <summary>A number box at a row's end, its spin buttons compact: room for three digits and the spin glyph.</summary>
-    private const double NumberWidth = 96;
+    /// <summary>
+    /// The number fields' width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
+    /// and the stepper, so Maximum recording's and Typing speed's fields share their left edge in every language.
+    /// </summary>
+    private const double NumberWidth = 140;
 
     /// <summary>The platform a settings file says it was written on.</summary>
     private const string SettingsFilePlatform = "Windows";
@@ -476,25 +450,25 @@ public sealed class GeneralPage : PageBase
             unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
         }
         _updates.Footer = manual != null && unclean != null ? manual + "\n" + unclean : manual ?? unclean;
+        // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title, and the action that
+        // fits it (Check now, Download…, Restart to update) before the switch (round 11, as macOS).
+        var check = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
+        if (UpdateAction() is { } action) check.Children.Add(action);
+        check.Children.Add(Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on));
         _updates.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Download,
-            Title = $"OpenTypeless {_updater.CurrentVersion}",
-            Subtitle = UpdateStatus(), Trailing = UpdateAction(),
+            Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
+            Subtitle = UpdateStatus(),
+            Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
+            Trailing = check,
         });
         if (_updater.Update is { } update)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
-            if (_updater.CanSkip)
-            {
-                var skip = new Button { Content = L("跳过此版本", "Skip this version") };
-                skip.Click += (_, _) => _updater.SkipUpdate();
-                buttons.Children.Add(skip);
-            }
+            if (_updater.CanSkip) buttons.Children.Add(Sheet.Link(L("跳过此版本", "Skip this version"), _updater.SkipUpdate));
             var notes = new Button { Content = L("发布说明", "Release notes") };
             notes.Click += (_, _) => Updater.OpenInBrowser(update.PageUrl);
             buttons.Children.Add(notes);
-            _updates.Body.Add(new CardDivider());
             _updates.Body.Add(new CardRow
             {
                 Glyph = Glyphs.News,
@@ -502,23 +476,14 @@ public sealed class GeneralPage : PageBase
                 Subtitle = update.Notes.Length > 280 ? update.Notes[..280] + "…" : update.Notes, Trailing = buttons,
             });
         }
-        _updates.Body.Add(new CardDivider());
-        _updates.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Sync, Title = L("自动检查更新", "Check automatically"),
-            Help = L("每天一次，在后台下载，由你决定何时安装", "Once a day. Downloads in the background; installs when you choose"),
-            Trailing = Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on),
-        });
-        // Both actions bordered (round 9): a bare link beside a bordered button read as two kinds of control.
-        var showLog = new Button { Content = L("显示日志", "Show log") };
-        showLog.Click += (_, _) => AppLog.ShowLog();
+        // Show log as a text link beside Copy diagnostics (round 11, as macOS).
+        var showLog = Sheet.Link(L("显示日志", "Show log"), AppLog.ShowLog);
         var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
         copy.Click += (_, _) =>
         {
             AppLog.CopyReport();
             RefreshUpdates();
         };
-        _updates.Body.Add(new CardDivider());
         _updates.Body.Add(new CardRow
         {
             Glyph = Glyphs.DataUsage, Title = L("诊断信息", "Diagnostics"),
@@ -555,9 +520,9 @@ public sealed class GeneralPage : PageBase
         switch (_updater.Phase)
         {
             case Updater.UpdatePhase.Checking or Updater.UpdatePhase.Installing:
-                return new ProgressRing { IsActive = true, Width = 20, Height = 20 };
+                return new ProgressRing { IsActive = true, Width = IconSize.Medium, Height = IconSize.Medium };
             case Updater.UpdatePhase.Downloading:
-                return new ProgressBar { Value = _updater.Progress * 100, Maximum = 100, Width = 100 };
+                return new ProgressBar { Value = _updater.Progress * 100, Maximum = 100, Width = Space.XXXL + Space.XXL, VerticalAlignment = VerticalAlignment.Center };
             case Updater.UpdatePhase.Ready:
                 var restart = new Button
                 {
@@ -572,9 +537,8 @@ public sealed class GeneralPage : PageBase
                 download.Click += (_, _) => Updater.OpenInBrowser(update.PageUrl);
                 return download;
             case Updater.UpdatePhase.Idle or Updater.UpdatePhase.UpToDate or Updater.UpdatePhase.Failed when !_updater.IsDevelopmentBuild:
-                var check = new Button { Content = L("检查更新", "Check now") };
-                check.Click += (_, _) => _updater.CheckNow();
-                return check;
+                // A text link (round 11 §2), beside the switch.
+                return Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
             default:
                 return null;
         }
@@ -695,128 +659,38 @@ public sealed class GeneralPage : PageBase
     private bool? _micShown;
 
     /// <summary>
-    /// The page's hero (round 9 §4.4): the two permissions side by side, a hairline between them. Keyboard & paste is
-    /// always in place on Windows (nothing to grant). With both in place the tiles are one line each.
+    /// The microphone's permission row (round 11): "✓ Allowed" at its end, or "Needed for dictation" (a warning dot) and
+    /// Grant…, which opens Windows' microphone privacy settings. Made again only when the permission changes.
     /// </summary>
-    private static Grid PermissionTiles(bool microphoneGranted)
-    {
-        var compact = microphoneGranted;
-        var microphone = PermissionTile(Glyphs.Microphone, L("麦克风", "Microphone"), L("用来录下你的语音", "To record your voice"),
-                                        microphoneGranted, compact, Permissions.OpenMicrophoneSettings);
-        var keyboard = PermissionTile(Glyphs.Keyboard, L("键盘与粘贴", "Keyboard & paste"),
-            L("用来监听快捷键，并把文字粘贴到光标处。Windows 不需要额外授权，但无法粘贴到以管理员身份运行的程序（此时会复制到剪贴板）。",
-              "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
-            true, compact, null);
-        var line = new Border
-        {
-            Width = 1,
-            Margin = new Thickness(0, Space.M, 0, Space.M),
-            Background = Palette.Theme("DividerStrokeColorDefaultBrush"),
-            IsHitTestVisible = false,
-        };
-        var grid = new Grid
-        {
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-            },
-        };
-        Grid.SetColumn(line, 1);
-        Grid.SetColumn(keyboard, 2);
-        grid.Children.Add(microphone);
-        grid.Children.Add(line);
-        grid.Children.Add(keyboard);
-        return grid;
-    }
-
-    /// <summary>
-    /// A permission as a hero tile: its glyph, its title in the headline weight and, under it, its state: a check and
-    /// "Allowed" in the secondary text colour (no green: fine is the resting state), or a warning dot and "Needed for
-    /// dictation" with Grant… at the tile's end. <paramref name="compact"/> puts the state on the title's line.
-    /// </summary>
-    private static Grid PermissionTile(string glyph, string title, string help, bool granted, bool compact, Action? grant)
-    {
-        var icon = Ui.Icon(glyph, compact ? IconSize.Large : IconSize.Hero, Ui.Secondary);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        var iconFrame = new Border { Width = 26, VerticalAlignment = VerticalAlignment.Center, Child = icon };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        var titleLine = new TitleLine(Ui.Text(title, TextRole.Headline)) { Help = help };
-        // One line, cut with an ellipsis and whole in a tooltip (round-9 judge: at the window's minimum "Keyboard & paste"
-        // wrapped beside its state, the "?" left hanging under it). macOS: lineLimit(1).
-        titleLine.Label.TextWrapping = TextWrapping.NoWrap;
-        titleLine.Label.MaxLines = 1;
-        titleLine.Label.TextTrimming = TextTrimming.CharacterEllipsis;
-        ToolTipService.SetToolTip(titleLine.Label, title);
-
-        FrameworkElement state;
-        if (granted)
-        {
-            var check = Ui.Icon(Glyphs.Completed, IconSize.Small, Ui.Secondary);
-            check.VerticalAlignment = VerticalAlignment.Center;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            var allowed = Ui.Text(L("已允许", "Allowed"), TextRole.Caption, Ui.Secondary);
-            allowed.VerticalAlignment = VerticalAlignment.Center;
-            state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { check, allowed } };
-        }
-        else
-        {
-            var dot = new Border
-            {
-                Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
-                Background = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center,
-            };
-            var needed = Ui.Text(L("听写需要它", "Needed for dictation"), TextRole.Caption, Ui.Secondary, wrap: true);
-            needed.VerticalAlignment = VerticalAlignment.Center;
-            state = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { dot, needed } };
-        }
-
-        var grid = new Grid
-        {
-            ColumnSpacing = Space.M,
-            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
-            MinHeight = compact ? 52 : 72,
-            ColumnDefinitions =
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
-                new ColumnDefinition { Width = GridLength.Auto },
-            },
-        };
-        grid.Children.Add(iconFrame);
-        if (compact)
-        {
-            titleLine.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(titleLine, 1);
-            grid.Children.Add(titleLine);
-            Grid.SetColumn(state, 2);
-            grid.Children.Add(state);
-        }
-        else
-        {
-            var texts = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { titleLine, state } };
-            Grid.SetColumn(texts, 1);
-            grid.Children.Add(texts);
-            if (!granted && grant != null)
-            {
-                var button = new Button { Content = L("授权…", "Grant…"), VerticalAlignment = VerticalAlignment.Center };
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, L("授权…", "Grant…") + " " + title);
-                button.Click += (_, _) => grant();
-                Grid.SetColumn(button, 2);
-                grid.Children.Add(button);
-            }
-        }
-        return grid;
-    }
-
     private void RefreshPermissions()
     {
         var granted = Permissions.MicrophoneGranted;
         if (_micShown == granted) return;
         _micShown = granted;
-        _permissionTiles.Content = PermissionTiles(granted);
+        if (granted)
+        {
+            _microphonePermission.Trailing = Sheet.Status(L("已允许", "Allowed"));
+            return;
+        }
+        var dot = new Border
+        {
+            Width = 6, Height = 6, CornerRadius = new CornerRadius(3),
+            Background = Brand.WarningBrush, VerticalAlignment = VerticalAlignment.Center,
+        };
+        var needed = Ui.Text(L("听写需要它", "Needed for dictation"), TextRole.RowTitle, Sheet.SecondaryBrush);
+        needed.VerticalAlignment = VerticalAlignment.Center;
+        var grant = new Button { Content = L("授权…", "Grant…") };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grant, L("授权…", "Grant…") + " " + L("麦克风", "Microphone"));
+        grant.Click += (_, _) => Permissions.OpenMicrophoneSettings();
+        _microphonePermission.Trailing = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Space.S,
+            Children =
+            {
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center, Children = { dot, needed } },
+                grant,
+            },
+        };
     }
 
     private void RefreshLaunchState()

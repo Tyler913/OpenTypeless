@@ -151,6 +151,20 @@ public class CleanupDiffTests
         Assert.True(HasChanges(Diff("hello", "Hello")!));
     }
 
+    /// <summary>The strength samples: "so" → "So" is the same word, shown with the cleaned-up capital, not a strike and a re-add.</summary>
+    [Fact]
+    public void IgnoringCaseKeepsACapitalisedWord()
+    {
+        var segments = Diff("um so I think we should, uh, ship it Friday", "So I think we should ship it Friday.", ignoringCase: true)!;
+        Assert.Equal(["Removed:um ", "Same:So I think we should", "Removed:,", "Same: ", "Removed:uh, ", "Same:ship it Friday", "Added:."],
+            segments.Select(s => $"{s.Kind}:{s.Text}").ToList());
+        var german = Diff("ähm, also ich denke, wir sollten, äh, Freitag releasen", "Ich denke, wir sollten Freitag releasen.", ignoringCase: true)!;
+        Assert.Equal("Removed:ähm, also ", $"{german[0].Kind}:{german[0].Text}");
+        Assert.StartsWith("Ich denke", german[1].Text, StringComparison.Ordinal);
+        // Without it a capital is a change, as History shows it.
+        Assert.Equal(Kind.Removed, Diff("so we", "So we")![0].Kind);
+    }
+
     /// <summary>The same words in a different order each time, like dictation, not a repeating pattern.</summary>
     private static string[] LongText(int count)
     {

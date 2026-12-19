@@ -25,16 +25,18 @@ public static class CleanupDiff
     /// <summary>
     /// The segments that turn <paramref name="raw"/> into <paramref name="cleaned"/>: the non-removed texts joined are
     /// <paramref name="cleaned"/> exactly, and the non-added ones are <paramref name="raw"/> but for whitespace. Null when
-    /// the texts differ over too long a stretch to compare (<see cref="MaxCells"/>).
+    /// the texts differ over too long a stretch to compare (<see cref="MaxCells"/>). With <paramref name="ignoringCase"/>,
+    /// a word that only changed its capitals ("so" → "So") is the same word, shown as the cleaned-up text has it (the
+    /// strength samples; History shows a capital as a change).
     /// </summary>
-    public static List<Segment>? Diff(string raw, string cleaned)
+    public static List<Segment>? Diff(string raw, string cleaned, bool ignoringCase = false)
     {
         var a = Tokens(raw);
         var b = Tokens(cleaned);
         // Each distinct token as a number, every whitespace run as 0, so comparing tokens is comparing numbers.
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        var x = Ids(a, ids);
-        var y = Ids(b, ids);
+        var x = Ids(a, ids, ignoringCase);
+        var y = Ids(b, ids, ignoringCase);
         int n = a.Count, m = b.Count;
         var start = 0;
         while (start < n && start < m && x[start] == y[start]) start++;
@@ -139,15 +141,21 @@ public static class CleanupDiff
         {
             var first = token.EnumerateRunes().First();
             if (!WordCount.IsCjkWordCharacter(first.Value) && !IsWordScalar(first)) continue;
-            var key = new StringBuilder();
-            foreach (var scalar in token.Normalize(NormalizationForm.FormC).EnumerateRunes())
-            {
-                // Unicode's full lower-case mapping, as Swift's: only İ differs from the simple one.
-                if (scalar.Value == 0x130) key.Append("i̇");
-                else key.Append(Rune.ToLowerInvariant(scalar).ToString());
-            }
-            yield return key.ToString();
+            yield return LowerKey(token);
         }
+    }
+
+    /// <summary>A token composed (NFC) and in lower case, scalar by scalar.</summary>
+    private static string LowerKey(string token)
+    {
+        var key = new StringBuilder();
+        foreach (var scalar in token.Normalize(NormalizationForm.FormC).EnumerateRunes())
+        {
+            // Unicode's full lower-case mapping, as Swift's: only İ differs from the simple one.
+            if (scalar.Value == 0x130) key.Append("i̇");
+            else key.Append(Rune.ToLowerInvariant(scalar).ToString());
+        }
+        return key.ToString();
     }
 
     /// <summary>The most words "Removed: …" and "Added: …" each list before an ellipsis, so a rewrite isn't read out twice.</summary>
@@ -310,16 +318,17 @@ public static class CleanupDiff
 
     private static bool IsWhitespace(string token) => token.Length > 0 && token.EnumerateRunes().All(Rune.IsWhiteSpace);
 
-    private static int[] Ids(List<string> tokens, Dictionary<string, int> ids)
+    private static int[] Ids(List<string> tokens, Dictionary<string, int> ids, bool ignoringCase)
     {
         var result = new int[tokens.Count];
         for (var i = 0; i < tokens.Count; i++)
         {
             if (IsWhitespace(tokens[i])) continue;
-            if (!ids.TryGetValue(tokens[i], out var id))
+            var key = ignoringCase ? LowerKey(tokens[i]) : tokens[i];
+            if (!ids.TryGetValue(key, out var id))
             {
                 id = ids.Count + 1;
-                ids[tokens[i]] = id;
+                ids[key] = id;
             }
             result[i] = id;
         }

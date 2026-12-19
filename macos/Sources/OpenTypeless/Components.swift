@@ -882,8 +882,9 @@ enum UiLines {
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 
-    /// The clean-up strength samples: what was said, then Light / Standard, then Polished.
+    /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.
     static var strengthSampleRaw: String { L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday") }
-    static var strengthSampleLight: String { L("我觉得我们周五发吧。", "So I think we should ship it Friday.") }
+    static var strengthSampleLight: String { L("那个我觉得我们周五发吧。", "So I think we should ship it Friday.") }
+    static var strengthSampleStandard: String { L("我觉得我们周五发吧。", "I think we should ship it Friday.") }
     static var strengthSamplePolished: String { L("我觉得我们可以周五发布。", "I think we should ship it on Friday.") }
 }

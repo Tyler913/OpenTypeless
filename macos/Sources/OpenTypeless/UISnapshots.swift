@@ -85,7 +85,8 @@ enum UISnapshots {
                     // then the minimum, captured after each resize. A view that measured itself and never shrank (the
                     // activity grid before 306b88c) shows up in the default and narrow pictures.
                     let name = "\(language.rawValue)-\(page.rawValue).png"
-                    let wide = page == .home || page == .history
+                    // Every page wide too (round 11: the settings pages go to two columns there).
+                    let wide = true
                     // `--bottom`: the long pages at the default size scrolled to their end too, right after their
                     // first screen (check_snapshots.py checks that the two differ).
                     let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil
@@ -393,7 +394,7 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .models, .apps]
+    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .apps] // Models fits one screen since round 11
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;
     /// check_snapshots.py's WIDE_PAGES): `wide-<lang>-<page>.png`, `narrow-<lang>-<page>.png`.

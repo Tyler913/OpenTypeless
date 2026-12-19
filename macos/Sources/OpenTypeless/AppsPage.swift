@@ -557,7 +557,7 @@ private struct SheetTextArea: View {
                         .textStyle(.body)
                         .foregroundStyle(Sheet.secondary)
                         // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                        .padding(.leading, Space.xs + 5)
+                        .padding(.leading, Space.xs + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
                         .padding(.top, Space.xs)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)

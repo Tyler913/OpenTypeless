@@ -6,9 +6,10 @@ import TypelessCore
 
 /// The first page (round 9, "Ember Stage" §4.2). In use it opens on the stage band: how to dictate, the time dictating
 /// saved in hero figures and the last 30 days beside it. Under it, four stat tiles (words, speed, dictations, this
-/// month's spend with the rest of the spend a click away), the last few dictations, the four modes as switches, and a
-/// year of activity. Before the first dictation the band holds the setup checklist instead of figures, and a box to
-/// try the key in, how the key works and the modes follow; the activity grid waits for the first dictation.
+/// month's spend with the rest of the spend a click away), a year of activity (round 10: right under the tiles, so the
+/// default window shows the whole grid without scrolling), the last few dictations, and the four modes as switches.
+/// Before the first dictation the band holds the setup checklist instead of figures, and a box to try the key in, how
+/// the key works and the modes follow; the activity grid waits for the first dictation.
 struct HomePage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -55,24 +56,14 @@ struct HomePage: View {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
                 ModesRow(settings: settings, navigation: navigation)
-                if !ledger.isEmpty {
-                    let streaks = ledger.streaks(today: today)
-                    // The legend at the header's end (§4.2), so the grid ends the card.
-                    SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
-                        ActivityLegend()
-                    } content: {
-                        ActivityHeatmap(ledger: ledger, today: today)
-                            .padding(.horizontal, Space.l)
-                            .padding(.bottom, Space.l)
-                    }
-                }
             }
         }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
         .task { prices.refreshIfStale(maxAge: 60 * 60) }
     }
 
-    /// The page in use: the stage band, the four stat tiles, the recent dictations, and the unpriced requests' notice.
+    /// The page in use: the stage band, the four stat tiles, the activity grid, the recent dictations, and the unpriced
+    /// requests' notice. The modes follow.
     @ViewBuilder
     private func inUse(ledger: UsageLedger, today: CalendarDay, wpm: Int) -> some View {
         let all = ledger.totals()
@@ -86,6 +77,15 @@ struct HomePage: View {
         }
         StatTiles(settings: settings, navigation: navigation, all: all, todayTotals: todayTotals, month: month,
                   wpm: wpm, streaks: streaks, spendHelp: spendHelp)
+        // Right under the tiles (round 10, the owner's ask): the default window shows the band, the tiles and the whole
+        // grid without scrolling. The legend at the header's end (§4.2), so the grid ends the card.
+        SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
+            ActivityLegend()
+        } content: {
+            ActivityHeatmap(ledger: ledger, today: today)
+                .padding(.horizontal, Space.l)
+                .padding(.bottom, Space.l)
+        }
         RecentDictations(history: history, navigation: navigation)
         if all.unpriced > 0 {
             Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
@@ -1076,7 +1076,7 @@ private struct TrendChart: View {
     }
 }
 
-/// The last few dictations (round 9: under the stat tiles, so the default window shows them), a line each: the text,
+/// The last few dictations (round 10: under the activity grid, which the default window shows first), a line each: the text,
 /// then when it was said and how long it took. A click copies one; History has the rest.
 private struct RecentDictations: View {
     @ObservedObject var history: HistoryStore

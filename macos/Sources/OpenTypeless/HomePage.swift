@@ -75,16 +75,19 @@ struct HomePage: View {
         StageBand {
             InUseStage(settings: settings, all: all, wpm: wpm, trend: trend)
         }
-        StatTiles(settings: settings, navigation: navigation, all: all, todayTotals: todayTotals, month: month,
-                  wpm: wpm, streaks: streaks, spendHelp: spendHelp)
-        // Right under the tiles (round 10, the owner's ask): the default window shows the band, the tiles and the whole
-        // grid without scrolling. The legend at the header's end (§4.2), so the grid ends the card.
-        SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
-            ActivityLegend()
-        } content: {
-            ActivityHeatmap(ledger: ledger, today: today)
-                .padding(.horizontal, Space.l)
-                .padding(.bottom, Space.l)
+        // 3.0 (the owner's ask): the four figures and the activity grid share one row, cut at the golden ratio, the
+        // figures two by two in the smaller part on the left, the grid in the larger on the right; one under the other
+        // (the figures as a strip) where the row is too narrow. The legend at the grid's header's end (§4.2).
+        GoldenRow {
+            StatTiles(settings: settings, navigation: navigation, all: all, todayTotals: todayTotals, month: month,
+                      wpm: wpm, streaks: streaks, spendHelp: spendHelp)
+            SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
+                ActivityLegend()
+            } content: {
+                ActivityHeatmap(ledger: ledger, today: today)
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.l)
+            }
         }
         RecentDictations(history: history, navigation: navigation)
         if all.unpriced > 0 {
@@ -404,6 +407,57 @@ private struct FirstRunStage: View {
 
 // MARK: - Stat tiles
 
+/// Two views side by side, cut at the golden ratio (3.0): the first takes 1 / φ² of the width (38.2 %), the second the
+/// rest, both as tall as the taller; one under the other, full width, under `GoldenRow.sideBySideFrom`. Windows:
+/// `HomePage.GoldenRow`.
+struct GoldenRow: Layout {
+    var spacing: CGFloat = Space.l
+    /// Under this width the two stack.
+    static let sideBySideFrom: CGFloat = 720
+    /// φ² = 2.618: the first part is the width over it.
+    static let goldenSquare: CGFloat = 2.618
+
+    static func widths(_ width: CGFloat, spacing: CGFloat) -> (first: CGFloat, second: CGFloat) {
+        let inner = max(0, width - spacing)
+        let first = (inner / goldenSquare).rounded()
+        return (first, inner - first)
+    }
+
+    private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> Bool {
+        subviews.count == 2 && width >= Self.sideBySideFrom
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? PageFrame.maxWidth
+        if sideBySide(width, subviews) {
+            let (first, second) = Self.widths(width, spacing: spacing)
+            let height = max(subviews[0].sizeThatFits(ProposedViewSize(width: first, height: nil)).height,
+                             subviews[1].sizeThatFits(ProposedViewSize(width: second, height: nil)).height)
+            return CGSize(width: width, height: height)
+        }
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        if sideBySide(bounds.width, subviews) {
+            let (first, second) = Self.widths(bounds.width, spacing: spacing)
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: first, height: bounds.height))
+            subviews[1].place(at: CGPoint(x: bounds.minX + first + spacing, y: bounds.minY), anchor: .topLeading,
+                              proposal: ProposedViewSize(width: second, height: bounds.height))
+            return
+        }
+        var y = bounds.minY
+        for subview in subviews {
+            let height = subview.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+            subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading,
+                          proposal: ProposedViewSize(width: bounds.width, height: height))
+            y += height + spacing
+        }
+    }
+}
+
 /// Four tiles side by side, or two by two under `PageFrame.narrow`, each row as tall as its tallest, 16 apart.
 private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
@@ -472,9 +526,39 @@ private struct StatTiles: View {
 
     var body: some View {
         Group {
-            if width < PageFrame.narrow { strip } else { tiles }
+            // 3.0: two by two beside the activity grid (`GoldenRow`); a strip of four across a narrow page; the four
+            // tiles across a wide one with nothing beside them.
+            if width < StatTilesMetrics.gridUnder { grid } else if width < PageFrame.narrow { strip } else { tiles }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// The four two by two in one card, a hairline between the columns and between the rows, the card as tall as the
+    /// row it stands in (`GoldenRow`).
+    private var grid: some View {
+        Card {
+            VStack(spacing: 0) {
+                HStack(alignment: .top, spacing: 0) {
+                    StatColumn(label: wordsLabel, value: wordsValue, trend: wordsTrend)
+                        .help(wordsHelp)
+                    StripRule()
+                    StatColumn(label: speedLabel, value: speedValue, trend: speedTrend)
+                }
+                .frame(maxHeight: .infinity)
+                GridRule()
+                HStack(alignment: .top, spacing: 0) {
+                    StatColumn(label: dictationsLabel, value: dictationsValue, trend: dictationsTrend)
+                        .help(dictationsHelp)
+                    StripRule()
+                    spendButton {
+                        StatColumn(label: monthLabel, value: monthValue, trend: monthTrend, opens: true) { limitBar }
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 
     private var tiles: some View {
@@ -605,6 +689,22 @@ private struct StatColumn<Accessory: View>: View {
 extension StatColumn where Accessory == EmptyView {
     init(label: String, value: String, trend: String? = nil) {
         self.init(label: label, value: value, trend: trend) { EmptyView() }
+    }
+}
+
+/// The stat tiles' widths (3.0): under `gridUnder` (beside the activity grid) they stand two by two.
+enum StatTilesMetrics {
+    static let gridUnder: CGFloat = 480
+}
+
+/// The hairline between the two rows of the two-by-two figures, inset from the card's sides.
+private struct GridRule: View {
+    var body: some View {
+        Rectangle()
+            .fill(Theme.hairline)
+            .frame(height: 1)
+            .padding(.horizontal, Space.l)
+            .accessibilityHidden(true)
     }
 }
 

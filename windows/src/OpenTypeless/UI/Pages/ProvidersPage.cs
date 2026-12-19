@@ -72,9 +72,11 @@ public sealed class ProvidersPage : PageBase
         // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
         var listed = ProviderIdExtensions.All.Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p)).ToList();
 
+        // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
+        var columns = new SheetColumns();
         var yours = new CardSection { Title = YourProvidersTitle };
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local)) yours.Body.Add(Row(id, focus));
-        Body.Children.Add(yours);
+        columns.Left.Add(yours);
 
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
         var available = Enum.GetValues<ProviderGroup>()
@@ -88,14 +90,17 @@ public sealed class ProvidersPage : PageBase
         local.Body.Add(OnDeviceRow());
         foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
         foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
-        Body.Children.Add(local);
+        columns.Left.Add(local);
 
         // The cloud providers not set up yet, a row each with Add.
         var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
-        if (cloud.Count == 0) return;
-        var add = new CardSection { Title = UiLines.AddProvider };
-        foreach (var id in cloud) add.Body.Add(AddRow(id));
-        Body.Children.Add(add);
+        if (cloud.Count > 0)
+        {
+            var add = new CardSection { Title = UiLines.AddProvider };
+            foreach (var id in cloud) add.Body.Add(AddRow(id));
+            columns.Right.Add(add);
+        }
+        UseColumns(columns);
     }
 
     private ProviderRow Row(ProviderId id, ProviderId? focus)

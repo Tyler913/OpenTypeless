@@ -27,8 +27,6 @@ public sealed class AppsPage : PageBase
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly SettingsWindow _window;
-    /// <summary>The app profiles' section, then Recommended settings, a section's gap apart.</summary>
-    private readonly StackPanel _content = new() { Spacing = Space.XL };
     /// <summary>The app whose settings are open under its row, if any: one at a time.</summary>
     private string? _expanded;
     /// <summary>The running apps are being listed for the Add menu.</summary>
@@ -44,13 +42,14 @@ public sealed class AppsPage : PageBase
         MastheadSubtitle = PageHue.Subtitle(SettingsPage.Apps);
         // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
         if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
-        Body.Children.Add(_content);
         Render();
     }
 
     private void Render()
     {
-        _content.Children.Clear();
+        // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right (as macOS).
+        Body.Children.Clear();
+        var columns = new SheetColumns();
         var section = new CardSection { Title = L("应用配置", "App profiles") };
         section.Body.Add(AddRow());
         foreach (var profile in _settings.AppProfiles)
@@ -67,8 +66,9 @@ public sealed class AppsPage : PageBase
             var fold = new AppProfileFold(profile, changed => summary.Text = AppProfileFold.Summary(changed), Close, Close);
             section.Body.Add(new StackPanel { Children = { row, fold } });
         }
-        _content.Children.Add(section);
-        _content.Children.Add(RecommendedSection());
+        columns.Left.Add(section);
+        columns.Right.Add(RecommendedSection());
+        UseColumns(columns);
     }
 
     private void Close()

@@ -37,7 +37,9 @@ struct ModelsPage: View {
     private var polishMoreShown: Bool { polishMoreOpen ?? false }
 
     var body: some View {
-        PageScaffold(page: .models, masthead: PageHue.subtitle(.models)) {
+        // 3.0: two columns on a wide window, speech to text and the spending limit on the left, clean-up on the right;
+        // one column, in that order with clean-up second, below `Sheet.twoColumnsFrom`.
+        PageScaffold(page: .models, masthead: PageHue.subtitle(.models), wide: true) {
             // The page's one quiet action (round 11 §1): the keys are another page's.
             Button(Self.keysLink) { navigation.page = .providers }
                 .buttonStyle(SheetLinkButtonStyle(style: .body))
@@ -51,9 +53,13 @@ struct ModelsPage: View {
                     }
                 }
             }
-            speechSection
-            cleanUpSection
-            SpendLimitSection(settings: settings)
+            SheetColumns {
+                speechSection
+            } right: {
+                cleanUpSection
+            } last: {
+                SpendLimitSection(settings: settings)
+            }
         }
         .task(id: "\(settings.sttProvider.rawValue)|\(settings.apiKey(for: settings.sttProvider).count)") {
             sttModels = await loadModels(settings.sttProvider, speech: true)

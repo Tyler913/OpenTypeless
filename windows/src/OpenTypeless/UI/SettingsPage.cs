@@ -427,14 +427,16 @@ public static class StatusStyle
 /// It re-flows as its width changes (it's a panel: every layout pass measures it again). The sections are its children in
 /// reading order, left then right, so the keyboard and Narrator go down the left column and then the right in both
 /// layouts. A hidden section takes no room and no gap. <see cref="Last"/> (optional) holds sections that close the page:
-/// at the foot of the left column when two columns stand, and after the right column's in one column, so a page's About
-/// ends the page rather than its middle (round 11a); they come last in reading order too.
+/// when two columns stand, each goes under whichever column ends higher, measured (the left on a tie;
+/// <see cref="TypelessCore.ColumnBalance"/>, WO-54), so the columns end together rather than one leaving a hole; in one
+/// column they come after the right column's, so they end the page rather than its middle (round 11a). They come last in
+/// reading order too.
 /// </summary>
 /// <example><code>
 /// var columns = new SheetColumns();
 /// columns.Left.Add(permissions); columns.Left.Add(inserting);
 /// columns.Right.Add(recording); columns.Right.Add(preferences);
-/// columns.Last.Add(about);   // optional: under the left column; last of all in one column
+/// columns.Last.Add(about);   // optional: under the shorter column; last of all in one column
 /// UseColumns(columns);   // on a PageBase
 /// </code></example>
 public sealed class SheetColumns : Panel
@@ -454,7 +456,7 @@ public sealed class SheetColumns : Panel
     public Column Left { get; }
     /// <summary>The right column's sections, top to bottom.</summary>
     public Column Right { get; }
-    /// <summary>The sections that close the page, top to bottom: under the left column in two columns, last in one.</summary>
+    /// <summary>The sections that close the page, top to bottom: each under the shorter column in two columns, last in one.</summary>
     public Column Last { get; }
 
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
@@ -519,12 +521,35 @@ public sealed class SheetColumns : Panel
         return height;
     }
 
+    /// <summary>
+    /// The two columns' sections when two stand: each column's own, then each closing section under the column that
+    /// ends higher as measured (<see cref="TypelessCore.ColumnBalance"/>). Reads the desired sizes of the last measure.
+    /// </summary>
+    private (List<UIElement> Left, List<UIElement> Right) SplitLast()
+    {
+        var left = new List<UIElement>(_left);
+        var right = new List<UIElement>(_right);
+        var closing = _last.Select(item => item.Visibility == Visibility.Visible ? item.DesiredSize.Height : 0).ToList();
+        var lanes = TypelessCore.ColumnBalance.Lanes(Stack(_left), Stack(_right), closing, Space.XL);
+        for (var i = 0; i < _last.Count; i++) (lanes[i] == 1 ? right : left).Add(_last[i]);
+        return (left, right);
+    }
+
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
         var two = TwoColumnsAt(availableSize.Width);
         var column = WidthOfColumn(availableSize.Width, two);
         foreach (var child in Children) child.Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
-        var height = two ? Math.Max(Stack(_left.Concat(_last)), Stack(_right)) : Stack(_left.Concat(_right).Concat(_last));
+        double height;
+        if (two)
+        {
+            var (left, right) = SplitLast();
+            height = Math.Max(Stack(left), Stack(right));
+        }
+        else
+        {
+            height = Stack(_left.Concat(_right).Concat(_last));
+        }
         var width = two ? availableSize.Width : column;
         return new Windows.Foundation.Size(double.IsInfinity(width) ? column : width, height);
     }
@@ -552,8 +577,9 @@ public sealed class SheetColumns : Panel
         }
         if (two)
         {
-            Lay(_left.Concat(_last), 0);
-            Lay(_right, column + Sheet.Gutter);
+            var (left, right) = SplitLast();
+            Lay(left, 0);
+            Lay(right, column + Sheet.Gutter);
         }
         else
         {

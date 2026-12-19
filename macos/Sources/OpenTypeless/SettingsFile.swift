@@ -116,14 +116,17 @@ struct SettingsFileSection: View {
             CardRow(icon: "square.and.arrow.up", title: L("导出或导入设置", "Export or import settings"),
                     help: L("把设置、词汇表、快捷短语和应用设置存成一个文件，可以在另一台 Mac 或 PC 上导入。API 密钥不会写进文件。",
                             "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file.")) {
-                HStack(spacing: 8) {
+                // Import, then Export, as on Windows and in the mockup; never compressed (round 11a: in a column the
+                // buttons lost their last letters, "Exportiere…"), the title wraps instead.
+                HStack(spacing: Sheet.controlGap) {
+                    Button(L("导入…", "Import…")) { importing = true }
                     Button(L("导出…", "Export…")) {
                         document = SettingsFileDocument(data: SettingsFile.export(version: Updater.shared.currentVersion?.description ?? "dev"))
                         exporting = true
                     }
-                    Button(L("导入…", "Import…")) { importing = true }
                 }
                 .rowButton()
+                .fixedSize()
             }
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,

@@ -202,10 +202,10 @@
       "count": 1
     },
     {
-      "name": "The Fallbacks groups' headers (WO-29; Clean-up's since round 9), Speech to text's first",
+      "name": "The Fallbacks groups' headers (WO-29; Clean-up's since round 9; \"More options\" since round 11), Speech to text's first",
       "query": "fallbacks",
       "language": "en",
-      "first": "models/Speech to text/Fallbacks",
+      "first": "models/Speech to text/More options",
       "count": 2
     },
     {

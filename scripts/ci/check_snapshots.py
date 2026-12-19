@@ -74,7 +74,7 @@ MAC_FIND_HEIGHT = 660
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("general", "shortcut", "providers", "style", "models", "apps")
+BOTTOM_PAGES = ("general", "shortcut", "providers", "style", "apps")  # Models fits one screen since round 11
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
@@ -117,7 +117,9 @@ def settings_pictures(language, page, live=False):
         names.append(f"narrow-{language}-{page}.png")
     if has_links(language, live) and page == LINKS_PAGE:
         names.append(f"links-{language}.png")
-    if page in WIDE_PAGES:
+    # Off screen every page is kept wide too (round 11: General and the other settings pages go to two columns there);
+    # live, only Home and History are resized.
+    if not live or page in WIDE_PAGES:
         names.append(f"wide-{language}-{page}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")

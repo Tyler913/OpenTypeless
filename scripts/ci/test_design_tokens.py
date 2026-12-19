@@ -89,6 +89,11 @@ REQUIRED_TOKENS = {
 }
 # Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
+# Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages, the same names and values on
+# both (macOS' `Sheet`, Windows' `Sheet` and App.xaml's `Sheet…Brush` brushes).
+SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
+                "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob"}
+REQUIRED_TOKENS |= SHEET_TOKENS
 REQUIRED_PLATFORM_TOKENS = {
     "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card"},
     "Windows": set(),
@@ -107,6 +112,11 @@ MACOS_DARK_FORM_ROW = 0x2C2C2E
 XAML_BRAND_BRUSHES = {
     "BrandInkBrush": "ink", "BrandOnInkBrush": "onInk", "BrandVoiceBrush": "voice",
     "BrandVoiceFillBrush": "voiceFill", "BrandCaretBrush": "caret", "BrandWarningBrush": "warning",
+    # Round 11: the quiet sheet's colours, as brushes for the settings pages' controls (SheetToggleSwitchStyle, Sheet.*Brush).
+    "SheetPageBrush": "sheet.page", "SheetHairlineBrush": "sheet.hairline", "SheetPrimaryBrush": "sheet.primary",
+    "SheetSecondaryBrush": "sheet.secondary", "SheetControlFillBrush": "sheet.controlFill",
+    "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetAccentBrush": "sheet.accent",
+    "SheetOnAccentBrush": "sheet.onAccent", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
@@ -123,6 +133,15 @@ PLATFORM_METRICS = {
 # Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
 # the row icon's tile, `radius.tile`, are the same on both since WO-32.)
 PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows", "radius.hueTileSmall": "macOS"}
+# Round 11 (design-direction-round11.md §1–2): the quiet sheet's measures and its three text styles, the same on both (the
+# brief translates pt to effective pixels 1:1). Windows has a fourth, `text.rowTitle` (13 px): macOS' body is 13 pt already.
+SHEET_METRICS = (
+    "sheet.columnMax", "sheet.padding", "sheet.twoColumnsFrom", "sheet.gutter", "sheet.singleColumnMax", "sheet.titleTop",
+    "sheet.titleBottom", "sheet.labelGap", "sheet.foldIndent", "sheet.controlHeight", "sheet.controlRadius",
+    "sheet.controlGap", "sheet.switchWidth", "sheet.switchHeight", "sheet.switchKnob",
+    "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
+)
+PLATFORM_ONLY_METRICS["text.rowTitle"] = "Windows"
 # Every number both platforms must define.
 REQUIRED_METRICS = {
     *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),
@@ -137,6 +156,8 @@ REQUIRED_METRICS = {
     # settings row's measures.
     "text.hero", "text.stat", "text.title3", "radius.keycapLarge", "motion.entranceStagger",
     "row.inset", "row.glyph", "row.glyphGap", "row.minHeight", "row.minHeightWithSubtitle",
+    # Round 11: the quiet sheet's measures and text styles.
+    *SHEET_METRICS,
 }
 
 TOKEN_LINE = re.compile(r"//\s*token:\s*([A-Za-z][\w.]*)\s*$")

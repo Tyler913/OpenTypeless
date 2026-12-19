@@ -1302,13 +1302,13 @@ extension Translations {
     "de": "Tastenkürzel aufnehmen"
   },
   "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)": {
-    "ja": "修飾キー1つ（Fn、右 ⌘ など）または組み合わせ（⌥ Space、F5 など）",
-    "ko": "보조 키 하나(Fn, 오른쪽 ⌘ 등) 또는 조합(⌥ Space, F5 등)",
-    "es": "Un solo modificador (Fn, ⌘ derecha…) o una combinación (⌥ Espacio, F5…)",
-    "pt": "Um único modificador (Fn, ⌘ direito…) ou uma combinação (⌥ Espaço, F5…)",
-    "ru": "Одна клавиша-модификатор (Fn, правая ⌘…) или сочетание (⌥ Пробел, F5…)",
-    "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
-    "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
+    "ja": "修飾キー1つ（Fn、右 ⌘ など）または組み合わせ（⌥ Space、F5 など）",
+    "ko": "보조 키 하나(Fn, 오른쪽 ⌘ 등) 또는 조합(⌥ Space, F5 등)",
+    "es": "Un solo modificador (Fn, ⌘ derecha…) o una combinación (⌥ Espacio, F5…)",
+    "pt": "Um único modificador (Fn, ⌘ direito…) ou uma combinação (⌥ Espaço, F5…)",
+    "ru": "Одна клавиша-модификатор (Fn, правая ⌘…) или сочетание (⌥ Пробел, F5…)",
+    "fr": "Un seul modificateur (Fn, ⌘ droite…) ou une combinaison (⌥ Espace, F5…)",
+    "de": "Eine einzelne Sondertaste (Fn, rechte ⌘ …) oder eine Kombination (⌥ Leertaste, F5 …)"
   },
   "Hold to talk": {
     "ja": "押したまま話す",
@@ -3137,6 +3137,33 @@ extension Translations {
     "fr": "Commencer à dicter",
     "de": "Los diktieren"
   },
+  "Common keys": {
+    "ja": "よく使うキー",
+    "ko": "자주 쓰는 키",
+    "es": "Teclas habituales",
+    "pt": "Teclas comuns",
+    "ru": "Частые клавиши",
+    "fr": "Touches courantes",
+    "de": "Häufige Tasten"
+  },
+  "Right Alt is AltGr on German or French layouts": {
+    "ja": "ドイツ語やフランス語などの配列では右 Alt は AltGr",
+    "ko": "독일어·프랑스어 등의 자판에서 오른쪽 Alt는 AltGr",
+    "es": "En distribuciones como la alemana o la francesa, Alt derecha es AltGr",
+    "pt": "Em layouts como o alemão ou o francês, o Alt direito é AltGr",
+    "ru": "В немецкой, французской и подобных раскладках правый Alt — это AltGr",
+    "fr": "Sur les dispositions allemande ou française, Alt droite est AltGr",
+    "de": "Auf deutschen oder französischen Layouts ist die rechte Alt-Taste AltGr"
+  },
+  "Ctrl + Alt shortcuts block AltGr characters": {
+    "ja": "Ctrl + Alt のショートカットは AltGr の文字入力を妨げます",
+    "ko": "Ctrl + Alt 단축키는 AltGr 문자 입력을 막습니다",
+    "es": "Los atajos con Ctrl + Alt bloquean los caracteres de AltGr",
+    "pt": "Atalhos com Ctrl + Alt bloqueiam os caracteres de AltGr",
+    "ru": "Сочетания с Ctrl + Alt мешают вводить символы AltGr",
+    "fr": "Les raccourcis Ctrl + Alt bloquent les caractères AltGr",
+    "de": "Kürzel mit Strg + Alt blockieren AltGr-Zeichen"
+  },
   "Skip": {
     "ja": "スキップ",
     "ko": "건너뛰기",
@@ -3765,7 +3792,7 @@ extension Translations {
     "pt": "Importar…",
     "ru": "Импорт…",
     "fr": "Importer…",
-    "de": "Importieren …"
+    "de": "Importieren…"
   },
   "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported.": {
     "ja": "CSV（1 列目）またはテキストファイルから語彙を追加します。すでにある語は重複して追加されません。書き出した CSV の聞き間違いの形は参考用で、読み込まれません。",
@@ -4765,15 +4792,6 @@ extension Translations {
     "ru": "Приложения",
     "fr": "Apps",
     "de": "Apps"
-  },
-  "No app profiles yet": {
-    "ja": "アプリ別の設定はまだありません",
-    "ko": "아직 앱별 설정이 없습니다",
-    "es": "Aún no hay perfiles de apps",
-    "pt": "Ainda não há perfis de apps",
-    "ru": "Профилей приложений пока нет",
-    "fr": "Aucun profil d’app pour l’instant",
-    "de": "Noch keine App-Profile"
   },
   "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.": {
     "ja": "アプリを追加すると、そのアプリ専用の設定を使えます。たとえば Slack では話し終えたらすぐ送信、メールアプリではよりていねいな口調に。それ以外のアプリではいつもの設定が使われます。",
@@ -6557,15 +6575,6 @@ extension Translations {
     "fr": "Les clés restent sur ce PC, dans le Gestionnaire d’identification Windows.",
     "de": "Die Schlüssel bleiben auf diesem PC, in der Windows-Anmeldeinformationsverwaltung."
   },
-  "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.": {
-    "ja": "カードは設定済みのプロバイダです。開くとキーとアドレスの入力、接続テスト、削除ができます。その下には、ほかのプロバイダが用途ごとに並んでいます。「追加」または上部の「プロバイダを追加」でページに加えられます。",
-    "ko": "카드는 설정한 제공업체입니다. 카드를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 그 아래에는 다른 제공업체가 용도별로 나열되며, '추가' 또는 위쪽의 '제공업체 추가'로 페이지에 넣을 수 있습니다.",
-    "es": "Las tarjetas son los proveedores que has configurado: abre una para introducir su clave y su dirección, probarlo o quitarlo. Debajo están los demás, según lo que hacen: Añadir pone uno en la página, igual que Añadir proveedor arriba.",
-    "pt": "Os cartões são os provedores que você configurou: abra um para digitar a chave e o endereço, testá-lo ou removê-lo. Abaixo deles estão os outros, pelo que fazem: Adicionar coloca um na página, assim como Adicionar provedor no topo.",
-    "ru": "Карточки — это настроенные провайдеры: откройте карточку, чтобы ввести ключ и адрес, проверить провайдера или убрать его. Под ними — остальные, по тому, что они умеют: «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
-    "fr": "Les cartes sont les fournisseurs que vous avez configurés : ouvrez-en une pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont listés en dessous selon ce qu’ils font : Ajouter en place un sur la page, comme Ajouter un fournisseur en haut.",
-    "de": "Die Karten sind die Anbieter, die du eingerichtet hast: Öffne eine, um Schlüssel und Adresse einzugeben, den Anbieter zu testen oder zu entfernen. Darunter stehen die anderen, nach dem, was sie können: Hinzufügen holt einen auf die Seite, ebenso Anbieter hinzufügen oben."
-  },
   "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work.": {
     "ja": "リンクで音声入力を開始したり、直前の入力を貼り付け・取り消し・やり直ししたりできるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。停止、キャンセル、スクラッチパッド、設定は常に使えます。",
     "ko": "링크로 받아쓰기를 시작하고 마지막 받아쓰기를 붙여넣기, 실행 취소, 다시 실행할 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 중지, 취소, 스크래치패드, 설정은 항상 작동합니다.",
@@ -6727,15 +6736,6 @@ extension Translations {
     "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
     "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
     "de": "Zuerst unter „Updates“ die Diagnose kopieren"
-  },
-  "Fallbacks": {
-    "ja": "フォールバック",
-    "ko": "대체 수단",
-    "es": "Alternativas",
-    "pt": "Alternativas",
-    "ru": "Резервные варианты",
-    "fr": "Solutions de repli",
-    "de": "Ausweichlösungen"
   },
   "Backup when slow or failing": {
     "ja": "遅いときや失敗時の予備",
@@ -7260,7 +7260,16 @@ extension Translations {
     "de": "ähm, also ich denke, wir sollten, äh, Freitag releasen"
   },
   "So I think we should ship it Friday.": {
-    "ja": "たぶん金曜に出せばいいと思う。",
+    "ja": "たぶん、金曜に出せばいいと思う。",
+    "ko": "그러니까 우리 금요일에 내면 될 것 같아.",
+    "es": "O sea, creo que deberíamos lanzarlo el viernes.",
+    "pt": "Então acho que a gente devia lançar na sexta.",
+    "ru": "Ну, думаю, нам стоит выпустить в пятницу.",
+    "fr": "Alors je pense qu’on devrait livrer vendredi.",
+    "de": "Also ich denke, wir sollten Freitag releasen."
+  },
+  "I think we should ship it Friday.": {
+    "ja": "金曜に出せばいいと思う。",
     "ko": "우리 금요일에 내면 될 것 같아.",
     "es": "Creo que deberíamos lanzarlo el viernes.",
     "pt": "Acho que a gente devia lançar na sexta.",
@@ -7357,33 +7366,6 @@ extension Translations {
     "ru": "Записи: {0}",
     "fr": "Enregistrements : {0}",
     "de": "Aufnahmen: {0}"
-  },
-  "Right": {
-    "ja": "右",
-    "ko": "오른쪽",
-    "es": "derecha",
-    "pt": "direita",
-    "ru": "правый",
-    "fr": "droite",
-    "de": "rechts"
-  },
-  "Left": {
-    "ja": "左",
-    "ko": "왼쪽",
-    "es": "izquierda",
-    "pt": "esquerda",
-    "ru": "левый",
-    "fr": "gauche",
-    "de": "links"
-  },
-  "No key needed": {
-    "ja": "キー不要",
-    "ko": "키 필요 없음",
-    "es": "Sin clave",
-    "pt": "Sem chave",
-    "ru": "Ключ не нужен",
-    "fr": "Aucune clé requise",
-    "de": "Kein Schlüssel nötig"
   },
   "Right {0}": {
     "ja": "右{0}",
@@ -7780,6 +7762,186 @@ extension Translations {
     "ru": "Микрофон не отвечает. Звук macOS занят, попробуйте ещё раз чуть позже",
     "fr": "Le micro ne répond pas. L’audio de macOS est occupé, réessayez dans un instant",
     "de": "Das Mikrofon reagiert nicht. Der Ton von macOS ist ausgelastet, versuche es gleich noch einmal"
+  },
+  "Match spacing, capitals and punctuation": {
+    "ja": "スペース、大文字、句読点を合わせる",
+    "ko": "띄어쓰기, 대소문자, 문장부호 맞추기",
+    "es": "Ajusta espacios, mayúsculas y puntuación",
+    "pt": "Ajusta espaços, maiúsculas e pontuação",
+    "ru": "Подгоняет пробелы, заглавные буквы и знаки препинания",
+    "fr": "Ajuste espaces, majuscules et ponctuation",
+    "de": "Passt Leerzeichen, Großschreibung und Satzzeichen an"
+  },
+  "Show words in the capsule as you speak": {
+    "ja": "話している間、カプセルに言葉を表示",
+    "ko": "말하는 동안 캡슐에 단어 표시",
+    "es": "Muestra las palabras en la cápsula mientras hablas",
+    "pt": "Mostra as palavras na cápsula enquanto você fala",
+    "ru": "Показывает слова в капсуле, пока вы говорите",
+    "fr": "Affiche les mots dans la capsule pendant que vous parlez",
+    "de": "Zeigt die Wörter in der Kapsel, während Sie sprechen"
+  },
+  "Starts recording faster": {
+    "ja": "録音がすぐに始まります",
+    "ko": "녹음이 더 빨리 시작됩니다",
+    "es": "La grabación empieza antes",
+    "pt": "A gravação começa mais rápido",
+    "ru": "Запись начинается быстрее",
+    "fr": "L’enregistrement démarre plus vite",
+    "de": "Die Aufnahme startet schneller"
+  },
+  "Used to work out time saved": {
+    "ja": "節約できた時間の計算に使います",
+    "ko": "절약한 시간을 계산하는 데 쓰입니다",
+    "es": "Sirve para calcular el tiempo ahorrado",
+    "pt": "Usado para calcular o tempo economizado",
+    "ru": "Нужна для подсчёта сэкономленного времени",
+    "fr": "Sert à calculer le temps gagné",
+    "de": "Damit wird die gesparte Zeit berechnet"
+  },
+  "API keys are in Providers": {
+    "ja": "API キーは「プロバイダ」に",
+    "ko": "API 키는 \"제공업체\"에서",
+    "es": "Las claves de API están en Proveedores",
+    "pt": "As chaves de API ficam em Provedores",
+    "ru": "Ключи API — в разделе «Провайдеры»",
+    "fr": "Les clés d’API sont dans Fournisseurs",
+    "de": "API-Schlüssel stehen unter Anbieter"
+  },
+  "Change": {
+    "ja": "変更",
+    "ko": "변경",
+    "es": "Cambiar",
+    "pt": "Alterar",
+    "ru": "Изменить",
+    "fr": "Modifier",
+    "de": "Ändern"
+  },
+  "Key set": {
+    "ja": "キー設定済み",
+    "ko": "키 설정됨",
+    "es": "Clave añadida",
+    "pt": "Chave definida",
+    "ru": "Ключ задан",
+    "fr": "Clé définie",
+    "de": "Schlüssel gesetzt"
+  },
+  "More options": {
+    "ja": "その他のオプション",
+    "ko": "추가 옵션",
+    "es": "Más opciones",
+    "pt": "Mais opções",
+    "ru": "Другие параметры",
+    "fr": "Plus d’options",
+    "de": "Weitere Optionen"
+  },
+  "OpenRouter's prices are live; enter other providers' prices under each step's More options.": {
+    "ja": "OpenRouter の料金はリアルタイムです。ほかのプロバイダの料金は各ステップの「その他のオプション」で入力します。",
+    "ko": "OpenRouter 가격은 실시간으로 반영됩니다. 다른 제공업체의 가격은 각 단계의 \"추가 옵션\"에서 입력하세요.",
+    "es": "Los precios de OpenRouter se actualizan al momento; los de otros proveedores se introducen en Más opciones de cada paso.",
+    "pt": "Os preços do OpenRouter são atualizados em tempo real; os de outros provedores são informados em Mais opções de cada etapa.",
+    "ru": "Цены OpenRouter обновляются в реальном времени; цены других провайдеров вводятся в «Других параметрах» каждого шага.",
+    "fr": "Les prix d’OpenRouter sont à jour en direct ; ceux des autres fournisseurs se saisissent dans Plus d’options de chaque étape.",
+    "de": "Die Preise von OpenRouter sind tagesaktuell; die anderer Anbieter trägst du unter „Weitere Optionen“ des jeweiligen Schritts ein."
+  },
+  "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.": {
+    "ja": "設定済みのプロバイダが先に並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかのプロバイダは「プロバイダを追加」の下にあり、「追加」でこのページに加わります。上部の「プロバイダを追加」でも同じです。",
+    "ko": "설정한 제공업체가 먼저 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 다른 제공업체는 \"제공업체 추가\" 아래에 있으며, \"추가\"를 누르면 이 페이지에 추가됩니다. 위쪽의 \"제공업체 추가\"도 같습니다.",
+    "es": "Tus proveedores aparecen primero: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Añadir un proveedor: Añadir lo pone en la página, igual que Añadir proveedor arriba.",
+    "pt": "Seus provedores aparecem primeiro: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Adicionar um provedor: Adicionar o coloca na página, assim como Adicionar provedor no topo.",
+    "ru": "Сначала идут ваши провайдеры: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в разделе «Добавить провайдера»: кнопка «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
+    "fr": "Vos fournisseurs viennent en premier : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur : Ajouter le place sur la page, comme Ajouter un fournisseur en haut.",
+    "de": "Deine Anbieter stehen oben: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“: „Hinzufügen“ holt einen auf die Seite, ebenso „Anbieter hinzufügen“ oben."
+  },
+  "How it works": {
+    "ja": "使い方",
+    "ko": "사용 방법",
+    "es": "Cómo funciona",
+    "pt": "Como funciona",
+    "ru": "Как это работает",
+    "fr": "Fonctionnement",
+    "de": "So funktioniert’s"
+  },
+  "Record": {
+    "ja": "記録",
+    "ko": "기록",
+    "es": "Grabar",
+    "pt": "Gravar",
+    "ru": "Записать",
+    "fr": "Enregistrer",
+    "de": "Aufnehmen"
+  },
+  "Before": {
+    "ja": "変更前",
+    "ko": "변경 전",
+    "es": "Antes",
+    "pt": "Antes",
+    "ru": "До",
+    "fr": "Avant",
+    "de": "Vorher"
+  },
+  "After": {
+    "ja": "変更後",
+    "ko": "변경 후",
+    "es": "Después",
+    "pt": "Depois",
+    "ru": "После",
+    "fr": "Après",
+    "de": "Nachher"
+  },
+  "App profiles": {
+    "ja": "アプリ別の設定",
+    "ko": "앱별 설정",
+    "es": "Perfiles de apps",
+    "pt": "Perfis de apps",
+    "ru": "Профили приложений",
+    "fr": "Profils d’apps",
+    "de": "App-Profile"
+  },
+  "Key {0}": {
+    "ja": "キー {0}",
+    "ko": "키 {0}",
+    "es": "Clave {0}",
+    "pt": "Chave {0}",
+    "ru": "Ключ {0}",
+    "fr": "Clé {0}",
+    "de": "Schlüssel {0}"
+  },
+  "Add keys": {
+    "ja": "キーを追加",
+    "ko": "키 추가",
+    "es": "Añadir claves",
+    "pt": "Adicionar chaves",
+    "ru": "Добавить ключи",
+    "fr": "Ajouter les clés",
+    "de": "Schlüssel hinzufügen"
+  },
+  "{0} and {1} have no API key yet": {
+    "ja": "{0} と {1} の API キーがまだ設定されていません",
+    "ko": "{0}와(과) {1}에 아직 API 키가 없습니다",
+    "es": "{0} y {1} aún no tienen clave de API",
+    "pt": "{0} e {1} ainda não têm chave de API",
+    "ru": "У {0} и {1} ещё нет API-ключа",
+    "fr": "{0} et {1} n’ont pas encore de clé API",
+    "de": "{0} und {1} haben noch keinen API-Schlüssel"
+  },
+  "{0} providers have no API key yet: {1}": {
+    "ja": "{0} 件のサービスに API キーがまだ設定されていません：{1}",
+    "ko": "{0}개 서비스에 아직 API 키가 없습니다: {1}",
+    "es": "{0} proveedores aún no tienen clave de API: {1}",
+    "pt": "{0} provedores ainda não têm chave de API: {1}",
+    "ru": "У {0} провайдеров ещё нет API-ключа: {1}",
+    "fr": "{0} fournisseurs n’ont pas encore de clé API : {1}",
+    "de": "{0} Anbieter haben noch keinen API-Schlüssel: {1}"
+  },
+  "Any OpenAI-compatible server": {
+    "ja": "OpenAI 互換の任意のサーバー",
+    "ko": "OpenAI 호환 서버라면 무엇이든",
+    "es": "Cualquier servidor compatible con OpenAI",
+    "pt": "Qualquer servidor compatível com OpenAI",
+    "ru": "Любой сервер, совместимый с OpenAI",
+    "fr": "Tout serveur compatible OpenAI",
+    "de": "Jeder OpenAI-kompatible Server"
   }
 }
 

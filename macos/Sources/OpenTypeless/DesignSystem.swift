@@ -160,6 +160,57 @@ enum Surface {
     static let shadow = Color.dynamic(light: 0x000000, dark: 0x000000, lightOpacity: 0.05, darkOpacity: 0.0) // token: shadow.card
 }
 
+/// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §3): the colours of every settings page
+/// (General, Shortcut, Vocabulary & Style, Apps, Providers, Models). A flat page with no cards: a plain title, quiet
+/// section labels, rows between hairlines, a control at each row's end. Home, the sidebar, the capsule and the onboarding
+/// keep their own colours. The shared building blocks (`CardSection`, `CardRow`, `CardDivider`, `Card`, `Banner`, the
+/// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
+enum Sheet {
+    /// The page behind the sections.
+    static let page = Color.dynamic(light: 0xFBFBFA, dark: 0x151515) // token: sheet.page
+    /// The 1 px line on top of every row (and under a section's label, the first row's line).
+    static let hairline = Color.dynamic(light: 0xE8E8E6, dark: 0x262626) // token: sheet.hairline
+    /// A row's title, a control's value.
+    static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
+    /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.
+    static let secondary = Color.dynamic(light: 0x6B6B6B, dark: 0x9A9A9A) // token: sheet.secondary
+    /// The fill of a pop-up, a button and a field (no border).
+    static let controlFill = Color.dynamic(light: 0xEFEFEE, dark: 0x212121) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xE6E6E4, dark: 0x2A2A2A) // token: sheet.controlFillHover
+    /// An "on" switch's track and the selection: a calm green.
+    static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
+    /// An "on" switch's knob, and text on an `accent` fill.
+    static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
+    /// An "off" switch: a neutral track and knob.
+    static let switchOff = Color.dynamic(light: 0xD9D9D9, dark: 0x383838) // token: sheet.switchOff
+    static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
+
+    /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
+    static let columnMax: CGFloat = 912 // metric: sheet.columnMax
+    static let padding: CGFloat = 40 // metric: sheet.padding
+    /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
+    /// below it, which is also how wide a page of one column gets.
+    static let twoColumnsFrom: CGFloat = 860 // metric: sheet.twoColumnsFrom
+    static let gutter: CGFloat = 48 // metric: sheet.gutter
+    static let singleColumnMax: CGFloat = 640 // metric: sheet.singleColumnMax
+    /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
+    static let titleTop: CGFloat = 8 // metric: sheet.titleTop
+    static let titleBottom: CGFloat = 28 // metric: sheet.titleBottom
+    /// Between a section's label and its first row's hairline.
+    static let labelGap: CGFloat = 8 // metric: sheet.labelGap
+    /// How far a folded group's rows are set in (`FoldRow`).
+    static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
+    /// A pop-up's, a button's and a field's height and corners.
+    static let controlHeight: CGFloat = 26 // metric: sheet.controlHeight
+    static let controlRadius: CGFloat = 8 // metric: sheet.controlRadius
+    /// Between two controls at a row's end.
+    static let controlGap: CGFloat = 10 // metric: sheet.controlGap
+    /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
+    static let switchWidth: CGFloat = 28 // metric: sheet.switchWidth
+    static let switchHeight: CGFloat = 16 // metric: sheet.switchHeight
+    static let switchKnob: CGFloat = 12 // metric: sheet.switchKnob
+}
+
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
 enum HUDColors {
     static let fill = Color(hex: 0x18181B, opacity: 0.94) // token: hud.fill
@@ -206,6 +257,12 @@ enum TextStyle {
     case caption
     /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
     case reading
+    /// 24 pt semibold, tight: a settings page's plain title on its sheet (round 11; Windows 24 px Semibold).
+    case pageTitle
+    /// 13 pt medium: a section's label on a sheet, in the secondary colour (round 11).
+    case sectionLabel
+    /// 12 pt: a row's short description under its title on a sheet (round 11), a link-like action.
+    case detail
 
     var size: CGFloat {
         switch self {
@@ -218,14 +275,18 @@ enum TextStyle {
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
+        case .pageTitle: return 24 // metric: text.pageTitle
+        case .sectionLabel: return 13 // metric: text.sectionLabel
+        case .detail: return 12 // metric: text.detail
         }
     }
 
     var weight: Font.Weight {
         switch self {
-        case .hero, .display, .stat, .title2, .title3, .headline: return .semibold
+        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle: return .semibold
         case .title: return .bold
-        case .body, .caption, .reading: return .regular
+        case .sectionLabel: return .medium
+        case .body, .caption, .reading, .detail: return .regular
         }
     }
 
@@ -262,6 +323,8 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
+        // −0.015 em, as the round 11 mockup sets the title.
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.36)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -367,6 +430,9 @@ enum RowMetrics {
     static let minHeightWithSubtitle: CGFloat = 56 // metric: row.minHeightWithSubtitle
     /// A row's padding above and below its content.
     static let verticalPadding: CGFloat = 8
+    /// A row on a sheet (round 11): no inset and no icon, at least 36 tall, 5 above and below its content.
+    static let sheetMinHeight: CGFloat = 36 // metric: row.sheetMinHeight
+    static let sheetVerticalPadding: CGFloat = 5 // metric: row.sheetVerticalPadding
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
@@ -580,8 +646,10 @@ extension EnvironmentValues {
         set { self[InSettingsFormKey.self] = newValue }
     }
 
-    /// True on a page of settings laid out as the app's own cards (`PageScaffold(cards:)`, WO-32): its rows lead with an
-    /// icon, so a `CardDivider` starts under their text.
+    /// True on a settings page's quiet sheet (round 11; `PageScaffold` sets it on General, Shortcut, Vocabulary & Style,
+    /// Apps, Providers and Models): the building blocks then draw the sheet's look (`Sheet`): a section is a label over
+    /// its rows with no card, a row has no icon and a hairline on its top, a `Card` is flat, a `Banner` is a tinted
+    /// outline, the switch is the sheet's. Elsewhere (Home, History, the panel, the onboarding) they keep their cards.
     var settingsCards: Bool {
         get { self[SettingsCardsKey.self] }
         set { self[SettingsCardsKey.self] = newValue }
@@ -622,10 +690,14 @@ private struct RowPadding: ViewModifier {
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
         if inForm {
             Section { content }
+        } else if onSheet {
+            // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
+            VStack(alignment: .leading, spacing: 0) { content }
         } else {
             let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
@@ -710,12 +782,19 @@ struct SectionTitle: View {
     let title: String
     var help: String? = nil
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
         HStack(spacing: 5) {
             if inForm {
                 // The form's own section-header style.
                 Text(title)
+            } else if onSheet {
+                // A quiet label (round 11): 13 pt medium in the secondary colour, no uppercase, no icon.
+                Text(title)
+                    .textStyle(.sectionLabel)
+                    .foregroundStyle(Sheet.secondary)
+                    .accessibilityAddTraits(.isHeader)
             } else {
                 // Primary ink in the headline weight, as System Settings heads its groups (WO-32), set in to the rows'
                 // own inset so the title stands over the rows' icons.
@@ -725,7 +804,7 @@ struct SectionTitle: View {
             }
             if let help { HelpTip(text: help, topic: title) }
         }
-        .padding(.leading, inForm ? 0 : RowMetrics.inset)
+        .padding(.leading, inForm || onSheet ? 0 : RowMetrics.inset)
     }
 }
 
@@ -737,6 +816,7 @@ struct CardSection<Content: View>: View {
     var footer: String? = nil
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this section with no row in it (or none found in it).
@@ -760,6 +840,25 @@ struct CardSection<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .environment(\.landingSection, title)
+        } else if onSheet {
+            // Round 11: the label, 8, then the rows, with no card round them. The first row's hairline sits under the
+            // label (drawn here); the rows' own are the `CardDivider`s between them, so there is never a double line and
+            // none under the last row.
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                    .padding(.bottom, Sheet.labelGap)
+                SheetHairline()
+                VStack(alignment: .leading, spacing: 0) { content }
+                if let footer {
+                    Text(footer)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Space.s)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.landingSection, title)
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
@@ -789,6 +888,7 @@ struct CardRow<Trailing: View>: View {
     var help: String? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
     @Environment(\.landingSection) private var section
     @State private var hovering = false
@@ -797,6 +897,44 @@ struct CardRow<Trailing: View>: View {
     private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
 
     var body: some View {
+        if onSheet { sheetRow } else { cardRow }
+    }
+
+    /// On a sheet (round 11): no icon (`icon` stays in the API, for search and accessibility, but isn't drawn), the title
+    /// in `body`, an optional short description of up to two lines in `detail` (whole in a tooltip), the "?" with the full
+    /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
+    /// `CardDivider`'s. At least 36 tall.
+    private var sheetRow: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    Text(title)
+                        .textStyle(.body)
+                        .foregroundStyle(Sheet.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                }
+                if let subtitle {
+                    Text(subtitle)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(subtitle)
+                }
+            }
+            Spacer(minLength: Space.l)
+            trailing
+        }
+        .padding(.vertical, RowMetrics.sheetVerticalPadding)
+        .frame(minHeight: RowMetrics.sheetMinHeight)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+
+    private var cardRow: some View {
         HStack(spacing: 0) {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
@@ -871,6 +1009,7 @@ struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @AccessibilityFocusState private var voiceOverFocus: Bool
 
     /// How far a grouped form's rows sit in from its sections' edges.
@@ -888,7 +1027,8 @@ struct LandingTarget: ViewModifier {
             .background {
                 RoundedRectangle(cornerRadius: inForm ? Radius.card - Space.xs : Radius.control, style: .continuous)
                     .fill(Brand.selection)
-                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : 0)
+                    // On a sheet the rows have no inset: the soft selection reaches 8 past their ends.
+                    .padding(.horizontal, inForm ? Space.xs - Self.formRowInset : onSheet ? -Space.s : 0)
                     .padding(.vertical, inForm ? -Space.s : 0)
                     .opacity(landing?.lit == true ? 1 : 0)
                     .allowsHitTesting(false)
@@ -995,9 +1135,14 @@ private struct InkSwitch: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.settingsCards) private var onSheet
 
-    /// Track width, track height and the knob's side for the control size.
+    /// Track width, track height and the knob's side for the control size. On a sheet (round 11 §2) a row's switch is
+    /// 28 × 16 with a 12 knob.
     private var metrics: (width: CGFloat, height: CGFloat, knob: CGFloat) {
+        if onSheet, controlSize == .regular || controlSize == .large {
+            return (Sheet.switchWidth, Sheet.switchHeight, Sheet.switchKnob)
+        }
         switch controlSize {
         case .mini: return (26, 15, 11)
         case .small: return (32, 18, 14)
@@ -1013,10 +1158,11 @@ private struct InkSwitch: View {
             withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
         } label: {
             ZStack(alignment: on ? .trailing : .leading) {
-                Capsule().fill(on ? Brand.switchOn : Brand.switchOff)
+                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
                 Circle()
-                    .fill(on ? Brand.onInk : Brand.switchOffKnob)
-                    .shadow(color: .black.opacity(on ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
+                    .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
+                    .shadow(color: .black.opacity(on || onSheet ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
                     .frame(width: m.knob, height: m.knob)
                     .padding(inset)
             }
@@ -1040,7 +1186,11 @@ struct CardDivider: View {
     @Environment(\.settingsCards) private var cards
 
     var body: some View {
-        if !inForm {
+        if cards {
+            // On a sheet (round 11) the hairline on top of the next row: across the rows' whole width (a fold's rows are
+            // set in by their container, so theirs starts at the fold's indent). `inset` is for the cards elsewhere.
+            SheetHairline()
+        } else if !inForm {
             Rectangle()
                 .fill(Theme.hairline)
                 .frame(height: 1)
@@ -1170,9 +1320,28 @@ struct Banner<Trailing: View>: View {
     let text: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
-        if inForm {
+        if onSheet {
+            // On a sheet (round 11): flat, a 1 px outline in the state's colour round the text, no fill.
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            HStack(alignment: .center, spacing: Sheet.controlGap) {
+                Image(systemName: symbol)
+                    .symbolRenderingMode(symbol == "exclamationmark.triangle.fill" ? SymbolRenderingMode.multicolor : SymbolRenderingMode.monochrome)
+                    .foregroundStyle(color)
+                    .font(.icon(IconSize.regular, weight: .semibold))
+                Text(text)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.s)
+                trailing
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
+        } else if inForm {
             Section {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: symbol)
@@ -1278,11 +1447,307 @@ struct InkButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - The quiet sheet (round 11)
+
+/// The sheet's 1 px line (`sheet.hairline`): under a section's label and on top of every row after the first.
+struct SheetHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(Sheet.hairline)
+            .frame(height: 1)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
+/// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
+/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
+/// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
+struct SheetButtonStyle: ButtonStyle {
+    var popUp = false
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        SheetButtonBody(configuration: configuration, popUp: popUp, prominent: prominent)
+    }
+
+    private struct SheetButtonBody: View {
+        let configuration: Configuration
+        let popUp: Bool
+        let prominent: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            let pressed = configuration.isPressed
+            HStack(spacing: Space.s) {
+                configuration.label
+                    .lineLimit(1)
+                if popUp {
+                    Image(systemName: "chevron.down")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .foregroundStyle(Sheet.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .textStyle(.body)
+            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .padding(.leading, popUp ? 10 : Space.m)
+            .padding(.trailing, popUp ? Space.s : Space.m)
+            .frame(height: Sheet.controlHeight)
+            .background {
+                if prominent {
+                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                } else {
+                    shape.fill(hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                        .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
+                }
+            }
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A link-like action on a sheet ("Check now", "Project page"): text only, secondary, `primary` under the pointer. Its
+/// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
+struct SheetLinkButtonStyle: ButtonStyle {
+    var style: TextStyle = .detail
+
+    func makeBody(configuration: Configuration) -> some View {
+        LinkBody(configuration: configuration, style: style)
+    }
+
+    private struct LinkBody: View {
+        let configuration: Configuration
+        let style: TextStyle
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .textStyle(style)
+                .lineLimit(1)
+                .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
+                .padding(.horizontal, Space.xs)
+                .frame(minHeight: Sheet.controlHeight)
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? 1 : 0.4)
+                .onHover { hovering = $0 }
+                .padding(.horizontal, -Space.xs)
+        }
+    }
+}
+
+/// A pop-up on a sheet (round 11 §2): the chosen value in a filled 26 pt button with a chevron, and the choices in a menu
+/// with a check at the chosen one. `options` is a picker's content, the same `Text(…).tag(…)` items (and `Divider()`s) as
+/// for a `Picker`. `value` is what the button shows: the chosen option's name. VoiceOver reads it as `title`, `value`.
+struct SheetPopUp<Value: Hashable, Options: View>: View {
+    let title: String
+    @Binding var selection: Value
+    let value: String
+    @ViewBuilder var options: Options
+
+    /// The longest a value runs in the button before it is cut in the middle ("MacBook Pro Mic…phone"), so a long device
+    /// name doesn't push the row's title aside. The whole name is in the menu and the tooltip.
+    static var longest: Int { 34 }
+
+    private var shown: String {
+        guard value.count > Self.longest else { return value }
+        let half = (Self.longest - 1) / 2
+        return String(value.prefix(half)) + "…" + String(value.suffix(Self.longest - 1 - half))
+    }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) { options }
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } label: {
+            Text(shown)
+        }
+        .menuStyle(.button)
+        .buttonStyle(SheetButtonStyle(popUp: true))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(value)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+    }
+}
+
+/// A number on a sheet (round 11 §2): the figure in a filled 26 pt field with its unit inside it in the secondary colour
+/// ("97 wpm"), and small arrows that step it. Typing a number out of `range` keeps it inside.
+struct SheetNumberField: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    var step = 1
+    let unit: String
+
+    private var clamped: Binding<Int> {
+        Binding(get: { value }, set: { value = min(max($0, range.lowerBound), range.upperBound) })
+    }
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            TextField(title, value: clamped, format: .number)
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .textStyle(.body, numeric: true)
+                .foregroundStyle(Sheet.primary)
+                .frame(width: CGFloat(max(2, String(range.upperBound).count)) * 8 + Space.xs)
+            Text(unit)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+            Stepper(title, value: clamped, in: range, step: step)
+                .labelsHidden()
+                .controlSize(.mini)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, Space.xs)
+        .frame(height: Sheet.controlHeight)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A status value at a row's end on a sheet ("✓ Allowed"): secondary text with a small check, no pill.
+struct SheetStatus: View {
+    let text: String
+    var symbol: String? = "checkmark"
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.icon(IconSize.small, weight: .medium))
+                    .accessibilityHidden(true)
+            }
+            Text(text).textStyle(.body).lineLimit(1)
+        }
+        .foregroundStyle(Sheet.secondary)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Two columns of a sheet's sections (round 11 §1): side by side and equal, `Sheet.gutter` apart, when the width it's
+/// given is at least `Sheet.twoColumnsFrom`; below that one column of at most `Sheet.singleColumnMax`, at the leading
+/// edge, the left sections first and then the right ones, `Space.xl` apart as sections are. Sections never split. Each
+/// column is a `VStack` of its sections, `Space.xl` apart. Landings and VoiceOver go left column first.
+///
+/// `last` (optional) holds sections that close the page: at the foot of the left column when two columns stand, and
+/// after the right column's sections in one column, so a page's About ends the page rather than its middle (round 11a).
+///
+///     SheetColumns {
+///         CardSection(title: …) { … }      // left
+///     } right: {
+///         CardSection(title: …) { … }      // right
+///     } last: {
+///         CardSection(title: …) { … }      // under the left column; last of all in one column
+///     }
+struct SheetColumns<Left: View, Right: View, Last: View>: View {
+    @ViewBuilder var left: Left
+    @ViewBuilder var right: Right
+    @ViewBuilder var last: Last
+
+    init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right, @ViewBuilder last: () -> Last) {
+        self.left = left()
+        self.right = right()
+        self.last = last()
+    }
+
+    var body: some View {
+        SheetColumnsLayout {
+            VStack(alignment: .leading, spacing: Space.xl) { left }
+            VStack(alignment: .leading, spacing: Space.xl) { right }
+            VStack(alignment: .leading, spacing: Space.xl) { last }
+        }
+    }
+}
+
+extension SheetColumns where Last == EmptyView {
+    /// Two columns with nothing set apart to close the page.
+    init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right) {
+        self.init(left: left, right: right, last: { EmptyView() })
+    }
+}
+
+/// `SheetColumns`' layout: three subviews, the left column, the right one, and what closes the page (`last`): under the
+/// left column when two stand, after the right one in one column. An empty one takes no room and no gap.
+struct SheetColumnsLayout: Layout {
+    /// The width of one column and whether the two stand side by side, for a width offered.
+    static func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
+        if width >= Sheet.twoColumnsFrom { return ((width - Sheet.gutter) / 2, true) }
+        return (min(width, Sheet.singleColumnMax), false)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
+        let (column, sideBySide) = Self.columns(for: offered)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+        let height: CGFloat
+        if sideBySide {
+            // The left column with `last` under it, beside the right one.
+            let left = stacked(heights.enumerated().filter { $0.offset != 1 }.map(\.element))
+            height = max(left, heights.count > 1 ? heights[1] : 0)
+        } else {
+            height = stacked(heights)
+        }
+        return CGSize(width: offered, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (column, sideBySide) = Self.columns(for: bounds.width)
+        let size = ProposedViewSize(width: column, height: nil)
+        // Where the next subview goes in each column: one column uses the first.
+        var y: [CGFloat] = [bounds.minY, bounds.minY]
+        for (index, subview) in subviews.enumerated() {
+            let lane = sideBySide && index == 1 ? 1 : 0
+            let x = bounds.minX + CGFloat(lane) * (column + Sheet.gutter)
+            let height = subview.sizeThatFits(size).height
+            subview.place(at: CGPoint(x: x, y: y[lane]), anchor: .topLeading, proposal: size)
+            if height > 0 { y[lane] += height + Space.xl }
+        }
+    }
+
+    /// One column: the heights one under the other, `Space.xl` between those that aren't empty.
+    private func stacked(_ heights: [CGFloat]) -> CGFloat {
+        let shown = heights.filter { $0 > 0 }
+        return shown.reduce(0, +) + CGFloat(max(0, shown.count - 1)) * Space.xl
+    }
+}
+
 extension String {
     /// The text on one line, for a preview of a line or two: a dictation's own line breaks (a list, paragraphs) would
     /// otherwise end the preview at its first line and leave the next one empty.
     var onOneLine: String {
         split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
+    /// The text on one line for a list of dictations (History's entries, as Home's Recent reads them, WO-39): its lines
+    /// joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… - Update the
+    /// changelog - Tag the build". Windows: `HomePage.RecentLine`.
+    var asListLine: String {
+        split(whereSeparator: \.isNewline)
+            .map { line -> String in
+                var item = line.trimmingCharacters(in: .whitespaces)
+                for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
+                    item = String(item.dropFirst(bullet.count))
+                }
+                return item
+            }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
     }
 }
 

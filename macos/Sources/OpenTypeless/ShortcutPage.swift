@@ -117,7 +117,7 @@ struct ShortcutPage: View {
     /// Records the actions' shortcuts; `recordingAction` says whose.
     @StateObject private var actionRecorder = HotkeyRecorder()
     @State private var recordingAction: ShortcutAction?
-    /// Whether the dictation key is held down now, so the hero's key can show it (round 9 §4.5).
+    /// Whether the dictation key is held down now, so its chip can show it: live proof the key works.
     @StateObject private var held = HeldKeyWatcher()
 
     /// A warning when the dictation hotkey takes the send key's presses (see `SendKey.isTaken`).
@@ -130,127 +130,30 @@ struct ShortcutPage: View {
                  "Your dictation shortcut uses this key too, and while recording it's read as the shortcut first, so the send key won't work. Pick another send key or shortcut.")
     }
 
-    /// How the shortcut works, and what it can be.
-    private var hotkeyHelp: String {
-        [L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
-         L("轻点一下：免手持", "Tap once: hands-free") + "\n" + L("适合长段口述，说完再按一次结束", "For long dictation — press again when done"),
-         L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"),
-         L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）", "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)")]
-            .joined(separator: "\n\n")
+    /// Whether the dictation key or an action's shortcut takes a shortcut every app knows.
+    private var shadowsCommonShortcut: Bool {
+        settings.hotkey.shadowsCommonShortcut
+            || ShortcutAction.allCases.contains(where: { settings.shortcut(for: $0)?.shadowsCommonShortcut == true })
     }
 
     var body: some View {
-        let hotkey = settings.hotkey
-        PageScaffold(page: .shortcut, masthead: PageHue.subtitle(.shortcut)) {
-            // The page's hero (round 9 §4.5): the dictation key as a row of large keys, the chosen one in ink with a check
-            // (and down while it's held), a recorded shortcut as a key of its own after them; Record shortcut under them,
-            // and how the key works in one line.
-            CardSection(title: L("听写快捷键", "Dictation shortcut"), help: hotkeyHelp) {
-                VStack(spacing: Space.l) {
-                    HStack(spacing: Space.m) {
-                        ForEach(Hotkey.presets.indices, id: \.self) { index in
-                            keyButton(Hotkey.presets[index], selected: hotkey == Hotkey.presets[index])
-                        }
-                        if !Hotkey.presets.contains(hotkey) {
-                            keyButton(hotkey, selected: true)
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityLabel(L("听写快捷键", "Dictation shortcut"))
-                    if recorder.isRecording {
-                        HStack(spacing: Space.m) {
-                            RecordingPlaceholder()
-                            Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.body)
-                            Button(L("取消", "Cancel")) { recorder.stop() }.rowButton()
-                        }
-                    } else {
-                        Button(L("录制快捷键", "Record shortcut")) {
-                            actionRecorder.stop()
-                            recorder.onRecorded = { recorded in
-                                // An action's keys would start a dictation instead, and the action would never fire.
-                                if !recorded.isModifierOnly,
-                                   let taken = settings.shortcutMap.action(keyCode: recorded.chord.keyCode,
-                                                                           modifiers: recorded.chord.modifiers) {
-                                    recorder.message = ShortcutConflict.action(taken).message
-                                } else {
-                                    settings.hotkey = recorded
-                                }
-                            }
-                            recorder.start()
-                        }
-                        .rowButton()
-                    }
-                    if let message = recorder.message {
-                        Text(message)
-                            .textStyle(.caption)
-                            .foregroundStyle(.orange)
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Text(L("按住说话", "Hold to talk") + " · " + L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"))
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+        // Round 11: a quiet sheet in two columns. Left, the shortcuts: a row for each, its keys as a chip at the end and
+        // Record / Reset / Clear as quiet text before it; the edit-by-voice key under them. Right, how the key works and
+        // the options. One column below `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
+        PageScaffold(page: .shortcut, masthead: PageHue.subtitle(.shortcut), wide: true) {
+            SheetColumns {
+                dictationSection
+                if let message = recorder.message { warning(message) }
+                actionsSection
+                if let message = actionRecorder.message { warning(message) }
+                CommandModeSection(settings: settings)
+                if shadowsCommonShortcut {
+                    warning(L("这个组合会在所有应用里覆盖同名的系统快捷键。", "This combination overrides the same shortcut in every app."))
                 }
-                .frame(maxWidth: .infinity)
-                .padding(FeatureCardMetrics.padding)
-                if hotkey == .fn {
-                    // A hint about the Fn key, on the card that picks it (round-9 judge: a grey banner at the page's
-                    // foot, far from the key, on a page of white cards). Windows puts its AltGr note under this card.
-                    CardDivider()
-                    CardRow(icon: "globe", title: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker"),
-                            help: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
-                                    "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker.")) {
-                        Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }.rowButton()
-                    }
-                }
-            }
-
-            CommandModeSection(settings: settings)
-
-            CardSection(title: L("说完即发送", "Finish and send"), footer: sendKeyWarning) {
-                CardRow(icon: "paperplane", title: L("发送键", "Send key"),
-                        help: L("录音时按下它会结束听写，文字插入后再在同一个应用里按一次这个键把它发出去。免手持时可以一步说完并发送。",
-                                "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
-                            + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
-                                          "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks.")) {
-                    // The four choices side by side (round 9 §4.5), the keys as they're drawn on the key caps; the full
-                    // name in the tooltip and for VoiceOver. Windows: Off · Enter · Shift + Enter · Ctrl + Enter.
-                    Picker(L("发送键", "Send key"), selection: $settings.sendKey) {
-                        ForEach(SendKey.allCases, id: \.self) { key in
-                            Text(Self.sendKeyFace(key))
-                                .accessibilityLabel(key.title)
-                                .tag(key)
-                        }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(width: PickerWidth.long)
-                    .help(settings.sendKey.title)
-                }
-            }
-
-            CardSection(title: L("更多快捷键", "More shortcuts"),
-                        help: L("在两次听写之间按下时生效。可以是 ⌃ ⌥ ⇧ ⌘ 组合键（如 ⌃⌘V），也可以是 F1–F20。",
-                                "They work between dictations. Use a combination with ⌃ ⌥ ⇧ ⌘ (⌃⌘V…) or F1–F20.")) {
-                ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.element) { index, action in
-                    if index > 0 { CardDivider() }
-                    actionRow(action)
-                }
-            }
-            if let message = actionRecorder.message {
-                Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: message) { EmptyView() }
-            }
-
-            LinksSection(settings: settings)
-
-            if hotkey.shadowsCommonShortcut
-                || ShortcutAction.allCases.contains(where: { settings.shortcut(for: $0)?.shadowsCommonShortcut == true }) {
-                Banner(symbol: "exclamationmark.triangle.fill", color: .orange,
-                       text: L("这个组合会在所有应用里覆盖同名的系统快捷键。", "This combination overrides the same shortcut in every app.")) {
-                    EmptyView()
-                }
+            } right: {
+                usageSection
+                sendSection
+                LinksSection(settings: settings)
             }
         }
         .onAppear {
@@ -265,78 +168,162 @@ struct ShortcutPage: View {
         }
     }
 
-    /// One of the hero's keys: a click makes it the dictation shortcut. VoiceOver reads its full name, "selected" on the
-    /// chosen one.
-    private func keyButton(_ key: Hotkey, selected: Bool) -> some View {
-        let face = Self.face(of: key)
-        return Button {
-            guard key != settings.hotkey else { return }
-            recorder.stop()
-            settings.hotkey = key
+    /// A refused shortcut or a clash, flat under the section it's about.
+    private func warning(_ text: String) -> some View {
+        Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: text) { EmptyView() }
+    }
+
+    // MARK: The shortcuts (left)
+
+    /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
+    /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
+    /// the pointer). Under it the ready-made keys side by side, one click each, as 2.15.0's key caps were. Then, with Fn,
+    /// the emoji-picker hint.
+    private var dictationSection: some View {
+        let hotkey = settings.hotkey
+        let recording = recorder.isRecording
+        var actions: [RowAction] = []
+        if recording {
+            actions.append(RowAction(title: L("取消", "Cancel")) { recorder.stop() })
+        } else {
+            actions.append(RowAction(title: L("录制", "Record"), label: L("录制快捷键", "Record shortcut")) { recordHotkey() })
+            if hotkey != .fn {
+                actions.append(RowAction(title: L("恢复默认", "Reset")) {
+                    recorder.stop()
+                    settings.hotkey = .fn
+                })
+            }
+        }
+        return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
+            ShortcutRow(title: L("开始听写", "Start dictating"), actions: actions, revealed: true) {
+                if recording {
+                    RecordingChip()
+                } else {
+                    keyMenu
+                }
+            }
+            CardDivider()
+            CardRow(title: L("常用按键", "Common keys")) { presetPicker }
+            if hotkey == .fn {
+                // A hint about the Fn key, on the section that picks it. Windows puts its AltGr note under this section.
+                CardDivider()
+                CardRow(icon: "globe", title: L("轻点 Fn 可能会弹出表情面板", "Tapping Fn may open the emoji picker"),
+                        help: L("建议把「系统设置 → 键盘 → 按下 🌐 键时」设为「不执行任何操作」，避免轻点 Fn 时弹出表情面板。",
+                                "Set System Settings → Keyboard → “Press 🌐 key to” → “Do Nothing”, so tapping Fn doesn’t open the emoji picker.")) {
+                    Button(L("打开键盘设置", "Keyboard Settings")) { Permissions.openKeyboardSettings() }
+                        .buttonStyle(SheetLinkButtonStyle())
+                }
+            }
+        }
+    }
+
+    /// The dictation key's chip: its keys, filled as a pop-up; a click opens the ready-made keys (and a recorded one) to
+    /// pick from, and Record shortcut. While the key is held, an amber edge round it.
+    private var keyMenu: some View {
+        let hotkey = settings.hotkey
+        let choices = Hotkey.presets + (Hotkey.presets.contains(hotkey) ? [] : [hotkey])
+        let chosen = Binding<Int>(
+            get: { choices.firstIndex(of: settings.hotkey) ?? 0 },
+            set: { index in
+                guard choices.indices.contains(index), choices[index] != settings.hotkey else { return }
+                recorder.stop()
+                settings.hotkey = choices[index]
+            })
+        return Menu {
+            Picker(L("听写快捷键", "Dictation shortcut"), selection: chosen) {
+                ForEach(choices.indices, id: \.self) { index in
+                    Text(choices[index].displayName).tag(index)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            Divider()
+            Button(L("录制快捷键", "Record shortcut")) { recordHotkey() }
         } label: {
-            HeroKey(text: face.text, detail: face.detail, selected: selected, held: selected && held.isHeld)
+            KeyCaps(caps: hotkey.keyCaps)
         }
-        .buttonStyle(.plain)
-        .help(key.displayName)
-        .accessibilityLabel(key.displayName)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .menuStyle(.button)
+        .buttonStyle(SheetButtonStyle(popUp: true))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .overlay {
+            RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                .strokeBorder(Brand.voice, lineWidth: 1)
+                .opacity(held.isHeld ? 1 : 0)
+                .animation(Motion.reduced ? nil : Motion.quick, value: held.isHeld)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        .help(hotkey.displayName)
+        .accessibilityLabel(L("听写快捷键", "Dictation shortcut"))
+        .accessibilityValue(hotkey.displayName)
     }
 
-    /// A key's face on the hero: a modifier's symbol over which side it is ("⌘" over "Right"), so no language has to
-    /// put "Right" and the key's name in its own order; Fn alone; a recorded combination as it's written ("⌥ Space").
-    private static func face(of key: Hotkey) -> (text: String, detail: String?) {
-        guard key.isModifierOnly else { return (key.displayName, nil) }
-        let right = L("右", "Right")
-        let left = L("左", "Left")
-        switch key.keyCode {
-        case 54: return ("⌘", right)
-        case 55: return ("⌘", left)
-        case 61: return ("⌥", right)
-        case 58: return ("⌥", left)
-        case 62: return ("⌃", right)
-        case 59: return ("⌃", left)
-        case 60: return ("⇧", right)
-        case 56: return ("⇧", left)
-        default: return (key.displayName, nil)
+    /// The ready-made dictation keys side by side (Fn · Right ⌘ · Right ⌥ · Right ⌃), the chosen one selected; none is
+    /// while a recorded key is in use. One click picks one.
+    private var presetPicker: some View {
+        let presets = Hotkey.presets
+        let chosen = Binding<Int>(
+            get: { presets.firstIndex(of: settings.hotkey) ?? -1 },
+            set: { index in
+                guard presets.indices.contains(index), presets[index] != settings.hotkey else { return }
+                recorder.stop()
+                settings.hotkey = presets[index]
+            })
+        // The sheet's own segments, as Send key's below (round 11b): the system's segmented picker drew a grey selection.
+        return SheetSegmented(L("常用按键", "Common keys"), selection: chosen, options: Array(presets.indices)) { index in
+            presets[index].displayName
+        }
+        .fixedSize()
+    }
+
+    /// Records a new dictation key. An action's keys would start a dictation instead, and the action would never fire.
+    private func recordHotkey() {
+        actionRecorder.stop()
+        recorder.onRecorded = { recorded in
+            if !recorded.isModifierOnly,
+               let taken = settings.shortcutMap.action(keyCode: recorded.chord.keyCode, modifiers: recorded.chord.modifiers) {
+                recorder.message = ShortcutConflict.action(taken).message
+            } else {
+                settings.hotkey = recorded
+            }
+        }
+        recorder.start()
+    }
+
+    /// The actions with a shortcut of their own, a row each, as the dictation key's.
+    private var actionsSection: some View {
+        CardSection(title: L("更多快捷键", "More shortcuts"),
+                    help: L("在两次听写之间按下时生效。可以是 ⌃ ⌥ ⇧ ⌘ 组合键（如 ⌃⌘V），也可以是 F1–F20。",
+                            "They work between dictations. Use a combination with ⌃ ⌥ ⇧ ⌘ (⌃⌘V…) or F1–F20.")) {
+            ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.element) { index, action in
+                if index > 0 { CardDivider() }
+                actionRow(action)
+            }
         }
     }
 
-    /// A send key's face in the segmented control: Off, or its keys as the key caps draw them ("⇧↩").
-    private static func sendKeyFace(_ key: SendKey) -> String {
-        switch key {
-        case .off: return key.title
-        case .enter: return "↩"
-        case .shiftEnter: return "⇧↩"
-        case .commandEnter: return "⌘↩"
-        }
-    }
-
-    /// The symbol an action's row leads with (Windows: the same meaning in `ShortcutPage.ActionGlyph`).
-    private static func symbol(for action: ShortcutAction) -> String {
-        switch action {
-        case .pasteLastDictation: return "doc.on.clipboard"
-        case .openScratchpad: return "note.text"
-        case .undoLastInsertion: return "arrow.uturn.backward"
-        }
-    }
-
-    /// An action and its shortcut as a chip (round 9 §4.5, as Raycast's recorder): the keys, or a dim "Not set"; a click
-    /// records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to stop), and a ✕ clears it.
+    /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a
+    /// click on it, or Record, records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to
+    /// stop), and Clear takes it off.
     private func actionRow(_ action: ShortcutAction) -> some View {
         let recording = actionRecorder.isRecording && recordingAction == action
         let shortcut = settings.shortcut(for: action)
-        return CardRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle) {
-            HStack(spacing: Space.s) {
-                if let shortcut, !recording {
-                    Button { settings.setShortcut(nil, for: action) } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help(L("清除快捷键", "Clear shortcut"))
-                        .accessibilityLabel(L("清除快捷键", "Clear shortcut"))
-                }
-                ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
-                    if recording { actionRecorder.stop() } else { record(action) }
-                }
+        var actions: [RowAction] = []
+        if recording {
+            actions.append(RowAction(title: L("取消", "Cancel")) { actionRecorder.stop() })
+        } else {
+            actions.append(RowAction(title: L("录制", "Record"), label: L("录制快捷键", "Record shortcut")) { record(action) })
+            if shortcut != nil {
+                actions.append(RowAction(title: L("清除", "Clear"), label: L("清除快捷键", "Clear shortcut")) {
+                    settings.setShortcut(nil, for: action)
+                })
+            }
+        }
+        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle, actions: actions,
+                           revealed: recording) {
+            ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
+                if recording { actionRecorder.stop() } else { record(action) }
             }
         }
     }
@@ -356,6 +343,108 @@ struct ShortcutPage: View {
         }
         actionRecorder.start()
     }
+
+    /// The symbol an action's row would lead with: not drawn on a sheet, kept for search and VoiceOver (Windows: the same
+    /// meaning in `ShortcutPage.ActionGlyph`).
+    private static func symbol(for action: ShortcutAction) -> String {
+        switch action {
+        case .pasteLastDictation: return "doc.on.clipboard"
+        case .openScratchpad: return "note.text"
+        case .undoLastInsertion: return "arrow.uturn.backward"
+        }
+    }
+
+    // MARK: How it works and the options (right)
+
+    /// How the dictation key works, as a legend: hold, tap, Esc, each with its keys at the row's end; what the key can be
+    /// under them. (What the round 9 hero said in a line, and its "?" at length.)
+    private var usageSection: some View {
+        let caps = settings.hotkey.keyCaps
+        return CardSection(title: L("用法", "How it works"),
+                           footer: L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）",
+                                     "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)")) {
+            CardRow(title: L("按住说话", "Hold to talk"),
+                    subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")) {
+                KeyCaps(caps: caps).accessibilityHidden(true)
+            }
+            CardDivider()
+            CardRow(title: L("轻点一下：免手持", "Tap once: hands-free"),
+                    subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
+                KeyCaps(caps: caps).accessibilityHidden(true)
+            }
+            CardDivider()
+            CardRow(title: L("Esc 取消", "Esc to cancel"),
+                    subtitle: L("录音或处理过程中随时取消", "Cancel any time while recording or processing")) {
+                KeyCaps(caps: ["esc"]).accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var sendSection: some View {
+        CardSection(title: L("说完即发送", "Finish and send"), footer: sendKeyWarning) {
+            CardRow(icon: "paperplane", title: L("发送键", "Send key"),
+                    help: L("录音时按下它会结束听写，文字插入后再在同一个应用里按一次这个键把它发出去。免手持时可以一步说完并发送。",
+                            "Press it while recording to end the dictation; once the text is in, the same key is pressed in that app to send it. Hands-free, that ends and sends in one go.")
+                        + "\n\n" + L("只在文字粘贴进录音时所在的应用后才按；文字只复制到剪贴板、按了 Esc 或锁屏时不会发送。",
+                                      "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks.")) {
+                // The four choices side by side, the keys as they're drawn on the key caps; the full name in the tooltip
+                // and for VoiceOver. Windows: Off · Enter · Shift + Enter · Ctrl + Enter.
+                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
+                SheetSegmented(L("发送键", "Send key"), selection: $settings.sendKey, options: SendKey.allCases,
+                               spoken: { $0.title }) { Self.sendKeyFace($0) }
+                .help(settings.sendKey.title)
+            }
+        }
+    }
+
+    /// A send key's face in the segmented control: Off, or its keys as the key caps draw them ("⇧↩").
+    private static func sendKeyFace(_ key: SendKey) -> String {
+        switch key {
+        case .off: return key.title
+        case .enter: return "↩"
+        case .shiftEnter: return "⇧↩"
+        case .commandEnter: return "⌘↩"
+        }
+    }
+}
+
+/// A quiet text action at a shortcut row's end ("Record", "Reset", "Clear"): its words, what VoiceOver says for it when
+/// that's longer, and what it does.
+private struct RowAction: Identifiable {
+    let title: String
+    var label: String? = nil
+    let perform: () -> Void
+
+    var id: String { title }
+}
+
+/// A shortcut as a sheet row (round 11): its title and, at its end, its keys as a chip with its quiet text actions before
+/// it. The actions show while the pointer is over the row, or always when `revealed` (the dictation key's, and an
+/// action's while recording, Cancel); out of sight they're still there for the keyboard and VoiceOver.
+private struct ShortcutRow<Chip: View>: View {
+    var icon: String? = nil
+    let title: String
+    var help: String? = nil
+    let actions: [RowAction]
+    var revealed = false
+    @ViewBuilder var chip: Chip
+    @State private var hovering = false
+
+    var body: some View {
+        CardRow(icon: icon, title: title, help: help) {
+            HStack(spacing: Sheet.controlGap) {
+                ForEach(actions) { action in
+                    Button(action.title, action: action.perform)
+                        .buttonStyle(SheetLinkButtonStyle())
+                        .accessibilityLabel(action.label ?? action.title)
+                        .opacity(hovering || revealed ? 1 : 0)
+                }
+                chip
+            }
+            .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
+        }
+        .onHover { hovering = $0 }
+    }
 }
 
 /// opentypeless:// links (see `AppLink`): whether they may open the microphone, and, folded away under one row, each
@@ -368,6 +457,7 @@ struct LinksSection: View {
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
     @State private var linksOpen = UISnapshots.active
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
 
@@ -420,8 +510,9 @@ struct LinksSection: View {
                     }
                 }
                 .environment(\.inSettingsForm, false)
-                .padding(.leading, inForm ? Space.l : RowMetrics.textInset)
-                .padding(.trailing, inForm ? 0 : RowMetrics.inset)
+                // On a sheet (round 11) set in by the fold's indent, to the column's end, as every folded group's rows.
+                .padding(.leading, inForm ? Space.l : onSheet ? FoldIndent.rows : RowMetrics.textInset)
+                .padding(.trailing, inForm || onSheet ? 0 : RowMetrics.inset)
             }
         }
     }
@@ -434,9 +525,10 @@ struct LinksSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(summary)
                     .textStyle(.body)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(link)
-                    .textStyle(.caption)
+                    .textStyle(onSheet ? .detail : .caption)
                     .monospaced()
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
@@ -459,9 +551,9 @@ struct LinksSection: View {
             .help(L("复制链接", "Copy link"))
             .accessibilityLabel(L("复制链接：\(summary)", "Copy link: \(summary)"))
         }
-        // CardRow's own padding and height outside a form.
-        .padding(.vertical, RowMetrics.verticalPadding)
-        .frame(minHeight: RowMetrics.minHeightWithSubtitle)
+        // CardRow's own padding and height outside a form; a sheet's row's on a sheet.
+        .padding(.vertical, onSheet ? RowMetrics.sheetVerticalPadding : RowMetrics.verticalPadding)
+        .frame(minHeight: onSheet ? RowMetrics.sheetMinHeight : RowMetrics.minHeightWithSubtitle)
     }
 
     /// What `link` does, in a few words.
@@ -500,15 +592,12 @@ private struct CommandModeSection: View {
                 CardRow(icon: "shift", title: L("切换键", "Switch key"),
                         subtitle: settings.commandChordClashes ? L("和翻译模式的切换键相同，请换一个", "Translation mode uses this key too — pick another") : nil,
                         help: L("按住听写快捷键时按下它（左右两边都可以）", "Pressed while you hold the dictation shortcut (either side)")) {
-                    HStack(spacing: Space.m) {
+                    HStack(spacing: Sheet.controlGap) {
                         // What the key makes, in keys: the dictation key and this one ("Fn + ⌃").
                         Chord(keys: settings.hotkey.keyCaps + [chord.keyCap])
-                        Picker(L("切换键", "Switch key"), selection: $settings.commandChord) {
+                        SheetPopUp(title: L("切换键", "Switch key"), selection: $settings.commandChord, value: chord.label) {
                             ForEach(TranslationChord.allCases, id: \.self) { Text($0.label).tag($0) }
                         }
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .frame(width: PickerWidth.short)
                     }
                 }
             }
@@ -516,43 +605,48 @@ private struct CommandModeSection: View {
     }
 }
 
-private struct RecordingPlaceholder: View {
-    @State private var pulse = false
-
+/// The dictation key's chip while a new one is being recorded: "Press the new shortcut…" on the control fill, an amber
+/// edge round it, as the capsule marks a recording.
+private struct RecordingChip: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(Brand.ink, style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-            .frame(width: 96, height: 38)
-            .overlay(Circle().fill(.red).frame(width: 10, height: 10).opacity(pulse ? 1 : 0.3))
-            .onAppear { withAnimation(.easeInOut(duration: 0.7).repeatForever()) { pulse = true } }
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        Text(L("请按下新的快捷键…", "Press the new shortcut…"))
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.primary)
+            .lineLimit(1)
+            .padding(.horizontal, Space.m)
+            .frame(height: Sheet.controlHeight)
+            .background(shape.fill(Sheet.controlFill))
+            .overlay(shape.strokeBorder(Brand.voice, lineWidth: 1))
+            .help(L("Esc 取消", "Esc to cancel"))
     }
 }
 
-/// A shortcut as a chip at a row's end (round 9 §4.5): its keys on the neutral tile, or a dim "Not set" in a dashed
-/// outline; while recording, "Press the new shortcut…" on an amber edge. One width with the page's short pickers.
+/// An action's shortcut as a chip at its row's end (round 11): its keys on the control fill, or a dim "Not set" in a
+/// dashed hairline; while recording, "Press the new shortcut…" on an amber edge. 26 tall, as the sheet's controls.
 private struct ShortcutChip: View {
     let caps: [String]?
     let recording: Bool
     let action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
         let unset = caps == nil && !recording
         Button(action: action) {
             Group {
                 if recording {
-                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.caption).lineLimit(1)
+                    Text(L("请按下新的快捷键…", "Press the new shortcut…")).textStyle(.detail).lineLimit(1)
                 } else if let caps {
                     KeyCaps(caps: caps)
                 } else {
-                    Text(L("未设置", "Not set")).textStyle(.body).foregroundStyle(.secondary)
+                    Text(L("未设置", "Not set")).textStyle(.body).foregroundStyle(Sheet.secondary)
                 }
             }
-            .padding(.horizontal, Space.s)
-            .frame(minWidth: PickerWidth.short, minHeight: Space.xxl - Space.xs)
-            .background(shape.fill(unset ? Color.clear : Brand.tile))
+            .padding(.horizontal, recording || unset ? Space.m : Space.xs)
+            .frame(height: Sheet.controlHeight)
+            .background(shape.fill(unset ? Color.clear : Sheet.controlFill))
             .overlay(
-                shape.strokeBorder(recording ? Brand.voice : Color.primary.opacity(unset ? 0.18 : 0.08),
+                shape.strokeBorder(recording ? Brand.voice : unset ? Sheet.hairline : Color.clear,
                                    style: StrokeStyle(lineWidth: 1, dash: unset ? [3, 2] : [CGFloat]()))
             )
             .contentShape(shape)
@@ -564,70 +658,9 @@ private struct ShortcutChip: View {
     }
 }
 
-/// The two widths a picker at a row's end takes (round 9 §4.0).
-private enum PickerWidth {
-    static let short: CGFloat = 160
-    static let long: CGFloat = 280
-}
-
-/// One of the hero's large keys (round 9 §4.5; round-9 judge: a ring alone read as a focus ring, and the four keys
-/// looked alike). At rest, a plain `KeyCapLarge`. The chosen key is filled in ink with its labels in `onInk`, sitting on
-/// its lip, with a ✓ badge on its top-right corner. While it's held, it drops onto its lip with the voice's amber over
-/// its face (`voiceFill` at 25 %, a 1 pt `voice` edge), the badge kept. Windows: `ShortcutPage.HeroKey`.
-private struct HeroKey: View {
-    let text: String
-    let detail: String?
-    let selected: Bool
-    let held: Bool
-
-    /// The ✓ badge's side.
-    private static let badgeSide: CGFloat = 16
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.keycapLarge, style: .continuous)
-        KeyCapLarge(text: text, detail: detail, state: held ? .pressed : .idle)
-            .overlay {
-                if selected && !held {
-                    VStack(spacing: 2) {
-                        Text(text).textStyle(.title3).lineLimit(1).minimumScaleFactor(0.7)
-                        if let detail {
-                            Text(detail).textStyle(.caption).lineLimit(1).opacity(0.75)
-                        }
-                    }
-                    .foregroundStyle(Brand.onInk)
-                    .padding(.horizontal, Space.s)
-                    .frame(width: KeyCapLargeMetrics.width, height: KeyCapLargeMetrics.height)
-                    .background(shape.fill(Brand.ink))
-                    .accessibilityHidden(true)
-                } else if held {
-                    shape.fill(Brand.voiceFill.opacity(0.25))
-                        .overlay(shape.strokeBorder(Brand.voice, lineWidth: 1))
-                        .offset(y: 2)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .overlay(alignment: .topTrailing) {
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.icon(IconSize.small, weight: .bold))
-                        .imageScale(.small)
-                        .foregroundStyle(Brand.ink)
-                        .frame(width: Self.badgeSide, height: Self.badgeSide)
-                        .background(Circle().fill(Brand.onInk))
-                        .overlay(Circle().strokeBorder(Brand.ink, lineWidth: 1.5))
-                        .offset(x: Self.badgeSide / 3, y: -Self.badgeSide / 3 + (held ? 2 : 0))
-                        .accessibilityHidden(true)
-                }
-            }
-            .animation(Motion.reduced ? nil : Motion.quick, value: held)
-            .animation(Motion.reduced ? nil : Motion.quick, value: selected)
-    }
-}
-
 /// Whether the dictation shortcut's own key is held down now, read 20 times a second from the keyboard's state while the
-/// page is up (`Hotkey.isHeld`): the hero's key goes down with it, live proof the key works. A modifier on its own
-/// only; a combination's key isn't followed. Never in the snapshots.
+/// page is up (`Hotkey.isHeld`): the key's chip lights with it, live proof the key works. A modifier on its own only; a
+/// combination's key isn't followed. Never in the snapshots.
 private final class HeldKeyWatcher: ObservableObject {
     @Published private(set) var isHeld = false
     var hotkey = Hotkey.fn

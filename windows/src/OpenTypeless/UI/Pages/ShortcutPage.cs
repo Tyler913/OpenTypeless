@@ -6,8 +6,6 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Animation;
-using Microsoft.UI.Xaml.Shapes;
 using OpenTypeless.Input;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
@@ -23,12 +21,12 @@ public sealed class ShortcutPage : PageBase
     private readonly HotkeyRecorder _actionRecorder;
     private ShortcutAction? _recordingAction;
     /// <summary>
-    /// Polls whether the dictation key is held down now, so the hero's key can show it (round 9 §4.5; macOS polls the
-    /// modifier flags the same way). A modifier-only shortcut's key passes through the hook, so its async state is true.
+    /// Polls whether the dictation key is held down now, so its chip can show it: live proof the key works (macOS polls
+    /// the modifier flags the same way). A modifier-only shortcut's key passes through the hook, so its async state is true.
     /// </summary>
     private readonly DispatcherQueueTimer _heldTimer;
-    /// <summary>The hero's chosen key, as drawn last; null while none is.</summary>
-    private HeroKey? _selectedKey;
+    /// <summary>The dictation key's chip, as drawn last; null while a new key is being recorded.</summary>
+    private DropDownButton? _keyChip;
     private bool _held;
 
     public ShortcutPage(SettingsWindow window) : base(SettingsPage.Shortcut)
@@ -48,14 +46,16 @@ public sealed class ShortcutPage : PageBase
         Render();
     }
 
-    /// <summary>Shows the chosen key down while it's held, and up again when it's let go.</summary>
+    /// <summary>An amber edge round the dictation key's chip while the key is held, and none once it's let go.</summary>
     private void PollHeld()
     {
         var hotkey = _settings.Hotkey;
         var held = hotkey.IsModifierOnly && (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0;
         if (held == _held) return;
         _held = held;
-        if (_selectedKey != null) _selectedKey.Held = held;
+        if (_keyChip == null) return;
+        _keyChip.BorderBrush = held ? Brand.VoiceBrush : new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        _keyChip.BorderThickness = new Thickness(held ? 1 : 0);
     }
 
     protected override void OnClosed()
@@ -111,7 +111,7 @@ public sealed class ShortcutPage : PageBase
             // What the key makes, in keys: the dictation key and this one ("Right Alt + Ctrl"), as on macOS.
             Trailing = new StackPanel
             {
-                Orientation = Orientation.Horizontal, Spacing = Space.M,
+                Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap,
                 Children = { new Chord([.. _settings.Hotkey.KeyCaps, _settings.CommandChord.KeyCap()]) { VerticalAlignment = VerticalAlignment.Center }, chord },
             },
         });
@@ -127,116 +127,343 @@ public sealed class ShortcutPage : PageBase
                  "Your dictation shortcut uses this key too, and while recording it's read as the shortcut first, so the send key won't work. Pick another send key or shortcut.");
     }
 
-    /// <summary>How the shortcut works, and what it can be.</summary>
-    private static string HotkeyHelp() => string.Join("\n\n",
-        L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
-        L("轻点一下：免手持", "Tap once: hands-free") + "\n" + L("适合长段口述，说完再按一次结束", "For long dictation — press again when done"),
-        L("Esc 取消", "Esc to cancel") + "\n" + L("录音或处理过程中随时取消", "Cancel any time while recording or processing"),
-        L("可以是单个修饰键（如 右 Ctrl、右 Alt），也可以是组合键（如 Alt + Space、F5）", "A single modifier (Right Ctrl, Right Alt…) or a combination (Alt + Space, F5…)"));
-
+    /// <summary>
+    /// Round 11: a quiet sheet in two columns (<see cref="SheetColumns"/>). Left, the shortcuts: a row for each, its keys
+    /// as a chip at the end and Record / Reset / Clear as quiet text before it; the AltGr notes as rows of the sections
+    /// they're about; the edit-by-voice key under them. Right, how the key works and the options. One column on a narrow window, left
+    /// first. No hero: the dictation key is the first row. As on macOS.
+    /// </summary>
     private void Render()
     {
         var hotkey = _settings.Hotkey;
         Body.Children.Clear();
-
-        // The page's hero (round 9 §4.5): the dictation key as a row of large keys, the chosen one in ink with a check (and
-        // down while it's held), a recorded shortcut as a key of its own after them; Record shortcut under them, and how
-        // the key works in one line. As on macOS.
-        var shortcut = new CardSection { Title = L("听写快捷键", "Dictation shortcut"), Help = HotkeyHelp() };
-        var hero = new StackPanel { Spacing = Space.L, Padding = new Thickness(Card.FeaturePadding) };
-        var keys = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, HorizontalAlignment = HorizontalAlignment.Center };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(keys, L("听写快捷键", "Dictation shortcut"));
-        _selectedKey = null;
+        _keyChip = null;
         _held = false;
-        foreach (var preset in Hotkey.Presets) keys.Children.Add(KeyButton(preset, hotkey == preset));
-        if (!Hotkey.Presets.Contains(hotkey)) keys.Children.Add(KeyButton(hotkey, true));
-        hero.Children.Add(keys);
-        if (_recorder.IsRecording)
+        var columns = new SheetColumns();
+
+        // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
+        // they're about, as macOS' (round 11a: the InfoBar was the loudest thing on the page).
+        columns.Left.Add(DictationSection(hotkey));
+        if (_recorder.Message is { } message) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
+        var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
+        columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr)));
+        if (_actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
+        columns.Left.Add(CommandModeSection());
+        if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
         {
-            var prompt = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Body);
-            prompt.VerticalAlignment = VerticalAlignment.Center;
-            var cancel = new Button { Content = L("取消", "Cancel"), VerticalAlignment = VerticalAlignment.Center };
-            cancel.Click += (_, _) => _recorder.Stop();
-            hero.Children.Add(new StackPanel
-            {
-                Orientation = Orientation.Horizontal, Spacing = Space.M, HorizontalAlignment = HorizontalAlignment.Center,
-                Children = { RecordingPlaceholder(), prompt, cancel },
-            });
+            columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange,
+                L("这个组合会在所有应用里覆盖同名的快捷键。", "This combination overrides the same shortcut in every app.")));
+        }
+
+        columns.Right.Add(UsageSection(hotkey));
+        columns.Right.Add(SendSection());
+        columns.Right.Add(LinksSection());
+        UseColumns(columns);
+    }
+
+    /// <summary>
+    /// The dictation key as the section's first row (round 11: the round 9 hero flattened): its keys as a chip that opens
+    /// the ready-made keys, Record and (once changed) Reset before it, always in sight (round 11a: they showed only under
+    /// the pointer). Under it the ready-made keys side by side, one click each. Then, with Right Alt, the AltGr note as a
+    /// row, as macOS sets its Fn hint (round 11a: as a filled message bar it broke the sheet).
+    /// </summary>
+    private CardSection DictationSection(Hotkey hotkey)
+    {
+        var section = new CardSection { Title = L("听写快捷键", "Dictation shortcut") };
+        var recording = _recorder.IsRecording;
+        var links = new List<Button>();
+        if (recording)
+        {
+            links.Add(Sheet.Link(L("取消", "Cancel"), _recorder.Stop));
         }
         else
         {
-            var record = new Button { Content = L("录制快捷键", "Record shortcut"), HorizontalAlignment = HorizontalAlignment.Center };
-            record.Click += (_, _) =>
+            links.Add(Named(Sheet.Link(L("录制", "Record"), RecordHotkey), L("录制快捷键", "Record shortcut")));
+            if (hotkey != Hotkey.Default)
             {
-                _actionRecorder.Stop();
-                _recorder.OnRecorded = recorded =>
+                links.Add(Sheet.Link(L("恢复默认", "Reset"), () =>
                 {
-                    // An action's keys would start a dictation instead, and the action would never fire.
-                    if (!recorded.IsModifierOnly && _settings.Shortcuts.ActionFor(recorded.Chord.KeyCode, recorded.Chord.Modifiers) is { } taken)
-                    {
-                        _recorder.Message = new ShortcutConflict.Action(taken).Message();
-                        Render();
-                    }
-                    else
-                    {
-                        _settings.Hotkey = recorded;
-                    }
-                };
-                _recorder.Start();
-            };
-            hero.Children.Add(record);
+                    _recorder.Stop();
+                    _settings.Hotkey = Hotkey.Default;
+                }));
+            }
         }
-        if (_recorder.Message is { } message)
-        {
-            var warning = Ui.Text(message, TextRole.Caption, Palette.Brush(Tint.Orange), wrap: true);
-            warning.HorizontalAlignment = HorizontalAlignment.Center;
-            warning.TextAlignment = TextAlignment.Center;
-            hero.Children.Add(warning);
-        }
-        // Wrapped, never cut: at the window's minimum a long language needs two lines here (WO-11 review).
-        var gesture = Ui.Text(L("按住说话", "Hold to talk") + " · " + L("轻点一下进入免手持 · Esc 取消", "Tap once for hands-free · Esc to cancel"),
-                              TextRole.Caption, Ui.Secondary, wrap: true);
-        gesture.HorizontalAlignment = HorizontalAlignment.Center;
-        gesture.TextAlignment = TextAlignment.Center;
-        hero.Children.Add(gesture);
-        shortcut.Body.Add(hero);
-        Body.Children.Add(shortcut);
-
-        // The AltGr notes under the hero, by the Right Alt key they're about (round 9 §4.5; the round-9 judge found them
-        // at the page's foot, a screen and more below it). macOS sets its Fn hint on the hero card the same way.
-        var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
+        section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, true,
+                                     recording ? RecordingChip() : KeyMenu(hotkey)));
+        section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
         if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
         {
-            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
-                L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
-                  "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.")));
+            section.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.Info, Title = L("右 Alt 在德语、法语等布局里是 AltGr", "Right Alt is AltGr on German or French layouts"),
+                Help = L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
+                         "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut."),
+            });
         }
-        if (actionShortcuts.Any(shortcut => shortcut.BlocksAltGr))
-        {
-            Body.Children.Add(new NoticeBar(Glyphs.Info, Tint.Gray,
-                L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
-                  "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut.")));
-        }
-        Body.Children.Add(CommandModeSection());
+        return section;
+    }
 
-        // Finish and send
-        var send = new CardSection { Title = L("说完即发送", "Finish and send"), Footer = SendKeyWarning() };
-        // The four choices side by side (round 9 §4.5), as Models sets its clean-up strengths: Off · Enter ·
-        // Shift + Enter · Ctrl + Enter. macOS: a segmented control, Off · ↩ · ⇧↩ · ⌘↩.
-        var sendKeys = SendKeys.All;
-        var sendPicker = new SelectorBar { VerticalAlignment = VerticalAlignment.Center };
-        SelectorBarItem? sendSelected = null;
-        foreach (var key in sendKeys)
+    /// <summary>
+    /// The ready-made dictation keys side by side (Right Alt · Right Ctrl · Right Shift), the chosen one selected; none is
+    /// while a recorded key is in use. One click picks one. As macOS' presetPicker.
+    /// </summary>
+    private SegmentedChoice PresetPicker(Hotkey hotkey)
+    {
+        var presets = Hotkey.Presets;
+        var picker = new SegmentedChoice(presets.Select(key => key.DisplayName).ToList(), Array.IndexOf(presets, hotkey),
+                                         L("常用按键", "Common keys"))
         {
-            var item = new SelectorBarItem { Text = key.Title() };
-            sendPicker.Items.Add(item);
-            if (key == _settings.SendKey) sendSelected = item;
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        picker.SelectionChanged = index =>
+        {
+            if (index < 0 || index >= presets.Length || presets[index] == _settings.Hotkey) return;
+            _recorder.Stop();
+            _settings.Hotkey = presets[index];
+        };
+        return picker;
+    }
+
+    /// <summary>
+    /// The dictation key's chip: its keys on the control fill; a click opens the ready-made keys (and a recorded one) to
+    /// pick from, and Record shortcut. While the key is held, an amber edge round it (<see cref="PollHeld"/>).
+    /// </summary>
+    private DropDownButton KeyMenu(Hotkey hotkey)
+    {
+        var choices = Hotkey.Presets.Contains(hotkey) ? Hotkey.Presets : Hotkey.Presets.Append(hotkey).ToArray();
+        var flyout = new MenuFlyout();
+        foreach (var choice in choices)
+        {
+            var key = choice;
+            var item = new RadioMenuFlyoutItem { Text = key.DisplayName, GroupName = "DictationKey", IsChecked = key == hotkey };
+            item.Click += (_, _) =>
+            {
+                if (key == _settings.Hotkey) return;
+                _recorder.Stop();
+                _settings.Hotkey = key;
+            };
+            flyout.Items.Add(item);
         }
-        sendPicker.SelectedItem = sendSelected ?? sendPicker.Items[0];
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(sendPicker, L("发送键", "Send key"));
-        sendPicker.SelectionChanged += (_, _) =>
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        var record = new MenuFlyoutItem { Text = L("录制快捷键", "Record shortcut") };
+        record.Click += (_, _) => RecordHotkey();
+        flyout.Items.Add(record);
+        var chip = new DropDownButton
         {
-            var index = sendPicker.Items.IndexOf(sendPicker.SelectedItem);
+            Content = new KeyCaps { Caps = hotkey.KeyCaps, VerticalAlignment = VerticalAlignment.Center },
+            Flyout = flyout,
+            BorderThickness = new Thickness(0),
+        };
+        ToolTipService.SetToolTip(chip, hotkey.DisplayName);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L("听写快捷键", "Dictation shortcut"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(chip, hotkey.DisplayName);
+        _keyChip = chip;
+        return chip;
+    }
+
+    /// <summary>Records a new dictation key. An action's keys would start a dictation instead, and the action would never fire.</summary>
+    private void RecordHotkey()
+    {
+        _actionRecorder.Stop();
+        _recorder.OnRecorded = recorded =>
+        {
+            if (!recorded.IsModifierOnly && _settings.Shortcuts.ActionFor(recorded.Chord.KeyCode, recorded.Chord.Modifiers) is { } taken)
+            {
+                _recorder.Message = new ShortcutConflict.Action(taken).Message();
+                Render();
+            }
+            else
+            {
+                _settings.Hotkey = recorded;
+            }
+        };
+        _recorder.Start();
+    }
+
+    /// <summary>
+    /// The actions with a shortcut of their own, a row each, as the dictation key's; when one of them is Ctrl + Alt with
+    /// a key that types (<paramref name="blocksAltGr"/>), the AltGr note as a last row (round 11a, as the dictation key's).
+    /// </summary>
+    private CardSection ActionsSection(bool blocksAltGr)
+    {
+        var actions = new CardSection
+        {
+            Title = L("更多快捷键", "More shortcuts"),
+            Help = L("在两次听写之间按下时生效。可以是 Ctrl / Alt / Shift / Win 组合键（如 Alt + Shift + Z），也可以是 F1–F24。",
+                     "They work between dictations. Use a combination with Ctrl / Alt / Shift / Win (Alt + Shift + Z…) or F1–F24."),
+        };
+        foreach (var action in ShortcutActions.All) actions.Body.Add(ActionRow(action));
+        if (blocksAltGr)
+        {
+            actions.Body.Add(new CardRow
+            {
+                Glyph = Glyphs.Info, Title = L("Ctrl + Alt 快捷键会挡住 AltGr 字符", "Ctrl + Alt shortcuts block AltGr characters"),
+                Help = L("在德语、法语等键盘布局里，Ctrl + Alt 加字母就是 AltGr，用来输入 @、€ 等字符，这个快捷键会挡住它们。如果你要用它们打字，请换一个快捷键。",
+                         "On keyboard layouts such as German or French, Ctrl + Alt with a letter is AltGr, which types characters like @ and €, so this shortcut would block them. If you type those, pick another shortcut."),
+            });
+        }
+        return actions;
+    }
+
+    /// <summary>
+    /// An action and its shortcut (as macOS' actionRow): the keys as a chip, or a dim "Not set"; a click on it, or Record,
+    /// records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to stop), and Clear takes it off.
+    /// </summary>
+    private CardRow ActionRow(ShortcutAction action)
+    {
+        var recording = _actionRecorder.IsRecording && _recordingAction == action;
+        var shortcut = _settings.Shortcut(action);
+        var links = new List<Button>();
+        if (recording)
+        {
+            links.Add(Sheet.Link(L("取消", "Cancel"), _actionRecorder.Stop));
+        }
+        else
+        {
+            links.Add(Named(Sheet.Link(L("录制", "Record"), () => Record(action)), L("录制快捷键", "Record shortcut")));
+            if (shortcut != null)
+            {
+                links.Add(Named(Sheet.Link(L("清除", "Clear"), () => _settings.SetShortcut(action, null)), L("清除快捷键", "Clear shortcut")));
+            }
+        }
+        return ShortcutRow(action.Title(), ActionGlyph(action), action.Subtitle(), links, recording, ActionChip(action, shortcut, recording));
+    }
+
+    /// <summary>
+    /// A shortcut as a sheet row (round 11, as macOS' ShortcutRow): its title and, at its end, its keys as a chip with its
+    /// quiet text actions before it. The actions show while the pointer is over the row or one of them has the keyboard
+    /// focus, or always when <paramref name="revealed"/> (while recording, Cancel); out of sight they're still there for
+    /// the keyboard and Narrator.
+    /// </summary>
+    private static CardRow ShortcutRow(string title, string? glyph, string? help, IReadOnlyList<Button> links, bool revealed, UIElement chip)
+    {
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var link in links)
+        {
+            link.Opacity = revealed ? 1 : 0;
+            trailing.Children.Add(link);
+        }
+        trailing.Children.Add(chip);
+        var row = new CardRow { Title = title, Help = help, Trailing = trailing };
+        if (glyph != null) row.Glyph = glyph;
+        if (revealed) return row;
+        var hovering = false;
+        void Show(bool shown)
+        {
+            foreach (var link in links) link.Opacity = shown ? 1 : 0;
+        }
+        row.PointerEntered += (_, _) =>
+        {
+            hovering = true;
+            Show(true);
+        };
+        row.PointerExited += (_, _) =>
+        {
+            hovering = false;
+            Show(false);
+        };
+        row.PointerCanceled += (_, _) =>
+        {
+            hovering = false;
+            Show(false);
+        };
+        foreach (var link in links)
+        {
+            link.GotFocus += (_, _) => Show(true);
+            link.LostFocus += (_, _) =>
+            {
+                if (!hovering) Show(false);
+            };
+        }
+        return row;
+    }
+
+    /// <summary>Gives a quiet text action the longer name Narrator says for it ("Record shortcut" for "Record").</summary>
+    private static Button Named(Button button, string name)
+    {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, name);
+        return button;
+    }
+
+    /// <summary>
+    /// The dictation key's chip while a new one is being recorded: "Press the new shortcut…" on the control fill, an amber
+    /// edge round it, as the capsule marks a recording. As macOS' RecordingChip.
+    /// </summary>
+    private static Border RecordingChip()
+    {
+        var text = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Detail, Sheet.PrimaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        text.MaxLines = 1;
+        var chip = new Border
+        {
+            Height = Sheet.ControlHeight,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Background = Sheet.ControlFillBrush,
+            BorderBrush = Brand.VoiceBrush,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = text,
+        };
+        ToolTipService.SetToolTip(chip, L("Esc 取消", "Esc to cancel"));
+        return chip;
+    }
+
+    /// <summary>
+    /// How the dictation key works, as a legend (round 11): hold, tap, Esc, each with its keys at the row's end; what the
+    /// key can be under them. What the round 9 hero said in a line, and its "?" at length. As on macOS.
+    /// </summary>
+    private static CardSection UsageSection(Hotkey hotkey)
+    {
+        var section = new CardSection
+        {
+            Title = L("用法", "How it works"),
+            Footer = L("可以是单个修饰键（如 右 Ctrl、右 Alt），也可以是组合键（如 Alt + Space、F5）", "A single modifier (Right Ctrl, Right Alt…) or a combination (Alt + Space, F5…)"),
+        };
+        section.Body.Add(new CardRow
+        {
+            Title = L("按住说话", "Hold to talk"),
+            Subtitle = L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert"),
+            Trailing = LegendKeys(hotkey.KeyCaps),
+        });
+        section.Body.Add(new CardRow
+        {
+            Title = L("轻点一下：免手持", "Tap once: hands-free"),
+            Subtitle = L("适合长段口述，说完再按一次结束", "For long dictation — press again when done"),
+            Trailing = LegendKeys(hotkey.KeyCaps),
+        });
+        section.Body.Add(new CardRow
+        {
+            Title = L("Esc 取消", "Esc to cancel"),
+            Subtitle = L("录音或处理过程中随时取消", "Cancel any time while recording or processing"),
+            Trailing = LegendKeys(["Esc"]),
+        });
+        return section;
+    }
+
+    /// <summary>A legend row's keys: drawn, not read (the row's title says it).</summary>
+    private static KeyCaps LegendKeys(IReadOnlyList<string> caps)
+    {
+        var keys = new KeyCaps { Caps = caps, VerticalAlignment = VerticalAlignment.Center };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(keys, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return keys;
+    }
+
+    /// <summary>
+    /// Finish and send: the four choices side by side (as Models sets its clean-up strengths and macOS its segmented
+    /// control): Off · Enter · Shift + Enter · Ctrl + Enter. macOS: Off · ↩ · ⇧↩ · ⌘↩.
+    /// </summary>
+    private CardSection SendSection()
+    {
+        var send = new CardSection { Title = L("说完即发送", "Finish and send"), Footer = SendKeyWarning() };
+        var sendKeys = SendKeys.All;
+        var sendPicker = new SegmentedChoice(sendKeys.Select(key => key.Title()).ToList(),
+            Math.Max(0, Array.IndexOf(sendKeys, _settings.SendKey)), L("发送键", "Send key"))
+        {
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        sendPicker.SelectionChanged = index =>
+        {
             if (index < 0 || index >= sendKeys.Length || sendKeys[index] == _settings.SendKey) return;
             _settings.SendKey = sendKeys[index];
             send.Footer = SendKeyWarning();
@@ -250,29 +477,7 @@ public sealed class ShortcutPage : PageBase
                               "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks."),
             Trailing = sendPicker,
         });
-        Body.Children.Add(send);
-
-        // Actions with a shortcut of their own
-        var actions = new CardSection
-        {
-            Title = L("更多快捷键", "More shortcuts"),
-            Help = L("在两次听写之间按下时生效。可以是 Ctrl / Alt / Shift / Win 组合键（如 Alt + Shift + Z），也可以是 F1–F24。",
-                     "They work between dictations. Use a combination with Ctrl / Alt / Shift / Win (Alt + Shift + Z…) or F1–F24."),
-        };
-        foreach (var action in ShortcutActions.All)
-        {
-            if (actions.Body.Count > 0) actions.Body.Add(new CardDivider());
-            actions.Body.Add(new CardRow { Glyph = ActionGlyph(action), Title = action.Title(), Help = action.Subtitle(), Trailing = ActionControls(action) });
-        }
-        Body.Children.Add(actions);
-        if (_actionRecorder.Message is { } actionMessage) Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, actionMessage));
-        Body.Children.Add(LinksSection());
-
-        if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
-        {
-            Body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
-                L("这个组合会在所有应用里覆盖同名的快捷键。", "This combination overrides the same shortcut in every app.")));
-        }
+        return send;
     }
 
     /// <summary>The glyph an action's row leads with (macOS: the same meaning in <c>ShortcutPage.symbol(for:)</c>).</summary>
@@ -320,6 +525,9 @@ public sealed class ShortcutPage : PageBase
         var header = new CardRow { Glyph = Glyphs.Code, Title = L("用于启动器和脚本的链接", "Links for launchers and scripts") };
         var fold = new FoldGroup(header, new ContentControl { Content = count, IsTabStop = false, VerticalAlignment = VerticalAlignment.Center });
         foreach (var link in AppLink.Examples) fold.Add(LinkRow(link));
+        // The fold's chevron button has 8 px of padding round its glyph: pulled out by that much, so the chevron ends on
+        // the column's edge with the copy buttons and every other control (round 11a).
+        if (header.Trailing is FrameworkElement end) end.Margin = new Thickness(0, 0, -Space.S, 0);
         fold.IsOpen = _linksOpen;
         fold.OpenChanged = open => _linksOpen = open;
         section.Body.Add(new CardDivider());
@@ -334,17 +542,19 @@ public sealed class ShortcutPage : PageBase
     private static Grid LinkRow(string link)
     {
         var summary = Summary(link);
-        var url = Ui.Text(link, TextRole.Caption, Ui.Secondary, wrap: true);
+        // A sheet's row (round 11): the summary in the row title's size, the link in the description's.
+        var url = Ui.Text(link, TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
         url.FontFamily = new FontFamily("Cascadia Mono,Consolas");
         url.IsTextSelectionEnabled = true;
         var texts = new StackPanel
         {
             Spacing = 2, VerticalAlignment = VerticalAlignment.Center,
-            Children = { Ui.Text(summary, TextRole.Body, wrap: true), url },
+            Children = { Ui.Text(summary, TextRole.RowTitle, Sheet.PrimaryBrush, wrap: true), url },
         };
         var glyph = Ui.Icon(Glyphs.Copy, IconSize.Regular, Ui.Secondary);
         // Borderless (round 9): ten bordered boxes down the list were the heaviest thing on the page.
-        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S), VerticalAlignment = VerticalAlignment.Center };
+        // No padding on its right: the glyph ends on the column's edge, as every other control (round 11a: 15 px short).
+        var copy = new Button { Content = glyph, Padding = new Thickness(Space.S, Space.S, 0, Space.S), VerticalAlignment = VerticalAlignment.Center };
         Borderless(copy);
         ToolTipService.SetToolTip(copy, L("复制链接", "Copy link"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copy, L($"复制链接：{summary}", $"Copy link: {summary}"));
@@ -355,9 +565,11 @@ public sealed class ShortcutPage : PageBase
             await Task.Delay(CopiedFeedback);
             Ui.SetGlyph(glyph, Glyphs.Copy);
         };
+        // No inset of its own: the fold sets its rows in (Sheet.FoldIndent), and they end at the column's edge.
         var row = new Grid
         {
-            Padding = new Thickness(Space.L, Space.M, Space.L, Space.M),
+            Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding), // spacing-exempt: the sheet's 5
+            MinHeight = Sheet.RowMinHeight,
             ColumnSpacing = Space.L,
             ColumnDefinitions =
             {
@@ -390,44 +602,38 @@ public sealed class ShortcutPage : PageBase
     };
 
     /// <summary>
-    /// An action's shortcut as a chip (round 9 §4.5, as on macOS): the keys, or a dim "Not set"; a click records a new one
-    /// ("Press the new shortcut…" on an amber edge, Esc or a second click to stop), and a ✕ before it clears it.
+    /// An action's shortcut as a chip at its row's end (round 11, as macOS' ShortcutChip): its keys on the control fill, or
+    /// a dim "Not set" with only a hairline round it; while recording, "Press the new shortcut…" on an amber edge. 26 tall,
+    /// as the sheet's controls. A click records a new one, or stops recording.
     /// </summary>
-    private FrameworkElement ActionControls(ShortcutAction action)
+    private Button ActionChip(ShortcutAction action, Hotkey? shortcut, bool recording)
     {
-        var recording = _actionRecorder.IsRecording && _recordingAction == action;
-        var shortcut = _settings.Shortcut(action);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
-        if (shortcut != null && !recording)
-        {
-            var clear = new Button { Content = Ui.Icon(Glyphs.Cancel, IconSize.Regular, Ui.Secondary), Padding = new Thickness(Space.XS), VerticalAlignment = VerticalAlignment.Center };
-            Borderless(clear);
-            Ui.Label(clear, L("清除快捷键", "Clear shortcut"));
-            clear.Click += (_, _) => _settings.SetShortcut(action, null);
-            row.Children.Add(clear);
-        }
         UIElement face;
-        if (recording) face = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Caption);
+        if (recording) face = Ui.Text(L("请按下新的快捷键…", "Press the new shortcut…"), TextRole.Detail, Sheet.PrimaryBrush);
         else if (shortcut != null) face = new KeyCaps { Caps = shortcut.KeyCaps };
-        else face = Ui.Text(L("未设置", "Not set"), TextRole.Body, Ui.Secondary);
+        else face = Ui.Text(L("未设置", "Not set"), TextRole.RowTitle, Sheet.SecondaryBrush);
+        var unset = shortcut == null && !recording;
         var chip = new Button
         {
             Content = face,
-            MinWidth = ShortPickerWidth,
-            MinHeight = Space.XL + Space.S,
-            Padding = new Thickness(Space.S, 0, Space.S, 0),
+            MinWidth = 0,
+            MinHeight = Sheet.ControlHeight,
+            Height = Sheet.ControlHeight,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Padding = new Thickness(recording || unset ? Space.M : Space.XS, 0, recording || unset ? Space.M : Space.XS, 0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // Recording: the voice's amber edge, as the capsule marks a recording; not set: no fill, so the row reads empty.
         if (recording)
         {
             chip.BorderBrush = Brand.VoiceBrush;
-            chip.BorderThickness = new Thickness(2);
+            chip.BorderThickness = new Thickness(1);
         }
-        else if (shortcut == null)
+        else if (unset)
         {
             chip.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            chip.BorderBrush = Sheet.HairlineBrush;
+            chip.BorderThickness = new Thickness(1);
         }
         ToolTipService.SetToolTip(chip, recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, L("录制快捷键", "Record shortcut"));
@@ -438,160 +644,7 @@ public sealed class ShortcutPage : PageBase
             if (recording) _actionRecorder.Stop();
             else Record(action);
         };
-        row.Children.Add(chip);
-        return row;
-    }
-
-    /// <summary>
-    /// One of the hero's keys: a click makes it the dictation shortcut. Narrator reads its full name ("Right Alt"); the
-    /// chosen one is the one filled in ink, with a check (<see cref="HeroKey"/>).
-    /// </summary>
-    private Button KeyButton(Hotkey key, bool selected)
-    {
-        var (text, detail) = Face(key);
-        var cap = new HeroKey(text, detail, selected);
-        if (selected) _selectedKey = cap;
-        var button = new Button { Content = cap, Padding = new Thickness(0) };
-        Borderless(button);
-        Ui.Label(button, key.DisplayName);
-        button.Click += (_, _) =>
-        {
-            if (key == _settings.Hotkey) return;
-            _recorder.Stop();
-            _settings.Hotkey = key;
-        };
-        return button;
-    }
-
-    /// <summary>
-    /// A key's face on the hero: the modifier's name over which side it is ("Alt" over "Right"), so no language has to put
-    /// "Right" and the key's name in its own order (the round-9 judge's "Droite Alt"); a recorded combination as it's
-    /// written ("Alt + Space"). macOS: <c>ShortcutPage.face(of:)</c>.
-    /// </summary>
-    private static (string Text, string? Detail) Face(Hotkey key)
-    {
-        if (!key.IsModifierOnly) return (key.DisplayName, null);
-        var right = L("右", "Right");
-        var left = L("左", "Left");
-        return key.KeyCode switch
-        {
-            Hotkey.VK_RMENU => ("Alt", right),
-            Hotkey.VK_LMENU => ("Alt", left),
-            Hotkey.VK_RCONTROL => ("Ctrl", right),
-            Hotkey.VK_LCONTROL => ("Ctrl", left),
-            Hotkey.VK_RSHIFT => ("Shift", right),
-            Hotkey.VK_LSHIFT => ("Shift", left),
-            Hotkey.VK_RWIN => ("Win", right),
-            Hotkey.VK_LWIN => ("Win", left),
-            _ => (key.DisplayName, null),
-        };
-    }
-
-    /// <summary>
-    /// One of the hero's large keys (round 9 §4.5; the round-9 judge: a ring alone read as a focus ring, and the keys
-    /// looked alike). At rest, a plain <see cref="KeyCapLarge"/>. The chosen key is filled in ink with its labels in
-    /// onInk, sitting on its lip, with a ✓ badge on its top-right corner. While it's held, it drops onto its lip with the
-    /// voice's amber over its face (voiceFill at 25 %, a 1 px voice edge), the badge kept. In high contrast, the chosen key
-    /// keeps <see cref="KeyCapLarge"/>'s ring instead of the fill. macOS: <c>HeroKey</c> in ShortcutPage.swift.
-    /// </summary>
-    private sealed class HeroKey : UserControl
-    {
-        private const double BadgeSide = 16;
-        private readonly KeyCapLarge _cap;
-        private readonly bool _selected;
-        private readonly bool _ringOnly = Brand.HighContrast;
-        private readonly Border? _ink;
-        private readonly Grid _amber;
-        private readonly Border? _badge;
-
-        public HeroKey(string text, string? detail, bool selected)
-        {
-            _selected = selected;
-            _cap = new KeyCapLarge(text, detail, selected && _ringOnly ? KeyCapState.Selected : KeyCapState.Idle);
-            var grid = new Grid { Children = { _cap } };
-            if (selected && !_ringOnly)
-            {
-                var name = Ui.Text(text, TextRole.Title3, Brand.OnInkBrush);
-                name.HorizontalAlignment = HorizontalAlignment.Center;
-                name.MaxLines = 1;
-                // The key under it already names itself to Narrator.
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(name, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-                var lines = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { name } };
-                if (detail != null)
-                {
-                    var side = Ui.Text(detail, TextRole.Caption, Brand.OnInkBrush);
-                    side.HorizontalAlignment = HorizontalAlignment.Center;
-                    side.Opacity = 0.75;
-                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(side, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-                    lines.Children.Add(side);
-                }
-                // Over the key's face: KeyCapLarge keeps Space.XS round it for its ring, and its lip under it.
-                _ink = new Border
-                {
-                    Width = KeyCapLarge.KeyWidth,
-                    Height = KeyCapLarge.KeyHeight,
-                    Margin = new Thickness(Space.XS),
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    CornerRadius = new CornerRadius(Radius.KeycapLarge),
-                    Background = Brand.InkBrush,
-                    IsHitTestVisible = false,
-                    Child = lines,
-                };
-                grid.Children.Add(_ink);
-            }
-            // Held: the face as it sits on its lip (2 lower), washed in amber.
-            _amber = new Grid
-            {
-                Width = KeyCapLarge.KeyWidth,
-                Height = KeyCapLarge.KeyHeight,
-                Margin = new Thickness(Space.XS, Space.XS + 2, Space.XS, 0),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                VerticalAlignment = VerticalAlignment.Top,
-                IsHitTestVisible = false,
-                Visibility = Visibility.Collapsed,
-                Children =
-                {
-                    new Border { CornerRadius = new CornerRadius(Radius.KeycapLarge), Background = Brand.VoiceFillBrush, Opacity = 0.25 },
-                    new Border { CornerRadius = new CornerRadius(Radius.KeycapLarge), BorderBrush = Brand.VoiceBrush, BorderThickness = new Thickness(1) },
-                },
-            };
-            grid.Children.Add(_amber);
-            if (selected && !_ringOnly)
-            {
-                var check = Ui.Icon(Glyphs.CheckMark, IconSize.Small, Brand.InkBrush);
-                check.HorizontalAlignment = HorizontalAlignment.Center;
-                check.VerticalAlignment = VerticalAlignment.Center;
-                _badge = new Border
-                {
-                    Width = BadgeSide,
-                    Height = BadgeSide,
-                    CornerRadius = new CornerRadius(BadgeSide / 2),
-                    Background = Brand.OnInkBrush,
-                    BorderBrush = Brand.InkBrush,
-                    BorderThickness = new Thickness(1.5),
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top,
-                    IsHitTestVisible = false,
-                    Child = check,
-                };
-                grid.Children.Add(_badge);
-            }
-            Content = grid;
-        }
-
-        /// <summary>Whether the key is held down now (the chosen key only).</summary>
-        public bool Held
-        {
-            set
-            {
-                if (!_selected) return;
-                _cap.State = value ? KeyCapState.Pressed : _ringOnly ? KeyCapState.Selected : KeyCapState.Idle;
-                if (_ink != null) _ink.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
-                _amber.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-                if (_badge != null) _badge.Margin = new Thickness(0, value ? 2 : 0, 0, 0);
-            }
-        }
+        return chip;
     }
 
     /// <summary>A button drawn as its content alone, at rest and under the pointer: a key, a ✕, a copy glyph.</summary>
@@ -606,7 +659,7 @@ public sealed class ShortcutPage : PageBase
         button.Resources["ButtonBorderBrushPressed"] = transparent;
     }
 
-    /// <summary>The page's pickers' width (round 9 §4.0: short choices), and the action chips'.</summary>
+    /// <summary>The page's pickers' width (round 9 §4.0: short choices).</summary>
     private const double ShortPickerWidth = 160;
 
     /// <summary>Records <paramref name="action"/>'s shortcut; one that clashes (see <see cref="ShortcutConflict"/>) is refused, with the reason shown.</summary>
@@ -627,29 +680,5 @@ public sealed class ShortcutPage : PageBase
             }
         };
         _actionRecorder.Start();
-    }
-
-    private static FrameworkElement RecordingPlaceholder()
-    {
-        var dot = new Ellipse { Width = 10, Height = 10, Fill = Palette.Brush(Tint.Red) };
-        var pulse = new DoubleAnimation { From = 0.3, To = 1, Duration = TimeSpan.FromSeconds(0.7), AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever };
-        Storyboard.SetTarget(pulse, dot);
-        Storyboard.SetTargetProperty(pulse, "Opacity");
-        var storyboard = new Storyboard { Children = { pulse } };
-        dot.Loaded += (_, _) => storyboard.Begin();
-        dot.Unloaded += (_, _) => storyboard.Stop();
-        return new Grid
-        {
-            Width = 96, Height = 38,
-            Children =
-            {
-                new Rectangle
-                {
-                    RadiusX = 10, RadiusY = 10, StrokeThickness = 2, StrokeDashArray = new DoubleCollection { 3, 2 },
-                    Stroke = Brand.InkBrush,
-                },
-                dot,
-            },
-        };
     }
 }

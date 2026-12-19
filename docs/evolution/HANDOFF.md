@@ -245,3 +245,22 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
   resume/unlock.
 - Not done: the macOS event tap still runs on the main run loop (moving it to its own thread is the next step if lag
   remains).
+
+## Round 11 (2.16.0): quiet-sheet settings pages
+
+- Dec 19: Tyler pushed 2.15.1 and asked for a new round: compare similar apps, and restyle the settings pages after the
+  General mockup he liked (option F, `docs/evolution/research/round11-general-liked.png`). Home and the sidebar stay.
+- Research: `docs/evolution/research/round11-competitors.md` (Typeless, Typeoff, Wispr Flow, Superwhisper, VoiceInk…).
+  Brief: `docs/evolution/research/design-direction-round11.md`.
+- Built: `Sheet` tokens on both apps (page, hairline, text, control fill, calm green accent), flat CardSection/CardRow,
+  `SheetColumns` (two columns from 860 pt content, About last in one column), `SheetSegmented`, the 24 pt plain title,
+  one left edge for every page at every width. Pages: General (two columns), Shortcut (two columns, Common keys row),
+  Vocabulary & Style (two columns, strength with before/after sample), Apps (profile rows folding open), Providers
+  (rows with inline key, local section), Models (one column, chosen model + More options per step), History (flat list
+  grouped by day, one edge).
+- Judges: 11a (General 8.5, Models 8.0, Apps 8.0, Shortcut 8.0, Style 7.5, Providers 7.5, History 7.0 on macOS) → fixes →
+  11b (General 9.0, Models 8.5, Apps 8.5, Shortcut 8.5, Providers 8.5, Style 8.0, History 7.5). Reviews:
+  `docs/evolution/reviews/round-11a-*`, `round-11b-*`. The last five 11b must-fixes are in the release commit.
+- Every page is pictured wide off screen now (`wide-*`). Models dropped its `bottom-*` picture (it fits one screen).
+- Open for the owner: the default window (960 × 660) shows General in one column; Home keeps its own canvas colour; the
+  sidebar's colour glyphs vs the mockup's monochrome ones.

@@ -400,7 +400,7 @@ public sealed partial class SettingsWindow : Window
             SettingsPage.Home => new HomePage(this, _controller),
             SettingsPage.General => new GeneralPage(this),
             SettingsPage.Shortcut => new ShortcutPage(this),
-            SettingsPage.Providers => new ProvidersPage(),
+            SettingsPage.Providers => new ProvidersPage(this),
             SettingsPage.Models => new ModelsPage(this, _controller),
             SettingsPage.Style => new StylePage(this),
             SettingsPage.Apps => new AppsPage(this),

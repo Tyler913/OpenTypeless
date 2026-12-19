@@ -168,6 +168,21 @@ import Testing
         #expect(CleanupDiff.hasChanges(try #require(CleanupDiff.diff(raw: "hello", cleaned: "Hello"))))
     }
 
+    /// The strength samples: "so" → "So" is the same word, shown with the cleaned-up capital, not a strike and a re-add.
+    @Test func ignoringCaseKeepsACapitalisedWord() throws {
+        let segments = try #require(CleanupDiff.diff(raw: "um so I think we should, uh, ship it Friday",
+                                                     cleaned: "So I think we should ship it Friday.", ignoringCase: true))
+        let pairs = segments.map { "\(Self.name($0.kind)):\($0.text)" }
+        #expect(pairs == ["removed:um ", "same:So I think we should", "removed:,", "same: ", "removed:uh, ", "same:ship it Friday",
+                          "added:."])
+        let german = try #require(CleanupDiff.diff(raw: "ähm, also ich denke, wir sollten, äh, Freitag releasen",
+                                                   cleaned: "Ich denke, wir sollten Freitag releasen.", ignoringCase: true))
+        #expect(german.first.map { "\(Self.name($0.kind)):\($0.text)" } == "removed:ähm, also ")
+        #expect(german.dropFirst().first?.text.hasPrefix("Ich denke") == true)
+        // Without it a capital is a change, as History shows it.
+        #expect(CleanupDiff.diff(raw: "so we", cleaned: "So we")?.first?.kind == .removed)
+    }
+
     /// The same words in a different order each time, like dictation, not a repeating pattern.
     private static func longText(_ count: Int) -> [String] {
         let words = ["the", "quick", "brown", "fox", "jumps", "over", "a", "lazy", "dog", "while", "we", "talk",

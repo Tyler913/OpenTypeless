@@ -268,7 +268,7 @@ struct SettingsDetailView: View {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
         case .general: GeneralPage(settings: settings)
         case .shortcut: ShortcutPage(settings: settings)
-        case .providers: ProvidersPage(settings: settings)
+        case .providers: ProvidersPage(settings: settings, navigation: navigation)
         case .models: ModelsPage(settings: settings, navigation: navigation, controller: controller)
         case .style: StylePage(settings: settings)
         case .apps: AppsPage(settings: settings)

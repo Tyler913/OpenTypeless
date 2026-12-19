@@ -146,8 +146,8 @@ enum ProviderMark {
     }
 }
 
-/// A step's provider as a pop-up: in a fold's Backup provider row (the wide column's width) and in a model chip's picker
-/// (`wide` false: its own width there, where no page column is around it).
+/// A step's provider as the sheet's pop-up: in a fold's Backup provider row and in the model picker a step's Change opens.
+/// `wide` is no longer drawn (round 11: a pop-up takes its own width at a row's end).
 struct ProviderPicker: View {
     let selection: ProviderID
     let options: [ProviderID]
@@ -156,28 +156,18 @@ struct ProviderPicker: View {
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
-        if wide {
-            // The wide column's width, as the model's field under it (round 9: one edge for the column).
-            picker.wideColumn()
-        } else {
-            picker.fixedSize()
-        }
-    }
-
-    private var picker: some View {
         // The providers set up on the Providers page first; the others, which need a key, after them.
         let setUp = options.filter { $0 == selection || settings.isSetUp($0) }
         let others = options.filter { !setUp.contains($0) }
-        // A pop-up like every other choice on the page, rather than a pull-down menu.
-        return Picker(L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect)) {
+        // The sheet's pop-up (round 11 §2), at its own width at a row's end and in a picker (`wide` is kept for callers).
+        return SheetPopUp(title: L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect),
+                          value: selection.displayName) {
             ForEach(setUp) { id in item(id) }
             if !others.isEmpty {
                 Divider()
                 ForEach(others) { id in item(id) }
             }
         }
-        .labelsHidden()
-        .pickerStyle(.menu)
     }
 
     private func item(_ id: ProviderID) -> some View {
@@ -218,10 +208,11 @@ struct HostRow: View {
             if hosts.count > 1 || chosen != nil {
                 CardDivider(inset: dividerInset)
                 CardRow(icon: icon, title: L("托管方", "Host"), help: subtitle) {
-                    Picker(L("托管方", "Host"), selection: Binding(
+                    // The sheet's pop-up (round 11 §2): the host's name on it, each host's price and uptime in the menu.
+                    SheetPopUp(title: L("托管方", "Host"), selection: Binding(
                         get: { chosen },
                         set: { settings.setOpenRouterHost($0, for: model) }
-                    )) {
+                    ), value: chosen.map { label($0) } ?? automatic) {
                         Text(automatic).tag(String?.none)
                         Divider()
                         if let chosen, !hosts.contains(where: { $0.tag == chosen }) {
@@ -231,9 +222,6 @@ struct HostRow: View {
                             Text(detail(host)).tag(String?.some(host.tag))
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .wideColumn()
                 }
             }
         }
@@ -277,7 +265,8 @@ struct ModelField: View {
             TextField(L("模型 ID", "Model ID"), text: $text, prompt: Text(L("模型 ID", "Model ID")))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
-                .textFieldStyle(.roundedBorder)
+                // The sheet's filled field (round 11 §2, `sheetField`).
+                .sheetField()
                 .frame(maxWidth: .infinity)
             ModelMenu(models: models, language: AppLanguage.resolved) { text = $0 }
                 .equatable()

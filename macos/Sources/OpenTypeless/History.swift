@@ -265,38 +265,114 @@ final class HistoryStore: ObservableObject {
         AppDataWrites.queue.enqueue(data, to: record.folder.appendingPathComponent("session.json"))
     }
 
-    /// Reads every dictation's `session.json`, on the main thread at launch: the main thread's step (`AppLog.step`).
-    private func load() {
-        AppLog.during("history.load") { loadNow() }
-        AppLog.info("storage", "history loaded: \(records.count) dictations")
+    /// Every dictation has been read (see `load`); until then `records` holds the newest `HistoryLoading.firstPage`
+    /// and those made since launch, and retention waits.
+    private(set) var isLoaded = false
+    /// What waits for every dictation to be read (see `whenLoaded`).
+    private var waitingForLoad: [@MainActor () -> Void] = []
+
+    /// Runs `body` once every dictation has been read: now, if they have been.
+    func whenLoaded(_ body: @escaping @MainActor () -> Void) {
+        if isLoaded { body() } else { waitingForLoad.append(body) }
     }
 
-    private func loadNow() {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        let folders = (try? FileManager.default.contentsOfDirectory(
-            at: AppPaths.sessions, includingPropertiesForKeys: nil)) ?? []
-        var loaded: [DictationRecord] = folders.compactMap { folder in
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent("session.json")) else { return nil }
-            return try? decoder.decode(DictationRecord.self, from: data)
+    /// Reads the dictations' `session.json` files at launch (WO-56). Text is kept forever, so there can be thousands:
+    /// the main thread (its step, `AppLog.step`) reads only the newest `HistoryLoading.firstPage`, which the window, the
+    /// panel and Paste Last show, and the rest is read on a background thread, spread over the cores, and merged in.
+    private func load() {
+        let started = ProcessInfo.processInfo.systemUptime
+        let sessions = AppPaths.sessions
+        let others = AppLog.during("history.load") { () -> [String] in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: sessions.path)) ?? []
+            let split = HistoryLoading.split(names)
+            var first = adopt(Self.read(split.first, in: sessions))
+            first.sort { $0.date > $1.date }
+            records = first
+            return split.others
         }
-        loaded.sort { $0.date > $1.date }
-        // A record still "recording"/"processing" at launch means the app quit mid-way; the audio is
-        // on disk, so surface it as failed and retryable.
-        for index in loaded.indices where loaded[index].status == .recording || loaded[index].status == .processing {
-            loaded[index].status = .failed
-            // Quit while a file was still being read: what was read of it is no use.
-            if loaded[index].isFile && !loaded[index].hasAudio { try? FileManager.default.removeItem(at: loaded[index].partialAudioURL) }
-            loaded[index].error = FileTranscription.interruptedMessage(isFile: loaded[index].isFile, hasAudio: loaded[index].hasAudio)
-            save(loaded[index])
+        let firstPage = Self.milliseconds(since: started)
+        guard !others.isEmpty else {
+            finishLoading([], started: started, firstPage: firstPage)
+            return
         }
-        records = loaded
+        Task.detached(priority: .userInitiated) {
+            let rest = HistoryStore.read(others, in: sessions)
+            await MainActor.run { HistoryStore.shared.finishLoading(rest, started: started, firstPage: firstPage) }
+        }
+    }
+
+    /// The dictations read off the main thread, merged in by date with those already shown (one made meanwhile is
+    /// already there); then retention runs, and what waited for them.
+    private func finishLoading(_ rest: [Loaded], started: TimeInterval, firstPage: Int) {
+        if !rest.isEmpty {
+            AppLog.during("history.merge") {
+                let known = Set(records.map(\.id))
+                var more = adopt(rest.filter { !known.contains($0.record.id) })
+                more.sort { $0.date > $1.date }
+                // Both newest first: the older ones almost all come after, so this is a merge, not a sort.
+                if let last = records.last, let newest = more.first, newest.date <= last.date {
+                    records += more
+                } else {
+                    records = (records + more).sorted { $0.date > $1.date }
+                }
+            }
+        }
+        isLoaded = true
+        AppLog.info("storage", "history loaded: \(records.count) dictations (newest \(min(records.count, HistoryLoading.firstPage)) in \(firstPage) ms, all in \(Self.milliseconds(since: started)) ms)")
         applyRetention()
+        let waiting = waitingForLoad
+        waitingForLoad = []
+        for body in waiting { body() }
+    }
+
+    /// A dictation as read at launch, with the size of its recording, measured there too so retention doesn't look at
+    /// every file on the main thread.
+    private struct Loaded {
+        var record: DictationRecord
+        var audioBytes: Int64
+    }
+
+    /// Reads and decodes the named folders' records, spread over the cores (any thread). A folder without a readable
+    /// record is left out, as before.
+    nonisolated private static func read(_ names: [String], in sessions: URL) -> [Loaded] {
+        HistoryLoading.concurrentMap(names) { name -> Loaded? in
+            let folder = sessions.appendingPathComponent(name, isDirectory: true)
+            guard let data = try? Data(contentsOf: folder.appendingPathComponent("session.json")) else { return nil }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            guard let record = try? decoder.decode(DictationRecord.self, from: data) else { return nil }
+            let size = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("audio.wav").path)[.size]
+                as? NSNumber)?.int64Value ?? 0
+            return Loaded(record: record, audioBytes: size)
+        }.compactMap { $0 }
+    }
+
+    /// Takes in records just read: their recordings' sizes, and a record still "recording"/"processing", which means
+    /// the app quit mid-way; the audio is on disk, so it's surfaced as failed and retryable.
+    private func adopt(_ loaded: [Loaded]) -> [DictationRecord] {
+        loaded.map { item in
+            var record = item.record
+            if record.status.pruningKind != .inProgress { audioSizes[record.id] = item.audioBytes }
+            if record.status == .recording || record.status == .processing {
+                record.status = .failed
+                // Quit while a file was still being read: what was read of it is no use.
+                if record.isFile && !record.hasAudio { try? FileManager.default.removeItem(at: record.partialAudioURL) }
+                record.error = FileTranscription.interruptedMessage(isFile: record.isFile, hasAudio: record.hasAudio)
+                save(record)
+            }
+            return record
+        }
+    }
+
+    nonisolated private static func milliseconds(since start: TimeInterval) -> Int {
+        Int(((ProcessInfo.processInfo.systemUptime - start) * 1000).rounded())
     }
 
     /// Deletes what has expired by the retention setting, and the oldest recordings while they take more than
     /// `HistoryPruning.audioBudget` (see HistoryPruning).
     func applyRetention() {
+        // Until every dictation is read, the oldest aren't in `records` to be weighed (see `load`).
+        guard isLoaded else { return }
         let entries = records.map { HistoryPruning.Entry(kind: $0.status.pruningKind, date: $0.date, audioBytes: audioBytes(of: $0)) }
         let actions = HistoryPruning.plan(entries, maxAge: AppSettings.shared.historyRetention.maxAge)
         var kept: [DictationRecord] = []

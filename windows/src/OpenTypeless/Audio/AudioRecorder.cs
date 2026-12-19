@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using TypelessCore;
+using OpenTypeless.Services;
 
 namespace OpenTypeless.Audio;
 
@@ -69,12 +70,20 @@ public sealed class AudioRecorder
         _capture = capture;
         _thread = thread;
         thread.Start();
+        var begun = Environment.TickCount64;
         try
         {
-            if (!started.Task.Wait(TimeSpan.FromSeconds(5))) throw new RecorderException(L("打开麦克风超时", "Timed out opening the microphone"));
+            bool opened;
+            using (AppLog.During("audio.start")) opened = started.Task.Wait(TimeSpan.FromSeconds(5));
+            if (!opened)
+            {
+                AppLog.Info("audio", "start not answering after 5000 ms: gave up on it");
+                throw new RecorderException(L("打开麦克风超时", "Timed out opening the microphone"));
+            }
         }
         catch (AggregateException e) when (e.InnerException != null)
         {
+            AppLog.Info("audio", $"start failed: {e.InnerException.GetType().Name}");
             Stop();
             throw e.InnerException;
         }
@@ -90,6 +99,7 @@ public sealed class AudioRecorder
             throw;
         }
         _isRecording = true;
+        AppLog.Info("audio", $"started in {Environment.TickCount64 - begun} ms, " + (DeviceId is null ? "default input" : "chosen input"));
     }
 
     /// <summary>
@@ -103,7 +113,10 @@ public sealed class AudioRecorder
         capture.StopRequested = true;
         capture.Wake.Set();
         // A thread that doesn't finish in time may still use its event: it isn't disposed under it.
-        if (thread.Join(TimeSpan.FromSeconds(2))) capture.Wake.Dispose();
+        bool joined;
+        using (AppLog.During("audio.stop")) joined = thread.Join(TimeSpan.FromSeconds(2));
+        if (joined) capture.Wake.Dispose();
+        else AppLog.Info("audio", "stop not answering after 2000 ms: left to finish on its own");
         _thread = null;
         _capture = null;
     }

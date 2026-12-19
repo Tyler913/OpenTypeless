@@ -214,6 +214,208 @@ public static class KeyCapColors
 }
 
 /// <summary>
+/// The quiet sheet (round 11, docs/evolution/research/design-direction-round11.md §1–3): the look of every settings page
+/// (General, Shortcut, Vocabulary &amp; Style, Apps, Providers, Models; <see cref="PageBase.IsSheet"/>). A flat page on
+/// <see cref="Page"/> with no cards: a plain 24 px title, quiet section labels, rows between hairlines and a control at
+/// each row's end. Home, the sidebar, the capsule and the onboarding keep their own colours. The same names and values
+/// as macOS' <c>Sheet</c> (scripts/ci/test_design_tokens.py); App.xaml holds the colours as theme brushes
+/// (<c>Sheet…Brush</c>), and <see cref="PageResources"/> re-keys the system controls' own brushes to them on a sheet page.
+/// </summary>
+public static class Sheet
+{
+    /// <summary>The page behind the sections.</summary>
+    public static readonly (uint Light, uint Dark) Page = (0xFBFBFA, 0x151515); // token: sheet.page
+    /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
+    public static readonly (uint Light, uint Dark) Hairline = (0xE8E8E6, 0x262626); // token: sheet.hairline
+    /// <summary>A row's title, a control's value.</summary>
+    public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
+    /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.</summary>
+    public static readonly (uint Light, uint Dark) Secondary = (0x6B6B6B, 0x9A9A9A); // token: sheet.secondary
+    /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
+    public static readonly (uint Light, uint Dark) ControlFill = (0xEFEFEE, 0x212121); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E4, 0x2A2A2A); // token: sheet.controlFillHover
+    /// <summary>An "on" switch's track and the selection: a calm green.</summary>
+    public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
+    /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
+    public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
+    /// <summary>An "off" switch: a neutral track and knob.</summary>
+    public static readonly (uint Light, uint Dark) SwitchOff = (0xD9D9D9, 0x383838); // token: sheet.switchOff
+    public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
+
+    /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
+    public const double ColumnMax = 912; // metric: sheet.columnMax
+    public const double Padding = 40; // metric: sheet.padding
+    /// <summary>
+    /// Two columns from this content width up (<see cref="SheetColumns"/>), <see cref="Gutter"/> apart; one column of at
+    /// most <see cref="SingleColumnMax"/> below it.
+    /// </summary>
+    public const double TwoColumnsFrom = 860; // metric: sheet.twoColumnsFrom
+    public const double Gutter = 48; // metric: sheet.gutter
+    public const double SingleColumnMax = 640; // metric: sheet.singleColumnMax
+    /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
+    public const double TitleTop = 8; // metric: sheet.titleTop
+    public const double TitleBottom = 28; // metric: sheet.titleBottom
+    /// <summary>Between a section's label and its first row's hairline.</summary>
+    public const double LabelGap = 8; // metric: sheet.labelGap
+    /// <summary>How far a folded group's rows are set in.</summary>
+    public const double FoldIndent = 16; // metric: sheet.foldIndent
+    /// <summary>A pop-up's, a button's and a field's height and corners.</summary>
+    public const double ControlHeight = 26; // metric: sheet.controlHeight
+    public const double ControlRadius = 8; // metric: sheet.controlRadius
+    /// <summary>Between two controls at a row's end.</summary>
+    public const double ControlGap = 10; // metric: sheet.controlGap
+    /// <summary>The switch: 28 × 16, a 12 px knob 2 in from the track's edge (App.xaml's SheetToggleSwitchStyle draws it so).</summary>
+    public const double SwitchWidth = 28; // metric: sheet.switchWidth
+    public const double SwitchHeight = 16; // metric: sheet.switchHeight
+    public const double SwitchKnob = 12; // metric: sheet.switchKnob
+    /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
+    public const double RowMinHeight = 36; // metric: row.sheetMinHeight
+    public const double RowVerticalPadding = 5; // metric: row.sheetVerticalPadding
+
+    /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
+    public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
+    public static Brush HairlineBrush => Brand.Theme("SheetHairlineBrush", "DividerStrokeColorDefaultBrush");
+    public static Brush PrimaryBrush => Brand.Theme("SheetPrimaryBrush", "TextFillColorPrimaryBrush");
+    public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
+    public static Brush ControlFillBrush => Brand.Theme("SheetControlFillBrush", "ControlFillColorDefaultBrush");
+
+    /// <summary>
+    /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
+    /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
+    /// <see cref="Primary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
+    /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
+    /// </summary>
+    public static ResourceDictionary? PageResources()
+    {
+        if (Brand.HighContrast) return null;
+        var resources = new ResourceDictionary();
+        foreach (var (name, theme) in new[] { ("Light", ElementTheme.Light), ("Dark", ElementTheme.Dark) })
+        {
+            SolidColorBrush Of((uint Light, uint Dark) token) => new(Brand.Of(token, theme));
+            var clear = new SolidColorBrush(Colors.Transparent);
+            var dictionary = new ResourceDictionary();
+            void Set(Brush brush, params string[] keys)
+            {
+                foreach (var key in keys) dictionary[key] = brush;
+            }
+            Set(Of(ControlFill), "ButtonBackground", "ComboBoxBackground", "ComboBoxBackgroundFocused",
+                "TextControlBackground", "TextControlBackgroundFocused", "ToggleButtonBackground");
+            Set(Of(ControlFillHover), "ButtonBackgroundPointerOver", "ButtonBackgroundPressed", "ComboBoxBackgroundPointerOver",
+                "ComboBoxBackgroundPressed", "TextControlBackgroundPointerOver", "ToggleButtonBackgroundPointerOver",
+                "ToggleButtonBackgroundPressed");
+            Set(clear, "ButtonBorderBrush", "ButtonBorderBrushPointerOver", "ButtonBorderBrushPressed", "ButtonBorderBrushDisabled",
+                "ComboBoxBorderBrush", "ComboBoxBorderBrushPointerOver", "ComboBoxBorderBrushPressed", "ComboBoxBorderBrushFocused",
+                "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "ToggleButtonBorderBrush",
+                "ToggleButtonBorderBrushPointerOver", "ToggleButtonBorderBrushPressed",
+                "InfoBarErrorSeverityBackgroundBrush", "InfoBarWarningSeverityBackgroundBrush",
+                "InfoBarSuccessSeverityBackgroundBrush", "InfoBarInformationalSeverityBackgroundBrush");
+            Set(Of(Primary), "ButtonForeground", "ButtonForegroundPointerOver", "ButtonForegroundPressed", "ComboBoxForeground",
+                "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
+                "ToggleButtonForegroundPointerOver", "ToggleButtonForegroundPressed");
+            Set(Of(Secondary), "ComboBoxDropDownGlyphForeground", "ComboBoxDropDownGlyphForegroundFocused");
+            Set(Of(Hairline), "InfoBarBorderBrush");
+            resources.ThemeDictionaries[name] = dictionary;
+        }
+        return resources;
+    }
+
+    /// <summary>App.xaml's switch for a sheet (28 × 16, the calm green when on); null in high contrast, which keeps the system's.</summary>
+    public static Style? SwitchStyle => Brand.HighContrast ? null : Palette.Resource<Style?>("SheetToggleSwitchStyle", null);
+
+    /// <summary>
+    /// Shapes a control at a sheet row's end (§2): a button, a pop-up or a field 26 tall with 8 px corners and the row
+    /// title's text size (its fill comes from <see cref="PageResources"/>); a switch takes <see cref="SwitchStyle"/>. A
+    /// control with a style of its own (the accent button, a borderless icon button) keeps its shape.
+    /// </summary>
+    public static void Shape(Control control)
+    {
+        if (control is ToggleSwitch toggle)
+        {
+            if (toggle.ReadLocalValue(FrameworkElement.StyleProperty) == DependencyProperty.UnsetValue && SwitchStyle is { } style) toggle.Style = style;
+            return;
+        }
+        if (control.ReadLocalValue(FrameworkElement.StyleProperty) != DependencyProperty.UnsetValue) return;
+        if (control is not (Button or ComboBox or SplitButton or DropDownButton)) return;
+        // A borderless button (an icon, a link-like action) set its own background: it keeps its size.
+        if (control.ReadLocalValue(Control.BackgroundProperty) != DependencyProperty.UnsetValue) return;
+        control.CornerRadius = new CornerRadius(ControlRadius);
+        control.MinHeight = ControlHeight;
+        control.Height = ControlHeight;
+        control.FontSize = Ui.SizeOf(TextRole.RowTitle);
+        control.VerticalAlignment = VerticalAlignment.Center;
+        if (control is ComboBox) control.Padding = new Thickness(Space.M, 0, 0, 0);
+        else if (control.ReadLocalValue(Control.PaddingProperty) == DependencyProperty.UnsetValue) control.Padding = new Thickness(Space.M, 0, Space.M, 0);
+    }
+
+    /// <summary>A link-like action at a row's end (§2: "Check now", "Project page"): text only, in the secondary colour.</summary>
+    public static Button Link(string text, Action click)
+    {
+        var label = Ui.Text(text, TextRole.Detail, SecondaryBrush);
+        var button = new Button
+        {
+            Content = label,
+            Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+            MinWidth = 0,
+            MinHeight = ControlHeight,
+            Height = ControlHeight,
+            CornerRadius = new CornerRadius(ControlRadius),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>A status value at a row's end (§2: "✓ Allowed"): a small check and the secondary text, no pill.</summary>
+    public static StackPanel Status(string text, bool check = true)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS + 2, VerticalAlignment = VerticalAlignment.Center }; // spacing-exempt: the mockup's 6
+        if (check)
+        {
+            var mark = Ui.Icon(Glyphs.CheckMark, IconSize.Regular, SecondaryBrush);
+            mark.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            panel.Children.Add(mark);
+        }
+        var label = Ui.Text(text, TextRole.RowTitle, SecondaryBrush);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        panel.Children.Add(label);
+        return panel;
+    }
+
+    /// <summary>
+    /// A number with its unit inside one filled field (§2: "97 wpm"): <paramref name="box"/> without a fill of its own,
+    /// then the unit in the secondary colour, on the control fill with the control's corners.
+    /// </summary>
+    public static Border UnitField(Control box, string unit)
+    {
+        box.Background = new SolidColorBrush(Colors.Transparent);
+        box.VerticalAlignment = VerticalAlignment.Center;
+        var label = Ui.Text(unit, TextRole.RowTitle, SecondaryBrush);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        return new Border
+        {
+            Background = ControlFillBrush,
+            CornerRadius = new CornerRadius(ControlRadius),
+            Padding = new Thickness(0, 0, Space.M, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { box, label } },
+        };
+    }
+
+    /// <summary>Whether <paramref name="element"/> is on a sheet page (<see cref="PageBase.IsSheet"/>), going by its place in the tree.</summary>
+    public static bool IsOn(DependencyObject element)
+    {
+        for (var node = VisualTreeHelper.GetParent(element); node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is PageBase page) return page.IsSheet;
+        }
+        return false;
+    }
+}
+
+/// <summary>
 /// The text roles, plus one size for reading; nothing else. Colour is separate (<see cref="Ui.Secondary"/>). Old sizes
 /// map as 9–11.5 → Caption; 12–12.5 → Caption if secondary, else Body; 13–14 → Body (Headline if bold); 15–16 → Body
 /// (Reading for editors); 17–22 → Title2; 24–32 → Title; 36–40 → Display. Segoe UI Variable's digits are tabular already.
@@ -240,6 +442,14 @@ public enum TextRole
     Caption,
     /// <summary>15 px on 22 px lines: long text people read (the History detail, the Scratchpad editor).</summary>
     Reading,
+    /// <summary>24 px semibold, tracked −0.015 em: a settings page's plain title on its sheet (round 11, <see cref="Sheet"/>).</summary>
+    PageTitle,
+    /// <summary>13 px medium: a section's label on a sheet, in the secondary colour (round 11).</summary>
+    SectionLabel,
+    /// <summary>13 px: a row's title on a sheet (round 11; macOS' body is 13 pt already, so this one is Windows' own).</summary>
+    RowTitle,
+    /// <summary>12 px: a row's short description under its title on a sheet, a link-like action (round 11).</summary>
+    Detail,
 }
 
 /// <summary>Fluent icon sizes. An icon isn't text: size it with these, not a text role.</summary>
@@ -420,7 +630,19 @@ public static class Ui
     /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading, its line height).</summary>
     public static void Style(TextBlock block, TextRole role)
     {
-        block.FontSize = role switch // token-exempt: definition
+        block.FontSize = SizeOf(role);
+        StyleFont(block, role);
+        // The sheet's title is set tight (−0.015 em), as the round 11 mockup and macOS' pageTitle.
+        if (role == TextRole.PageTitle) block.CharacterSpacing = -15;
+        if (role == TextRole.Reading)
+        {
+            block.LineHeight = 22;
+            block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        }
+    }
+
+    /// <summary>The role's size: also a control's own text on a sheet (its buttons and pop-ups take the row title's).</summary>
+    public static double SizeOf(TextRole role) => role switch // token-exempt: definition
         {
             TextRole.Hero => 56, // metric: text.hero
             TextRole.Display => 40, // metric: text.display
@@ -430,15 +652,12 @@ public static class Ui
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
+            TextRole.PageTitle => 24, // metric: text.pageTitle
+            TextRole.SectionLabel => 13, // metric: text.sectionLabel
+            TextRole.RowTitle => 13, // metric: text.rowTitle
+            TextRole.Detail => 12, // metric: text.detail
             _ => 15, // metric: text.reading
         };
-        StyleFont(block, role);
-        if (role == TextRole.Reading)
-        {
-            block.LineHeight = 22;
-            block.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
-        }
-    }
 
     /// <summary>
     /// Gives <paramref name="block"/> the role's face and weight in the UI language (<c>TypelessCore.UiFonts</c>). In
@@ -458,6 +677,8 @@ public static class Ui
             _ => FontWeights.Normal,
         };
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
+        // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
+        if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.Medium;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
@@ -469,7 +690,9 @@ public static class Ui
         TextRole.Title2 => TypelessCore.UiFontRole.Title2,
         TextRole.Headline => TypelessCore.UiFontRole.Headline,
         TextRole.Body => TypelessCore.UiFontRole.Body,
-        TextRole.Caption => TypelessCore.UiFontRole.Caption,
+        TextRole.Caption or TextRole.Detail => TypelessCore.UiFontRole.Caption,
+        TextRole.PageTitle => TypelessCore.UiFontRole.Title,
+        TextRole.SectionLabel or TextRole.RowTitle => TypelessCore.UiFontRole.Body,
         _ => TypelessCore.UiFontRole.Reading,
     };
 

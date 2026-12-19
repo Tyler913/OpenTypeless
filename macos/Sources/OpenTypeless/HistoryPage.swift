@@ -198,7 +198,7 @@ struct HistoryPage: View {
     private static let emptySymbol: CGFloat = 72
 
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
-    /// ("128 dictations · 90 KB"), then how long recordings are kept, a quiet menu that changes it.
+    /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it.
     private var storageFooter: some View {
         VStack(spacing: 0) {
             SheetHairline()
@@ -215,7 +215,7 @@ struct HistoryPage: View {
                 .foregroundStyle(Sheet.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
-                Text(verbatim: "·").textStyle(.detail).foregroundStyle(Sheet.secondary)
+                Spacer(minLength: Space.s)
                 Menu {
                     Picker(L("保留录音", "Keep recordings"), selection: $settings.historyRetention) {
                         ForEach(HistoryRetention.allCases) { Text($0.label).tag($0) }
@@ -242,7 +242,6 @@ struct HistoryPage: View {
                 .help(L("保留录音", "Keep recordings"))
                 .accessibilityLabel(L("保留录音", "Keep recordings"))
                 .accessibilityValue(settings.historyRetention.label)
-                Spacer(minLength: 0)
             }
             .padding(.horizontal, Space.m)
             .frame(height: Self.footerHeight - 1)

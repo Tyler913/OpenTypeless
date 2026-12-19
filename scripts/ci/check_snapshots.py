@@ -121,6 +121,9 @@ def settings_pictures(language, page, live=False):
     # live, only Home and History are resized.
     if not live or page in WIDE_PAGES:
         names.append(f"wide-{language}-{page}.png")
+    # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
+    if live:
+        names.append(f"opening-{language}-{page}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")
     return names
@@ -137,8 +140,8 @@ def inventory(language, live=False):
     platforms.
 
     `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` pictures but Home's and
-    History's and without `warning-*` (a real window at the size it opens at, Home and History also at the minimum and
-    wide; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar panel from a status item
+    History's and without `warning-*` (a real window at the default size and at the size it opens at, `opening-*`, Home
+    and History also at the minimum and wide; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar panel from a status item
     (`popover-live.png`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live)]
             + find_pictures(language, live)

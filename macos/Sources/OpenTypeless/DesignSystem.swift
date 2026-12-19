@@ -1733,6 +1733,22 @@ extension String {
     var onOneLine: String {
         split(whereSeparator: \.isNewline).joined(separator: " ")
     }
+
+    /// The text on one line for a list of dictations (History's entries, as Home's Recent reads them, WO-39): its lines
+    /// joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… - Update the
+    /// changelog - Tag the build". Windows: `HomePage.RecentLine`.
+    var asListLine: String {
+        split(whereSeparator: \.isNewline)
+            .map { line -> String in
+                var item = line.trimmingCharacters(in: .whitespaces)
+                for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
+                    item = String(item.dropFirst(bullet.count))
+                }
+                return item
+            }
+            .filter { !$0.isEmpty }
+            .joined(separator: " · ")
+    }
 }
 
 extension Locale {

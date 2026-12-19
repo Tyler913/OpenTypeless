@@ -1033,6 +1033,15 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(match["rawText"], raw or text)
             # The newest, which History selects, has a recording (so its detail shows Re-transcribe and the recording
             # menu): 2 s of silence, mono 16-bit PCM at 16 kHz. The others are text only.
+            # The newest has its timing in full, so History's Details list shows; every timing is one both apps read.
+            self.assertEqual(newest["timing"], run_snapshots.SAMPLE_TIMINGS[0.4])
+            timed = [r for r in records if "timing" in r]
+            self.assertEqual(len(timed), len(run_snapshots.SAMPLE_TIMINGS))
+            known = {"transcription", "transcriptionBackupChunks", "polishFirstToken", "polish", "polishModel", "usedBackup",
+                     "speculativeTail", "lastChunkRoute", "polishHeadStart", "usedContext", "delivered", "delivery"}
+            for r in timed:
+                self.assertLessEqual(set(r["timing"]), known)
+                self.assertIn(r["timing"]["delivery"], ("pasted", "scratchpad", "copied", "failed"))
             recorded = [folder for folder in sessions if (folder / "audio.wav").exists()]
             self.assertEqual([folder.name for folder in recorded], [newest["id"]])
             with wave.open(str(recorded[0] / "audio.wav"), "rb") as audio:

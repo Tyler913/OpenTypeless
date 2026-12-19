@@ -27,7 +27,7 @@ namespace OpenTypeless.UI;
 /// two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
 /// time and length, a hairline on top of each, under a search box, with how many dictations there are, how much room they
 /// take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and facts,
-/// its text, and its actions on a bar floating over the text. The page keeps Home's column (WO-39). As macOS.
+/// its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a). As macOS.
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
@@ -42,6 +42,35 @@ public sealed class HistoryPage : PageBase
     private const double RowHeight = 56;
     /// <summary>Room under the detail's text for the floating action bar, so the last line can scroll clear of it.</summary>
     private const double BarClearance = 64;
+    /// <summary>How tall the fade over the detail's foot is, and the list's, as on macOS.</summary>
+    private const double DetailFade = 24, ListFade = 16;
+
+    /// <summary>
+    /// A fade into the sheet's page, <paramref name="height"/> tall at the foot of what it's laid over, so text ends in it
+    /// rather than mid-glyph at an edge (round 9c and 11a, as macOS's masks). Drawn again when the theme changes.
+    /// </summary>
+    private static Rectangle PageFade(double height)
+    {
+        var fade = new Rectangle { Height = height, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false };
+        void Paint()
+        {
+            var page = Brand.Of(Sheet.Page, Brand.ThemeOf(fade));
+            fade.Fill = new Microsoft.UI.Xaml.Media.LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(0, 1),
+                GradientStops =
+                {
+                    new Microsoft.UI.Xaml.Media.GradientStop { Color = Windows.UI.Color.FromArgb(0, page.R, page.G, page.B), Offset = 0 },
+                    new Microsoft.UI.Xaml.Media.GradientStop { Color = page, Offset = 1 },
+                },
+            };
+        }
+        fade.Loaded += (_, _) => Paint();
+        fade.ActualThemeChanged += (_, _) => Paint();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(fade, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return fade;
+    }
 
     /// <summary>The list's width for panes <paramref name="width"/> wide: 36 % of what the 16 between them leaves, within 240 and 320.</summary>
     internal static double ListWidth(double width) => Math.Clamp(Math.Round((width - Space.L) * ListShare), MinListWidth, MaxListWidth);
@@ -59,7 +88,7 @@ public sealed class HistoryPage : PageBase
     {
         PlaceholderText = L("搜索听写内容", "Search dictations"),
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
-        Margin = new Thickness(Space.S, 0, Space.S, Space.S), // as the macOS field's
+        Margin = new Thickness(0, 0, 0, Space.S), // on the title's edge, as the hairlines under it (round 11a), as on macOS
         CornerRadius = new CornerRadius(Sheet.ControlRadius),
     };
     /// <summary>How many dictations there are and how much room History takes ("128 dictations · 90 KB"), at the list's foot.</summary>
@@ -135,7 +164,8 @@ public sealed class HistoryPage : PageBase
         _list = new ListView
         {
             SelectionMode = ListViewSelectionMode.Single,
-            Padding = new Thickness(0, 4, 0, 4),
+            // At the end, room for the last entry to clear the fade at the list's foot.
+            Padding = new Thickness(0, 4, 0, Space.L),
             // An empty holder; each row's content is filled in when it comes on screen (OnContainerContentChanging).
             ItemTemplate = (DataTemplate)XamlReader.Load(
                 "<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Border/></DataTemplate>"),
@@ -147,6 +177,9 @@ public sealed class HistoryPage : PageBase
         _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
         _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = selectedFill;
         _list.Resources["ListViewItemBackgroundSelectedPressed"] = selectedFill;
+        // The list 12 past the column on each side: an entry's fill, which the item draws 4 inside it, then reaches 8
+        // past the hairlines, which stand on the title's edge (round 11a, as a sheet's landed row; RowInset).
+        _list.Margin = new Thickness(-RowInset, 0, -RowInset, 0);
         _noMatches.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatches.VerticalAlignment = VerticalAlignment.Center;
         var listPane = new Grid();
@@ -156,6 +189,12 @@ public sealed class HistoryPage : PageBase
         listPane.Children.Add(_search);
         Grid.SetRow(_listHost, 1);
         listPane.Children.Add(_listHost);
+        // The entries fade out over the list's last 16 px rather than end mid-line at the foot's hairline (round 11a), over
+        // the whole list, its fill's 12 past the column too.
+        var listFade = PageFade(ListFade);
+        listFade.Margin = new Thickness(-RowInset, 0, -RowInset, 0);
+        Grid.SetRow(listFade, 1);
+        listPane.Children.Add(listFade);
         var footer = Footer();
         Grid.SetRow(footer, 2);
         listPane.Children.Add(footer);
@@ -215,7 +254,7 @@ public sealed class HistoryPage : PageBase
     private static string Help => L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried");
 
     /// <summary>
-    /// One page column with Home (WO-39): at most as wide as Home's, centred; in it the sheet's measures (round 11 §1),
+    /// The sheets' page frame (round 11a): at most as wide as theirs, centred; in it the sheet's measures (round 11 §1),
     /// 40 in from the sides, the title 8 under the title bar and 28 over the list; the head in place of the plain title
     /// row; and the sheet's page colour behind the whole content area.
     /// </summary>
@@ -223,7 +262,9 @@ public sealed class HistoryPage : PageBase
     {
         RefreshStorage();
         if (Content is not Grid root) return;
-        root.MaxWidth = HomePage.FrameWidth;
+        // The sheets' frame (round 11a): at most the column and its two margins, centred, so History's title stands where
+        // every settings page's does at every width (PageBase.SheetFrameWidth).
+        root.MaxWidth = SheetFrameWidth;
         root.Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, 28);
         root.RowSpacing = Sheet.TitleBottom;
         if (root.Children.Count > 0 && root.Children[0] is FrameworkElement title && Grid.GetRow(title) == 0) root.Children.Remove(title);
@@ -250,7 +291,7 @@ public sealed class HistoryPage : PageBase
             Children = { title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center } },
         };
         var export = ExportButton();
-        var transcribe = TranscribeButton();
+        var transcribe = _headTranscribe = TranscribeButton();
         Sheet.Shape(export);
         Sheet.Shape(transcribe);
         var actions = new StackPanel
@@ -277,6 +318,7 @@ public sealed class HistoryPage : PageBase
     {
         var count = _history.Records.Count;
         _storage.Text = count > 0 ? $"{CountLine(count)} · {_size}" : _size;
+        FitFooter();
     }
 
     /// <summary>"128 dictations" ("1 dictation"), in the app's numbers.</summary>
@@ -303,17 +345,26 @@ public sealed class HistoryPage : PageBase
         return transcribe;
     }
 
-    /// <summary>Shows or hides Export and the head's count: hidden while History is empty.</summary>
+    /// <summary>The head's Transcribe File…, hidden while History is empty, whose empty state holds its own (round 11a).</summary>
+    private Button? _headTranscribe;
+
+    /// <summary>
+    /// Shows or hides the head's actions, Export and Transcribe File…: hidden while History is empty, when there's nothing
+    /// to export and the empty state's Transcribe File… is the page's one action (round 11a).
+    /// </summary>
     private void ShowToolbarExtras(bool show)
     {
         _export.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (_headTranscribe != null) _headTranscribe.Visibility = _export.Visibility;
         UpdateSubtitle();
     }
 
     /// <summary>
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes ("128
     /// dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it (no fill or border
-    /// until the pointer is over it).
+    /// until the pointer is over it). The count and the size are the facts and always show whole (round 11a): where
+    /// "Recordings: 1 month" doesn't fit beside them, the menu says only "1 month" (<see cref="FitFooter"/>), its name
+    /// and tooltip "Keep recordings". On the title's edge, as the hairlines above it.
     /// </summary>
     private Grid Footer()
     {
@@ -323,22 +374,42 @@ public sealed class HistoryPage : PageBase
         _storage.TextTrimming = TextTrimming.CharacterEllipsis;
         ToolTipService.SetToolTip(_storage, L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                                               "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."));
-        var retention = RetentionButton();
+        var retention = _retentionButton = RetentionButton();
         retention.VerticalAlignment = VerticalAlignment.Center;
-        var row = new Grid
+        retention.HorizontalAlignment = HorizontalAlignment.Right;
+        ToolTipService.SetToolTip(retention, L("保留录音", "Keep recordings"));
+        var row = _footerRow = new Grid
         {
             ColumnSpacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Space.M, 0, Space.S, 0),
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
             },
             Children = { _storage },
         };
         Grid.SetColumn(retention, 1);
         row.Children.Add(retention);
+        row.SizeChanged += (_, _) => FitFooter();
         return new Grid { Height = FooterHeight, Children = { hairline, row } };
+    }
+
+    private Grid? _footerRow;
+    private DropDownButton? _retentionButton;
+
+    /// <summary>
+    /// The retention menu's words for the foot's width: "Recordings: 1 month" where it fits beside the count and the size,
+    /// else "1 month" (round 11a, as macOS's ViewThatFits). Measured again when the foot's width or either text changes.
+    /// </summary>
+    private void FitFooter()
+    {
+        if (_footerRow is not { ActualWidth: > 0 } row || _retentionButton is not { } button) return;
+        var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        _retention.Text = RetentionLine(_settings.HistoryRetention);
+        _storage.Measure(unbounded);
+        button.Measure(unbounded);
+        if (_storage.DesiredSize.Width + row.ColumnSpacing + button.DesiredSize.Width > row.ActualWidth)
+            _retention.Text = _settings.HistoryRetention.Label();
     }
 
     /// <summary>"Recordings: 1 month" (Chinese: "录音保存 1 个月"); "Don't keep recordings" says itself.</summary>
@@ -375,7 +446,7 @@ public sealed class HistoryPage : PageBase
                 {
                     if (option == _settings.HistoryRetention) return;
                     _settings.HistoryRetention = option;
-                    _retention.Text = RetentionLine(option);
+                    FitFooter();
                     _history.ApplyRetention();
                     RefreshStorage();
                 };
@@ -724,6 +795,12 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>A list row's corners: the selected entry's fill has the sheet control's (round 11).</summary>
     private const double RowRadius = Sheet.ControlRadius;
+    /// <summary>
+    /// How far the list reaches past the column on each side, and its hairlines, day labels and text stand in from its
+    /// edges, so they line up with the title (round 11a): the 8 that the entry's fill reaches past them and the 4 that
+    /// a list item draws its fill in from its own edges.
+    /// </summary>
+    private const double RowInset = Space.M;
 
     /// <summary>Fills a row as it comes on screen. Rows are reused for other entries, so each one sets everything it needs.</summary>
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -741,7 +818,9 @@ public sealed class HistoryPage : PageBase
             container.CornerRadius = new CornerRadius(RowRadius);
             holder.BorderBrush = Sheet.HairlineBrush;
             holder.BorderThickness = new Thickness(0, 1, 0, 0);
-            holder.Padding = new Thickness(Space.M, 0, Space.M, 0);
+            // The hairline and the text on the column's edge, clear of the fill's rounded corners (round 11a).
+            holder.Margin = new Thickness(RowInset, 0, RowInset, 0);
+            holder.Padding = new Thickness(0);
             holder.Child = Row(record, entry.Progress);
         }
         else
@@ -751,8 +830,9 @@ public sealed class HistoryPage : PageBase
             container.IsTabStop = false;
             container.MinHeight = 0;
             container.ClearValue(Control.CornerRadiusProperty);
-            container.Padding = new Thickness(Space.M, Space.L, Space.M, Sheet.LabelGap);
+            container.Padding = new Thickness(0, Space.L, 0, Sheet.LabelGap);
             holder.BorderThickness = new Thickness(0);
+            holder.Margin = new Thickness(RowInset, 0, RowInset, 0);
             holder.Padding = new Thickness(0);
             var label = Ui.Text(entry.Title ?? "", TextRole.SectionLabel, Sheet.SecondaryBrush);
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
@@ -838,6 +918,10 @@ public sealed class HistoryPage : PageBase
     /// (en-US), "d. MMM yyyy" (de-DE), "yyyy年M月d日" (zh-CN); the short date if that leaves no day, month and year. The
     /// tray panel's rule (PopoverWindow).
     /// </summary>
+    /// <summary>The culture's month and day with the month abbreviated ("MMM d", "d. MMM", "M月d日"): a date of this year, short.</summary>
+    private static string DayMonthPattern(DateTimeFormatInfo dates) =>
+        dates.MonthDayPattern.Replace("MMMM", "MMM", StringComparison.Ordinal);
+
     private static string DayMonthYearPattern(DateTimeFormatInfo dates)
     {
         var pattern = System.Text.RegularExpressions.Regex.Replace(dates.LongDatePattern, @"\s*dddd[\s,，、]*|[\s,，、]*dddd", "").Trim();
@@ -1060,7 +1144,8 @@ public sealed class HistoryPage : PageBase
 
     private static string Preview(DictationRecord record)
     {
-        if (record.OutputText.Length > 0) return Formatting.OneLine(record.OutputText);
+        // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
+        if (record.OutputText.Length > 0) return HomePage.RecentLine(record.OutputText);
         return record.Status switch
         {
             DictationStatus.Recording => L("正在录音…", "Recording…"),
@@ -1168,10 +1253,15 @@ public sealed class HistoryPage : PageBase
         // loses the time (round 9b judge: the long date cut the time off at every size).
         var culture = Formatting.DateCulture;
         var local = record.Date.ToLocalTime();
-        var day = Ui.Text(local.ToString(DayMonthYearPattern(culture.DateTimeFormat), culture), TextRole.Title2);
+        var fullDay = local.ToString(DayMonthYearPattern(culture.DateTimeFormat), culture);
+        var time = local.ToString("t", culture);
+        // Where the whole date doesn't fit, a date of this year drops its year before it's ever cut ("Dec 19 · 10:50 AM",
+        // round 11a, as macOS).
+        var shortDay = local.Year == DateTime.Now.Year ? local.ToString(DayMonthPattern(culture.DateTimeFormat), culture) : null;
+        var day = Ui.Text(fullDay, TextRole.Title2);
         day.MaxLines = 1;
         day.TextTrimming = TextTrimming.CharacterEllipsis;
-        var clock = Ui.Text(local.ToString("t", culture), TextRole.Title2);
+        var clock = Ui.Text(time, TextRole.Title2);
         clock.MaxLines = 1;
         clock.Margin = new Thickness(Space.XS, 0, 0, 0);
         var date = new StackPanel
@@ -1185,10 +1275,21 @@ public sealed class HistoryPage : PageBase
         var dateColumn = new Grid { VerticalAlignment = VerticalAlignment.Center, Children = { date } };
         dateColumn.SizeChanged += (_, e) =>
         {
-            clock.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+            day.Text = fullDay;
+            clock.Text = time;
+            day.MaxWidth = double.PositiveInfinity;
+            day.Measure(unbounded);
+            clock.Measure(unbounded);
+            if (shortDay != null && day.DesiredSize.Width + clock.DesiredSize.Width > e.NewSize.Width)
+            {
+                day.Text = shortDay;
+                clock.Text = "· " + time;
+                clock.Measure(unbounded);
+            }
             day.MaxWidth = Math.Max(0, e.NewSize.Width - clock.DesiredSize.Width);
         };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(date, day.Text + " " + clock.Text);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(date, fullDay + " " + time);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(date, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
         if (record.Status != DictationStatus.Done)
@@ -1466,6 +1567,11 @@ public sealed class HistoryPage : PageBase
         var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(scroll, 2);
         layout.Children.Add(scroll);
+        // Lines fade out over the detail's last 24 px rather than meet the window's edge mid-glyph (round 9c, as macOS's
+        // mask): a gradient into the sheet's page over the text's foot, under the bar.
+        var fade = PageFade(DetailFade);
+        Grid.SetRow(fade, 2);
+        layout.Children.Add(fade);
         Grid.SetRow(floating, 2);
         layout.Children.Add(floating);
         // The labels are chosen from the room the card leaves the bar: what the actions want labelled is measured once,

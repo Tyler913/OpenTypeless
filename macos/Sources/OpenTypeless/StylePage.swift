@@ -55,7 +55,7 @@ struct StylePage: View {
                     VStack(alignment: .leading, spacing: Space.m) {
                         NoteEditor(text: $settings.extraInstructions,
                                    placeholder: L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
-                                   height: 120, paper: true, collapsedHeight: 64)
+                                   height: 120, paper: true, collapsedHeight: 40)
                         InstructionExamples(text: $settings.extraInstructions)
                     }
                     .padding(.vertical, Space.m)

@@ -103,7 +103,7 @@ public sealed class StylePage : PageBase
         // it's empty and not being typed in, with examples under it as chips that add their line. As on macOS.
         var instructions = Editor(_settings.ExtraInstructions, 120,
                                   L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
-                                  text => _settings.ExtraInstructions = text, collapsedHeight: 64);
+                                  text => _settings.ExtraInstructions = text, collapsedHeight: 40);
         preferences.Body.Add(new StackPanel
         {
             Spacing = Space.M, Padding = new Thickness(0, Space.M, 0, Space.M),

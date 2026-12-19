@@ -6650,15 +6650,6 @@
     "fr": "{0} réglages trouvés",
     "de": "{0} Einstellungen gefunden"
   },
-  "About": {
-    "ja": "情報",
-    "ko": "정보",
-    "es": "Acerca de",
-    "pt": "Sobre",
-    "ru": "О программе",
-    "fr": "À propos",
-    "de": "Info"
-  },
   "Project page": {
     "ja": "プロジェクトページ",
     "ko": "프로젝트 페이지",
@@ -6677,15 +6668,6 @@
     "fr": "Open source, licence MIT",
     "de": "Open Source, MIT-Lizenz"
   },
-  "Open the project page": {
-    "ja": "プロジェクトページを開く",
-    "ko": "프로젝트 페이지 열기",
-    "es": "Abrir la página del proyecto",
-    "pt": "Abrir a página do projeto",
-    "ru": "Открыть страницу проекта",
-    "fr": "Ouvrir la page du projet",
-    "de": "Projektseite öffnen"
-  },
   "All releases": {
     "ja": "すべてのリリース",
     "ko": "모든 릴리스",
@@ -6703,15 +6685,6 @@
     "ru": "Все версии и что в них изменилось",
     "fr": "Chaque version et ses changements",
     "de": "Jede Version und was sich geändert hat"
-  },
-  "Open all releases": {
-    "ja": "すべてのリリースを開く",
-    "ko": "모든 릴리스 열기",
-    "es": "Abrir todas las versiones",
-    "pt": "Abrir todas as versões",
-    "ru": "Открыть все выпуски",
-    "fr": "Ouvrir toutes les versions",
-    "de": "Alle Versionen öffnen"
   },
   "Report an issue": {
     "ja": "問題を報告",

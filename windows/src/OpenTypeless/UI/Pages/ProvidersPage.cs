@@ -57,7 +57,7 @@ public sealed class ProvidersPage : PageBase
     /// </summary>
     protected override bool RevealForLanding(string section, string? row)
     {
-        if (row != null || ProviderIdExtensions.All.FirstOrDefault(p => p.DisplayName() == section) is not { } id) return false;
+        if (row != null || ProviderIdExtensions.All.Cast<ProviderId?>().FirstOrDefault(p => p!.Value.DisplayName() == section) is not { } id) return false;
         if (_shown.Contains(id) && _expanded.Contains(id)) return false;
         _shown.Add(id);
         _expanded.Add(id);

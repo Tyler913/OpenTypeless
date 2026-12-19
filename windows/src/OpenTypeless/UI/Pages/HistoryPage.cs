@@ -1211,9 +1211,9 @@ public sealed class HistoryPage : PageBase
             var icon = Ui.Icon(glyph, IconSize.Small, Sheet.SecondaryBrush);
             icon.VerticalAlignment = VerticalAlignment.Center;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            var words = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
-            words.VerticalAlignment = VerticalAlignment.Center;
-            facts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, words } });
+            var fact = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
+            fact.VerticalAlignment = VerticalAlignment.Center;
+            facts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } });
         }
         var header = new Grid
         {

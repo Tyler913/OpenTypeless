@@ -89,8 +89,13 @@ REQUIRED_TOKENS = {
 }
 # Tokens one platform must define (and only it, PLATFORM_ONLY): macOS' raised cards on their canvas (Windows uses the
 # system's card brushes on Mica) and its own switch (WO-37; Windows' ToggleSwitch draws from the accent ramp).
+# Round 11 (design-direction-round11.md §3): the quiet sheet's colours on the settings pages. macOS-only until the Windows
+# half defines the same names (`sheet.*`, the same values): then they move to REQUIRED_TOKENS.
+SHEET_TOKENS = {"sheet.page", "sheet.hairline", "sheet.primary", "sheet.secondary", "sheet.controlFill",
+                "sheet.controlFillHover", "sheet.accent", "sheet.onAccent", "sheet.switchOff", "sheet.switchOffKnob"}
 REQUIRED_PLATFORM_TOKENS = {
-    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card"},
+    "macOS": {"accent.system", "switch.on", "switch.off", "switch.offKnob", "surface.canvas", "surface.card", "surface.sidebar", "shadow.card",
+              *SHEET_TOKENS},
     "Windows": set(),
 }
 # Tokens whose opacity may differ between the platforms (their colours must still match).
@@ -123,6 +128,15 @@ PLATFORM_METRICS = {
 # Numbers only one platform has: macOS' banner radius, Windows 11's overlay radius. (A card's radius, `radius.card`, and
 # the row icon's tile, `radius.tile`, are the same on both since WO-32.)
 PLATFORM_ONLY_METRICS = {"radius.banner": "macOS", "radius.overlay": "Windows", "radius.hueTileSmall": "macOS"}
+# Round 11 (design-direction-round11.md §1–2): the quiet sheet's measures and its three text styles, macOS-only until the
+# Windows half defines the same names; then they move to REQUIRED_METRICS (or PLATFORM_METRICS where px and pt differ).
+SHEET_METRICS = (
+    "sheet.columnMax", "sheet.padding", "sheet.twoColumnsFrom", "sheet.gutter", "sheet.singleColumnMax", "sheet.titleTop",
+    "sheet.titleBottom", "sheet.labelGap", "sheet.foldIndent", "sheet.controlHeight", "sheet.controlRadius",
+    "sheet.controlGap", "sheet.switchWidth", "sheet.switchHeight", "sheet.switchKnob",
+    "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
+)
+PLATFORM_ONLY_METRICS.update({name: "macOS" for name in SHEET_METRICS})
 # Every number both platforms must define.
 REQUIRED_METRICS = {
     *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),

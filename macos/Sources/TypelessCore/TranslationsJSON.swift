@@ -7852,6 +7852,15 @@ extension Translations {
     "ru": "Ничего не найдено по запросу «{0}»",
     "fr": "Rien ne correspond à « {0} »",
     "de": "Nichts passt zu „{0}“"
+  },
+  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page.": {
+    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは下の強さで決まり（「語彙とスタイル」でも変更できます）、アプリごとの設定は「アプリ」ページで行えます。",
+    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 아래 강도로 정하고('어휘 및 스타일'에서도 변경 가능), 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
+    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide la intensidad de abajo (también en Vocabulario y estilo); cada app puede tener la suya en la página Apps.",
+    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade abaixo (também em Vocabulário e estilo); cada app pode ter a sua na página Apps.",
+    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень ниже (её можно изменить и в разделе «Словарь и стиль»); для отдельного приложения — на странице «Приложения».",
+    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. L’intensité ci-dessous règle à quel point il le modifie (aussi dans Vocabulaire et style) ; une app peut avoir la sienne dans la page Apps.",
+    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke darunter fest (auch unter Vokabular & Stil); eine App kann auf der Seite Apps ihre eigene haben."
   }
 }
 

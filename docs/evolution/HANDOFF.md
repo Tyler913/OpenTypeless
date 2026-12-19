@@ -227,3 +227,21 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
 - Owner asked to release after 9c without another fix loop. The 9c must-fixes (truncation in de/fr, Windows dark
   sidebar glyphs, macOS Apps picker widths, Models fallbacks chip, seeded History timing for pictures) are the starting
   list for round 10.
+
+## Round 10 (2.15.1): keep the 2.15.0 look, fix the freeze, heatmap up, a real log
+
+- Dec 19: Tyler preferred the 2.15.0 design to every mockup (A–F on the design canvas), so the redesign is dropped.
+- Home: the activity grid moved from the page's end to right under the stat tiles (both apps), so it shows without
+  scrolling at the default window size.
+- Freeze: a live `sample` of a hung 2.15.0 showed the main thread stuck for good in `AVAudioEngine.inputNode` during
+  `startRecording` (AVFAudio polling CoreAudio for sub-devices, coreaudiod at 65% CPU, the engine's configuration handler
+  waiting on its lock). macOS `AudioRecorder` now does every engine call on its own serial queue with a 4 s start and
+  1.5 s stop limit, gives up a stuck queue, and fails the start with a message (the Windows recorder already worked this
+  way). PR #85 (warm-mic backoff) is still open and touches the same files; it predates this cause.
+- Log: daily `logs/app-YYYY-MM-DD.log` kept 7 days (5 MB a day), a hang watch that writes while the main thread is
+  still stuck (2/10/30 s, then every minute) with the step it was in (`AppLog.step`/`during`), a "last responsive"
+  heartbeat for the unclean-exit line, and new events: hotkey, paste, network requests, sleep/wake, audio devices,
+  microphone open times. macOS event-tap health check every 3 s; Windows hook heals a stuck key-down and re-hooks on
+  resume/unlock.
+- Not done: the macOS event tap still runs on the main run loop (moving it to its own thread is the next step if lag
+  remains).

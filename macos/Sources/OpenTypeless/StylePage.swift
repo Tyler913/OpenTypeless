@@ -124,6 +124,8 @@ struct StylePage: View {
                     Text(exported ? L("已导出", "Exported") : L("导出", "Export"))
                 }
             }
+            // Its chevron says there's a choice of format, as Windows' Export shows one.
+            .menuIndicator(.visible)
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
         }

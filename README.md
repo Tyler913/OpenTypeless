@@ -110,7 +110,7 @@ After that, the app updates itself.
 - Audio and text go only to the providers you set up. Besides that, the app only checks GitHub for updates once a day and downloads OpenRouter's public price list. Live preview on Windows uses Windows speech recognition, which follows its own online setting.
 - Keys, settings and history stay on your computer. Recordings are kept for a month by default; you choose how long.
 - Password fields are never read. Using the text around your cursor to spell names is off unless you turn it on.
-- OpenTypeless keeps a small log on your computer (`app.log`, at most 2 MB) of what happened: timings, error codes and settings by name, never what you said, your clipboard or your keys. The log isn't sent anywhere; **Copy diagnostics** in General → Updates puts a report on your clipboard for you to paste into a bug report if you choose.
+- OpenTypeless keeps a log on your computer (a file a day in the `logs` folder, kept for 7 days, at most 5 MB a day) of what happened: timings, error codes and settings by name, never what you said, your clipboard or your keys. The log isn't sent anywhere; **Copy diagnostics** in General → Updates puts a report on your clipboard for you to paste into a bug report if you choose.
 
 ## Development
 

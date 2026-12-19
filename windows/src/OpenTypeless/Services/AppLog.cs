@@ -204,7 +204,7 @@ public static partial class AppLog
         }
         var now = Now;
         var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(now)).TotalSeconds;
-        var names = Directory.EnumerateFiles(folder).Select(Path.GetFileName).OfType<string>();
+        var names = Directory.EnumerateFiles(folder).Select(path => Path.GetFileName(path));
         foreach (var name in Diagnostics.ExpiredLogFiles(names, now, offset))
         {
             try { File.Delete(Path.Combine(folder, name)); } catch (Exception) { }
@@ -223,7 +223,7 @@ public static partial class AppLog
             try
             {
                 if (!Directory.Exists(LogFolder)) return tail;
-                var names = Directory.EnumerateFiles(LogFolder).Select(Path.GetFileName).OfType<string>()
+                var names = Directory.EnumerateFiles(LogFolder).Select(path => Path.GetFileName(path))
                     .Where(name => Diagnostics.LogDayOfFile(name) != null)
                     .OrderByDescending(name => name, StringComparer.Ordinal);
                 foreach (var name in names)

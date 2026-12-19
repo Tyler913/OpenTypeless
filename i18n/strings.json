@@ -7774,5 +7774,41 @@
     "ru": "Микрофон не отвечает. Звук macOS занят, попробуйте ещё раз чуть позже",
     "fr": "Le micro ne répond pas. L’audio de macOS est occupé, réessayez dans un instant",
     "de": "Das Mikrofon reagiert nicht. Der Ton von macOS ist ausgelastet, versuche es gleich noch einmal"
+  },
+  "Match spacing, capitals and punctuation": {
+    "ja": "スペース、大文字、句読点を合わせる",
+    "ko": "띄어쓰기, 대소문자, 문장부호 맞추기",
+    "es": "Ajusta espacios, mayúsculas y puntuación",
+    "pt": "Ajusta espaços, maiúsculas e pontuação",
+    "ru": "Подгоняет пробелы, заглавные буквы и знаки препинания",
+    "fr": "Ajuste espaces, majuscules et ponctuation",
+    "de": "Passt Leerzeichen, Großschreibung und Satzzeichen an"
+  },
+  "Show words in the capsule as you speak": {
+    "ja": "話している間、カプセルに言葉を表示",
+    "ko": "말하는 동안 캡슐에 단어 표시",
+    "es": "Muestra las palabras en la cápsula mientras hablas",
+    "pt": "Mostra as palavras na cápsula enquanto você fala",
+    "ru": "Показывает слова в капсуле, пока вы говорите",
+    "fr": "Affiche les mots dans la capsule pendant que vous parlez",
+    "de": "Zeigt die Wörter in der Kapsel, während Sie sprechen"
+  },
+  "Starts recording faster": {
+    "ja": "録音がすぐに始まります",
+    "ko": "녹음이 더 빨리 시작됩니다",
+    "es": "La grabación empieza antes",
+    "pt": "A gravação começa mais rápido",
+    "ru": "Запись начинается быстрее",
+    "fr": "L’enregistrement démarre plus vite",
+    "de": "Die Aufnahme startet schneller"
+  },
+  "Used to work out time saved": {
+    "ja": "節約できた時間の計算に使います",
+    "ko": "절약한 시간을 계산하는 데 쓰입니다",
+    "es": "Sirve para calcular el tiempo ahorrado",
+    "pt": "Usado para calcular o tempo economizado",
+    "ru": "Нужна для подсчёта сэкономленного времени",
+    "fr": "Sert à calculer le temps gagné",
+    "de": "Damit wird die gesparte Zeit berechnet"
   }
 }

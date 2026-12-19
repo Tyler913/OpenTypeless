@@ -728,8 +728,8 @@ private struct VocabularyList<Transfer: View>: View {
     }
 }
 
-/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, shown while the pointer is over the row (and
-/// always there for the keyboard and VoiceOver).
+/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, faint at rest (it is the row's only control,
+/// round-11a judge) and full while the pointer is over the row.
 private struct VocabularyRow: View {
     let term: String
     let onRemove: () -> Void
@@ -745,13 +745,16 @@ private struct VocabularyRow: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(Sheet.secondary)
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering ? 1 : VocabularyRow.restOpacity)
             .help(L("移除 \(term)", "Remove \(term)"))
             .accessibilityLabel(L("移除 \(term)", "Remove \(term)"))
         }
         .onHover { hovering = $0 }
         .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
     }
+
+    /// The ✕ at rest, as Windows' TermRow.
+    static let restOpacity = 0.45
 }
 
 /// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in

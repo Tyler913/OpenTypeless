@@ -479,14 +479,14 @@ public sealed class StylePage : PageBase
     };
 
     /// <summary>
-    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, shown while the
-    /// pointer is over the row or the ✕ has the keyboard focus (always there for Narrator).
+    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, faint at rest (it
+    /// is the row's only control, round-11a judge) and full while the pointer is over the row or the ✕ has the focus.
     /// </summary>
     private CardRow TermRow(string term, int index)
     {
         var remove = IconButton(Glyphs.Cancel, L($"移除 {term}", $"Remove {term}"));
         ToolTipService.SetToolTip(remove, L($"移除 {term}", $"Remove {term}"));
-        remove.Opacity = 0;
+        remove.Opacity = TermRemoveRestOpacity;
         remove.Click += (_, _) => RemoveTerm(index);
         var row = new CardRow { Title = term, Trailing = remove };
         var hovering = false;
@@ -498,15 +498,18 @@ public sealed class StylePage : PageBase
         row.PointerExited += (_, _) =>
         {
             hovering = false;
-            remove.Opacity = 0;
+            remove.Opacity = TermRemoveRestOpacity;
         };
         remove.GotFocus += (_, _) => remove.Opacity = 1;
         remove.LostFocus += (_, _) =>
         {
-            if (!hovering) remove.Opacity = 0;
+            if (!hovering) remove.Opacity = TermRemoveRestOpacity;
         };
         return row;
     }
+
+    /// <summary>The ✕ at rest, as macOS' VocabularyRow.</summary>
+    private const double TermRemoveRestOpacity = 0.45;
 
     // MARK: Import and export
 

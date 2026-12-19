@@ -206,7 +206,8 @@ private struct AppProfileRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(AppProfileFold.summary(profile))
+        // The app's name and what it matches (its bundle ID) in the tooltip, as the fold's last row shows it quietly.
+        .help(profile.name + " (" + profile.app + ")\n" + AppProfileFold.summary(profile))
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
         .accessibilityHint(AppProfileFold.summary(profile))
@@ -438,12 +439,13 @@ private struct AppProfileFold: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row.
+    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID in tertiary
+    /// text, a caption of the row rather than a value of its own (round 13a: in secondary it read as a row of its own).
     private var footer: some View {
         HStack(spacing: Space.s) {
             Text(profile.app)
                 .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
+                .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)

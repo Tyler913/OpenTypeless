@@ -156,7 +156,8 @@ public sealed class AppsPage : PageBase
         _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile), TextRole.Detail, Sheet.SecondaryBrush);
         var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
-        ToolTipService.SetToolTip(button, profile.Name);
+        // The app's name and what it matches (its executable) in the tooltip, as the fold's last row shows it quietly.
+        ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.App})");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, profile.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
         var id = profile.Id;
@@ -398,8 +399,9 @@ internal sealed class AppProfileFold : UserControl
         };
         _preferences = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { titleLine, _instructions } };
 
-        // The last row: what the profile matches (selectable) and Remove, quiet.
-        var executable = Ui.Text(profile.App, TextRole.Detail, Sheet.SecondaryBrush);
+        // The last row: what the profile matches (selectable) and Remove, quiet. The executable in tertiary text, a caption
+        // of the row rather than a value of its own (round 13a: in secondary it read as a row of its own). As macOS.
+        var executable = Ui.Text(profile.App, TextRole.Detail, Ui.Tertiary);
         executable.IsTextSelectionEnabled = true;
         executable.TextTrimming = TextTrimming.CharacterEllipsis;
         executable.VerticalAlignment = VerticalAlignment.Center;

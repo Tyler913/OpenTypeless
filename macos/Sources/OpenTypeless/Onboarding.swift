@@ -601,7 +601,7 @@ private struct ModelSummary: View {
         let models = Onboarding.models(for: provider)
         VStack(alignment: .leading, spacing: Space.s) {
             Card {
-                row(icon: "waveform", title: L("语音转文字", "Speech-to-text"), model: models.stt)
+                row(icon: "waveform", title: L("语音转文字", "Speech to text"), model: models.stt)
                 CardDivider(inset: Self.textInset)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }

@@ -160,7 +160,7 @@ struct HistoryPage: View {
     /// Transcribe File…: the head's action, and the empty page's.
     private var transcribeButton: some View {
         Button { picking = true } label: {
-            Label(L("转写文件…", "Transcribe File…"), systemImage: "doc.badge.plus").lineLimit(1)
+            Label(L("转写文件…", "Transcribe file…"), systemImage: "doc.badge.plus").lineLimit(1)
         }
         .fixedSize()
         .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -1206,7 +1206,7 @@ private struct FileImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("转写文件", "Transcribe Files")).textStyle(.title2)
+            Text(L("转写文件", "Transcribe files")).textStyle(.title2)
             Card {
                 ScrollView {
                     VStack(spacing: 0) {

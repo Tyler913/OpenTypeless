@@ -594,7 +594,7 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, _provider),
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech to text"), stt, _provider),
                 new CardDivider { Inset = CardRow.TextInsetWithIcon },
                 ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },

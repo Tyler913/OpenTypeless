@@ -340,7 +340,7 @@ public sealed class HistoryPage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.RowTitle) },
+                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe file…"), TextRole.RowTitle) },
             },
         };
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -1887,7 +1887,7 @@ public sealed class HistoryPage : PageBase
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = L("转写文件", "Transcribe Files"),
+                Title = L("转写文件", "Transcribe files"),
                 Content = content,
                 PrimaryButtonText = L("开始转写", "Transcribe"),
                 CloseButtonText = L("取消", "Cancel"),

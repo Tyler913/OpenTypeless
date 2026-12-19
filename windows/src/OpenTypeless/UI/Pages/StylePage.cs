@@ -76,7 +76,7 @@ public sealed class StylePage : PageBase
     private readonly TextBox _styleNote;
     /// <summary>The note and its buttons, under the switch and set in to its title, shown while learning is on.</summary>
     private readonly StackPanel _styleDetails;
-    private readonly Button _learnNow = new() { Content = L("立即学习", "Learn Now") };
+    private readonly Button _learnNow = new() { Content = L("立即学习", "Learn now") };
     private readonly Button _clearStyle = new() { Content = L("清除", "Clear") };
     private readonly ProgressRing _learning = new() { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
 
@@ -717,7 +717,7 @@ public sealed class StylePage : PageBase
         _snippets.Body.Clear();
         var snippets = _settings.Snippets;
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
-        var add = new Button { Content = L("添加快捷短语", "Add Snippet"), IsEnabled = !addingNew };
+        var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
         add.Click += (_, _) => Edit(new Snippet());
         _snippets.Body.Add(new CardRow
         {

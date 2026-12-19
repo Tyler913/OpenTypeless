@@ -26,7 +26,7 @@ struct ProvidersPage: View {
     var body: some View {
         PageScaffold(page: .providers,
                      help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                             "Add API keys. Speech-to-text and clean-up can use different providers.")
+                             "Add API keys. Speech to text and clean-up can use different providers.")
                          + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                        "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
@@ -171,7 +171,7 @@ extension ProviderGroup {
     /// The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.
     var title: String {
         switch self {
-        case .both: return L("语音转文字和文字整理", "Speech-to-text and clean-up")
+        case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
         case .local: return L("本机或自建服务", "On this computer or your own server")
@@ -401,7 +401,7 @@ private struct ProviderRow: View {
         case (false, true): return L("用于文字整理", "Used for clean-up")
         case (false, false):
             if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
-            return id.supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
+            return id.supportsSTT ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only")
         }
     }
 

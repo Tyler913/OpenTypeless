@@ -28,7 +28,7 @@ public sealed class ProvidersPage : PageBase
     private readonly HashSet<ProviderId> _shown;
 
     public ProvidersPage(SettingsWindow window) : base(SettingsPage.Providers, help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                                                                                     "Add API keys. Speech-to-text and clean-up can use different providers.")
+                                                                                     "Add API keys. Speech to text and clean-up can use different providers.")
                                                                                    + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                                                                                 "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
@@ -266,7 +266,7 @@ public sealed class ProvidersPage : PageBase
     /// <summary>The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.</summary>
     internal static string GroupTitle(ProviderGroup group) => group switch
     {
-        ProviderGroup.Both => L("语音转文字和文字整理", "Speech-to-text and clean-up"),
+        ProviderGroup.Both => L("语音转文字和文字整理", "Speech to text and clean-up"),
         ProviderGroup.Chat => L("文字整理", "Clean-up"),
         ProviderGroup.Speech => L("语音转文字", "Speech to text"),
         _ => L("本机或自建服务", "On this computer or your own server"),
@@ -429,7 +429,7 @@ internal sealed class ProviderRow : UserControl
         if (stt) return L("用于语音转文字", "Used for speech-to-text");
         if (chat) return L("用于文字整理", "Used for clean-up");
         if (_id.SupportsStt() && _id.SupportsChat()) return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up");
-        return _id.SupportsStt() ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only");
+        return _id.SupportsStt() ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only");
     }
 
     /// <summary>A field at a row's end on the sheet (round 11 §2): its fill from the page's resources, 26 tall, the row's text size.</summary>

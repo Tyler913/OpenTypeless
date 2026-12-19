@@ -1472,15 +1472,6 @@ extension Translations {
     "fr": "Tester",
     "de": "Testen"
   },
-  "Speech-to-text": {
-    "ja": "文字起こし",
-    "ko": "음성 인식",
-    "es": "Voz a texto",
-    "pt": "Voz para texto",
-    "ru": "Распознавание речи",
-    "fr": "Transcription",
-    "de": "Spracherkennung"
-  },
   "Speech to text": {
     "ja": "文字起こし",
     "ko": "음성 인식",
@@ -1877,7 +1868,7 @@ extension Translations {
     "fr": "Ce qui est appris sur votre façon d'écrire s'affiche ici. Vous pouvez aussi le modifier.",
     "de": "Hier erscheint, was über deinen Schreibstil gelernt wurde. Du kannst es auch bearbeiten."
   },
-  "Learn Now": {
+  "Learn now": {
     "ja": "今すぐ学習",
     "ko": "지금 학습",
     "es": "Aprender ahora",
@@ -2102,7 +2093,7 @@ extension Translations {
     "fr": "Vocabulaire et style",
     "de": "Vokabular & Stil"
   },
-  "Add API keys. Speech-to-text and clean-up can use different providers.": {
+  "Add API keys. Speech to text and clean-up can use different providers.": {
     "ja": "API キーを追加します。文字起こしと整形には別々のプロバイダを使えます。",
     "ko": "API 키를 추가하세요. 음성 인식과 다듬기에 서로 다른 제공업체를 쓸 수 있습니다.",
     "es": "Añade claves de API. Voz a texto y limpieza pueden usar proveedores distintos.",
@@ -3344,7 +3335,7 @@ extension Translations {
     "fr": "Son enregistrement est aussi supprimé : impossible de la retranscrire ensuite.",
     "de": "Die Aufnahme wird mitgelöscht und kann nicht neu transkribiert werden."
   },
-  "Transcribe File…": {
+  "Transcribe file…": {
     "ja": "ファイルを文字起こし…",
     "ko": "파일 변환…",
     "es": "Transcribir archivo…",
@@ -3380,7 +3371,7 @@ extension Translations {
     "fr": "Déposez des fichiers audio ou vidéo pour les transcrire",
     "de": "Audio- oder Videodateien ablegen, um sie zu transkribieren"
   },
-  "Transcribe Files": {
+  "Transcribe files": {
     "ja": "ファイルを文字起こし",
     "ko": "파일 변환",
     "es": "Transcribir archivos",
@@ -4091,7 +4082,7 @@ extension Translations {
     "fr": "Par exemple, dites « mon e-mail » pour insérer name@example.com",
     "de": "Sag zum Beispiel „meine E-Mail“, um name@example.com einzufügen"
   },
-  "Add Snippet": {
+  "Add snippet": {
     "ja": "スニペットを追加",
     "ko": "스니펫 추가",
     "es": "Añadir fragmento",
@@ -4199,7 +4190,7 @@ extension Translations {
     "fr": "Bloc-notes",
     "de": "Notizblock"
   },
-  "New Note": {
+  "New note": {
     "ja": "新規メモ",
     "ko": "새 메모",
     "es": "Nueva nota",
@@ -4244,7 +4235,7 @@ extension Translations {
     "fr": "Créée : {0}",
     "de": "Erstellt: {0}"
   },
-  "Copy Note": {
+  "Copy note": {
     "ja": "メモをコピー",
     "ko": "메모 복사",
     "es": "Copiar nota",
@@ -4253,7 +4244,7 @@ extension Translations {
     "fr": "Copier la note",
     "de": "Notiz kopieren"
   },
-  "Delete Note": {
+  "Delete note": {
     "ja": "メモを削除",
     "ko": "메모 삭제",
     "es": "Eliminar nota",
@@ -5423,7 +5414,7 @@ extension Translations {
     "fr": "Fonctionne sur cet ordinateur ; aucune clé API requise",
     "de": "Läuft auf diesem Computer; kein API-Schlüssel nötig"
   },
-  "Speech-to-text and clean-up": {
+  "Speech to text and clean-up": {
     "ja": "音声認識と整形",
     "ko": "음성 인식 및 정리",
     "es": "Voz a texto y limpieza",
@@ -5432,7 +5423,7 @@ extension Translations {
     "fr": "Transcription et nettoyage",
     "de": "Spracherkennung und Bereinigung"
   },
-  "Speech-to-text only": {
+  "Speech to text only": {
     "ja": "音声認識のみ",
     "ko": "음성 인식 전용",
     "es": "Solo voz a texto",

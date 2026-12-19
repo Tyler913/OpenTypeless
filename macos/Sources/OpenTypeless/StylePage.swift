@@ -115,8 +115,11 @@ struct StylePage: View {
                     Text(exported ? L("已导出", "Exported") : L("导出", "Export"))
                 }
             }
-            // Its chevron says there's a choice of format, as Windows' Export shows one.
-            .menuIndicator(.visible)
+            // Its chevron says there's a choice of format, as Windows' Export shows one: drawn by the sheet's pop-up look
+            // (round 13a: the system indicator didn't show on the sheet's button, so macOS read "Export", Windows "Export ⌄").
+            .menuStyle(.button)
+            .buttonStyle(SheetButtonStyle(popUp: true))
+            .menuIndicator(.hidden)
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
         }
@@ -240,7 +243,7 @@ private struct StyleSection: View {
                                               "What's learned about how you write shows here. You can edit it too."),
                                height: 120)
                     HStack(spacing: Space.s) {
-                        Button(L("立即学习", "Learn Now")) { learner.learnNow() }
+                        Button(L("立即学习", "Learn now")) { learner.learnNow() }
                             .disabled(learner.isLearning)
                         Button(L("清除", "Clear")) { learner.clear() }
                             .disabled(learner.isLearning || settings.styleNote.isEmpty)
@@ -711,7 +714,7 @@ private struct SnippetList: View {
         CardRow(icon: "text.insert", title: Self.count(settings.snippets.count),
                 subtitle: settings.snippets.isEmpty
                     ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : nil) {
-            Button(L("添加快捷短语", "Add Snippet")) { editing = Snippet(trigger: "", expansion: "") }
+            Button(L("添加快捷短语", "Add snippet")) { editing = Snippet(trigger: "", expansion: "") }
                 .rowButton()
                 .disabled(addingNew)
         }

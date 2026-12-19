@@ -11,8 +11,8 @@ import UniformTypeIdentifiers
 /// The Models page as a quiet sheet of one column (round 11 §4): a section for each step of the pipeline, speech to text
 /// then clean-up, each led by the model it uses (the provider's mark, the model's short name, the provider and its price
 /// under it, Change opening the picker), then the step's few everyday settings, and everything else (hosts, prices to
-/// enter, backups, offline recognition) folded under the step's More options. A provider a step uses without a key is a
-/// flat warning above the steps, with Add key; spending is the last section.
+/// enter, backups, offline recognition) folded under the step's More options. The providers the steps use without a key
+/// are one flat warning above the steps, with Add key; spending is the last section.
 struct ModelsPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -42,16 +42,12 @@ struct ModelsPage: View {
             Button(Self.keysLink) { navigation.page = .providers }
                 .buttonStyle(SheetLinkButtonStyle(style: .body))
         } content: {
-            // A provider a step uses with no key yet: a flat warning each, above the steps (round 11 §1).
-            if !missingKeys.isEmpty {
-                VStack(alignment: .leading, spacing: Space.s) {
-                    ForEach(missingKeys) { id in
-                        Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
-                               text: L("\(id.displayName) 还没有配置 API Key", "\(id.displayName) has no API key yet")) {
-                            Button(L("去填写", "Add key")) {
-                                navigation.land(on: SettingsAnchor(page: .providers, section: id.displayName, scrollID: id.id))
-                            }
-                        }
+            // The providers the steps use with no key yet: one flat warning naming them all, above the steps, its Add key
+            // landing on the first (round 11a M6: one hairline box, not one per provider).
+            if let first = missingKeys.first {
+                Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: Self.missingKeysLine(missingKeys)) {
+                    Button(missingKeys.count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key")) {
+                        navigation.land(on: SettingsAnchor(page: .providers, section: first.displayName, scrollID: first.id))
                     }
                 }
             }
@@ -392,6 +388,19 @@ struct ModelsPage: View {
     }
 
     /// The providers a step uses that have no key yet, each once: a warning each above the steps, with Add key.
+    /// "OpenRouter has no API key yet", "OpenRouter and Groq have no API key yet", or for more the count and the names.
+    static func missingKeysLine(_ ids: [ProviderID]) -> String {
+        let names = ids.map(\.displayName)
+        switch names.count {
+        case 1: return L("\(names[0]) 还没有配置 API Key", "\(names[0]) has no API key yet")
+        case 2: return L("\(names[0]) 和 \(names[1]) 还没有配置 API Key", "\(names[0]) and \(names[1]) have no API key yet")
+        default:
+            let count = names.count
+            let list = names.joined(separator: L("、", ", "))
+            return L("\(count) 个服务商还没有配置 API Key：\(list)", "\(count) providers have no API key yet: \(list)")
+        }
+    }
+
     private var missingKeys: [ProviderID] {
         var ids: [ProviderID] = []
         func need(_ id: ProviderID, _ used: Bool) {

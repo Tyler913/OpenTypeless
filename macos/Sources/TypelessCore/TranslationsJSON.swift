@@ -7870,6 +7870,33 @@ extension Translations {
     "ru": "Ключ {0}",
     "fr": "Clé {0}",
     "de": "Schlüssel {0}"
+  },
+  "Add keys": {
+    "ja": "キーを追加",
+    "ko": "키 추가",
+    "es": "Añadir claves",
+    "pt": "Adicionar chaves",
+    "ru": "Добавить ключи",
+    "fr": "Ajouter les clés",
+    "de": "Schlüssel hinzufügen"
+  },
+  "{0} and {1} have no API key yet": {
+    "ja": "{0} と {1} の API キーがまだ設定されていません",
+    "ko": "{0}와(과) {1}에 아직 API 키가 없습니다",
+    "es": "{0} y {1} aún no tienen clave de API",
+    "pt": "{0} e {1} ainda não têm chave de API",
+    "ru": "У {0} и {1} ещё нет API-ключа",
+    "fr": "{0} et {1} n’ont pas encore de clé API",
+    "de": "{0} und {1} haben noch keinen API-Schlüssel"
+  },
+  "{0} providers have no API key yet: {1}": {
+    "ja": "{0} 件のサービスに API キーがまだ設定されていません：{1}",
+    "ko": "{0}개 서비스에 아직 API 키가 없습니다: {1}",
+    "es": "{0} proveedores aún no tienen clave de API: {1}",
+    "pt": "{0} provedores ainda não têm chave de API: {1}",
+    "ru": "У {0} провайдеров ещё нет API-ключа: {1}",
+    "fr": "{0} fournisseurs n’ont pas encore de clé API : {1}",
+    "de": "{0} Anbieter haben noch keinen API-Schlüssel: {1}"
   }
 }
 

@@ -38,7 +38,8 @@ public sealed class ProvidersPage : PageBase
         // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
         _expanded = new[] { _settings.SttProvider, _settings.PolishProvider }
             .Where(id => _settings.IsInUse(id) && !_settings.IsConfigured(id)).ToHashSet();
-        _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).ToHashSet();
+        // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
+        _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).Concat(UISnapshots.CrowdedProviders).ToHashSet();
         Render();
         _settings.PropertyChanged += OnSettingsChanged;
     }
@@ -49,6 +50,12 @@ public sealed class ProvidersPage : PageBase
         DispatcherQueue.TryEnqueue(() => _rows.ForEach(r => r.RefreshHeader()));
 
     private static string YourProvidersTitle => L("你的服务商", "Your providers");
+
+    /// <summary>A provider list's search field's placeholder (WO-51).</summary>
+    private static string SearchPrompt => L("搜索服务商", "Search providers");
+
+    /// <summary>What a list's search field finds a provider by: its name, what it does and its identifier (as macOS).</summary>
+    private static string SearchText(ProviderId id) => $"{id.DisplayName()} {GroupTitle(id.Group())} {id.RawValue()}";
 
     /// <summary>
     /// A landing on a provider (Home's Fix, Models' Add key: the provider's name as the section) opens its row first, and
@@ -73,8 +80,17 @@ public sealed class ProvidersPage : PageBase
 
         // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
         var columns = new SheetColumns();
+        // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
+        // keeps its proportions however many providers there are. Yours open in place: room for one open (as macOS).
         var yours = new CardSection { Title = YourProvidersTitle };
-        foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local)) yours.Body.Add(Row(id, focus));
+        var yourList = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
+        foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local))
+        {
+            var row = Row(id, focus);
+            yourList.Add(row, SearchText(id));
+            if (focus == id) yourList.Reveal(row);
+        }
+        yours.Body.Add(yourList);
         columns.Left.Add(yours);
 
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
@@ -96,7 +112,9 @@ public sealed class ProvidersPage : PageBase
         if (cloud.Count > 0)
         {
             var add = new CardSection { Title = UiLines.AddProvider };
-            foreach (var id in cloud) add.Body.Add(AddRow(id));
+            var addList = new BoundedList(SearchPrompt);
+            foreach (var id in cloud) addList.Add(AddRow(id), SearchText(id));
+            add.Body.Add(addList);
             columns.Right.Add(add);
         }
         UseColumns(columns);

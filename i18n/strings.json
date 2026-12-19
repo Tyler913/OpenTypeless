@@ -6875,24 +6875,6 @@
     "fr": "{0} termes",
     "de": "{0} Begriffe"
   },
-  "{0} more": {
-    "ja": "ほか {0} 件",
-    "ko": "{0}개 더",
-    "es": "{0} más",
-    "pt": "Mais {0}",
-    "ru": "Ещё {0}",
-    "fr": "{0} de plus",
-    "de": "{0} weitere"
-  },
-  "Show all": {
-    "ja": "すべて表示",
-    "ko": "모두 보기",
-    "es": "Mostrar todo",
-    "pt": "Mostrar tudo",
-    "ru": "Показать все",
-    "fr": "Tout afficher",
-    "de": "Alle anzeigen"
-  },
   "1 snippet": {
     "ja": "スニペット 1 件",
     "ko": "스니펫 1개",
@@ -7837,5 +7819,50 @@
     "ru": "Любой сервер, совместимый с OpenAI",
     "fr": "Tout serveur compatible OpenAI",
     "de": "Jeder OpenAI-kompatible Server"
+  },
+  "Search providers": {
+    "ja": "プロバイダを検索",
+    "ko": "제공자 검색",
+    "es": "Buscar proveedores",
+    "pt": "Buscar provedores",
+    "ru": "Поиск провайдеров",
+    "fr": "Rechercher des fournisseurs",
+    "de": "Anbieter suchen"
+  },
+  "Search learned terms": {
+    "ja": "学習した語を検索",
+    "ko": "학습한 단어 검색",
+    "es": "Buscar términos aprendidos",
+    "pt": "Buscar termos aprendidos",
+    "ru": "Поиск выученных слов",
+    "fr": "Rechercher les termes appris",
+    "de": "Gelernte Begriffe suchen"
+  },
+  "Search snippets": {
+    "ja": "スニペットを検索",
+    "ko": "스니펫 검색",
+    "es": "Buscar fragmentos",
+    "pt": "Buscar atalhos de texto",
+    "ru": "Поиск фрагментов",
+    "fr": "Rechercher des extraits",
+    "de": "Textbausteine suchen"
+  },
+  "Search apps": {
+    "ja": "アプリを検索",
+    "ko": "앱 검색",
+    "es": "Buscar apps",
+    "pt": "Buscar apps",
+    "ru": "Поиск приложений",
+    "fr": "Rechercher des apps",
+    "de": "Apps suchen"
+  },
+  "Nothing matches “{0}”": {
+    "ja": "「{0}」に一致するものはありません",
+    "ko": "‘{0}’와(과) 일치하는 항목이 없습니다",
+    "es": "Nada coincide con «{0}»",
+    "pt": "Nada corresponde a “{0}”",
+    "ru": "Ничего не найдено по запросу «{0}»",
+    "fr": "Rien ne correspond à « {0} »",
+    "de": "Nichts passt zu „{0}“"
   }
 }

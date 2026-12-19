@@ -14,9 +14,6 @@ struct StylePage: View {
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
     @State private var exported = false
-    @State private var showAllLearned = false
-    /// How many learned terms show before "Show all": the newest ones.
-    private static let learnedShown = 5
 
     private struct VocabularyImport {
         let terms: [String]
@@ -85,17 +82,11 @@ struct StylePage: View {
                     help: L("粘贴后如果你改了某个识别错的词（比如把 TypeList 改成 Typeless），离开输入框或发送后会自动把它加进词汇表。能读取的输入框直接比较前后内容；读不到的（微信、Firefox、Electron 应用等）会跟随你粘贴后的按键，但用中文、日文、韩文输入法打的字跟随不了。只学发音相近的改动，不学改写、改数字和普通词替换。一切都在本机完成。",
                             "If you fix a misrecognised word after pasting (say TypeList → Typeless), it's added to the vocabulary once you leave the field or send. Where the field can be read, its text is compared; where it can't (WeChat, Firefox, Electron apps…), the keys you press after the paste are followed, though not text typed with a Chinese, Japanese or Korean input method. Only sound-alike fixes are learned, never rewrites, changed numbers or ordinary word swaps. All of it stays on this Mac."),
                     isOn: $settings.learnFromEdits)
-            let learned = Array(settings.learnedTerms.reversed())
-            ForEach(showAllLearned ? learned : Array(learned.prefix(Self.learnedShown))) { term in
-                CardDivider()
+            // WO-51: every learned term, newest first, in a list that scrolls inside the panel past about seven rows,
+            // with a search field over it once there are enough.
+            BoundedList(items: Array(settings.learnedTerms.reversed()), searchPrompt: L("搜索学到的词", "Search learned terms"),
+                        searchKey: { "\($0.term) \($0.heardAs.joined(separator: " "))" }, divided: true) { term in
                 LearnedTermRow(learned: term) { settings.forget(term) }
-            }
-            if !showAllLearned, learned.count > Self.learnedShown {
-                CardDivider()
-                CardRow(icon: "list.bullet", title: L("还有 \(learned.count - Self.learnedShown) 个", "\(learned.count - Self.learnedShown) more")) {
-                    Button(L("显示全部", "Show all")) { showAllLearned = true }
-                        .rowButton()
-                }
             }
         }
     }
@@ -572,7 +563,7 @@ private struct OverlayScrollers: NSViewRepresentable {
 
 /// The vocabulary as a sheet's rows (round 11): a field at the top that adds what's typed on Return (a pasted list is
 /// split at commas, 、 and line breaks), then a row for each term, newest first, its ✕ showing while the pointer is over
-/// it, the first `shown` and "Show all" for the rest; last, how many terms there are with Import and Export. The stored
+/// it, in a list that scrolls inside the panel past about seven rows and shows the terms like what's typed (WO-51); last, how many terms there are with Import and Export. The stored
 /// value stays the comma-separated string the prompts and `VocabularyHints` read; adding goes through
 /// `importVocabulary`, so duplicates and over-long terms are left out as an import leaves them out.
 private struct VocabularyList<Transfer: View>: View {
@@ -581,10 +572,14 @@ private struct VocabularyList<Transfer: View>: View {
     let transfer: Transfer
     @State private var entry = ""
     @State private var message: String?
-    @State private var showAll = false
     @FocusState private var fieldFocused: Bool
-    /// How many terms show before "Show all": the newest ones.
-    private static var shown: Int { 12 }
+
+    /// A term and where it is in the stored list, which removing it needs.
+    private struct IndexedTerm: Identifiable {
+        let index: Int
+        let term: String
+        var id: Int { index }
+    }
 
     var body: some View {
         let terms = Array(settings.vocabularyList.enumerated().reversed())
@@ -599,16 +594,11 @@ private struct VocabularyList<Transfer: View>: View {
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
-        ForEach(showAll ? terms : Array(terms.prefix(Self.shown)), id: \.offset) { index, term in
-            CardDivider()
-            VocabularyRow(term: term) { remove(at: index) }
-        }
-        if !showAll, terms.count > Self.shown {
-            CardDivider()
-            CardRow(icon: "list.bullet", title: L("还有 \(terms.count - Self.shown) 个", "\(terms.count - Self.shown) more")) {
-                Button(L("显示全部", "Show all")) { showAll = true }
-                    .rowButton()
-            }
+        // WO-51: every term, newest first, in a list that scrolls inside the panel past about seven rows (no Show all
+        // that ran the column down the page); what's typed in the add field finds the terms like it.
+        BoundedList(items: terms.map { IndexedTerm(index: $0.offset, term: $0.element) }, searchKey: { $0.term },
+                    query: entry, divided: true) { item in
+            VocabularyRow(term: item.term) { remove(at: item.index) }
         }
         CardDivider()
         CardRow(icon: "character.book.closed", title: StylePage.termCount(terms.count)) { transfer }
@@ -705,7 +695,7 @@ private struct VocabularyRow: View {
 }
 
 /// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in
-/// place, and a new one's editor at the end (WO-34).
+/// place, and a new one's editor at the end (WO-34). The rows are a bounded list (WO-51).
 private struct SnippetList: View {
     @ObservedObject var settings: AppSettings
     /// The snippet open in the editor; a new one isn't in the list until it's saved.
@@ -725,14 +715,16 @@ private struct SnippetList: View {
                 .rowButton()
                 .disabled(addingNew)
         }
-        ForEach(settings.snippets, id: \.id) { snippet in
+        // WO-51: the snippets in a list that scrolls inside the panel past a few rows, with room for one open editor and
+        // a search field over it once there are enough.
+        BoundedList(items: settings.snippets, searchPrompt: L("搜索快捷短语", "Search snippets"),
+                    searchKey: { "\($0.trigger) \($0.expansion)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
+                    divided: true, reveal: editing?.id) { snippet in
             if editing?.id == snippet.id {
                 // An editor is a panel of its own, not a row, under the same hairline.
-                CardDivider()
                 SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
             } else {
                 // A snippet's row leads with its trigger as a chip.
-                CardDivider()
                 SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
                     if editing?.id == snippet.id { editing = nil }
                     settings.deleteSnippet(snippet)

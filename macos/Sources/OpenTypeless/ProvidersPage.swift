@@ -36,8 +36,14 @@ struct ProvidersPage: View {
         } content: {
             // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right.
             SheetColumns {
+                // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so
+                // the page keeps its proportions however many providers there are. Yours open in place: room for one open.
                 CardSection(title: Self.yourProvidersTitle) {
-                    rows(listed.filter { $0.group != .local })
+                    BoundedList(items: listed.filter { $0.group != .local }, searchPrompt: Self.searchPrompt,
+                                searchKey: Self.searchText, maxHeight: BoundedListMetrics.tallMaxHeight,
+                                reveal: justAdded?.id) { id in
+                        providerRow(id)
+                    }
                 }
                 // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
                 // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
@@ -55,13 +61,16 @@ struct ProvidersPage: View {
                 let cloud = available.filter { $0.group != .local }
                 if !cloud.isEmpty {
                     CardSection(title: UiLines.addProvider) {
-                        addRows(cloud, afterFirst: false)
+                        BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
+                            AddProviderRow(id: id) { add(id) }
+                        }
                     }
                 }
             }
         }
         .onAppear {
-            shown = Set(ProviderID.allCases.filter(settings.isSetUp))
+            // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
+            shown = Set(ProviderID.allCases.filter(settings.isSetUp)).union(UISnapshots.crowdedProviders)
             // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
             expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
             openForLanding()
@@ -73,20 +82,32 @@ struct ProvidersPage: View {
 
     static var yourProvidersTitle: String { L("你的服务商", "Your providers") }
 
+    /// What a list's search field finds a provider by: its name, what it does and its identifier.
+    static func searchText(_ id: ProviderID) -> String {
+        "\(id.displayName) \(id.group.title) \(id.rawValue)"
+    }
+
+    static var searchPrompt: String { L("搜索服务商", "Search providers") }
+
     /// The rows of `ids`, a hairline between them.
     @ViewBuilder private func rows(_ ids: [ProviderID]) -> some View {
         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
             if index > 0 { CardDivider() }
-            ProviderRow(settings: settings, id: id, expanded: Binding(
-                get: { expanded.contains(id) },
-                set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-            ), focusKey: justAdded == id, onRemove: {
-                shown.remove(id)
-                expanded.remove(id)
-            })
-            // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
-            .id(id.id)
+            providerRow(id)
         }
+    }
+
+    /// A provider set up, opening in place.
+    private func providerRow(_ id: ProviderID) -> some View {
+        ProviderRow(settings: settings, id: id, expanded: Binding(
+            get: { expanded.contains(id) },
+            set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
+        ), focusKey: justAdded == id, onRemove: {
+            shown.remove(id)
+            expanded.remove(id)
+        })
+        // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
+        .id(id.id)
     }
 
     /// A row with Add for each of `ids`, a hairline between them (and above the first, `afterFirst`, below other rows).

@@ -473,6 +473,24 @@ final class AppSettings: ObservableObject {
         appProfiles = profiles
     }
 
+    /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
+    /// with, shown in place of the saved ones; the learned terms, snippets and apps aren't saved. The vocabulary is a
+    /// stored setting, so the closure returned puts it back (and the rest) once the pictures are taken.
+    func showCrowdedSamples(vocabulary terms: [String], learned: [LearnedTerm], snippets crowdedSnippets: [Snippet],
+                            profiles: [AppProfile]) -> () -> Void {
+        let saved = (vocabulary, learnedTerms, snippets, appProfiles)
+        vocabulary = terms.joined(separator: ", ")
+        learnedTerms = learned
+        snippets = crowdedSnippets
+        showSampleAppProfiles(profiles)
+        return { [self] in
+            vocabulary = saved.0
+            learnedTerms = saved.1
+            snippets = saved.2
+            appProfiles = saved.3
+        }
+    }
+
     private func saveAppProfiles() {
         guard !appProfilesAreSamples else { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(appProfiles), forKey: "appProfiles")

@@ -4766,15 +4766,6 @@ extension Translations {
     "fr": "Apps",
     "de": "Apps"
   },
-  "No app profiles yet": {
-    "ja": "アプリ別の設定はまだありません",
-    "ko": "아직 앱별 설정이 없습니다",
-    "es": "Aún no hay perfiles de apps",
-    "pt": "Ainda não há perfis de apps",
-    "ru": "Профилей приложений пока нет",
-    "fr": "Aucun profil d’app pour l’instant",
-    "de": "Noch keine App-Profile"
-  },
   "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.": {
     "ja": "アプリを追加すると、そのアプリ専用の設定を使えます。たとえば Slack では話し終えたらすぐ送信、メールアプリではよりていねいな口調に。それ以外のアプリではいつもの設定が使われます。",
     "ko": "앱을 추가하면 그 앱만의 설정을 쓸 수 있습니다. 예를 들어 Slack에서는 말하자마자 바로 보내고, 메일 앱에서는 더 격식 있는 어조로. 다른 앱에서는 평소 설정이 그대로 적용됩니다.",
@@ -7861,6 +7852,15 @@ extension Translations {
     "ru": "После",
     "fr": "Après",
     "de": "Nachher"
+  },
+  "App profiles": {
+    "ja": "アプリ別の設定",
+    "ko": "앱별 설정",
+    "es": "Perfiles de apps",
+    "pt": "Perfis de apps",
+    "ru": "Профили приложений",
+    "fr": "Profils d’apps",
+    "de": "App-Profile"
   }
 }
 

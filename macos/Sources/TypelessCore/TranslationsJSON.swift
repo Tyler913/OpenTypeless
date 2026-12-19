@@ -7861,6 +7861,15 @@ extension Translations {
     "ru": "Профили приложений",
     "fr": "Profils d’apps",
     "de": "App-Profile"
+  },
+  "Key {0}": {
+    "ja": "キー {0}",
+    "ko": "키 {0}",
+    "es": "Clave {0}",
+    "pt": "Chave {0}",
+    "ru": "Ключ {0}",
+    "fr": "Clé {0}",
+    "de": "Schlüssel {0}"
   }
 }
 

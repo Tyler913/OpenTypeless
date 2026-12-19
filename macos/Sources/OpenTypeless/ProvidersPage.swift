@@ -176,7 +176,7 @@ private struct ProviderRow: View {
                     ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                        Text(subtitle).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
                     }
                     Spacer(minLength: Space.l)
                     status
@@ -224,16 +224,16 @@ private struct ProviderRow: View {
         } else if let testResult, !testResult.ok {
             TintedStatus(text: UiLines.failing, symbol: "xmark.octagon.fill", color: .red)
         } else if id.requiresKey {
-            SheetStatus(text: L("已填写 Key", "Key set"))
+            // The key's last four stand in the status, not under the name (round 11a M1): "✓ Key …a1b2".
+            if let tail = ProviderKey.tail(settings.apiKey(for: id)) {
+                SheetStatus(text: L("Key \(tail)", "Key \(tail)"))
+                    .accessibilityLabel(L("已填写 Key", "Key set"))
+            } else {
+                SheetStatus(text: L("已填写 Key", "Key set"))
+            }
         } else {
             SheetStatus(text: L("不用 Key", "No key"))
         }
-    }
-
-    /// What the provider is used for, then its key, masked ("sk-or-v1-…a1b2").
-    private var subtitle: String {
-        guard let key = ProviderKey.masked(settings.apiKey(for: id)) else { return usage }
-        return "\(usage) · \(key)"
     }
 
     private var keyRow: some View {
@@ -444,15 +444,13 @@ private struct AddProviderRow: View {
     static func addLabel(_ id: ProviderID) -> String { L("添加 \(id.displayName)", "Add \(id.displayName)") }
 }
 
-/// A key as the row shows it, never whole: its prefix up to the last "-" in its first ten characters ("sk-or-v1-"), then
-/// its last four ("sk-or-v1-…a1b2"); a short key shows only dots. The same on Windows.
+/// A key as a set-up provider's status shows it, never whole: its last four ("…a1b2"); a short key shows only dots.
+/// The same on Windows.
 enum ProviderKey {
-    static func masked(_ key: String) -> String? {
+    static func tail(_ key: String) -> String? {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         guard trimmed.count >= 12 else { return "••••" }
-        let head = String(trimmed.prefix(10))
-        let prefix = head.lastIndex(of: "-").map { String(head[...$0]) } ?? ""
-        return prefix + "…" + String(trimmed.suffix(4))
+        return "…" + String(trimmed.suffix(4))
     }
 }

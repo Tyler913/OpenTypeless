@@ -340,8 +340,8 @@ internal sealed class ProviderRow : UserControl
 
     public void RefreshHeader()
     {
-        // What it's used for, then its key, masked ("sk-or-v1-…a1b2").
-        _usage.Text = ProviderKey.Masked(_settings.ApiKey(_id)) is { } masked ? $"{UsageLine()} · {masked}" : UsageLine();
+        // What it's used for; the key's last four stand in the status (round 11a M1: "✓ Key …a1b2").
+        _usage.Text = UsageLine();
         if (!_settings.IsConfigured(_id))
         {
             // OpenRouter, the default, until it has a key or the user adds it: it counts as set up while a step uses it,
@@ -359,7 +359,11 @@ internal sealed class ProviderRow : UserControl
         }
         else
         {
-            _status.Content = Sheet.Status(_id.RequiresKey() ? L("已填写 Key", "Key set") : L("不用 Key", "No key"));
+            var tail = _id.RequiresKey() ? ProviderKey.Tail(_settings.ApiKey(_id)) : null;
+            var status = Sheet.Status(tail is { } t ? L($"Key {t}", $"Key {t}")
+                                      : _id.RequiresKey() ? L("已填写 Key", "Key set") : L("不用 Key", "No key"));
+            if (tail != null) Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(status, L("已填写 Key", "Key set"));
+            _status.Content = status;
         }
         _reset.Visibility = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl() ? Visibility.Visible : Visibility.Collapsed;
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
@@ -606,19 +610,16 @@ internal static class ProviderMark
 }
 
 /// <summary>
-/// A key as the card shows it, never whole: its prefix up to the last "-" in its first ten characters ("sk-or-v1-"), then
-/// its last four ("sk-or-v1-…a1b2"); a short key shows only dots. The same as macOS' <c>ProviderKey</c>.
+/// A key as a set-up provider's status shows it, never whole: its last four ("…a1b2"); a short key shows only dots. The
+/// same as macOS' <c>ProviderKey</c>.
 /// </summary>
 internal static class ProviderKey
 {
-    public static string? Masked(string key)
+    public static string? Tail(string key)
     {
         var trimmed = key.Trim();
         if (trimmed.Length == 0) return null;
         if (trimmed.Length < 12) return "••••";
-        var head = trimmed[..10];
-        var dash = head.LastIndexOf('-');
-        var prefix = dash < 0 ? "" : head[..(dash + 1)];
-        return prefix + "…" + trimmed[^4..];
+        return "…" + trimmed[^4..];
     }
 }

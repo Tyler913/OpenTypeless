@@ -145,14 +145,7 @@ public sealed class ProvidersPage : PageBase
     /// </summary>
     private Grid OnDeviceRow()
     {
-        var tile = new Border
-        {
-            Width = MarkSide,
-            Height = MarkSide,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Background = Sheet.ControlFillBrush,
-            Child = Ui.Icon(Glyphs.Drive, IconSize.Medium, Sheet.SecondaryBrush),
-        };
+        var tile = ProviderMark.GlyphTile(Glyphs.Drive, MarkSide);
         var line = Ui.Text(_settings.SpeechEngine == SpeechEngine.OnDevice
                                ? L("用于语音转文字", "Used for speech-to-text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
@@ -583,8 +576,8 @@ internal sealed class ProviderRow : UserControl
 
 /// <summary>
 /// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed table so OpenRouter, OpenAI
-/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom has
-/// no hue (the neutral tile).
+/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom, any
+/// server of the user's own, is a glyph ("&lt;/&gt;") on the neutral tile, as On-device is (round 11a M7).
 /// </summary>
 internal static class ProviderMark
 {
@@ -637,7 +630,23 @@ internal static class ProviderMark
         return index < 0 ? null : OpenTypeless.UI.Hue.Monograms[index];
     }
 
-    public static Border Make(ProviderId id, double size) => Monogram.Make(Letters(id), HueOf(id), size);
+    public static Border Make(ProviderId id, double size) =>
+        id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : Monogram.Make(Letters(id), HueOf(id), size);
+
+    /// <summary>A mark that is a glyph, not letters (Custom, On-device): the glyph in the secondary colour on the sheet's control fill.</summary>
+    public static Border GlyphTile(string glyph, double size)
+    {
+        var tile = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(Radius.Tile),
+            Background = Sheet.ControlFillBrush,
+            Child = Ui.Icon(glyph, IconSize.Medium, Sheet.SecondaryBrush),
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return tile;
+    }
 }
 
 /// <summary>

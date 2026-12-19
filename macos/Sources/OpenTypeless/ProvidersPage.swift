@@ -397,12 +397,7 @@ private struct OnDeviceRow: View {
 
     var body: some View {
         HStack(spacing: Space.m) {
-            Image(systemName: "laptopcomputer")
-                .font(.icon(IconSize.medium))
-                .foregroundStyle(Sheet.secondary)
-                .frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide)
-                .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
-                .accessibilityHidden(true)
+            GlyphMark(symbol: "laptopcomputer", size: ProviderRowMetrics.markSide)
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
                 Text(settings.speechEngine == .onDevice

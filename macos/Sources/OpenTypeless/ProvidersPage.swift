@@ -198,6 +198,7 @@ private struct ProviderRow: View {
     @State private var testResult: (ok: Bool, text: String, color: Color)?
     @State private var testing = false
     @FocusState private var keyFocused: Bool
+    @FocusState private var addressFocused: Bool
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this provider: its name as the section, no row.
@@ -297,8 +298,15 @@ private struct ProviderRow: View {
         }
     }
 
+    /// The address, and at rest (not being edited) its value drawn over the field cut in the middle where it doesn't fit,
+    /// "https://openrou…/api/v1" (round 13a: in German at the narrow width the field clipped it mid-glyph). The field's
+    /// own text is clear meanwhile and comes back with the focus, so a click edits as ever; the face lets clicks through
+    /// and VoiceOver reads the field. The whole address in the tooltip. Windows draws the same face, cut at the end.
     private var addressRow: some View {
-        CardRow(title: L("接口地址", "Base URL")) {
+        let address = settings.baseURL(for: id)
+        let atRest = !addressFocused && !address.isEmpty
+        let font = TextStyle.detail.font().monospaced()
+        return CardRow(title: L("接口地址", "Base URL")) {
             HStack(spacing: Sheet.controlGap) {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },
@@ -307,8 +315,23 @@ private struct ProviderRow: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
-                .font(TextStyle.detail.font().monospaced())
+                .font(font)
+                .foregroundStyle(atRest ? Color.clear : Sheet.primary)
+                .focused($addressFocused)
                 .sheetField()
+                .overlay(alignment: .leading) {
+                    if atRest {
+                        Text(verbatim: address)
+                            .font(font)
+                            .foregroundStyle(Sheet.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .padding(.horizontal, Space.s)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .help(address)
                 if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }

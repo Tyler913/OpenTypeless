@@ -310,6 +310,8 @@ internal sealed class ProviderRow : UserControl
     private readonly Button _reset = new();
     /// <summary>The address's field: across both columns of its row's end while Reset is hidden, as macOS draws it.</summary>
     private TextBox? _url;
+    /// <summary>The address's field with its at-rest face over it (<see cref="AddressFace"/>): what takes the row's columns.</summary>
+    private Grid? _urlCell;
     private readonly Button _test = new();
     private readonly Button _remove;
     private readonly Action<bool> _onExpanded;
@@ -408,7 +410,7 @@ internal sealed class ProviderRow : UserControl
         }
         var resetShown = _id != ProviderId.Custom && _settings.BaseUrl(_id) != _id.DefaultBaseUrl();
         _reset.Visibility = resetShown ? Visibility.Visible : Visibility.Collapsed;
-        if (_url != null) Grid.SetColumnSpan(_url, resetShown ? 1 : 2);
+        if (_urlCell != null) Grid.SetColumnSpan(_urlCell, resetShown ? 1 : 2);
         _test.IsEnabled = !_testing && _settings.Endpoint(_id) != null;
         // A provider a step uses stays: switch the step to another one first.
         var inUse = _settings.IsInUse(_id);
@@ -444,11 +446,47 @@ internal sealed class ProviderRow : UserControl
     }
 
     /// <summary>
+    /// The address field with its value drawn over it at rest, cut with an ellipsis where it doesn't fit (round 13a: in
+    /// German at the narrow width a TextBox clipped "…/api/v1" mid-glyph). The field's own text is clear while it hasn't
+    /// the focus (its pointer-over colour too) and comes back with it, so a click edits as ever; the face lets clicks
+    /// through and isn't read by Narrator (the field is). The whole address in the tooltip. As macOS' address row.
+    /// </summary>
+    private static Grid AddressFace(TextBox url)
+    {
+        var face = Ui.Text("", TextRole.Detail, Sheet.PrimaryBrush);
+        face.FontFamily = url.FontFamily;
+        face.TextTrimming = TextTrimming.CharacterEllipsis;
+        face.TextWrapping = TextWrapping.NoWrap;
+        face.VerticalAlignment = VerticalAlignment.Center;
+        face.IsHitTestVisible = false;
+        // At the field's text inset: its 1 px border, then its padding.
+        face.Margin = new Thickness(url.Padding.Left + 1, 0, url.Padding.Right + 1, 0);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(face, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        url.Resources["TextControlForegroundPointerOver"] = clear;
+        var focused = false;
+        void Show()
+        {
+            var atRest = !focused && url.Text.Length > 0;
+            face.Text = url.Text;
+            face.Visibility = atRest ? Visibility.Visible : Visibility.Collapsed;
+            if (atRest) url.Foreground = clear;
+            else url.ClearValue(Control.ForegroundProperty);
+            ToolTipService.SetToolTip(url, url.Text.Length > 0 ? url.Text : null);
+        }
+        url.GotFocus += (_, _) => { focused = true; Show(); };
+        url.LostFocus += (_, _) => { focused = false; Show(); };
+        url.TextChanged += (_, _) => Show();
+        Show();
+        return new Grid { Children = { url, face } };
+    }
+
+    /// <summary>
     /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
     /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
     /// begin at one x and the address runs to the edge while Reset is hidden (round 11a M3).
     /// </summary>
-    private static Grid FieldEnd(Control field, Button button)
+    private static Grid FieldEnd(FrameworkElement field, Button button)
     {
         var grid = new Grid
         {
@@ -533,6 +571,7 @@ internal sealed class ProviderRow : UserControl
         _url = url;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(url, UrlLabel);
         url.TextChanged += (_, _) => _settings.SetBaseUrl(url.Text, _id);
+        _urlCell = AddressFace(url);
         _reset.Content = L("恢复默认", "Reset");
         _reset.Click += (_, _) =>
         {
@@ -542,7 +581,7 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            Trailing = FieldEnd(url, _reset),
+            Trailing = FieldEnd(_urlCell, _reset),
         });
 
         // The actions: link or hint, the test's result, Remove, Test.

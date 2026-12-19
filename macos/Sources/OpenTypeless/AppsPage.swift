@@ -94,6 +94,24 @@ private enum AppRowMetrics {
     static let iconSide: CGFloat = 24
 }
 
+/// A row of the list that is a button (round 11): no fill until the pointer is over it, then the control's hover fill
+/// reaching 8 past the row's ends, as a landing's soft selection does; the content stays at the row's own edges.
+private struct RowHover: ViewModifier {
+    let hovering: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+                    .fill(Sheet.controlFillHover)
+                    .padding(.horizontal, -Space.s)
+                    .opacity(hovering ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .contentShape(Rectangle())
+    }
+}
+
 /// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for, and a chevron for the
 /// menu it opens (the running apps, and the Applications folder).
 private struct AddAppRow: View {
@@ -107,8 +125,7 @@ private struct AddAppRow: View {
                     .font(.icon(IconSize.regular, weight: .medium))
                     .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
                     .frame(width: AppRowMetrics.iconSide, height: AppRowMetrics.iconSide)
-                    .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous)
-                        .fill(hovering ? Sheet.controlFillHover : Sheet.controlFill))
+                    .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(L("添加应用", "Add app"))
@@ -128,7 +145,7 @@ private struct AddAppRow: View {
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
             .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-            .contentShape(Rectangle())
+            .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
@@ -144,6 +161,7 @@ private struct AppProfileRow: View {
     let open: Bool
     let toggle: () -> Void
     @State private var icon: NSImage?
+    @State private var hovering = false
 
     var body: some View {
         Button(action: toggle) {
@@ -178,9 +196,10 @@ private struct AppProfileRow: View {
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
             .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
-            .contentShape(Rectangle())
+            .modifier(RowHover(hovering: hovering))
         }
         .buttonStyle(.plain)
+        .onHover { hovering = $0 }
         .help(AppProfileFold.summary(profile))
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))

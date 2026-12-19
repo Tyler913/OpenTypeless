@@ -80,7 +80,7 @@ struct HomePage: View {
         // (the figures as a strip) where the row is too narrow. The legend at the grid's header's end (§4.2).
         GoldenRow {
             StatTiles(settings: settings, navigation: navigation, all: all, todayTotals: todayTotals, month: month,
-                      wpm: wpm, streaks: streaks, spendHelp: spendHelp)
+                      wpm: wpm, spendHelp: spendHelp)
             SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
                 ActivityLegend()
             } content: {
@@ -518,7 +518,6 @@ private struct StatTiles: View {
     let todayTotals: UsageTotals
     let month: UsageTotals
     let wpm: Int
-    let streaks: (current: Int, longest: Int)
     let spendHelp: String
     @State private var showsSpend = false
     /// The width the tiles have, which picks the tiles or the strip.
@@ -621,11 +620,12 @@ private struct StatTiles: View {
 
     private var wordsLabel: String { L("总字数", "Words dictated") }
     private var wordsValue: String { UsageFormat.count(all.words) }
+    /// The month's words; today's are the tooltip (WO-52: "today" is the Dictations tile's line).
     private var wordsTrend: String {
-        L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today")
+        L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month")
     }
     private var wordsHelp: String {
-        L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month")
+        L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today")
     }
 
     private var speedLabel: String { L("说话速度", "Speaking speed") }
@@ -641,20 +641,20 @@ private struct StatTiles: View {
 
     private var dictationsLabel: String { L("听写次数", "Dictations") }
     private var dictationsValue: String { UsageFormat.count(all.dictations) }
-    /// The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
+    /// Today's dictations; the month's are the tooltip. The streak is the Activity card's caption alone (WO-52: it was
+    /// said twice).
     private var dictationsTrend: String {
-        streaks.current > 0
-            ? L("连续 \(streaks.current) 天", "\(streaks.current)-day streak")
-            : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")
+        L("今天 \(UsageFormat.count(todayTotals.dictations))", "\(UsageFormat.count(todayTotals.dictations)) today")
     }
     private var dictationsHelp: String {
-        streaks.current > 0 ? L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days") : ""
+        L("本月 \(UsageFormat.count(month.dictations))", "\(UsageFormat.count(month.dictations)) this month")
     }
 
     private var monthLabel: String { L("本月", "This month") }
     private var monthValue: String { UsageFormat.spend(month.cost) }
     private var monthTrend: String? {
-        settings.activeSpendLimit == nil && month.cost > 0 ? SpendSplit.text(month) : nil
+        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Clean-u…").
+        settings.activeSpendLimit == nil && month.cost > 0 ? ListLine.wrappingBetweenItems(SpendSplit.text(month)) : nil
     }
 }
 
@@ -676,7 +676,10 @@ private struct StatColumn<Accessory: View>: View {
             FigureText(value: value, style: .stat)
                 .minimumScaleFactor(0.6)
             if let trend {
-                Text(trend).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two).
+                Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             accessory
         }

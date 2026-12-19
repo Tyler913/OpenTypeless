@@ -323,7 +323,7 @@ public sealed class HomePage : PageBase
             // price list, a finished dictation) ends the app with 0xC000027B.
             var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
             // The legend at the header's end (§4.2), so the grid ends the card.
-            body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm, streaks),
+            body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm),
                                SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
                                            caption: StreakLine(streaks))));
             // Then Recent (WO-39's five rows), under the grid.
@@ -752,10 +752,11 @@ public sealed class HomePage : PageBase
     /// from <see cref="NarrowWidth"/> up; under it one card with the four side by side between hairlines (round 9b: two by
     /// two, each tile two-thirds empty, the grid cost 240 px of the default window for four numbers).
     /// </summary>
-    private Grid StatTiles(UsageTotals all, UsageTotals todayTotals, UsageTotals month, int wpm, (int Current, int Longest) streaks)
+    private Grid StatTiles(UsageTotals all, UsageTotals todayTotals, UsageTotals month, int wpm)
     {
-        var wordsTrend = L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today");
-        var wordsHelp = L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month");
+        // The month's words; today's are the tooltip (WO-52: "today" is the Dictations tile's line).
+        var wordsTrend = L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month");
+        var wordsHelp = L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today");
 
         var speed = all.SpeakingWordsPerMinute;
         string speedLine;
@@ -771,14 +772,15 @@ public sealed class HomePage : PageBase
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
         var speedValue = perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm");
 
-        // The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
-        var dictationsTrend = streaks.Current > 0 ? L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak")
-                                                  : L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
-        string? dictationsHelp = streaks.Current > 0 ? L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days") : null;
+        // Today's dictations; the month's are the tooltip. The streak is the Activity card's caption alone (WO-52: it was
+        // said twice).
+        var dictationsTrend = L($"今天 {UsageFormat.Count(todayTotals.Dictations)}", $"{UsageFormat.Count(todayTotals.Dictations)} today");
+        string? dictationsHelp = L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month");
 
         var limit = _settings.ActiveSpendLimit;
         var monthValue = UsageFormat.Spend(month.Cost);
-        var monthTrend = limit is null && month.Cost > 0 ? SplitText(month) : null;
+        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Speech $0.19 · Cl…").
+        var monthTrend = limit is null && month.Cost > 0 ? ListLine.WrappingBetweenItems(SplitText(month)) : null;
 
         // This month's tile or column as the button that opens the rest of the spend.
         Button SpendButton(UIElement content)
@@ -942,8 +944,10 @@ public sealed class HomePage : PageBase
         var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, figure } };
         if (!string.IsNullOrEmpty(trend))
         {
+            // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two).
             var line = Ui.Text(trend, TextRole.Caption, Ui.Secondary);
-            line.MaxLines = 1;
+            line.TextWrapping = TextWrapping.Wrap;
+            line.MaxLines = 2;
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             column.Children.Add(line);
         }

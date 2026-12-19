@@ -166,7 +166,9 @@ public sealed class StatTile : UserControl
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
         if (help != null) head.Children.Add(new HelpTip(help, label));
         _value = FigureRuns.Text(value, TextRole.Stat);
-        _trend.MaxLines = 1;
+        // Up to two lines rather than an ellipsis (WO-52).
+        _trend.TextWrapping = TextWrapping.Wrap;
+        _trend.MaxLines = 2;
         _trend.TextTrimming = TextTrimming.CharacterEllipsis;
         Trend = trend;
         var stack = new StackPanel { Spacing = Space.XS, Children = { head, _value, _trend } };

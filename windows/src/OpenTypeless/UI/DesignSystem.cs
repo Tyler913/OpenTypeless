@@ -224,53 +224,59 @@ public static class KeyCapColors
 public static class Sheet
 {
     /// <summary>The page behind the sections.</summary>
-    public static readonly (uint Light, uint Dark) Page = (0xFBFBFA, 0x151515); // token: sheet.page
+    public static readonly (uint Light, uint Dark) Page = (0xF4F4F2, 0x151515); // token: sheet.page
+    /// <summary>A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.</summary>
+    public static readonly (uint Light, uint Dark) Panel = (0xFFFFFF, 0x1F1F1F); // token: sheet.panel
+    public static readonly (uint Light, uint Dark) PanelBorder = (0xE4E4E1, 0x2A2A2A); // token: sheet.panelBorder
     /// <summary>The 1 px line on top of every row (and under a section's label, the first row's line).</summary>
-    public static readonly (uint Light, uint Dark) Hairline = (0xE8E8E6, 0x262626); // token: sheet.hairline
+    public static readonly (uint Light, uint Dark) Hairline = (0xEDEDEA, 0x2B2B2B); // token: sheet.hairline
     /// <summary>A row's title, a control's value.</summary>
     public static readonly (uint Light, uint Dark) Primary = (0x1C1C1C, 0xEDEDED); // token: sheet.primary
     /// <summary>A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.</summary>
     public static readonly (uint Light, uint Dark) Secondary = (0x6B6B6B, 0x9A9A9A); // token: sheet.secondary
     /// <summary>The fill of a pop-up, a button and a field (no border).</summary>
-    public static readonly (uint Light, uint Dark) ControlFill = (0xEFEFEE, 0x212121); // token: sheet.controlFill
-    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E4, 0x2A2A2A); // token: sheet.controlFillHover
+    public static readonly (uint Light, uint Dark) ControlFill = (0xF0F0EE, 0x2C2C2C); // token: sheet.controlFill
+    public static readonly (uint Light, uint Dark) ControlFillHover = (0xE6E6E3, 0x363636); // token: sheet.controlFillHover
     /// <summary>An "on" switch's track and the selection: a calm green.</summary>
     public static readonly (uint Light, uint Dark) Accent = (0x3E9B6E, 0x5FB38A); // token: sheet.accent
     /// <summary>An "on" switch's knob, and text on an <see cref="Accent"/> fill.</summary>
     public static readonly (uint Light, uint Dark) OnAccent = (0xFFFFFF, 0xF2F2F2); // token: sheet.onAccent
     /// <summary>An "off" switch: a neutral track and knob.</summary>
-    public static readonly (uint Light, uint Dark) SwitchOff = (0xD9D9D9, 0x383838); // token: sheet.switchOff
+    public static readonly (uint Light, uint Dark) SwitchOff = (0xDCDCD9, 0x3A3A3A); // token: sheet.switchOff
     public static readonly (uint Light, uint Dark) SwitchOffKnob = (0xFFFFFF, 0x9A9A9A); // token: sheet.switchOffKnob
 
     /// <summary>The page's column: centred, at most this wide, <see cref="Padding"/> in from the content area's sides.</summary>
-    public const double ColumnMax = 912; // metric: sheet.columnMax
+    public const double ColumnMax = 960; // metric: sheet.columnMax
     public const double Padding = 40; // metric: sheet.padding
     /// <summary>
     /// Two columns from this content width up (<see cref="SheetColumns"/>), <see cref="Gutter"/> apart; one column of at
     /// most <see cref="SingleColumnMax"/> below it.
     /// </summary>
-    public const double TwoColumnsFrom = 860; // metric: sheet.twoColumnsFrom
-    public const double Gutter = 48; // metric: sheet.gutter
-    public const double SingleColumnMax = 640; // metric: sheet.singleColumnMax
+    public const double TwoColumnsFrom = 820; // metric: sheet.twoColumnsFrom
+    public const double Gutter = 24; // metric: sheet.gutter
+    public const double SingleColumnMax = 680; // metric: sheet.singleColumnMax
     /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
-    public const double TitleTop = 8; // metric: sheet.titleTop
-    public const double TitleBottom = 28; // metric: sheet.titleBottom
+    public const double TitleTop = 12; // metric: sheet.titleTop
+    public const double TitleBottom = 24; // metric: sheet.titleBottom
     /// <summary>Between a section's label and its first row's hairline.</summary>
     public const double LabelGap = 8; // metric: sheet.labelGap
     /// <summary>How far a folded group's rows are set in.</summary>
     public const double FoldIndent = 16; // metric: sheet.foldIndent
     /// <summary>A pop-up's, a button's and a field's height and corners.</summary>
-    public const double ControlHeight = 26; // metric: sheet.controlHeight
-    public const double ControlRadius = 8; // metric: sheet.controlRadius
+    public const double ControlHeight = 28; // metric: sheet.controlHeight
+    public const double ControlRadius = 7; // metric: sheet.controlRadius
     /// <summary>Between two controls at a row's end.</summary>
     public const double ControlGap = 10; // metric: sheet.controlGap
     /// <summary>The switch: 28 × 16, a 12 px knob 2 in from the track's edge (App.xaml's SheetToggleSwitchStyle draws it so).</summary>
-    public const double SwitchWidth = 28; // metric: sheet.switchWidth
-    public const double SwitchHeight = 16; // metric: sheet.switchHeight
-    public const double SwitchKnob = 12; // metric: sheet.switchKnob
+    public const double SwitchWidth = 36; // metric: sheet.switchWidth
+    public const double SwitchHeight = 20; // metric: sheet.switchHeight
+    public const double SwitchKnob = 16; // metric: sheet.switchKnob
+    /// <summary>A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).</summary>
+    public const double PanelRadius = 12; // metric: sheet.panelRadius
+    public const double PanelInset = 16; // metric: sheet.panelInset
     /// <summary>A row on a sheet: no inset and no icon, at least 36 tall, 5 above and below its content.</summary>
-    public const double RowMinHeight = 36; // metric: row.sheetMinHeight
-    public const double RowVerticalPadding = 5; // metric: row.sheetVerticalPadding
+    public const double RowMinHeight = 44; // metric: row.sheetMinHeight
+    public const double RowVerticalPadding = 8; // metric: row.sheetVerticalPadding
 
     /// <summary>The theme brushes (App.xaml); in high contrast, where App.xaml has none, the system's own.</summary>
     public static Brush PageBrush => Brand.Theme("SheetPageBrush", "SolidBackgroundFillColorBaseBrush");
@@ -278,6 +284,9 @@ public static class Sheet
     public static Brush PrimaryBrush => Brand.Theme("SheetPrimaryBrush", "TextFillColorPrimaryBrush");
     public static Brush SecondaryBrush => Brand.Theme("SheetSecondaryBrush", "TextFillColorSecondaryBrush");
     public static Brush ControlFillBrush => Brand.Theme("SheetControlFillBrush", "ControlFillColorDefaultBrush");
+    /// <summary>A section's panel and its edge (3.0); in high contrast the system's card brushes.</summary>
+    public static Brush PanelBrush => Brand.Theme("SheetPanelBrush", "CardBackgroundFillColorDefaultBrush");
+    public static Brush PanelBorderBrush => Brand.Theme("SheetPanelBorderBrush", "CardStrokeColorDefaultBrush");
 
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
@@ -765,9 +774,9 @@ public static class Ui
             TextRole.Title3 => 16, // metric: text.title3
             TextRole.Headline or TextRole.Body => 14, // metric: text.headline, text.body
             TextRole.Caption => 12, // metric: text.caption
-            TextRole.PageTitle => 24, // metric: text.pageTitle
+            TextRole.PageTitle => 28, // metric: text.pageTitle
             TextRole.SectionLabel => 13, // metric: text.sectionLabel
-            TextRole.RowTitle => 13, // metric: text.rowTitle
+            TextRole.RowTitle => 14, // metric: text.rowTitle
             TextRole.Detail => 12, // metric: text.detail
             _ => 15, // metric: text.reading
         };
@@ -791,7 +800,7 @@ public static class Ui
         };
         if (font.Family is { } family) block.FontFamily = new FontFamily(family);
         // A section's label is medium (round 11). The CJK faces have no medium, so there it keeps their regular.
-        if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.Medium;
+        if (role == TextRole.SectionLabel && font.Weight == TypelessCore.UiFontWeight.Normal) block.FontWeight = FontWeights.SemiBold;
     }
 
     private static TypelessCore.UiFontRole FontRoleOf(TextRole role) => role switch
@@ -874,14 +883,14 @@ public static class Logo
     /// <summary>Two colours, one per part: amber for the voice, crimson for the caret.</summary>
     public static readonly Color VoiceColor = Color.FromArgb(255, 0xFF, 0xA0, 0x00);
     public static readonly Color CaretColor = Color.FromArgb(255, 0xE8, 0x17, 0x3F);
-    public static readonly Color TileTop = Color.FromArgb(255, 0xFF, 0xFF, 0xFF);
-    public static readonly Color TileBottom = Color.FromArgb(255, 0xEE, 0xEE, 0xF2);
+    public static readonly Color TileTop = Color.FromArgb(255, 0x2E, 0x2D, 0x31);
+    public static readonly Color TileBottom = Color.FromArgb(255, 0x16, 0x16, 0x18);
 
     /// <summary>Horizontal centre of the whole mark, bars and caret.</summary>
     public static double CenterX => (Bars[0].X - Stroke / 2 + Caret.X + Stroke / 2) / 2;
 }
 
-/// <summary>The app's tile: the mark on a white tile, the same artwork as the macOS app icon.</summary>
+/// <summary>The app's tile: the mark on a charcoal tile, the same artwork as the macOS app icon.</summary>
 public sealed class AppTile : UserControl
 {
     private double _tileSize = 32;
@@ -910,9 +919,18 @@ public sealed class AppTile : UserControl
             Width = size,
             Height = size,
             CornerRadius = new CornerRadius(size * 0.26),
-            // A black hairline inside the edge, so the white tile holds on a white background.
+            // A white hairline inside the edge, lit from above, so the dark tile holds on a dark background.
             BorderThickness = new Thickness(Math.Max(0.5, size * 0.006)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(18, 0, 0, 0)),
+            BorderBrush = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0, 0),
+                EndPoint = new Windows.Foundation.Point(0, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(41, 0xFF, 0xFF, 0xFF), Offset = 0 },
+                    new GradientStop { Color = Color.FromArgb(10, 0xFF, 0xFF, 0xFF), Offset = 1 },
+                },
+            },
             Background = new LinearGradientBrush
             {
                 StartPoint = new Windows.Foundation.Point(0, 0),
@@ -1220,13 +1238,22 @@ public sealed class CardSection : UserControl
 
     public CardSection()
     {
-        _footer.Margin = new Thickness(0, Space.XS, Space.XS, 0);
+        _footer.Margin = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, 0);
         _footer.Visibility = Visibility.Collapsed;
-        // The rows' holder: no fill, border or corners on a sheet (round 11), only what holds the rows and their hairlines.
-        var card = new Border();
+        // 3.0: the rows stand in a rounded panel (Sheet.Panel, a 1 px edge), PanelInset in from its sides, a hairline
+        // between two of them and none above the first or under the last; the label over it at the rows' inset. The same
+        // as macOS' CardSection.
+        var card = new Border
+        {
+            Background = Sheet.PanelBrush,
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Sheet.PanelRadius),
+            Padding = new Thickness(Sheet.PanelInset, Space.XS, Sheet.PanelInset, Space.XS),
+        };
         Body = new SectionBody(card);
         // The title over its highlight, which reaches a little past it on every side.
-        Heading = new Grid { Children = { _highlight.Fill, _title } };
+        Heading = new Grid { Children = { _highlight.Fill, _title }, Margin = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
         Content = new StackPanel { Spacing = Sheet.LabelGap, Children = { Heading, card, _footer } };
     }
 
@@ -1336,11 +1363,20 @@ public sealed class SectionBody
         item.Holder.Children.Remove(item.Element);
     }
 
-    /// <summary>A hairline on top of every row (each follows its row's visibility); the holder only while a row shows.</summary>
+    /// <summary>
+    /// A hairline on top of every row shown but the first (3.0: the panel's edge is above it); each follows its row's
+    /// visibility. The panel only while a row shows.
+    /// </summary>
     private void Restyle()
     {
-        var shown = _items.Any(item => item.Holder.Visibility == Visibility.Visible);
-        _card.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        var first = true;
+        foreach (var item in _items)
+        {
+            if (item.Holder.Visibility != Visibility.Visible) continue;
+            item.Line.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
+            first = false;
+        }
+        _card.Visibility = first ? Visibility.Collapsed : Visibility.Visible;
     }
 }
 
@@ -1474,7 +1510,7 @@ public sealed class CardRow : UserControl
             if (!value || _sheet) return;
             _sheet = true;
             _tile.Visibility = Visibility.Collapsed;
-            _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's 5
+            _grid.Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding); // spacing-exempt: the sheet's row padding (a token)
             _grid.MinHeight = Sheet.RowMinHeight;
             Ui.Style(_title.Label, TextRole.RowTitle);
             _title.Label.Foreground = Sheet.PrimaryBrush;

@@ -87,9 +87,11 @@ extension View {
     }
 }
 
-/// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed one per provider so that
-/// OpenRouter, OpenAI and Ollama no longer look alike. Not logos: no trademark is drawn. Custom, any server of the user's
-/// own, is a glyph ("</>") on the neutral tile, as On-device is (round 11a M7). The same table as Windows' `ProviderMark`.
+/// A provider's or a model maker's mark (3.0, the owner's ask): the company's own logo (`ModelLogo`, drawn from LobeHub's
+/// MIT icon set by `scripts/make_logos.py`) on a small neutral tile with a hairline edge, the same tile for every mark so
+/// a list of them reads as one. A provider with no logo in the set (Deepgram) keeps its letters on the same tile; Custom,
+/// any server of the user's own, a glyph ("</>"), as On-device has. A model's mark goes by the model's name ("claude-…" is
+/// Anthropic's whoever serves it), else its provider's. The same as Windows' `ProviderMark`.
 enum ProviderMark {
     static func letters(_ id: ProviderID) -> String {
         switch id {
@@ -114,55 +116,95 @@ enum ProviderMark {
         }
     }
 
-    /// The provider's hue (`Hue.monograms`), nil for Custom.
-    static func hue(_ id: ProviderID) -> UInt32? {
-        let index: Int
-        switch id {
-        case .openrouter: index = 0
-        case .openai: index = 2
-        case .groq: index = 5
-        case .siliconflow: index = 1
-        case .deepseek: index = 7
-        case .gemini: index = 3
-        case .anthropic: index = 6
-        case .mistral: index = 4
-        case .xai: index = 1
-        case .dashscope: index = 5
-        case .zhipu: index = 7
-        case .moonshot: index = 6
-        case .volcengine: index = 0
-        case .deepgram: index = 4
-        case .elevenlabs: index = 3
-        case .ollama: index = 6
-        case .lmstudio: index = 1
-        case .custom: return nil
-        }
-        return Hue.monograms[index % Hue.monograms.count]
-    }
-
-    /// The mark at `size`.
+    /// The provider's own mark at `size`, or its letters (Custom's glyph) where the set has none.
     @ViewBuilder static func view(_ id: ProviderID, size: CGFloat) -> some View {
-        if id == .custom {
+        if let logo = ModelLogo.forProvider(id), let image = LogoImages.image(logo) {
+            LogoTile(image: image, size: size)
+        } else if id == .custom {
             GlyphMark(symbol: "chevron.left.forwardslash.chevron.right", size: size)
         } else {
-            Monogram(letters: letters(id), hue: hue(id), size: size)
+            MarkTile(size: size) {
+                Text(letters(id))
+                    .font(.system(size: size * 0.42, weight: .semibold)) // token-exempt: icon (a mark's letters scale with its tile)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    /// A model's mark: its maker's by its name (`ModelLogo.forModel`), else its provider's.
+    @ViewBuilder static func view(model: String, provider: ProviderID, size: CGFloat) -> some View {
+        if let logo = ModelLogo.forModel(model), let image = LogoImages.image(logo) {
+            LogoTile(image: image, size: size)
+        } else {
+            view(provider, size: size)
         }
     }
 }
 
-/// A mark that is a glyph, not letters (Custom, On-device): the symbol in secondary ink on the sheet's control fill, the
-/// size and corners of a provider's mark.
+/// The marks in the app's Resources/Logos (vector PDFs), loaded once each; a one-colour mark is a template, drawn in the
+/// text colour. Nil where the file isn't there (a build run from source without the bundle): the letters stand in. Only
+/// views ask, on the main thread; the lock keeps the cache whole should anything else.
+enum LogoImages {
+    private static var cache: [String: NSImage] = [:]
+    private static let lock = NSLock()
+
+    static func image(_ logo: String) -> NSImage? {
+        lock.lock()
+        defer { lock.unlock() }
+        if let image = cache[logo] { return image }
+        guard let url = Bundle.main.url(forResource: logo, withExtension: "pdf", subdirectory: "Logos"),
+              let image = NSImage(contentsOf: url) else { return nil }
+        image.isTemplate = ModelLogo.monochrome.contains(logo)
+        cache[logo] = image
+        return image
+    }
+}
+
+/// The neutral tile every mark stands on: the sheet's page colour with the panel's edge, its corners a quarter of its side.
+struct MarkTile<Content: View>: View {
+    let size: CGFloat
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: (size / 4).rounded(), style: .continuous)
+        content
+            .frame(width: size, height: size)
+            .background(shape.fill(Sheet.page))
+            .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1))
+            .accessibilityHidden(true)
+    }
+}
+
+/// A logo at 62 % of its tile, a one-colour one in the sheet's primary ink.
+struct LogoTile: View {
+    let image: NSImage
+    let size: CGFloat
+
+    var body: some View {
+        MarkTile(size: size) {
+            Image(nsImage: image)
+                .resizable()
+                .renderingMode(image.isTemplate ? .template : .original)
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fit)
+                .foregroundStyle(Sheet.primary)
+                .frame(width: (size * 0.62).rounded(), height: (size * 0.62).rounded())
+        }
+    }
+}
+
+/// A mark that is a glyph, not letters (Custom, On-device): the symbol in secondary ink on the marks' neutral tile.
 struct GlyphMark: View {
     let symbol: String
     var size: CGFloat = RowMetrics.iconSide
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.icon(IconSize.medium))
-            .foregroundStyle(Sheet.secondary)
-            .frame(width: size, height: size)
-            .background(RoundedRectangle(cornerRadius: Radius.tile, style: .continuous).fill(Sheet.controlFill))
-            .accessibilityHidden(true)
+        MarkTile(size: size) {
+            Image(systemName: symbol)
+                .font(.icon(IconSize.medium))
+                .foregroundStyle(Sheet.secondary)
+        }
     }
 }
 

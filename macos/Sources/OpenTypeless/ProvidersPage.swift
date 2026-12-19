@@ -31,28 +31,32 @@ struct ProvidersPage: View {
                                        "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
                                        "Keys stay on this Mac, in a file only your account can read."),
-                     masthead: PageHue.subtitle(.providers)) {
+                     masthead: PageHue.subtitle(.providers), wide: true) {
             if !available.isEmpty { addMenu }
         } content: {
-            CardSection(title: Self.yourProvidersTitle) {
-                rows(listed.filter { $0.group != .local })
-            }
-            // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
-            // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
-            CardSection(title: ProviderGroup.local.title) {
-                OnDeviceRow(settings: settings, navigation: navigation)
-                let local = listed.filter { $0.group == .local }
-                if !local.isEmpty {
-                    CardDivider()
-                    rows(local)
+            // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right.
+            SheetColumns {
+                CardSection(title: Self.yourProvidersTitle) {
+                    rows(listed.filter { $0.group != .local })
                 }
-                addRows(available.filter { $0.group == .local }, afterFirst: true)
-            }
-            // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
-            let cloud = available.filter { $0.group != .local }
-            if !cloud.isEmpty {
-                CardSection(title: UiLines.addProvider) {
-                    addRows(cloud, afterFirst: false)
+                // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
+                // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
+                CardSection(title: ProviderGroup.local.title) {
+                    OnDeviceRow(settings: settings, navigation: navigation)
+                    let local = listed.filter { $0.group == .local }
+                    if !local.isEmpty {
+                        CardDivider()
+                        rows(local)
+                    }
+                    addRows(available.filter { $0.group == .local }, afterFirst: true)
+                }
+            } right: {
+                // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
+                let cloud = available.filter { $0.group != .local }
+                if !cloud.isEmpty {
+                    CardSection(title: UiLines.addProvider) {
+                        addRows(cloud, afterFirst: false)
+                    }
                 }
             }
         }

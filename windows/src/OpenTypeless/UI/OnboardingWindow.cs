@@ -617,9 +617,9 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, Onboarding.Maker(stt, _provider)),
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, Onboarding.Maker(stt, _provider), _provider),
                 new CardDivider { Inset = CardRow.TextInsetWithIcon },
-                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, Onboarding.Maker(chat, _provider)),
+                ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, Onboarding.Maker(chat, _provider), _provider),
             },
         }));
         var note = Ui.Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
@@ -642,7 +642,7 @@ public sealed class OnboardingWindow : Window
         FrameworkElement mark;
         if (provider is { } id)
         {
-            mark = Monogram.Make(Onboarding.MarkLetters(id), Monogram.Hue(id.RawValue()), ProviderMarkSide);
+            mark = ProviderMark.Make(id, ProviderMarkSide);
         }
         else
         {
@@ -745,14 +745,14 @@ public sealed class OnboardingWindow : Window
         Go(OnboardingStep.TryIt);
     }
 
-    /// <summary>A step and its model; with <paramref name="maker"/>, behind the monogram of who makes it (round 9 §4.11).</summary>
-    private static CardRow ModelRow(string glyph, string title, string model, string? maker = null)
+    /// <summary>A step and its model; with <paramref name="maker"/>, behind the mark of who makes it (3.0: its logo, <see cref="ProviderMark"/>).</summary>
+    private static CardRow ModelRow(string glyph, string title, string model, string? maker = null, ProviderId provider = ProviderId.Custom)
     {
         var text = Ui.Text(model, TextRole.Caption, foreground: Ui.Secondary);
         text.IsTextSelectionEnabled = true;
         text.VerticalAlignment = VerticalAlignment.Center;
         if (maker == null) return new CardRow { Glyph = glyph, Title = title, Trailing = text };
-        var mark = Monogram.Make(Monogram.Letters(maker), Monogram.Hue(maker));
+        var mark = ProviderMark.Make(model, provider, CardRow.GlyphSide);
         mark.VerticalAlignment = VerticalAlignment.Center;
         return new CardRow
         {

@@ -25,7 +25,7 @@ cd "$(dirname "$0")/.."
 
 APP_NAME="OpenTypeless"
 BUNDLE_ID="local.opentypeless.app"
-VERSION="2.16.0"
+VERSION="3.0.0"
 IDENTITY_NAME="OpenTypeless Dev"
 INSTALLED="/Applications/$APP_NAME.app"
 STAGING_DIR=".build/app-staging"
@@ -51,6 +51,9 @@ mkdir -p "$STAGED/Contents/MacOS" "$STAGED/Contents/Resources"
 touch "$STAGING_DIR/.metadata_never_index"
 cp "$BIN" "$STAGED/Contents/MacOS/$APP_NAME"
 cp Resources/AppIcon.icns "$STAGED/Contents/Resources/"
+# The providers' and model makers' marks (scripts/make_logos.py), drawn beside a provider or a model (`BrandMark`).
+mkdir -p "$STAGED/Contents/Resources/Logos"
+cp Resources/Logos/*.pdf "$STAGED/Contents/Resources/Logos/"
 
 # The app accent, ink (docs/DESIGN.md §UI, the design tokens): the asset catalog's AccentColor, which AppKit uses while
 # the user's accent is Multicolor (a user who picked a colour keeps theirs). SwiftPM doesn't compile asset catalogs, so

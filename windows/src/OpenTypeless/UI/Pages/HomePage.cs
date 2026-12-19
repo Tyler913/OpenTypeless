@@ -316,15 +316,16 @@ public sealed class HomePage : PageBase
                 .Select(i => ledger.Day(today.AddDays(i - (TrendChart.Days - 1)))?.Words ?? 0)
                 .ToArray();
             body.Add(StageBand(InUseStage(all, wpm, trend)));
-            body.Add(StatTiles(all, todayTotals, month, wpm, streaks));
-            // Right under the tiles (round 10, the owner's ask): the default window shows the band, the tiles and the whole
-            // grid without scrolling. A new heatmap on every render: XAML refuses (E_INVALIDARG) to put an element into a
-            // second card, and one thrown from a dispatcher callback (a new price list, a finished dictation) ends the app
-            // with 0xC000027B.
+            // 3.0 (the owner's ask): the four figures and the activity grid share one row, cut at the golden ratio, the
+            // figures two by two in the smaller part on the left, the grid in the larger on the right; one under the other
+            // (the figures as a strip) where the row is too narrow, as macOS' GoldenRow. A new heatmap on every render: XAML
+            // refuses (E_INVALIDARG) to put an element into a second card, and one thrown from a dispatcher callback (a new
+            // price list, a finished dictation) ends the app with 0xC000027B.
             var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
             // The legend at the header's end (§4.2), so the grid ends the card.
-            body.Add(SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
-                                 caption: StreakLine(streaks)));
+            body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm, streaks),
+                               SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
+                                           caption: StreakLine(streaks))));
             // Then Recent (WO-39's five rows), under the grid.
             _recentCard = Recent();
             if (_recentCard is { } recent) body.Add(recent);
@@ -697,6 +698,53 @@ public sealed class HomePage : PageBase
         return grid;
     }
 
+    /// <summary>Under this width <see cref="GoldenRow"/> stacks its two parts (macOS' <c>GoldenRow.sideBySideFrom</c>).</summary>
+    internal const double GoldenRowFrom = 720;
+    /// <summary>φ: the second part of <see cref="GoldenRow"/> is this many times the first.</summary>
+    private const double Golden = 1.618;
+    /// <summary>Under this width the stat tiles stand two by two (beside the activity grid; macOS' <c>StatTilesMetrics.gridUnder</c>).</summary>
+    internal const double StatGridUnder = 480;
+
+    /// <summary>
+    /// Two parts side by side, cut at the golden ratio (3.0): the first 1 / φ² of the width (38.2 %), the second the rest,
+    /// both as tall as the taller; one under the other, full width, under <see cref="GoldenRowFrom"/>.
+    /// </summary>
+    private static Grid GoldenRow(FrameworkElement first, FrameworkElement second)
+    {
+        var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L, Children = { first, second } };
+        bool? shown = null;
+        void Lay(double width)
+        {
+            if (width <= 0) return;
+            var side = width >= GoldenRowFrom;
+            if (shown == side) return;
+            shown = side;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            if (side)
+            {
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Golden, GridUnitType.Star) });
+                Grid.SetRow(first, 0);
+                Grid.SetColumn(first, 0);
+                Grid.SetRow(second, 0);
+                Grid.SetColumn(second, 1);
+            }
+            else
+            {
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Grid.SetRow(first, 0);
+                Grid.SetColumn(first, 0);
+                Grid.SetRow(second, 1);
+                Grid.SetColumn(second, 0);
+            }
+        }
+        Lay(GoldenRowFrom);
+        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        return grid;
+    }
+
     /// <summary>
     /// Words dictated, speaking speed, dictations and this month's spend (round 9): one figure each, its line under it.
     /// This month's opens the rest of the spend (today, the month's split, all time, the price list's date) on a click, a
@@ -803,18 +851,70 @@ public sealed class HomePage : PageBase
             return HomeCard(row);
         }
 
+        // 3.0: two by two in one card beside the activity grid, a hairline between the columns and between the rows.
+        FrameworkElement TwoByTwo()
+        {
+            var words = StatColumn(L("总字数", "Words dictated"), UsageFormat.Count(all.Words), wordsTrend);
+            ToolTipService.SetToolTip(words, wordsHelp);
+            var speaking = StatColumn(L("说话速度", "Speaking speed"), speedValue, speedLine);
+            var dictations = StatColumn(L("听写次数", "Dictations"), UsageFormat.Count(all.Dictations), dictationsTrend);
+            if (dictationsHelp != null) ToolTipService.SetToolTip(dictations, dictationsHelp);
+            var spend = SpendButton(StatColumn(L("本月", "This month"), monthValue, monthTrend, LimitAccessory(), opens: true));
+            var grid = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                    new ColumnDefinition { Width = new GridLength(1) },
+                    new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                },
+                RowDefinitions =
+                {
+                    new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                    new RowDefinition { Height = new GridLength(1) },
+                    new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                },
+            };
+            void Place(FrameworkElement cell, int row, int column)
+            {
+                Grid.SetRow(cell, row);
+                Grid.SetColumn(cell, column);
+                grid.Children.Add(cell);
+            }
+            Microsoft.UI.Xaml.Shapes.Rectangle Rule(bool across)
+            {
+                var rule = new Microsoft.UI.Xaml.Shapes.Rectangle
+                {
+                    Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
+                    Margin = across ? new Thickness(Space.L, 0, Space.L, 0) : new Thickness(0, Space.L, 0, Space.L),
+                };
+                AutomationProperties.SetAccessibilityView(rule, AccessibilityView.Raw);
+                return rule;
+            }
+            Place(words, 0, 0);
+            Place(Rule(across: false), 0, 1);
+            Place(speaking, 0, 2);
+            var across = Rule(across: true);
+            Grid.SetColumnSpan(across, 3);
+            Place(across, 1, 0);
+            Place(dictations, 2, 0);
+            Place(Rule(across: false), 2, 1);
+            Place(spend, 2, 2);
+            return HomeCard(grid);
+        }
+
         var host = new Grid();
-        var shownNarrow = (bool?)null;
+        string? shownLayout = null;
         void Lay(double width)
         {
             if (width <= 0) return;
-            var narrow = width < NarrowWidth;
-            if (shownNarrow == narrow) return;
-            shownNarrow = narrow;
+            var layout = width < StatGridUnder ? "grid" : width < NarrowWidth ? "strip" : "tiles";
+            if (shownLayout == layout) return;
+            shownLayout = layout;
             host.Children.Clear();
-            host.Children.Add(narrow ? Strip() : Tiles());
+            host.Children.Add(layout == "grid" ? TwoByTwo() : layout == "strip" ? Strip() : Tiles());
         }
-        Lay(Body.ActualWidth > 0 ? Body.ActualWidth : NarrowWidth);
+        Lay(Body.ActualWidth > 0 ? Body.ActualWidth * 0.382 : StatGridUnder - 1);
         host.SizeChanged += (_, e) => Lay(e.NewSize.Width);
         return host;
     }

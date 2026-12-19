@@ -161,11 +161,15 @@ public abstract class PageBase : UserControl
             }
             else if (formWidth) stack.MaxWidth = FormWidth;
             // In a grid so that the width limit centres it.
+            var host = new Grid { Children = { stack } };
+            // 3.0: where two columns don't fit, the frame narrows to the one column and centres it, so its margins match
+            // on both sides (as macOS' SheetPlacement).
+            if (sheetFrame) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
             // content area under a short page too.
             Content = new ScrollViewer
             {
-                Content = new Grid { Children = { stack } }, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = host, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 Background = IsSheet ? Sheet.PageBrush : null,
             };
         }
@@ -202,9 +206,26 @@ public abstract class PageBase : UserControl
     /// </summary>
     protected void UseColumns(SheetColumns columns)
     {
+        _usesColumns = true;
         if (_stack != null) _stack.MaxWidth = SheetFrameWidth;
         OneColumn(false);
         Body.Children.Add(columns);
+        if (_stack?.Parent is Grid { ActualWidth: > 0 } host) FitFrame(host.ActualWidth);
+    }
+
+    /// <summary>Whether the page lays its sections out in two columns (<see cref="UseColumns"/>).</summary>
+    private bool _usesColumns;
+
+    /// <summary>
+    /// The sheet's frame for a content area <paramref name="width"/> wide: the two-column frame where two columns fit
+    /// (<see cref="Sheet.TwoColumnsFrom"/>), else one column of at most <see cref="Sheet.SingleColumnMax"/>, centred.
+    /// </summary>
+    private void FitFrame(double width)
+    {
+        if (_stack == null || width <= 0) return;
+        var two = width - 2 * Sheet.Padding >= Sheet.TwoColumnsFrom;
+        _stack.MaxWidth = two ? SheetFrameWidth : Sheet.SingleColumnMax + 2 * Sheet.Padding;
+        OneColumn(!_usesColumns || !two);
     }
 
     /// <summary>The columns that hold the title row and the sections on a sheet to one column (<see cref="Held"/>).</summary>

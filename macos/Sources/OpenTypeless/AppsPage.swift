@@ -27,19 +27,23 @@ struct AppsPage: View {
                              "Add an app to give it its own settings: send messages right away in Slack, say, or a more formal tone in your email app. Everywhere else your usual settings apply.")
                          + "\n\n" + L("开始录音时在最前面的应用决定用哪个配置，松开按键前换到别的应用也不变。配置里设为「默认」的项目跟随你平时的设置。",
                                        "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."),
-                     masthead: PageHue.subtitle(.apps)) {
-            CardSection(title: L("应用配置", "App profiles")) {
-                AddAppRow { showAddMenu() }
-                ForEach(settings.appProfiles) { profile in
-                    CardDivider()
-                    AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
-                    if expanded == profile.id {
-                        AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
-                            .transition(.opacity)
+                     masthead: PageHue.subtitle(.apps), wide: true) {
+            // 3.0: two columns on a wide window, your apps on the left, the recommended settings on the right.
+            SheetColumns {
+                CardSection(title: L("应用配置", "App profiles")) {
+                    AddAppRow { showAddMenu() }
+                    ForEach(settings.appProfiles) { profile in
+                        CardDivider()
+                        AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
+                        if expanded == profile.id {
+                            AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
+                                .transition(.opacity)
+                        }
                     }
                 }
+            } right: {
+                RecommendedAppsSection(settings: settings)
             }
-            RecommendedAppsSection(settings: settings)
         }
     }
 

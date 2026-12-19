@@ -36,9 +36,10 @@ TILE_RADIUS = 0.225                               # corner radius of the tile
 
 VOICE_COLOR = (0xFF, 0xA0, 0x00)                  # amber: every voice bar
 CARET_COLOR = (0xE8, 0x17, 0x3F)                  # crimson: the caret
-TILE_TOP = (0xFF, 0xFF, 0xFF)                     # tile gradient, top to bottom
-TILE_BOTTOM = (0xEE, 0xEE, 0xF2)
-EDGE_WIDTH, EDGE_ALPHA = 0.004, 0.07              # black hairline inside the tile's edge, so it holds on white
+TILE_TOP = (0x2E, 0x2D, 0x31)                     # tile gradient, top to bottom: a warm charcoal, so the amber and the
+TILE_BOTTOM = (0x16, 0x16, 0x18)                  # crimson carry the icon on a light Dock and a dark one alike
+EDGE_WIDTH = 0.006                                # white hairline inside the tile's edge, lit from above:
+EDGE_ALPHA_TOP, EDGE_ALPHA_BOTTOM = 0.16, 0.04    # its strength at the top of the tile and at the bottom
 
 GLYPH_LEFT = BARS[0][0] - STROKE / 2
 GLYPH_RIGHT = CARET[0] + STROKE / 2
@@ -149,7 +150,8 @@ def draw_icon(size, inset, shadow=None):
             c.over(x, y, rgb, cover)
             band = cover - clamp01(0.5 - (d + hairline))   # the part of the pixel within `hairline` of the edge
             if band > 0:
-                c.over(x, y, (0, 0, 0), band * EDGE_ALPHA)
+                lit = mix((EDGE_ALPHA_TOP,), (EDGE_ALPHA_BOTTOM,), (y + 0.5 - edge) / t)[0]
+                c.over(x, y, (0xFF, 0xFF, 0xFF), band * lit)
 
     draw_strokes(c, mark_layout(t, edge + MARK_CX * t, cy))
     return c
@@ -240,9 +242,12 @@ def svg_app_icon():
     <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="{hexcolor(TILE_TOP)}"/><stop offset="1" stop-color="{hexcolor(TILE_BOTTOM)}"/>
     </linearGradient>
+    <linearGradient id="edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="{EDGE_ALPHA_TOP:g}"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="{EDGE_ALPHA_BOTTOM:g}"/>
+    </linearGradient>
   </defs>
   <rect width="{s}" height="{s}" rx="{TILE_RADIUS * s:g}" fill="url(#tile)"/>
-  <rect x="{e / 2:g}" y="{e / 2:g}" width="{s - e:g}" height="{s - e:g}" rx="{TILE_RADIUS * s - e / 2:g}" fill="none" stroke="#000000" stroke-opacity="{EDGE_ALPHA:g}" stroke-width="{e:g}"/>
+  <rect x="{e / 2:g}" y="{e / 2:g}" width="{s - e:g}" height="{s - e:g}" rx="{TILE_RADIUS * s - e / 2:g}" fill="none" stroke="url(#edge)" stroke-width="{e:g}"/>
   {svg_strokes(s)}
 </svg>
 '''

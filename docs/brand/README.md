@@ -10,8 +10,8 @@
 per part: the voice is amber, the caret (the tallest stroke, set a little apart) is crimson. It is four round-ended
 strokes of one width and nothing else, so it reads the same from a 16 px tray icon to a 1024 px Dock icon.
 
-The mark stands on its own, with no tile: both colours hold on white and on black. The macOS icon puts it on a white
-tile, like text on a page; Windows uses the bare mark, since Windows icons carry their own silhouette rather than sit
+The mark stands on its own, with no tile: both colours hold on white and on black. The macOS icon puts it on a warm
+charcoal tile, where the amber and the crimson carry it on a light Dock and a dark one alike; Windows uses the bare mark, since Windows icons carry their own silhouette rather than sit
 on a plate.
 
 ## Files
@@ -19,7 +19,7 @@ on a plate.
 | File | Use |
 |---|---|
 | [`mark.svg`](mark.svg) | The logo: the mark alone, no tile. Light or dark backgrounds, README, website, print. |
-| [`app-icon.svg`](app-icon.svg) | The mark on its white tile: app stores, social cards, anywhere an app icon is expected. |
+| [`app-icon.svg`](app-icon.svg) | The mark on its charcoal tile: app stores, social cards, anywhere an app icon is expected. |
 | [`mark-mono.svg`](mark-mono.svg) | One colour (`currentColor`), the bars at half strength: like the menu-bar and tray icons. |
 
 Every file here and every app icon (`macos/Resources/AppIcon.icns`, `windows/src/OpenTypeless/Assets/AppIcon.ico`
@@ -34,7 +34,7 @@ colours. Change the artwork there, run `python3 scripts/make_icon.py`, and updat
 |---|---|---|
 | Amber | `#FFA000` | The voice: all three bars |
 | Crimson | `#E8173F` | The caret |
-| Tile | `#FFFFFF` to `#EEEEF2` | Top to bottom, with a 7 % black hairline inside the edge |
+| Tile | `#2E2D31` to `#161618` | Top to bottom (warm charcoal), with a white hairline inside the edge, 16 % at the top fading to 4 % at the bottom |
 
 Two flat colours and no gradients inside the mark: one colour for the voice, one for the caret.
 

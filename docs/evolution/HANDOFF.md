@@ -264,3 +264,23 @@ dotnet test windows/tests/TypelessCore.Tests --nologo
 - Every page is pictured wide off screen now (`wide-*`). Models dropped its `bottom-*` picture (it fits one screen).
 - Open for the owner: the default window (960 × 660) shows General in one column; Home keeps its own canvas colour; the
   sidebar's colour glyphs vs the mockup's monochrome ones.
+
+## Round 12 (3.0.0): panels, two columns everywhere, real logos
+
+- Dec 19: Tyler found the 2.16.0 settings window too small-type and machine-made, and asked for a redesign on both
+  apps at once (every UI and feature change lands on macOS and Windows together).
+- Sheet look: each section is a white rounded panel (`sheet.panel`, `sheet.panelBorder`, radius 12, inset 16) on a
+  warmer page; row titles 14 pt (`text.rowTitle`), 28 pt page titles, semibold section labels, 36 × 20 switches,
+  28 pt controls.
+- Layout: the window opens at 1180 × 760 (clamped to the screen) so General shows two columns; one column is centred
+  at 680 pt wide instead of hugging the left edge. Apps (profiles | recommended), Providers (yours + local | add) and
+  Models (speech | clean-up, spend limit last) gain two columns. Home puts the stat tiles and the Activity heatmap on
+  one row at 1 : 1.618 (stacked under 720 pt; the tiles fold to a 2 × 2 grid under 480 pt).
+- About moved from General to the sidebar foot, under the status chip: version line, then GitHub / releases / report
+  an issue buttons.
+- Logos: `scripts/make_logos.py` turns LobeHub's MIT icons into `macos/Resources/Logos/*.pdf` and
+  `windows/.../Assets/Logos/*.png`. Providers show their company's mark; models show their maker's mark from the model
+  name (`ModelLogo` in both TypelessCores, cases in `testdata/logo-cases.json`), so "claude-…" served by any provider
+  shows Anthropic.
+- App icon: the mark on a warm charcoal tile with a top-lit white hairline (`scripts/make_icon.py`), the in-app
+  `AppTile` to match.

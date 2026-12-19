@@ -72,9 +72,11 @@ public sealed class ProvidersPage : PageBase
         // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
         var listed = ProviderIdExtensions.All.Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p)).ToList();
 
+        // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
+        var columns = new SheetColumns();
         var yours = new CardSection { Title = YourProvidersTitle };
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local)) yours.Body.Add(Row(id, focus));
-        Body.Children.Add(yours);
+        columns.Left.Add(yours);
 
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
         var available = Enum.GetValues<ProviderGroup>()
@@ -88,14 +90,17 @@ public sealed class ProvidersPage : PageBase
         local.Body.Add(OnDeviceRow());
         foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
         foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
-        Body.Children.Add(local);
+        columns.Left.Add(local);
 
         // The cloud providers not set up yet, a row each with Add.
         var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
-        if (cloud.Count == 0) return;
-        var add = new CardSection { Title = UiLines.AddProvider };
-        foreach (var id in cloud) add.Body.Add(AddRow(id));
-        Body.Children.Add(add);
+        if (cloud.Count > 0)
+        {
+            var add = new CardSection { Title = UiLines.AddProvider };
+            foreach (var id in cloud) add.Body.Add(AddRow(id));
+            columns.Right.Add(add);
+        }
+        UseColumns(columns);
     }
 
     private ProviderRow Row(ProviderId id, ProviderId? focus)
@@ -602,9 +607,12 @@ internal sealed class ProviderRow : UserControl
 }
 
 /// <summary>
-/// A provider's mark (round 9 §4.8): two letters on one of the eight monogram hues, a fixed table so OpenRouter, OpenAI
-/// and Ollama no longer look alike, the same as macOS' <c>ProviderMark</c>. Not logos: no trademark is drawn. Custom, any
-/// server of the user's own, is a glyph ("&lt;/&gt;") on the neutral tile, as On-device is (round 11a M7).
+/// A provider's or a model maker's mark (3.0, the owner's ask): the company's own logo (<see cref="ModelLogo"/>, drawn from
+/// LobeHub's MIT icon set by <c>scripts/make_logos.py</c>) on a small neutral tile with a hairline edge, the same tile for
+/// every mark so a list of them reads as one. A provider with no logo in the set (Deepgram) keeps its letters, on the same
+/// neutral tile; Custom, any server of the user's own, a glyph ("&lt;/&gt;") on it, as On-device has. A model's mark goes
+/// by the model's name ("claude-…" is Anthropic's whoever serves it), else its provider's. The same as macOS'
+/// <c>ProviderMark</c>.
 /// </summary>
 internal static class ProviderMark
 {
@@ -657,23 +665,76 @@ internal static class ProviderMark
         return index < 0 ? null : OpenTypeless.UI.Hue.Monograms[index];
     }
 
-    public static Border Make(ProviderId id, double size) =>
-        id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : Monogram.Make(Letters(id), HueOf(id), size);
+    /// <summary>The provider's own mark, or its letters (or Custom's glyph) where the set has none.</summary>
+    public static Border Make(ProviderId id, double size)
+    {
+        if (ModelLogo.ForProvider(id) is { } logo) return LogoTile(logo, size);
+        return id == ProviderId.Custom ? GlyphTile(Glyphs.Code, size) : LetterTile(Letters(id), size);
+    }
 
-    /// <summary>A mark that is a glyph, not letters (Custom, On-device): the glyph in the secondary colour on the sheet's control fill.</summary>
-    public static Border GlyphTile(string glyph, double size)
+    /// <summary>A model's mark: its maker's by its name (<see cref="ModelLogo.ForModel"/>), else its provider's.</summary>
+    public static Border Make(string model, ProviderId provider, double size) =>
+        ModelLogo.ForModel(model) is { } logo ? LogoTile(logo, size) : Make(provider, size);
+
+    /// <summary>The neutral tile every mark stands on: the sheet's page colour with the panel's edge, corners a quarter of its side.</summary>
+    private static Border Tile(double size, UIElement child)
     {
         var tile = new Border
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(Radius.Tile),
-            Background = Sheet.ControlFillBrush,
-            Child = Ui.Icon(glyph, IconSize.Medium, Sheet.SecondaryBrush),
+            CornerRadius = new CornerRadius(Math.Round(size / 4)),
+            Background = Sheet.PageBrush,
+            BorderBrush = Sheet.PanelBorderBrush,
+            BorderThickness = new Thickness(1),
+            Child = child,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         return tile;
     }
+
+    /// <summary>
+    /// A logo at 62 % of the tile; a one-colour mark (<see cref="ModelLogo.Monochrome"/>) in the theme's ink, from its
+    /// light or dark file, again whenever the theme changes.
+    /// </summary>
+    public static Border LogoTile(string logo, double size)
+    {
+        var side = Math.Round(size * 0.62);
+        var image = new Image { Width = side, Height = side, Stretch = Stretch.Uniform };
+        var tile = Tile(size, image);
+        void Load()
+        {
+            var dark = ModelLogo.Monochrome.Contains(logo) && Brand.ThemeOf(tile) == ElementTheme.Dark;
+            image.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri($"ms-appx:///Assets/Logos/{logo}{(dark ? "-dark" : "")}.png"))
+            {
+                DecodePixelWidth = 96,
+            };
+        }
+        Load();
+        tile.Loaded += (_, _) => Load();
+        tile.ActualThemeChanged += (_, _) => Load();
+        return tile;
+    }
+
+    /// <summary>A provider's letters, where the set has no logo for it: in the secondary colour on the neutral tile.</summary>
+    public static Border LetterTile(string letters, double size)
+    {
+        var letter = new TextBlock
+        {
+            Text = letters,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            Foreground = Sheet.SecondaryBrush,
+            MaxLines = 1,
+        };
+        Ui.StyleFont(letter, TextRole.Headline);
+        letter.FontSize = Math.Round(size * 0.42); // token-exempt: icon (a mark's letters scale with its tile)
+        return Tile(size, letter);
+    }
+
+    /// <summary>A mark that is a glyph, not letters (Custom, On-device): the glyph in the secondary colour on the neutral tile.</summary>
+    public static Border GlyphTile(string glyph, double size) => Tile(size, Ui.Icon(glyph, IconSize.Medium, Sheet.SecondaryBrush));
 }
 
 /// <summary>

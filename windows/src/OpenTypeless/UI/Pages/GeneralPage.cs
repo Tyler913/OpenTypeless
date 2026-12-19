@@ -12,8 +12,8 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// General, as the round 11 sheet (design-direction-round11.md §4, the mockup F-General): two columns on a wide window
 /// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text, Microphone), the
-/// right how it behaves and the app itself (While recording, Preferences, Settings file, Updates), and About closing the
-/// page (under the left column; last in one column, on a narrow window, after the left's and the right's). Every setting is a row the settings search lands on, as on macOS.
+/// right how it behaves and the app itself (While recording, Preferences, Settings file, Updates); About is in the
+/// sidebar's foot since 3.0. Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
@@ -263,8 +263,6 @@ public sealed class GeneralPage : PageBase
         _updater.Changed += RefreshUpdates;
         RefreshUpdates();
 
-        // About (WO-24) closes the page: under the left column in two columns, after Updates in one (round 11a).
-        columns.Last.Add(AboutSection());
         UseColumns(columns);
 
         RefreshPermissions();
@@ -332,50 +330,6 @@ public sealed class GeneralPage : PageBase
                      "Saves your settings, vocabulary, snippets and app settings to a file you can import on another Mac or PC. API keys are never in the file."),
             Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, Children = { import, export } },
         };
-    }
-
-    /// <summary>
-    /// Where the app comes from (WO-24), closing the page: one row, the app's name and version, its licence under it, and
-    /// under that the repository, every release and where to report a problem as text links that open them in the browser
-    /// (<see cref="ProjectLinks"/>); round 11a: at the row's end they were cut off in a column. Each link keeps its title
-    /// as the settings search knows it (<see cref="LandingRow"/>), so a landing on it lights the row and focuses the link;
-    /// what each opens is in its tooltip, and for Narrator. As on macOS.
-    /// </summary>
-    private CardSection AboutSection()
-    {
-        var about = new CardSection { Title = L("关于", "About") };
-        var links = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.L,
-            Children =
-            {
-                AboutLink(L("项目主页", "Project page"), L("开源，MIT 许可证", "Open source, MIT licence"),
-                          L("打开项目主页", "Open the project page"), ProjectLinks.Repository),
-                AboutLink(L("所有版本", "All releases"), L("每个版本及其改动", "Every version and what changed"),
-                          L("打开所有版本", "Open all releases"), ProjectLinks.Releases),
-                AboutLink(L("报告问题", "Report an issue"), L("先在「更新」里复制诊断信息", "Copy diagnostics first, under Updates"),
-                          L("报告问题", "Report an issue"), ProjectLinks.NewIssue),
-            },
-        };
-        about.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Info, Title = $"OpenTypeless {_updater.CurrentVersion}",
-            Subtitle = UiLines.OpenSourceLicence,
-            Below = links,
-        });
-        return about;
-    }
-
-    /// <summary>One of About's links: its title as a text link (<see cref="Sheet.Link"/>), what it opens and a word about it in its tooltip.</summary>
-    private static Button AboutLink(string title, string help, string action, Uri url)
-    {
-        var link = Sheet.Link(title, () => Updater.OpenInBrowser(url));
-        ToolTipService.SetToolTip(link, action + " · " + help);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, title);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, action + ". " + help);
-        LandingRow.Set(link, title);
-        return link;
     }
 
     /// <summary>

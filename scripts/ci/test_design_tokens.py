@@ -117,6 +117,8 @@ XAML_BRAND_BRUSHES = {
     "SheetSecondaryBrush": "sheet.secondary", "SheetControlFillBrush": "sheet.controlFill",
     "SheetControlFillHoverBrush": "sheet.controlFillHover", "SheetAccentBrush": "sheet.accent",
     "SheetOnAccentBrush": "sheet.onAccent", "SheetSwitchOffBrush": "sheet.switchOff", "SheetSwitchOffKnobBrush": "sheet.switchOffKnob",
+    # 3.0: a section's panel.
+    "SheetPanelBrush": "sheet.panel", "SheetPanelBorderBrush": "sheet.panelBorder",
 }
 
 # Numbers that differ by design (DESIGN.md §UI): name -> (macOS, Windows). Anything not here must be equal.
@@ -140,8 +142,9 @@ SHEET_METRICS = (
     "sheet.titleBottom", "sheet.labelGap", "sheet.foldIndent", "sheet.controlHeight", "sheet.controlRadius",
     "sheet.controlGap", "sheet.switchWidth", "sheet.switchHeight", "sheet.switchKnob",
     "row.sheetMinHeight", "row.sheetVerticalPadding", "text.pageTitle", "text.sectionLabel", "text.detail",
+    # 3.0: a section's rows stand in a rounded panel; a row's title is 14 on both.
+    "sheet.panelRadius", "sheet.panelInset", "text.rowTitle",
 )
-PLATFORM_ONLY_METRICS["text.rowTitle"] = "Windows"
 # Every number both platforms must define.
 REQUIRED_METRICS = {
     *(f"space.{n}" for n in ("xs", "s", "m", "l", "xl", "xxl", "xxxl")),

@@ -330,6 +330,22 @@ public static class CleanupDiff
     public static bool HasChanges(IReadOnlyList<Segment> segments) => segments.Any(s => s.Kind != Kind.Same);
 
     /// <summary>
+    /// A removed run split for drawing: the whitespace it starts and ends with, and what's struck between them
+    /// ("um so " → "", "um so", " "), so a strike-through covers the words and stops before the space that separates
+    /// them from the next word. Whitespace inside is struck with the words; a run of only whitespace is all
+    /// <c>Lead</c>. Display only: the segments themselves are unchanged. The same on macOS.
+    /// </summary>
+    public static (string Lead, string Body, string Trail) StrikeParts(string text)
+    {
+        var start = 0;
+        while (start < text.Length && char.IsWhiteSpace(text[start])) start++;
+        if (start == text.Length) return (text, "", "");
+        var end = text.Length;
+        while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+        return (text[..start], text[start..end], text[end..]);
+    }
+
+    /// <summary>
     /// The texts as tokens, in order: a whitespace run, a Chinese character or kana, a word (letters, marks and digits,
     /// with ' ’ - between two of them), or any other single character.
     /// </summary>

@@ -1145,20 +1145,30 @@ internal sealed class BeforeAfter : UserControl
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Ui.Style(line, TextRole.Body);
         line.Foreground = Ui.Secondary;
-        // A removed run of whitespace goes with the word before it, so each step strikes a word or a mark.
+        // Each step strikes a removed run's words or mark; the whitespace round them stays plain (round 13a: "~~um so ~~I").
         var step = 0;
+        void Add(string text, int at)
+        {
+            if (text.Length == 0) return;
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = text };
+            _runs.Add((run, at));
+            line.Inlines.Add(run);
+        }
         foreach (var segment in CleanupDiff.Diff(raw, cleaned) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
         {
             if (segment.Kind == CleanupDiff.Kind.Added) continue;
-            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
-            var at = 0;
             if (segment.Kind == CleanupDiff.Kind.Removed)
             {
-                if (segment.Text.Trim().Length > 0) step++;
-                at = Math.Max(step, 1);
+                var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
+                if (body.Length > 0) step++;
+                Add(lead, 0);
+                Add(body, step);
+                Add(trail, 0);
             }
-            _runs.Add((run, at));
-            line.Inlines.Add(run);
+            else
+            {
+                Add(segment.Text, 0);
+            }
         }
         _steps = step;
 

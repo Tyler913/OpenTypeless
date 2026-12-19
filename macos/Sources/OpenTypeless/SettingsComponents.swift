@@ -500,8 +500,12 @@ enum StrengthText {
             let segment = segments[index]
             var run = AttributedString(segment.text)
             if segment.kind == .removed {
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                // The words struck, the spaces round them plain, as History draws them.
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             }
             text.append(run)
             // A space after a struck run that would touch the next word, as History draws it (not between CJK).

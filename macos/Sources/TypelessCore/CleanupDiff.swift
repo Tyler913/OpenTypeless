@@ -280,6 +280,18 @@ public enum CleanupDiff {
         segments.contains { $0.kind != .same }
     }
 
+    /// A removed run split for drawing: the whitespace it starts and ends with, and what's struck between them
+    /// ("um so " → "", "um so", " "), so a strike-through covers the words and stops before the space that separates
+    /// them from the next word. Whitespace inside is struck with the words; a run of only whitespace is all `lead`.
+    /// Display only: the segments themselves are unchanged. The same on Windows.
+    public static func strikeParts(_ text: String) -> (lead: String, body: String, trail: String) {
+        let scalars = text.unicodeScalars
+        guard let first = scalars.firstIndex(where: { !$0.properties.isWhitespace }),
+              let last = scalars.lastIndex(where: { !$0.properties.isWhitespace }) else { return (text, "", "") }
+        let end = scalars.index(after: last)
+        return (String(scalars[..<first]), String(scalars[first..<end]), String(scalars[end...]))
+    }
+
     /// The texts as tokens, in order: a whitespace run, a Chinese character or kana, a word (letters, marks and digits,
     /// with ' ’ - between two of them), or any other single character.
     static func tokens(_ text: String) -> [String] {

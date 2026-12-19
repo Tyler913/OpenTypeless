@@ -1067,8 +1067,12 @@ private enum CleanupView: Hashable {
             case .same:
                 break
             case .removed:
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             case .added:
                 // Amber, the voice colour, underlined: crimson read as an error (round 9 judge).
                 run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.voiceFill.opacity(0.18)

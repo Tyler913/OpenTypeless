@@ -31,7 +31,7 @@ struct ProvidersPage: View {
                                        "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
                                        "Keys stay on this Mac, in a file only your account can read."),
-                     masthead: PageHue.subtitle(.providers), wide: true) {
+                     wide: true) {
             if !available.isEmpty { addMenu }
         } content: {
             // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right.

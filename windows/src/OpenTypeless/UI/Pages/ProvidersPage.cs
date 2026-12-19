@@ -35,7 +35,6 @@ public sealed class ProvidersPage : PageBase
                                                                                                 "Keys stay on this PC, in Windows Credential Manager."))
     {
         _window = window;
-        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Providers);
         // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
         _expanded = new[] { _settings.SttProvider, _settings.PolishProvider }
             .Where(id => _settings.IsInUse(id) && !_settings.IsConfigured(id)).ToHashSet();

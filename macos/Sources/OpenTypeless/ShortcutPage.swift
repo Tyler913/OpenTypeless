@@ -140,7 +140,7 @@ struct ShortcutPage: View {
         // Round 11: a quiet sheet in two columns. Left, the shortcuts: a row for each, its keys as a chip at the end and
         // Record / Reset / Clear as quiet text before it; the edit-by-voice key under them. Right, how the key works and
         // the options. One column below `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
-        PageScaffold(page: .shortcut, masthead: PageHue.subtitle(.shortcut), wide: true) {
+        PageScaffold(page: .shortcut, wide: true) {
             SheetColumns {
                 dictationSection
                 if let message = recorder.message { warning(message) }
@@ -456,7 +456,6 @@ struct LinksSection: View {
     @State private var copied: String?
     /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
     @State private var linksOpen = UISnapshots.active
-    @Environment(\.inSettingsForm) private var inForm
     @Environment(\.settingsCards) private var onSheet
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
@@ -501,18 +500,16 @@ struct LinksSection: View {
             }
             if linksOpen {
                 CardDivider()
-                // Set in under the fold's title, a hairline between them; in a grouped form (which lays this out as one
-                // row of its own, with no separators or padding between the views in it) the rows draw a card's.
+                // Set in under the fold's title, a hairline between them.
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(AppLink.examples.enumerated()), id: \.element) { index, link in
                         if index > 0 { CardDivider(inset: 0) }
                         row(link)
                     }
                 }
-                .environment(\.inSettingsForm, false)
                 // On a sheet (round 11) set in by the fold's indent, to the column's end, as every folded group's rows.
-                .padding(.leading, inForm ? Space.l : onSheet ? FoldIndent.rows : RowMetrics.textInset)
-                .padding(.trailing, inForm || onSheet ? 0 : RowMetrics.inset)
+                .padding(.leading, onSheet ? FoldIndent.rows : RowMetrics.textInset)
+                .padding(.trailing, onSheet ? 0 : RowMetrics.inset)
             }
         }
     }

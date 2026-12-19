@@ -87,7 +87,6 @@ public sealed class StylePage : PageBase
     public StylePage(SettingsWindow window) : base(SettingsPage.Style)
     {
         _window = window;
-        MastheadSubtitle = PageHue.Subtitle(PageId);
         // Round 11: a quiet sheet in two columns (SheetColumns). Left, the words: Vocabulary (an add field at the top, the
         // terms as rows, import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up
         // strength with what it does to one sentence, Writing style, Clean-up preferences, Translation. One column on a
@@ -690,7 +689,7 @@ public sealed class StylePage : PageBase
     /// </summary>
     private CardSection StrengthSection()
     {
-        var section = new CardSection { Title = UiLines.AiCleanUp, Help = StrengthHelp };
+        var section = new CardSection { Title = UiLines.AiCleanUp, Help = StrengthText.Help };
         var strengths = PolishStrengths.All;
         var current = _settings.PolishStrength;
         var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
@@ -698,9 +697,9 @@ public sealed class StylePage : PageBase
         {
             HorizontalAlignment = HorizontalAlignment.Left,
         };
-        var line = Ui.Text(StrengthSubtitle(current), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
+        var line = Ui.Text(StrengthText.Line(current), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
         var raw = Ui.Text(UiLines.StrengthSampleRaw, TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
-        var after = new ContentControl { IsTabStop = false, Content = StrengthSample(current) };
+        var after = new ContentControl { IsTabStop = false, Content = StrengthText.Sample(current) };
         var example = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.S };
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         example.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -720,8 +719,8 @@ public sealed class StylePage : PageBase
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
-            line.Text = StrengthSubtitle(strength);
-            after.Content = StrengthSample(strength);
+            line.Text = StrengthText.Line(strength);
+            after.Content = StrengthText.Sample(strength);
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         section.Body.Add(new StackPanel
@@ -731,56 +730,6 @@ public sealed class StylePage : PageBase
         });
         return section;
     }
-
-    /// <summary>The sentence as it goes in at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
-    private static TextBlock StrengthSample(PolishStrength strength)
-    {
-        var result = strength switch
-        {
-            PolishStrength.Off => UiLines.StrengthSampleRaw,
-            PolishStrength.Standard => UiLines.StrengthSampleStandard,
-            PolishStrength.Polished => UiLines.StrengthSamplePolished,
-            _ => UiLines.StrengthSampleLight,
-        };
-        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
-        Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
-        if (segments == null)
-        {
-            text.Text = result;
-        }
-        else
-        {
-            for (var i = 0; i < segments.Count; i++)
-            {
-                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
-                if (segments[i].Kind == CleanupDiff.Kind.Removed)
-                {
-                    run.Foreground = Sheet.SecondaryBrush;
-                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
-                }
-                text.Inlines.Add(run);
-                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
-            }
-        }
-        // The strike-through is visual only: Narrator reads the result, then what the strength does.
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, result);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(text, StrengthSubtitle(strength));
-        return text;
-    }
-
-    /// <summary>What the clean-up does at <paramref name="strength"/>, in a line (as Models says it).</summary>
-    private static string StrengthSubtitle(PolishStrength strength) => strength switch
-    {
-        PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
-        PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
-        PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
-        _ => L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists"),
-    };
-
-    private static string StrengthHelp =>
-        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
-          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
 
     // MARK: Snippets
 

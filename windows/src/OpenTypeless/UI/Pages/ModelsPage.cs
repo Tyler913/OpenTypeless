@@ -101,7 +101,6 @@ public sealed class ModelsPage : PageBase
         };
         // The backup's host is in clean-up's More options summary.
         _backupHost.Changed = ShowSummaries;
-        MastheadSubtitle = PageHue.Subtitle(SettingsPage.Models);
         // The page's one quiet action (round 11 §1): the keys are another page's.
         Accessory = Sheet.Link(KeysLink, () => _window.Navigate(SettingsPage.Providers));
         _settings.PropertyChanged += OnSettingsChanged;
@@ -644,75 +643,21 @@ public sealed class ModelsPage : PageBase
         var strengths = PolishStrengths.All;
         var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
             Math.Max(0, Array.IndexOf(strengths, _settings.PolishStrength)), L("用 AI 整理文字", "Clean up with AI"));
-        var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthHelp, Trailing = selector };
-        var sample = StrengthSample(_settings.PolishStrength);
+        var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = selector };
+        var sample = StrengthText.Sample(_settings.PolishStrength);
         var panel = new StackPanel { Children = { row, sample } };
         sample.Margin = new Thickness(0, 0, 0, Space.S);
         selector.SelectionChanged = index =>
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
-            var next = StrengthSample(strength);
+            var next = StrengthText.Sample(strength);
             next.Margin = new Thickness(0, 0, 0, Space.S);
             panel.Children[1] = next;
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         return panel;
     }
-
-    /// <summary>
-    /// What a clean-up strength does, shown on one fixed sentence (round 9 §4.9, "settings that teach"): Off shows it as
-    /// said; the others show their result with the words they drop struck through in grey, as History shows a change.
-    /// The sentences are fixed pairs (<see cref="UiLines"/>), not a model's output.
-    /// </summary>
-    private static TextBlock StrengthSample(PolishStrength strength)
-    {
-        var result = strength switch
-        {
-            PolishStrength.Off => UiLines.StrengthSampleRaw,
-            PolishStrength.Standard => UiLines.StrengthSampleStandard,
-            PolishStrength.Polished => UiLines.StrengthSamplePolished,
-            _ => UiLines.StrengthSampleLight,
-        };
-        var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
-        Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
-        if (segments == null)
-        {
-            text.Text = result;
-        }
-        else
-        {
-            for (var i = 0; i < segments.Count; i++)
-            {
-                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
-                if (segments[i].Kind == CleanupDiff.Kind.Removed)
-                {
-                    run.Foreground = Sheet.SecondaryBrush;
-                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
-                }
-                text.Inlines.Add(run);
-                if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
-            }
-        }
-        // The strike-through is visual only: Narrator reads the result, then what the strength does.
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, result);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(text, StrengthSubtitle(strength));
-        return text;
-    }
-
-    /// <summary>What the clean-up does at <paramref name="strength"/>, in a line.</summary>
-    private static string StrengthSubtitle(PolishStrength strength) => strength switch
-    {
-        PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
-        PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
-        PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
-        _ => L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists"),
-    };
-
-    private static string StrengthHelp =>
-        L("轻度：改标点和大小写，去掉口头禅、结巴和明确的自我修正，修正有把握的识别错误，其余照你说的。标准：还会处理没说「不对」的改口和说话时的赘词，补好因此断开的句子，分段、整理成列表。润色：还会把啰嗦的口语改得简洁通顺、修正语法，读起来像写的一样；意思、事实、数字和名字不变，也不添内容。在「应用」页可以给某个应用单独设置。",
-          "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
 
     /// <summary>
     /// A step's provider as a drop-down at a row's end, at its own width (round 11: a sheet's pop-up), in a fold's Backup

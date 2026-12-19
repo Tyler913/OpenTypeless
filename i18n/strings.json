@@ -1608,7 +1608,7 @@
     "pt": "Leve: pontuação e maiúsculas, vícios de linguagem, gaguejos, autocorreções explícitas e erros de reconhecimento certos; o resto, como você falou. Normal: também correções sem um “não, pera” e enchimento verbal, conserta o que isso deixa quebrado e adiciona parágrafos e listas. Polida: também enxuga a fala prolixa e corrige a gramática para ler como texto escrito, mantendo seu sentido e cada fato, número e nome, sem acrescentar nada. Cada app pode ter a sua na página Apps.",
     "ru": "Лёгкая: пунктуация и регистр, слова-паразиты, запинки, явные самоисправления и уверенные ошибки распознавания; остальное — как вы сказали. Стандартная: также исправления без «нет, подожди» и словесный мусор, чинит то, что после этого разваливается, добавляет абзацы и списки. Тщательная: также сжимает многословную речь и исправляет грамматику, чтобы текст читался как написанный, сохраняя смысл и каждый факт, число и имя и ничего не добавляя. Для отдельных приложений — на странице «Приложения».",
     "fr": "Légère : ponctuation et majuscules, tics de langage, bégaiements, autocorrections explicites et erreurs de reconnaissance sûres ; le reste tel que vous l’avez dit. Standard : aussi les corrections sans « non attends » et le remplissage, répare ce que cela laisse cassé, et ajoute paragraphes et listes. Soignée : resserre aussi la parole verbeuse et corrige la grammaire pour qu’on lise un texte écrit, en gardant votre sens et chaque fait, nombre et nom, sans rien ajouter. Chaque app peut avoir la sienne dans la page Apps.",
-    "de": "Leicht: Satzzeichen und Großschreibung, Füllwörter, Stottern, ausdrückliche Selbstkorrekturen und sichere Erkennungsfehler; der Rest, wie Sie es gesagt haben. Normal: dazu Korrekturen ohne „ach nee“ und Füllfloskeln, repariert, was dadurch kaputtgeht, und fügt Absätze und Listen ein. Ausgefeilt: strafft außerdem weitschweifige Rede und korrigiert die Grammatik, sodass es sich wie geschrieben liest, mit Ihrem Sinn und jeder Tatsache, Zahl und jedem Namen, ohne etwas hinzuzufügen. Apps können auf der Seite Apps eine eigene haben."
+    "de": "Leicht: Satzzeichen und Großschreibung, Füllwörter, Stottern, ausdrückliche Selbstkorrekturen und sichere Erkennungsfehler; der Rest, wie du es gesagt hast. Normal: dazu Korrekturen ohne „ach nee“ und Füllfloskeln, repariert, was dadurch kaputtgeht, und fügt Absätze und Listen ein. Ausgefeilt: strafft außerdem weitschweifige Rede und korrigiert die Grammatik, sodass es sich wie geschrieben liest, mit deinem Sinn und jeder Tatsache, Zahl und jedem Namen, ohne etwas hinzuzufügen. Apps können auf der Seite Apps eine eigene haben."
   },
   "Reasoning is turned off or minimised for speed": {
     "ja": "速度を優先し、推論はオフまたは最小になります",
@@ -3543,7 +3543,7 @@
     "pt": "Não é possível ler este arquivo: está danificado ou em um formato não suportado ({0})",
     "ru": "Не удаётся прочитать файл: он повреждён или в неподдерживаемом формате ({0})",
     "fr": "Impossible de lire ce fichier : il est endommagé ou dans un format non pris en charge ({0})",
-    "de": "Diese Datei kann nicht gelesen werden: Sie ist beschädigt oder in einem nicht unterstützten Format ({0})"
+    "de": "Diese Datei kann nicht gelesen werden, weil sie beschädigt ist oder ein nicht unterstütztes Format hat ({0})"
   },
   "Can't read this file: it's damaged or in a format that isn't supported": {
     "ja": "このファイルを読み込めません：破損しているか、対応していない形式です",
@@ -3552,7 +3552,7 @@
     "pt": "Não é possível ler este arquivo: está danificado ou em um formato não suportado",
     "ru": "Не удаётся прочитать файл: он повреждён или в неподдерживаемом формате",
     "fr": "Impossible de lire ce fichier : il est endommagé ou dans un format non pris en charge",
-    "de": "Diese Datei kann nicht gelesen werden: Sie ist beschädigt oder in einem nicht unterstützten Format"
+    "de": "Diese Datei kann nicht gelesen werden, weil sie beschädigt ist oder ein nicht unterstütztes Format hat"
   },
   "This file has no audio track": {
     "ja": "このファイルには音声トラックがありません",
@@ -3885,7 +3885,7 @@
     "pt": "O termo do arquivo já está no seu vocabulário.",
     "ru": "Слово из файла уже есть в словаре.",
     "fr": "Le terme du fichier est déjà dans votre vocabulaire.",
-    "de": "Der Begriff aus der Datei ist bereits in Ihrem Vokabular."
+    "de": "Der Begriff aus der Datei ist bereits in deinem Vokabular."
   },
   "All {0} terms in the file are already in your vocabulary.": {
     "ja": "ファイルの {0} 語はすべてすでに語彙にあります。",
@@ -3894,7 +3894,7 @@
     "pt": "Os {0} termos do arquivo já estão no seu vocabulário.",
     "ru": "Все слова из файла ({0}) уже есть в словаре.",
     "fr": "Les {0} termes du fichier sont déjà dans votre vocabulaire.",
-    "de": "Alle {0} Begriffe aus der Datei sind bereits in Ihrem Vokabular."
+    "de": "Alle {0} Begriffe aus der Datei sind bereits in deinem Vokabular."
   },
   "Import 1 new term?": {
     "ja": "新しい語を 1 つ読み込みますか？",
@@ -3921,7 +3921,7 @@
     "pt": "Outro já está no seu vocabulário.",
     "ru": "Ещё одно слово уже есть в словаре.",
     "fr": "Un autre est déjà dans votre vocabulaire.",
-    "de": "Ein weiterer ist bereits in Ihrem Vokabular."
+    "de": "Ein weiterer ist bereits in deinem Vokabular."
   },
   "{0} more are already in your vocabulary.": {
     "ja": "ほかに {0} 語はすでに語彙にあります。",
@@ -3930,7 +3930,7 @@
     "pt": "Outros {0} já estão no seu vocabulário.",
     "ru": "Ещё слов уже в словаре: {0}.",
     "fr": "{0} autres sont déjà dans votre vocabulaire.",
-    "de": "{0} weitere sind bereits in Ihrem Vokabular."
+    "de": "{0} weitere sind bereits in deinem Vokabular."
   },
   "That file is too big to be a vocabulary list.": {
     "ja": "このファイルは大きすぎて、語彙リストとは思えません。",
@@ -3948,7 +3948,7 @@
     "pt": "Este arquivo não é texto UTF-8. Salve-o como UTF-8 (no Excel, escolha “CSV UTF-8”) e importe de novo.",
     "ru": "Этот файл не в кодировке UTF-8. Сохраните его в UTF-8 (в Excel выберите «CSV UTF-8») и импортируйте снова.",
     "fr": "Ce fichier n’est pas du texte UTF-8. Enregistrez-le en UTF-8 (dans Excel, choisissez « CSV UTF-8 ») et importez-le à nouveau.",
-    "de": "Diese Datei ist kein UTF-8-Text. Speichern Sie sie als UTF-8 (in Excel: „CSV UTF-8“) und importieren Sie sie erneut."
+    "de": "Diese Datei ist kein UTF-8-Text. Speichere sie als UTF-8 (in Excel: „CSV UTF-8“) und importiere sie erneut."
   },
   "No permission to use that location. Try another folder.": {
     "ja": "この場所を使う権限がありません。別のフォルダを試してください。",
@@ -3957,7 +3957,7 @@
     "pt": "Sem permissão para usar esse local. Tente outra pasta.",
     "ru": "Нет доступа к этому месту. Попробуйте другую папку.",
     "fr": "Pas d’autorisation pour cet emplacement. Essayez un autre dossier.",
-    "de": "Keine Berechtigung für diesen Ort. Versuchen Sie einen anderen Ordner."
+    "de": "Keine Berechtigung für diesen Ort. Versuche es mit einem anderen Ordner."
   },
   "There isn't enough space on the disk.": {
     "ja": "ディスクの空き容量が足りません。",
@@ -3975,7 +3975,7 @@
     "pt": "Esse local é somente leitura. Tente outra pasta.",
     "ru": "Это место только для чтения. Попробуйте другую папку.",
     "fr": "Cet emplacement est en lecture seule. Essayez un autre dossier.",
-    "de": "Dieser Ort ist schreibgeschützt. Versuchen Sie einen anderen Ordner."
+    "de": "Dieser Ort ist schreibgeschützt. Versuche es mit einem anderen Ordner."
   },
   "The file is no longer there.": {
     "ja": "ファイルがもうありません。",
@@ -4002,7 +4002,7 @@
     "pt": "O Windows não permite isso enquanto o OpenTypeless é executado como administrador. Abra o OpenTypeless normalmente e tente de novo.",
     "ru": "Windows не разрешает это, пока OpenTypeless запущен от имени администратора. Откройте OpenTypeless обычным способом и попробуйте снова.",
     "fr": "Windows ne le permet pas tant qu’OpenTypeless s’exécute en tant qu’administrateur. Ouvrez OpenTypeless normalement et réessayez.",
-    "de": "Windows erlaubt das nicht, solange OpenTypeless als Administrator läuft. Öffnen Sie OpenTypeless normal und versuchen Sie es erneut."
+    "de": "Windows erlaubt das nicht, solange OpenTypeless als Administrator läuft. Öffne OpenTypeless normal und versuche es erneut."
   },
   "Choose a folder on this PC.": {
     "ja": "この PC 上のフォルダを選んでください。",
@@ -4011,7 +4011,7 @@
     "pt": "Escolha uma pasta neste PC.",
     "ru": "Выберите папку на этом компьютере.",
     "fr": "Choisissez un dossier sur ce PC.",
-    "de": "Wählen Sie einen Ordner auf diesem PC."
+    "de": "Wähle einen Ordner auf diesem PC."
   },
   "Use text around the cursor to spell names": {
     "ja": "カーソル周辺のテキストで名前の表記を合わせる",
@@ -6909,7 +6909,7 @@
     "pt": "Limpeza e formato diferentes para cada app em que você dita",
     "ru": "Своя очистка и оформление для каждого приложения, куда вы диктуете",
     "fr": "Un nettoyage et une mise en forme propres à chaque app où vous dictez",
-    "de": "Eigene Bereinigung und Formatierung für die Apps, in die Sie diktieren"
+    "de": "Eigene Bereinigung und Formatierung für die Apps, in die du diktierst"
   },
   "Where your audio and text go, with your own API keys": {
     "ja": "音声とテキストの送り先。あなた自身の API キーで",
@@ -6918,7 +6918,7 @@
     "pt": "Para onde vão seu áudio e seu texto, com suas próprias chaves de API",
     "ru": "Куда отправляются аудио и текст — с вашими собственными ключами API",
     "fr": "Où vont votre audio et votre texte, avec vos propres clés d’API",
-    "de": "Wohin Ihr Audio und Text gehen, mit Ihren eigenen API-Schlüsseln"
+    "de": "Wohin dein Audio und Text gehen, mit deinen eigenen API-Schlüsseln"
   },
   "What turns speech into text, and what cleans it up": {
     "ja": "音声を文字にするもの、それを整えるもの",
@@ -6936,7 +6936,7 @@
     "pt": "Solte, e o texto limpo aparece no seu cursor.",
     "ru": "Отпустите — и чистый текст появится у курсора.",
     "fr": "Relâchez, et le texte propre apparaît à votre curseur.",
-    "de": "Loslassen, und sauberer Text erscheint an Ihrem Cursor."
+    "de": "Lass los, und sauberer Text erscheint an deinem Cursor."
   },
   "Get started": {
     "ja": "はじめに",
@@ -7062,7 +7062,7 @@
     "pt": "Enquanto você fala",
     "ru": "Пока вы говорите",
     "fr": "Pendant que vous parlez",
-    "de": "Während Sie sprechen"
+    "de": "Während du sprichst"
   },
   "From what you send": {
     "ja": "送信した文章から",
@@ -7071,7 +7071,7 @@
     "pt": "Do que você envia",
     "ru": "По тому, что вы отправляете",
     "fr": "D’après ce que vous envoyez",
-    "de": "Aus dem, was Sie senden"
+    "de": "Aus dem, was du sendest"
   },
   "Ready · {0}": {
     "ja": "準備完了 · {0}",
@@ -7467,7 +7467,7 @@
     "pt": "Seus provedores",
     "ru": "Ваши провайдеры",
     "fr": "Vos fournisseurs",
-    "de": "Ihre Anbieter"
+    "de": "Deine Anbieter"
   },
   "Automatic host": {
     "ja": "ホストは自動",
@@ -7638,7 +7638,7 @@
     "pt": "Mostra as palavras na cápsula enquanto você fala",
     "ru": "Показывает слова в капсуле, пока вы говорите",
     "fr": "Affiche les mots dans la capsule pendant que vous parlez",
-    "de": "Zeigt die Wörter in der Kapsel, während Sie sprechen"
+    "de": "Zeigt die Wörter in der Kapsel, während du sprichst"
   },
   "Starts recording faster": {
     "ja": "録音がすぐに始まります",

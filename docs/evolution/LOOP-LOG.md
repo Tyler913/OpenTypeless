@@ -25,3 +25,11 @@ Orders:
 - WO-50: long dictations compare in History (both cores, shared fixture).
 - WO-51: bounded lists: no block grows without limit (both apps).
 - Judge 13a: score 3.0.1 from the code and the CI pictures, list the next orders.
+
+### Judge 13a (done)
+
+- Scores 3.0.1 (macOS / Windows): Home 8.0/7.5, General 8.5/8.0, Shortcut 8.0/7.5, Vocabulary & Style 7.5/7.0,
+  Apps 8.0/7.5, Providers 7.5/7.0, Models 8.5/8.0, History 7.0/7.0, Scratchpad/panel 7.5/7.5, Onboarding 8.0/7.5,
+  HUD 8.0/8.0, Performance 7.5/7.5, Accuracy 7.0/7.0, Features 7.5/7.5. Review: `reviews/round-13a-judge.md`.
+- Next orders: `work-orders/round-13.md`, WO-52..58 (fixes, pictures, performance, eval, locale), WO-59..62 (no-sound
+  warning, correction pairs, media pause, import from other apps).

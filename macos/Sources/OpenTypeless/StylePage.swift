@@ -277,12 +277,9 @@ private struct StrengthSection: View {
         let strength = settings.polishStrength
         CardSection(title: UiLines.aiCleanUp, help: Self.help) {
             VStack(alignment: .leading, spacing: Space.m) {
-                Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
-                    ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
+                SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
+                               options: PolishStrength.allCases) { $0.displayName }
                 Text(Self.subtitle(strength))
                     .textStyle(.detail)
                     .foregroundStyle(Sheet.secondary)

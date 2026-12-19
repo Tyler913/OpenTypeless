@@ -367,16 +367,9 @@ struct ShortcutPage: View {
                                       "Only pressed once the text is pasted into the app you were dictating in: not when it only goes to the clipboard, after Esc, or once the screen locks.")) {
                 // The four choices side by side, the keys as they're drawn on the key caps; the full name in the tooltip
                 // and for VoiceOver. Windows: Off · Enter · Shift + Enter · Ctrl + Enter.
-                Picker(L("发送键", "Send key"), selection: $settings.sendKey) {
-                    ForEach(SendKey.allCases, id: \.self) { key in
-                        Text(Self.sendKeyFace(key))
-                            .accessibilityLabel(key.title)
-                            .tag(key)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                // The sheet's neutral segments (round 11a), not the system's green-filled ones.
+                SheetSegmented(L("发送键", "Send key"), selection: $settings.sendKey, options: SendKey.allCases,
+                               spoken: { $0.title }) { Self.sendKeyFace($0) }
                 .help(settings.sendKey.title)
             }
         }

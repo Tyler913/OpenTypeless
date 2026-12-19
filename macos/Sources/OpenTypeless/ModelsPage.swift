@@ -249,12 +249,9 @@ struct ModelsPage: View {
             // The strength at the row's end, and a sample of what it does under the row (round 9 §4.9).
             VStack(alignment: .leading, spacing: 0) {
                 CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), help: Self.strengthHelp) {
-                    Picker(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength) {
-                        ForEach(PolishStrength.allCases) { Text($0.displayName).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    // The sheet's neutral segments (round 11a), not the system's green-filled ones.
+                    SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
+                                   options: PolishStrength.allCases) { $0.displayName }
                 }
                 StrengthSample(strength: settings.polishStrength)
                     .frame(maxWidth: .infinity, alignment: .leading)

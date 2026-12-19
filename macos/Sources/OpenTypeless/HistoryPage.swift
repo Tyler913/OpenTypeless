@@ -876,13 +876,12 @@ private struct HistoryDetail: View {
         let outcome = comparisons.outcome(for: record)
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
-            Picker(L("整理改了什么", "What clean-up changed"), selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 })) {
-                Text(L("改动", "Changes")).tag(CleanupView.changes)
-                Text(L("原始转写", "Raw transcript")).tag(CleanupView.raw)
+            // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
+            SheetSegmented(L("整理改了什么", "What clean-up changed"),
+                           selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
+                           options: [CleanupView.changes, .raw]) {
+                $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .fixedSize()
             // Nothing to compare when it's too long: the raw transcript is all there is.
             .disabled(tooLong)
             if tooLong {

@@ -272,8 +272,9 @@ private struct ProviderRow: View {
                 ), prompt: Text(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL))
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
-                .sheetField()
+                // Monospaced inside the sheet's field (the field's own text style is the outer one).
                 .font(TextStyle.body.font().monospaced())
+                .sheetField()
                 if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }

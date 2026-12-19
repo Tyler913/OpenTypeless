@@ -134,8 +134,7 @@ struct ModelsPage: View {
                             VocabularyHints.style(provider: settings.sttProvider, model: settings.sttModel) != nil
                                 ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
                                 : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
-                            PriceText.help(prices.catalog, provider: settings.sttProvider)),
-                        warning: missingKeys.contains(settings.sttProvider)) {
+                            PriceText.help(prices.catalog, provider: settings.sttProvider))) {
                     ProviderMark.view(settings.sttProvider, size: StepMetrics.markSide)
                 } trailing: {
                     ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
@@ -239,8 +238,7 @@ struct ModelsPage: View {
                     help: PriceText.joined(
                         settings.polishProvider.minimisesReasoning
                             ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
-                        PriceText.help(prices.catalog, provider: settings.polishProvider)),
-                    warning: missingKeys.contains(settings.polishProvider)) {
+                        PriceText.help(prices.catalog, provider: settings.polishProvider))) {
                 ProviderMark.view(settings.polishProvider, size: StepMetrics.markSide)
                     .opacity(settings.polishEnabled ? 1 : 0.5)
             } trailing: {
@@ -452,15 +450,14 @@ private enum StepMetrics {
     static let markSide: CGFloat = 28
 }
 
-/// The row that leads a step: its mark, the model's short name (a warning triangle after it while the provider has no
-/// key, the row's "?" beside it), the provider and the price under it, and what changes it at the end (Change). A sheet's
-/// row, a little taller for its mark. A landing on `landingRow` in this section ("Model") lights it.
+/// The row that leads a step: its mark, the model's short name (the row's "?" beside it), the provider and the price
+/// under it, and what changes it at the end (Change). A sheet's row, a little taller for its mark. A landing on
+/// `landingRow` in this section ("Model") lights it. A provider without a key is the page's warning above the steps.
 private struct StepRow<Mark: View, Trailing: View>: View {
     var landingRow: String? = nil
     let name: String
     let detail: String?
     var help: String? = nil
-    var warning = false
     @ViewBuilder var mark: Mark
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsLanding) private var landing
@@ -477,16 +474,10 @@ private struct StepRow<Mark: View, Trailing: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: Space.xs) {
                     Text(name)
-                        .textStyle(.headline)
+                        .textStyle(.body)
                         .foregroundStyle(Sheet.primary)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                    if warning {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .symbolRenderingMode(.multicolor)
-                            .font(.icon(IconSize.small))
-                            .accessibilityLabel(L("未配置", "Not set"))
-                    }
                     if let help { HelpTip(text: help, topic: landingRow ?? name, revealed: hovering) }
                 }
                 if let detail {
@@ -719,7 +710,7 @@ private struct ModelPicker: View {
             HStack(spacing: Space.s) {
                 Text(L("服务商", "Provider")).textStyle(.body).foregroundStyle(.secondary)
                 Spacer(minLength: Space.s)
-                ProviderPicker(selection: provider, options: options, settings: settings, wide: false, onSelect: onSelect)
+                ProviderPicker(selection: provider, options: options, settings: settings, onSelect: onSelect)
             }
             TextField(L("搜索或输入模型 ID", "Search or type a model ID"), text: $query,
                       prompt: Text(L("搜索或输入模型 ID", "Search or type a model ID")))

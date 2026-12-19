@@ -6557,15 +6557,6 @@ extension Translations {
     "fr": "Les clés restent sur ce PC, dans le Gestionnaire d’identification Windows.",
     "de": "Die Schlüssel bleiben auf diesem PC, in der Windows-Anmeldeinformationsverwaltung."
   },
-  "The cards are the providers you've set up: open one to enter its key and address, test it or remove it. The others are listed under them by what they do: Add puts one on the page, as does Add provider at the top.": {
-    "ja": "カードは設定済みのプロバイダです。開くとキーとアドレスの入力、接続テスト、削除ができます。その下には、ほかのプロバイダが用途ごとに並んでいます。「追加」または上部の「プロバイダを追加」でページに加えられます。",
-    "ko": "카드는 설정한 제공업체입니다. 카드를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 그 아래에는 다른 제공업체가 용도별로 나열되며, '추가' 또는 위쪽의 '제공업체 추가'로 페이지에 넣을 수 있습니다.",
-    "es": "Las tarjetas son los proveedores que has configurado: abre una para introducir su clave y su dirección, probarlo o quitarlo. Debajo están los demás, según lo que hacen: Añadir pone uno en la página, igual que Añadir proveedor arriba.",
-    "pt": "Os cartões são os provedores que você configurou: abra um para digitar a chave e o endereço, testá-lo ou removê-lo. Abaixo deles estão os outros, pelo que fazem: Adicionar coloca um na página, assim como Adicionar provedor no topo.",
-    "ru": "Карточки — это настроенные провайдеры: откройте карточку, чтобы ввести ключ и адрес, проверить провайдера или убрать его. Под ними — остальные, по тому, что они умеют: «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
-    "fr": "Les cartes sont les fournisseurs que vous avez configurés : ouvrez-en une pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont listés en dessous selon ce qu’ils font : Ajouter en place un sur la page, comme Ajouter un fournisseur en haut.",
-    "de": "Die Karten sind die Anbieter, die du eingerichtet hast: Öffne eine, um Schlüssel und Adresse einzugeben, den Anbieter zu testen oder zu entfernen. Darunter stehen die anderen, nach dem, was sie können: Hinzufügen holt einen auf die Seite, ebenso Anbieter hinzufügen oben."
-  },
   "Lets links start a dictation, and paste, undo or redo the last one. Any web page can offer such a link, so it's off until you turn it on. Stop, cancel, Scratchpad and Settings always work.": {
     "ja": "リンクで音声入力を開始したり、直前の入力を貼り付け・取り消し・やり直ししたりできるようにします。どの Web ページにもこうしたリンクを置けるため、オンにするまではオフです。停止、キャンセル、スクラッチパッド、設定は常に使えます。",
     "ko": "링크로 받아쓰기를 시작하고 마지막 받아쓰기를 붙여넣기, 실행 취소, 다시 실행할 수 있게 합니다. 어떤 웹 페이지든 이런 링크를 넣을 수 있으므로 직접 켜기 전까지는 꺼져 있습니다. 중지, 취소, 스크래치패드, 설정은 항상 작동합니다.",
@@ -6727,15 +6718,6 @@ extension Translations {
     "ru": "Сначала скопируйте диагностику в разделе «Обновления»",
     "fr": "Copiez d’abord le diagnostic, sous Mises à jour",
     "de": "Zuerst unter „Updates“ die Diagnose kopieren"
-  },
-  "Fallbacks": {
-    "ja": "フォールバック",
-    "ko": "대체 수단",
-    "es": "Alternativas",
-    "pt": "Alternativas",
-    "ru": "Резервные варианты",
-    "fr": "Solutions de repli",
-    "de": "Ausweichlösungen"
   },
   "Backup when slow or failing": {
     "ja": "遅いときや失敗時の予備",
@@ -7376,15 +7358,6 @@ extension Translations {
     "fr": "gauche",
     "de": "links"
   },
-  "No key needed": {
-    "ja": "キー不要",
-    "ko": "키 필요 없음",
-    "es": "Sin clave",
-    "pt": "Sem chave",
-    "ru": "Ключ не нужен",
-    "fr": "Aucune clé requise",
-    "de": "Kein Schlüssel nötig"
-  },
   "Right {0}": {
     "ja": "右{0}",
     "ko": "오른쪽 {0}",
@@ -7816,6 +7789,60 @@ extension Translations {
     "ru": "Нужна для подсчёта сэкономленного времени",
     "fr": "Sert à calculer le temps gagné",
     "de": "Damit wird die gesparte Zeit berechnet"
+  },
+  "API keys are in Providers": {
+    "ja": "API キーは「プロバイダ」に",
+    "ko": "API 키는 \"제공업체\"에서",
+    "es": "Las claves de API están en Proveedores",
+    "pt": "As chaves de API ficam em Provedores",
+    "ru": "Ключи API — в разделе «Провайдеры»",
+    "fr": "Les clés d’API sont dans Fournisseurs",
+    "de": "API-Schlüssel stehen unter Anbieter"
+  },
+  "Change": {
+    "ja": "変更",
+    "ko": "변경",
+    "es": "Cambiar",
+    "pt": "Alterar",
+    "ru": "Изменить",
+    "fr": "Modifier",
+    "de": "Ändern"
+  },
+  "Key set": {
+    "ja": "キー設定済み",
+    "ko": "키 설정됨",
+    "es": "Clave añadida",
+    "pt": "Chave definida",
+    "ru": "Ключ задан",
+    "fr": "Clé définie",
+    "de": "Schlüssel gesetzt"
+  },
+  "More options": {
+    "ja": "その他のオプション",
+    "ko": "추가 옵션",
+    "es": "Más opciones",
+    "pt": "Mais opções",
+    "ru": "Другие параметры",
+    "fr": "Plus d’options",
+    "de": "Weitere Optionen"
+  },
+  "OpenRouter's prices are live; enter other providers' prices under each step's More options.": {
+    "ja": "OpenRouter の料金はリアルタイムです。ほかのプロバイダの料金は各ステップの「その他のオプション」で入力します。",
+    "ko": "OpenRouter 가격은 실시간으로 반영됩니다. 다른 제공업체의 가격은 각 단계의 \"추가 옵션\"에서 입력하세요.",
+    "es": "Los precios de OpenRouter se actualizan al momento; los de otros proveedores se introducen en Más opciones de cada paso.",
+    "pt": "Os preços do OpenRouter são atualizados em tempo real; os de outros provedores são informados em Mais opções de cada etapa.",
+    "ru": "Цены OpenRouter обновляются в реальном времени; цены других провайдеров вводятся в «Других параметрах» каждого шага.",
+    "fr": "Les prix d’OpenRouter sont à jour en direct ; ceux des autres fournisseurs se saisissent dans Plus d’options de chaque étape.",
+    "de": "Die Preise von OpenRouter sind tagesaktuell; die anderer Anbieter trägst du unter „Weitere Optionen“ des jeweiligen Schritts ein."
+  },
+  "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.": {
+    "ja": "設定済みのプロバイダが先に並びます。開くとキーとアドレスの入力、テスト、削除ができます。ほかのプロバイダは「プロバイダを追加」の下にあり、「追加」でこのページに加わります。上部の「プロバイダを追加」でも同じです。",
+    "ko": "설정한 제공업체가 먼저 표시됩니다. 하나를 열어 키와 주소를 입력하고, 테스트하거나 제거할 수 있습니다. 다른 제공업체는 \"제공업체 추가\" 아래에 있으며, \"추가\"를 누르면 이 페이지에 추가됩니다. 위쪽의 \"제공업체 추가\"도 같습니다.",
+    "es": "Tus proveedores aparecen primero: abre uno para introducir su clave y su dirección, probarlo o quitarlo. Los demás están en Añadir un proveedor: Añadir lo pone en la página, igual que Añadir proveedor arriba.",
+    "pt": "Seus provedores aparecem primeiro: abra um para informar a chave e o endereço, testá-lo ou removê-lo. Os outros ficam em Adicionar um provedor: Adicionar o coloca na página, assim como Adicionar provedor no topo.",
+    "ru": "Сначала идут ваши провайдеры: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в разделе «Добавить провайдера»: кнопка «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
+    "fr": "Vos fournisseurs viennent en premier : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur : Ajouter le place sur la page, comme Ajouter un fournisseur en haut.",
+    "de": "Deine Anbieter stehen oben: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“: „Hinzufügen“ holt einen auf die Seite, ebenso „Anbieter hinzufügen“ oben."
   }
 }
 

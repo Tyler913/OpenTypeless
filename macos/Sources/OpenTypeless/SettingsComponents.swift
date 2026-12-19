@@ -147,19 +147,18 @@ enum ProviderMark {
 }
 
 /// A step's provider as the sheet's pop-up: in a fold's Backup provider row and in the model picker a step's Change opens.
-/// `wide` is no longer drawn (round 11: a pop-up takes its own width at a row's end).
+/// It takes its own width at a row's end (round 11 §2).
 struct ProviderPicker: View {
     let selection: ProviderID
     let options: [ProviderID]
     @ObservedObject var settings: AppSettings
-    var wide = true
     let onSelect: (ProviderID) -> Void
 
     var body: some View {
         // The providers set up on the Providers page first; the others, which need a key, after them.
         let setUp = options.filter { $0 == selection || settings.isSetUp($0) }
         let others = options.filter { !setUp.contains($0) }
-        // The sheet's pop-up (round 11 §2), at its own width at a row's end and in a picker (`wide` is kept for callers).
+        // The sheet's pop-up (round 11 §2).
         return SheetPopUp(title: L("服务商", "Provider"), selection: Binding(get: { selection }, set: onSelect),
                           value: selection.displayName) {
             ForEach(setUp) { id in item(id) }

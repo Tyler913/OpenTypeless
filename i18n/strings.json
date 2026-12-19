@@ -7254,7 +7254,16 @@
     "de": "ähm, also ich denke, wir sollten, äh, Freitag releasen"
   },
   "So I think we should ship it Friday.": {
-    "ja": "たぶん金曜に出せばいいと思う。",
+    "ja": "たぶん、金曜に出せばいいと思う。",
+    "ko": "그러니까 우리 금요일에 내면 될 것 같아.",
+    "es": "O sea, creo que deberíamos lanzarlo el viernes.",
+    "pt": "Então acho que a gente devia lançar na sexta.",
+    "ru": "Ну, думаю, нам стоит выпустить в пятницу.",
+    "fr": "Alors je pense qu’on devrait livrer vendredi.",
+    "de": "Also ich denke, wir sollten Freitag releasen."
+  },
+  "I think we should ship it Friday.": {
+    "ja": "金曜に出せばいいと思う。",
     "ko": "우리 금요일에 내면 될 것 같아.",
     "es": "Creo que deberíamos lanzarlo el viernes.",
     "pt": "Acho que a gente devia lançar na sexta.",

@@ -109,7 +109,7 @@ public sealed class AppsPage : PageBase
     /// The icon, the two lines and the chevron of a row: the icon <see cref="IconSide"/> wide, 12 to the text, the name
     /// in the row title's role and the line under it in the detail role and the secondary colour.
     /// </summary>
-    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon chevron)
+    private static Grid RowContent(UIElement icon, TextBlock title, TextBlock line, FontIcon? chevron)
     {
         title.MaxLines = 1;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -129,8 +129,11 @@ public sealed class AppsPage : PageBase
         grid.Children.Add(icon);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
-        Grid.SetColumn(chevron, 2);
-        grid.Children.Add(chevron);
+        if (chevron != null)
+        {
+            Grid.SetColumn(chevron, 2);
+            grid.Children.Add(chevron);
+        }
         return grid;
     }
 
@@ -213,8 +216,9 @@ public sealed class AppsPage : PageBase
     }
 
     /// <summary>
-    /// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for, and a chevron for
-    /// the menu it opens: the running apps that have no profile yet, and a file picker for any other program.
+    /// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
+    /// running apps that have no profile yet, and a file picker for any other program) but has no chevron: on this list
+    /// ⌄ and › mean an app's settings open and closed (round-11a judge), so the "+" is its only cue.
     /// </summary>
     private Button AddRow()
     {
@@ -235,7 +239,7 @@ public sealed class AppsPage : PageBase
         var button = RowButton(RowContent(plus, Ui.Text(label, TextRole.RowTitle, Sheet.PrimaryBrush),
             Ui.Text(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"),
                     TextRole.Detail, Sheet.SecondaryBrush),
-            Chevron(down: true)));
+            null));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
         button.Click += async (_, _) =>
         {

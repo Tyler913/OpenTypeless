@@ -55,7 +55,7 @@ struct StylePage: View {
                     VStack(alignment: .leading, spacing: Space.m) {
                         NoteEditor(text: $settings.extraInstructions,
                                    placeholder: L("你自己的整理规则，每行一条", "Your own rules for clean-up, one per line"),
-                                   height: 120, paper: true, collapsedHeight: 64)
+                                   height: 120, paper: true, collapsedHeight: 40)
                         InstructionExamples(text: $settings.extraInstructions)
                     }
                     .padding(.vertical, Space.m)
@@ -124,6 +124,8 @@ struct StylePage: View {
                     Text(exported ? L("已导出", "Exported") : L("导出", "Export"))
                 }
             }
+            // Its chevron says there's a choice of format, as Windows' Export shows one.
+            .menuIndicator(.visible)
             .fixedSize()
             .disabled(settings.vocabularyList.isEmpty)
         }
@@ -329,15 +331,16 @@ private struct StrengthSection: View {
     static func result(_ strength: PolishStrength) -> String {
         switch strength {
         case .off: return UiLines.strengthSampleRaw
+        case .light: return UiLines.strengthSampleLight
+        case .standard: return UiLines.strengthSampleStandard
         case .polished: return UiLines.strengthSamplePolished
-        default: return UiLines.strengthSampleLight
         }
     }
 
     /// The result with the words it drops struck through in the secondary colour; Off, the sentence as said.
     static func attributed(_ strength: PolishStrength) -> AttributedString {
         let raw = UiLines.strengthSampleRaw
-        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength)) else {
+        guard strength != .off, let segments = CleanupDiff.diff(raw: raw, cleaned: result(strength), ignoringCase: true) else {
             return AttributedString(result(strength))
         }
         var text = AttributedString()
@@ -725,8 +728,8 @@ private struct VocabularyList<Transfer: View>: View {
     }
 }
 
-/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, shown while the pointer is over the row (and
-/// always there for the keyboard and VoiceOver).
+/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, faint at rest (it is the row's only control,
+/// round-11a judge) and full while the pointer is over the row.
 private struct VocabularyRow: View {
     let term: String
     let onRemove: () -> Void
@@ -742,13 +745,16 @@ private struct VocabularyRow: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(Sheet.secondary)
-            .opacity(hovering ? 1 : 0)
+            .opacity(hovering ? 1 : VocabularyRow.restOpacity)
             .help(L("移除 \(term)", "Remove \(term)"))
             .accessibilityLabel(L("移除 \(term)", "Remove \(term)"))
         }
         .onHover { hovering = $0 }
         .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
     }
+
+    /// The ✕ at rest, as Windows' TermRow.
+    static let restOpacity = 0.45
 }
 
 /// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in

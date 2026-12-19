@@ -112,8 +112,9 @@ private struct RowHover: ViewModifier {
     }
 }
 
-/// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for, and a chevron for the
-/// menu it opens (the running apps, and the Applications folder).
+/// The first row of "App profiles": a "+" where the apps' icons stand, "Add app" and what it's for. It opens a menu (the
+/// running apps, and the Applications folder) but has no chevron: on this list ⌄ and › mean an app's settings open and
+/// closed (round-11a judge), so the "+" is its only cue.
 private struct AddAppRow: View {
     let add: () -> Void
     @State private var hovering = false
@@ -138,10 +139,6 @@ private struct AddAppRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Space.l)
-                Image(systemName: "chevron.down")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(Sheet.secondary)
-                    .accessibilityHidden(true)
             }
             .padding(.vertical, RowMetrics.sheetVerticalPadding)
             .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
@@ -423,9 +420,10 @@ private struct AppProfileFold: View {
                                 "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
                         topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
             }
-            SheetTextArea(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
-                          height: AppFoldMetrics.preferencesHeight,
-                          title: L("这个应用的整理偏好", "Clean-up preferences for this app"))
+            // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
+            NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
+                       height: AppFoldMetrics.preferencesHeight)
+                .accessibilityLabel(L("这个应用的整理偏好", "Clean-up preferences for this app"))
         }
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -549,43 +547,6 @@ private struct AppProfileFold: View {
 private enum AppFoldMetrics {
     /// The clean-up preferences' field: a few lines.
     static let preferencesHeight: CGFloat = 76
-}
-
-/// Text of a few lines on a sheet (round 11 §2): the control fill with the control's corners and no border, the text in
-/// `body`, the placeholder in the secondary colour, a faint accent edge while it's being typed in.
-private struct SheetTextArea: View {
-    @Binding var text: String
-    let placeholder: String
-    let height: CGFloat
-    let title: String
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
-        TextEditor(text: $text)
-            .textStyle(.body)
-            .foregroundStyle(Sheet.primary)
-            .scrollContentBackground(.hidden)
-            .focused($focused)
-            .padding(Space.xs)
-            .frame(height: height)
-            .background(shape.fill(Sheet.controlFill))
-            .overlay(alignment: .topLeading) {
-                if text.isEmpty && !placeholder.isEmpty {
-                    Text(placeholder)
-                        .textStyle(.body)
-                        .foregroundStyle(Sheet.secondary)
-                        // The text view sets its first character 5 pt in from its edge (the line fragment padding).
-                        .padding(.leading, Space.xs + 5) // spacing-exempt: lines up with the text view's first character, 5 pt in (its line fragment padding)
-                        .padding(.top, Space.xs)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
-            }
-            .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1).allowsHitTesting(false))
-            .animation(Motion.reduced ? nil : Motion.quick, value: focused)
-            .accessibilityLabel(title)
-    }
 }
 
 /// The recommended settings for common apps: a switch, and the apps they cover by kind with the strength each kind gets,

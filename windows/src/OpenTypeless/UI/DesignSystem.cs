@@ -282,7 +282,7 @@ public static class Sheet
     /// <summary>
     /// The system controls' own brushes re-keyed to the sheet's (WinUI's lightweight styling), for a sheet page's
     /// resources: buttons and pop-ups filled with <see cref="ControlFill"/> and no border, fields the same, the text in
-    /// <see cref="Primary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
+    /// <see cref="Primary"/> and their placeholders in <see cref="Secondary"/>, and a message bar (InfoBar) flat, a hairline box with no fill. Controls with a style of
     /// their own (the accent button) keep it. Null in high contrast, which keeps the system's colours.
     /// </summary>
     public static ResourceDictionary? PageResources()
@@ -313,6 +313,9 @@ public static class Sheet
                 "ComboBoxForegroundPointerOver", "ComboBoxForegroundPressed", "ComboBoxForegroundFocused", "ToggleButtonForeground",
                 "ToggleButtonForegroundPointerOver", "ToggleButtonForegroundPressed");
             Set(Of(Secondary), "ComboBoxDropDownGlyphForeground", "ComboBoxDropDownGlyphForegroundFocused");
+            // A field's placeholder in the secondary colour, as macOS draws a prompt, so an empty field doesn't read as typed.
+            Set(Of(Secondary), "TextControlPlaceholderForeground", "TextControlPlaceholderForegroundPointerOver",
+                "TextControlPlaceholderForegroundFocused", "TextControlPlaceholderForegroundDisabled");
             Set(Of(Hairline), "InfoBarBorderBrush");
             resources.ThemeDictionaries[name] = dictionary;
         }

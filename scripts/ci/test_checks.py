@@ -1245,6 +1245,47 @@ class TranslationTableChecks(unittest.TestCase):
         self.assertEqual(self.swift_table.current(), self.swift_table.expected())
 
 
+class FormOfAddressChecks(unittest.TestCase):
+    """i18n/check.py reports a translation that addresses the user with the form its language doesn't use."""
+
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / "i18n"))
+        self.addCleanup(sys.path.remove, str(ROOT / "i18n"))
+        spec = importlib.util.spec_from_file_location("i18n_check", ROOT / "i18n/check.py")
+        self.check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.check)
+
+    def problems(self, language, text):
+        return self.check.address_problems({"Key": {language: text}})
+
+    def test_the_other_form_is_reported(self):
+        self.assertEqual(len(self.problems("de", "Halte Fn und sprich. Wählen Sie einen Ordner.")), 1)
+        self.assertEqual(len(self.problems("de", "Lass los, und der Text erscheint an Ihrem Cursor.")), 1)
+        self.assertEqual(len(self.problems("es", "Pulsa la tecla; usted puede cambiarla.")), 1)
+        self.assertEqual(len(self.problems("fr", "Tu peux changer le raccourci.")), 1)
+        self.assertEqual(len(self.problems("fr", "Ouvre-le et t'es prêt.")), 1)
+        self.assertEqual(len(self.problems("pt", "O teu vocabulário")), 1)
+        self.assertEqual(len(self.problems("ru", "Твой словарь")), 1)
+
+    def test_the_usual_form_quotes_and_other_meanings_pass(self):
+        self.assertEqual(self.problems("de", "Halte {0} gedrückt und sprich. Dein Text erscheint am Cursor."), [])
+        self.assertEqual(self.problems("de", "Sie wirken zwischen Diktaten. Die Datei: Sie ist beschädigt."), [])
+        self.assertEqual(self.problems("de", "Sag, wie er sich ändern soll („Können Sie das kürzen?“)."), [])
+        self.assertEqual(self.problems("es", "Tu vocabulario se envía; «¿podría usted repetirlo?»"), [])
+        self.assertEqual(self.problems("fr", "Garde mon ton décontracté"), [])
+        self.assertEqual(self.problems("fr", "Vos dictées et votre ton"), [])
+        self.assertEqual(self.problems("pt", "Seu vocabulário te ajuda"), [])
+        self.assertEqual(self.problems("ru", "Ваш словарь"), [])
+
+    def test_allowed_keys_are_skipped(self):
+        self.check.ADDRESS_ALLOWED.add("Key")
+        self.assertEqual(self.problems("de", "Wählen Sie einen Ordner."), [])
+
+    def test_strings_json_uses_one_form_per_language(self):
+        with open(ROOT / "i18n/strings.json", encoding="utf-8") as f:
+            self.assertEqual(self.check.address_problems(json.load(f)), [])
+
+
 class DictationChecks(unittest.TestCase):
     """The fake provider and the end-to-end check must notice a lost, repeated or cut word, not just a crash."""
 

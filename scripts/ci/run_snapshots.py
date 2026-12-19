@@ -4,7 +4,8 @@
 `--live` (the macOS Apple silicon run) also renders en-light, en-dark and en-light-used (light, with the sample data)
 through the window server (the app's own `--live`), which shows Liquid Glass as it really looks, a query typed into the
 real search field (`search-en.png`), a landing in the real window (`landed-en.png`), and Home and History resized to the
-minimum and wide (round 9, WO-42). Every titled window (Settings, onboarding, the Scratchpad) must be
+minimum and wide (round 9, WO-42), and every page at the size the window opens at (`opening-*`, the README's
+pictures). Every titled window (Settings, onboarding, the Scratchpad) must be
 the key window of the active app when it is captured: the app waits for that and stops, naming the window, if it doesn't
 happen, and the check wants a red close button in every Settings picture. A window that isn't key fails the run (when
 the bare binary's aren't, the scenario is first tried again through LaunchServices, `open`). Every other live failure (no
@@ -308,7 +309,8 @@ def report(errors, live_errors, live, not_key=()):
                  f"{LIVE_LANGUAGE}.png` is a query typed into the real window's search field while it has the focus, "
                  f"`landed-{LIVE_LANGUAGE}.png` that window landed on Preferences › Language (checked to differ "
                  "from General's first screen), and Home and History are also taken from the real window resized to "
-                 f"its minimum and wide (`narrow-*`, `wide-*`); {LIGHT_USED_LIVE} has the sample data, so History "
+                 "its minimum and wide (`narrow-*`, `wide-*`), and every page at the size the window opens at, 1180 × "
+                 f"760 (`opening-*`, the README's pictures); {LIGHT_USED_LIVE} has the sample data, so History "
                  "and Home are seen in use in light. The app leaves any of these out, reported missing here, rather "
                  "than capture it in the background. A window that isn't key fails the run; anything else here is reported, not "
                  "required.\n\n")

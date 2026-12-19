@@ -44,15 +44,17 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning")
+WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "opening")
 WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
-                 "landed": 960, "warning": 960}
+                 "landed": 960, "warning": 960, "opening": 1180}
 WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
-                  "landed": 660, "warning": 660}
+                  "landed": 660, "warning": 660, "opening": 760}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
 LIVE_RESIZED = {f"{size}-en-{page}.png" for size in ("narrow", "wide") for page in ("home", "history")}
+# The README's pictures: every page of a live run at the size the window opens at.
+LIVE_OPENING = {f"opening-en-{page}.png" for page in PAGES}
 
 
 def picture(name, width=None, height=None, scale=1):
@@ -91,9 +93,12 @@ class SnapshotChecks(unittest.TestCase):
 
     def as_live(self):
         """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
-        `bottom-*` or `warning-*`."""
+        `bottom-*` or `warning-*`, and every page at the size the window opens at (`opening-*`)."""
         for name in expected_files("en") - expected_files("en", live=True):
             (self.directory / name).unlink()
+        for name in expected_files("en", live=True) - expected_files("en"):
+            if name.startswith("opening-"):
+                picture(name).save(self.directory / name)
 
     def test_complete_render_passes(self):
         self.assertEqual(check(self.directory, "en"), [])
@@ -126,9 +131,10 @@ class SnapshotChecks(unittest.TestCase):
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | {"popover-live.png"})
+                         expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | LIVE_OPENING
+                         | {"popover-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 31)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 39)  # no name twice
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -159,8 +165,9 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(len(errors), 1, errors)
             self.assertTrue(errors[0].startswith(f"settings-en-style.png: {NOT_KEY}: "), errors)
             # Only a live run asks: off screen no window is key (the only complaints are the live-only panel and the
-            # pictures at the other sizes, which a live run doesn't take).
-            self.assertEqual([error for error in check(self.directory, "en") if not error.startswith("missing ")],
+            # pictures at the other sizes, which a live run doesn't take, and the live-only `opening-*`).
+            self.assertEqual([error for error in check(self.directory, "en")
+                              if not error.startswith(("missing ", "unexpected opening-"))],
                              ["unexpected popover-live.png; update the snapshot inventory if intentional"])
         # The key window's red (#FF5F57), at 1x and in a 2x capture.
         key_window(Image.new("RGB", (960, 660), (30, 30, 30))).save(home)
@@ -729,7 +736,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 31)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 39)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

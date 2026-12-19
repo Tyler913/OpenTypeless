@@ -142,8 +142,20 @@ if $PACKAGE; then
     mkdir -p "$DMG_ROOT"
     ditto "$STAGED" "$DMG_ROOT/$APP_NAME.app"
     ln -s /Applications "$DMG_ROOT/Applications"
-    hdiutil create -quiet -volname "$APP_NAME $VERSION" -srcfolder "$DMG_ROOT" -fs HFS+ -format UDZO -ov "$DMG"
-    hdiutil verify -quiet "$DMG"
+    # hdiutil now and then fails with "Resource busy" while something still holds the freshly built bundle (seen on CI
+    # runners, twice running on one arm64 job): its message is shown, and it's tried again after a pause, three times in all.
+    for attempt in 1 2 3; do
+        if output="$(hdiutil create -volname "$APP_NAME $VERSION" -srcfolder "$DMG_ROOT" -fs HFS+ -format UDZO -ov "$DMG" 2>&1)"; then
+            break
+        fi
+        echo "hdiutil create failed (attempt $attempt of 3): $output" >&2
+        [[ $attempt -lt 3 ]] || exit 1
+        sleep $((attempt * 5))
+    done
+    if ! output="$(hdiutil verify "$DMG" 2>&1)"; then
+        echo "hdiutil verify failed: $output" >&2
+        exit 1
+    fi
     if [[ -n "${OPENTYPELESS_SIGNING_IDENTITY:-}" ]]; then
         codesign --force --sign "$OPENTYPELESS_SIGNING_IDENTITY" "$DMG"
     fi

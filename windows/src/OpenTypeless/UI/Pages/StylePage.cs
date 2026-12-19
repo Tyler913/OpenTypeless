@@ -731,10 +731,10 @@ public sealed class StylePage : PageBase
         foreach (var snippet in snippets)
         {
             // An editor is a panel of its own, not a row: the section's line above it starts at the rows' inset.
-            var open = _editing?.Id == snippet.Id;
-            var item = open ? SnippetEditor(snippet, snippets) : SnippetRow(snippet);
+            var isOpen = _editing?.Id == snippet.Id;
+            var item = isOpen ? SnippetEditor(snippet, snippets) : SnippetRow(snippet);
             list.Add(item, $"{snippet.Trigger} {snippet.Expansion}");
-            if (open) list.Reveal(item);
+            if (isOpen) list.Reveal(item);
         }
         _snippets.Body.Add(list);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));

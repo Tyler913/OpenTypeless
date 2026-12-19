@@ -131,7 +131,7 @@ struct ModelsPage: View {
                                 ? L("你的词汇表会作为拼写提示一起发给这个模型", "Your vocabulary is sent to this model as spelling hints")
                                 : L("这个模型不接收词汇提示，词汇表只用于文字整理", "This model takes no vocabulary hints; your vocabulary is used in clean-up only"),
                             PriceText.help(prices.catalog, provider: settings.sttProvider))) {
-                    ProviderMark.view(settings.sttProvider, size: StepMetrics.markSide)
+                    ProviderMark.view(model: settings.sttModel, provider: settings.sttProvider, size: StepMetrics.markSide)
                 } trailing: {
                     ModelChange(provider: settings.sttProvider, options: ProviderID.allCases.filter(\.supportsSTT),
                                 settings: settings, model: $settings.sttModel, models: sttModels) { settings.selectSTTProvider($0) }
@@ -235,7 +235,7 @@ struct ModelsPage: View {
                         settings.polishProvider.minimisesReasoning
                             ? L("推理会自动关闭或降到最低，以减少延迟", "Reasoning is turned off or minimised for speed") : nil,
                         PriceText.help(prices.catalog, provider: settings.polishProvider))) {
-                ProviderMark.view(settings.polishProvider, size: StepMetrics.markSide)
+                ProviderMark.view(model: settings.polishModel, provider: settings.polishProvider, size: StepMetrics.markSide)
                     .opacity(settings.polishEnabled ? 1 : 0.5)
             } trailing: {
                 ModelChange(provider: settings.polishProvider, options: ProviderID.allCases.filter(\.supportsChat),

@@ -298,7 +298,7 @@ public sealed class ModelsPage : PageBase
         }
         else
         {
-            _sttStep = new StepRow(ProviderMark.Make(_settings.SttProvider, StepRow.MarkSide), new CardRow
+            _sttStep = new StepRow(ProviderMark.Make(_settings.SttModel, _settings.SttProvider, StepRow.MarkSide), new CardRow
             {
                 Title = ShortName(_settings.SttModel, _settings.SttProvider),
                 Trailing = _sttChip,
@@ -443,7 +443,7 @@ public sealed class ModelsPage : PageBase
     {
         var polish = new CardSection { Title = CleanUpTitle };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
-        var mark = ProviderMark.Make(_settings.PolishProvider, StepRow.MarkSide);
+        var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
         if (!_settings.PolishEnabled) mark.Opacity = 0.5;
         _chatStep = new StepRow(mark, new CardRow
         {

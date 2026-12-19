@@ -26,16 +26,18 @@
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#A87E00" />
 
                     <!-- The quiet sheet (round 11, UI/DesignSystem.cs `Sheet`): the settings pages' colours. -->
-                    <SolidColorBrush x:Key="SheetPageBrush" Color="#FBFBFA" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#E8E8E6" />
+                    <SolidColorBrush x:Key="SheetPageBrush" Color="#F4F4F2" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#EDEDEA" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#1C1C1C" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#6B6B6B" />
-                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#EFEFEE" />
-                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6E4" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#F0F0EE" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#E6E6E3" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#3E9B6E" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#D9D9D9" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#DCDCD9" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#E4E4E1" />
 
                     <Color x:Key="SystemAccentColor">#2C2C30</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
@@ -62,15 +64,17 @@
                     <SolidColorBrush x:Key="BrandWarningBrush" Color="#FFD60A" />
 
                     <SolidColorBrush x:Key="SheetPageBrush" Color="#151515" />
-                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#262626" />
+                    <SolidColorBrush x:Key="SheetHairlineBrush" Color="#2B2B2B" />
                     <SolidColorBrush x:Key="SheetPrimaryBrush" Color="#EDEDED" />
                     <SolidColorBrush x:Key="SheetSecondaryBrush" Color="#9A9A9A" />
-                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#212121" />
-                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#2A2A2A" />
+                    <SolidColorBrush x:Key="SheetControlFillBrush" Color="#2C2C2C" />
+                    <SolidColorBrush x:Key="SheetControlFillHoverBrush" Color="#363636" />
                     <SolidColorBrush x:Key="SheetAccentBrush" Color="#5FB38A" />
                     <SolidColorBrush x:Key="SheetOnAccentBrush" Color="#F2F2F2" />
-                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#383838" />
+                    <SolidColorBrush x:Key="SheetSwitchOffBrush" Color="#3A3A3A" />
                     <SolidColorBrush x:Key="SheetSwitchOffKnobBrush" Color="#9A9A9A" />
+                    <SolidColorBrush x:Key="SheetPanelBrush" Color="#1F1F1F" />
+                    <SolidColorBrush x:Key="SheetPanelBorderBrush" Color="#2A2A2A" />
 
                     <Color x:Key="SystemAccentColor">#E6E6EA</Color>
                     <Color x:Key="SystemAccentColorDark1">#2C2C30</Color>
@@ -90,7 +94,7 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
             <!--
-                The quiet sheet's switch (round 11 §2, UI/DesignSystem.cs `Sheet`): 28 × 16, a 12 px knob 2 in from the
+                The quiet sheet's switch (round 11 §2, UI/DesignSystem.cs `Sheet`): 36 × 20, a 16 px knob 2 in from the
                 track's edge (Sheet.SwitchWidth, SwitchHeight, SwitchKnob), a neutral track off and the calm green on. The
                 ToggleSwitch itself, with WinUI's template parts and states (the knob drags and animates as the system
                 switch's does); only the drawing is the sheet's. Set by Sheet.Shape on a sheet page's rows, never in high
@@ -152,9 +156,9 @@
                                         <VisualState x:Name="Dragging" />
                                         <VisualState x:Name="Off" />
                                         <VisualState x:Name="On">
-                                            <!-- The knob's travel: the track less the knob's 16 frame (28 − 16). -->
+                                            <!-- The knob's travel: the track less the knob's 20 frame (36 − 20). -->
                                             <Storyboard>
-                                                <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="12" Duration="0" />
+                                                <DoubleAnimation Storyboard.TargetName="KnobTranslateTransform" Storyboard.TargetProperty="X" To="16" Duration="0" />
                                                 <DoubleAnimation Storyboard.TargetName="SwitchKnobBounds" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
                                                 <DoubleAnimation Storyboard.TargetName="OuterBorder" Storyboard.TargetProperty="Opacity" To="0" Duration="0" />
                                                 <DoubleAnimation Storyboard.TargetName="SwitchKnobOn" Storyboard.TargetProperty="Opacity" To="1" Duration="0" />
@@ -185,12 +189,12 @@
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <Grid x:Name="SwitchAreaGrid" Grid.ColumnSpan="2" Background="Transparent" Control.IsTemplateFocusTarget="True" />
-                                    <Grid x:Name="SwitchArea" Width="28" Height="16" VerticalAlignment="Center">
-                                        <Rectangle x:Name="OuterBorder" RadiusX="8" RadiusY="8" Fill="{ThemeResource SheetSwitchOffBrush}" />
-                                        <Rectangle x:Name="SwitchKnobBounds" RadiusX="8" RadiusY="8" Fill="{ThemeResource SheetAccentBrush}" Opacity="0" />
-                                        <Grid x:Name="SwitchKnob" HorizontalAlignment="Left" Width="16" Height="16">
-                                            <Ellipse x:Name="SwitchKnobOn" Width="12" Height="12" Fill="{ThemeResource SheetOnAccentBrush}" Opacity="0" />
-                                            <Ellipse x:Name="SwitchKnobOff" Width="12" Height="12" Fill="{ThemeResource SheetSwitchOffKnobBrush}" />
+                                    <Grid x:Name="SwitchArea" Width="36" Height="20" VerticalAlignment="Center">
+                                        <Rectangle x:Name="OuterBorder" RadiusX="10" RadiusY="10" Fill="{ThemeResource SheetSwitchOffBrush}" />
+                                        <Rectangle x:Name="SwitchKnobBounds" RadiusX="10" RadiusY="10" Fill="{ThemeResource SheetAccentBrush}" Opacity="0" />
+                                        <Grid x:Name="SwitchKnob" HorizontalAlignment="Left" Width="20" Height="20">
+                                            <Ellipse x:Name="SwitchKnobOn" Width="16" Height="16" Fill="{ThemeResource SheetOnAccentBrush}" Opacity="0" />
+                                            <Ellipse x:Name="SwitchKnobOff" Width="16" Height="16" Fill="{ThemeResource SheetSwitchOffKnobBrush}" />
                                             <Grid.RenderTransform>
                                                 <TranslateTransform x:Name="KnobTranslateTransform" />
                                             </Grid.RenderTransform>

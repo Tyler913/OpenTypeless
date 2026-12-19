@@ -566,7 +566,7 @@ private struct ProviderTile: View {
 
     @ViewBuilder private var mark: some View {
         if let provider {
-            Monogram(letters: Onboarding.markLetters(provider), hue: Monogram.hue(for: provider.rawValue), size: Self.markSide)
+            ProviderMark.view(provider, size: Self.markSide)
         } else {
             Image(systemName: "lock.shield")
                 .font(.icon(IconSize.medium))
@@ -630,15 +630,14 @@ private struct ModelSummary: View {
     /// Where a row's title starts: the padding, the badge and the gap after it.
     private static let textInset: CGFloat = Space.m + 24 + Space.m
 
-    /// A step, and its model behind the monogram of who makes it (round 9 §4.11).
+    /// A step, and its model behind the mark of who makes it (3.0: its logo, `ProviderMark`).
     private func row(icon: String, title: String, model: String) -> some View {
-        let maker = Onboarding.maker(of: model, provider: provider)
         return HStack(spacing: Space.m) {
             IconBadge(symbol: icon, size: 24)
             Text(title).textStyle(.body)
             Spacer()
             HStack(spacing: Space.s) {
-                Monogram(letters: Monogram.letters(maker), hue: Monogram.hue(for: maker))
+                ProviderMark.view(model: model, provider: provider, size: RowMetrics.iconSide)
                 Text(model).textStyle(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
         }

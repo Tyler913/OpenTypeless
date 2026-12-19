@@ -167,48 +167,54 @@ enum Surface {
 /// switch and `SheetButtonStyle`) take these whenever they are on a sheet (`\.settingsCards`, set by `PageScaffold`).
 enum Sheet {
     /// The page behind the sections.
-    static let page = Color.dynamic(light: 0xFBFBFA, dark: 0x151515) // token: sheet.page
+    static let page = Color.dynamic(light: 0xF4F4F2, dark: 0x151515) // token: sheet.page
+    /// A section's panel (3.0): the rounded group its rows stand in, a step off the page, with a 1 px edge.
+    static let panel = Color.dynamic(light: 0xFFFFFF, dark: 0x1F1F1F) // token: sheet.panel
+    static let panelBorder = Color.dynamic(light: 0xE4E4E1, dark: 0x2A2A2A) // token: sheet.panelBorder
     /// The 1 px line on top of every row (and under a section's label, the first row's line).
-    static let hairline = Color.dynamic(light: 0xE8E8E6, dark: 0x262626) // token: sheet.hairline
+    static let hairline = Color.dynamic(light: 0xEDEDEA, dark: 0x2B2B2B) // token: sheet.hairline
     /// A row's title, a control's value.
     static let primary = Color.dynamic(light: 0x1C1C1C, dark: 0xEDEDED) // token: sheet.primary
     /// A section's label, a row's description, a status value ("✓ Allowed"), a link-like action.
     static let secondary = Color.dynamic(light: 0x6B6B6B, dark: 0x9A9A9A) // token: sheet.secondary
     /// The fill of a pop-up, a button and a field (no border).
-    static let controlFill = Color.dynamic(light: 0xEFEFEE, dark: 0x212121) // token: sheet.controlFill
-    static let controlFillHover = Color.dynamic(light: 0xE6E6E4, dark: 0x2A2A2A) // token: sheet.controlFillHover
+    static let controlFill = Color.dynamic(light: 0xF0F0EE, dark: 0x2C2C2C) // token: sheet.controlFill
+    static let controlFillHover = Color.dynamic(light: 0xE6E6E3, dark: 0x363636) // token: sheet.controlFillHover
     /// An "on" switch's track and the selection: a calm green.
     static let accent = Color.dynamic(light: 0x3E9B6E, dark: 0x5FB38A) // token: sheet.accent
     /// An "on" switch's knob, and text on an `accent` fill.
     static let onAccent = Color.dynamic(light: 0xFFFFFF, dark: 0xF2F2F2) // token: sheet.onAccent
     /// An "off" switch: a neutral track and knob.
-    static let switchOff = Color.dynamic(light: 0xD9D9D9, dark: 0x383838) // token: sheet.switchOff
+    static let switchOff = Color.dynamic(light: 0xDCDCD9, dark: 0x3A3A3A) // token: sheet.switchOff
     static let switchOffKnob = Color.dynamic(light: 0xFFFFFF, dark: 0x9A9A9A) // token: sheet.switchOffKnob
 
     /// The page's column: centred, at most this wide, `padding` in from the detail area's sides.
-    static let columnMax: CGFloat = 912 // metric: sheet.columnMax
+    static let columnMax: CGFloat = 960 // metric: sheet.columnMax
     static let padding: CGFloat = 40 // metric: sheet.padding
     /// Two columns from this content width up (`SheetColumns`), `gutter` apart; one column of at most `singleColumnMax`
     /// below it, which is also how wide a page of one column gets.
-    static let twoColumnsFrom: CGFloat = 860 // metric: sheet.twoColumnsFrom
-    static let gutter: CGFloat = 48 // metric: sheet.gutter
-    static let singleColumnMax: CGFloat = 640 // metric: sheet.singleColumnMax
+    static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
+    static let gutter: CGFloat = 24 // metric: sheet.gutter
+    static let singleColumnMax: CGFloat = 680 // metric: sheet.singleColumnMax
     /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
-    static let titleTop: CGFloat = 8 // metric: sheet.titleTop
-    static let titleBottom: CGFloat = 28 // metric: sheet.titleBottom
+    static let titleTop: CGFloat = 12 // metric: sheet.titleTop
+    static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
     /// Between a section's label and its first row's hairline.
     static let labelGap: CGFloat = 8 // metric: sheet.labelGap
     /// How far a folded group's rows are set in (`FoldRow`).
     static let foldIndent: CGFloat = 16 // metric: sheet.foldIndent
     /// A pop-up's, a button's and a field's height and corners.
-    static let controlHeight: CGFloat = 26 // metric: sheet.controlHeight
-    static let controlRadius: CGFloat = 8 // metric: sheet.controlRadius
+    static let controlHeight: CGFloat = 28 // metric: sheet.controlHeight
+    static let controlRadius: CGFloat = 7 // metric: sheet.controlRadius
     /// Between two controls at a row's end.
     static let controlGap: CGFloat = 10 // metric: sheet.controlGap
     /// The switch: 28 × 16, a 12 pt knob 2 in from the track's edge.
-    static let switchWidth: CGFloat = 28 // metric: sheet.switchWidth
-    static let switchHeight: CGFloat = 16 // metric: sheet.switchHeight
-    static let switchKnob: CGFloat = 12 // metric: sheet.switchKnob
+    static let switchWidth: CGFloat = 36 // metric: sheet.switchWidth
+    static let switchHeight: CGFloat = 20 // metric: sheet.switchHeight
+    static let switchKnob: CGFloat = 16 // metric: sheet.switchKnob
+    /// A section's panel (3.0): its corners, and how far its rows are set in from its edges (their hairlines too).
+    static let panelRadius: CGFloat = 12 // metric: sheet.panelRadius
+    static let panelInset: CGFloat = 16 // metric: sheet.panelInset
 }
 
 /// The capsule's colours: fixed, the same in Light and Dark mode, since the capsule is always a dark object.
@@ -257,9 +263,12 @@ enum TextStyle {
     case caption
     /// 15 pt with 6 pt between lines: long text people read (the History detail, the Scratchpad editor).
     case reading
-    /// 24 pt semibold, tight: a settings page's plain title on its sheet (round 11; Windows 24 px Semibold).
+    /// 28 pt semibold, tight: a settings page's plain title on its sheet (3.0; Windows 28 px Semibold).
     case pageTitle
-    /// 13 pt medium: a section's label on a sheet, in the secondary colour (round 11).
+    /// 14 pt: a row's title on a settings page (3.0; Windows' `RowTitle`, 14 px), a step over `body` so a page of
+    /// settings reads without leaning in.
+    case rowTitle
+    /// 13 pt semibold: a section's label over its panel, in the secondary colour (3.0).
     case sectionLabel
     /// 12 pt: a row's short description under its title on a sheet (round 11), a link-like action.
     case detail
@@ -275,7 +284,8 @@ enum TextStyle {
         case .headline, .body: return 13 // metric: text.headline, text.body
         case .caption: return 11 // metric: text.caption
         case .reading: return 15 // metric: text.reading
-        case .pageTitle: return 24 // metric: text.pageTitle
+        case .pageTitle: return 28 // metric: text.pageTitle
+        case .rowTitle: return 14 // metric: text.rowTitle
         case .sectionLabel: return 13 // metric: text.sectionLabel
         case .detail: return 12 // metric: text.detail
         }
@@ -283,10 +293,9 @@ enum TextStyle {
 
     var weight: Font.Weight {
         switch self {
-        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle: return .semibold
+        case .hero, .display, .stat, .title2, .title3, .headline, .pageTitle, .sectionLabel: return .semibold
         case .title: return .bold
-        case .sectionLabel: return .medium
-        case .body, .caption, .reading, .detail: return .regular
+        case .body, .caption, .reading, .detail, .rowTitle: return .regular
         }
     }
 
@@ -323,8 +332,8 @@ private struct TextStyleModifier: ViewModifier {
         case .reading: content.font(style.font(numeric: numeric)).lineSpacing(6)
         case .display: content.font(style.font(numeric: numeric)).tracking(-0.5)
         case .hero: content.font(style.font(numeric: numeric)).tracking(-1)
-        // −0.015 em, as the round 11 mockup sets the title.
-        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.36)
+        // −0.015 em.
+        case .pageTitle: content.font(style.font(numeric: numeric)).tracking(-0.42)
         default: content.font(style.font(numeric: numeric))
         }
     }
@@ -431,8 +440,8 @@ enum RowMetrics {
     /// A row's padding above and below its content.
     static let verticalPadding: CGFloat = 8
     /// A row on a sheet (round 11): no inset and no icon, at least 36 tall, 5 above and below its content.
-    static let sheetMinHeight: CGFloat = 36 // metric: row.sheetMinHeight
-    static let sheetVerticalPadding: CGFloat = 5 // metric: row.sheetVerticalPadding
+    static let sheetMinHeight: CGFloat = 44 // metric: row.sheetMinHeight
+    static let sheetVerticalPadding: CGFloat = 8 // metric: row.sheetVerticalPadding
 }
 
 /// The app's mark: three voice bars running into a text caret, so what you say becomes text at your cursor. The same
@@ -842,19 +851,26 @@ struct CardSection<Content: View>: View {
             }
             .environment(\.landingSection, title)
         } else if onSheet {
-            // Round 11: the label, 8, then the rows, with no card round them. The first row's hairline sits under the
-            // label (drawn here); the rows' own are the `CardDivider`s between them, so there is never a double line and
-            // none under the last row.
+            // 3.0: the label, set in to the rows' text, 8 over a rounded panel (`Sheet.panel`, a 1 px edge) whose rows
+            // stand `Sheet.panelInset` in from its sides, a hairline between two of them (`CardDivider`), none above the
+            // first or under the last. A footer under the panel, at the label's inset.
+            let shape = RoundedRectangle(cornerRadius: Sheet.panelRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) {
                 heading
+                    .padding(.horizontal, Sheet.panelInset)
                     .padding(.bottom, Sheet.labelGap)
-                SheetHairline()
                 VStack(alignment: .leading, spacing: 0) { content }
+                    .padding(.horizontal, Sheet.panelInset)
+                    .padding(.vertical, Space.xs)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(shape.fill(Sheet.panel))
+                    .overlay(shape.strokeBorder(Sheet.panelBorder, lineWidth: 1).allowsHitTesting(false))
                 if let footer {
                     Text(footer)
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Sheet.panelInset)
                         .padding(.top, Space.s)
                 }
             }
@@ -909,7 +925,7 @@ struct CardRow<Trailing: View>: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) {
                     Text(title)
-                        .textStyle(.body)
+                        .textStyle(.rowTitle)
                         .foregroundStyle(Sheet.primary)
                         .fixedSize(horizontal: false, vertical: true)
                     if let help { HelpTip(text: help, topic: title, revealed: hovering) }

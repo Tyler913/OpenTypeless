@@ -22,11 +22,12 @@ namespace OpenTypeless.UI;
 // design-spacing: strict (scripts/ci/test_design_tokens.py: padding and spacing on the 4-pt grid, Space)
 
 /// <summary>
-/// Every dictation (round 9, "Ember Stage" §4.3). The head: the title with its "?", how many dictations and how much room
-/// they take, Export and Transcribe File… (also by dropping files on the page). Under it two panes with no card round
-/// them: the list on the canvas, newest first and grouped by day under a search box, how long recordings are kept at its
-/// foot; and the selected dictation on a card, its date and facts as chips, its text, and its actions on a bar floating
-/// over the text. The page keeps Home's frame (WO-39), so its title stands where Home's band does.
+/// Every dictation, on the quiet sheet's page (round 11 §4: its colours, its plain title and type, hairlines for cards).
+/// The head: the title with its "?", Export and Transcribe File… at its end (also by dropping files on the page). Under it
+/// two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
+/// time and length, a hairline on top of each, under a search box, with how many dictations there are, how much room they
+/// take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and facts,
+/// its text, and its actions on a bar floating over the text. The page keeps Home's column (WO-39). As macOS.
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
@@ -35,12 +36,10 @@ public sealed class HistoryPage : PageBase
     /// down to 240 in a narrow window), the same on macOS.
     /// </summary>
     private const double ListShare = 0.36, MinListWidth = 240, MaxListWidth = 320;
-    /// <summary>The head's height (round 9).</summary>
-    private const double HeadHeight = 72;
     /// <summary>The list's foot: how much room History takes and how long recordings are kept.</summary>
     private const double FooterHeight = 36;
-    /// <summary>A list row's least height (round 9).</summary>
-    private const double RowHeight = 64;
+    /// <summary>A list row's least height.</summary>
+    private const double RowHeight = 56;
     /// <summary>Room under the detail's text for the floating action bar, so the last line can scroll clear of it.</summary>
     private const double BarClearance = 64;
 
@@ -60,14 +59,15 @@ public sealed class HistoryPage : PageBase
     {
         PlaceholderText = L("搜索听写内容", "Search dictations"),
         QueryIcon = Ui.Icon(Glyphs.Search, 12),
-        Margin = new Thickness(Space.S, 0, Space.S, Space.XS), // as the macOS capsule's
+        Margin = new Thickness(Space.S, 0, Space.S, Space.S), // as the macOS field's
+        CornerRadius = new CornerRadius(Sheet.ControlRadius),
     };
-    /// <summary>How much room History takes ("90 KB"), at the list's foot.</summary>
-    private readonly TextBlock _storage = Ui.Text("…", TextRole.Caption, Ui.Secondary);
-    /// <summary>"128 dictations" under the title; the list's foot says how much room they take.</summary>
-    private readonly TextBlock _subtitle = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    /// <summary>"Recordings: 1 month" at the list's foot, opening the choices.</summary>
-    private readonly TextBlock _retention = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    /// <summary>How many dictations there are and how much room History takes ("128 dictations · 90 KB"), at the list's foot.</summary>
+    private readonly TextBlock _storage = Ui.Text("…", TextRole.Detail, Sheet.SecondaryBrush);
+    /// <summary>How much room History takes ("90 KB"), once it's been measured.</summary>
+    private string _size = "…";
+    /// <summary>"Recordings: 1 month" at the end of the list's foot, opening the choices.</summary>
+    private readonly TextBlock _retention = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -81,7 +81,7 @@ public sealed class HistoryPage : PageBase
     private readonly ListView _list;
     private ObservableCollection<Entry> _entries = [];
     private readonly Border _listHost = new();
-    private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), TextRole.Body, Ui.Secondary);
+    private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), TextRole.RowTitle, Sheet.SecondaryBrush);
     /// <summary>
     /// One dictation's detail crossfades into the next's (WO-20): a content transition with no offset, so opacity only.
     /// The same dictation rebuilt (its status moved on) and Animation effects off swap at once (<see cref="ShowDetail"/>).
@@ -102,8 +102,8 @@ public sealed class HistoryPage : PageBase
     /// search box survives new dictations arriving.
     /// </summary>
     private readonly Grid _panes = new() { ColumnSpacing = Space.L };
-    /// <summary>The selected dictation's card.</summary>
-    private readonly Border _detailCard = Card.Make();
+    /// <summary>The selected dictation, with no card round it (round 11): a hairline down its left edge parts it from the list.</summary>
+    private readonly Border _detailCard = new() { BorderBrush = Sheet.HairlineBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
     private bool _syncing;
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
@@ -129,6 +129,9 @@ public sealed class HistoryPage : PageBase
         _window = window;
         _controller = controller;
         _files = controller.Files;
+        // The sheet's control colours (round 11): its buttons, pop-ups and the search box filled and borderless, before
+        // they're laid out. (History isn't a settings sheet, so the page itself doesn't add them.)
+        if (Sheet.PageResources() is { } sheet) Resources.MergedDictionaries.Add(sheet);
         _list = new ListView
         {
             SelectionMode = ListViewSelectionMode.Single,
@@ -139,11 +142,11 @@ public sealed class HistoryPage : PageBase
         };
         _list.ContainerContentChanging += OnContainerContentChanging;
         _list.SelectionChanged += OnSelectionChanged;
-        // The selected row stands on the canvas as a card (round 9): the card's fill, radius 10 (set on each row).
-        var cardFill = Palette.Theme("CardBackgroundFillColorDefaultBrush");
-        _list.Resources["ListViewItemBackgroundSelected"] = cardFill;
-        _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = cardFill;
-        _list.Resources["ListViewItemBackgroundSelectedPressed"] = cardFill;
+        // The selected entry on the control's fill (round 11), no card; its corners are set on each row.
+        var selectedFill = Sheet.ControlFillBrush;
+        _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
+        _list.Resources["ListViewItemBackgroundSelectedPointerOver"] = selectedFill;
+        _list.Resources["ListViewItemBackgroundSelectedPressed"] = selectedFill;
         _noMatches.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatches.VerticalAlignment = VerticalAlignment.Center;
         var listPane = new Grid();
@@ -185,8 +188,8 @@ public sealed class HistoryPage : PageBase
         _files.Changed += Update;
         // Audio and video files dropped anywhere on the page are offered for transcribing.
         AllowDrop = true;
-        // A transparent background, so a drop over the page's empty space reaches it too.
-        if (Content is Panel root) root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        // A background (the sheet's page, InstallHead), so a drop over the page's empty space reaches it too.
+        if (Content is Panel { Background: null } root) root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         DragOver += OnDragOver;
         Drop += OnDrop;
         Render();
@@ -212,45 +215,53 @@ public sealed class HistoryPage : PageBase
     private static string Help => L("每次听写都会保存，失败的可以重试", "Every dictation is saved; failed ones can be retried");
 
     /// <summary>
-    /// One page frame with Home (WO-39): the page's column at most as wide as Home's, centred, 16 from the top as Home's
-    /// band is; and the head in place of the plain title row.
+    /// One page column with Home (WO-39): at most as wide as Home's, centred; in it the sheet's measures (round 11 §1),
+    /// 40 in from the sides, the title 8 under the title bar and 28 over the list; the head in place of the plain title
+    /// row; and the sheet's page colour behind the whole content area.
     /// </summary>
     private void InstallHead()
     {
         RefreshStorage();
         if (Content is not Grid root) return;
         root.MaxWidth = HomePage.FrameWidth;
-        root.Padding = new Thickness(36, Space.L, 36, 28);
-        root.RowSpacing = Space.L;
+        root.Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, 28);
+        root.RowSpacing = Sheet.TitleBottom;
         if (root.Children.Count > 0 && root.Children[0] is FrameworkElement title && Grid.GetRow(title) == 0) root.Children.Remove(title);
         root.Children.Insert(0, Head());
+        Content = null;
+        Content = new Grid { Background = Sheet.PageBrush, Children = { root } };
     }
 
     /// <summary>
-    /// The head, 72 tall: the title with its "?" and, once there's something, "128 dictations" under it; Export and
-    /// Transcribe File… at its end. While History is empty only Transcribe File… shows: there's nothing to export.
+    /// The head, as a sheet's title row (round 11 §1): the title in <see cref="TextRole.PageTitle"/> with its "?", Export
+    /// and Transcribe File… at its end as the sheet's filled buttons. While History is empty only Transcribe File… shows:
+    /// there's nothing to export. How many dictations there are is at the list's foot.
     /// </summary>
     private Grid Head()
     {
-        var title = Ui.Text(SettingsPage.History.Title(), TextRole.Title);
+        var title = Ui.Text(SettingsPage.History.Title(), TextRole.PageTitle, Sheet.PrimaryBrush);
+        title.MaxLines = 1;
+        title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.VerticalAlignment = VerticalAlignment.Center;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(title, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level1);
-        var titleRow = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S,
-            Children = { title, new HelpTip(Help, SettingsPage.History.Title()) },
-        };
-        _subtitle.MaxLines = 1;
-        _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
-        var left = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { titleRow, _subtitle } };
-        var actions = new StackPanel
+        var left = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
-            Children = { ExportButton(), TranscribeButton(prominent: true) },
+            Children = { title, new HelpTip(Help, SettingsPage.History.Title()) { VerticalAlignment = VerticalAlignment.Center } },
+        };
+        var export = ExportButton();
+        var transcribe = TranscribeButton();
+        Sheet.Shape(export);
+        Sheet.Shape(transcribe);
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center,
+            Children = { export, transcribe },
         };
         Grid.SetColumn(actions, 1);
         return new Grid
         {
-            MinHeight = HeadHeight,
+            MinHeight = Space.XXL,
             ColumnSpacing = Space.M,
             ColumnDefinitions =
             {
@@ -261,15 +272,11 @@ public sealed class HistoryPage : PageBase
         };
     }
 
-    /// <summary>
-    /// "128 dictations" under the title, while there's something to count. The count alone: the list's foot says how much
-    /// room they take (round 9b judge).
-    /// </summary>
+    /// <summary>"128 dictations · 90 KB" at the list's foot (round 11: the count moved there from under the title).</summary>
     private void UpdateSubtitle()
     {
         var count = _history.Records.Count;
-        _subtitle.Text = CountLine(count);
-        _subtitle.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _storage.Text = count > 0 ? $"{CountLine(count)} · {_size}" : _size;
     }
 
     /// <summary>"128 dictations" ("1 dictation"), in the app's numbers.</summary>
@@ -279,18 +286,17 @@ public sealed class HistoryPage : PageBase
         return count == 1 ? L("1 条听写", "1 dictation") : L($"{n} 条听写", $"{n} dictations");
     }
 
-    /// <summary>Transcribe File…: the head's action (the accent button), and the empty page's.</summary>
-    private Button TranscribeButton(bool prominent = false)
+    /// <summary>Transcribe File…: the head's action, and the empty page's.</summary>
+    private Button TranscribeButton()
     {
         var transcribe = new Button
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.RowTitle) },
             },
         };
-        if (prominent) transcribe.Style = (Style)Application.Current.Resources["AccentButtonStyle"];
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
                                                 "Transcribe a voice memo, meeting recording or video (or drop it here)"));
         transcribe.Click += async (_, _) => await PickFiles();
@@ -305,23 +311,33 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// The list's foot, 36 tall under a hairline: how much room History takes ("90 KB"), then how long recordings are
-    /// kept, a quiet menu that changes it (no fill or border until the pointer is over it).
+    /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes ("128
+    /// dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it (no fill or border
+    /// until the pointer is over it).
     /// </summary>
     private Grid Footer()
     {
-        var hairline = new Rectangle { Height = 1, Fill = Palette.Theme("DividerStrokeColorDefaultBrush"), VerticalAlignment = VerticalAlignment.Top };
+        var hairline = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, VerticalAlignment = VerticalAlignment.Top };
         _storage.VerticalAlignment = VerticalAlignment.Center;
+        _storage.MaxLines = 1;
+        _storage.TextTrimming = TextTrimming.CharacterEllipsis;
         ToolTipService.SetToolTip(_storage, L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                                               "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."));
-        var dot = Ui.Text("·", TextRole.Caption, Ui.Tertiary);
-        dot.VerticalAlignment = VerticalAlignment.Center;
-        var row = new StackPanel
+        var retention = RetentionButton();
+        retention.VerticalAlignment = VerticalAlignment.Center;
+        var row = new Grid
         {
-            Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
-            Padding = new Thickness(Space.S, 0, Space.S, 0),
-            Children = { _storage, dot, RetentionButton() },
+            ColumnSpacing = Space.S, VerticalAlignment = VerticalAlignment.Center,
+            Padding = new Thickness(Space.M, 0, Space.S, 0),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+            Children = { _storage },
         };
+        Grid.SetColumn(retention, 1);
+        row.Children.Add(retention);
         return new Grid { Height = FooterHeight, Children = { hairline, row } };
     }
 
@@ -377,7 +393,7 @@ public sealed class HistoryPage : PageBase
         _export.Content = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.S,
-            Children = { _exportIcon, Ui.Text(L("导出", "Export"), TextRole.Body) },
+            Children = { _exportIcon, Ui.Text(L("导出", "Export"), TextRole.RowTitle) },
         };
         Ui.Label(_export, L("导出", "Export"));
         var flyout = new MenuFlyout();
@@ -450,7 +466,7 @@ public sealed class HistoryPage : PageBase
     {
         var bytes = await Task.Run(HistoryStore.StorageBytes);
         // In the app's language ("90 KB", "90 Ko"), as on macOS.
-        _storage.Text = LocalNumbers.Current.Bytes(bytes);
+        _size = LocalNumbers.Current.Bytes(bytes);
         UpdateSubtitle();
     }
 
@@ -554,6 +570,7 @@ public sealed class HistoryPage : PageBase
         var title = Line(Ui.Text(L("还没有听写记录", "No dictations yet"), TextRole.Title2));
         title.Margin = new Thickness(0, 0, 0, Space.XS);
         var action = TranscribeButton();
+        Sheet.Shape(action);
         action.HorizontalAlignment = HorizontalAlignment.Center;
         // 16 under the lines: the panel's 8 and 8 more.
         action.Margin = new Thickness(0, Space.S, 0, 0);
@@ -566,9 +583,9 @@ public sealed class HistoryPage : PageBase
                 icon,
                 title,
                 Line(Ui.Text(L($"按住 {hotkey} 说话，每次听写都会保存在这里。", $"Hold {hotkey} and talk. Every dictation is kept here."),
-                             TextRole.Body, Ui.Secondary, wrap: true)),
+                             TextRole.Body, Sheet.SecondaryBrush, wrap: true)),
                 Line(Ui.Text(L("也可以把音频或视频文件拖到这里转写。", "You can also drop audio or video files here to transcribe them."),
-                             TextRole.Body, Ui.Secondary, wrap: true)),
+                             TextRole.Body, Sheet.SecondaryBrush, wrap: true)),
                 action,
             },
         };
@@ -705,8 +722,8 @@ public sealed class HistoryPage : PageBase
         while (entries.Count > wanted.Count) entries.RemoveAt(entries.Count - 1);
     }
 
-    /// <summary>A list row's corners, as the selected row's card (round 9).</summary>
-    private const double RowRadius = 10;
+    /// <summary>A list row's corners: the selected entry's fill has the sheet control's (round 11).</summary>
+    private const double RowRadius = Sheet.ControlRadius;
 
     /// <summary>Fills a row as it comes on screen. Rows are reused for other entries, so each one sets everything it needs.</summary>
     private void OnContainerContentChanging(ListViewBase sender, ContainerContentChangingEventArgs args)
@@ -717,20 +734,29 @@ public sealed class HistoryPage : PageBase
         {
             container.ClearValue(UIElement.IsHitTestVisibleProperty);
             container.ClearValue(Control.IsTabStopProperty);
-            container.ClearValue(Control.PaddingProperty);
+            // The row's own padding inside its holder, so the hairline on its top (round 11, as a sheet's rows; the
+            // first's under the day's label) runs the row's whole width.
+            container.Padding = new Thickness(0);
             container.MinHeight = RowHeight;
             container.CornerRadius = new CornerRadius(RowRadius);
+            holder.BorderBrush = Sheet.HairlineBrush;
+            holder.BorderThickness = new Thickness(0, 1, 0, 0);
+            holder.Padding = new Thickness(Space.M, 0, Space.M, 0);
             holder.Child = Row(record, entry.Progress);
         }
         else
         {
-            // A day header between the rows; it can't be selected or focused.
+            // A day's quiet label between the rows (round 11, as a sheet's section label); it can't be selected or focused.
             container.IsHitTestVisible = false;
             container.IsTabStop = false;
             container.MinHeight = 0;
             container.ClearValue(Control.CornerRadiusProperty);
-            container.Padding = new Thickness(Space.M, Space.S, Space.M, Space.XS); // macOS' 8 above and 4 below
-            holder.Child = Weighted(Ui.Text(entry.Title ?? "", TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
+            container.Padding = new Thickness(Space.M, Space.L, Space.M, Sheet.LabelGap);
+            holder.BorderThickness = new Thickness(0);
+            holder.Padding = new Thickness(0);
+            var label = Ui.Text(entry.Title ?? "", TextRole.SectionLabel, Sheet.SecondaryBrush);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(label, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
+            holder.Child = label;
         }
         args.Handled = true;
     }
@@ -741,7 +767,7 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private static StackPanel Disclosure(string title, FrameworkElement content, bool expanded = false)
     {
-        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
         var turn = new Microsoft.UI.Xaml.Media.RotateTransform();
         chevron.RenderTransform = turn;
         chevron.RenderTransformOrigin = new global::Windows.Foundation.Point(0.5, 0.5);
@@ -752,7 +778,7 @@ public sealed class HistoryPage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { chevron, Ui.Text(title, TextRole.Body, Ui.Secondary) },
+                Children = { chevron, Ui.Text(title, TextRole.RowTitle, Sheet.SecondaryBrush) },
             },
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, title);
@@ -770,7 +796,7 @@ public sealed class HistoryPage : PageBase
     /// <summary>A form of the text in a light box: selectable, and secondary to the text that went in.</summary>
     private static Border EarlierText(string text)
     {
-        var content = Ui.Text(text, TextRole.Body, Ui.Secondary, wrap: true);
+        var content = Ui.Text(text, TextRole.RowTitle, Sheet.SecondaryBrush, wrap: true);
         content.IsTextSelectionEnabled = true;
         return Box(content);
     }
@@ -779,14 +805,14 @@ public sealed class HistoryPage : PageBase
     {
         Child = content,
         Padding = new Thickness(Space.M),
-        CornerRadius = new CornerRadius(Radius.Control),
-        Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
+        CornerRadius = new CornerRadius(Sheet.ControlRadius),
+        Background = Sheet.ControlFillBrush,
     };
 
     /// <summary>"Details" (round 9b): the facts the chips leave out, as caption pairs in two columns, name and value.</summary>
     private static StackPanel DetailsList(List<HistoryDetails.Row> rows)
     {
-        var heading = Weighted(Ui.Text(L("详细信息", "Details"), TextRole.Caption, Ui.Secondary), FontWeights.SemiBold);
+        var heading = Ui.Text(L("详细信息", "Details"), TextRole.SectionLabel, Sheet.SecondaryBrush);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
         var grid = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.XS };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -794,8 +820,8 @@ public sealed class HistoryPage : PageBase
         for (var i = 0; i < rows.Count; i++)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = Ui.Text(rows[i].Name, TextRole.Caption, Ui.Secondary);
-            var value = Ui.Text(rows[i].Value, TextRole.Caption, wrap: true);
+            var name = Ui.Text(rows[i].Name, TextRole.Detail, Sheet.SecondaryBrush);
+            var value = Ui.Text(rows[i].Value, TextRole.Detail, Sheet.PrimaryBrush, wrap: true);
             value.IsTextSelectionEnabled = true;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(value, rows[i].Name + ": " + rows[i].Value);
             Grid.SetRow(name, i);
@@ -875,7 +901,7 @@ public sealed class HistoryPage : PageBase
                         Children =
                         {
                             Ui.Text(L("内容太长，无法比较。请查看原始转写。", "Too long to compare. See the raw transcript."),
-                                    TextRole.Caption, Ui.Secondary, wrap: true),
+                                    TextRole.Detail, Sheet.SecondaryBrush, wrap: true),
                             EarlierText(record.RawText),
                         },
                     };
@@ -968,7 +994,7 @@ public sealed class HistoryPage : PageBase
         // The strike-through and tint are visual only: Narrator reads the text and then what changed.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, SpokenChanges(segments));
         var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
-        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true));
+        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
         return view;
     }
 
@@ -1044,58 +1070,57 @@ public sealed class HistoryPage : PageBase
     }
 
     /// <summary>
-    /// A list entry: time, duration and a status badge when it isn't simply done, then the start of the text. A file shows
-    /// its name, and how far it has got while it's being transcribed.
+    /// A list entry (round 11, as Typeless' History): the text first, in the row title's role, then quietly its time and
+    /// length, and a status when it isn't simply done. A file shows its name above it, and how far it has got while it's
+    /// being transcribed in place of the text.
     /// </summary>
     private static FrameworkElement Row(DictationRecord record, FileTranscription.Progress? progress)
     {
-        var meta = new Grid();
-        meta.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        meta.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var leading = new StackPanel
+        var meta = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = Space.XS,
-            Children = { Weighted(Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Caption, Ui.Secondary), FontWeights.Medium) },
+            Children =
+            {
+                Ui.Text(record.Date.ToLocalTime().ToString("t", Formatting.DateCulture), TextRole.Detail, Sheet.SecondaryBrush),
+                Ui.Text("·", TextRole.Detail, Sheet.SecondaryBrush),
+                Ui.Text(Formatting.DurationLabel(record.Duration), TextRole.Detail, Sheet.SecondaryBrush),
+            },
         };
         if (record.Status != DictationStatus.Done)
         {
-            leading.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = Palette.Brush(record.Status.Tint()), VerticalAlignment = VerticalAlignment.Center });
-            leading.Children.Add(Weighted(Ui.Text(record.Status.Label(), TextRole.Caption, Palette.Brush(record.Status.Tint())), FontWeights.Medium));
+            meta.Children.Add(new Ellipse
+            {
+                Width = 6, Height = 6, Fill = Palette.Brush(record.Status.Tint()), VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(Space.XS, 0, 0, 0),
+            });
+            meta.Children.Add(Ui.Text(record.Status.Label(), TextRole.Detail, Palette.Brush(record.Status.Tint())));
         }
-        meta.Children.Add(leading);
-        var duration = Ui.Text(Formatting.DurationLabel(record.Duration), TextRole.Caption, Ui.Tertiary);
-        Grid.SetColumn(duration, 1);
-        meta.Children.Add(duration);
 
-        var row = new StackPanel { Spacing = 2, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { meta } };
+        var row = new StackPanel { Spacing = 2, Padding = new Thickness(0, Space.S, 0, Space.S) };
         if (record.IsFile && record.SourceName is { } name) row.Children.Add(FileName(name));
         if (progress != null)
         {
-            row.Children.Add(Ui.Text(progress.Label, TextRole.Caption, Ui.Secondary));
+            row.Children.Add(Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush));
             row.Children.Add(FileProgressBar(progress));
-            return row;
         }
-        var text = Ui.Text(Preview(record), TextRole.Body, record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
-        text.MaxLines = 2;
-        text.TextTrimming = TextTrimming.CharacterEllipsis;
-        row.Children.Add(text);
+        else
+        {
+            var text = Ui.Text(Preview(record), TextRole.RowTitle, record.OutputText.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush, wrap: true);
+            text.MaxLines = 2;
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            row.Children.Add(text);
+        }
+        row.Children.Add(meta);
         return row;
-    }
-
-    /// <summary>A weight variant of a text role (never another size).</summary>
-    private static TextBlock Weighted(TextBlock block, global::Windows.UI.Text.FontWeight weight)
-    {
-        block.FontWeight = weight;
-        return block;
     }
 
     /// <summary>The name of the file a record was transcribed from, after a file icon.</summary>
     private static FrameworkElement FileName(string name)
     {
-        var text = Weighted(Ui.Text(name, TextRole.Caption, Ui.Secondary), FontWeights.Medium);
+        var text = Ui.Text(name, TextRole.Detail, Sheet.SecondaryBrush);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 1;
-        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Ui.Secondary), text } };
+        return new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { Ui.Icon(Glyphs.Page, IconSize.Small, Sheet.SecondaryBrush), text } };
     }
 
     /// <summary>How far a file being transcribed has got: a bar when that can be measured, moving dots otherwise.</summary>
@@ -1166,10 +1191,30 @@ public sealed class HistoryPage : PageBase
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(date, day.Text + " " + clock.Text);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(date, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-        if (record.Status != DictationStatus.Done) trailing.Children.Add(new StatusPill(record.Status.Label(), record.Status.Tint()) { VerticalAlignment = VerticalAlignment.Center });
+        if (record.Status != DictationStatus.Done)
+        {
+            // A status as a sheet says one (round 11 §2): a dot and the word, no pill.
+            var tint = Palette.Brush(record.Status.Tint());
+            var status = Ui.Text(record.Status.Label(), TextRole.Detail, tint);
+            status.VerticalAlignment = VerticalAlignment.Center;
+            trailing.Children.Add(new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center,
+                Children = { new Ellipse { Width = 6, Height = 6, Fill = tint, VerticalAlignment = VerticalAlignment.Center }, status },
+            });
+        }
         if (record.IsPlayable) trailing.Children.Add(PlaybackControl(record));
-        var facts = new ChipPanel { Spacing = Space.XS, LineSpacing = Space.XS };
-        foreach (var (text, glyph) in chips) facts.Children.Add(new MetaChip(text, glyph));
+        // The facts as a quiet line (round 11): each a small glyph and its words in the secondary colour.
+        var facts = new ChipPanel { Spacing = Space.M, LineSpacing = Space.XS };
+        foreach (var (text, glyph) in chips)
+        {
+            var icon = Ui.Icon(glyph, IconSize.Small, Sheet.SecondaryBrush);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            var words = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
+            words.VerticalAlignment = VerticalAlignment.Center;
+            facts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, words } });
+        }
         var header = new Grid
         {
             Padding = new Thickness(Space.L),
@@ -1206,7 +1251,7 @@ public sealed class HistoryPage : PageBase
         if (record.Error is { } error) body.Children.Add(new NoticeBar(Glyphs.Warning, Tint.Orange, error));
         if (_files.Progress(record.Id) is { } progress)
         {
-            var label = Ui.Text(progress.Label, TextRole.Body, Ui.Secondary);
+            var label = Ui.Text(progress.Label, TextRole.RowTitle, Sheet.SecondaryBrush);
             var bar = FileProgressBar(progress);
             _detailProgress = (label, bar);
             body.Children.Add(new StackPanel { Spacing = 8, Margin = new Thickness(0, 40, 0, 40), Children = { label, bar } });
@@ -1221,14 +1266,14 @@ public sealed class HistoryPage : PageBase
                 {
                     new ProgressRing { IsActive = true, Width = 16, Height = 16 },
                     Ui.Text(record.Status == DictationStatus.Recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"),
-                            TextRole.Body, Ui.Secondary),
+                            TextRole.RowTitle, Sheet.SecondaryBrush),
                 },
             });
         }
         else
         {
             var text = Ui.Text(record.OutputText.Length == 0 ? L("（没有文字）", "(no text)") : record.OutputText, TextRole.Reading,
-                               record.OutputText.Length == 0 ? Ui.Secondary : null, wrap: true);
+                               record.OutputText.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush, wrap: true);
             text.IsTextSelectionEnabled = true;
             body.Children.Add(text);
             // What was said, before snippets replaced their triggers.
@@ -1415,7 +1460,7 @@ public sealed class HistoryPage : PageBase
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         layout.Children.Add(header);
-        var topDivider = new CardDivider { Inset = 0 };
+        var topDivider = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
         var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };

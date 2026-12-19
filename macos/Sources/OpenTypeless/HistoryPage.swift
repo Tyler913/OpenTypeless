@@ -185,6 +185,7 @@ struct HistoryPage: View {
                 .foregroundStyle(.secondary)
             // 16 under the lines: the stack's 8 and 8 more.
             transcribeButton
+                .buttonStyle(SheetButtonStyle())
                 .padding(.top, Space.s)
         }
         .multilineTextAlignment(.center)

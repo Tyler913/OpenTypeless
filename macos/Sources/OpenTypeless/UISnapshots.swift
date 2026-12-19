@@ -90,8 +90,11 @@ enum UISnapshots {
                     // `--bottom`: the long pages at the default size scrolled to their end too, right after their
                     // first screen (check_snapshots.py checks that the two differ).
                     let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil
+                    // WO-55: at the size the window really opens at (1180 × 760) too, between wide and the one-column
+                    // size: the two columns the owner sees first.
                     try save(NSHostingView(rootView: view), sizes: [
                         (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
+                        (settingsOpening, dir.appendingPathComponent("default-" + name)),
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
@@ -145,10 +148,13 @@ enum UISnapshots {
                 let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
                 scratchpad.center()
                 try showAndCapture(scratchpad, to: scratchpadURL)
+            } else if captureScratchpadWindow(store: store, model: model, to: scratchpadURL) {
+                // WO-55: the real window, its title bar and toolbar (New note, Copy, Delete) in the picture.
             } else {
                 // The window's two panes side by side, built like the settings pages above: the split view
                 // controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the
-                // width the window opens with (`makeWindow`'s minimumThickness).
+                // width the window opens with (`makeWindow`'s minimumThickness). Only when the window server
+                // couldn't capture the real window.
                 let view = HStack(spacing: 0) {
                     ScratchpadSidebar(store: store, model: model).frame(width: 220)
                     Divider()
@@ -489,6 +495,31 @@ enum UISnapshots {
         try data.write(to: url)
     }
 
+    /// The off-screen run's Scratchpad picture (WO-55): the real window (`ScratchpadWindowController.makeWindow`) with its
+    /// chrome, the title bar and the toolbar's New note, Copy and Delete, which a view drawn off screen leaves out. The
+    /// window is shown on screen for a moment and captured by the window server without its shadow
+    /// (`CGWindowListCreateImage`, as the live run does). The app is asked to be active so the window looks as it does
+    /// in use, but the picture is taken either way. False, with nothing written, when the window server can't capture
+    /// it: the caller then draws the two panes off screen, as before.
+    private static func captureScratchpadWindow(store: ScratchpadStore, model: ScratchpadModel, to url: URL) -> Bool {
+        let window = ScratchpadWindowController.makeWindow(store: store, model: model)
+        if let forced = NSApp.appearance { window.appearance = forced }
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        if !NSApp.isActive { NSApp.activate() }
+        pumpEvents(for: 1.5, until: { NSApp.isActive && window.isKeyWindow })
+        pumpEvents(for: 0.6)
+        print("\(url.lastPathComponent): the real window, app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
+        do {
+            try capture(window, to: url)
+            return true
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); drawn off screen without the window's chrome")
+            return false
+        }
+    }
+
     /// What a live run's error says when a window wasn't key: run_snapshots.py looks for it in the app's output, since
     /// a capture of a window in the background must fail the run, unlike a runner that can't capture at all.
     static let notKeyMarker = "[not-key]"
@@ -581,9 +612,11 @@ enum UISnapshots {
     }
 
     /// The Settings window's sizes the off-screen pictures go through (`SettingsWindowController.makeWindow`): wide (a
-    /// maximised large display), the size it opens at, and its minimum (`contentMinSize`). check_snapshots.py checks
-    /// the pictures' widths against these.
+    /// maximised large display), the size it opens at (`default-*`, WO-55), the one-column size the older pictures call
+    /// the default (`settings-*`; the live run's real windows open at it), and its minimum (`contentMinSize`).
+    /// check_snapshots.py checks the pictures' widths against these.
     static let settingsWide = NSSize(width: 1600, height: 1000)
+    static let settingsOpening = SettingsWindowSize.opening
     static let settingsDefault = NSSize(width: 960, height: 660)
     static let settingsMinimum = NSSize(width: 860, height: 540)
 

@@ -20,9 +20,10 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The first page (round 9, "Ember Stage" §4.2). In use it opens on the stage band: how to dictate, the time dictating
 /// saved in hero figures and the last 30 days beside it. Under it, four stat tiles (words, speed, dictations, this
-/// month's spend with the rest of the spend a click away), the last few dictations, the four modes as switches, and a
-/// year of activity. Before the first dictation the band holds the setup checklist instead of figures, and a box to try
-/// the key in, how the key works and the modes follow; the activity grid waits for the first dictation.
+/// month's spend with the rest of the spend a click away), a year of activity (round 10: right under the tiles, so the
+/// default window shows the whole grid without scrolling), the last few dictations, and the four modes as switches.
+/// Before the first dictation the band holds the setup checklist instead of figures, and a box to try the key in, how
+/// the key works and the modes follow; the activity grid waits for the first dictation.
 /// </summary>
 public sealed class HomePage : PageBase
 {
@@ -174,7 +175,7 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The Recent card drawn anew in its place. False, drawing nothing, when there was none or there's none now: the page
-    /// is then drawn whole, so the card comes and goes in its place under the stat tiles.
+    /// is then drawn whole, so the card comes and goes in its place under the activity grid.
     /// </summary>
     private bool ReplaceRecent()
     {
@@ -316,7 +317,15 @@ public sealed class HomePage : PageBase
                 .ToArray();
             body.Add(StageBand(InUseStage(all, wpm, trend)));
             body.Add(StatTiles(all, todayTotals, month, wpm, streaks));
-            // Under the tiles, so the default window shows four or five of them (WO-39).
+            // Right under the tiles (round 10, the owner's ask): the default window shows the band, the tiles and the whole
+            // grid without scrolling. A new heatmap on every render: XAML refuses (E_INVALIDARG) to put an element into a
+            // second card, and one thrown from a dispatcher callback (a new price list, a finished dictation) ends the app
+            // with 0xC000027B.
+            var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
+            // The legend at the header's end (§4.2), so the grid ends the card.
+            body.Add(SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
+                                 caption: StreakLine(streaks)));
+            // Then Recent (WO-39's five rows), under the grid.
             _recentCard = Recent();
             if (_recentCard is { } recent) body.Add(recent);
             if (all.Unpriced > 0)
@@ -330,16 +339,6 @@ public sealed class HomePage : PageBase
         }
 
         body.Add(ModesRow());
-
-        if (!ledger.IsEmpty)
-        {
-            // A new heatmap on every render: XAML refuses (E_INVALIDARG) to put an element into a second card, and one
-            // thrown from a dispatcher callback (a new price list, a finished dictation) ends the app with 0xC000027B.
-            var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
-            // The legend at the header's end (§4.2), so the grid ends the card.
-            body.Add(SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
-                                 caption: StreakLine(ledger.Streaks(today))));
-        }
     }
 
     /// <summary>"7-day streak · Longest streak 31 days", or the longest alone while no streak runs: the activity card's caption.</summary>
@@ -1208,7 +1207,7 @@ public sealed class HomePage : PageBase
         return card;
     }
 
-    /// <summary>How many dictations Recent lists (round 9: five, under the stat tiles, so the default window shows them).</summary>
+    /// <summary>How many dictations Recent lists (round 9: five; round 10: under the activity grid).</summary>
     private const int RecentRows = 5;
 
     /// <summary>The last few dictations, a line each: the text, then when it was said and how long it took. A click copies one; History has the rest.</summary>

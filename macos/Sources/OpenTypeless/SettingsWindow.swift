@@ -1206,6 +1206,11 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// only values that change are published (each write redraws the sidebar, equal or not), the app is activated and
     /// the window made key once, and nothing here gives the search field the focus (only ⌘F does).
     func show(page: SettingsPage? = nil, landsOnIssue: Bool = true, from source: SettingsOpenSource = .link) {
+        // Building the window and its page is the main thread's step (see `AppLog.step`), for the hang watch.
+        AppLog.during("settings.open") { showNow(page: page, landsOnIssue: landsOnIssue, from: source) }
+    }
+
+    private func showNow(page: SettingsPage?, landsOnIssue: Bool, from source: SettingsOpenSource) {
         // An opening, not a page switch in the window already in front: logged once.
         let opening = !(NSApp.isActive && window?.isVisible == true && window?.isKeyWindow == true)
         if opening { AppLog.info("settings", "settings-open from=\(source.rawValue)") }

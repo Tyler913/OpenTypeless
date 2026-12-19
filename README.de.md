@@ -110,7 +110,7 @@ Danach aktualisiert sich die App selbst.
 - Audio und Text gehen nur an die Anbieter, die du einrichtest. Sonst prüft die App nur einmal täglich bei GitHub auf Updates und lädt die öffentliche Preisliste von OpenRouter. Die Live-Vorschau unter Windows nutzt die Windows-Spracherkennung, die ihrer eigenen Online-Einstellung folgt.
 - Schlüssel, Einstellungen und Verlauf bleiben auf deinem Computer. Aufnahmen werden standardmäßig einen Monat aufbewahrt; wie lange, entscheidest du.
 - Passwortfelder werden nie gelesen. Den Text um den Cursor zum Schreiben von Namen zu nutzen ist aus, bis du es einschaltest.
-- OpenTypeless führt ein kleines Protokoll auf deinem Computer (`app.log`, höchstens 2 MB) darüber, was passiert ist: Zeiten, Fehlercodes und Einstellungen beim Namen, nie was du gesagt hast, deine Zwischenablage oder deine Schlüssel. Das Protokoll wird nirgendwohin gesendet; **Diagnose kopieren** unter Allgemein → Updates legt einen Bericht in die Zwischenablage, den du in einen Fehlerbericht einfügen kannst, wenn du willst.
+- OpenTypeless führt ein Protokoll auf deinem Computer (eine Datei pro Tag im Ordner `logs`, 7 Tage lang aufbewahrt, höchstens 5 MB pro Tag) darüber, was passiert ist: Zeiten, Fehlercodes und Einstellungen beim Namen, nie was du gesagt hast, deine Zwischenablage oder deine Schlüssel. Das Protokoll wird nirgendwohin gesendet; **Diagnose kopieren** unter Allgemein → Updates legt einen Bericht in die Zwischenablage, den du in einen Fehlerbericht einfügen kannst, wenn du willst.
 
 ## Entwicklung
 

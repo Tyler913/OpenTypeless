@@ -261,11 +261,17 @@ final class HistoryStore: ObservableObject {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(record) else { return }
+        guard let data = AppLog.during("history.save", { try? encoder.encode(record) }) else { return }
         AppDataWrites.queue.enqueue(data, to: record.folder.appendingPathComponent("session.json"))
     }
 
+    /// Reads every dictation's `session.json`, on the main thread at launch: the main thread's step (`AppLog.step`).
     private func load() {
+        AppLog.during("history.load") { loadNow() }
+        AppLog.info("storage", "history loaded: \(records.count) dictations")
+    }
+
+    private func loadNow() {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let folders = (try? FileManager.default.contentsOfDirectory(

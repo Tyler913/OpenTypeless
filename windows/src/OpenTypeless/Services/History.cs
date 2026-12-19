@@ -328,10 +328,19 @@ public sealed class HistoryStore
     /// </summary>
     private static void Save(DictationRecord record)
     {
-        AppDataWrites.Queue.Enqueue(Path.Combine(record.Folder, "session.json"), JsonSerializer.SerializeToUtf8Bytes(record, Json));
+        byte[] data;
+        using (AppLog.During("history.save")) data = JsonSerializer.SerializeToUtf8Bytes(record, Json);
+        AppDataWrites.Queue.Enqueue(Path.Combine(record.Folder, "session.json"), data);
     }
 
+    /// <summary>Reads every dictation's <c>session.json</c>, on the UI thread at launch: the UI thread's step (<see cref="AppLog.Step"/>).</summary>
     private void Load()
+    {
+        using (AppLog.During("history.load")) LoadNow();
+        AppLog.Info("storage", $"history loaded: {Records.Count} dictations");
+    }
+
+    private void LoadNow()
     {
         var loaded = new List<DictationRecord>();
         foreach (var folder in Directory.EnumerateDirectories(AppPaths.Sessions))

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The app's own log (`app.log`) and the plain-text report "Copy diagnostics" puts on the clipboard, written the same
+/// The app's own log (a file a day, `logs/app-2026-12-19.log`, kept 7 days) and the plain-text report "Copy diagnostics" puts on the clipboard, written the same
 /// way on both platforms (`windows/src/TypelessCore/Diagnostics.cs`; testdata/diagnostics-cases.json holds both to the
 /// same output, byte for byte).
 ///
@@ -8,10 +8,15 @@ import Foundation
 /// spoke, typed, selected or copied, and the whole report (and every log line) goes through `redact` on the way out,
 /// which masks anything that looks like a key.
 public enum Diagnostics {
-    /// `app.log` moves to `app.1.log` (replacing the one before) once it would grow past this.
-    public static let maxLogBytes = 1_000_000
-    /// The report's tail of `app.log`.
-    public static let reportLogLines = 200
+    /// The folder in the data folder that holds the log's daily files.
+    public static let logFolder = "logs"
+    /// How many days of the log are kept, today included: a hang reported days later can still be looked up.
+    public static let logRetentionDays = 7
+    /// A day's file stops growing here (one note says so), so a runaway loop can't fill the disk: 7 days of it are 35 MB
+    /// at most, where a normal day is well under 1 MB.
+    public static let maxDailyLogBytes = 5_000_000
+    /// The report's tail of the log, across days.
+    public static let reportLogLines = 400
     /// The report's newest dictations.
     public static let reportDictations = 20
     /// How long the General page says the app quit unexpectedly, unless diagnostics are copied first.
@@ -35,6 +40,77 @@ public enum Diagnostics {
     /// an event is always one line, and the message is redacted.
     public static func logLine(epochMilliseconds ms: Int64, category: String, message: String) -> String {
         timestamp(epochMilliseconds: ms) + " [" + oneLine(category) + "] " + redact(oneLine(message))
+    }
+
+    // MARK: - Daily files
+
+    /// `2026-12-19`: the local day `ms` falls on, for a clock `utcOffsetSeconds` east of UTC. A day's file is named for
+    /// the user's own day (a hang "this morning" is in this morning's file), while its lines keep UTC times.
+    public static func logDay(epochMilliseconds ms: Int64, utcOffsetSeconds: Int) -> String {
+        String(timestamp(epochMilliseconds: ms + Int64(utcOffsetSeconds) * 1000).prefix(10))
+    }
+
+    /// `app-2026-12-19.log`.
+    public static func logFileName(day: String) -> String { "app-" + day + ".log" }
+
+    /// The day of a daily file's name (`app-2026-12-19.log` → `2026-12-19`); nil for any other file.
+    public static func logDay(fileName name: String) -> String? {
+        guard name.hasPrefix("app-"), name.hasSuffix(".log") else { return nil }
+        let day = name.dropFirst(4).dropLast(4)
+        guard day.count == 10 else { return nil }
+        for (index, character) in day.enumerated() {
+            let fits = index == 4 || index == 7 ? character == "-" : character.isASCII && character.isNumber
+            if !fits { return nil }
+        }
+        return String(day)
+    }
+
+    /// The daily files among `names` that are older than the last `logRetentionDays` days (today included), to be
+    /// deleted; other files are never named.
+    public static func expiredLogFiles(_ names: [String], nowMilliseconds now: Int64, utcOffsetSeconds: Int) -> [String] {
+        let oldestKept = logDay(epochMilliseconds: now - Int64(logRetentionDays - 1) * 86_400_000, utcOffsetSeconds: utcOffsetSeconds)
+        return names.filter { name in logDay(fileName: name).map { $0 < oldestKept } ?? false }
+    }
+
+    /// What to do with a line for a day's file that holds `fileBytes` already: write it, write the note that the day is
+    /// full instead (once: `noted`), or nothing.
+    public enum LogWrite: Equatable {
+        case line, fullNote, nothing
+    }
+
+    public static func logWrite(fileBytes: Int, lineBytes: Int, noted: Bool) -> LogWrite {
+        if noted { return .nothing }
+        return fileBytes + lineBytes <= maxDailyLogBytes ? .line : .fullNote
+    }
+
+    /// The last line of a day that reached `maxDailyLogBytes`.
+    public static let logFullMessage = "log full for today (5 MB): nothing more is written until tomorrow"
+
+    // MARK: - Hangs
+
+    /// When the main thread hasn't answered a ping for this long, with `linesSoFar` lines already written about it, the
+    /// next "not responding" line is due: at 2 s, 10 s, 30 s, then every 60 s.
+    public static func hangLineDue(outstandingSeconds: Double, linesSoFar: Int) -> Bool {
+        let due: Double
+        switch linesSoFar {
+        case 0: due = 2
+        case 1: due = 10
+        case 2: due = 30
+        default: due = 30 + 60 * Double(linesSoFar - 2)
+        }
+        return outstandingSeconds >= due
+    }
+
+    /// `main thread not responding for 10 s (doing: audio.start for 12 s)`: `thread` names it ("main thread", "UI
+    /// thread"), `step` is the breadcrumb set on it then, and how long it has been set.
+    public static func hangMessage(thread: String, seconds: Double, step: String?, stepSeconds: Double?) -> String {
+        let doing: String
+        if let step, !step.isEmpty {
+            doing = step + (stepSeconds.map { " for " + String(Int(max(0, $0))) + " s" } ?? "")
+        } else {
+            doing = "nothing marked"
+        }
+        return thread + " not responding for " + String(Int(max(0, seconds))) + " s (doing: " + doing + ")"
     }
 
     private static func oneLine(_ text: String) -> String {
@@ -94,22 +170,34 @@ public enum Diagnostics {
 
     // MARK: - The unclean-exit marker
 
-    /// What happened before the app last quit without being quit: when that run started, and what is known about it (on
-    /// Windows the last unhandled exception's type and HResult, on macOS the crash report's file name).
+    /// What happened before the app last quit without being quit: when that run started, when its main thread last
+    /// answered (refreshed every 30 s while it does, so a hang that ended in a force-quit shows when it began), and what
+    /// is known about it (on Windows the last unhandled exception's type and HResult, on macOS the crash report's file
+    /// name).
     public struct UncleanExit: Equatable {
         public var epochMilliseconds: Int64
         public var detail: String?
+        public var lastResponsive: Int64?
 
-        public init(epochMilliseconds: Int64, detail: String? = nil) {
+        public init(epochMilliseconds: Int64, detail: String? = nil, lastResponsive: Int64? = nil) {
             self.epochMilliseconds = epochMilliseconds
             self.detail = detail
+            self.lastResponsive = lastResponsive
         }
+
+        /// About when that run ended: its last sign of life, or its launch when there was none.
+        public var endedAround: Int64 { max(epochMilliseconds, lastResponsive ?? epochMilliseconds) }
     }
 
-    /// The `running` file's text: the launch time in milliseconds, then optionally the detail.
+    /// How often the main thread's answer refreshes the marker's `lastResponsive`.
+    public static let heartbeatInterval: Double = 30
+
+    /// The `running` file's text: the launch time in milliseconds, then optionally the detail, then optionally
+    /// `responsive <ms>`. A marker written before the heartbeat existed has the first two lines only.
     public static func markerText(_ exit: UncleanExit) -> String {
         var text = String(exit.epochMilliseconds) + "\n"
         if let detail = exit.detail.map(oneLine), !detail.isEmpty { text += detail + "\n" }
+        if let responsive = exit.lastResponsive { text += "responsive " + String(responsive) + "\n" }
         return text
     }
 
@@ -117,13 +205,29 @@ public enum Diagnostics {
     public static func parseMarker(_ text: String) -> UncleanExit? {
         let lines = text.replacingOccurrences(of: "\r\n", with: "\n").split(separator: "\n", omittingEmptySubsequences: false)
         guard let first = lines.first, let ms = Int64(first.trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
-        let detail = lines.count > 1 ? lines[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        return UncleanExit(epochMilliseconds: ms, detail: detail.isEmpty ? nil : detail)
+        var exit = UncleanExit(epochMilliseconds: ms)
+        for line in lines.dropFirst() {
+            let item = line.trimmingCharacters(in: .whitespacesAndNewlines)
+            if item.hasPrefix("responsive "), let responsive = Int64(item.dropFirst("responsive ".count)) {
+                exit.lastResponsive = responsive
+            } else if exit.detail == nil, !item.isEmpty {
+                exit.detail = item
+            }
+        }
+        return exit
+    }
+
+    /// `last responsive 2026-12-17T05:48:02.000Z, launched 2026-12-16T23:26:10.000Z, <detail>`, as the log line and the
+    /// report give it.
+    public static func uncleanExitSummary(_ exit: UncleanExit) -> String {
+        (exit.lastResponsive.map { "last responsive " + timestamp(epochMilliseconds: $0) + ", " } ?? "")
+            + "launched " + timestamp(epochMilliseconds: exit.epochMilliseconds)
+            + (exit.detail.map { ", " + $0 } ?? "")
     }
 
     /// Whether the General page still says the app quit unexpectedly: for 7 days after the run that did.
     public static func uncleanExitVisible(_ exit: UncleanExit, nowMilliseconds now: Int64) -> Bool {
-        let age = now - exit.epochMilliseconds
+        let age = now - exit.endedAround
         return age >= 0 && age < uncleanExitShownFor
     }
 
@@ -195,7 +299,7 @@ public enum Diagnostics {
         public var uncleanExit: UncleanExit?
         /// Newest first; the report shows the first `reportDictations`.
         public var dictations: [Dictation] = []
-        /// `app.log`'s lines, oldest first; the report shows the last `reportLogLines`.
+        /// The log's lines, oldest first, across days; the report shows the last `reportLogLines`.
         public var log: [String] = []
         /// The user's home folder, shown as `~`.
         public var home: String = ""
@@ -220,8 +324,7 @@ public enum Diagnostics {
         lines.append("Permissions: " + (input.permissions.isEmpty
                                         ? "none" : input.permissions.map { $0.name + " " + $0.state }.joined(separator: ", ")))
         if let exit = input.uncleanExit {
-            lines.append("Quit unexpectedly: " + timestamp(epochMilliseconds: exit.epochMilliseconds)
-                         + (exit.detail.map { ", " + $0 } ?? ""))
+            lines.append("Quit unexpectedly: " + uncleanExitSummary(exit))
         } else {
             lines.append("Quit unexpectedly: no")
         }

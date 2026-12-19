@@ -1,5 +1,5 @@
 {
-  "_comment": "The app's log and the Copy diagnostics report (Diagnostics). timestamps: epoch milliseconds as written in app.log, always UTC. logLines: one line per event, line breaks as ' | ', keys masked. redact: every key shape of the providers the apps support is masked, and nothing else (model names, dictation IDs, UUIDs) is touched. errorKinds: a stored error message reduced to 'http NNN' or 'error' (null for none), so the report never carries the message. markers: the 'running' file's text read back (ms null when it isn't one); write: markerText for that ms and detail. visible: the unclean exit shows for 7 days. seconds: tenths rounded half away from zero. reports: the whole report for an input with no text field; 'expected' is every line, or 'contains'/'absent' are checked against the text; generateLog adds lines 'line 1'…'line N' to the log, generateDictations adds dictations d1…dN (done, 1 s). Read by windows/tests/TypelessCore.Tests/DiagnosticsTests.cs and macos/Tests/TypelessCoreTests/DiagnosticsTests.swift; both must produce exactly this.",
+  "_comment": "The app's log and the Copy diagnostics report (Diagnostics). timestamps: epoch milliseconds as written in app.log, always UTC. logLines: one line per event, line breaks as ' | ', keys masked. redact: every key shape of the providers the apps support is masked, and nothing else (model names, dictation IDs, UUIDs) is touched. errorKinds: a stored error message reduced to 'http NNN' or 'error' (null for none), so the report never carries the message. markers: the 'running' file's text read back (ms null when it isn't one); write: markerText for that ms and detail. visible: the unclean exit shows for 7 days. seconds: tenths rounded half away from zero. reports: the whole report for an input with no text field; 'expected' is every line, or 'contains'/'absent' are checked against the text; generateLog adds lines 'line 1'…'line N' to the log, generateDictations adds dictations d1…dN (done, 1 s). Read by windows/tests/TypelessCore.Tests/DiagnosticsTests.cs and macos/Tests/TypelessCoreTests/DiagnosticsTests.swift; logDays: the local day of ms for a clock offset seconds east of UTC, which names a daily file. logFileNames: a name read back as its day (null when it isn't a daily file). expiredLogs: the daily files to delete, older than the last 7 days (today included) on the local clock; other files are never named. logWrites: what a line does to a day's file holding fileBytes (5 MB: the line, the one note that the day is full, or nothing). hangs: whether the next 'not responding' line is due after seconds with lines written (2, 10, 30, then every 60 s). hangMessages: such a line. summaries: an unclean exit as the log line and the report say it. A marker may carry 'responsive <ms>', when the main thread last answered; one without it still reads. both must produce exactly this.",
   "timestamps": [
     { "ms": 1796488927123, "text": "2026-12-05T16:42:07.123Z" },
     { "ms": 0, "text": "1970-01-01T00:00:00.000Z" },
@@ -61,13 +61,74 @@
       "detail": "OpenTypeless-2026-12-05-164207.ips", "write": "1796488927123\nOpenTypeless-2026-12-05-164207.ips\n" },
     { "name": "no trailing line end", "text": "1796488927123", "ms": 1796488927123, "detail": null, "write": "1796488927123\n" },
     { "name": "not a marker", "text": "garbage\n", "ms": null },
-    { "name": "empty", "text": "", "ms": null }
+    { "name": "empty", "text": "", "ms": null },
+    { "name": "with a heartbeat", "text": "1796488927123\nresponsive 1796510000000\n", "ms": 1796488927123, "detail": null,
+      "responsive": 1796510000000, "write": "1796488927123\nresponsive 1796510000000\n" },
+    { "name": "exception and heartbeat", "text": "1796488927123\r\nSystem.NullReferenceException 0x80004003\r\nresponsive 1796510000000\r\n",
+      "ms": 1796488927123, "detail": "System.NullReferenceException 0x80004003", "responsive": 1796510000000,
+      "write": "1796488927123\nSystem.NullReferenceException 0x80004003\nresponsive 1796510000000\n" },
+    { "name": "a heartbeat that isn't a number is a detail", "text": "1796488927123\nresponsive soon\n", "ms": 1796488927123,
+      "detail": "responsive soon", "write": "1796488927123\nresponsive soon\n" }
   ],
   "visible": [
     { "markerMs": 1796402520000, "nowMs": 1796488927123, "visible": true },
     { "markerMs": 1796402520000, "nowMs": 1797007320000, "visible": false },
     { "markerMs": 1796402520000, "nowMs": 1797007319999, "visible": true },
-    { "markerMs": 1796488927123, "nowMs": 1796402520000, "visible": false }
+    { "markerMs": 1796488927123, "nowMs": 1796402520000, "visible": false },
+    { "markerMs": 1796402520000, "responsiveMs": 1796488920000, "nowMs": 1797007320000, "visible": true },
+    { "markerMs": 1796402520000, "responsiveMs": 1796488920000, "nowMs": 1797093720000, "visible": false }
+  ],
+  "summaries": [
+    { "ms": 1797636370000, "text": "launched 2026-12-18T23:26:10.000Z" },
+    { "ms": 1797636370000, "responsive": 1797659282000,
+      "text": "last responsive 2026-12-19T05:48:02.000Z, launched 2026-12-18T23:26:10.000Z" },
+    { "ms": 1797636370000, "detail": "OpenTypeless-2026-12-19-054802.ips", "responsive": 1797659282000,
+      "text": "last responsive 2026-12-19T05:48:02.000Z, launched 2026-12-18T23:26:10.000Z, OpenTypeless-2026-12-19-054802.ips" }
+  ],
+  "logDays": [
+    { "ms": 1797640200000, "offset": 0, "day": "2026-12-19" },
+    { "ms": 1797640200000, "offset": -18000, "day": "2026-12-18" },
+    { "ms": 1797640200000, "offset": 28800, "day": "2026-12-19" },
+    { "ms": 1797699600000, "offset": 28800, "day": "2026-12-20" }
+  ],
+  "logFileNames": [
+    { "name": "app-2026-12-19.log", "day": "2026-12-19" },
+    { "name": "app.log", "day": null },
+    { "name": "app.1.log", "day": null },
+    { "name": "app-2026-1-19.log", "day": null },
+    { "name": "app-2026-12-19.log.tmp", "day": null },
+    { "name": "app-2026x12-19.log", "day": null },
+    { "name": "debug.log", "day": null }
+  ],
+  "expiredLogs": [
+    { "names": [ "app-2026-12-11.log", "app-2026-12-12.log", "app-2026-12-18.log", "app.log", "app.1.log", "notes.txt", "app-2025-01-01.log" ],
+      "nowMs": 1797640200000, "offset": -18000, "expired": [ "app-2026-12-11.log", "app-2025-01-01.log" ] },
+    { "names": [ "app-2026-12-12.log", "app-2026-12-13.log", "app-2026-12-19.log" ], "nowMs": 1797640200000, "offset": 0,
+      "expired": [ "app-2026-12-12.log" ] }
+  ],
+  "logWrites": [
+    { "fileBytes": 0, "lineBytes": 80, "noted": false, "result": "line" },
+    { "fileBytes": 4999920, "lineBytes": 80, "noted": false, "result": "line" },
+    { "fileBytes": 4999921, "lineBytes": 80, "noted": false, "result": "fullNote" },
+    { "fileBytes": 6000000, "lineBytes": 80, "noted": false, "result": "fullNote" },
+    { "fileBytes": 100, "lineBytes": 80, "noted": true, "result": "nothing" }
+  ],
+  "hangs": [
+    { "seconds": 1.9, "lines": 0, "due": false },
+    { "seconds": 2.0, "lines": 0, "due": true },
+    { "seconds": 9.9, "lines": 1, "due": false },
+    { "seconds": 10.0, "lines": 1, "due": true },
+    { "seconds": 30.0, "lines": 2, "due": true },
+    { "seconds": 89.9, "lines": 3, "due": false },
+    { "seconds": 90.0, "lines": 3, "due": true },
+    { "seconds": 150.0, "lines": 4, "due": true },
+    { "seconds": 150.0, "lines": 5, "due": false }
+  ],
+  "hangMessages": [
+    { "thread": "main thread", "seconds": 2.4, "step": "audio.start", "stepSeconds": 2.6,
+      "text": "main thread not responding for 2 s (doing: audio.start for 2 s)" },
+    { "thread": "UI thread", "seconds": 30.0, "step": null, "stepSeconds": null, "text": "UI thread not responding for 30 s (doing: nothing marked)" },
+    { "thread": "main thread", "seconds": 10.7, "step": "paste", "stepSeconds": null, "text": "main thread not responding for 10 s (doing: paste)" }
   ],
   "seconds": [
     { "value": 0, "text": "0.0s" },
@@ -112,7 +173,7 @@
         "Clean-up: deepseek / deepseek-chat, key set: no",
         "Hotkey: Right ⌥",
         "Permissions: microphone granted, accessibility granted",
-        "Quit unexpectedly: 2026-12-04T16:42:00.000Z, OpenTypeless-2026-12-04-164200.ips",
+        "Quit unexpectedly: launched 2026-12-04T16:42:00.000Z, OpenTypeless-2026-12-04-164200.ips",
         "",
         "Recent dictations (2, newest first):",
         "  20261205-164207-AB12  done  4.3s  speech-to-text 0.8s (backup for 1)  clean-up 1.2s (first token 0.4s) deepseek-chat backup  ready 1.5s  pasted",
@@ -164,13 +225,13 @@
         "Speech-to-text: openai / [redacted], key set: yes",
         "Clean-up: openrouter / openai/gpt-4o-mini, key set: yes",
         "Permissions: microphone denied",
-        "Quit unexpectedly: 2026-12-04T16:42:00.000Z\n",
+        "Quit unexpectedly: launched 2026-12-04T16:42:00.000Z\n",
         "[http] retry with [redacted]\n"
       ],
       "absent": [ "sk-proj", "gsk_" ]
     },
     {
-      "name": "only the newest 20 dictations and the last 200 log lines",
+      "name": "only the newest 20 dictations and the last 400 log lines",
       "input": {
         "generated": "2026-12-05T16:42:07Z", "appVersion": "2.8.0", "build": "1", "os": "macOS 26.1", "architecture": "arm64",
         "uiLanguage": "en", "speechEngine": "provider", "sttProvider": "openai", "sttModel": "whisper-1", "sttKeySet": true,
@@ -178,14 +239,25 @@
         "hotkey": "Fn", "permissions": [], "dictations": [], "log": [], "home": ""
       },
       "generateDictations": 25,
-      "generateLog": 205,
+      "generateLog": 405,
       "contains": [
         "Recent dictations (20, newest first):\n  d1  done  1.0s\n",
         "\n  d20  done  1.0s\n",
-        "Log (last 200 lines):\nline 6\n",
-        "\nline 205\n"
+        "Log (last 400 lines):\nline 6\n",
+        "\nline 405\n"
       ],
       "absent": [ "  d21  ", "\nline 5\n" ]
+    },
+    {
+      "name": "a hang that ended in a force-quit says when the app last answered",
+      "input": {
+        "generated": "2026-12-19T06:00:00Z", "appVersion": "2.15.0", "build": "1", "os": "macOS 26.1", "architecture": "arm64",
+        "uiLanguage": "zh-Hans", "speechEngine": "provider", "sttProvider": "openai", "sttModel": "whisper-1", "sttKeySet": true,
+        "cleanupEnabled": false, "cleanupProvider": "openai", "cleanupModel": "gpt-4o-mini", "cleanupKeySet": true,
+        "hotkey": "Fn", "permissions": [], "uncleanExit": { "ms": 1797636370000, "responsive": 1797659282000 },
+        "dictations": [], "log": [], "home": ""
+      },
+      "contains": [ "Quit unexpectedly: last responsive 2026-12-19T05:48:02.000Z, launched 2026-12-18T23:26:10.000Z\n" ]
     }
   ]
 }

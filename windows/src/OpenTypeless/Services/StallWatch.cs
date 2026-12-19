@@ -1,20 +1,33 @@
 using System.Diagnostics;
 using System.Globalization;
 using Microsoft.UI.Dispatching;
+using TypelessCore;
 
 namespace OpenTypeless.Services;
 
 /// <summary>
-/// Notes in <c>app.log</c> when the UI thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged"
-/// can be checked, as the macOS app does for its main thread.
+/// Notes in the log when the UI thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged" or "it
+/// froze" can be checked, as the macOS app does for its main thread.
 /// <para>
 /// A timer on the thread pool sends the UI thread a ping every 100 ms, one at a time. A ping that runs 250 ms or more
 /// after it was sent means the thread was blocked that long: <c>[perf] UI thread blocked 612 ms</c>. At most one line per
 /// 10 s; the stalls in between are counted into the next line (", 3 more since"). Only the time goes in, never text, a
-/// window title or an app name. Started a few seconds after launch, so the launch itself isn't reported; never in the UI
-/// snapshots; stopped at quit. Paused while the PC sleeps (<see cref="Pause"/>, <see cref="Resume"/>), and a reading over
-/// <see cref="LongestReading"/> is dropped all the same: a ping sent just before sleep can run after it, and on some PCs
-/// the clock counts the sleep too.
+/// window title or an app name.
+/// </para>
+/// <para>
+/// A ping that doesn't come back is written about while it's still out, from the thread pool, which needs nothing from
+/// the UI thread: <c>[perf] UI thread not responding for 2 s (doing: audio.start for 2 s)</c> at 2 s, 10 s, 30 s and
+/// every 60 s after (<see cref="Diagnostics.HangLineDue"/>), with the UI thread's breadcrumb (<see cref="AppLog.Step"/>),
+/// so a hang that ends in a force-quit still leaves where it was stuck. Its "blocked" line follows if it ever comes back,
+/// however long that took. Each answer also refreshes the unclean-exit marker's "last responsive" time, at most every
+/// 30 s (<see cref="AppLog.Responsive"/>).
+/// </para>
+/// <para>
+/// Started a few seconds after launch, so the launch itself isn't reported; never in the UI snapshots; stopped at quit.
+/// Paused while the PC sleeps (<see cref="Pause"/>, <see cref="Resume"/>). A sleep that wasn't announced shows as the
+/// timer itself having stopped (<see cref="SleepGap"/> between two ticks): the ping then out is forgotten rather than
+/// reported. And a reading over <see cref="LongestReading"/> that no "not responding" line was written for is dropped
+/// all the same: a ping sent just before sleep can run after it, and on some PCs the clock counts the sleep too.
 /// </para>
 /// </summary>
 public sealed class StallWatch
@@ -34,6 +47,11 @@ public sealed class StallWatch
     private static readonly TimeSpan MinimumGap = TimeSpan.FromSeconds(10);
     /// <summary>How long after <see cref="Start"/> the first ping goes.</summary>
     private static readonly TimeSpan StartDelay = TimeSpan.FromSeconds(3);
+    /// <summary>
+    /// Two ticks this far apart mean the timer itself was stopped (the PC slept without saying so, or the process was
+    /// suspended), not the UI thread: what's out then isn't a hang.
+    /// </summary>
+    private static readonly TimeSpan SleepGap = TimeSpan.FromSeconds(5);
 
     /// <summary>Guards everything below.</summary>
     private readonly object _lock = new();
@@ -49,6 +67,14 @@ public sealed class StallWatch
     private bool _paused;
     /// <summary>Counts starts, so a ping sent before a pause that runs after the resume is ignored.</summary>
     private int _generation;
+    /// <summary>When the ping out was sent (a <see cref="Stopwatch"/> timestamp).</summary>
+    private long _sentAt;
+    /// <summary>"Not responding" lines written about the ping out.</summary>
+    private int _hangLines;
+    /// <summary>The last tick (a <see cref="Stopwatch"/> timestamp), to tell the timer itself having stopped.</summary>
+    private long? _lastTick;
+    /// <summary>The last "last responsive" refresh of the marker (a <see cref="Stopwatch"/> timestamp).</summary>
+    private long? _lastHeartbeat;
 
     private StallWatch() { }
 
@@ -70,6 +96,8 @@ public sealed class StallWatch
     {
         _generation++;
         _waiting = false;
+        _hangLines = 0;
+        _lastTick = null;
         _timer = new System.Threading.Timer(_ => Tick(), null, StartDelay, Interval);
     }
 
@@ -82,6 +110,7 @@ public sealed class StallWatch
             _timer.Dispose();
             _timer = null;
             _paused = true;
+            _hangLines = 0;
         }
     }
 
@@ -107,19 +136,50 @@ public sealed class StallWatch
         }
     }
 
-    /// <summary>On the thread pool: pings the UI thread, unless the last ping hasn't run yet (it's still blocked: measured when it runs).</summary>
+    /// <summary>
+    /// On the thread pool: pings the UI thread, unless the last ping hasn't run yet: then it's still blocked, measured
+    /// when the ping runs, and written about now if it's been out long enough.
+    /// </summary>
     private void Tick()
     {
         DispatcherQueue dispatcher;
         long sent;
         int generation;
+        string? hang = null;
         lock (_lock)
         {
-            if (_timer == null || _waiting || _dispatcher == null) return;
-            _waiting = true;
+            if (_timer == null || _dispatcher == null) return;
+            var now = Stopwatch.GetTimestamp();
+            if (_lastTick is { } last && Stopwatch.GetElapsedTime(last, now) > SleepGap)
+            {
+                // The timer itself stopped: whatever ping is out was waiting through that, not on a busy UI thread.
+                _generation++;
+                _waiting = false;
+                _hangLines = 0;
+            }
+            _lastTick = now;
+            if (_waiting)
+            {
+                var outstanding = Stopwatch.GetElapsedTime(_sentAt, now).TotalSeconds;
+                if (!Diagnostics.HangLineDue(outstanding, _hangLines)) return;
+                _hangLines++;
+                var step = AppLog.CurrentStep;
+                hang = Diagnostics.HangMessage("UI thread", outstanding, step?.Name, step?.For.TotalSeconds);
+            }
+            else
+            {
+                _waiting = true;
+                _sentAt = now;
+                _hangLines = 0;
+            }
             dispatcher = _dispatcher;
-            sent = Stopwatch.GetTimestamp();
+            sent = _sentAt;
             generation = _generation;
+        }
+        if (hang != null)
+        {
+            AppLog.Info("perf", hang);
+            return;
         }
         if (!dispatcher.TryEnqueue(() => Answered(Stopwatch.GetElapsedTime(sent), generation)))
         {
@@ -132,24 +192,41 @@ public sealed class StallWatch
     private void Answered(TimeSpan blocked, int generation)
     {
         string line;
+        var heartbeat = false;
         lock (_lock)
         {
             // A ping from before a pause: the resume has already started a new round.
             if (generation != _generation) return;
             _waiting = false;
-            if (_timer == null || blocked < Threshold || blocked > LongestReading) return;
             var now = Stopwatch.GetTimestamp();
-            if (_lastLine is { } last && Stopwatch.GetElapsedTime(last, now) < MinimumGap)
+            if (_lastHeartbeat is not { } beat || Stopwatch.GetElapsedTime(beat, now) >= Diagnostics.HeartbeatInterval)
+            {
+                _lastHeartbeat = now;
+                heartbeat = true;
+            }
+            // Written about while it was out: it was a hang, not a sleep, however long it took.
+            var wasHang = _hangLines > 0;
+            _hangLines = 0;
+            if (_timer == null || blocked < Threshold || (blocked > LongestReading && !wasHang))
+            {
+                line = "";
+            }
+            else if (!wasHang && _lastLine is { } last && Stopwatch.GetElapsedTime(last, now) < MinimumGap)
             {
                 _unreported++;
-                return;
+                line = "";
             }
-            var milliseconds = (int)Math.Round(blocked.TotalMilliseconds, MidpointRounding.AwayFromZero);
-            line = "UI thread blocked " + milliseconds.ToString(CultureInfo.InvariantCulture) + " ms"
-                   + (_unreported > 0 ? ", " + _unreported.ToString(CultureInfo.InvariantCulture) + " more since" : "");
-            _lastLine = now;
-            _unreported = 0;
+            else
+            {
+                var milliseconds = (long)Math.Round(blocked.TotalMilliseconds, MidpointRounding.AwayFromZero);
+                line = "UI thread blocked " + milliseconds.ToString(CultureInfo.InvariantCulture) + " ms"
+                       + (_unreported > 0 ? ", " + _unreported.ToString(CultureInfo.InvariantCulture) + " more since" : "");
+                _lastLine = now;
+                _unreported = 0;
+            }
         }
-        AppLog.Info("perf", line);
+        // The marker is a file: written off the UI thread.
+        if (heartbeat) ThreadPool.QueueUserWorkItem(_ => AppLog.Responsive());
+        if (line.Length > 0) AppLog.Info("perf", line);
     }
 }

@@ -61,7 +61,8 @@ import Testing
                 #expect(parsed == nil, "\(name)")
                 continue
             }
-            let expected = Diagnostics.UncleanExit(epochMilliseconds: ms, detail: item["detail"] as? String)
+            let expected = Diagnostics.UncleanExit(epochMilliseconds: ms, detail: item["detail"] as? String,
+                                                   lastResponsive: Self.int64(item["responsive"]))
             #expect(parsed == expected, "\(name)")
             #expect(Diagnostics.markerText(expected) == item["write"] as? String, "\(name): written")
             #expect(Diagnostics.parseMarker(Diagnostics.markerText(expected)) == expected, "\(name): round trip")
@@ -70,9 +71,70 @@ import Testing
 
     @Test func visibility() throws {
         for item in try Self.list("visible") {
-            let marker = Diagnostics.UncleanExit(epochMilliseconds: try #require(Self.int64(item["markerMs"])))
+            let marker = Diagnostics.UncleanExit(epochMilliseconds: try #require(Self.int64(item["markerMs"])),
+                                                 lastResponsive: Self.int64(item["responsiveMs"]))
             let now = try #require(Self.int64(item["nowMs"]))
             #expect(Diagnostics.uncleanExitVisible(marker, nowMilliseconds: now) == (item["visible"] as? Bool), "\(now)")
+        }
+    }
+
+    @Test func summaries() throws {
+        for item in try Self.list("summaries") {
+            let exit = Diagnostics.UncleanExit(epochMilliseconds: try #require(Self.int64(item["ms"])), detail: item["detail"] as? String,
+                                               lastResponsive: Self.int64(item["responsive"]))
+            #expect(Diagnostics.uncleanExitSummary(exit) == item["text"] as? String)
+        }
+    }
+
+    @Test func logDays() throws {
+        for item in try Self.list("logDays") {
+            let day = Diagnostics.logDay(epochMilliseconds: try #require(Self.int64(item["ms"])),
+                                         utcOffsetSeconds: try #require((item["offset"] as? NSNumber)?.intValue))
+            #expect(day == item["day"] as? String)
+        }
+        for item in try Self.list("logFileNames") {
+            let name = try #require(item["name"] as? String)
+            #expect(Diagnostics.logDay(fileName: name) == item["day"] as? String, "\(name)")
+            if let day = item["day"] as? String { #expect(Diagnostics.logFileName(day: day) == name) }
+        }
+    }
+
+    @Test func expiredLogs() throws {
+        for item in try Self.list("expiredLogs") {
+            let expired = Diagnostics.expiredLogFiles(try #require(item["names"] as? [String]),
+                                                      nowMilliseconds: try #require(Self.int64(item["nowMs"])),
+                                                      utcOffsetSeconds: try #require((item["offset"] as? NSNumber)?.intValue))
+            #expect(expired == item["expired"] as? [String])
+        }
+    }
+
+    @Test func logWrites() throws {
+        for item in try Self.list("logWrites") {
+            let expected: Diagnostics.LogWrite
+            switch item["result"] as? String {
+            case "line": expected = .line
+            case "fullNote": expected = .fullNote
+            default: expected = .nothing
+            }
+            let write = Diagnostics.logWrite(fileBytes: try #require((item["fileBytes"] as? NSNumber)?.intValue),
+                                             lineBytes: try #require((item["lineBytes"] as? NSNumber)?.intValue),
+                                             noted: item["noted"] as? Bool ?? false)
+            #expect(write == expected)
+        }
+    }
+
+    @Test func hangs() throws {
+        for item in try Self.list("hangs") {
+            let seconds = try #require(Self.double(item["seconds"]))
+            let lines = try #require((item["lines"] as? NSNumber)?.intValue)
+            #expect(Diagnostics.hangLineDue(outstandingSeconds: seconds, linesSoFar: lines) == (item["due"] as? Bool),
+                    "\(seconds) s after \(lines)")
+        }
+        for item in try Self.list("hangMessages") {
+            let text = Diagnostics.hangMessage(thread: try #require(item["thread"] as? String),
+                                               seconds: try #require(Self.double(item["seconds"])),
+                                               step: item["step"] as? String, stepSeconds: Self.double(item["stepSeconds"]))
+            #expect(text == item["text"] as? String)
         }
     }
 
@@ -140,7 +202,7 @@ import Testing
         }
         if let exit = json["uncleanExit"] as? [String: Any] {
             input.uncleanExit = Diagnostics.UncleanExit(epochMilliseconds: try #require(int64(exit["ms"])),
-                                                        detail: string(exit["detail"]))
+                                                        detail: string(exit["detail"]), lastResponsive: int64(exit["responsive"]))
         }
         input.dictations = (json["dictations"] as? [[String: Any]] ?? []).map { d in
             Diagnostics.Dictation(

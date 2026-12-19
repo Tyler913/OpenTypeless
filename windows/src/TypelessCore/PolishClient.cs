@@ -361,7 +361,9 @@ public sealed partial class ApiClient
         var sentContext = !options.Relayout && options.Translation is null && options.Selection is null && Prompts.ContextBlock(options.Context) != null;
         if (sentContext && !cancellationToken.IsCancellationRequested) options.OnContextSent?.Invoke();
 
-        return await Timeouts.WithTimeout(limits.Total, async ct =>
+        // One line in the log per request (NetLog): a translation or an edit is a chat request too.
+        var kind = options.Selection is not null ? "edit" : options.Translation is not null ? "translate" : "chat";
+        return await NetLog.Timed(kind, Endpoint.Id.RawValue(), options.Model, () => Timeouts.WithTimeout(limits.Total, async ct =>
         {
             using var firstToken = CancellationTokenSource.CreateLinkedTokenSource(ct);
             firstToken.CancelAfter(TimeSpan.FromSeconds(limits.FirstToken));
@@ -439,7 +441,7 @@ public sealed partial class ApiClient
                 // Nothing but keep-alive comments until the first-token deadline.
                 throw ApiException.TimedOut(limits.FirstToken);
             }
-        }, cancellationToken).ConfigureAwait(false);
+        }, cancellationToken)).ConfigureAwait(false);
     }
 
     /// <summary>

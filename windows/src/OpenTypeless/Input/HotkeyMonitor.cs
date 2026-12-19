@@ -124,6 +124,13 @@ public sealed class HotkeyMonitor
     private const uint WM_SEND_MENU_MASK = Win32.WM_APP + 1;
     /// <summary>Posted to the hook thread to install (wParam 1) or remove (0) the mouse hook.</summary>
     private const uint WM_WATCH_CLICKS = Win32.WM_APP + 2;
+    /// <summary>Posted to the hook thread to install the hook again now (wParam: 1 after a resume, 2 after an unlock).</summary>
+    private const uint WM_REINSTALL = Win32.WM_APP + 3;
+
+    /// <summary>How often the hook is installed again while idle (see <see cref="Run"/>).</summary>
+    private const uint ReinstallIntervalMs = 60 * 1000;
+    /// <summary>Routine re-installs so far, for one log line an hour rather than one a minute. Hook thread only.</summary>
+    private int _routineReinstalls;
 
     private nint _mouseHook;
     private Win32.LowLevelMouseProc? _mouseProc;
@@ -176,12 +183,34 @@ public sealed class HotkeyMonitor
         _threadId = Win32.GetCurrentThreadId();
         // Retry every 2 s if the hook can't be installed (the macOS app retries until Accessibility is granted).
         while (!Install()) Thread.Sleep(2000);
-        // Windows silently removes a low-level hook that ever times out (e.g. after heavy paging), with no
-        // notification. Re-installing it every few minutes while idle makes that self-healing.
-        Win32.SetTimer(0, 1, 5 * 60 * 1000, 0);
+        // Windows silently removes a low-level hook that ever times out (e.g. after heavy paging, or while the app was
+        // hung), with no notification. Re-installing it every minute while idle makes that self-healing; a hotkey still
+        // marked down whose key isn't (its release went by while the hook was gone) is let go of first, or the re-install
+        // would wait for a release that never comes.
+        Win32.SetTimer(0, 1, ReinstallIntervalMs, 0);
         while (Win32.GetMessage(out var msg, 0, 0, 0) > 0)
         {
-            if (msg.message == Win32.WM_TIMER && !_isDown) Install();
+            if (msg.message == Win32.WM_TIMER)
+            {
+                ClearStaleDown();
+                if (!_isDown && Install())
+                {
+                    _routineReinstalls++;
+                    if (_routineReinstalls % 60 == 1)
+                    {
+                        Services.AppLog.Info("hotkey", $"hook re-installed (every 60 s while idle; {_routineReinstalls} so far)");
+                    }
+                }
+                continue;
+            }
+            if (msg.message == WM_REINSTALL)
+            {
+                var after = msg.wParam == 1 ? "resume" : "unlock";
+                ClearStaleDown();
+                if (_isDown) Services.AppLog.Info("hotkey", $"hook not re-installed after {after}: the hotkey is held");
+                else if (Install()) Services.AppLog.Info("hotkey", $"hook re-installed after {after}");
+                continue;
+            }
             if (msg.message == WM_SEND_MENU_MASK)
             {
                 SendMenuMask();
@@ -206,18 +235,53 @@ public sealed class HotkeyMonitor
         }
     }
 
+    /// <summary>
+    /// Installs the hook again from the hook thread now, after the PC resumed (<paramref name="afterUnlock"/> false) or
+    /// the session was unlocked (true): Windows may have dropped it meanwhile, with no notification. Any thread.
+    /// </summary>
+    public void Reinstall(bool afterUnlock)
+    {
+        if (_threadId != 0) Win32.PostThreadMessage(_threadId, WM_REINSTALL, afterUnlock ? 2 : 1, 0);
+    }
+
+    /// <summary>
+    /// Hook thread: a hotkey still marked down whose key isn't held any more had its release missed (the hook was gone
+    /// for a while): it's let go of now, with its release, or the recording would go on as if the key were held. A
+    /// modifier on its own goes through to the system, so <c>GetAsyncKeyState</c> knows it; a key combination's key is
+    /// swallowed, so its auto-repeats tell (<see cref="HeldKeys"/>).
+    /// </summary>
+    private void ClearStaleDown()
+    {
+        if (!_isDown) return;
+        var hotkey = _hotkey;
+        var held = hotkey.IsModifierOnly
+            ? (Win32.GetAsyncKeyState(hotkey.KeyCode) & 0x8000) != 0
+            : _held.IsHeld(hotkey.KeyCode, unchecked((uint)Environment.TickCount));
+        if (held) return;
+        _isDown = false;
+        _swallowedKeys.Remove(hotkey.KeyCode);
+        Services.AppLog.Info("hotkey", "release missed while the hook was off, released now");
+        Fire(OnRelease, HotkeyPress.TickTime(unchecked((uint)Environment.TickCount), Environment.TickCount64), "hotkey.release");
+    }
+
     private bool Install()
     {
         var hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, _proc!, Win32.GetModuleHandle(null), 0);
         if (hook == 0)
         {
-            HotkeyLog.Debug($"SetWindowsHookEx failed ({Marshal.GetLastWin32Error()}), retrying");
+            var error = Marshal.GetLastWin32Error();
+            HotkeyLog.Debug($"SetWindowsHookEx failed ({error}), retrying");
+            Services.AppLog.Info("hotkey", $"hook install failed (error {error})");
             return false;
         }
         var old = _hook;
         _hook = hook;
         if (old != 0) Win32.UnhookWindowsHookEx(old);
-        else HotkeyLog.Debug($"hook installed; hotkey {_hotkey.DisplayName}");
+        else
+        {
+            HotkeyLog.Debug($"hook installed; hotkey {_hotkey.DisplayName}");
+            Services.AppLog.Info("hotkey", "hook installed");
+        }
         return true;
     }
 
@@ -322,7 +386,8 @@ public sealed class HotkeyMonitor
                     // Send it from the hook thread's message loop instead, once this key-down has gone through.
                     if (hotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
                     _pressedAt = time;
-                    Fire(OnPress, time);
+                    Services.AppLog.Info("hotkey", injected ? "press (injected)" : "press");
+                    Fire(OnPress, time, "hotkey.press");
                 }
                 else if (up && _isDown)
                 {
@@ -331,7 +396,8 @@ public sealed class HotkeyMonitor
                     // And once more from inside the hook, which lands ahead of the release while the key is still
                     // held, in case the tap was too quick for the posted mask. A spare mask is harmless.
                     if (hotkey.NeedsMenuMask) SendMenuMask();
-                    Fire(OnRelease, time);
+                    Services.AppLog.Info("hotkey", "release");
+                    Fire(OnRelease, time, "hotkey.release");
                 }
                 // Auto-repeat while held arrives as more key-downs: ignored.
                 return false;
@@ -346,6 +412,7 @@ public sealed class HotkeyMonitor
             if (_isDown && !injected && !repeat && ModeChordKeys.Contains(vk) && info.scanCode != AltGrControlScanCode)
             {
                 HotkeyLog.Debug($"chord key (vk {vk}) with {hotkey.DisplayName}");
+                Services.AppLog.Info("hotkey", $"chord key {vk}");
                 Fire(OnOtherKey, vk, time);
                 return Swallow(vk);
             }
@@ -360,11 +427,13 @@ public sealed class HotkeyMonitor
                 if (!injected)
                 {
                     HotkeyLog.Debug($"combo key (vk {vk}) with {hotkey.DisplayName}");
+                    Services.AppLog.Info("hotkey", "other key with the hotkey held");
                     Fire(OnOtherKey, vk, time);
                 }
                 else
                 {
                     HotkeyLog.Debug($"ignored injected key (vk {vk}) while {hotkey.DisplayName} is held");
+                    Services.AppLog.Info("hotkey", "ignored: a key sent by another app while the hotkey is held");
                 }
             }
             // After the combo above, which cancels a dictation the shortcut's modifier may have just started.
@@ -384,7 +453,8 @@ public sealed class HotkeyMonitor
                     HotkeyLog.Debug($"{hotkey.DisplayName} down");
                     if ((hotkey.Modifiers & (HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
                     _pressedAt = time;
-                    Fire(OnPress, time);
+                    Services.AppLog.Info("hotkey", "press");
+                    Fire(OnPress, time, "hotkey.press");
                 }
                 return true;
             }
@@ -393,7 +463,8 @@ public sealed class HotkeyMonitor
                 _isDown = false;
                 _swallowedKeys.Remove(vk);
                 HotkeyLog.Debug($"{hotkey.DisplayName} up");
-                Fire(OnRelease, time);
+                Services.AppLog.Info("hotkey", "release");
+                Fire(OnRelease, time, "hotkey.release");
                 return true;
             }
             // Otherwise the same key with other modifiers, which may be an action's shortcut (F5 dictates, Shift + F5 pastes).
@@ -407,6 +478,7 @@ public sealed class HotkeyMonitor
         {
             // Other keys are left alone while a key-combination hotkey is held, as they always were, but a chord counts.
             HotkeyLog.Debug($"chord key (vk {vk}) with {hotkey.DisplayName}");
+            Services.AppLog.Info("hotkey", $"chord key {vk}");
             Fire(OnOtherKey, vk, time);
             return Swallow(vk);
         }
@@ -437,6 +509,7 @@ public sealed class HotkeyMonitor
         if (!repeat)
         {
             HotkeyLog.Debug($"{action.RawValue()} shortcut");
+            Services.AppLog.Info("hotkey", $"shortcut {action.RawValue()}");
             // Alt and Win act on their own release (menu bar / Start menu, or Alt + Shift switching the keyboard layout)
             // unless another key is seen while they're held, and the shortcut's key is kept from the system.
             if ((shortcuts.Chords[action].Modifiers & (int)(HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
@@ -465,7 +538,8 @@ public sealed class HotkeyMonitor
     private bool SendKeyPressed(int vk)
     {
         HotkeyLog.Debug("send key");
-        Fire(OnSendKey);
+        Services.AppLog.Info("hotkey", "send key");
+        Fire(OnSendKey, "hotkey.send");
         return Swallow(vk);
     }
 
@@ -515,7 +589,9 @@ public sealed class HotkeyMonitor
             return swallowed;
         }
         if (_escapeSwallowed) return true; // auto-repeat of a swallowed Esc
-        Fire(OnEscape);
+        // Only while a dictation is under way: every Esc typed otherwise isn't worth a line.
+        if (SwallowsEscape) Services.AppLog.Info("hotkey", "escape");
+        Fire(OnEscape, "hotkey.escape");
         _escapeSwallowed = SwallowsEscape;
         return _escapeSwallowed;
     }
@@ -538,28 +614,43 @@ public sealed class HotkeyMonitor
         Win32.SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<Win32.INPUT>());
     }
 
-    private void Fire(Action? callback)
+    // The callbacks run on the UI thread a moment after the hook returns, each marked as the UI thread's step (see
+    // AppLog.Step): a press that hangs the app (starting the microphone, say) is named by the hang watch.
+
+    private void Fire(Action? callback, string step)
     {
         if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () => callback());
+        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            using (Services.AppLog.During(step)) callback();
+        });
     }
 
-    private void Fire(Action<double>? callback, double time)
+    private void Fire(Action<double>? callback, double time, string step)
     {
         if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () => callback(time));
+        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            using (Services.AppLog.During(step)) callback(time);
+        });
     }
 
     private void Fire(Action<int, double>? callback, int key, double time)
     {
         if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () => callback(key, time));
+        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            using (Services.AppLog.During("hotkey.other-key")) callback(key, time);
+        });
     }
 
     private void Fire(Action<ShortcutAction>? callback, ShortcutAction action)
     {
         if (callback == null) return;
-        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () => callback(action));
+        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            using (Services.AppLog.During("shortcut." + action.RawValue())) callback(action);
+        });
     }
 }
 

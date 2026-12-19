@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace TypelessCore;
 
 /// <summary>
-/// The app's own log (<c>app.log</c>) and the plain-text report "Copy diagnostics" puts on the clipboard, written the
+/// The app's own log (a file a day, <c>logs\app-2026-12-19.log</c>, kept 7 days) and the plain-text report "Copy diagnostics" puts on the clipboard, written the
 /// same way on both platforms (<c>macos/Sources/TypelessCore/Diagnostics.swift</c>; testdata/diagnostics-cases.json
 /// holds both to the same output, byte for byte).
 /// <para>
@@ -15,10 +15,17 @@ namespace TypelessCore;
 /// </summary>
 public static class Diagnostics
 {
-    /// <summary><c>app.log</c> moves to <c>app.1.log</c> (replacing the one before) once it would grow past this.</summary>
-    public const int MaxLogBytes = 1_000_000;
-    /// <summary>The report's tail of <c>app.log</c>.</summary>
-    public const int ReportLogLines = 200;
+    /// <summary>The folder in the data folder that holds the log's daily files.</summary>
+    public const string LogFolder = "logs";
+    /// <summary>How many days of the log are kept, today included: a hang reported days later can still be looked up.</summary>
+    public const int LogRetentionDays = 7;
+    /// <summary>
+    /// A day's file stops growing here (one note says so), so a runaway loop can't fill the disk: 7 days of it are 35 MB
+    /// at most, where a normal day is well under 1 MB.
+    /// </summary>
+    public const int MaxDailyLogBytes = 5_000_000;
+    /// <summary>The report's tail of the log, across days.</summary>
+    public const int ReportLogLines = 400;
     /// <summary>The report's newest dictations.</summary>
     public const int ReportDictations = 20;
     /// <summary>How long the General page says the app quit unexpectedly, unless diagnostics are copied first.</summary>
@@ -36,6 +43,86 @@ public static class Diagnostics
     /// </summary>
     public static string LogLine(long epochMilliseconds, string category, string message) =>
         Timestamp(epochMilliseconds) + " [" + OneLine(category) + "] " + Redact(OneLine(message));
+
+    // MARK: Daily files
+
+    /// <summary>
+    /// <c>2026-12-19</c>: the local day <paramref name="epochMilliseconds"/> falls on, for a clock
+    /// <paramref name="utcOffsetSeconds"/> east of UTC. A day's file is named for the user's own day (a hang "this
+    /// morning" is in this morning's file), while its lines keep UTC times.
+    /// </summary>
+    public static string LogDay(long epochMilliseconds, int utcOffsetSeconds) =>
+        Timestamp(epochMilliseconds + utcOffsetSeconds * 1000L)[..10];
+
+    /// <summary><c>app-2026-12-19.log</c>.</summary>
+    public static string LogFileName(string day) => "app-" + day + ".log";
+
+    /// <summary>The day of a daily file's name (<c>app-2026-12-19.log</c> → <c>2026-12-19</c>); null for any other file.</summary>
+    public static string? LogDayOfFile(string name)
+    {
+        if (name.Length != 18 || !name.StartsWith("app-", StringComparison.Ordinal) || !name.EndsWith(".log", StringComparison.Ordinal)) return null;
+        var day = name.Substring(4, 10);
+        for (var i = 0; i < day.Length; i++)
+        {
+            var fits = i is 4 or 7 ? day[i] == '-' : day[i] is >= '0' and <= '9';
+            if (!fits) return null;
+        }
+        return day;
+    }
+
+    /// <summary>
+    /// The daily files among <paramref name="names"/> that are older than the last <see cref="LogRetentionDays"/> days
+    /// (today included), to be deleted; other files are never named.
+    /// </summary>
+    public static List<string> ExpiredLogFiles(IEnumerable<string> names, long nowMilliseconds, int utcOffsetSeconds)
+    {
+        var oldestKept = LogDay(nowMilliseconds - (LogRetentionDays - 1) * 86_400_000L, utcOffsetSeconds);
+        return names.Where(name => LogDayOfFile(name) is { } day && string.CompareOrdinal(day, oldestKept) < 0).ToList();
+    }
+
+    /// <summary>What to do with a line for a day's file: write it, write the note that the day is full instead (once), or nothing.</summary>
+    public enum LogWrite { Line, FullNote, Nothing }
+
+    /// <summary>For a day's file that holds <paramref name="fileBytes"/> already; <paramref name="noted"/>: its full note is written.</summary>
+    public static LogWrite LogWriteFor(long fileBytes, int lineBytes, bool noted)
+    {
+        if (noted) return LogWrite.Nothing;
+        return fileBytes + lineBytes <= MaxDailyLogBytes ? LogWrite.Line : LogWrite.FullNote;
+    }
+
+    /// <summary>The last line of a day that reached <see cref="MaxDailyLogBytes"/>.</summary>
+    public const string LogFullMessage = "log full for today (5 MB): nothing more is written until tomorrow";
+
+    // MARK: Hangs
+
+    /// <summary>
+    /// When the UI thread hasn't answered a ping for <paramref name="outstandingSeconds"/>, with
+    /// <paramref name="linesSoFar"/> lines already written about it: whether the next "not responding" line is due, at
+    /// 2 s, 10 s, 30 s, then every 60 s.
+    /// </summary>
+    public static bool HangLineDue(double outstandingSeconds, int linesSoFar)
+    {
+        var due = linesSoFar switch
+        {
+            0 => 2.0,
+            1 => 10.0,
+            2 => 30.0,
+            _ => 30.0 + 60.0 * (linesSoFar - 2),
+        };
+        return outstandingSeconds >= due;
+    }
+
+    /// <summary>
+    /// <c>UI thread not responding for 10 s (doing: audio.start for 12 s)</c>: <paramref name="thread"/> names it,
+    /// <paramref name="step"/> is the breadcrumb set on it then, and how long it has been set.
+    /// </summary>
+    public static string HangMessage(string thread, double seconds, string? step, double? stepSeconds)
+    {
+        var doing = string.IsNullOrEmpty(step)
+            ? "nothing marked"
+            : step + (stepSeconds is { } s ? " for " + ((long)Math.Max(0, s)).ToString(CultureInfo.InvariantCulture) + " s" : "");
+        return thread + " not responding for " + ((long)Math.Max(0, seconds)).ToString(CultureInfo.InvariantCulture) + " s (doing: " + doing + ")";
+    }
 
     private static string OneLine(string text) =>
         text.Replace("\r\n", " | ").Replace("\r", " | ").Replace("\n", " | ");
@@ -93,16 +180,29 @@ public static class Diagnostics
     // MARK: The unclean-exit marker
 
     /// <summary>
-    /// What happened before the app last quit without being quit: when that run started, and what is known about it (on
-    /// Windows the last unhandled exception's type and HResult, on macOS the crash report's file name).
+    /// What happened before the app last quit without being quit: when that run started, when its UI thread last
+    /// answered (refreshed every 30 s while it does, so a hang that ended in a force-quit shows when it began), and what
+    /// is known about it (on Windows the last unhandled exception's type and HResult, on macOS the crash report's file
+    /// name).
     /// </summary>
-    public sealed record UncleanExit(long EpochMilliseconds, string? Detail = null);
+    public sealed record UncleanExit(long EpochMilliseconds, string? Detail = null, long? LastResponsive = null)
+    {
+        /// <summary>About when that run ended: its last sign of life, or its launch when there was none.</summary>
+        public long EndedAround => Math.Max(EpochMilliseconds, LastResponsive ?? EpochMilliseconds);
+    }
 
-    /// <summary>The <c>running</c> file's text: the launch time in milliseconds, then optionally the detail.</summary>
+    /// <summary>How often the UI thread's answer refreshes the marker's <see cref="UncleanExit.LastResponsive"/>.</summary>
+    public static readonly TimeSpan HeartbeatInterval = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// The <c>running</c> file's text: the launch time in milliseconds, then optionally the detail, then optionally
+    /// <c>responsive &lt;ms&gt;</c>. A marker written before the heartbeat existed has the first two lines only.
+    /// </summary>
     public static string MarkerText(UncleanExit exit)
     {
         var text = exit.EpochMilliseconds.ToString(CultureInfo.InvariantCulture) + "\n";
         if (exit.Detail is { } raw && OneLine(raw) is { Length: > 0 } detail) text += detail + "\n";
+        if (exit.LastResponsive is { } responsive) text += "responsive " + responsive.ToString(CultureInfo.InvariantCulture) + "\n";
         return text;
     }
 
@@ -111,14 +211,37 @@ public static class Diagnostics
     {
         var lines = text.Replace("\r\n", "\n").Split('\n');
         if (!long.TryParse(lines[0].Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var ms)) return null;
-        var detail = lines.Length > 1 ? lines[1].Trim() : "";
-        return new UncleanExit(ms, detail.Length == 0 ? null : detail);
+        string? detail = null;
+        long? responsive = null;
+        foreach (var line in lines.Skip(1))
+        {
+            var item = line.Trim();
+            if (item.StartsWith("responsive ", StringComparison.Ordinal)
+                && long.TryParse(item["responsive ".Length..], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+            {
+                responsive = value;
+            }
+            else if (detail == null && item.Length > 0)
+            {
+                detail = item;
+            }
+        }
+        return new UncleanExit(ms, detail, responsive);
     }
+
+    /// <summary>
+    /// <c>last responsive 2026-12-17T05:48:02.000Z, launched 2026-12-16T23:26:10.000Z, &lt;detail&gt;</c>, as the log
+    /// line and the report give it.
+    /// </summary>
+    public static string UncleanExitSummary(UncleanExit exit) =>
+        (exit.LastResponsive is { } responsive ? "last responsive " + Timestamp(responsive) + ", " : "")
+        + "launched " + Timestamp(exit.EpochMilliseconds)
+        + (exit.Detail is { } detail ? ", " + detail : "");
 
     /// <summary>Whether the General page still says the app quit unexpectedly: for 7 days after the run that did.</summary>
     public static bool UncleanExitVisible(UncleanExit exit, long nowMilliseconds)
     {
-        var age = nowMilliseconds - exit.EpochMilliseconds;
+        var age = nowMilliseconds - exit.EndedAround;
         return age >= 0 && age < UncleanExitShownFor;
     }
 
@@ -163,7 +286,7 @@ public static class Diagnostics
         public UncleanExit? UncleanExit { get; set; }
         /// <summary>Newest first; the report shows the first <see cref="ReportDictations"/>.</summary>
         public List<Dictation> Dictations { get; set; } = [];
-        /// <summary><c>app.log</c>'s lines, oldest first; the report shows the last <see cref="ReportLogLines"/>.</summary>
+        /// <summary>The log's lines, oldest first, across days; the report shows the last <see cref="ReportLogLines"/>.</summary>
         public List<string> Log { get; set; } = [];
         /// <summary>The user's home folder, shown as <c>~</c>.</summary>
         public string Home { get; set; } = "";
@@ -188,8 +311,7 @@ public static class Diagnostics
                                      ? "none" : string.Join(", ", input.Permissions.Select(p => p.Name + " " + p.State))));
         if (input.UncleanExit is { } exit)
         {
-            lines.Add("Quit unexpectedly: " + Timestamp(exit.EpochMilliseconds)
-                      + (exit.Detail is { } detail ? ", " + detail : ""));
+            lines.Add("Quit unexpectedly: " + UncleanExitSummary(exit));
         }
         else
         {

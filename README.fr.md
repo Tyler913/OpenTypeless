@@ -110,7 +110,7 @@ Ensuite, l’app se met à jour toute seule.
 - L’audio et le texte ne vont qu’aux fournisseurs que vous configurez. À part ça, l’app vérifie les mises à jour sur GitHub une fois par jour et télécharge la liste de prix publique d’OpenRouter. L’aperçu en direct sur Windows utilise la reconnaissance vocale de Windows, qui suit son propre réglage en ligne.
 - Clés, réglages et historique restent sur votre ordinateur. Les enregistrements sont gardés un mois par défaut ; vous choisissez la durée.
 - Les champs de mot de passe ne sont jamais lus. Utiliser le texte autour du curseur pour orthographier les noms est désactivé tant que vous ne l’activez pas.
-- OpenTypeless garde un petit journal sur votre ordinateur (`app.log`, 2 Mo au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
+- OpenTypeless garde un journal sur votre ordinateur (un fichier par jour dans le dossier `logs`, conservé 7 jours, 5 Mo par jour au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
 
 ## Développement
 

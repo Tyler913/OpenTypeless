@@ -13,7 +13,7 @@ final class UsageStore: ObservableObject {
     private static var fileURL: URL { AppPaths.support.appendingPathComponent("usage.json") }
 
     private init() {
-        if let loaded = UsageLedger.load(from: Self.fileURL) {
+        if let loaded = AppLog.during("usage.load", { UsageLedger.load(from: Self.fileURL) }) {
             ledger = loaded
             return
         }
@@ -24,7 +24,7 @@ final class UsageStore: ObservableObject {
             var record = saved
             if countIfFinished(&record) { history.update(record) }
         }
-        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
+        AppLog.during("usage.save") { ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
     }
 
     /// Adds a finished dictation's words, speaking time and busy time (the recording plus the wait from release to the
@@ -51,7 +51,7 @@ final class UsageStore: ObservableObject {
         let today = CalendarDay(Date())
         let before = ledger.month(today).cost
         ledger.addCost(on: today, transcription: transcriptionCost, cleanup: cleanupCost, unpriced: unpriced)
-        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
+        AppLog.during("usage.save") { ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
         return spendReminder(today: today, spentBefore: before)
     }
 
@@ -62,7 +62,7 @@ final class UsageStore: ObservableObject {
         let today = CalendarDay(Date())
         let before = ledger.month(today).cost
         ledger.addCost(on: today, transcription: 0, cleanup: cost, unpriced: unpriced)
-        ledger.save(to: Self.fileURL, through: AppDataWrites.queue)
+        AppLog.during("usage.save") { ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
         return spendReminder(today: today, spentBefore: before)
     }
 

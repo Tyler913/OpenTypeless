@@ -8,19 +8,26 @@ namespace OpenTypeless.Services;
 /// <summary>
 /// The app's logs (docs/DESIGN.md §Diagnostics).
 /// <para>
-/// <see cref="Info"/>: <c>app.log</c> in the data folder, always on, like the macOS app's: one line per event, written
-/// off the UI thread, never throwing, moved to <c>app.1.log</c> at 1 MB. Only names, IDs, numbers, states and error
-/// kinds go in, never anything dictated, typed, selected or copied, nor a key, a window title or a file name; every line
-/// is redacted on top of that (see <see cref="Diagnostics.LogLine"/>).
+/// <see cref="Info"/>: a file a day in the data folder's <c>logs</c> folder (<c>logs\app-2026-12-19.log</c>, named for
+/// the local day), always on, kept 7 days, like the macOS app's: one line per event, written off the UI thread by a
+/// single reader of a channel (so a hung UI thread can still be written about), never throwing. A day's file stops at
+/// 5 MB with one line saying so, so a runaway loop can't fill the disk. Only names, IDs, numbers, states and error kinds
+/// go in, never anything dictated, typed, selected or copied, nor a key, a window title or a file name; every line is
+/// redacted on top of that (see <see cref="Diagnostics.LogLine"/>).
 /// </para>
 /// <para>
 /// <see cref="Debug"/>: hotkey and session detail, to the debugger output, and to <c>debug.log</c> in the data folder
 /// when the <c>OPENTYPELESS_DEBUG</c> environment variable is set.
 /// </para>
 /// <para>
-/// Also the unclean-exit marker: a <c>running</c> file written at launch and removed on a normal quit. Found at the
-/// next launch, it means that run ended some other way: it is kept as <c>unclean-exit</c> for the Updates section's
-/// footer and the report until diagnostics are copied or 7 days pass.
+/// Also the unclean-exit marker: a <c>running</c> file written at launch and removed on a normal quit, its "last
+/// responsive" time refreshed while the UI thread answers <c>StallWatch</c>'s pings. Found at the next launch, it means
+/// that run ended some other way: it is kept as <c>unclean-exit</c> for the Updates section's footer and the report until
+/// diagnostics are copied or 7 days pass.
+/// </para>
+/// <para>
+/// And the UI thread's breadcrumb (<see cref="Step"/>, <see cref="During"/>): what it is doing now, which the hang watch
+/// names when the UI thread stops answering.
 /// </para>
 /// </summary>
 public static partial class AppLog
@@ -36,12 +43,14 @@ public static partial class AppLog
     {
         await foreach (var entry in Pending.Reader.ReadAllAsync())
         {
-            Append(Diagnostics.LogLine(entry.Milliseconds, entry.Category, entry.Message));
+            Append(Diagnostics.LogLine(entry.Milliseconds, entry.Category, entry.Message), entry.Milliseconds);
         }
     });
 
-    public static string LogPath => Path.Combine(AppPaths.Support, "app.log");
-    private static string OldLogPath => Path.Combine(AppPaths.Support, "app.1.log");
+    /// <summary>The folder of daily files.</summary>
+    public static string LogFolder => Path.Combine(AppPaths.Support, Diagnostics.LogFolder);
+    /// <summary>Today's file (by the local day), the one being written; Show log selects it in Explorer.</summary>
+    public static string LogPath => Path.Combine(LogFolder, Diagnostics.LogFileName(Day(Now)));
     private static string RunningPath => Path.Combine(AppPaths.Support, "running");
     private static string UncleanPath => Path.Combine(AppPaths.Support, "unclean-exit");
 
@@ -49,6 +58,13 @@ public static partial class AppLog
     public static Action? ShowCopied { get; set; }
 
     private static long Now => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    /// <summary>The local day of <paramref name="milliseconds"/>, with the offset (summer time included) of that moment.</summary>
+    private static string Day(long milliseconds)
+    {
+        var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(milliseconds)).TotalSeconds;
+        return Diagnostics.LogDay(milliseconds, offset);
+    }
 
     public static void Debug(string category, string text)
     {
@@ -61,7 +77,10 @@ public static partial class AppLog
         }
     }
 
-    /// <summary>One event in <c>app.log</c>. Only ever pass names, IDs, numbers, states and <see cref="Kind"/>, never text the user wrote or said.</summary>
+    /// <summary>
+    /// One event in the log. Only ever pass names, IDs, numbers, states and <see cref="Kind"/>, never text the user wrote
+    /// or said. Any thread; never waits for the UI thread.
+    /// </summary>
     public static void Info(string category, string message)
     {
         _ = Drain;
@@ -69,39 +88,88 @@ public static partial class AppLog
     }
 
     /// <summary>What went wrong, without the error's message: <c>http 429</c>, <c>timeout</c>, <c>offline (NoConnection)</c>.</summary>
-    public static string Kind(Exception error)
+    public static string Kind(Exception error) => ApiException.From(error).LogKind;
+
+    // MARK: Breadcrumbs
+
+    private sealed record Crumb(string Name, long Since);
+    /// <summary>What the UI thread is doing now, with when it started (a <see cref="System.Diagnostics.Stopwatch"/> timestamp); read by the hang watch.</summary>
+    private static volatile Crumb? _step;
+
+    /// <summary>
+    /// Marks what the UI thread does from now on (<c>"audio.start"</c>, <c>"paste"</c>), or that it's done (null), so
+    /// that if it stops answering, the hang watch's <c>[perf] UI thread not responding for 10 s (doing: audio.start for
+    /// 12 s)</c> says where. A short dotted name, never text, a title or a file name. Cheap (one write): fine around
+    /// anything that might block, not inside per-key loops. Meant for the UI thread; across an <c>await</c> the step stays
+    /// set while the UI thread runs other work, so mark the synchronous stretch (or use <see cref="During"/>).
+    /// </summary>
+    public static void Step(string? name) => _step = name is null ? null : new Crumb(name, System.Diagnostics.Stopwatch.GetTimestamp());
+
+    /// <summary>
+    /// Marks <paramref name="name"/> as the UI thread's step until the returned scope is disposed, then puts back the
+    /// step there was before (so they nest): <c>using (AppLog.During("history.load")) { … }</c>.
+    /// </summary>
+    public static IDisposable During(string name)
     {
-        var api = ApiException.From(error);
-        return api.Kind switch
-        {
-            ApiErrorKind.Http => $"http {api.Status}",
-            ApiErrorKind.Network when api.Offline is { } offline => $"offline ({offline})",
-            ApiErrorKind.Network => "network",
-            ApiErrorKind.Timeout => "timeout",
-            ApiErrorKind.BadResponse => "bad response",
-            ApiErrorKind.Cancelled => "cancelled",
-            ApiErrorKind.MissingApiKey => "no key",
-            ApiErrorKind.UnsupportedLanguage => "unsupported language",
-            ApiErrorKind.ModelMissing => "model missing",
-            _ => "on-device recognition",
-        };
+        var previous = _step;
+        _step = new Crumb(name, System.Diagnostics.Stopwatch.GetTimestamp());
+        return new StepScope(previous);
     }
 
-    private static void Append(string line)
+    private sealed class StepScope(Crumb? previous) : IDisposable
+    {
+        private bool _done;
+        public void Dispose()
+        {
+            if (_done) return;
+            _done = true;
+            _step = previous;
+        }
+    }
+
+    /// <summary>The UI thread's step now and for how long, for the hang watch; null when none is marked.</summary>
+    public static (string Name, TimeSpan For)? CurrentStep =>
+        _step is { } step ? (step.Name, System.Diagnostics.Stopwatch.GetElapsedTime(step.Since)) : null;
+
+    // MARK: Writing (on the drain, or under the lock)
+
+    /// <summary>The day <see cref="_currentSize"/> and <see cref="_fullNoted"/> are for; null before the first line.</summary>
+    private static string? _currentDay;
+    private static long _currentSize;
+    /// <summary>The day's file reached the cap and said so: nothing more is written to it.</summary>
+    private static bool _fullNoted;
+
+    private static void Append(string line, long milliseconds)
     {
         lock (Lock)
         {
             try
             {
-                var bytes = Encoding.UTF8.GetBytes(line + "\n");
-                var path = LogPath;
-                var file = new FileInfo(path);
-                if (file.Exists && file.Length > 0 && file.Length + bytes.Length > Diagnostics.MaxLogBytes)
+                var today = Day(milliseconds);
+                if (today != _currentDay)
                 {
-                    File.Move(path, OldLogPath, overwrite: true);
+                    // The first line of a day (or of this run): the files past the 7 days go.
+                    PrepareFolder();
+                    _currentDay = today;
+                    var file = new FileInfo(Path.Combine(LogFolder, Diagnostics.LogFileName(today)));
+                    _currentSize = file.Exists ? file.Length : 0;
+                    _fullNoted = false;
                 }
+                var bytes = Encoding.UTF8.GetBytes(line + "\n");
+                switch (Diagnostics.LogWriteFor(_currentSize, bytes.Length, _fullNoted))
+                {
+                    case Diagnostics.LogWrite.Nothing:
+                        return;
+                    case Diagnostics.LogWrite.FullNote:
+                        _fullNoted = true;
+                        bytes = Encoding.UTF8.GetBytes(Diagnostics.LogLine(milliseconds, "app", Diagnostics.LogFullMessage) + "\n");
+                        break;
+                }
+                var path = Path.Combine(LogFolder, Diagnostics.LogFileName(today));
+                Directory.CreateDirectory(LogFolder);
                 using var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
                 stream.Write(bytes);
+                _currentSize += bytes.Length;
             }
             catch (Exception)
             {
@@ -110,25 +178,69 @@ public static partial class AppLog
         }
     }
 
-    /// <summary><c>app.1.log</c> and <c>app.log</c>'s lines, oldest first.</summary>
-    public static List<string> Lines()
+    /// <summary>
+    /// Under the lock: makes the <c>logs</c> folder; the first time, moves the single <c>app.log</c> (and
+    /// <c>app.1.log</c>) of earlier versions into it as the file of the day it was last written, so their lines go into
+    /// the report and age out with the rest. Then deletes the daily files older than 7 days.
+    /// </summary>
+    private static void PrepareFolder()
     {
-        var lines = new List<string>();
-        lock (Lock)
+        var folder = LogFolder;
+        if (!Directory.Exists(folder))
         {
-            foreach (var path in new[] { OldLogPath, LogPath })
+            Directory.CreateDirectory(folder);
+            var old = new[] { Path.Combine(AppPaths.Support, "app.1.log"), Path.Combine(AppPaths.Support, "app.log") }
+                .Where(File.Exists).ToList();
+            if (old.Count > 0)
             {
-                try
+                var written = new DateTimeOffset(File.GetLastWriteTimeUtc(old[^1])).ToUnixTimeMilliseconds();
+                var target = Path.Combine(folder, Diagnostics.LogFileName(Day(written)));
+                using (var output = new FileStream(target, FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
                 {
-                    if (!File.Exists(path)) continue;
-                    using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    using var reader = new StreamReader(stream, Encoding.UTF8);
-                    lines.AddRange(reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries));
+                    foreach (var path in old) output.Write(File.ReadAllBytes(path));
                 }
-                catch (Exception) { }
+                foreach (var path in old) File.Delete(path);
             }
         }
-        return lines;
+        var now = Now;
+        var offset = (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.FromUnixTimeMilliseconds(now)).TotalSeconds;
+        var names = Directory.EnumerateFiles(folder).Select(path => Path.GetFileName(path));
+        foreach (var name in Diagnostics.ExpiredLogFiles(names, now, offset))
+        {
+            try { File.Delete(Path.Combine(folder, name)); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// The log's last <paramref name="count"/> lines across the daily files, oldest first. Reads from today's file back
+    /// only as far as it needs.
+    /// </summary>
+    public static List<string> Lines(int count = Diagnostics.ReportLogLines)
+    {
+        var tail = new List<string>();
+        lock (Lock)
+        {
+            try
+            {
+                if (!Directory.Exists(LogFolder)) return tail;
+                var names = Directory.EnumerateFiles(LogFolder).Select(path => Path.GetFileName(path))
+                    .Where(name => Diagnostics.LogDayOfFile(name) != null)
+                    .OrderByDescending(name => name, StringComparer.Ordinal);
+                foreach (var name in names)
+                {
+                    if (tail.Count >= count) break;
+                    try
+                    {
+                        using var stream = new FileStream(Path.Combine(LogFolder, name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                        using var reader = new StreamReader(stream, Encoding.UTF8);
+                        tail.InsertRange(0, reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries));
+                    }
+                    catch (Exception) { }
+                }
+            }
+            catch (Exception) { }
+        }
+        return tail.Count > count ? tail.GetRange(tail.Count - count, count) : tail;
     }
 
     // MARK: Launch and quit
@@ -138,6 +250,9 @@ public static partial class AppLog
 
     private static string Architecture => RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
 
+    /// <summary>The <c>running</c> marker as written last, so the heartbeat and a crash keep its launch time. Under <see cref="Lock"/>.</summary>
+    private static Diagnostics.UncleanExit? _marker;
+
     /// <summary>At launch: a <c>running</c> marker left by the previous run means it didn't quit normally; then this run's marker.</summary>
     public static void Launched()
     {
@@ -146,7 +261,7 @@ public static partial class AppLog
             if (File.Exists(RunningPath) && Diagnostics.ParseMarker(File.ReadAllText(RunningPath)) is { } exit)
             {
                 File.WriteAllText(UncleanPath, Diagnostics.MarkerText(exit));
-                Info("app", "quit unexpectedly: " + Diagnostics.Timestamp(exit.EpochMilliseconds) + (exit.Detail is { } detail ? ", " + detail : ""));
+                Info("app", "quit unexpectedly: " + Diagnostics.UncleanExitSummary(exit));
             }
         }
         catch (Exception) { }
@@ -156,7 +271,23 @@ public static partial class AppLog
 
     private static void WriteMarker(Diagnostics.UncleanExit marker)
     {
-        try { File.WriteAllText(RunningPath, Diagnostics.MarkerText(marker)); } catch (Exception) { }
+        lock (Lock)
+        {
+            _marker = marker;
+            try { File.WriteAllText(RunningPath, Diagnostics.MarkerText(marker)); } catch (Exception) { }
+        }
+    }
+
+    /// <summary>
+    /// The UI thread answered (from <c>StallWatch</c>, at most every 30 s, never on the UI thread): the marker's "last
+    /// responsive" time moves on, so a force-quit after a hang says when the hang began rather than when the app was
+    /// launched.
+    /// </summary>
+    public static void Responsive()
+    {
+        Diagnostics.UncleanExit? marker;
+        lock (Lock) marker = _marker;
+        if (marker != null) WriteMarker(marker with { LastResponsive = Now });
     }
 
     /// <summary>
@@ -166,8 +297,11 @@ public static partial class AppLog
     public static void Crash(string source, Exception error)
     {
         var what = $"{error.GetType().FullName} 0x{error.HResult:X8}";
-        Append(Diagnostics.LogLine(Now, "crash", $"{source}: {what}\n{error.StackTrace}"));
-        if (File.Exists(RunningPath)) WriteMarker(new Diagnostics.UncleanExit(Now, what));
+        var now = Now;
+        Append(Diagnostics.LogLine(now, "crash", $"{source}: {what}\n{error.StackTrace}"), now);
+        Diagnostics.UncleanExit? marker;
+        lock (Lock) marker = _marker;
+        if (marker != null && File.Exists(RunningPath)) WriteMarker(marker with { Detail = what, LastResponsive = now });
     }
 
     /// <summary>A normal quit (or Windows ending the session): what's still queued and a last line are written, then the marker goes.</summary>
@@ -175,8 +309,13 @@ public static partial class AppLog
     {
         Pending.Writer.TryComplete();
         try { Drain.Wait(TimeSpan.FromSeconds(1)); } catch (Exception) { }
-        Append(Diagnostics.LogLine(Now, "app", how));
-        try { File.Delete(RunningPath); } catch (Exception) { }
+        var now = Now;
+        Append(Diagnostics.LogLine(now, "app", how), now);
+        lock (Lock)
+        {
+            _marker = null;
+            try { File.Delete(RunningPath); } catch (Exception) { }
+        }
     }
 
     // MARK: The unclean exit and the report

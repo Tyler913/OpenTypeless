@@ -110,7 +110,7 @@ Después, la app se actualiza sola.
 - El audio y el texto solo van a los proveedores que configures. Aparte de eso, la app solo busca actualizaciones en GitHub una vez al día y descarga la lista pública de precios de OpenRouter. La vista previa en directo de Windows usa el reconocimiento de voz de Windows, que sigue su propio ajuste en línea.
 - Las claves, los ajustes y el historial se quedan en tu ordenador. Las grabaciones se guardan un mes por defecto; tú eliges cuánto.
 - Los campos de contraseña nunca se leen. Usar el texto junto al cursor para escribir bien los nombres está desactivado salvo que lo actives.
-- OpenTypeless guarda un pequeño registro en tu ordenador (`app.log`, 2 MB como máximo) de lo que pasó: tiempos, códigos de error y ajustes por nombre, nunca lo que dijiste, tu portapapeles ni tus claves. El registro no se envía a ningún sitio; **Copiar diagnóstico** en General → Actualizaciones pone un informe en tu portapapeles para que lo pegues en un informe de error si quieres.
+- OpenTypeless guarda un registro en tu ordenador (un archivo al día en la carpeta `logs`, que se guarda 7 días, 5 MB al día como máximo) de lo que pasó: tiempos, códigos de error y ajustes por nombre, nunca lo que dijiste, tu portapapeles ni tus claves. El registro no se envía a ningún sitio; **Copiar diagnóstico** en General → Actualizaciones pone un informe en tu portapapeles para que lo pegues en un informe de error si quieres.
 
 ## Desarrollo
 

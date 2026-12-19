@@ -335,10 +335,11 @@ def run_flicker(executable, output):
         arguments = ["--snapshot-ui", str(directory), "--lang", LIVE_LANGUAGE, "--" + theme, "--demo", "--flicker"]
         errors, hung = run_app([str(executable), *arguments], env, directory, "process.log", timeout=FLICKER_TIMEOUT)
         folder = directory / "flicker"
-        log = data / "app.log"
-        if log.is_file() and folder.is_dir():
+        # The app's log is a file a day in logs/ (app-YYYY-MM-DD.log); a run that crosses midnight has two.
+        logs = sorted((data / "logs").glob("app-*.log"))
+        if logs and folder.is_dir():
             # The app's own lines (settings-open, settings-front, sidebar-highlight reset) beside the frames.
-            (folder / "app.log").write_bytes(log.read_bytes())
+            (folder / "app.log").write_bytes(b"".join(log.read_bytes() for log in logs))
         section = flicker_report.report(scenario, folder, output / f"flicker-{scenario}.png")
         lines += section[:1] + [f"- {error}" for error in errors] + section[1:] + [""]
     return "\n".join(lines) + "\n"

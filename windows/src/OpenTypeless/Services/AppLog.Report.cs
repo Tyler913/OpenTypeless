@@ -11,7 +11,7 @@ public static partial class AppLog
 {
     /// <summary>
     /// The Copy diagnostics report: settings by name, whether each key is set (never the key), permissions, the newest
-    /// dictations' status and timings (never their text), and the end of <c>app.log</c>.
+    /// dictations' status and timings (never their text), and the end of the log (the last 400 lines, across days).
     /// </summary>
     public static string Report()
     {
@@ -65,10 +65,11 @@ public static partial class AppLog
         ShowCopied?.Invoke();
     }
 
-    /// <summary>Shows <c>app.log</c> selected in Explorer.</summary>
+    /// <summary>Shows today's file selected in Explorer, in the <c>logs</c> folder (writing a line first if today has none yet).</summary>
     public static void ShowLog()
     {
-        if (!File.Exists(LogPath)) Append(Diagnostics.LogLine(Now, "app", "log shown"));
+        var now = Now;
+        if (!File.Exists(LogPath)) Append(Diagnostics.LogLine(now, "app", "log shown"), now);
         try { System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{LogPath}\""); } catch (Exception) { }
     }
 }

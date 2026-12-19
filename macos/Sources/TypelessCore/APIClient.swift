@@ -216,7 +216,14 @@ extension APIClient {
         return request
     }
 
+    /// One request, with its line in the log (`NetLog`).
     private func transcribeOnce(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
+        try await NetLog.timed(kind: "stt", provider: endpoint.id.rawValue, model: options.model) {
+            try await sendTranscription(wav: wav, options: options, timeout: timeout)
+        }
+    }
+
+    private func sendTranscription(wav: Data, options: TranscriptionOptions, timeout: Double) async throws -> TranscriptionResult {
         let request = try transcriptionRequest(wav: wav, options: options, timeout: timeout)
         let session = self.session
         let (data, response) = try await withTimeout(timeout) { [request] in
@@ -280,7 +287,12 @@ extension APIClient {
         let wav = WAV.encode(samples: samples)
         let seconds = AudioFormat.seconds(forSampleCount: samples.count)
         let timeout = max(30, min(90, seconds * 2 + 15))
-        let result = try await policy.run(onRetry: onRetry) { _ in
+        let provider = endpoint.id.rawValue
+        let logged: (Int, APIError) -> Void = { attempt, error in
+            NetLog.write(NetLog.retryLine(kind: "stt", provider: provider, model: options.model, attempt: attempt + 1, after: error))
+            onRetry?(attempt, error)
+        }
+        let result = try await policy.run(onRetry: logged) { _ in
             try await transcribeDetailed(wav: wav, options: options, timeout: timeout)
         }
         return TranscriptionResult(text: result.text,

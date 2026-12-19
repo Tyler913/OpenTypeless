@@ -61,6 +61,52 @@ enum Microphones {
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, .main) { _, _ in handler() }
     }
 
+    /// The queue `logChanges` reads CoreAudio on: never the main thread, so a CoreAudio that hangs (it has, inside
+    /// `AVAudioEngine.inputNode`) can't take the app with it through this.
+    private static let logQueue = DispatchQueue(label: "local.opentypeless.app.audio-log", qos: .utility)
+
+    /// Logs every change to the device list and the default input, for as long as the app runs: how many devices and
+    /// inputs there are, and the default input's device ID and transport (built-in, USB, Bluetooth, virtual…), never
+    /// a device's name, which can carry a person's ("…'s AirPods").
+    static func logChanges() {
+        var devices = address(kAudioHardwarePropertyDevices)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &devices, logQueue) { _, _ in
+            let inputs = all()
+            AppLog.info("audio", "devices changed: \(deviceCount()) devices, \(inputs.count) inputs "
+                        + "(\(inputs.filter(\.isVirtual).count) virtual)")
+        }
+        var input = address(kAudioHardwarePropertyDefaultInputDevice)
+        AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &input, logQueue) { _, _ in
+            AppLog.info("audio", "default input changed: " + describeDefaultInput())
+        }
+        logQueue.async {
+            AppLog.info("audio", "\(deviceCount()) devices, \(all().count) inputs, default input " + describeDefaultInput())
+        }
+    }
+
+    /// `device 73 (usb)`, or `none`.
+    private static func describeDefaultInput() -> String {
+        guard let id = defaultInputID else { return "none" }
+        let transport: String
+        switch uint32(id, kAudioDevicePropertyTransportType) ?? 0 {
+        case UInt32(kAudioDeviceTransportTypeBuiltIn): transport = "built-in"
+        case UInt32(kAudioDeviceTransportTypeUSB): transport = "usb"
+        case UInt32(kAudioDeviceTransportTypeBluetooth), UInt32(kAudioDeviceTransportTypeBluetoothLE): transport = "bluetooth"
+        case UInt32(kAudioDeviceTransportTypeVirtual): transport = "virtual"
+        case UInt32(kAudioDeviceTransportTypeAggregate): transport = "aggregate"
+        default: transport = "other"
+        }
+        return "device \(id) (\(transport))"
+    }
+
+    /// How many audio devices there are, inputs and outputs.
+    private static func deviceCount() -> Int {
+        var address = address(kAudioHardwarePropertyDevices)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size) == noErr else { return 0 }
+        return Int(size) / MemoryLayout<AudioDeviceID>.size
+    }
+
     /// The device ID of the system's current default output, if there is one.
     static var defaultOutputID: AudioDeviceID? {
         guard let id = uint32(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice),

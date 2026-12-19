@@ -59,6 +59,21 @@ public sealed class ApiException : Exception, IEquatable<ApiException>
     public static ApiException ModelMissing() => new(ApiErrorKind.ModelMissing);
     public static ApiException OnDevice(string message) => new(ApiErrorKind.OnDevice, message);
 
+    /// <summary>What went wrong, without the error's message, for the log: <c>http 429</c>, <c>timeout</c>, <c>offline (NoConnection)</c>.</summary>
+    public string LogKind => Kind switch
+    {
+        ApiErrorKind.Http => $"http {Status}",
+        ApiErrorKind.Network when Offline is { } offline => $"offline ({offline})",
+        ApiErrorKind.Network => "network",
+        ApiErrorKind.Timeout => "timeout",
+        ApiErrorKind.BadResponse => "bad response",
+        ApiErrorKind.Cancelled => "cancelled",
+        ApiErrorKind.MissingApiKey => "no key",
+        ApiErrorKind.UnsupportedLanguage => "unsupported language",
+        ApiErrorKind.ModelMissing => "model missing",
+        _ => "on-device recognition",
+    };
+
     /// <summary>Localised at the moment it's read, so a language switch applies to old errors too.</summary>
     public override string Message => Kind switch
     {

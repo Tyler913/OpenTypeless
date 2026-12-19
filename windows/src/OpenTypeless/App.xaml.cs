@@ -84,6 +84,9 @@ public partial class App : Application
         _tray.Resumed += StallWatch.Shared.Resume;
         _tray.Locked += _controller.SystemLocked;
         _tray.Unlocked += _controller.SystemUnlocked;
+        // Windows may drop the keyboard hook across a sleep or a lock, with no notification: installed again then.
+        _tray.Resumed += () => _hotkey.Reinstall(afterUnlock: false);
+        _tray.Unlocked += () => _hotkey.Reinstall(afterUnlock: true);
 
         _hotkey.Hotkey = _settings.Hotkey;
         _hotkey.Shortcuts = _settings.Shortcuts;

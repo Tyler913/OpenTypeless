@@ -7771,6 +7771,15 @@ extension Translations {
     "ru": "Русский",
     "fr": "Russe",
     "de": "Russisch"
+  },
+  "The microphone isn't responding. macOS audio is busy, try again in a moment": {
+    "ja": "マイクが応答しません。macOS のオーディオが混み合っています。少し待ってからもう一度お試しください",
+    "ko": "마이크가 응답하지 않습니다. macOS 오디오가 바쁩니다. 잠시 후 다시 시도해 보세요",
+    "es": "El micrófono no responde. El audio de macOS está ocupado, inténtalo de nuevo en un momento",
+    "pt": "O microfone não está respondendo. O áudio do macOS está ocupado, tente de novo daqui a pouco",
+    "ru": "Микрофон не отвечает. Звук macOS занят, попробуйте ещё раз чуть позже",
+    "fr": "Le micro ne répond pas. L’audio de macOS est occupé, réessayez dans un instant",
+    "de": "Das Mikrofon reagiert nicht. Der Ton von macOS ist ausgelastet, versuche es gleich noch einmal"
   }
 }
 

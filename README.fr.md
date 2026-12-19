@@ -14,50 +14,120 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><b>Télécharger</b></a> · <a href="#installer">Installer</a> · <a href="docs/DEVELOPMENT.md">Compiler depuis les sources</a> · <a href="docs/FAQ.md">FAQ</a>
+  <a href="https://github.com/Tyler913/OpenTypeless/releases/latest"><img src="https://img.shields.io/github/v/release/Tyler913/OpenTypeless?label=download" alt="Dernière version"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26 ou ultérieur">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4" alt="Windows 10 ou 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="Licence MIT"></a>
+</p>
+
+<p align="center">
+  <a href="#installer">Installer</a> · <a href="#prise-en-main">Prise en main</a> · <a href="#fonctionnalités">Fonctionnalités</a> · <a href="#confidentialité">Confidentialité</a> · <a href="docs/FAQ.md">FAQ</a> · <a href="docs/DEVELOPMENT.md">Compiler depuis les sources</a>
 </p>
 
 <p align="center">
   <img src="docs/images/recording.png" width="420" alt="La capsule d’enregistrement, avec l’aperçu de vos mots au-dessus">
 </p>
 
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/home.png" alt="Accueil sur macOS : temps gagné, mots, dépenses et activité"><br><sub>Accueil sur macOS</sub></td>
+    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Accueil sur Windows : la même page, avec le style de Windows"><br><sub>Accueil sur Windows</sub></td>
+  </tr>
+</table>
+
 ## Pourquoi OpenTypeless
 
 La plupart des apps de dictée s’en sortent pour une phrase et cèdent sur deux minutes de parole : délais dépassés, résultats vides, texte perdu. OpenTypeless est conçu précisément pour ça.
 
-- **Parlez aussi longtemps que vous voulez.** L’audio est coupé à vos pauses et transcrit pendant que vous parlez : même une longue dictée est prête un instant après avoir relâché la touche.
-- **Aucun mot perdu.** Chaque segment est réessayé à part, un modèle lent a une solution de secours, et chaque enregistrement est conservé pour pouvoir le relancer.
-- **Comme si vous l’aviez tapé.** Les tics de langage et les faux départs disparaissent, « mercredi, non, jeudi » devient jeudi, et les listes deviennent des listes. Vos mots, chiffres et langues restent.
-- **Votre propre clé.** OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek et d’autres, ou des modèles locaux avec Ollama et LM Studio. Pas de compte, pas de serveur maison.
+| | |
+|---|---|
+| 🎙️ **Parlez aussi longtemps que vous voulez** | L’audio est coupé à vos pauses et transcrit pendant que vous parlez : même une longue dictée est prête un instant après avoir relâché la touche. |
+| 🛟 **Aucun mot perdu** | Chaque segment est réessayé à part, un modèle lent a une solution de secours, et chaque enregistrement est conservé pour pouvoir le relancer. |
+| ✍️ **Comme si vous l’aviez tapé** | Les tics de langage et les faux départs disparaissent, « mercredi, non, jeudi » devient jeudi, et les listes deviennent des listes. Vos mots, chiffres et langues restent. |
+| 🔑 **Votre propre clé** | OpenRouter, OpenAI, Groq, Gemini, Anthropic, DeepSeek et d’autres, ou des modèles locaux avec Ollama et LM Studio. Pas de compte, pas de serveur maison. |
+
+## Installer
+
+| | macOS | Windows |
+|---|---|---|
+| **Nécessite** | macOS 26 ou ultérieur, Apple silicon ou Intel | Windows 10 (2004 ou ultérieur) ou 11, x64 ou ARM64 |
+| **Où l’obtenir** | `brew install --cask tyler913/tap/opentypeless`, ou le `.dmg` depuis [Releases](https://github.com/Tyler913/OpenTypeless/releases/latest) | `OpenTypeless-<version>-windows-x64-setup.exe` depuis [Releases](https://github.com/Tyler913/OpenTypeless/releases/latest) |
+| **Quel fichier** | `arm64` pour Apple silicon, `x64` pour Intel | `x64`, ou `arm64` pour Windows sur ARM ; le `.zip` est portable |
+
+Ensuite, l’app se met à jour toute seule.
+
+<details>
+<summary><b>macOS dit que l’app « est endommagée » ou ne peut pas être ouverte</b></summary>
+
+L’app n’est pas notarisée par Apple. Glissez-la dans Applications, puis lancez ceci une fois :
+
+```bash
+xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
+```
+
+</details>
+
+<details>
+<summary><b>Windows affiche SmartScreen</b></summary>
+
+Cliquez sur **Informations complémentaires → Exécuter quand même**. L’installation ne demande aucun droit administrateur.
+
+</details>
+
+## Prise en main
+
+1. **Ouvrez OpenTypeless.** Il se trouve dans la barre des menus (macOS) ou la zone de notification (Windows).
+2. **Ajoutez une clé.** Le guide de bienvenue demande une clé API. [OpenRouter](https://openrouter.ai/keys) est le plus simple : une clé suffit pour tout. Ou choisissez **Utiliser la reconnaissance sur l’appareil** pour commencer sans aucune clé.
+3. **Autorisez l’accès.** Sur macOS, autorisez le **Micro** et l’**Accessibilité** quand c’est demandé.
+4. **Dictez.** Maintenez le raccourci, parlez, relâchez. Le texte apparaît au curseur.
 
 <p align="center">
-  <img src="docs/images/menu-bar.png" height="520" alt="Le panneau de la barre des menus sur macOS : comment dicter, les dictées récentes et Coller la dernière dictée">
-  <img src="docs/images/tray-windows.png" height="520" alt="Le panneau de la zone de notification sur Windows : comment dicter et les dictées récentes">
+  <img src="docs/images/onboarding.png" width="560" alt="Le guide de bienvenue : choisissez un fournisseur et collez une clé, ou utilisez la reconnaissance sur l’appareil">
 </p>
+
+> [!TIP]
+> Sur macOS, réglez **Réglages Système → Clavier → « Appuyer sur la touche 🌐 pour »** sur **Ne rien faire**, pour qu’un appui sur Fn n’ouvre pas le sélecteur d’emoji.
+
+### Raccourcis
+
+| Pour | macOS | Windows |
+|---|---|---|
+| Dicter | Maintenez **Fn** | Maintenez **Alt droite** |
+| Continuer mains libres | Appuyez une fois sur **Fn** | Appuyez une fois sur **Alt droite** |
+| Traduire en parlant | Ajoutez **Maj** | Ajoutez **Maj** |
+| Modifier à la voix le texte sélectionné | Ajoutez **Control (⌃)** | Ajoutez **Ctrl** |
+| Annuler | **Échap** | **Échap** |
+
+N’importe quelle touche ou combinaison convient ; changez-la sur la page Raccourci.
 
 ## Fonctionnalités
 
-- **Appuyer pour parler ou mains libres.** Maintenez **Fn** (macOS) ou **Alt droite** (Windows), ou appuyez une fois pour continuer. N’importe quelle touche ou combinaison convient.
-- **Traduire en parlant.** Ajoutez **Maj** et vos mots sortent dans la langue choisie.
-- **Modifier à la voix.** Sélectionnez du texte, ajoutez **Ctrl** et dites « plus formel » ou « fais-en une liste ».
+<p align="center">
+  <img src="docs/images/menu-bar.png" height="460" alt="Le panneau de la barre des menus sur macOS : comment dicter, réglages rapides et dictées récentes">
+  <img src="docs/images/tray-windows.png" height="460" alt="Le panneau de la zone de notification sur Windows : comment dicter, réglages rapides et dictées récentes">
+</p>
+
+**Parler**
+- **Traduire en parlant.** Vos mots sortent dans la langue choisie.
+- **Modifier à la voix.** Sélectionnez du texte et dites « plus formel » ou « fais-en une liste ».
+- **Aperçu en direct (bêta).** Voyez vos mots au-dessus de la capsule pendant que vous parlez.
+- **Sur l’appareil, sans clé.** La transcription peut aussi se faire sur votre ordinateur : gratuite, hors ligne et privée, un peu moins précise que les modèles dans le cloud. Elle prend aussi le relais hors connexion.
+
+**Nettoyer**
+- **Le nettoyage à votre goût.** Désactivé, Légère, Standard ou Soignée, déjà réglé pour les apps de discussion, de mail et de code. Par app, vous pouvez aussi appuyer sur Entrée après l’insertion, comme dans Slack.
 - **Un vocabulaire qui apprend.** Ajoutez noms et jargon ; les mots corrigés après le collage sont appris tout seuls.
 - **Apprend votre façon d’écrire (facultatif).** Votre ponctuation et votre ton, tirés de vos dictées et corrections dans une courte note modifiable.
 - **Extraits.** Dites « mon e-mail » et le texte enregistré est inséré, mot pour mot.
-- **Bloc-notes.** Un bloc-notes où dicter, qui garde aussi une dictée qui n’avait nulle part où aller.
-- **Le nettoyage à votre goût.** Désactivé, Légère, Standard ou Soignée, déjà réglé pour les apps de discussion, de mail et de code. Par app, vous pouvez aussi appuyer sur Entrée après l’insertion, comme dans Slack.
+
+**Garder une trace**
 - **Historique et fichiers.** Chaque dictée se recherche, s’exporte et se réécoute, et les fichiers audio ou vidéo se transcrivent aussi.
+- **Bloc-notes.** Un bloc-notes où dicter, qui garde aussi une dictée qui n’avait nulle part où aller.
 - **Maîtrisez vos dépenses.** Mots, temps gagné et coût sur l’Accueil, avec une limite mensuelle facultative.
-- **Sur l’appareil, sans clé.** La transcription peut aussi se faire sur votre ordinateur : gratuite, hors ligne et privée, un peu moins précise que les modèles dans le cloud. Elle prend aussi le relais hors connexion.
-- **Aperçu en direct (bêta).** Voyez vos mots au-dessus de la capsule pendant que vous parlez.
 - **Neuf langues, mises à jour automatiques.** English, 简体中文, 日本語, 한국어, Español, Português, Français, Deutsch, Русский.
 
 <table>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/home.png" alt="Accueil sur macOS : temps gagné, mots, dépenses et activité"><br><sub>Accueil sur macOS : temps gagné, mots, dépenses et activité</sub></td>
-    <td width="50%" align="center"><img src="docs/images/home-windows.png" alt="Accueil sur Windows : la même page, avec le style de Windows"><br><sub>Accueil sur Windows : la même page, avec le style de Windows</sub></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><img src="docs/images/history.png" alt="Historique sur macOS : ce que le nettoyage a changé dans une dictée"><br><sub>Historique sur macOS : ce que le nettoyage a changé dans une dictée</sub></td>
+    <td width="50%" align="center"><img src="docs/images/history.png" alt="Historique sur macOS : ce que le nettoyage a changé dans une dictée"><br><sub>Historique : ce que le nettoyage a changé dans une dictée</sub></td>
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="Historique sur Windows : chaque dictée, avec recherche"><br><sub>Historique sur Windows : chaque dictée, avec recherche</sub></td>
   </tr>
   <tr>
@@ -66,55 +136,29 @@ La plupart des apps de dictée s’en sortent pour une phrase et cèdent sur deu
   </tr>
 </table>
 
-<sub>Modèles et Vocabulaire et style viennent de macOS. Windows a les mêmes pages.</sub>
-
-## Installer
-
-### macOS
-
-Nécessite macOS 26 ou ultérieur, sur Apple silicon ou Intel.
-
-```bash
-brew install --cask tyler913/tap/opentypeless
-```
-
-Ou téléchargez le `.dmg` depuis [Releases](https://github.com/Tyler913/OpenTypeless/releases) (`arm64` pour Apple silicon, `x64` pour Intel) et glissez l’app dans Applications. Elle n’est pas notarisée par Apple : si macOS dit qu’elle ne peut pas être ouverte ou qu’elle « est endommagée », lancez ceci une fois :
-
-```bash
-xattr -dr com.apple.quarantine /Applications/OpenTypeless.app
-```
-
-### Windows
-
-Nécessite Windows 10 (2004 ou ultérieur) ou Windows 11, x64 ou ARM64.
-
-Téléchargez `OpenTypeless-<version>-windows-x64-setup.exe` (`arm64` pour Windows sur ARM) depuis [Releases](https://github.com/Tyler913/OpenTypeless/releases) et lancez-le ; aucun droit administrateur n’est nécessaire. Si SmartScreen s’affiche, cliquez sur **Informations complémentaires → Exécuter quand même**. Le `.zip` est une version portable.
-
-Ensuite, l’app se met à jour toute seule.
-
-## Prise en main
-
-1. Ouvrez OpenTypeless. Il se trouve dans la barre des menus (macOS) ou la zone de notification (Windows).
-2. Le guide de bienvenue demande une clé API. [OpenRouter](https://openrouter.ai/keys) est le plus simple : une clé suffit pour tout. Ou choisissez **Utiliser la reconnaissance sur l’appareil** pour commencer sans aucune clé.
-3. Sur macOS, autorisez le **Micro** et l’**Accessibilité** quand c’est demandé.
-4. Maintenez le raccourci, parlez, relâchez. Le texte apparaît au curseur.
-
-<p align="center">
-  <img src="docs/images/onboarding.png" width="560" alt="Le guide de bienvenue : choisissez un fournisseur et collez une clé, ou utilisez la reconnaissance sur l’appareil">
-</p>
-
-> Sur macOS, réglez **Réglages Système → Clavier → « Appuyer sur la touche 🌐 pour »** sur **Ne rien faire**, pour qu’un appui sur Fn n’ouvre pas le sélecteur d’emoji.
+<sub>Les images sans plateforme indiquée viennent de macOS. Windows a les mêmes pages.</sub>
 
 ## Confidentialité
 
-- L’audio et le texte ne vont qu’aux fournisseurs que vous configurez. À part ça, l’app vérifie les mises à jour sur GitHub une fois par jour et télécharge la liste de prix publique d’OpenRouter. L’aperçu en direct sur Windows utilise la reconnaissance vocale de Windows, qui suit son propre réglage en ligne.
-- Clés, réglages et historique restent sur votre ordinateur. Les enregistrements sont gardés un mois par défaut ; vous choisissez la durée.
-- Les champs de mot de passe ne sont jamais lus. Utiliser le texte autour du curseur pour orthographier les noms est désactivé tant que vous ne l’activez pas.
-- OpenTypeless garde un journal sur votre ordinateur (un fichier par jour dans le dossier `logs`, conservé 7 jours, 5 Mo par jour au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
+- **Uniquement vers vos fournisseurs.** L’audio et le texte ne vont qu’aux fournisseurs que vous configurez. À part ça, l’app vérifie les mises à jour sur GitHub une fois par jour et télécharge la liste de prix publique d’OpenRouter. L’aperçu en direct sur Windows utilise la reconnaissance vocale de Windows, qui suit son propre réglage en ligne.
+- **Tout reste chez vous.** Clés, réglages et historique restent sur votre ordinateur. Les enregistrements sont gardés un mois par défaut ; vous choisissez la durée.
+- **Pas touche au texte sensible.** Les champs de mot de passe ne sont jamais lus. Utiliser le texte autour du curseur pour orthographier les noms est désactivé tant que vous ne l’activez pas.
+
+<details>
+<summary><b>Ce que garde le journal</b></summary>
+
+OpenTypeless garde un journal sur votre ordinateur (un fichier par jour dans le dossier `logs`, conservé 7 jours, 5 Mo par jour au plus) de ce qui s’est passé : durées, codes d’erreur et réglages par leur nom, jamais ce que vous avez dit, votre presse-papiers ni vos clés. Le journal n’est envoyé nulle part ; **Copier le diagnostic** dans Général → Mises à jour place un rapport dans le presse-papiers, à coller dans un rapport de bug si vous le souhaitez.
+
+</details>
 
 ## Développement
 
-Deux apps natives dans un même dépôt : [`macos/`](macos) en Swift / SwiftUI et [`windows/`](windows) en C# / WinUI 3, avec le même traitement, le même prompt de nettoyage et les mêmes réglages. Voir [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) pour les compiler et les tester, et [docs/DESIGN.md](docs/DESIGN.md) pour leur fonctionnement.
+Deux apps natives dans un même dépôt, avec le même traitement, le même prompt de nettoyage et les mêmes réglages :
+
+- [`macos/`](macos) : Swift / SwiftUI
+- [`windows/`](windows) : C# / WinUI 3
+
+Voir [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) pour les compiler et les tester, et [docs/DESIGN.md](docs/DESIGN.md) pour leur fonctionnement.
 
 ## Remerciements
 

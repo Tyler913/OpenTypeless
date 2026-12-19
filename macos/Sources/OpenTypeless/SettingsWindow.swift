@@ -970,36 +970,45 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         }
     }
 
-    /// A settings page as a quiet sheet (round 11, design-direction-round11.md §1): on `sheet.page`, a column centred in
-    /// the detail area, `Sheet.padding` in from its sides and at most `Sheet.columnMax` wide (`wide`) or
-    /// `Sheet.singleColumnMax`; at its top the page's plain title in `pageTitle` (its "?" beside it, the page's one quiet
+    /// A settings page as a quiet sheet (round 11, design-direction-round11.md §1): on `sheet.page`, a frame centred in
+    /// the detail area, `Sheet.padding` in from its sides and at most `Sheet.columnMax` wide (`SheetPlacement`); a page
+    /// of two columns (`wide`) fills it, a page of one takes its left `Sheet.singleColumnMax`; at its top the page's plain title in `pageTitle` (its "?" beside it, the page's one quiet
     /// action at its end), 8 under the toolbar and 28 above the first section; then the sections, 24 apart. The title
     /// scrolls with the page; once the page is scrolled from its top a hairline marks the toolbar's edge. Everything in it
     /// takes the sheet's look (`\.settingsCards`): its building blocks, its secondary colour, its accent, its buttons.
     private var sheetPage: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    sheetTitle
-                        .padding(.top, Sheet.titleTop)
-                        .padding(.bottom, Sheet.titleBottom)
-                    VStack(alignment: .leading, spacing: Space.xl) { content }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+        // Placed against the detail area's own width, measured outside the scroll view: a legacy scroller ("Show scroll
+        // bars: Always", a mouse) narrows the scroll view's content when the page overflows, and centring in that moved
+        // the column 9 pt between a page that scrolls and one that doesn't (round 11a Models M5). The scroller now only
+        // takes room from the right margin.
+        GeometryReader { outer in
+            let place = SheetPlacement(width: outer.size.width)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        sheetTitle
+                            .padding(.top, Sheet.titleTop)
+                            .padding(.bottom, Sheet.titleBottom)
+                        VStack(alignment: .leading, spacing: Space.xl) { content }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .environment(\.settingsCards, true)
+                    // One left edge on every page (round 11a Apps A3): a page of one column takes the left part of the
+                    // two-column pages' frame, so the title doesn't jump as you move between pages.
+                    .frame(width: wide ? place.column : min(place.column, Sheet.singleColumnMax), alignment: .leading)
+                    .padding(.leading, place.leading)
+                    .padding(.bottom, Space.xxxl)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .environment(\.settingsCards, true)
-                .padding(.horizontal, Sheet.padding)
-                .padding(.bottom, Space.xxxl)
-                .frame(maxWidth: (wide ? Sheet.columnMax : Sheet.singleColumnMax) + 2 * Sheet.padding)
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.automatic)
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentOffset.y + geometry.contentInsets.top > 0.5
+                } action: { _, isScrolled in
+                    scrolled = isScrolled
+                }
+                .onAppear { scroll(proxy) }
+                .onChange(of: landing?.serial) { scroll(proxy) }
             }
-            .scrollIndicators(.automatic)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 0.5
-            } action: { _, isScrolled in
-                scrolled = isScrolled
-            }
-            .onAppear { scroll(proxy) }
-            .onChange(of: landing?.serial) { scroll(proxy) }
         }
         .frame(maxWidth: .infinity)
         .overlay(alignment: .top) { TitleEdge(shown: scrolled, colour: Sheet.hairline) }
@@ -1044,6 +1053,19 @@ struct PageScaffold<Accessory: View, Content: View>: View {
             }
             if Motion.reduced || UISnapshots.active { move() } else { withAnimation(Motion.standard) { move() } }
         }
+    }
+}
+
+/// Where a sheet's column stands in a detail area `width` wide (round 11a): `Sheet.padding` in from the sides and at most
+/// `Sheet.columnMax` wide, centred. Every sheet and History start at `leading`, so a page's title is in the same place
+/// on every page at every width; a page of one column ends `Sheet.singleColumnMax` after it. Windows: `PageBase`.
+struct SheetPlacement {
+    let leading: CGFloat
+    let column: CGFloat
+
+    init(width: CGFloat) {
+        column = max(0, min(Sheet.columnMax, width - 2 * Sheet.padding))
+        leading = max(Sheet.padding, (width - column) / 2)
     }
 }
 

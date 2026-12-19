@@ -29,6 +29,10 @@ History at the minimum and wide from the real window (round 9, WO-42), checked l
 Models is also captured with clean-up on a provider that has no key (`warning-<lang>-models`, at the default size, not
 in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size of
 the page's `settings-*` picture.
+
+The pages whose lists grow with the user's data (Providers, Vocabulary & Style, Apps) are also captured wide with far
+more in their lists than anyone starts with (`crowded-<lang>-<page>`, in English, not in a live run; WO-51), so a judge
+sees every list stay bounded. Each must be the size of the page's `wide-*` picture.
 """
 import argparse
 from pathlib import Path
@@ -65,7 +69,7 @@ WINDOWS_WIDE_WIDTH = 1000
 #   × scale (± 2 px). A taller picture means a view reported a minimum height that pushed the window open (WO-18 R1: an
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
-MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "warning": 660}
+MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "crowded": 1000, "warning": 660}
 # The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
 # too (WO-26), from the real window.
 FIND_PICTURES = ("search", "landed")
@@ -87,6 +91,13 @@ BOTTOM_DIFFERENCE = 2.0
 LINKS_PAGE = "shortcut"
 LINKS_LANGUAGES = ("de", "fr")
 
+# The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
+# (`crowded-<lang>-<page>.png`: 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps, eleven providers), right
+# after the page's `wide-*` picture, in English (light, dark and the seeded light scenario; not live), so a judge sees
+# that every list stays bounded and the columns keep their proportions. Checked to be the size of the page's `wide-*`.
+CROWDED_PAGES = ("providers", "style", "apps")
+CROWDED_LANGUAGES = ("en",)
+
 # Models with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step that
 # is set up (`warning-<lang>-models.png`, at the default size, right after the page's other pictures). Every off-screen
 # scenario, not live. Checked to be the size of the page's `settings-*` picture: the same window, another setting.
@@ -96,6 +107,11 @@ WARNING_PAGE = "models"
 def has_bottom(language, live=False):
     """Whether a scenario of `language` captures the long pages scrolled to their end (`bottom-*`)."""
     return not live and language in BOTTOM_LANGUAGES
+
+
+def has_crowded(language, live=False):
+    """Whether a scenario of `language` captures the pages with growing lists crowded (`crowded-*`, WO-51)."""
+    return not live and language in CROWDED_LANGUAGES
 
 
 def has_links(language, live=False):
@@ -121,6 +137,8 @@ def settings_pictures(language, page, live=False):
     # live, only Home and History are resized.
     if not live or page in WIDE_PAGES:
         names.append(f"wide-{language}-{page}.png")
+    if has_crowded(language, live) and page in CROWDED_PAGES:
+        names.append(f"crowded-{language}-{page}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")
     return names
@@ -371,6 +389,22 @@ def landed_errors(directory, language, live=False):
     return []
 
 
+def crowded_errors(sizes, language, live=False):
+    """Each `crowded-*` picture (WO-51) not the size of its page's `wide-*` picture, ± SIZE_TOLERANCE: the same wide
+    window, with more data. `sizes`: the decoded pictures' (width, height) by name; a missing one is left to `check`."""
+    if not has_crowded(language, live):
+        return []
+    errors = []
+    for page in CROWDED_PAGES:
+        wide, crowded = f"wide-{language}-{page}.png", f"crowded-{language}-{page}.png"
+        if (first := sizes.get(wide)) is None or (second := sizes.get(crowded)) is None:
+            continue
+        if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(first, second)):
+            errors.append(f"{crowded}: {second[0]}×{second[1]}, not the size of {wide} ({first[0]}×{first[1]}): "
+                          "it isn't the same wide window")
+    return errors
+
+
 def check(directory, language, live=False, platform=None):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
     default the one this runs on."""
@@ -408,7 +442,8 @@ def check(directory, language, live=False, platform=None):
     widths = {name: size[0] for name, size in sizes.items()}
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
-            + landed_errors(directory, language, live) + warning_errors(directory, language, live))
+            + landed_errors(directory, language, live) + warning_errors(directory, language, live)
+            + crowded_errors(sizes, language, live))
 
 
 def main():

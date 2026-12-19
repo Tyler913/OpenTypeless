@@ -27,7 +27,7 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import NOT_KEY, check, expected_files, has_bottom, has_links, inventory
+from check_snapshots import NOT_KEY, check, expected_files, has_bottom, has_crowded, has_links, inventory
 import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
@@ -292,7 +292,9 @@ def report(errors, live_errors, live, not_key=()):
              "(`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its "
              "results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first "
              "screen); in German and French the Shortcut page's links at the minimum size, the disclosure's header "
-             "at the top (`links-*`), checked the same way against the page's `narrow-*` picture. "
+             "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Providers, "
+             "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
+             "so every list is seen bounded. "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
@@ -399,6 +401,9 @@ def main():
         if has_links(language, live):
             # The Shortcut page's links at the minimum size, the disclosure's header at the top (`links-*`).
             arguments.append("--links")
+        if has_crowded(language, live):
+            # The pages with lists that grow with the user's data, wide with far more in them (`crowded-*`, WO-51).
+            arguments.append("--crowded")
         env = scenario_env(data, seeded)
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
         check_errors = check(directory, language, live)

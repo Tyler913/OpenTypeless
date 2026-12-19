@@ -19,8 +19,8 @@ import wave
 from PIL import Image
 
 from check_gate import failures
-from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, LINKS_LANGUAGES, NOT_KEY,
-                             bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
+from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
+                             LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
                              links_errors, PAGES, warning_errors)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
@@ -44,11 +44,11 @@ def key_window(image, colour=(255, 95, 87), scale=1):
     return image
 
 
-WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning")
+WINDOW_PICTURES = ("settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded")
 WINDOW_WIDTHS = {"settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
-                 "landed": 960, "warning": 960}
+                 "landed": 960, "warning": 960, "crowded": 1600}
 WINDOW_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
-                  "landed": 660, "warning": 660}
+                  "landed": 660, "warning": 660, "crowded": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
@@ -119,9 +119,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "zh"))
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 48)
-        resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-"))}
-        self.assertEqual(len(resized), 21)
+        self.assertEqual(len(expected_files("en")), 51)
+        resized = {name for name in expected_files("en") if name.startswith(("narrow-", "wide-", "bottom-", "crowded-"))}
+        self.assertEqual(len(resized), 24)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -202,6 +202,28 @@ class SnapshotChecks(unittest.TestCase):
         warning.unlink()
         self.assertEqual(check(self.directory, "en"), ["missing warning-en-models.png"])
 
+    def test_the_crowded_pages_are_captured_wide_in_english_off_screen(self):
+        # WO-51: Providers, Vocabulary & Style and Apps with far more in their lists, right after each page's wide picture,
+        # in English only and never live.
+        self.assertEqual(CROWDED_PAGES, ("providers", "style", "apps"))
+        names = inventory("en")
+        for page in CROWDED_PAGES:
+            self.assertEqual(names.index(f"crowded-en-{page}.png"), names.index(f"wide-en-{page}.png") + 1)
+            self.assertNotIn(f"crowded-en-{page}.png", expected_files("en", live=True))
+        for language in ("zh", "de", "fr"):
+            self.assertFalse([n for n in inventory(language) if n.startswith("crowded-")], language)
+        crowded = self.directory / "crowded-en-apps.png"
+        for platform in ("macos", "windows"):
+            self.assertEqual(check(self.directory, "en", platform=platform), [])
+        # Another size than the page's wide picture: not the same wide window.
+        picture("crowded", 960, 1000).save(crowded)
+        for platform in ("macos", "windows"):
+            errors = check(self.directory, "en", platform=platform)
+            self.assertTrue(any(e.startswith("crowded-en-apps.png: ") and "not the size of wide-en-apps.png" in e
+                                for e in errors), (platform, errors))
+        crowded.unlink()
+        self.assertEqual(check(self.directory, "en"), ["missing crowded-en-apps.png"])
+
     def test_live_home_and_history_at_the_other_sizes_are_checked_like_the_off_screen_ones(self):
         # Round 9 (WO-42): the real window resized; live History and the Scratchpad stay in the live run.
         self.as_live()
@@ -265,7 +287,7 @@ class SnapshotChecks(unittest.TestCase):
         # of the sizes it got, which the check leaves alone.
         for name in expected_files("en"):
             if (width := {"settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944,
-                          "warning": 944}.get(name.split("-")[0])):
+                          "warning": 944, "crowded": 1584}.get(name.split("-")[0])):
                 picture(name, width).save(self.directory / name)
         (self.directory / "window-sizes.txt").write_text("work area 1024 x 728\n")
         self.assertEqual(check(self.directory, "en", platform="windows"), [])
@@ -972,7 +994,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(len(used), 1)
             command, env = used[0]
             self.assertEqual(command[1:], ["--snapshot-ui", str(out / run_snapshots.LIGHT_USED), "--lang", "en",
-                                           "--light", "--demo", "--bottom"])
+                                           "--light", "--demo", "--bottom", "--crowded"])
             self.assertEqual(env["OPENROUTER_API_KEY"], run_snapshots.PLACEHOLDER_KEY)
             # Seeded with the same sample data as the dark scenarios, today included.
             usage = json.loads((out / f"{run_snapshots.LIGHT_USED}-data" / "usage.json").read_text(encoding="utf-8"))
@@ -1064,6 +1086,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 language, live = command[4], "--live" in command
                 self.assertEqual("--bottom" in command, language in ("en", "de") and not live, command)
                 self.assertEqual("--links" in command, language in ("de", "fr") and not live, command)
+                self.assertEqual("--crowded" in command, language == "en" and not live, command)
 
 
 class EvaluationFixtureChecks(unittest.TestCase):

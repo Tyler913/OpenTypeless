@@ -21,13 +21,14 @@ struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View { make(configuration) }
 }
 
-/// How a folded group's rows sit under its header (WO-35): their text where the header's title starts, past its icon
-/// tile (`RowMetrics.textInset`), with no icon of their own, and a hairline between them from there to the card's inset.
+/// How a folded group's rows sit under its header. On a sheet (round 11 §1) they are set in 16 (`Sheet.foldIndent`) with
+/// the same hairlines as every row, starting at the indent (the padded rows' own edge: a sheet's `CardDivider` takes no
+/// inset). Only the settings pages fold rows, and they are all sheets.
 enum FoldIndent {
-    /// The rows' leading padding, on top of their own inset.
-    static let rows = RowMetrics.textInset - RowMetrics.inset
-    /// A hairline's inset inside the padded rows: it starts where their text does.
-    static let divider = RowMetrics.inset
+    /// The rows' leading padding.
+    static let rows = Sheet.foldIndent
+    /// A hairline's inset inside the padded rows: none, it starts at the indent.
+    static let divider: CGFloat = 0
 }
 
 /// The header of a group of settings folded under one row (WO-29): its icon and title, a one-line summary while it's

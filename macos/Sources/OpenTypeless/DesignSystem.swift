@@ -646,8 +646,10 @@ extension EnvironmentValues {
         set { self[InSettingsFormKey.self] = newValue }
     }
 
-    /// True on a page of settings laid out as the app's own cards (`PageScaffold(cards:)`, WO-32): its rows lead with an
-    /// icon, so a `CardDivider` starts under their text.
+    /// True on a settings page's quiet sheet (round 11; `PageScaffold` sets it on General, Shortcut, Vocabulary & Style,
+    /// Apps, Providers and Models): the building blocks then draw the sheet's look (`Sheet`): a section is a label over
+    /// its rows with no card, a row has no icon and a hairline on its top, a `Card` is flat, a `Banner` is a tinted
+    /// outline, the switch is the sheet's. Elsewhere (Home, History, the panel, the onboarding) they keep their cards.
     var settingsCards: Bool {
         get { self[SettingsCardsKey.self] }
         set { self[SettingsCardsKey.self] = newValue }
@@ -688,10 +690,14 @@ private struct RowPadding: ViewModifier {
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
         if inForm {
             Section { content }
+        } else if onSheet {
+            // On a sheet (round 11) a card is flat: its rows stand on the page between their hairlines.
+            VStack(alignment: .leading, spacing: 0) { content }
         } else {
             let shape = RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous)
             VStack(alignment: .leading, spacing: 0) { content }
@@ -776,12 +782,19 @@ struct SectionTitle: View {
     let title: String
     var help: String? = nil
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
         HStack(spacing: 5) {
             if inForm {
                 // The form's own section-header style.
                 Text(title)
+            } else if onSheet {
+                // A quiet label (round 11): 13 pt medium in the secondary colour, no uppercase, no icon.
+                Text(title)
+                    .textStyle(.sectionLabel)
+                    .foregroundStyle(Sheet.secondary)
+                    .accessibilityAddTraits(.isHeader)
             } else {
                 // Primary ink in the headline weight, as System Settings heads its groups (WO-32), set in to the rows'
                 // own inset so the title stands over the rows' icons.
@@ -791,7 +804,7 @@ struct SectionTitle: View {
             }
             if let help { HelpTip(text: help, topic: title) }
         }
-        .padding(.leading, inForm ? 0 : RowMetrics.inset)
+        .padding(.leading, inForm || onSheet ? 0 : RowMetrics.inset)
     }
 }
 
@@ -803,6 +816,7 @@ struct CardSection<Content: View>: View {
     var footer: String? = nil
     @ViewBuilder var content: Content
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this section with no row in it (or none found in it).
@@ -826,6 +840,25 @@ struct CardSection<Content: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
+            .environment(\.landingSection, title)
+        } else if onSheet {
+            // Round 11: the label, 8, then the rows, with no card round them. The first row's hairline sits under the
+            // label (drawn here); the rows' own are the `CardDivider`s between them, so there is never a double line and
+            // none under the last row.
+            VStack(alignment: .leading, spacing: 0) {
+                heading
+                    .padding(.bottom, Sheet.labelGap)
+                SheetHairline()
+                VStack(alignment: .leading, spacing: 0) { content }
+                if let footer {
+                    Text(footer)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, Space.s)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .environment(\.landingSection, title)
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
@@ -855,6 +888,7 @@ struct CardRow<Trailing: View>: View {
     var help: String? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
     @Environment(\.landingSection) private var section
     @State private var hovering = false
@@ -863,6 +897,44 @@ struct CardRow<Trailing: View>: View {
     private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
 
     var body: some View {
+        if onSheet { sheetRow } else { cardRow }
+    }
+
+    /// On a sheet (round 11): no icon (`icon` stays in the API, for search and accessibility, but isn't drawn), the title
+    /// in `body`, an optional short description of up to two lines in `detail` (whole in a tooltip), the "?" with the full
+    /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
+    /// `CardDivider`'s. At least 36 tall.
+    private var sheetRow: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    Text(title)
+                        .textStyle(.body)
+                        .foregroundStyle(Sheet.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                }
+                if let subtitle {
+                    Text(subtitle)
+                        .textStyle(.detail)
+                        .foregroundStyle(Sheet.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(subtitle)
+                }
+            }
+            Spacer(minLength: Space.l)
+            trailing
+        }
+        .padding(.vertical, RowMetrics.sheetVerticalPadding)
+        .frame(minHeight: RowMetrics.sheetMinHeight)
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+
+    private var cardRow: some View {
         HStack(spacing: 0) {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
@@ -1061,9 +1133,14 @@ private struct InkSwitch: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.settingsCards) private var onSheet
 
-    /// Track width, track height and the knob's side for the control size.
+    /// Track width, track height and the knob's side for the control size. On a sheet (round 11 §2) a row's switch is
+    /// 28 × 16 with a 12 knob.
     private var metrics: (width: CGFloat, height: CGFloat, knob: CGFloat) {
+        if onSheet, controlSize == .regular || controlSize == .large {
+            return (Sheet.switchWidth, Sheet.switchHeight, Sheet.switchKnob)
+        }
         switch controlSize {
         case .mini: return (26, 15, 11)
         case .small: return (32, 18, 14)
@@ -1079,10 +1156,11 @@ private struct InkSwitch: View {
             withAnimation(Motion.reduced ? nil : Motion.quick) { configuration.isOn.toggle() }
         } label: {
             ZStack(alignment: on ? .trailing : .leading) {
-                Capsule().fill(on ? Brand.switchOn : Brand.switchOff)
+                // On a sheet: a calm green track with a light knob when on, a neutral track and knob when off, flat.
+                Capsule().fill(onSheet ? (on ? Sheet.accent : Sheet.switchOff) : (on ? Brand.switchOn : Brand.switchOff))
                 Circle()
-                    .fill(on ? Brand.onInk : Brand.switchOffKnob)
-                    .shadow(color: .black.opacity(on ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
+                    .fill(onSheet ? (on ? Sheet.onAccent : Sheet.switchOffKnob) : (on ? Brand.onInk : Brand.switchOffKnob))
+                    .shadow(color: .black.opacity(on || onSheet ? 0 : 0.18), radius: 1, x: 0, y: 0.5)
                     .frame(width: m.knob, height: m.knob)
                     .padding(inset)
             }
@@ -1106,7 +1184,11 @@ struct CardDivider: View {
     @Environment(\.settingsCards) private var cards
 
     var body: some View {
-        if !inForm {
+        if cards {
+            // On a sheet (round 11) the hairline on top of the next row: across the rows' whole width (a fold's rows are
+            // set in by their container, so theirs starts at the fold's indent). `inset` is for the cards elsewhere.
+            SheetHairline()
+        } else if !inForm {
             Rectangle()
                 .fill(Theme.hairline)
                 .frame(height: 1)
@@ -1236,9 +1318,28 @@ struct Banner<Trailing: View>: View {
     let text: String
     @ViewBuilder var trailing: Trailing
     @Environment(\.inSettingsForm) private var inForm
+    @Environment(\.settingsCards) private var onSheet
 
     var body: some View {
-        if inForm {
+        if onSheet {
+            // On a sheet (round 11): flat, a 1 px outline in the state's colour round the text, no fill.
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            HStack(alignment: .center, spacing: Sheet.controlGap) {
+                Image(systemName: symbol)
+                    .symbolRenderingMode(symbol == "exclamationmark.triangle.fill" ? SymbolRenderingMode.multicolor : SymbolRenderingMode.monochrome)
+                    .foregroundStyle(color)
+                    .font(.icon(IconSize.regular, weight: .semibold))
+                Text(text)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Space.s)
+                trailing
+            }
+            .padding(.horizontal, Space.m)
+            .padding(.vertical, Space.s)
+            .overlay(shape.strokeBorder(color.opacity(0.45), lineWidth: 1).allowsHitTesting(false))
+        } else if inForm {
             Section {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: symbol)
@@ -1341,6 +1442,258 @@ struct InkButtonStyle: ButtonStyle {
                 .opacity(isEnabled ? 1 : 0.4)
                 .onHover { hovering = $0 }
         }
+    }
+}
+
+// MARK: - The quiet sheet (round 11)
+
+/// The sheet's 1 px line (`sheet.hairline`): under a section's label and on top of every row after the first.
+struct SheetHairline: View {
+    var body: some View {
+        Rectangle()
+            .fill(Sheet.hairline)
+            .frame(height: 1)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A button on a sheet (round 11 §2): 26 tall, 8 pt corners, filled with `sheet.controlFill` (a step lighter under the
+/// pointer), no border, 13 pt text. `popUp` is a menu's look: the value in a softer colour and a small chevron after it.
+/// `prominent` fills it with the accent, for the one action that must stand out (Restart to update). `PageScaffold` sets
+/// it on every sheet, so a button there that names no style of its own takes it. Disabled, it fades to 40 %.
+struct SheetButtonStyle: ButtonStyle {
+    var popUp = false
+    var prominent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        SheetButtonBody(configuration: configuration, popUp: popUp, prominent: prominent)
+    }
+
+    private struct SheetButtonBody: View {
+        let configuration: Configuration
+        let popUp: Bool
+        let prominent: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+            let pressed = configuration.isPressed
+            HStack(spacing: Space.s) {
+                configuration.label
+                    .lineLimit(1)
+                if popUp {
+                    Image(systemName: "chevron.down")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .foregroundStyle(Sheet.secondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .textStyle(.body)
+            .foregroundStyle(prominent ? Sheet.onAccent : popUp ? Sheet.primary.opacity(0.8) : Sheet.primary)
+            .padding(.leading, popUp ? 10 : Space.m)
+            .padding(.trailing, popUp ? Space.s : Space.m)
+            .frame(height: Sheet.controlHeight)
+            .background {
+                if prominent {
+                    shape.fill(Sheet.accent.opacity(pressed ? 0.8 : hovering ? 0.9 : 1))
+                } else {
+                    shape.fill(hovering || pressed ? Sheet.controlFillHover : Sheet.controlFill)
+                        .overlay(shape.fill(Color.primary.opacity(pressed ? 0.06 : 0)))
+                }
+            }
+            .contentShape(shape)
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A link-like action on a sheet ("Check now", "Project page"): text only, secondary, `primary` under the pointer.
+struct SheetLinkButtonStyle: ButtonStyle {
+    var style: TextStyle = .detail
+
+    func makeBody(configuration: Configuration) -> some View {
+        LinkBody(configuration: configuration, style: style)
+    }
+
+    private struct LinkBody: View {
+        let configuration: Configuration
+        let style: TextStyle
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .textStyle(style)
+                .lineLimit(1)
+                .foregroundStyle(hovering || configuration.isPressed ? Sheet.primary : Sheet.secondary)
+                .padding(.horizontal, Space.xs)
+                .frame(minHeight: Sheet.controlHeight)
+                .contentShape(Rectangle())
+                .opacity(isEnabled ? 1 : 0.4)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
+/// A pop-up on a sheet (round 11 §2): the chosen value in a filled 26 pt button with a chevron, and the choices in a menu
+/// with a check at the chosen one. `options` is a picker's content, the same `Text(…).tag(…)` items (and `Divider()`s) as
+/// for a `Picker`. `value` is what the button shows: the chosen option's name. VoiceOver reads it as `title`, `value`.
+struct SheetPopUp<Value: Hashable, Options: View>: View {
+    let title: String
+    @Binding var selection: Value
+    let value: String
+    @ViewBuilder var options: Options
+
+    /// The longest a value runs in the button before it is cut in the middle ("MacBook Pro Mic…phone"), so a long device
+    /// name doesn't push the row's title aside. The whole name is in the menu and the tooltip.
+    static var longest: Int { 34 }
+
+    private var shown: String {
+        guard value.count > Self.longest else { return value }
+        let half = (Self.longest - 1) / 2
+        return String(value.prefix(half)) + "…" + String(value.suffix(Self.longest - 1 - half))
+    }
+
+    var body: some View {
+        Menu {
+            Picker(title, selection: $selection) { options }
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } label: {
+            Text(shown)
+        }
+        .menuStyle(.button)
+        .buttonStyle(SheetButtonStyle(popUp: true))
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(value)
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
+    }
+}
+
+/// A number on a sheet (round 11 §2): the figure in a filled 26 pt field with its unit inside it in the secondary colour
+/// ("97 wpm"), and small arrows that step it. Typing a number out of `range` keeps it inside.
+struct SheetNumberField: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    var step = 1
+    let unit: String
+
+    private var clamped: Binding<Int> {
+        Binding(get: { value }, set: { value = min(max($0, range.lowerBound), range.upperBound) })
+    }
+
+    var body: some View {
+        HStack(spacing: Space.xs) {
+            TextField(title, value: clamped, format: .number)
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.trailing)
+                .textStyle(.body, numeric: true)
+                .foregroundStyle(Sheet.primary)
+                .frame(width: CGFloat(max(2, String(range.upperBound).count)) * 8 + Space.xs)
+            Text(unit)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .accessibilityHidden(true)
+            Stepper(title, value: clamped, in: range, step: step)
+                .labelsHidden()
+                .controlSize(.mini)
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, Space.xs)
+        .frame(height: Sheet.controlHeight)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        .fixedSize()
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A status value at a row's end on a sheet ("✓ Allowed"): secondary text with a small check, no pill.
+struct SheetStatus: View {
+    let text: String
+    var symbol: String? = "checkmark"
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let symbol {
+                Image(systemName: symbol)
+                    .font(.icon(IconSize.small, weight: .medium))
+                    .accessibilityHidden(true)
+            }
+            Text(text).textStyle(.body).lineLimit(1)
+        }
+        .foregroundStyle(Sheet.secondary)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Two columns of a sheet's sections (round 11 §1): side by side and equal, `Sheet.gutter` apart, when the width it's
+/// given is at least `Sheet.twoColumnsFrom`; below that one column of at most `Sheet.singleColumnMax`, at the leading
+/// edge, the left sections first and then the right ones, `Space.xl` apart as sections are. Sections never split. Each
+/// column is a `VStack` of its sections, `Space.xl` apart. Landings and VoiceOver go left column first.
+///
+///     SheetColumns {
+///         CardSection(title: …) { … }      // left
+///     } right: {
+///         CardSection(title: …) { … }      // right
+///     }
+struct SheetColumns<Left: View, Right: View>: View {
+    @ViewBuilder var left: Left
+    @ViewBuilder var right: Right
+
+    var body: some View {
+        SheetColumnsLayout {
+            VStack(alignment: .leading, spacing: Space.xl) { left }
+            VStack(alignment: .leading, spacing: Space.xl) { right }
+        }
+    }
+}
+
+/// `SheetColumns`' layout: two subviews, the left column and the right one.
+struct SheetColumnsLayout: Layout {
+    /// The width of one column and whether the two stand side by side, for a width offered.
+    static func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
+        if width >= Sheet.twoColumnsFrom { return ((width - Sheet.gutter) / 2, true) }
+        return (min(width, Sheet.singleColumnMax), false)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
+        let (column, sideBySide) = Self.columns(for: offered)
+        let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
+        let height = sideBySide ? (heights.max() ?? 0) : stacked(heights)
+        return CGSize(width: offered, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (column, sideBySide) = Self.columns(for: bounds.width)
+        var y = bounds.minY
+        for (index, subview) in subviews.enumerated() {
+            let size = ProposedViewSize(width: column, height: nil)
+            if sideBySide {
+                let x = bounds.minX + CGFloat(index) * (column + Sheet.gutter)
+                subview.place(at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading, proposal: size)
+            } else {
+                let height = subview.sizeThatFits(size).height
+                subview.place(at: CGPoint(x: bounds.minX, y: y), anchor: .topLeading, proposal: size)
+                if height > 0 { y += height + Space.xl }
+            }
+        }
+    }
+
+    /// One column: the heights one under the other, `Space.xl` between those that aren't empty.
+    private func stacked(_ heights: [CGFloat]) -> CGFloat {
+        let shown = heights.filter { $0 > 0 }
+        return shown.reduce(0, +) + CGFloat(max(0, shown.count - 1)) * Space.xl
     }
 }
 

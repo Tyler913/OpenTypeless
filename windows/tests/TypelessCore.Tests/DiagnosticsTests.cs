@@ -69,7 +69,7 @@ public class DiagnosticsTests
                 Assert.True(parsed == null, $"{name}");
                 continue;
             }
-            var expected = new Diagnostics.UncleanExit(ms, (string?)item["detail"]);
+            var expected = new Diagnostics.UncleanExit(ms, (string?)item["detail"], (long?)item["responsive"]);
             Assert.True(expected == parsed, $"{name}: {parsed}");
             Assert.True((string)item["write"]! == Diagnostics.MarkerText(expected), $"{name}: written");
             Assert.True(expected == Diagnostics.ParseMarker(Diagnostics.MarkerText(expected)), $"{name}: round trip");
@@ -81,9 +81,76 @@ public class DiagnosticsTests
     {
         foreach (var item in List("visible"))
         {
-            var marker = new Diagnostics.UncleanExit((long)item!["markerMs"]!);
+            var marker = new Diagnostics.UncleanExit((long)item!["markerMs"]!, null, (long?)item["responsiveMs"]);
             var now = (long)item["nowMs"]!;
             Assert.True((bool)item["visible"]! == Diagnostics.UncleanExitVisible(marker, now), $"{now}");
+        }
+    }
+
+    [Fact]
+    public void Summaries()
+    {
+        foreach (var item in List("summaries"))
+        {
+            var exit = new Diagnostics.UncleanExit((long)item!["ms"]!, (string?)item["detail"], (long?)item["responsive"]);
+            Assert.Equal((string)item["text"]!, Diagnostics.UncleanExitSummary(exit));
+        }
+    }
+
+    [Fact]
+    public void LogDays()
+    {
+        foreach (var item in List("logDays"))
+        {
+            Assert.Equal((string)item!["day"]!, Diagnostics.LogDay((long)item["ms"]!, (int)item["offset"]!));
+        }
+        foreach (var item in List("logFileNames"))
+        {
+            var name = (string)item!["name"]!;
+            Assert.True((string?)item["day"] == Diagnostics.LogDayOfFile(name), name);
+            if ((string?)item["day"] is { } day) Assert.Equal(name, Diagnostics.LogFileName(day));
+        }
+    }
+
+    [Fact]
+    public void ExpiredLogs()
+    {
+        foreach (var item in List("expiredLogs"))
+        {
+            var names = item!["names"]!.AsArray().Select(n => (string)n!).ToList();
+            var expected = item["expired"]!.AsArray().Select(n => (string)n!).ToList();
+            Assert.Equal(expected, Diagnostics.ExpiredLogFiles(names, (long)item["nowMs"]!, (int)item["offset"]!));
+        }
+    }
+
+    [Fact]
+    public void LogWrites()
+    {
+        foreach (var item in List("logWrites"))
+        {
+            var expected = (string)item!["result"]! switch
+            {
+                "line" => Diagnostics.LogWrite.Line,
+                "fullNote" => Diagnostics.LogWrite.FullNote,
+                _ => Diagnostics.LogWrite.Nothing,
+            };
+            Assert.Equal(expected, Diagnostics.LogWriteFor((long)item["fileBytes"]!, (int)item["lineBytes"]!, (bool)item["noted"]!));
+        }
+    }
+
+    [Fact]
+    public void Hangs()
+    {
+        foreach (var item in List("hangs"))
+        {
+            var seconds = (double)item!["seconds"]!;
+            var lines = (int)item["lines"]!;
+            Assert.True((bool)item["due"]! == Diagnostics.HangLineDue(seconds, lines), $"{seconds} s after {lines}");
+        }
+        foreach (var item in List("hangMessages"))
+        {
+            Assert.Equal((string)item!["text"]!, Diagnostics.HangMessage((string)item["thread"]!, (double)item["seconds"]!,
+                                                                       (string?)item["step"], (double?)item["stepSeconds"]));
         }
     }
 
@@ -180,7 +247,7 @@ public class DiagnosticsTests
         }
         if (json["uncleanExit"] is JsonObject exit)
         {
-            input.UncleanExit = new Diagnostics.UncleanExit((long)exit["ms"]!, (string?)exit["detail"]);
+            input.UncleanExit = new Diagnostics.UncleanExit((long)exit["ms"]!, (string?)exit["detail"], (long?)exit["responsive"]);
         }
         foreach (var d in json["dictations"]?.AsArray() ?? new JsonArray())
         {

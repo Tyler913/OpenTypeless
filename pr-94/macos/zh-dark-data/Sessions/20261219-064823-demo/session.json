@@ -1,0 +1,11 @@
+{
+  "id": "20261219-064823-demo",
+  "date": "2026-12-19T06:48:23Z",
+  "duration": 38,
+  "status": "done",
+  "rawText": "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel",
+  "polishedText": "A few things for the release:\n\n- Update the changelog\n- Tag the build\n- Post the notes in the channel",
+  "chunkTexts": {},
+  "cost": 0.0019,
+  "counted": true
+}

@@ -1,0 +1,48 @@
+### Native UI rendering smoke test
+
+English + Chinese + German + French × light + dark, and en-light-used (English, light, with the sample data the dark ones have); 9 scenarios, 36–43 images each: every Settings page at the default size and at the minimum (`narrow-*`), Home and History wide too (`wide-*`), each captured after resizing one window; in English and German the long pages scrolled to their end too (`bottom-*`), each checked to differ from its first screen; finding a setting, the search with its results (`search-*`) and General landed on a row far down (`landed-*`, checked to differ from its first screen); in German and French the Shortcut page's links at the minimum size, the disclosure's header at the top (`links-*`), checked the same way against the page's `narrow-*` picture. This does not test clicks or compare visual baselines. A contact sheet per scenario (`contact-<scenario>.png`) is at the root of the snapshots artifact.
+
+All 358 images decoded and contained visible content.
+
+
+#### Live (best effort)
+
+en-light-live, en-dark-live: captured by the window server, 27 images each: real Liquid Glass, and every titled window (Settings, onboarding, the Scratchpad) as the key window of the active app. The app waits for that before each capture, and every Settings picture must have a red close button. The HUD is borderless and never key; `popover-live.png` is the real panel under a status item; `search-en.png` is a query typed into the real window's search field while it has the focus, and `landed-en.png` that window landed on Preferences › Language (checked to differ from General's first screen); the app leaves either out, reported missing here, rather than capture it in the background. A window that isn't key fails the run; anything else here is reported, not required.
+
+All 54 images decoded and contained visible content, every titled window key.
+
+
+#### Sidebar flicker burst (report only)
+
+The settings window opened from the real menu-bar panel (twice: made, then reopened), the sidebar captured about every 16 ms from 0.25 s before the click to 1.5 s after it; times are from the click. A swing is a frame whose mean per-pixel luminance difference from the one before is at least 4 (or whose mean moved 3); a reversal is a swing back within a few frames. `-legacy` is 2.14.1's behaviour, for comparison. Frames, `frames.csv`, `states.csv`, `analysis.csv` and `burst.log` are in `<run>/flicker/`.
+
+**en-dark-flicker**
+- mode: WO-36
+- strip: `flicker-en-dark-flicker.png`
+- open 1: 28 frames at about 28 fps, mean luminance 28–28; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -245 ms start: active=1, visible=0, key=0, first_responder=, highlight=, table_style=, resets=0, panel=1; +27 ms active 1→0, panel 1→0; +479 ms active 0→1, visible 0→1, key 0→1, first_responder →SwiftUIOutlineListView, highlight →-1, table_style →3, resets 0→1
+- open 2: 39 frames at about 29 fps, mean luminance 28–28; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -216 ms start: active=1, visible=0, key=0, first_responder=SwiftUIOutlineListView, highlight=-1, table_style=3, resets=1, panel=1; +140 ms visible 0→1, key 0→1, panel 1→0
+
+**en-dark-flicker-legacy**
+- mode: legacy (2.14.1's probe and order)
+- strip: `flicker-en-dark-flicker-legacy.png`
+- open 1: 35 frames at about 34 fps, mean luminance 26–28; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -223 ms start: active=1, visible=0, key=0, first_responder=, highlight=, table_style=, resets=0, panel=1; +47 ms active 1→0, panel 1→0; +461 ms active 0→1, visible 0→1, key 0→1, first_responder →SwiftUIOutlineListView, highlight →-1, table_style →3, resets 0→1
+- open 2: 39 frames at about 28 fps, mean luminance 28–28; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -224 ms start: active=1, visible=0, key=0, first_responder=SwiftUIOutlineListView, highlight=-1, table_style=3, resets=1, panel=1; +140 ms visible 0→1, key 0→1, panel 1→0
+
+**en-light-flicker**
+- mode: WO-36
+- strip: `flicker-en-light-flicker.png`
+- open 1: 25 frames at about 26 fps, mean luminance 236–236; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -223 ms start: active=1, visible=0, key=0, first_responder=, highlight=, table_style=, resets=0, panel=1; +43 ms active 1→0, panel 1→0; +423 ms active 0→1, visible 0→1, key 0→1, first_responder →SwiftUIOutlineListView, highlight →-1, table_style →3, resets 0→1
+- open 2: 38 frames at about 29 fps, mean luminance 236–236; 0 swings, 0 reversals: **steady**
+  - swings: none
+  - states: -246 ms start: active=1, visible=0, key=0, first_responder=SwiftUIOutlineListView, highlight=-1, table_style=3, resets=1, panel=1; +163 ms visible 0→1, key 0→1, panel 1→0
+

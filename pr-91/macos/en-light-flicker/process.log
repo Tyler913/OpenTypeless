@@ -1,0 +1,8 @@
+flicker: mode: WO-36
+flicker: macOS Version 26.7.3 (Build 25G342)
+flicker: open 1: before the click: app active true, panel shown true, panel key true, window not made yet
+flicker: open 1: capturing the sidebar at x 40, y 75, 220 × 612 pt from 423 ms
+flicker: open 1: 25 frames, 0 captures failed, highlight put back 1 times so far
+flicker: open 2: before the click: app active true, panel shown true, panel key true, window made
+flicker: open 2: capturing the sidebar at x 40, y 75, 220 × 612 pt from 163 ms
+flicker: open 2: 38 frames, 0 captures failed, highlight put back 1 times so far

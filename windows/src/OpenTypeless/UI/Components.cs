@@ -783,11 +783,11 @@ public static class UiLines
 public static class StrengthText
 {
     /// <summary>What the clean-up does at <paramref name="strength"/>, in a line.</summary>
-    public static string Line(PolishStrength strength) => strength switch
+    public static string Line(TypelessCore.PolishStrength strength) => strength switch
     {
-        PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
-        PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
-        PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
+        TypelessCore.PolishStrength.Off => L("按识别结果直接插入", "Text goes in as recognised"),
+        TypelessCore.PolishStrength.Light => L("只修标点、口头禅和明确的口误", "Only punctuation, fillers and clear slips"),
+        TypelessCore.PolishStrength.Polished => L("把口语顺成书面文字，意思不变", "Smooths speech into written prose, same meaning"),
         _ => L("去掉口头禅和自我修正，自动分段、整理成列表", "Removes fillers and false starts, adds paragraphs and lists"),
     };
 
@@ -796,21 +796,21 @@ public static class StrengthText
           "Light: punctuation and capitalisation, fillers, stutters and explicit self-corrections, and recognition errors it's sure of; the rest as you said it. Standard: also corrections without a “no wait” and verbal padding, mends what that leaves broken, and adds paragraphs and lists. Polished: also tightens wordy speech and fixes grammar so it reads as written, keeping your meaning and every fact, number and name, and adding nothing. Apps can have their own on the Apps page.");
 
     /// <summary>The sample sentence as it goes in at <paramref name="strength"/>.</summary>
-    public static string Result(PolishStrength strength) => strength switch
+    public static string Result(TypelessCore.PolishStrength strength) => strength switch
     {
-        PolishStrength.Off => UiLines.StrengthSampleRaw,
-        PolishStrength.Standard => UiLines.StrengthSampleStandard,
-        PolishStrength.Polished => UiLines.StrengthSamplePolished,
+        TypelessCore.PolishStrength.Off => UiLines.StrengthSampleRaw,
+        TypelessCore.PolishStrength.Standard => UiLines.StrengthSampleStandard,
+        TypelessCore.PolishStrength.Polished => UiLines.StrengthSamplePolished,
         _ => UiLines.StrengthSampleLight,
     };
 
     /// <summary>The sample at <paramref name="strength"/>, the words it drops struck through; Off, as said.</summary>
-    public static TextBlock Sample(PolishStrength strength)
+    public static TextBlock Sample(TypelessCore.PolishStrength strength)
     {
         var result = Result(strength);
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Sheet.PrimaryBrush };
         Ui.Style(text, TextRole.RowTitle);
-        var segments = strength == PolishStrength.Off ? null : CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
+        var segments = strength == TypelessCore.PolishStrength.Off ? null : TypelessCore.CleanupDiff.Diff(UiLines.StrengthSampleRaw, result, ignoringCase: true);
         if (segments == null)
         {
             text.Text = result;
@@ -820,7 +820,7 @@ public static class StrengthText
             for (var i = 0; i < segments.Count; i++)
             {
                 var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
-                if (segments[i].Kind == CleanupDiff.Kind.Removed)
+                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed)
                 {
                     run.Foreground = Sheet.SecondaryBrush;
                     run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;

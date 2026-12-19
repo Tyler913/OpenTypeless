@@ -7334,24 +7334,6 @@
     "fr": "Enregistrements : {0}",
     "de": "Aufnahmen: {0}"
   },
-  "Right": {
-    "ja": "右",
-    "ko": "오른쪽",
-    "es": "derecha",
-    "pt": "direita",
-    "ru": "правый",
-    "fr": "droite",
-    "de": "rechts"
-  },
-  "Left": {
-    "ja": "左",
-    "ko": "왼쪽",
-    "es": "izquierda",
-    "pt": "esquerda",
-    "ru": "левый",
-    "fr": "gauche",
-    "de": "links"
-  },
   "Right {0}": {
     "ja": "右{0}",
     "ko": "오른쪽 {0}",
@@ -7837,5 +7819,41 @@
     "ru": "Сначала идут ваши провайдеры: откройте любой, чтобы ввести ключ и адрес, проверить его или удалить. Остальные — в разделе «Добавить провайдера»: кнопка «Добавить» помещает провайдера на страницу, как и «Добавить провайдера» вверху.",
     "fr": "Vos fournisseurs viennent en premier : ouvrez-en un pour saisir sa clé et son adresse, le tester ou le retirer. Les autres sont sous Ajouter un fournisseur : Ajouter le place sur la page, comme Ajouter un fournisseur en haut.",
     "de": "Deine Anbieter stehen oben: Öffne einen, um Schlüssel und Adresse einzugeben, ihn zu testen oder zu entfernen. Die übrigen stehen unter „Anbieter hinzufügen“: „Hinzufügen“ holt einen auf die Seite, ebenso „Anbieter hinzufügen“ oben."
+  },
+  "How it works": {
+    "ja": "使い方",
+    "ko": "사용 방법",
+    "es": "Cómo funciona",
+    "pt": "Como funciona",
+    "ru": "Как это работает",
+    "fr": "Fonctionnement",
+    "de": "So funktioniert’s"
+  },
+  "Record": {
+    "ja": "記録",
+    "ko": "기록",
+    "es": "Grabar",
+    "pt": "Gravar",
+    "ru": "Записать",
+    "fr": "Enregistrer",
+    "de": "Aufnehmen"
+  },
+  "Before": {
+    "ja": "変更前",
+    "ko": "변경 전",
+    "es": "Antes",
+    "pt": "Antes",
+    "ru": "До",
+    "fr": "Avant",
+    "de": "Vorher"
+  },
+  "After": {
+    "ja": "変更後",
+    "ko": "변경 후",
+    "es": "Después",
+    "pt": "Depois",
+    "ru": "После",
+    "fr": "Après",
+    "de": "Nachher"
   }
 }

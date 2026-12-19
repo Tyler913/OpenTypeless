@@ -10,17 +10,6 @@ import UniformTypeIdentifiers
 // rows, the provider picker, the model ID field with its browse menu, OpenRouter's host row, and small formatting
 // extensions History, Home and the menu-bar panel use too.
 
-/// Lets a view switch between two button styles at runtime.
-struct AnyPrimitiveButtonStyle: PrimitiveButtonStyle {
-    private let make: (Configuration) -> AnyView
-
-    init<S: PrimitiveButtonStyle>(_ style: S) {
-        make = { AnyView(style.makeBody(configuration: $0)) }
-    }
-
-    func makeBody(configuration: Configuration) -> some View { make(configuration) }
-}
-
 /// How a folded group's rows sit under its header. On a sheet (round 11 §1) they are set in 16 (`Sheet.foldIndent`) with
 /// the same hairlines as every row, starting at the indent (the padded rows' own edge: a sheet's `CardDivider` takes no
 /// inset). Only the settings pages fold rows, and they are all sheets.

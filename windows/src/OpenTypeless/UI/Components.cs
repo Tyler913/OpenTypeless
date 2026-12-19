@@ -64,7 +64,7 @@ public static class PageHue
 
     /// <summary>
     /// The page's one-line description under its masthead title (<c>PageBase.Masthead</c>). Home and History have heads
-    /// of their own: empty for Home, and History's line counts its dictations (<see cref="HistorySubtitle"/>).
+    /// of their own: empty for Home, and History's, its own count of dictations.
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
@@ -76,9 +76,6 @@ public static class PageHue
         SettingsPage.Models => L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up"),
         _ => "",
     };
-
-    /// <summary>History's head line: "2,159 dictations · 90 KB", with both figures already formatted for the UI language.</summary>
-    public static string HistorySubtitle(string count, string size) => L($"{count} 条听写 · {size}", $"{count} dictations · {size}");
 }
 
 /// <summary>
@@ -865,157 +862,19 @@ public sealed class SetupChecklist : UserControl
     }
 }
 
-/// <summary>Where the dictation capsule sits, as <see cref="PicturePicker"/> draws it: the capsule picker's three pictures.</summary>
-public enum CapsulePicture { Bottom, Top, NearText }
-
-public static class CapsulePictures
-{
-    public static string Title(this CapsulePicture picture) => picture switch
-    {
-        CapsulePicture.Bottom => L("底部", "Bottom"),
-        CapsulePicture.Top => L("顶部", "Top"),
-        _ => L("文字旁", "Near the text"),
-    };
-}
-
-/// <summary>
-/// A radio group of small drawn pictures, each with its name under it (round 9: where the capsule sits): a
-/// <see cref="RadioButtons"/> group of radio buttons re-templated to their content, so the arrow keys move the choice and
-/// Narrator hears "Bottom, selected, 1 of 3". The picked one has a 2 px ink ring.
-/// </summary>
-public sealed class PicturePicker : UserControl
-{
-    public const double PictureWidth = 88;
-    public const double PictureHeight = 56;
-
-    private readonly RadioButtons _group = new();
-    private readonly List<(Border Ring, TextBlock Label)> _looks = [];
-
-    /// <summary>The index of the picked picture, as the user picks it.</summary>
-    public event EventHandler<int>? Picked;
-
-    public PicturePicker(IReadOnlyList<CapsulePicture> pictures, int selected, string name, IReadOnlyList<string>? titles = null)
-    {
-        _group.MaxColumns = Math.Max(1, pictures.Count);
-        _group.Resources["RadioButtonsTopHeaderMargin"] = new Thickness(0);
-        for (var i = 0; i < pictures.Count; i++)
-        {
-            var title = titles != null && i < titles.Count ? titles[i] : pictures[i].Title();
-            var ring = new Border
-            {
-                Padding = new Thickness(Space.XS),
-                CornerRadius = new CornerRadius(Radius.Control + Space.XS),
-                BorderBrush = Brand.InkBrush,
-                Child = Picture(pictures[i]),
-            };
-            var label = Ui.Text(title, TextRole.Caption);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            _looks.Add((ring, label));
-            var button = new RadioButton
-            {
-                Template = BareTemplate(),
-                MinWidth = 0,
-                Padding = new Thickness(0),
-                Content = new StackPanel { Spacing = Space.XS, Children = { ring, label } },
-            };
-            AutomationProperties.SetName(button, title);
-            AutomationProperties.SetPositionInSet(button, i + 1);
-            AutomationProperties.SetSizeOfSet(button, pictures.Count);
-            _group.Items.Add(button);
-        }
-        _group.SelectedIndex = selected;
-        AutomationProperties.SetName(_group, name);
-        _group.SelectionChanged += (_, _) =>
-        {
-            Show();
-            if (_group.SelectedIndex >= 0) Picked?.Invoke(this, _group.SelectedIndex);
-        };
-        Show();
-        Content = _group;
-    }
-
-    public int SelectedIndex
-    {
-        get => _group.SelectedIndex;
-        set { _group.SelectedIndex = value; Show(); }
-    }
-
-    private void Show()
-    {
-        for (var i = 0; i < _looks.Count; i++)
-        {
-            var picked = i == _group.SelectedIndex;
-            _looks[i].Ring.BorderThickness = new Thickness(picked ? 2 : 0);
-            _looks[i].Ring.Padding = new Thickness(picked ? 2 : Space.XS);
-            _looks[i].Label.Foreground = picked ? Ui.Primary : Ui.Secondary;
-        }
-    }
-
-    /// <summary>A screen in miniature: a few lines of text and the capsule where the picture puts it.</summary>
-    private static FrameworkElement Picture(CapsulePicture picture)
-    {
-        var lines = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(Space.S, 0, Space.S, 0) };
-        lines.Children.Add(Line(52));
-        lines.Children.Add(Line(40));
-        var last = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, Children = { Line(28) } };
-        if (picture == CapsulePicture.NearText) last.Children.Add(Capsule());
-        lines.Children.Add(last);
-        var grid = new Grid { Width = PictureWidth, Height = PictureHeight, Children = { lines } };
-        if (picture != CapsulePicture.NearText)
-        {
-            var capsule = Capsule();
-            capsule.HorizontalAlignment = HorizontalAlignment.Center;
-            capsule.VerticalAlignment = picture == CapsulePicture.Top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            capsule.Margin = new Thickness(0, Space.XS, 0, Space.XS);
-            grid.Children.Add(capsule);
-        }
-        var screen = new Border
-        {
-            CornerRadius = new CornerRadius(Radius.Control),
-            Background = Palette.Theme("ControlFillColorSecondaryBrush"),
-            BorderBrush = Palette.Theme("CardStrokeColorDefaultBrush"),
-            BorderThickness = new Thickness(1),
-            Child = grid,
-        };
-        AutomationProperties.SetAccessibilityView(screen, AccessibilityView.Raw);
-        return screen;
-    }
-
-    private static Rectangle Line(double width)
-    {
-        var line = new Rectangle { Width = width, Height = 4, RadiusX = 2, RadiusY = 2, HorizontalAlignment = HorizontalAlignment.Left };
-        line.Loaded += (_, _) => line.Fill = Brand.TileBrush(Brand.ThemeOf(line));
-        return line;
-    }
-
-    private static Rectangle Capsule() =>
-        new() { Width = 24, Height = 8, RadiusX = 4, RadiusY = 4, Fill = HudColors.Brush(HudColors.Fill) };
-
-    private static ControlTemplate BareTemplate() => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
-        "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" TargetType=\"RadioButton\">" +
-        "<ContentPresenter Content=\"{TemplateBinding Content}\" Background=\"Transparent\"/>" +
-        "</ControlTemplate>");
-}
-
 /// <summary>
 /// Short words the round 9 pages share, so both platforms say the same (docs/evolution/research/design-direction-round9.md
 /// §5.5). Each later order uses the ones its pages show.
 /// </summary>
 public static class UiLines
 {
-    /// <summary>Models' pipeline: where it starts and where it ends.</summary>
-    public static string PipelineVoice => L("语音", "Voice");
-    public static string PipelineCursor => L("你的光标", "Your cursor");
     /// <summary>Providers.</summary>
     public static string AddProvider => L("添加服务商", "Add a provider");
     public static string Failing => L("连接失败", "Failing");
-    public static string ConnectedCount(string count) => L($"已连接 {count} 个", $"{count} connected");
     /// <summary>General's About card.</summary>
     public static string OpenSourceLicence => L("开源 · MIT 许可", "Open source · MIT licence");
     /// <summary>Home's first run, under the hotkey line.</summary>
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
-    /// <summary>Vocabulary's empty state.</summary>
-    public static string VocabularyEmpty => L("添加人名、产品名、行话", "Add names, products, jargon");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");

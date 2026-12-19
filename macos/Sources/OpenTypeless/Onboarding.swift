@@ -54,25 +54,6 @@ enum Onboarding {
         settings.polishModel = models.chat
     }
 
-    /// A provider tile's monogram (round 9 §4.8's letters): two where one would leave OpenRouter and OpenAI alike.
-    /// The same letters on Windows (`Onboarding.MarkLetters`).
-    static func markLetters(_ id: ProviderID) -> String {
-        switch id {
-        case .openrouter: return "OR"
-        case .openai: return "OA"
-        case .groq: return "Gq"
-        case .siliconflow: return "SF"
-        default: return Monogram.letters(id.displayName)
-        }
-    }
-
-    /// Who makes a model, for its monogram in the summary: the part of the ID before "/" ("microsoft" in
-    /// "microsoft/mai-transcribe-2"), or the provider itself when the ID has none.
-    static func maker(of model: String, provider: ProviderID) -> String {
-        guard let slash = model.firstIndex(of: "/"), slash != model.startIndex else { return provider.rawValue }
-        return String(model[..<slash])
-    }
-
     /// The shortcut as one large key: a combination's last key with the others under it ("Space" over "⌥ +"), a
     /// one-sided modifier's key with its side under it ("⌘" over "Right"), or the key alone ("Fn").
     static func largeKey(_ caps: [String]) -> (text: String, detail: String?) {

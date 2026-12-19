@@ -1397,9 +1397,6 @@ public sealed class CardRow : UserControl
     public const double GlyphSide = 20; // metric: row.glyph
     /// <summary>Between the glyph and the title.</summary>
     public const double GlyphGap = 12; // metric: row.glyphGap
-    /// <summary>The old names of <see cref="GlyphSide"/> and <see cref="GlyphGap"/>, which pages still lay out by.</summary>
-    public const double TileSide = GlyphSide;
-    public const double TileGap = GlyphGap;
     /// <summary>Where the text starts in a row with a glyph: a section's hairline under it starts here (48).</summary>
     public const double TextInsetWithIcon = Inset + GlyphSide + GlyphGap;
     /// <summary>The row's height at least, with a title alone and with a line under it.</summary>
@@ -1492,8 +1489,6 @@ public sealed class CardRow : UserControl
         }
     }
 
-    /// <summary>Where the row's text starts: past the tile when there is an icon, at the row's edge on a sheet.</summary>
-    public double TextInset => _sheet ? 0 : _glyph.Length > 0 ? TextInsetWithIcon : Inset;
 
     /// <summary>
     /// The quiet sheet's row (round 11 §1): no icon, no inset, at least <see cref="Sheet.RowMinHeight"/> tall with
@@ -1941,46 +1936,6 @@ public sealed class KeyCaps : UserControl
             });
         }
         Content = row;
-    }
-}
-
-public sealed class StatusPill : UserControl
-{
-    private readonly Ellipse _dot = new() { Width = 6, Height = 6, VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _text = Ui.Text("", TextRole.Caption);
-    private readonly Border _border = new() { CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 2, 8, 3) };
-    private Tint _tint = Tint.Green;
-
-    public StatusPill()
-    {
-        _text.FontWeight = FontWeights.SemiBold; // a weight variant of Caption, never another size
-        _border.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, Children = { _dot, _text } };
-        _border.VerticalAlignment = VerticalAlignment.Center;
-        Content = _border;
-        Update();
-    }
-
-    public StatusPill(string text, Tint tint) : this()
-    {
-        Text = text;
-        Tint = tint;
-    }
-
-    public string Text { get => _text.Text; set => _text.Text = value; }
-    public Tint Tint { get => _tint; set { _tint = value; Update(); } }
-
-    private void Update()
-    {
-        if (_tint == Tint.Secondary)
-        {
-            _dot.Fill = Ui.Secondary;
-            _text.Foreground = Ui.Secondary;
-            _border.Background = Palette.Theme("ControlFillColorSecondaryBrush");
-            return;
-        }
-        _dot.Fill = Palette.Brush(_tint);
-        _text.Foreground = Palette.Brush(_tint);
-        _border.Background = Palette.Brush(_tint, 0.13);
     }
 }
 

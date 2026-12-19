@@ -408,8 +408,6 @@ enum Theme {
     static let cardRadius: CGFloat = Radius.card
     /// How wide a page of settings gets: past this, rows only put more space between a title and its control.
     static let formWidth: CGFloat = 720
-    /// How wide Home gets: past this, its figures and lists only drift apart.
-    static let dashboardWidth: CGFloat = 900
     /// The fill of a card (round 9): `surface.card`, white in Light mode, raised off the settings window's `canvas`.
     /// Opaque, so that what stays put in a card while its rows scroll (History's day headings) can be filled with it too.
     static let cardFill = Surface.card
@@ -1310,23 +1308,6 @@ struct KeyCaps: View {
         HStack(spacing: large ? Space.s : Space.xs) {
             ForEach(Array(caps.enumerated()), id: \.offset) { _, cap in KeyCap(text: cap, large: large) }
         }
-    }
-}
-
-struct StatusPill: View {
-    let text: String
-    let color: Color
-    var pulsing = false
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 6, height: 6)
-            Text(text).font(TextStyle.caption.font().weight(.medium)) // a weight variant of caption, never another size
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(color.opacity(0.13)))
-        .foregroundStyle(color)
     }
 }
 

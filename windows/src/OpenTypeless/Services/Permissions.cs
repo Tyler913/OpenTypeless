@@ -40,7 +40,6 @@ public static class Permissions
 
     public static void OpenMicrophoneSettings() => Open("ms-settings:privacy-microphone");
 
-    public static void OpenStartupAppsSettings() => Open("ms-settings:startupapps");
 
     public static void Open(string uri)
     {

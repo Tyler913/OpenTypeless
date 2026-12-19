@@ -51,7 +51,7 @@ enum PageHue {
     }
 
     /// The page's one-line description under its masthead title (`PageScaffold(masthead:)`). Home and History have heads
-    /// of their own: empty for Home, and History's line counts its dictations (`historySubtitle`).
+    /// of their own: empty for Home, and History's, its own count of dictations.
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
@@ -62,11 +62,6 @@ enum PageHue {
         case .providers: return L("录音和文字发给谁，用你自己的 API Key", "Where your audio and text go, with your own API keys")
         case .models: return L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up")
         }
-    }
-
-    /// History's head line: "2,159 dictations · 90 KB", with both figures already formatted for the UI language.
-    static func historySubtitle(count: String, size: String) -> String {
-        L("\(count) 条听写 · \(size)", "\(count) dictations · \(size)")
     }
 }
 
@@ -758,126 +753,18 @@ struct ProgressRing: View {
     }
 }
 
-// MARK: - Picture picker
-
-/// Where the dictation capsule sits, as `PicturePicker` draws it: the capsule picker's three pictures.
-enum CapsulePicture: Hashable, CaseIterable {
-    case bottom, top, nearText
-
-    var title: String {
-        switch self {
-        case .bottom: return L("底部", "Bottom")
-        case .top: return L("顶部", "Top")
-        case .nearText: return L("文字旁", "Near the text")
-        }
-    }
-}
-
-enum PicturePickerMetrics {
-    static let width: CGFloat = 88
-    static let height: CGFloat = 56
-}
-
-/// A radio group of small drawn pictures, each with its name under it (round 9: where the capsule sits). The picked one
-/// has a 2 pt ink ring. VoiceOver reads each as a button, "selected" on the picked one.
-struct PicturePicker<Value: Hashable>: View {
-    struct Option: Identifiable {
-        let value: Value
-        let picture: CapsulePicture
-        var title: String? = nil
-
-        var id: Value { value }
-    }
-
-    @Binding var selection: Value
-    let options: [Option]
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Space.m) {
-            ForEach(options) { option in
-                let picked = option.value == selection
-                Button {
-                    withAnimation(Motion.reduced ? nil : Motion.quick) { selection = option.value }
-                } label: {
-                    VStack(spacing: Space.xs) {
-                        Thumbnail(picture: option.picture)
-                            .overlay {
-                                if picked {
-                                    RoundedRectangle(cornerRadius: Radius.control + Space.xs, style: .continuous)
-                                        .strokeBorder(Brand.ink, lineWidth: 2)
-                                        .padding(-Space.xs)
-                                }
-                            }
-                        Text(option.title ?? option.picture.title)
-                            .textStyle(.caption)
-                            .foregroundStyle(picked ? HierarchicalShapeStyle.primary : HierarchicalShapeStyle.secondary)
-                            .lineLimit(1)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(option.title ?? option.picture.title)
-                .accessibilityAddTraits(picked ? .isSelected : [])
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    /// A screen in miniature: a few lines of text and the capsule where the option puts it.
-    private struct Thumbnail: View {
-        let picture: CapsulePicture
-
-        var body: some View {
-            let screen = RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-            ZStack(alignment: picture == .top ? .top : .bottom) {
-                screen.fill(Theme.canvas)
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    line(width: 52)
-                    line(width: 40)
-                    HStack(spacing: 2) {
-                        line(width: 28)
-                        if picture == .nearText { capsule }
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.s)
-                if picture != .nearText {
-                    capsule.padding(.vertical, Space.xs)
-                }
-            }
-            .frame(width: PicturePickerMetrics.width, height: PicturePickerMetrics.height)
-            .overlay(screen.strokeBorder(Theme.cardBorder, lineWidth: 1))
-            .accessibilityHidden(true)
-        }
-
-        private func line(width: CGFloat) -> some View {
-            Capsule().fill(Brand.tile).frame(width: width, height: 4)
-        }
-
-        private var capsule: some View {
-            Capsule().fill(HUDColors.fill).frame(width: 24, height: 8)
-        }
-    }
-}
-
 // MARK: - Shared words
 
 /// Short words the round 9 pages share, so both platforms say the same (docs/evolution/research/design-direction-round9.md
 /// §5.5). Each later order uses the ones its pages show.
 enum UiLines {
-    /// Models' pipeline: where it starts and where it ends.
-    static var pipelineVoice: String { L("语音", "Voice") }
-    static var pipelineCursor: String { L("你的光标", "Your cursor") }
     /// Providers.
     static var addProvider: String { L("添加服务商", "Add a provider") }
     static var failing: String { L("连接失败", "Failing") }
-    static func connectedCount(_ count: String) -> String { L("已连接 \(count) 个", "\(count) connected") }
     /// General's About card.
     static var openSourceLicence: String { L("开源 · MIT 许可", "Open source · MIT licence") }
     /// Home's first run, under the hotkey line.
     static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
-    /// Vocabulary's empty state.
-    static var vocabularyEmpty: String { L("添加人名、产品名、行话", "Add names, products, jargon") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }

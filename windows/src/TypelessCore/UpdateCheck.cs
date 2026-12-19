@@ -101,7 +101,6 @@ public static class UpdateCheck
 {
     public const string Repository = "Tyler913/OpenTypeless";
     public static readonly Uri ReleasesUrl = new($"https://api.github.com/repos/{Repository}/releases?per_page=30");
-    public static readonly Uri ReleasesPageUrl = new($"https://github.com/{Repository}/releases");
 
     /// <summary>The file-name suffix of this platform's zip: <c>windows-x64</c> or <c>windows-arm64</c>.</summary>
     public static string WindowsPlatform(bool arm64) => arm64 ? "windows-arm64" : "windows-x64";

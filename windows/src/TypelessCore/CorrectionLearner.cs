@@ -227,8 +227,6 @@ public static class CorrectionLearner
         return (left, right);
     }
 
-    internal static bool IsLearnable(Correction c, Func<string, bool> isCommonWord) => Rejection(c, isCommonWord) == null;
-
     /// <summary>Why a replacement isn't learned, or null when it is.</summary>
     internal static string? Rejection(Correction c, Func<string, bool> isCommonWord)
     {

@@ -263,6 +263,8 @@ final class HotkeyMonitor {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var retryTimer: Timer?
+    /// Checks every few seconds that macOS hasn't turned the tap off without a `tapDisabledBy…` event (see `checkTap`).
+    private var healthTimer: Timer?
     private var isDown = false
     /// When the hotkey last went down, by the key event's own time.
     private var pressedAt: TimeInterval = 0
@@ -316,7 +318,26 @@ final class HotkeyMonitor {
         CGEvent.tapEnable(tap: tap, enable: true)
         installMouseTap()
         isRunning = true
+        AppLog.info("hotkey", "event tap installed")
+        healthTimer?.invalidate()
+        healthTimer = Timer.scheduledTimer(withTimeInterval: Self.healthInterval, repeats: true) { [weak self] _ in
+            self?.checkTap(reason: nil)
+        }
         return true
+    }
+
+    /// How often `checkTap` runs on its own.
+    static let healthInterval: TimeInterval = 3
+
+    /// Turns the key tap back on if macOS has turned it off. macOS sends `tapDisabledByTimeout` when it does, but only
+    /// once the main thread takes events again, and not at all after some wakes and fast user switches: then every key on
+    /// the Mac would go by unseen and the hotkey would look dead. On the main thread, every `healthInterval` and after a
+    /// wake or an unlock (`reason`, for the log).
+    func checkTap(reason: String?) {
+        guard isRunning, let tap, !CGEvent.tapIsEnabled(tap: tap) else { return }
+        CGEvent.tapEnable(tap: tap, enable: true)
+        AppLog.info("hotkey", "event tap was off without notice" + (reason.map { " after " + $0 } ?? "") + ", re-enabled")
+        resyncAfterOutage()
     }
 
     /// The tap that clears suppressed modifiers from mouse events (a ⇧-click extends a selection, ⇧-scrolling goes
@@ -367,7 +388,9 @@ final class HotkeyMonitor {
     private func handle(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // The system disables slow taps; turn it straight back on.
-            HotkeyLog.debug("⚠️ event tap was disabled by macOS (\(type == .tapDisabledByTimeout ? "timeout" : "user input")) — re-enabled")
+            let why = type == .tapDisabledByTimeout ? "timeout" : "user input"
+            HotkeyLog.debug("⚠️ event tap was disabled by macOS (\(why)) — re-enabled")
+            AppLog.info("hotkey", "event tap disabled by macOS (\(why)), re-enabled")
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             resyncAfterOutage()
             return false
@@ -383,6 +406,7 @@ final class HotkeyMonitor {
             if type == .keyDown, keepsFromApp(keyCode, event: event) { return true }
             if type == .flagsChanged, keyCode == hotkey.keyCode {
                 HotkeyLog.debug("ignored \(Hotkey.modifierName(keyCode)) — recording a new shortcut")
+                AppLog.info("hotkey", "ignored: recording a new shortcut")
             }
             return false
         }
@@ -397,9 +421,11 @@ final class HotkeyMonitor {
                 HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") · \(HotkeyLog.describe(event))")
                 let time = Self.time(of: event)
                 if down { pressedAt = time }
-                fire(down ? onPress : onRelease, at: time)
+                AppLog.info("hotkey", down ? "press" : "release")
+                fire(down ? onPress : onRelease, at: time, step: down ? "hotkey.press" : "hotkey.release")
             } else {
                 HotkeyLog.debug("\(hotkey.displayName) \(down ? "down" : "up") repeated, ignored · \(HotkeyLog.describe(event))")
+                AppLog.info("hotkey", "ignored: \(down ? "press" : "release") repeated")
             }
             return false
 
@@ -414,7 +440,8 @@ final class HotkeyMonitor {
                         swallowedKeys.insert(keyCode)
                         HotkeyLog.debug("\(hotkey.displayName) down · \(HotkeyLog.describe(event))")
                         pressedAt = Self.time(of: event)
-                        fire(onPress, at: pressedAt)
+                        AppLog.info("hotkey", "press")
+                        fire(onPress, at: pressedAt, step: "hotkey.press")
                     }
                     return true
                 }
@@ -429,13 +456,16 @@ final class HotkeyMonitor {
                                         hotkeyModifiers: isDown ? hotkey.heldModifiers : 0, codes: SendKey.codes),
                !(isDown && SendKey.isCombination(hotkeyPressedAt: pressedAt, at: Self.time(of: event))) {
                 HotkeyLog.debug("send key · \(HotkeyLog.describe(event))")
-                fire(onSendKey)
+                AppLog.info("hotkey", "send key")
+                fire(onSendKey, step: "hotkey.send")
                 swallowedKeys.insert(keyCode)
                 return true
             }
             if keyCode == 53 { // Escape
                 if repeated { return false } // one swallowed went above
-                fire(onEscape)
+                // Only while a dictation is under way: every Esc typed otherwise isn't worth a line.
+                if swallowsEscape { AppLog.info("hotkey", "escape") }
+                fire(onEscape, step: "hotkey.escape")
                 escapeSwallowed = swallowsEscape
                 return escapeSwallowed || keepsFromApp(keyCode, event: event)
             } else if isDown, hotkey.isModifierOnly {
@@ -444,6 +474,7 @@ final class HotkeyMonitor {
                 // shortcut for the mouse button that MasterKey turns into Fn — don't, and must not cancel.
                 if event.flags.contains(hotkey.modifierFlag) {
                     HotkeyLog.debug("combo key (code \(keyCode)) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
+                    AppLog.info("hotkey", "other key with the hotkey held")
                     fire(onOtherKey, key: keyCode, at: Self.time(of: event))
                     if modeChordKeys.contains(keyCode) {
                         swallowedKeys.insert(keyCode)
@@ -451,10 +482,12 @@ final class HotkeyMonitor {
                     }
                 } else {
                     HotkeyLog.debug("ignored key (code \(keyCode)) without \(hotkey.displayName) flag · \(HotkeyLog.describe(event))")
+                    AppLog.info("hotkey", "ignored: a key without the hotkey's flag (sent by another app)")
                 }
             } else if isDown, modeChordKeys.contains(keyCode), !repeated {
                 // A key-combination hotkey held: other keys are left alone, as they always were, but a chord counts.
                 HotkeyLog.debug("chord key (code \(keyCode)) with \(hotkey.displayName)")
+                AppLog.info("hotkey", "chord key \(keyCode)")
                 fire(onOtherKey, key: keyCode, at: Self.time(of: event))
                 swallowedKeys.insert(keyCode)
                 return true
@@ -463,6 +496,7 @@ final class HotkeyMonitor {
             if let action = shortcuts.action(keyCode: keyCode, modifiers: event.flags.intersection(Hotkey.comboModifiers).rawValue) {
                 if !repeated {
                     HotkeyLog.debug("\(action.rawValue) shortcut · \(HotkeyLog.describe(event))")
+                    AppLog.info("hotkey", "shortcut \(action.rawValue)")
                     fire(onAction, action)
                 }
                 swallowedKeys.insert(keyCode)
@@ -476,7 +510,8 @@ final class HotkeyMonitor {
                 isDown = false
                 swallowedKeys.remove(keyCode)
                 HotkeyLog.debug("\(hotkey.displayName) up")
-                fire(onRelease, at: Self.time(of: event))
+                AppLog.info("hotkey", "release")
+                fire(onRelease, at: Self.time(of: event), step: "hotkey.release")
                 return true
             }
             return false
@@ -532,6 +567,7 @@ final class HotkeyMonitor {
     private func handleModifierChord(_ keyCode: Int64, event: CGEvent) -> Bool {
         guard isDown, Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags) else { return false }
         HotkeyLog.debug("chord key (code \(keyCode)) with \(hotkey.displayName) · \(HotkeyLog.describe(event))")
+        AppLog.info("hotkey", "chord key \(keyCode)")
         fire(onOtherKey, key: keyCode, at: Self.time(of: event))
         suppressedModifiers.insert(keyCode)
         updateMouseTap()
@@ -553,7 +589,8 @@ final class HotkeyMonitor {
         guard !held else { return }
         isDown = false
         HotkeyLog.debug("\(hotkey.displayName) was released while the tap was off — released now")
-        fire(onRelease, at: ProcessInfo.processInfo.systemUptime)
+        AppLog.info("hotkey", "release missed while the tap was off, released now")
+        fire(onRelease, at: ProcessInfo.processInfo.systemUptime, step: "hotkey.release")
     }
 
     /// Waits until none of `shortcut`'s keys is physically held any more (its key, and any of ⌃⌥⇧⌘), so that what is
@@ -580,30 +617,38 @@ final class HotkeyMonitor {
         HotkeyPress.eventTime(NSEvent(cgEvent: event)?.timestamp ?? 0, now: ProcessInfo.processInfo.systemUptime)
     }
 
-    private func fire(_ callback: (() -> Void)?) {
-        DispatchQueue.main.async { callback?() }
+    // The callbacks run on the main thread a moment after the tap returns, each marked as the main thread's step (see
+    // `AppLog.step`): a press that hangs the app (starting the microphone, say) is named by the hang watch.
+
+    private func fire(_ callback: (() -> Void)?, step: String) {
+        DispatchQueue.main.async { AppLog.during(step) { callback?() } }
     }
 
-    private func fire(_ callback: ((TimeInterval) -> Void)?, at time: TimeInterval) {
-        DispatchQueue.main.async { callback?(time) }
+    private func fire(_ callback: ((TimeInterval) -> Void)?, at time: TimeInterval, step: String) {
+        DispatchQueue.main.async { AppLog.during(step) { callback?(time) } }
     }
 
     private func fire(_ callback: ((Int64, TimeInterval) -> Void)?, key: Int64, at time: TimeInterval) {
-        DispatchQueue.main.async { callback?(key, time) }
+        DispatchQueue.main.async { AppLog.during("hotkey.other-key") { callback?(key, time) } }
     }
 
     private func fire(_ callback: ((ShortcutAction) -> Void)?, _ action: ShortcutAction) {
-        DispatchQueue.main.async { callback?(action) }
+        DispatchQueue.main.async { AppLog.during("shortcut." + action.rawValue) { callback?(action) } }
     }
 }
 
 /// Debug-level log of hotkey events (not persisted; view with
-/// `log stream --level debug --predicate 'subsystem == "local.opentypeless.app"'`).
+/// `log stream --level debug --predicate 'subsystem == "local.opentypeless.app"'`). The text is only built while debug
+/// messages are being collected: building it means looking up the sending app (`describe`) inside the event tap, which
+/// every key on the Mac waits for.
 enum HotkeyLog {
-    private static let logger = Logger(subsystem: "local.opentypeless.app", category: "hotkey")
+    private static let log = OSLog(subsystem: "local.opentypeless.app", category: "hotkey")
+    private static let logger = Logger(log)
 
-    static func debug(_ text: String) {
-        logger.debug("\(text, privacy: .public)")
+    static func debug(_ text: @autoclosure () -> String) {
+        guard log.isEnabled(type: .debug) else { return }
+        let message = text()
+        logger.debug("\(message, privacy: .public)")
     }
 
     static func describe(_ event: CGEvent) -> String {

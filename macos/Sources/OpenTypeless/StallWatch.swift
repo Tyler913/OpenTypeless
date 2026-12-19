@@ -1,17 +1,28 @@
 import AppKit
+import TypelessCore
 
-/// Notes in `app.log` when the main thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged"
-/// can be checked: the hotkey's event tap runs on the main thread, so every key on the Mac waits while it's busy.
+/// Notes in the log when the main thread was blocked (docs/DESIGN.md §Diagnostics), so a report of "typing lagged" or
+/// "it froze" can be checked: the hotkey's event tap runs on the main thread, so every key on the Mac waits while it's
+/// busy.
 ///
 /// A timer on a background queue sends the main thread a ping every 100 ms, one at a time. A ping that runs 250 ms or
 /// more after it was sent means the thread was blocked that long: `[perf] main thread blocked 612 ms`. At most one line
 /// per 10 s; the stalls in between are counted into the next line (", 3 more since"). Only the time goes in, never text,
-/// a window title or an app name. Started a few seconds after launch, so the launch itself isn't reported; never in the
-/// UI snapshots (they don't launch the app delegate); stopped at quit. Paused while the Mac sleeps (`NSWorkspace`'s
-/// `willSleepNotification` until its `didWakeNotification`, as the Windows app pauses on `PBT_APMSUSPEND`): no pings
-/// until the wake, then the usual few seconds before the first, and a ping sent before the sleep that runs after the wake
-/// is dropped (a generation counter). A reading over `longestReading` is dropped too: the Mac was asleep, not stuck (the
-/// same limit as the Windows app's), for a sleep the notifications didn't announce.
+/// a window title or an app name.
+///
+/// A ping that doesn't come back is written about while it's still out, by this queue, which needs nothing from the
+/// main thread: `[perf] main thread not responding for 2 s (doing: audio.start for 2 s)` at 2 s, 10 s, 30 s and every
+/// 60 s after (`Diagnostics.hangLineDue`), with the main thread's breadcrumb (`AppLog.step`), so a hang that ends in a
+/// force-quit still leaves where it was stuck. Its "blocked" line follows if it ever comes back, however long that took.
+/// Each answer also refreshes the unclean-exit marker's "last responsive" time, at most every 30 s (`AppLog.responsive`).
+///
+/// Started a few seconds after launch, so the launch itself isn't reported; never in the UI snapshots (they don't launch
+/// the app delegate); stopped at quit. Paused while the Mac sleeps (`NSWorkspace`'s `willSleepNotification` until its
+/// `didWakeNotification`, as the Windows app pauses on `PBT_APMSUSPEND`): no pings until the wake, then the usual few
+/// seconds before the first, and a ping sent before the sleep that runs after the wake is dropped (a generation counter).
+/// A sleep the notifications didn't announce shows as the timer itself having stopped (`sleepGap` between two ticks): the
+/// ping then out is forgotten rather than reported. And a reading over `longestReading` that no "not responding" line
+/// was written for is dropped too (the same limit as the Windows app's).
 final class StallWatch: @unchecked Sendable {
     static let shared = StallWatch()
 
@@ -26,6 +37,9 @@ final class StallWatch: @unchecked Sendable {
     static let minimumGap: TimeInterval = 10
     /// How long after `start` the first ping goes.
     static let startDelay: TimeInterval = 3
+    /// Two ticks this far apart mean the timer itself was stopped (the Mac slept without saying so, or the process was
+    /// suspended), not the main thread: what's out then isn't a hang.
+    static let sleepGap: TimeInterval = 5
 
     /// Everything below is only touched on `queue`.
     private let queue = DispatchQueue(label: "OpenTypeless.StallWatch", qos: .utility)
@@ -40,6 +54,14 @@ final class StallWatch: @unchecked Sendable {
     private var paused = false
     /// Counts starts, so a ping sent before a pause that runs after the resume is ignored.
     private var generation = 0
+    /// When the ping out was sent (system uptime).
+    private var sentAt: TimeInterval = 0
+    /// "Not responding" lines written about the ping out.
+    private var hangLines = 0
+    /// The last tick (system uptime), to tell the timer itself having stopped.
+    private var lastTick: TimeInterval?
+    /// The last "last responsive" refresh of the marker (system uptime).
+    private var lastHeartbeat: TimeInterval?
     /// The sleep and wake observers on `NSWorkspace`'s own notification centre (its notifications aren't posted to the
     /// default one). Only touched on the main thread.
     private var observers: [NSObjectProtocol] = []
@@ -86,6 +108,7 @@ final class StallWatch: @unchecked Sendable {
             timer.cancel()
             self.timer = nil
             self.paused = true
+            self.hangLines = 0
         }
     }
 
@@ -102,6 +125,8 @@ final class StallWatch: @unchecked Sendable {
     private func begin() {
         generation += 1
         waiting = false
+        hangLines = 0
+        lastTick = nil
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + Self.startDelay, repeating: Self.interval, leeway: .milliseconds(20))
         timer.setEventHandler { [weak self] in self?.tick() }
@@ -109,14 +134,32 @@ final class StallWatch: @unchecked Sendable {
         timer.resume()
     }
 
-    /// On `queue`: pings the main thread, unless the last ping hasn't run yet (it's still blocked: measured when it runs).
+    /// On `queue`: pings the main thread, unless the last ping hasn't run yet: then it's still blocked, measured when the
+    /// ping runs, and written about now if it's been out long enough.
     private func tick() {
-        guard !waiting else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        defer { lastTick = now }
+        if let lastTick, now - lastTick > Self.sleepGap {
+            // The timer itself stopped: whatever ping is out was waiting through that, not on a busy main thread.
+            generation += 1
+            waiting = false
+            hangLines = 0
+        }
+        if waiting {
+            let outstanding = now - sentAt
+            guard Diagnostics.hangLineDue(outstandingSeconds: outstanding, linesSoFar: hangLines) else { return }
+            hangLines += 1
+            let step = AppLog.currentStep
+            AppLog.info("perf", Diagnostics.hangMessage(thread: "main thread", seconds: outstanding, step: step?.name,
+                                                       stepSeconds: step?.seconds))
+            return
+        }
         waiting = true
-        let sent = ProcessInfo.processInfo.systemUptime
+        sentAt = now
+        hangLines = 0
         let generation = self.generation
         DispatchQueue.main.async { [weak self] in
-            let blocked = ProcessInfo.processInfo.systemUptime - sent
+            let blocked = ProcessInfo.processInfo.systemUptime - now
             self?.queue.async { self?.answered(blocked: blocked, generation: generation) }
         }
     }
@@ -126,9 +169,16 @@ final class StallWatch: @unchecked Sendable {
         // A ping from before a sleep: the wake has already started a new round (and its `waiting` is its own).
         guard generation == self.generation else { return }
         waiting = false
-        guard timer != nil, blocked >= Self.threshold, blocked <= Self.longestReading else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        if let lastLine, now - lastLine < Self.minimumGap {
+        if lastHeartbeat.map({ now - $0 >= Diagnostics.heartbeatInterval }) ?? true {
+            lastHeartbeat = now
+            AppLog.responsive()
+        }
+        // Written about while it was out: it was a hang, not a sleep, however long it took.
+        let wasHang = hangLines > 0
+        hangLines = 0
+        guard timer != nil, blocked >= Self.threshold, blocked <= Self.longestReading || wasHang else { return }
+        if !wasHang, let lastLine, now - lastLine < Self.minimumGap {
             unreported += 1
             return
         }

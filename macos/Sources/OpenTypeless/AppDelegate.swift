@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         launchedAtLogin = LaunchAtLogin.wasLaunchedAtLogin()
         // app.log's launch line, and the previous run's marker if it didn't quit normally (see AppLog).
         AppLog.launched()
+        // A line per provider request (TypelessCore has no log of its own).
+        NetLog.sink = { AppLog.info("net", $0) }
         AppLog.showCopied = { [weak self] in self?.controller.hud.show(.copied, autoHideAfter: 1.6) }
     }
 
@@ -110,6 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updater.start()
         // From a few seconds on, so the launch itself (the first window drawn) isn't reported.
         StallWatch.shared.start()
+        // Sleep, wake, lock and unlock, and the audio devices coming and going, in the log.
+        SystemEvents.start()
+        Microphones.logChanges()
 
         // The very first launch shows the guide, which asks for the microphone and Accessibility on its "Try it" step.
         if Onboarding.shouldShow(settings) {

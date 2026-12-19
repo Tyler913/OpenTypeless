@@ -344,30 +344,34 @@ extension APIClient {
             && Prompts.contextBlock(options.context) != nil
         if sentContext, !Task.isCancelled { options.onContextSent?() }
 
-        return try await withTimeout(limits.total) { [request] in
-            try await withThrowingTaskGroup(of: PolishResult?.self) { group in
-                group.addTask {
-                    do {
-                        return try await Self.readPolishStream(session: session, request: request, messages: messages,
-                                                               reminder: reminder, selection: selection,
-                                                               instruction: instruction, sentContext: sentContext,
-                                                               answering: answering,
-                                                               onPartial: onPartial)
-                    } catch let error as URLError where error.code == .timedOut {
-                        // No byte for the idle timeout.
-                        throw APIError.timeout(seconds: limits.idle)
+        // One line in the log per request (`NetLog`): a translation or an edit is a chat request too.
+        let kind = options.selection != nil ? "edit" : options.translation != nil ? "translate" : "chat"
+        return try await NetLog.timed(kind: kind, provider: endpoint.id.rawValue, model: options.model) {
+            try await withTimeout(limits.total) { [request] in
+                try await withThrowingTaskGroup(of: PolishResult?.self) { group in
+                    group.addTask {
+                        do {
+                            return try await Self.readPolishStream(session: session, request: request, messages: messages,
+                                                                   reminder: reminder, selection: selection,
+                                                                   instruction: instruction, sentContext: sentContext,
+                                                                   answering: answering,
+                                                                   onPartial: onPartial)
+                        } catch let error as URLError where error.code == .timedOut {
+                            // No byte for the idle timeout.
+                            throw APIError.timeout(seconds: limits.idle)
+                        }
                     }
+                    group.addTask {
+                        try await Task.sleep(nanoseconds: UInt64(limits.firstToken * 1_000_000_000))
+                        if answering.isSet { return nil }
+                        throw APIError.timeout(seconds: limits.firstToken)
+                    }
+                    defer { group.cancelAll() }
+                    while let finished = try await group.next() {
+                        if let result = finished { return result }
+                    }
+                    throw APIError.cancelled
                 }
-                group.addTask {
-                    try await Task.sleep(nanoseconds: UInt64(limits.firstToken * 1_000_000_000))
-                    if answering.isSet { return nil }
-                    throw APIError.timeout(seconds: limits.firstToken)
-                }
-                defer { group.cancelAll() }
-                while let finished = try await group.next() {
-                    if let result = finished { return result }
-                }
-                throw APIError.cancelled
             }
         }
     }

@@ -49,25 +49,45 @@ enum TextInserter {
     /// the text stays there, and what's pasted after all when `stillFits`, asked right before ⌘V, says the cursor has
     /// moved since. `stillFits` is awaited (it asks the other app through Accessibility, off the main thread: see
     /// FocusProbe); the clipboard is only ever touched here, on the main actor.
+    ///
+    /// Each insertion is one line in the log: how it ended, how long it took, and what became of the clipboard (never
+    /// the text). The clipboard's snapshot, its write and its restore are marked as the main thread's step (`AppLog.step`),
+    /// since a huge clipboard or a slow clipboard manager can hold the main thread there.
     @MainActor
     static func insert(_ text: String, fallback: String? = nil, restoreClipboard: Bool,
                        shouldPaste: () -> Bool = { true }, stillFits: () async -> Bool = { true }) async -> Outcome {
+        let clock = ContinuousClock()
+        let started = clock.now
+        let (outcome, clipboard) = await paste(text, fallback: fallback, restoreClipboard: restoreClipboard,
+                                               shouldPaste: shouldPaste, stillFits: stillFits)
+        let elapsed = started.duration(to: clock.now).components
+        let milliseconds = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        AppLog.info("insert", "paste \(outcome) in \(milliseconds) ms, clipboard \(clipboard)")
+        return outcome
+    }
+
+    /// `insert`'s work: its outcome, and what became of the clipboard, for the log.
+    @MainActor
+    private static func paste(_ text: String, fallback: String?, restoreClipboard: Bool,
+                              shouldPaste: () -> Bool, stillFits: () async -> Bool) async -> (Outcome, String) {
         let plain = fallback ?? text
-        guard shouldPaste() else { return .skipped }
+        guard shouldPaste() else { return (.skipped, "untouched") }
         guard AXIsProcessTrusted() else {
-            copyToClipboard(plain)
-            return .noPermission
+            AppLog.during("clipboard.write") { copyToClipboard(plain) }
+            return (.noPermission, "holds the text")
         }
         let pasteboard = NSPasteboard.general
-        let saved = snapshot(pasteboard)
+        let saved = AppLog.during("clipboard.snapshot") { snapshot(pasteboard) }
 
         let tracker = PasteTracker(text: text)
         let item = NSPasteboardItem()
         item.setDataProvider(tracker, forTypes: [.string])
         // Tells clipboard managers not to record (or eagerly read) this temporary entry.
         item.setString("", forType: transientType)
-        pasteboard.clearContents()
-        pasteboard.writeObjects([item])
+        AppLog.during("clipboard.write") {
+            pasteboard.clearContents()
+            pasteboard.writeObjects([item])
+        }
         let ourChange = pasteboard.changeCount
 
         await pause(.milliseconds(60))
@@ -77,13 +97,16 @@ enum TextInserter {
         }
         guard shouldPaste() else {
             if pasteboard.changeCount == ourChange {
-                pasteboard.clearContents()
-                if !saved.isEmpty { pasteboard.writeObjects(saved) }
+                AppLog.during("clipboard.restore") {
+                    pasteboard.clearContents()
+                    if !saved.isEmpty { pasteboard.writeObjects(saved) }
+                }
+                return (.skipped, "restored")
             }
-            return .skipped
+            return (.skipped, "changed by another app, left alone")
         }
         tracker.armed = true
-        postCommandV()
+        AppLog.during("paste.post") { postCommandV() }
 
         let clock = ContinuousClock()
         let deadline = clock.now + pasteTimeout
@@ -91,24 +114,29 @@ enum TextInserter {
             await pause(.milliseconds(20))
         }
         // Someone else changed the clipboard meanwhile: leave their content alone.
-        guard pasteboard.changeCount == ourChange else { return tracker.requested ? .pasted : .notPasted }
+        guard pasteboard.changeCount == ourChange else {
+            return (tracker.requested ? .pasted : .notPasted, "changed by another app, left alone")
+        }
 
         if tracker.requested {
             // Let the app finish reading any other representations before swapping the clipboard.
             await pause(.milliseconds(150))
-            guard pasteboard.changeCount == ourChange else { return .pasted }
+            guard pasteboard.changeCount == ourChange else { return (.pasted, "changed by another app, left alone") }
             if restoreClipboard {
-                pasteboard.clearContents()
-                if !saved.isEmpty { pasteboard.writeObjects(saved) }
+                AppLog.during("clipboard.restore") {
+                    pasteboard.clearContents()
+                    if !saved.isEmpty { pasteboard.writeObjects(saved) }
+                }
+                return (.pasted, saved.isEmpty ? "restored (was empty)" : "restored")
             } else {
-                copyToClipboard(plain)
+                AppLog.during("clipboard.write") { copyToClipboard(plain) }
+                return (.pasted, "holds the text (restore is off)")
             }
-            return .pasted
         }
         // Nothing pasted: replace the promise with a plain copy so the text stays available (and
         // clipboard managers may record it) after this app stops serving it.
-        copyToClipboard(plain)
-        return .notPasted
+        AppLog.during("clipboard.write") { copyToClipboard(plain) }
+        return (.notPasted, "holds the text")
     }
 
     static func copyToClipboard(_ text: String) {
@@ -122,13 +150,18 @@ enum TextInserter {
     static func pressReturn(flags: CGEventFlags = [], if shouldPress: () -> Bool = { true }) async -> Bool {
         // Let the app take in the pasted text first (web apps update their state asynchronously).
         await pause(.milliseconds(120))
-        guard shouldPress() else { return false }
+        guard shouldPress() else {
+            AppLog.info("insert", "return not pressed: no longer wanted")
+            return false
+        }
         postKey(CGKeyCode(kVK_Return), flags: flags)
+        AppLog.info("insert", "return pressed")
         return true
     }
 
     /// Presses ⌘Z in the frontmost app: its own Undo, which takes back a paste as one step (see `InsertionUndo`).
     static func pressUndo() {
+        AppLog.info("insert", "undo pressed")
         postKey(CGKeyCode(kVK_ANSI_Z), flags: .maskCommand)
     }
 
@@ -154,10 +187,22 @@ enum TextInserter {
     /// moment later), so its copy is never left there to be taken for the user's own clipboard.
     @MainActor
     static func copySelection(by copy: () async -> Bool) async -> String? {
+        let clock = ContinuousClock()
+        let started = clock.now
+        let (text, what) = await copyingSelection(by: copy)
+        let elapsed = started.duration(to: clock.now).components
+        let milliseconds = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        AppLog.info("insert", "selection read: \(what) in \(milliseconds) ms")
+        return text
+    }
+
+    /// `copySelection`'s work: the text, and how it went, for the log (never the text).
+    @MainActor
+    private static func copyingSelection(by copy: () async -> Bool) async -> (String?, String) {
         let pasteboard = NSPasteboard.general
-        let saved = snapshot(pasteboard)
+        let saved = AppLog.during("clipboard.snapshot") { snapshot(pasteboard) }
         let before = pasteboard.changeCount
-        guard await copy() else { return nil }
+        guard await copy() else { return (nil, "couldn't copy") }
         let clock = ContinuousClock()
         let deadline = clock.now + .milliseconds(400)
         while pasteboard.changeCount == before, clock.now < deadline {
@@ -166,15 +211,19 @@ enum TextInserter {
         }
         if pasteboard.changeCount == before {
             await pause(.milliseconds(250))
-            guard pasteboard.changeCount != before else { return nil }
-            pasteboard.clearContents()
-            if !saved.isEmpty { pasteboard.writeObjects(saved) }
-            return nil
+            guard pasteboard.changeCount != before else { return (nil, "nothing copied") }
+            AppLog.during("clipboard.restore") {
+                pasteboard.clearContents()
+                if !saved.isEmpty { pasteboard.writeObjects(saved) }
+            }
+            return (nil, "copied too late, clipboard restored")
         }
         let text = pasteboard.string(forType: .string)
-        pasteboard.clearContents()
-        if !saved.isEmpty { pasteboard.writeObjects(saved) }
-        return text
+        AppLog.during("clipboard.restore") {
+            pasteboard.clearContents()
+            if !saved.isEmpty { pasteboard.writeObjects(saved) }
+        }
+        return (text, text == nil ? "no text copied, clipboard restored" : "copied, clipboard restored")
     }
 
     /// A copy of every type on the clipboard, up to `maxSnapshotBytes` in all; types beyond that are left out (and items

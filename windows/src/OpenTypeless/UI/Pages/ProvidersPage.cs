@@ -12,11 +12,11 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// Your providers as a quiet sheet (round 11 §4), as macOS draws them: a list of rows, one per provider (its mark, its
-/// name, what it's used for and its key, masked, under it, and where it stands at the end: Key set, Add key, Recommended
-/// or Failing); a row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set
-/// up (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
-/// this computer or your own server with on-device recognition, then the rest under Add a provider, a row each with Add.
-/// Add provider at the title's end has the same.
+/// name, what it's used for under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a
+/// row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set up
+/// (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
+/// this computer or your own server with on-device recognition and the local ones to add, then the rest under Add a
+/// provider, a row each with Add. Add provider at the title's end has the same.
 /// </summary>
 public sealed class ProvidersPage : PageBase
 {
@@ -76,20 +76,25 @@ public sealed class ProvidersPage : PageBase
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local)) yours.Body.Add(Row(id, focus));
         Body.Children.Add(yours);
 
-        // On this computer or your own server: on-device recognition, then the local providers set up.
-        var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
-        local.Body.Add(OnDeviceRow());
-        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
-        Body.Children.Add(local);
-
         // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
         var available = Enum.GetValues<ProviderGroup>()
             .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !listed.Contains(p)))
             .ToList();
         Accessory = available.Count > 0 ? AddMenu(available) : null;
-        if (available.Count == 0) return;
+
+        // On this computer or your own server: on-device recognition, the local providers set up, then the local ones not
+        // set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
+        var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
+        local.Body.Add(OnDeviceRow());
+        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
+        foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
+        Body.Children.Add(local);
+
+        // The cloud providers not set up yet, a row each with Add.
+        var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
+        if (cloud.Count == 0) return;
         var add = new CardSection { Title = UiLines.AddProvider };
-        foreach (var id in available) add.Body.Add(AddRow(id));
+        foreach (var id in cloud) add.Body.Add(AddRow(id));
         Body.Children.Add(add);
     }
 
@@ -157,19 +162,41 @@ public sealed class ProvidersPage : PageBase
     }
 
     /// <summary>
-    /// A provider not set up yet (round 11: a sheet's row in place of round 9's tile): its mark, its name, what it does
-    /// under it (and No key for those that need none), and Add at its end.
+    /// A provider not set up yet (round 11: a sheet's row in place of round 9's tile), as macOS' <c>AddProviderRow</c>: its
+    /// mark, its name, what it does under it, and Add at its end. The whole row is the button and Add is quiet text that
+    /// brightens under the pointer (round 11a N1: no column of filled pills beside the coloured marks).
     /// </summary>
-    private Grid AddRow(ProviderId id)
+    private Button AddRow(ProviderId id)
     {
-        var line = Ui.Text(id.IsLocal() ? $"{GroupTitle(id.Group())} · {L("不用 Key", "No key")}" : GroupTitle(id.Group()),
-                           TextRole.Detail, Sheet.SecondaryBrush);
-        var add = new Button { Content = L("添加", "Add") };
-        Sheet.Shape(add);
-        var label = L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(add, label);
-        add.Click += (_, _) => Add(id);
-        return RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, add);
+        var line = Ui.Text(AddLine(id), TextRole.Detail, Sheet.SecondaryBrush);
+        var plus = Ui.Icon(Glyphs.Add, IconSize.Small, Sheet.SecondaryBrush);
+        plus.VerticalAlignment = VerticalAlignment.Center;
+        var text = Ui.Text(L("添加", "Add"), TextRole.RowTitle, Sheet.SecondaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        var action = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { plus, text } };
+        var row = new Button
+        {
+            Content = RowGrid(ProviderMark.Make(id, MarkSide), id.DisplayName(), line, action),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0),
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            CornerRadius = Card.Radius,
+        };
+        row.PointerEntered += (_, _) => plus.Foreground = text.Foreground = Sheet.PrimaryBrush;
+        row.PointerExited += (_, _) => plus.Foreground = text.Foreground = Sheet.SecondaryBrush;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, L($"添加 {id.DisplayName()}", $"Add {id.DisplayName()}"));
+        row.Click += (_, _) => Add(id);
+        return row;
+    }
+
+    /// <summary>What a provider not set up yet does: its group for a cloud one; under On this computer, where it runs.</summary>
+    private static string AddLine(ProviderId id)
+    {
+        if (id.IsLocal()) return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed");
+        if (id.Group() == ProviderGroup.Local) return L("任何兼容 OpenAI 接口的服务", "Any OpenAI-compatible server");
+        return GroupTitle(id.Group());
     }
 
     /// <summary>Add provider, at the end of the page's title: every provider not set up yet, grouped by what it does.</summary>
@@ -226,7 +253,7 @@ public sealed class ProvidersPage : PageBase
 
 /// <summary>
 /// A provider set up (round 11 §4), as macOS' <c>ProviderRow</c>: a sheet's row that opens and closes as a whole, its
-/// mark, its name, what it's used for and its key, masked, under it, where it stands at its end and the fold's chevron;
+/// mark, its name, what it's used for under it, where it stands at its end and the fold's chevron;
 /// open, its key, its address and a row of actions (where to get a key, the test's result, Remove, Test) set in under it
 /// as a fold's rows are (<see cref="Sheet.FoldIndent"/>), a hairline on top of each.
 /// </summary>

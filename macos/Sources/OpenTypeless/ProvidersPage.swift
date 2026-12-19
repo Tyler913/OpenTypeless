@@ -9,10 +9,11 @@ import UniformTypeIdentifiers
 // MARK: - Providers
 
 /// Your providers as a quiet sheet (round 11 §4): a list of rows, one per provider (its mark, its name, what it's used for
-/// and its key, masked, under it, and where it stands at the end: Key set, Add key, Recommended or Failing); a row opens
-/// in place to its key, its address and Test. The cloud providers set up (OpenRouter first, the one we recommend, then
-/// every one in use or with a key or address of its own), then those on this computer or your own server with on-device
-/// recognition, then the rest under Add a provider, a row each with Add. Add provider at the title's end has the same.
+/// under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a row opens in place to its
+/// key, its address and Test. The cloud providers set up (OpenRouter first, the one we recommend, then every one in use
+/// or with a key or address of its own), then those on this computer or your own server with on-device recognition and
+/// the local ones to add, then the rest under Add a provider, a row each with Add. Add provider at the title's end has
+/// the same.
 struct ProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -36,7 +37,8 @@ struct ProvidersPage: View {
             CardSection(title: Self.yourProvidersTitle) {
                 rows(listed.filter { $0.group != .local })
             }
-            // On this computer or your own server: on-device recognition, then the local providers set up.
+            // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
+            // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
             CardSection(title: ProviderGroup.local.title) {
                 OnDeviceRow(settings: settings, navigation: navigation)
                 let local = listed.filter { $0.group == .local }
@@ -44,14 +46,13 @@ struct ProvidersPage: View {
                     CardDivider()
                     rows(local)
                 }
+                addRows(available.filter { $0.group == .local }, afterFirst: true)
             }
-            // The providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
-            if !available.isEmpty {
+            // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
+            let cloud = available.filter { $0.group != .local }
+            if !cloud.isEmpty {
                 CardSection(title: UiLines.addProvider) {
-                    ForEach(Array(available.enumerated()), id: \.element) { index, id in
-                        if index > 0 { CardDivider() }
-                        AddProviderRow(id: id) { add(id) }
-                    }
+                    addRows(cloud, afterFirst: false)
                 }
             }
         }
@@ -81,6 +82,14 @@ struct ProvidersPage: View {
             })
             // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
             .id(id.id)
+        }
+    }
+
+    /// A row with Add for each of `ids`, a hairline between them (and above the first, `afterFirst`, below other rows).
+    @ViewBuilder private func addRows(_ ids: [ProviderID], afterFirst: Bool) -> some View {
+        ForEach(Array(ids.enumerated()), id: \.element) { index, id in
+            if index > 0 || afterFirst { CardDivider() }
+            AddProviderRow(id: id) { add(id) }
         }
     }
 
@@ -151,7 +160,7 @@ private enum ProviderRowMetrics {
 }
 
 /// A provider set up (round 11 §4): a sheet's row that opens and closes as a whole, its mark, its name, what it's used
-/// for and its key, masked, under it, where it stands at its end and the fold's chevron; open, its key, its address and
+/// for under it, where it stands at its end and the fold's chevron; open, its key, its address and
 /// a row of actions (where to get a key, the test's result, Remove, Test) set in under it as a fold's rows are.
 private struct ProviderRow: View {
     @ObservedObject var settings: AppSettings
@@ -420,26 +429,42 @@ private struct OnDeviceRow: View {
 }
 
 /// A provider not set up yet (round 11: a sheet's row in place of round 9's tile): its mark, its name, what it does under
-/// it (and No key for those that need none), and Add at its end.
+/// it, and Add at its end. The whole row is the button and Add is quiet text that brightens on hover (round 11a N1: no
+/// column of filled pills beside the coloured marks).
 private struct AddProviderRow: View {
     let id: ProviderID
     let add: () -> Void
+    @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            ProviderMark.view(id, size: ProviderRowMetrics.markSide)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                Text(id.isLocal ? "\(id.group.title) · \(L("不用 Key", "No key"))" : id.group.title)
-                    .textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+        Button(action: add) {
+            HStack(spacing: Space.m) {
+                ProviderMark.view(id, size: ProviderRowMetrics.markSide)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
+                    Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                }
+                Spacer(minLength: Space.l)
+                Label(L("添加", "Add"), systemImage: "plus")
+                    .labelStyle(.titleAndIcon)
+                    .textStyle(.body)
+                    .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
+                    .fixedSize()
             }
-            Spacer(minLength: Space.l)
-            Button(L("添加", "Add"), action: add)
-                .accessibilityLabel(Self.addLabel(id))
+            .padding(.vertical, Space.s)
+            .frame(minHeight: RowMetrics.sheetMinHeight)
+            .contentShape(Rectangle())
         }
-        .padding(.vertical, Space.s)
-        .frame(minHeight: RowMetrics.sheetMinHeight)
-        .accessibilityElement(children: .contain)
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .accessibilityLabel(Self.addLabel(id))
+    }
+
+    /// What it does: its group for a cloud provider; under On this computer or your own server, where it runs.
+    static func line(_ id: ProviderID) -> String {
+        if id.isLocal { return L("运行在这台电脑上，不需要 API Key", "Runs on this computer; no API key needed") }
+        if id.group == .local { return L("任何兼容 OpenAI 接口的服务", "Any OpenAI-compatible server") }
+        return id.group.title
     }
 
     /// "Add DeepSeek": the button's name for VoiceOver.

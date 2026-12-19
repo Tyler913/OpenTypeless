@@ -7891,5 +7891,14 @@
     "ru": "У {0} провайдеров ещё нет API-ключа: {1}",
     "fr": "{0} fournisseurs n’ont pas encore de clé API : {1}",
     "de": "{0} Anbieter haben noch keinen API-Schlüssel: {1}"
+  },
+  "Any OpenAI-compatible server": {
+    "ja": "OpenAI 互換の任意のサーバー",
+    "ko": "OpenAI 호환 서버라면 무엇이든",
+    "es": "Cualquier servidor compatible con OpenAI",
+    "pt": "Qualquer servidor compatível com OpenAI",
+    "ru": "Любой сервер, совместимый с OpenAI",
+    "fr": "Tout serveur compatible OpenAI",
+    "de": "Jeder OpenAI-kompatible Server"
   }
 }

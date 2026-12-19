@@ -74,11 +74,19 @@ public sealed record SettingsAnchor(SettingsPage Page, string Section, string? R
 public abstract class PageBase : UserControl
 {
     /// <summary>
-    /// How wide a page of one column gets, margins included: <see cref="Sheet.SingleColumnMax"/> for the sections,
-    /// centred in a wide window; past this, rows only put more space between a title and its control. A page laid out in
-    /// two columns (<see cref="UseColumns"/>) goes to <see cref="Sheet.ColumnMax"/>.
+    /// How wide a page of one column gets, margins included: <see cref="Sheet.SingleColumnMax"/> for the sections; past
+    /// this, rows only put more space between a title and its control.
     /// </summary>
     private const double FormWidth = Sheet.SingleColumnMax + 2 * Sheet.Padding;
+
+    /// <summary>
+    /// The sheets' page frame, margins included (round 11a): <see cref="Sheet.ColumnMax"/> and <see cref="Sheet.Padding"/>
+    /// either side, centred. Every sheet and History start their column at its left edge, so a page's title stands in
+    /// the same place on every page at every width; a page of one column takes the frame's left
+    /// <see cref="Sheet.SingleColumnMax"/> (<see cref="UseColumns"/> gives a page of two the whole frame). As macOS's
+    /// <c>SheetPlacement</c>.
+    /// </summary>
+    internal const double SheetFrameWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
 
     /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
     protected readonly StackPanel Body = new() { Spacing = Space.XL };
@@ -140,9 +148,17 @@ public abstract class PageBase : UserControl
                     Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, Sheet.Padding),
                 }
                 : new StackPanel { Spacing = 20, Padding = new Thickness(36, showsTitle ? Space.S : Space.L, 36, 36) };
-            if (showsTitle) stack.Children.Add(header);
-            stack.Children.Add(Body);
+            var sheetFrame = formWidth && IsSheet && maxWidth == null;
+            if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
+            stack.Children.Add(sheetFrame ? Held(Body) : Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
+            else if (sheetFrame)
+            {
+                // One left edge on every page (round 11a): the frame of the two-column pages, this page's one column in
+                // its left part, its title row as wide as the column.
+                stack.MaxWidth = SheetFrameWidth;
+                OneColumn(true);
+            }
             else if (formWidth) stack.MaxWidth = FormWidth;
             // In a grid so that the width limit centres it.
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
@@ -186,8 +202,33 @@ public abstract class PageBase : UserControl
     /// </summary>
     protected void UseColumns(SheetColumns columns)
     {
-        if (_stack != null) _stack.MaxWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
+        if (_stack != null) _stack.MaxWidth = SheetFrameWidth;
+        OneColumn(false);
         Body.Children.Add(columns);
+    }
+
+    /// <summary>The columns that hold the title row and the sections on a sheet to one column (<see cref="Held"/>).</summary>
+    private readonly List<ColumnDefinition> _columnLimits = [];
+
+    /// <summary>
+    /// <paramref name="part"/> in a grid of one column that <see cref="OneColumn"/> limits: a star column with a most
+    /// width stays at the grid's left edge and keeps its whole width (an element's own MaxWidth would centre it, and a
+    /// left alignment would shrink it to what its content asks for).
+    /// </summary>
+    private Grid Held(FrameworkElement part)
+    {
+        var column = new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) };
+        _columnLimits.Add(column);
+        return new Grid { ColumnDefinitions = { column }, Children = { part } };
+    }
+
+    /// <summary>
+    /// Holds the title row and the sections to one column, <see cref="Sheet.SingleColumnMax"/> wide at the frame's left
+    /// edge (<paramref name="single"/>), or lets them fill the frame, for a page of two columns.
+    /// </summary>
+    private void OneColumn(bool single)
+    {
+        foreach (var column in _columnLimits) column.MaxWidth = single ? Sheet.SingleColumnMax : double.PositiveInfinity;
     }
 
     /// <summary>Called when the page leaves the window (navigation, language change, window hidden).</summary>

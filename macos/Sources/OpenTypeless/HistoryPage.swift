@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// it two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
 /// time and length, a hairline on top of each, under a search field, with how many dictations there are, how much room
 /// they take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and
-/// facts, its text, and its actions on a bar floating over the text. The page keeps Home's column (WO-39).
+/// facts, its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a).
 struct HistoryPage: View {
     @ObservedObject var history: HistoryStore
     @ObservedObject var settings: AppSettings

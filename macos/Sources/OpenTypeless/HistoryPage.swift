@@ -204,7 +204,7 @@ struct HistoryPage: View {
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
     /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
-    /// the menu says only "1 month", its title and tooltip "Keep recordings".
+    /// the menu says "1 month" after a waveform, which keeps the subject (WO-52), and its tooltip says it in full.
     private var storageFooter: some View {
         VStack(spacing: 0) {
             SheetHairline()
@@ -242,6 +242,12 @@ struct HistoryPage: View {
                 // Caption in the secondary colour, as the size beside it: a borderless menu drew its title in
                 // the text colour (round 9b judge).
                 HStack(spacing: 2) {
+                    if short {
+                        Image(systemName: "waveform")
+                            .font(.icon(IconSize.small))
+                            .foregroundStyle(Sheet.secondary)
+                            .padding(.trailing, 2)
+                    }
                     Text(short ? settings.historyRetention.label : Self.retentionLine(settings.historyRetention))
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
@@ -256,7 +262,7 @@ struct HistoryPage: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help(L("保留录音", "Keep recordings"))
+            .help(short ? Self.retentionLine(settings.historyRetention) : L("保留录音", "Keep recordings"))
             .accessibilityLabel(L("保留录音", "Keep recordings"))
             .accessibilityValue(settings.historyRetention.label)
         }
@@ -821,10 +827,16 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
+    /// The glyph is painted red itself (WO-52): through the button's role it came out near-white in the window's
+    /// pictures, invisible on the bar in Light mode. Dimmed with the bar's other actions when it's off.
     private var deleteButton: some View {
-        Button(role: .destructive) {
+        Button {
             if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
-        } label: { Image(systemName: "trash") }
+        } label: {
+            Image(systemName: "trash")
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Self.deleteRed)
+        }
             .disabled(files.isActive(record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
@@ -840,6 +852,10 @@ private struct HistoryDetail: View {
                          "Its recording is deleted too, so it can't be re-transcribed."))
             }
     }
+
+    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
+    /// system red in Dark mode.
+    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])

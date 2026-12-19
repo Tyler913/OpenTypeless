@@ -248,7 +248,10 @@ struct StatTile<Accessory: View>: View {
                 }
                 FigureText(value: value, style: .stat)
                 if let trend {
-                    Text(trend).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    // Up to two lines rather than an ellipsis (WO-52).
+                    Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 accessory
             }

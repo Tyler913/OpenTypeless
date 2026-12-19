@@ -909,7 +909,7 @@ public sealed class PopoverWindow : Window
     private Button RecentRow(DictationRecord record)
     {
         var copied = _copiedId == record.Id;
-        var text = Ui.Text(Formatting.OneLine(record.OutputText), TextRole.Body);
+        var text = Ui.Text(ListLine.Of(record.OutputText), TextRole.Body);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.VerticalAlignment = VerticalAlignment.Center;
         // Segoe UI's figures are tabular already, so the times line up at the trailing edge.

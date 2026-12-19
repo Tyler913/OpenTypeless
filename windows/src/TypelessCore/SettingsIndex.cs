@@ -140,6 +140,7 @@ public static class SettingsIndex
         Section("style", ("拼写", "Spelling"), "spell, names, 拼写", Platform.Both),
         Row("style", ("拼写", "Spelling"), ("参考光标附近的文字拼写名字", "Use text around the cursor to spell names"), "context, names, cursor, 光标", Platform.Both),
         Row("style", ("拼写", "Spelling"), ("从我的修改中学习", "Learn from my corrections"), "learn, corrections, edits, 学习, 修改", Platform.Both),
+        Section("style", ("AI 整理", "AI clean-up"), "strength, polish, light, standard, polished, before, after, 强度, 润色, 轻度, 标准", Platform.Both),
         Section("style", ("整理偏好（可选）", "Clean-up preferences (optional)"), "instructions, prompt, tone, 提示词", Platform.Both),
         Section("style", ("写作风格", "Writing style"), "tone, style, 风格", Platform.Both),
         Row("style", ("写作风格", "Writing style"), ("学习我的写作风格", "Learn my writing style"), "learn, style, tone, 学习", Platform.Both),

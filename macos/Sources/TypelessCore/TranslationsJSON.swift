@@ -7816,6 +7816,24 @@ extension Translations {
     "ru": "Записать",
     "fr": "Enregistrer",
     "de": "Aufnehmen"
+  },
+  "Before": {
+    "ja": "変更前",
+    "ko": "변경 전",
+    "es": "Antes",
+    "pt": "Antes",
+    "ru": "До",
+    "fr": "Avant",
+    "de": "Vorher"
+  },
+  "After": {
+    "ja": "変更後",
+    "ko": "변경 후",
+    "es": "Después",
+    "pt": "Depois",
+    "ru": "После",
+    "fr": "Après",
+    "de": "Nachher"
   }
 }
 

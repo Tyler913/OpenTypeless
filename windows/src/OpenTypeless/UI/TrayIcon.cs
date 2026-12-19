@@ -157,18 +157,25 @@ public sealed class TrayIcon : IDisposable
         if (msg == Win32.WM_WTSSESSION_CHANGE && (int)wParam == Win32.WTS_SESSION_LOCK)
         {
             _sessionLocked = true;
+            Services.AppLog.Info("system", "session locked");
             Locked?.Invoke("screen locked");
         }
         if (msg == Win32.WM_WTSSESSION_CHANGE && (int)wParam == Win32.WTS_SESSION_UNLOCK)
         {
             _sessionLocked = false;
+            Services.AppLog.Info("system", "session unlocked");
             Unlocked?.Invoke();
         }
         // Waking without the sign-in screen (it isn't required after sleep) brings no unlock: the resume is the unlock.
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC && !_sessionLocked) Unlocked?.Invoke();
-        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC) Resumed?.Invoke();
+        if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMRESUMEAUTOMATIC)
+        {
+            Services.AppLog.Info("system", "wake");
+            Resumed?.Invoke();
+        }
         if (msg == Win32.WM_POWERBROADCAST && (int)wParam == Win32.PBT_APMSUSPEND)
         {
+            Services.AppLog.Info("system", "sleep");
             Locked?.Invoke("going to sleep");
             Suspending?.Invoke();
         }

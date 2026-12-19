@@ -64,6 +64,8 @@ public static class Program
             // app.log's launch line, and the previous run's marker if it didn't quit normally (see AppLog). Only the copy
             // that runs: a second launch that just activates this one mustn't touch the marker.
             Services.AppLog.Launched();
+            // A line per provider request (TypelessCore has no log of its own).
+            TypelessCore.NetLog.Sink = line => Services.AppLog.Info("net", line);
             AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             {
                 if (e.ExceptionObject is Exception error) Services.AppLog.Crash("domain", error);

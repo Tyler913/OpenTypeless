@@ -279,8 +279,13 @@ public sealed partial class ApiClient
         }
     }
 
-    private async Task<TranscriptionResult> TranscribeOnce(byte[] wav, TranscriptionOptions options, double timeout,
-                                                           CancellationToken cancellationToken)
+    /// <summary>One request, with its line in the log (<see cref="NetLog"/>).</summary>
+    private Task<TranscriptionResult> TranscribeOnce(byte[] wav, TranscriptionOptions options, double timeout,
+                                                     CancellationToken cancellationToken) =>
+        NetLog.Timed("stt", Endpoint.Id.RawValue(), options.Model, () => SendTranscription(wav, options, timeout, cancellationToken));
+
+    private async Task<TranscriptionResult> SendTranscription(byte[] wav, TranscriptionOptions options, double timeout,
+                                                              CancellationToken cancellationToken)
     {
         var request = TranscriptionRequest(wav, options); // throws a missing-key error before any network activity
         var (status, data) = await Timeouts.WithTimeout(timeout, async ct =>
@@ -350,7 +355,13 @@ public sealed partial class ApiClient
         var wav = Wav.Encode(samples);
         var seconds = AudioFormat.Seconds(samples.Length);
         var timeout = Math.Max(30, Math.Min(90, seconds * 2 + 15));
-        var result = await (policy ?? new RetryPolicy()).Run((_, ct) => TranscribeDetailed(wav, options, timeout, ct), onRetry, cancellationToken)
+        var provider = Endpoint.Id.RawValue();
+        void Logged(int attempt, ApiException error)
+        {
+            NetLog.Write(NetLog.RetryLine("stt", provider, options.Model, attempt + 1, error));
+            onRetry?.Invoke(attempt, error);
+        }
+        var result = await (policy ?? new RetryPolicy()).Run((_, ct) => TranscribeDetailed(wav, options, timeout, ct), Logged, cancellationToken)
             .ConfigureAwait(false);
         return result with { Usage = (result.Usage ?? new RequestUsage(Estimated: true)).WithAudioSeconds(seconds) };
     }

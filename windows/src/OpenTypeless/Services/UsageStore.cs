@@ -20,7 +20,9 @@ public sealed class UsageStore
 
     private UsageStore()
     {
-        if (UsageLedger.Load(FilePath) is { } ledger)
+        UsageLedger? loaded;
+        using (AppLog.During("usage.load")) loaded = UsageLedger.Load(FilePath);
+        if (loaded is { } ledger)
         {
             Ledger = ledger;
         }
@@ -32,7 +34,7 @@ public sealed class UsageStore
             {
                 if (CountIfFinished(record)) HistoryStore.Shared.Update(record);
             }
-            Ledger.Save(FilePath, AppDataWrites.Queue);
+            using (AppLog.During("usage.save")) Ledger.Save(FilePath, AppDataWrites.Queue);
         }
     }
 
@@ -66,7 +68,7 @@ public sealed class UsageStore
         var today = Today;
         var before = Ledger.Month(today).Cost;
         Ledger.AddCost(today, transcriptionCost, cleanupCost, unpriced);
-        Ledger.Save(FilePath, AppDataWrites.Queue);
+        using (AppLog.During("usage.save")) Ledger.Save(FilePath, AppDataWrites.Queue);
         var reminder = SpendReminderFor(today, before);
         Changed?.Invoke();
         return reminder;
@@ -81,7 +83,7 @@ public sealed class UsageStore
         var today = Today;
         var before = Ledger.Month(today).Cost;
         Ledger.AddCost(today, 0, cost, unpriced);
-        Ledger.Save(FilePath, AppDataWrites.Queue);
+        using (AppLog.During("usage.save")) Ledger.Save(FilePath, AppDataWrites.Queue);
         var reminder = SpendReminderFor(today, before);
         Changed?.Invoke();
         return reminder;

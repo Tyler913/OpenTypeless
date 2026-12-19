@@ -56,28 +56,47 @@ public static class TextInserter
     /// InsertionJoiner): what's left on the clipboard whenever the text stays there, and what's pasted after all when
     /// <paramref name="stillFits"/>, asked right before Ctrl+V, says the cursor has moved since.
     /// </param>
+    /// <remarks>
+    /// Each insertion is one line in the log: how it ended, how long it took, and what became of the clipboard (never
+    /// the text). The clipboard's snapshot, its write and its restore are marked as the UI thread's step
+    /// (<see cref="Services.AppLog.Step"/>), since a huge clipboard or a slow clipboard monitor can hold the UI thread there.
+    /// </remarks>
     public static async Task<Outcome> Insert(string text, bool restoreClipboard, Func<bool>? shouldPaste = null,
                                              string? fallback = null, Func<Task<bool>>? stillFits = null)
     {
+        var clock = Stopwatch.StartNew();
+        var (outcome, clipboard) = await Paste(text, restoreClipboard, shouldPaste, fallback, stillFits);
+        var name = outcome.ToString();
+        Services.AppLog.Info("insert", $"paste {char.ToLowerInvariant(name[0])}{name[1..]} in {(long)clock.Elapsed.TotalMilliseconds} ms, clipboard {clipboard}");
+        return outcome;
+    }
+
+    /// <summary><see cref="Insert"/>'s work: its outcome, and what became of the clipboard, for the log.</summary>
+    private static async Task<(Outcome, string)> Paste(string text, bool restoreClipboard, Func<bool>? shouldPaste,
+                                                      string? fallback, Func<Task<bool>>? stillFits)
+    {
         var plain = fallback ?? text;
-        if (shouldPaste?.Invoke() == false) return Outcome.Skipped;
+        if (shouldPaste?.Invoke() == false) return (Outcome.Skipped, "untouched");
         if (ClipboardOwner == 0)
         {
             // No owner window (never in the app itself): paste eagerly and assume it landed.
             ClipboardSnapshot.SetText(plain != text && stillFits != null && !await stillFits() ? plain : text, transient: false);
             await Task.Delay(60);
-            if (shouldPaste?.Invoke() == false) return Outcome.Skipped;
+            if (shouldPaste?.Invoke() == false) return (Outcome.Skipped, "holds the text");
             PostControlV();
-            return Outcome.Pasted;
+            return (Outcome.Pasted, "holds the text (no owner window)");
         }
 
-        var saved = restoreClipboard ? ClipboardSnapshot.Take() : null;
+        ClipboardSnapshot? saved;
+        using (Services.AppLog.During("clipboard.snapshot")) saved = restoreClipboard ? ClipboardSnapshot.Take() : null;
         // Set only after offering: emptying the clipboard tells its previous owner (often this app) it's gone.
         _promise = null;
-        if (!ClipboardSnapshot.OfferText(ClipboardOwner))
+        bool offered;
+        using (Services.AppLog.During("clipboard.write")) offered = ClipboardSnapshot.OfferText(ClipboardOwner);
+        if (!offered)
         {
-            CopyToClipboard(plain);
-            return Outcome.NotPasted;
+            using (Services.AppLog.During("clipboard.write")) CopyToClipboard(plain);
+            return (Outcome.NotPasted, "holds the text (couldn't offer it)");
         }
         var promise = new Promise(text) { Sequence = Win32.GetClipboardSequenceNumber() };
         _promise = promise;
@@ -89,12 +108,16 @@ public static class TextInserter
             if (_promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence)
             {
                 _promise = null;
-                if (saved != null) saved.Restore(); else CopyToClipboard(plain);
+                using (Services.AppLog.During("clipboard.restore"))
+                {
+                    if (saved != null) saved.Restore(); else CopyToClipboard(plain);
+                }
+                return (Outcome.Skipped, saved != null ? "restored" : "holds the text (restore is off)");
             }
-            return Outcome.Skipped;
+            return (Outcome.Skipped, "changed by another app, left alone");
         }
         promise.Armed = true;
-        PostControlV();
+        using (Services.AppLog.During("paste.post")) PostControlV();
 
         var clock = Stopwatch.StartNew();
         while (!promise.Requested && clock.Elapsed < PasteTimeout && _promise == promise)
@@ -103,22 +126,28 @@ public static class TextInserter
         }
         var ours = _promise == promise && Win32.GetClipboardSequenceNumber() == promise.Sequence;
         // Someone else changed the clipboard meanwhile: leave their content alone.
-        if (!ours) return promise.Requested ? Outcome.Pasted : Outcome.NotPasted;
+        if (!ours) return (promise.Requested ? Outcome.Pasted : Outcome.NotPasted, "changed by another app, left alone");
 
         if (promise.Requested)
         {
             // Let the app finish reading any other formats before swapping the clipboard.
             await Task.Delay(150);
-            if (_promise != promise || Win32.GetClipboardSequenceNumber() != promise.Sequence) return Outcome.Pasted;
+            if (_promise != promise || Win32.GetClipboardSequenceNumber() != promise.Sequence)
+            {
+                return (Outcome.Pasted, "changed by another app, left alone");
+            }
             _promise = null;
-            if (saved != null) saved.Restore(); else CopyToClipboard(plain);
-            return Outcome.Pasted;
+            using (Services.AppLog.During("clipboard.restore"))
+            {
+                if (saved != null) saved.Restore(); else CopyToClipboard(plain);
+            }
+            return (Outcome.Pasted, saved != null ? "restored" : "holds the text (restore is off)");
         }
         // Nothing pasted: replace the promise with a plain copy so the text stays available (and
         // clipboard history may record it) after this app stops serving it.
         _promise = null;
-        CopyToClipboard(plain);
-        return Outcome.NotPasted;
+        using (Services.AppLog.During("clipboard.write")) CopyToClipboard(plain);
+        return (Outcome.NotPasted, "holds the text");
     }
 
     public static void CopyToClipboard(string text) => ClipboardSnapshot.SetText(text, transient: false);
@@ -132,7 +161,12 @@ public static class TextInserter
     {
         // Let the app take in the pasted text first (web apps update their state asynchronously).
         await Task.Delay(120);
-        if (shouldPress?.Invoke() == false) return false;
+        if (shouldPress?.Invoke() == false)
+        {
+            Services.AppLog.Info("insert", "enter not pressed: no longer wanted");
+            return false;
+        }
+        Services.AppLog.Info("insert", "enter pressed");
         // The modifiers go down around Enter, as a keyboard sends them: a key event here carries none of its own.
         var held = new List<ushort>();
         if (modifiers.HasFlag(HotkeyModifiers.Control)) held.Add(Win32.VK_CONTROL);
@@ -149,6 +183,7 @@ public static class TextInserter
     /// <summary>Ctrl+Z in the app in front: its own Undo, which takes back what was just pasted.</summary>
     public static void PressUndo()
     {
+        Services.AppLog.Info("insert", "undo pressed");
         Win32.INPUT[] inputs =
         [
             Win32.Key(Win32.VK_CONTROL, up: false),
@@ -228,7 +263,17 @@ public static class TextInserter
     /// </summary>
     public static async Task<string?> CopySelection()
     {
-        var saved = ClipboardSnapshot.Take();
+        var clock = Stopwatch.StartNew();
+        var (text, what) = await CopyingSelection();
+        Services.AppLog.Info("insert", $"selection read: {what} in {(long)clock.Elapsed.TotalMilliseconds} ms");
+        return text;
+    }
+
+    /// <summary><see cref="CopySelection"/>'s work: the text, and how it went, for the log (never the text).</summary>
+    private static async Task<(string?, string)> CopyingSelection()
+    {
+        ClipboardSnapshot saved;
+        using (Services.AppLog.During("clipboard.snapshot")) saved = ClipboardSnapshot.Take();
         var before = Win32.GetClipboardSequenceNumber();
         var inputs = new[]
         {
@@ -245,13 +290,14 @@ public static class TextInserter
             // An app that copies only just after that still has the clipboard put back (a moment later), so its copy is
             // never left there to be taken for the user's own clipboard.
             await Task.Delay(250);
-            if (Win32.GetClipboardSequenceNumber() != before) saved.Restore();
-            return null;
+            if (Win32.GetClipboardSequenceNumber() == before) return (null, "nothing copied");
+            using (Services.AppLog.During("clipboard.restore")) saved.Restore();
+            return (null, "copied too late, clipboard restored");
         }
         await Task.Delay(30); // let the app finish writing its formats
         var text = ClipboardSnapshot.ReadText();
-        saved.Restore();
-        return text;
+        using (Services.AppLog.During("clipboard.restore")) saved.Restore();
+        return (text, text == null ? "no text copied, clipboard restored" : "copied, clipboard restored");
     }
 
     private static void PostControlV()

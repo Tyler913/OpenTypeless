@@ -137,6 +137,12 @@ public sealed partial class SettingsWindow : Window
     /// </summary>
     public void Show(SettingsPage? page = null, bool landsOnIssue = true, SettingsOpenSource from = SettingsOpenSource.Link)
     {
+        // Building the window and its page is the UI thread's step (see AppLog.Step), for the hang watch.
+        using (AppLog.During("settings.open")) ShowNow(page, landsOnIssue, from);
+    }
+
+    private void ShowNow(SettingsPage? page, bool landsOnIssue, SettingsOpenSource from)
+    {
         // An opening, not a page switch in the window already in front.
         var opening = !AppWindow.IsVisible || Win32.GetForegroundWindow() != Hwnd;
         if (opening) AppLog.Info("settings", "settings-open from=" + from.ToString().ToLowerInvariant());

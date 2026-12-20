@@ -21,8 +21,8 @@ namespace OpenTypeless.UI;
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
-/// Every text cut off with "…" in a picture is listed in <c>trimmed.txt</c> (WO-55), which run_snapshots.py puts in
-/// the run's summary.
+/// Every text cut off with "…" in a picture is listed in <c>trimmed.txt</c> (WO-55), and every wrapped text broken
+/// inside a word in <c>wordbreaks.txt</c> (WO-63), which run_snapshots.py puts in the run's summary.
 /// </summary>
 public static class UISnapshots
 {
@@ -217,6 +217,9 @@ public static class UISnapshots
             // Every text cut off with "…" (WO-55), one "<picture>\t<text>" a line; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
             Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
+            // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
+            Console.WriteLine($"{WordBreaks.Count} text(s) broken inside a word in wordbreaks.txt");
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -449,6 +452,13 @@ public static class UISnapshots
     private static readonly List<string> Trimmed = [];
 
     /// <summary>
+    /// Every wrapped text in the pictures so far that a line broke inside a word, as "&lt;picture&gt;\t&lt;text&gt;\t&lt;word&gt;"
+    /// (WO-63: "Sen / d / key" beside four segments): written to <c>wordbreaks.txt</c>, which run_snapshots.py lists in
+    /// the run's summary.
+    /// </summary>
+    private static readonly List<string> WordBreaks = [];
+
+    /// <summary>
     /// Adds each <see cref="TextBlock"/> under <paramref name="root"/> whose text is cut off (<see
     /// cref="TextBlock.IsTextTrimmed"/>) to <see cref="Trimmed"/>, as in <paramref name="picture"/>. Hidden subtrees
     /// (collapsed, or fully transparent) are skipped: what they hold isn't in the picture.
@@ -456,6 +466,7 @@ public static class UISnapshots
     private static void AuditTrimmed(DependencyObject root, string picture)
     {
         var seen = new HashSet<string>();
+        var broken = new HashSet<string>();
         Visit(root);
 
         void Visit(DependencyObject node)
@@ -466,8 +477,29 @@ public static class UISnapshots
                 var text = TextOf(block).ReplaceLineEndings(" ").Trim();
                 if (text.Length > 0 && seen.Add(text)) Trimmed.Add($"{picture}\t{text}");
             }
+            if (node is TextBlock { TextWrapping: not TextWrapping.NoWrap, ActualWidth: > 0 } wrapped && BrokenWord(wrapped) is { } word)
+            {
+                var whole = wrapped.Text.ReplaceLineEndings(" ").Trim();
+                if (broken.Add(whole)) WordBreaks.Add($"{picture}\t{whole}\t{word}");
+            }
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
         }
+    }
+
+    /// <summary>
+    /// The word of a wrapped <paramref name="block"/> wider than the block (so a line broke inside it), measured in the
+    /// block's font (<see cref="TextFit"/>), or null. Only a block of plain text: one built of runs in other sizes isn't
+    /// in its own font.
+    /// </summary>
+    private static string? BrokenWord(TextBlock block)
+    {
+        if (string.IsNullOrEmpty(block.Text)) return null;
+        var line = block.ActualWidth - block.Padding.Left - block.Padding.Right;
+        foreach (var candidate in TypelessCore.RowFit.Words(block.Text).Distinct())
+        {
+            if (TypelessCore.RowFit.BreaksWord(TextFit.Width(block, candidate), line)) return candidate;
+        }
+        return null;
     }
 
     /// <summary>A text block's whole text: its <see cref="TextBlock.Text"/>, or its runs' when it's built of inlines.</summary>

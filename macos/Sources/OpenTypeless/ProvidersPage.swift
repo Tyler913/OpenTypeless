@@ -336,7 +336,10 @@ private struct ProviderRow: View {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }
             }
-            .wideColumn()
+            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up, not cut beside a
+            // short title with room to spare. At least the wide column's minimum; the row stacks it under the title when
+            // even that leaves the title too little (`RowLayout`).
+            .frame(minWidth: ColumnWidth.wideMinimum, idealWidth: ColumnWidth.wideMinimum, maxWidth: ColumnWidth.address)
         }
     }
 

@@ -493,9 +493,10 @@ internal sealed class ProviderRow : UserControl
     /// <summary>
     /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
     /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
-    /// begin at one x and the address runs to the edge while Reset is hidden (round 11a M3).
+    /// end at one x and the address runs to the edge while Reset is hidden (round 11a M3). The address's is wider where the
+    /// row has room (<paramref name="maximum"/>, <paramref name="reserve"/>; WO-63).
     /// </summary>
-    private static Grid FieldEnd(FrameworkElement field, Button button)
+    private static Grid FieldEnd(FrameworkElement field, Button button, double maximum = ColumnWidth.Wide, double reserve = -1)
     {
         var grid = new Grid
         {
@@ -511,10 +512,12 @@ internal sealed class ProviderRow : UserControl
         Grid.SetColumn(button, 1);
         grid.Children.Add(field);
         grid.Children.Add(button);
-        ColumnWidth.FollowRow(grid, width =>
+        void Apply(double width)
         {
             if (grid.Width != width) grid.Width = width;
-        });
+        }
+        if (reserve < 0) ColumnWidth.FollowRow(grid, Apply);
+        else ColumnWidth.FollowRow(grid, Apply, maximum, reserve);
         return grid;
     }
 
@@ -590,7 +593,8 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            Trailing = FieldEnd(_urlCell, _reset),
+            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up.
+            Trailing = FieldEnd(_urlCell, _reset, ColumnWidth.Address, ColumnWidth.AddressReserve),
         });
 
         // The actions: link or hint, the test's result, Remove, Test.

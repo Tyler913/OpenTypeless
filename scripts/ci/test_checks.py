@@ -1086,6 +1086,32 @@ class SnapshotProcessChecks(unittest.TestCase):
                 if windows and not written:
                     self.assertIn(f"en-light: missing {run_snapshots.TRIMMED}", summary)
 
+    def test_windows_word_breaks_are_reported_only(self):
+        # WO-63: the Windows app writes wordbreaks.txt (every wrapped text broken inside a word); the summary lists it,
+        # and neither a break nor a missing file fails the run.
+        for written in (True, False):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    folder = Path(command[2])
+                    (folder / run_snapshots.TRIMMED).write_text("", encoding="utf-8")
+                    if written:
+                        lines = ["default-fr-shortcut.png\tTouche d'envoi\td'envoi"] if folder.name == "fr-light" else []
+                        (folder / run_snapshots.WORD_BREAKS).write_text("\n".join(lines), encoding="utf-8")
+                    return self.render(command, **kwargs)
+
+                executable = Path(directory) / "app" / "OpenTypeless.exe"
+                self.assertEqual(self.run_main(out, run, executable=executable), 0, written)
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertIn("Broken inside a word (Windows", summary)
+                if written:
+                    self.assertIn("**fr-light**: 1 broken", summary)
+                    self.assertIn("`default-fr-shortcut.png`: Touche d'envoi (“d'envoi”)", summary)
+                    self.assertIn("**en-light**: 0 broken", summary)
+                else:
+                    self.assertIn(f"**en-light**: no `{run_snapshots.WORD_BREAKS}`", summary)
+
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"

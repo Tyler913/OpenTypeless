@@ -61,6 +61,8 @@ enum ColumnWidth {
     static let wide: CGFloat = 280
     /// The narrowest a wide control gets, at the window's minimum.
     static let wideMinimum: CGFloat = 210
+    /// The widest an address field gets beside a short title (WO-63; Windows' `ColumnWidth.Address`).
+    static let address: CGFloat = 360
 }
 
 extension View {

@@ -83,8 +83,8 @@ public static class RowFit
         return width - lead - trailing < need;
     }
 
-    /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (half a DIP of rounding).</summary>
-    public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 0.5;
+    /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (a DIP of layout rounding).</summary>
+    public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 1;
 
     private static bool IsBreakingSpace(int value) => value switch
     {

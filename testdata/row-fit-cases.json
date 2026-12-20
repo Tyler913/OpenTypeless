@@ -26,7 +26,7 @@
   ],
   "breaks": [
     {"name": "a word wider than its line", "word": 64, "line": 30, "breaks": true},
-    {"name": "rounding", "word": 64.4, "line": 64, "breaks": false},
+    {"name": "rounding", "word": 64.9, "line": 64, "breaks": false},
     {"name": "not laid out", "word": 64, "line": 0, "breaks": false}
   ]
 }

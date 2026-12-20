@@ -1675,18 +1675,24 @@ internal static class ColumnWidth
     /// under it. At the window's minimum the row is about 540 wide, so the control gives the title room before it wraps.
     /// </summary>
     private const double RowReserve = 300;
+    /// <summary>
+    /// The widest a field for an address gets (WO-63: "https://openrouter.ai/api/v1" was cut at every size beside a short
+    /// title with room to spare), and what its row keeps beside it: the row's ends and a title as short as Base URL's.
+    /// </summary>
+    public const double Address = 360;
+    public const double AddressReserve = 110;
 
     /// <summary>
-    /// Gives <paramref name="apply"/> a wide control's width: 280 wherever there's room, narrower by what its row loses
-    /// below that, down to <see cref="WideMinimum"/>. In a row's Auto column a control is offered any width, so it
+    /// Gives <paramref name="apply"/> a wide control's width: 280 (or <paramref name="maximum"/>) wherever there's room,
+    /// narrower by what its row loses below that (its width less <paramref name="reserve"/>), down to <see cref="WideMinimum"/>. In a row's Auto column a control is offered any width, so it
     /// follows the row's instead, looked up on every Loaded: a page drawn again puts the control in a new row.
     /// </summary>
-    public static void FollowRow(FrameworkElement element, Action<double> apply)
+    public static void FollowRow(FrameworkElement element, Action<double> apply, double maximum = Wide, double reserve = RowReserve)
     {
         CardRow? row = null;
         void Fit(double rowWidth)
         {
-            if (rowWidth > 0) apply(Math.Clamp(rowWidth - RowReserve, WideMinimum, Wide));
+            if (rowWidth > 0) apply(Math.Clamp(rowWidth - reserve, WideMinimum, maximum));
         }
         void OnRowSizeChanged(object sender, SizeChangedEventArgs e) => Fit(e.NewSize.Width);
         element.Loaded += (_, _) =>

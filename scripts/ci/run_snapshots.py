@@ -15,6 +15,8 @@ runner that can't capture windows mustn't turn CI red.
 The Windows app also writes `trimmed.txt` in each scenario (WO-55): every text block whose text is cut off with "…",
 as `<picture>\t<text>`, and `window-sizes.txt`, the sizes the settings window really had. Both are listed under
 "Trimmed text (Windows)" in the summary: report only, but a Windows scenario that ends without `trimmed.txt` fails.
+It writes `wordbreaks.txt` too (WO-63): every wrapped text a line broke inside a word ("Sen / d / key"), as
+`<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)": report only.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -108,6 +110,8 @@ RECORDING_RATE = 16_000
 # and the sizes the settings window really had.
 TRIMMED = "trimmed.txt"
 WINDOW_SIZES = "window-sizes.txt"
+# Every wrapped text a line broke inside a word (WO-63), one `<picture>\t<text>\t<word>` a line: report only.
+WORD_BREAKS = "wordbreaks.txt"
 # How many trimmed texts the summary lists per scenario; the rest are in the artifact's trimmed.txt.
 TRIMMED_SHOWN = 40
 
@@ -310,6 +314,40 @@ def read_trimmed(directory):
     return entries
 
 
+def read_word_breaks(directory):
+    """The wrapped texts the Windows app found broken inside a word in a scenario (`wordbreaks.txt`, WO-63):
+    (picture, text, word) triples, in its order. None when the file isn't there (an app from before WO-63)."""
+    path = directory / WORD_BREAKS
+    if not path.is_file():
+        return None
+    entries = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        picture, _, rest = line.partition("\t")
+        text, _, word = rest.partition("\t")
+        entries.append((picture.strip(), text.strip(), word.strip()))
+    return entries
+
+
+def word_breaks_report(results):
+    """The summary's section on titles and lines broken inside a word (WO-63), from [(scenario, entries or None)]."""
+    lines = ["#### Broken inside a word (Windows, report only)", "",
+             "Every wrapped `TextBlock` with a word wider than the block itself, so a line broke inside the word "
+             "(\"Sen / d / key\"), measured in the block's font, from the app's "
+             f"`{WORD_BREAKS}` (at most {TRIMMED_SHOWN} are shown here per scenario).", ""]
+    for scenario, entries in results:
+        if entries is None:
+            lines.append(f"- **{scenario}**: no `{WORD_BREAKS}`")
+            continue
+        lines.append(f"- **{scenario}**: {len(entries)} broken")
+        for picture, text, word in entries[:TRIMMED_SHOWN]:
+            lines.append(f"  - `{picture}`: {text} (“{word}”)")
+        if len(entries) > TRIMMED_SHOWN:
+            lines.append(f"  - … and {len(entries) - TRIMMED_SHOWN} more in `{scenario}/{WORD_BREAKS}`")
+    return "\n".join(lines) + "\n"
+
+
 def wide_size(directory):
     """The first `wide-*` line of a Windows scenario's `window-sizes.txt` (what the wide window really was), or None."""
     path = directory / WINDOW_SIZES
@@ -444,6 +482,7 @@ def main():
     live_hung = False
     windows = is_windows(executable)
     trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
+    word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -505,6 +544,7 @@ def main():
         if windows:
             entries = read_trimmed(directory)
             trimmed.append((scenario, entries, wide_size(directory)))
+            word_breaks.append((scenario, read_word_breaks(directory)))
             if entries is None and not process_errors:
                 found.append(f"{scenario}: missing {TRIMMED} (the Windows app writes it, empty when nothing is cut off)")
         # Outside the scenario's folder, so the inventory check never sees it.
@@ -515,6 +555,7 @@ def main():
     text = report(errors, live_errors, args.live, not_key)
     if windows:
         text += "\n\n" + trimmed_report(trimmed)
+        text += "\n\n" + word_breaks_report(word_breaks)
     if args.flicker:
         try:
             text += "\n\n" + run_flicker(executable, output)

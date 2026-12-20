@@ -63,9 +63,9 @@ public enum RowFit {
         return width - lead - trailing < need
     }
 
-    /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (half a point of rounding).
+    /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (a point of rounding).
     public static func breaksWord(word: Double, lineWidth: Double) -> Bool {
-        lineWidth > 0 && word > lineWidth + 0.5
+        lineWidth > 0 && word > lineWidth + 1
     }
 
     private static func isBreakingSpace(_ value: UInt32) -> Bool {

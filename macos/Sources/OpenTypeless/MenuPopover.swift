@@ -143,13 +143,15 @@ struct MenuPopoverView: View {
         }
     }
 
-    /// "→ English": where a translation goes, whether the mode is on or off (the tile's fill says which), the language
-    /// named in the app's language ("→ Englisch", "→ 英语"; round 9b judge).
+    /// "Fn + ⇧ → English": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
+    /// whether the mode is on or off (the tile's fill says which), the language named in the app's language
+    /// ("→ Englisch", "→ 英语"; round 9b judge). The keys alone when no language is set.
     private var translationCaption: String {
+        let keys = settings.hotkey.displayName + " + " + settings.translationChord.keyCap
         let id = settings.translationLanguage == AppSettings.otherTranslationLanguage
             ? settings.translationOtherLanguage : settings.translationLanguage
-        guard let target = TranslationTarget(id) else { return PolishStrength.off.displayName }
-        return "→ " + Self.languageName(target)
+        guard let target = TranslationTarget(id) else { return keys }
+        return keys + " → " + Self.languageName(target)
     }
 
     /// A listed language by its name in the app's language; one typed in, as it was typed. The same names on Windows
@@ -465,6 +467,8 @@ private struct PanelModeTile: View {
         .accessibilityValue(isOn ? L("开", "On") : L("关", "Off"))
         .accessibilityHint(caption)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        // The whole caption, should its second line still cut it.
+        .help(caption)
     }
 }
 

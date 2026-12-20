@@ -117,7 +117,7 @@ Any key or combination works; change it on the Shortcut page.
 - **Clean-up your way.** Off, Light, Standard or Polished, preset for chat, mail and code apps. Per app you can also press Return after inserting, as in Slack.
 - **Vocabulary that learns.** Add names and jargon; words you correct after pasting are learned automatically.
 - **Learns how you write (optional).** Your punctuation and tone, learned from your dictations and edits into a short note you can edit.
-- **Snippets.** Say “my email” and your saved text goes in, word for word.
+- **Snippets.** Say “my email” and your saved text goes in, word for word. `{date}`, `{time}`, `{clipboard}` and `{cursor}` fill themselves in.
 
 **Keep track**
 - **History and files.** Every dictation is searchable, exportable and can be played back, and audio or video files can be transcribed too.

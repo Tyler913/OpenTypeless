@@ -878,7 +878,9 @@ struct CardRow<Trailing: View>: View {
     /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
     /// `CardDivider`'s. At least 36 tall.
     private var sheetRow: some View {
-        HStack(spacing: 0) {
+        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom) {
+            RowLayout.titleProbe(title, style: .rowTitle)
+            RowLayout.wordProbe(title, style: .rowTitle)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) {
                     Text(title)
@@ -897,8 +899,7 @@ struct CardRow<Trailing: View>: View {
                         .help(subtitle)
                 }
             }
-            Spacer(minLength: Space.l)
-            trailing
+            HStack(spacing: 0) { trailing }
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
@@ -912,20 +913,23 @@ struct CardRow<Trailing: View>: View {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(title).textStyle(.body)
-                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+            RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom) {
+                RowLayout.titleProbe(title, style: .body)
+                RowLayout.wordProbe(title, style: .body)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(title).textStyle(.body)
+                        if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                HStack(spacing: 0) { trailing }
             }
-            Spacer(minLength: Space.m)
-            trailing
         }
         .padding(.horizontal, RowMetrics.inset)
         .padding(.vertical, RowMetrics.verticalPadding)
@@ -933,6 +937,110 @@ struct CardRow<Trailing: View>: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+}
+
+/// A settings row's title and the control at its end (WO-63): side by side, the title's text leading and the control
+/// trailing, both centred; or, when beside the control the title would get less than it asks for
+/// (`RowFit.titleNeed`: all of a short title, the widest word and 120 of a long one), the control on a line of its own
+/// under the title, at its leading edge, so a title never breaks inside a word ("Nettoy / er avec / l'IA" beside four
+/// segments). Its subviews are the title's two hidden probes (`titleProbe`, `wordProbe`: the title on one line and its
+/// widest word, in the title's style), the text, and the control (one view: `CardRow` wraps its trailing in an `HStack`). The same on
+/// Windows (`CardRow.MeasureOverride`).
+struct RowLayout: Layout {
+    /// Between the title and the control beside it.
+    var gap: CGFloat
+    /// The room the title's "?" takes beside it (0 with none).
+    var helpRoom: CGFloat
+    /// Between the title and the control under it.
+    var stackedGap: CGFloat = Space.s
+
+    /// The "?" (a 13 pt symbol) and its gap of 5.
+    static let helpTipRoom: CGFloat = 22
+
+    /// The first hidden view the layout measures the title by: the whole title on one line, in its style.
+    static func titleProbe(_ title: String, style: TextStyle) -> some View {
+        Text(title).textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+    }
+
+    /// The second: the title's widest word (`RowFit.widestWord`), in its style.
+    static func wordProbe(_ title: String, style: TextStyle) -> some View {
+        Text(RowFit.widestWord(title)).textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+    }
+
+    /// A finite width, or nil.
+    private func finite(_ width: CGFloat?) -> CGFloat? {
+        guard let width, width.isFinite else { return nil }
+        return width
+    }
+
+    /// The control's own width with the gap before it; 0 for none.
+    private func trailingRoom(_ subviews: Subviews) -> CGFloat {
+        let width = subviews[3].sizeThatFits(.unspecified).width
+        return width > 0 ? width + gap : 0
+    }
+
+    /// What the title asks for beside the control.
+    private func need(_ subviews: Subviews) -> CGFloat {
+        let title = subviews[0].sizeThatFits(.unspecified).width
+        guard title > 0 else { return 0 }
+        return CGFloat(RowFit.titleNeed(title: Double(title), word: Double(subviews[1].sizeThatFits(.unspecified).width))) + helpRoom
+    }
+
+    private func stacked(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
+        guard let width else { return false }
+        return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)))
+    }
+
+    /// Side by side: the control's width (as much as it takes of what the title leaves) and the text's.
+    private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> (text: CGFloat, trailing: CGFloat) {
+        let ideal = subviews[3].sizeThatFits(.unspecified).width
+        guard ideal > 0 else { return (width, 0) }
+        let offered = max(ideal, width - gap - need(subviews))
+        let trailing = min(subviews[3].sizeThatFits(ProposedViewSize(width: offered, height: nil)).width, max(0, width - gap))
+        return (max(0, width - gap - trailing), trailing)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 4 else { return .zero }
+        let text = subviews[2], trailing = subviews[3]
+        guard let width = finite(proposal.width) else {
+            let title = text.sizeThatFits(.unspecified)
+            let control = trailing.sizeThatFits(.unspecified)
+            return CGSize(width: title.width + (control.width > 0 ? gap + control.width : 0), height: max(title.height, control.height))
+        }
+        if stacked(width, subviews) {
+            let title = text.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let ideal = trailing.sizeThatFits(.unspecified)
+            let control = trailing.sizeThatFits(ProposedViewSize(width: min(ideal.width, width), height: nil))
+            return CGSize(width: width, height: title.height + stackedGap + control.height)
+        }
+        let widths = sideBySide(width, subviews)
+        let title = text.sizeThatFits(ProposedViewSize(width: widths.text, height: nil))
+        let control = trailing.sizeThatFits(ProposedViewSize(width: widths.trailing, height: nil))
+        return CGSize(width: width, height: max(title.height, control.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 4 else { return }
+        for probe in subviews.prefix(2) {
+            probe.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
+        }
+        let text = subviews[2], trailing = subviews[3]
+        if stacked(bounds.width, subviews) {
+            let titleProposal = ProposedViewSize(width: bounds.width, height: nil)
+            let title = text.sizeThatFits(titleProposal)
+            text.place(at: bounds.origin, anchor: .topLeading, proposal: titleProposal)
+            let ideal = trailing.sizeThatFits(.unspecified)
+            trailing.place(at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + stackedGap), anchor: .topLeading,
+                           proposal: ProposedViewSize(width: min(ideal.width, bounds.width), height: nil))
+            return
+        }
+        let widths = sideBySide(bounds.width, subviews)
+        text.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                   proposal: ProposedViewSize(width: widths.text, height: nil))
+        trailing.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+                       proposal: ProposedViewSize(width: widths.trailing, height: nil))
     }
 }
 

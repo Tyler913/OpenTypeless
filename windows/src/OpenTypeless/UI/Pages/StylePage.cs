@@ -690,12 +690,25 @@ public sealed class StylePage : PageBase
         example.Children.Add(raw);
         example.Children.Add(afterLabel);
         example.Children.Add(after);
+        // The labels on the sentences' first baselines (the sentences are in a larger size), as macOS.
+        void AlignLabels()
+        {
+            Ui.AlignFirstBaseline(beforeLabel, raw);
+            if (after.Content is TextBlock sample) Ui.AlignFirstBaseline(afterLabel, sample);
+        }
+        raw.SizeChanged += (_, _) => AlignLabels();
+        after.SizeChanged += (_, _) => AlignLabels();
+        if (after.Content is TextBlock first) first.SizeChanged += (_, _) => AlignLabels();
+        beforeLabel.SizeChanged += (_, _) => AlignLabels();
+        afterLabel.SizeChanged += (_, _) => AlignLabels();
         selector.SelectionChanged = index =>
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
             line.Text = StrengthText.Line(strength);
-            after.Content = StrengthText.Sample(strength);
+            var fresh = StrengthText.Sample(strength);
+            fresh.SizeChanged += (_, _) => AlignLabels();
+            after.Content = fresh;
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         section.Body.Add(new StackPanel

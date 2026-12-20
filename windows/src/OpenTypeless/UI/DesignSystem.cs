@@ -749,6 +749,19 @@ public static class Ui
         return block;
     }
 
+    /// <summary>
+    /// Sets <paramref name="label"/> down so its baseline is on <paramref name="text"/>'s first one, when the two stand
+    /// side by side at the top of a grid row in different sizes (WO-64: Style's "Before"/"After" beside the sample sat
+    /// above its line). As macOS' <c>.leadingFirstTextBaseline</c>. Measured once laid out, and again when either
+    /// changes size; the label's margin doesn't move either baseline, so this can't loop.
+    /// </summary>
+    public static void AlignFirstBaseline(TextBlock label, TextBlock text)
+    {
+        if (label.ActualHeight <= 0 || text.ActualHeight <= 0) return;
+        var top = Math.Max(0, Math.Round(text.BaselineOffset - label.BaselineOffset));
+        if (Math.Abs(label.Margin.Top - top) > 0.5) label.Margin = new Thickness(label.Margin.Left, top, label.Margin.Right, label.Margin.Bottom);
+    }
+
     /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading, its line height).</summary>
     public static void Style(TextBlock block, TextRole role)
     {

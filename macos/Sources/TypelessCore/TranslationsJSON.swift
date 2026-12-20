@@ -7067,8 +7067,8 @@ extension Translations {
     "es": "Mientras hablas",
     "pt": "Enquanto você fala",
     "ru": "Пока вы говорите",
-    "fr": "Pendant que vous parlez",
-    "de": "Während du sprichst"
+    "fr": "En parlant",
+    "de": "Beim Sprechen"
   },
   "From what you send": {
     "ja": "送信した文章から",

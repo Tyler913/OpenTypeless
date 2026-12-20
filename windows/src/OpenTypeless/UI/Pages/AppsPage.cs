@@ -119,7 +119,10 @@ public sealed class AppsPage : PageBase
     {
         title.MaxLines = 1;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        line.MaxLines = 1;
+        // The line under the name takes up to two lines, as on macOS (round 13c SF-10: German and French "Eigene
+        // Einstellungen für eine App, etwa sofort senden in Sl…" and a profile's summary were cut at the column's width).
+        line.TextWrapping = TextWrapping.Wrap;
+        line.MaxLines = 2;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
         var grid = new Grid
@@ -145,7 +148,7 @@ public sealed class AppsPage : PageBase
 
     /// <summary>
     /// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's
-    /// none), its name, and what its profile changes on one line in the secondary colour; a chevron that turns down while
+    /// none), its name, and what its profile changes on up to two lines in the secondary colour; a chevron that turns down while
     /// its settings are open under it. Clicking it opens or closes them, as on macOS.
     /// </summary>
     /// <param name="summary">The row's line of what the app changes, which the open fold keeps up to date.</param>

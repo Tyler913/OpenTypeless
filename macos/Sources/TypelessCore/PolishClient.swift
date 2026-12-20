@@ -40,13 +40,16 @@ public struct PolishOptions: Sendable {
     /// How heavily a clean-up cleans up (see `PolishStrength`): its prompt's section, its reminder and the guards its
     /// answer gets. A clean-up's only; never `.off`, which sends no request.
     public var strength: PolishStrength
+    /// Answer the transcript, a question asked by voice, instead of cleaning it up (see `Prompts.askSystemPrompt`); about
+    /// `selection` when there is one, which an edit would rewrite instead.
+    public var ask: Bool
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
                 translation: TranslationTarget? = nil, selection: String? = nil, context: String? = nil,
                 onContextSent: (@Sendable () -> Void)? = nil, dictatedLineBreaks: Bool = false,
                 layout: TextLayout = .natural, spokenLanguage: String = "", surrounding: SurroundingParts? = nil,
-                relayout: Bool = false, strength: PolishStrength = .standard) {
+                relayout: Bool = false, strength: PolishStrength = .standard, ask: Bool = false) {
         self.model = model
         self.vocabulary = vocabulary
         self.misheard = misheard
@@ -64,6 +67,7 @@ public struct PolishOptions: Sendable {
         self.surrounding = surrounding
         self.relayout = relayout
         self.strength = strength
+        self.ask = ask
     }
 }
 
@@ -192,6 +196,12 @@ extension APIClient {
         if options.relayout {
             return [Prompts.relayoutSystemPrompt(options.layout), Prompts.relayoutUserMessage(transcript)]
         }
+        if options.ask {
+            return [options.systemPromptOverride ?? Prompts.askSystemPrompt(
+                        vocabulary: options.vocabulary, misheard: options.misheard,
+                        extraInstructions: options.extraInstructions),
+                    Prompts.askUserMessage(question: transcript, selection: options.selection)]
+        }
         if let selection = options.selection {
             return [options.systemPromptOverride ?? Prompts.commandSystemPrompt(
                         vocabulary: options.vocabulary, misheard: options.misheard,
@@ -250,6 +260,8 @@ extension APIClient {
     /// Room for the answer: three tokens a character of what is to be rewritten (the transcript, or an edit's selection,
     /// which can be long and come back longer still: "translate this into Japanese"), within what models can write.
     static func maxTokens(transcript: String, options: PolishOptions) -> Int {
+        // An answer is short unless asked for more ("write an email"), but never in proportion to the question.
+        if options.ask { return AskCommand.maxTokens }
         guard let selection = options.selection else { return max(1024, transcript.count * 3) }
         return min(16_384, max(1024, (selection.count + transcript.count) * 3))
     }
@@ -335,24 +347,25 @@ extension APIClient {
         let messages = (body["messages"] as? [[String: String]] ?? []).compactMap { $0["content"] }
         let reminder = options.relayout ? Prompts.relayoutReminder : Prompts.reminder(translation: options.translation, strength: options.strength)
         let selection = options.selection
+        let asks = options.ask
         let instruction = transcript
         let session = self.session
         let answering = OnceFlag()
         // Told as the request goes out (not when it's built, nor for one cancelled first), so History says so only when
         // the text around the cursor really went to the provider.
-        let sentContext = !options.relayout && options.translation == nil && options.selection == nil
+        let sentContext = !options.relayout && options.translation == nil && options.selection == nil && !options.ask
             && Prompts.contextBlock(options.context) != nil
         if sentContext, !Task.isCancelled { options.onContextSent?() }
 
         // One line in the log per request (`NetLog`): a translation or an edit is a chat request too.
-        let kind = options.selection != nil ? "edit" : options.translation != nil ? "translate" : "chat"
+        let kind = options.ask ? "ask" : options.selection != nil ? "edit" : options.translation != nil ? "translate" : "chat"
         return try await NetLog.timed(kind: kind, provider: endpoint.id.rawValue, model: options.model) {
             try await withTimeout(limits.total) { [request] in
                 try await withThrowingTaskGroup(of: PolishResult?.self) { group in
                     group.addTask {
                         do {
                             return try await Self.readPolishStream(session: session, request: request, messages: messages,
-                                                                   reminder: reminder, selection: selection,
+                                                                   reminder: reminder, selection: selection, asks: asks,
                                                                    instruction: instruction, sentContext: sentContext,
                                                                    answering: answering,
                                                                    onPartial: onPartial)
@@ -377,9 +390,9 @@ extension APIClient {
     }
 
     /// `selection`: the text an edit works on (its answer is cleaned up as an edit's, by `instruction`), nil for a
-    /// clean-up or translation.
+    /// clean-up or translation. `asks`: the answer to a question (about `selection`, if any), cleaned up as one.
     private static func readPolishStream(
-        session: URLSession, request: URLRequest, messages: [String], reminder: String, selection: String?,
+        session: URLSession, request: URLRequest, messages: [String], reminder: String, selection: String?, asks: Bool,
         instruction: String, sentContext: Bool, answering: OnceFlag, onPartial: (@Sendable (String) -> Void)?
     ) async throws -> PolishResult {
         let (bytes, response) = try await session.bytes(for: request)
@@ -415,7 +428,8 @@ extension APIClient {
                 }
             }
         }
-        let cleaned = selection.map { Prompts.sanitizeCommandOutput(text, selection: $0, instruction: instruction) }
+        let cleaned = asks ? Prompts.sanitizeAskOutput(text, selection: selection)
+            : selection.map { Prompts.sanitizeCommandOutput(text, selection: $0, instruction: instruction) }
             ?? Prompts.sanitizePolishOutput(text, reminder: reminder, sentContext: sentContext)
         guard !cleaned.isEmpty else { throw APIError.badResponse(L("模型返回了空内容", "the model returned nothing")) }
         if usage == nil || (usage?.inputTokens == nil && usage?.outputTokens == nil && usage?.cost == nil) {

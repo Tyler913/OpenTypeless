@@ -96,6 +96,8 @@ public partial class App : Application
         _hotkey.OnOtherKey = _controller.OtherKeyPressed;
         _hotkey.OnEscape = _controller.EscapePressed;
         _hotkey.OnSendKey = _controller.SendKeyPressed;
+        _hotkey.OnAskPress = _controller.AskPressed;
+        _hotkey.OnAskRelease = _controller.AskReleased;
         _hotkey.OnAction = action => _controller.Perform(action, _settings.Shortcut(action));
         _hotkey.Start();
 
@@ -103,7 +105,8 @@ public partial class App : Application
         _controller.StateChanged += () =>
         {
             // Esc cancels a dictation under way, and then shouldn't reach the focused app too.
-            _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle;
+            // So does Esc closing a question's card (WO-75).
+            _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle || _controller.AskCard.IsShown;
             UpdateSendKey();
             _tray.SetState(_controller.State);
             if (_controller.State != TypelessCore.SessionPhase.Idle) return;
@@ -111,6 +114,9 @@ public partial class App : Application
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
+        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile.
+        _controller.AskCard.ShownChanged += () =>
+            _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle || _controller.AskCard.IsShown;
         _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
         // The capsule's "No sound · Change": on its section, instead of the page's setup issue.
         _controller.LandSettingsRequested += (pageName, section, row) =>

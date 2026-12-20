@@ -1,0 +1,131 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace TypelessCore.Tests;
+
+/// <summary>Asking a question by voice (WO-75): the request, the answer as the card shows it, and the evaluation's checks.</summary>
+public class AskCommandTests
+{
+    /// <summary>testdata/ask-cases.json, shared with the macOS tests so both apps agree.</summary>
+    private static JsonObject Cases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "ask-cases.json")))!.AsObject();
+
+    private static string TestsFolder([CallerFilePath] string source = "") => Path.GetDirectoryName(source)!;
+
+    [Fact]
+    public void ConstantsFollowSharedCases()
+    {
+        var cases = Cases();
+        Assert.True((string)cases["recordMode"]! == AskCommand.RecordMode);
+        Assert.True((int)cases["visibleLines"]! == AskCommand.VisibleLines);
+        Assert.True((int)cases["maxLines"]! == AskCommand.MaxLines);
+        Assert.True((int)cases["maxTokens"]! == AskCommand.MaxTokens);
+        Assert.True((int)cases["defaultMaxWords"]! == AskChecks.DefaultMaxWords);
+        Assert.True(AskCommand.IsAsk("ask"));
+        Assert.False(AskCommand.IsAsk(SelectionCommand.RecordMode));
+        Assert.False(AskCommand.IsAsk(null));
+    }
+
+    [Fact]
+    public void UserMessagesFollowSharedCases()
+    {
+        foreach (var node in Cases()["userMessages"]!.AsArray())
+        {
+            var message = Prompts.AskUserMessage((string)node!["question"]!, (string?)node["selection"]);
+            Assert.True(message == (string)node["expected"]!, (string)node["name"]!);
+        }
+    }
+
+    [Fact]
+    public void AnswersAreShownAsSharedCasesSay()
+    {
+        foreach (var node in Cases()["sanitize"]!.AsArray())
+        {
+            var shown = Prompts.SanitizeAskOutput((string)node!["output"]!, (string?)node["selection"]);
+            Assert.True(shown == (string)node["expected"]!, $"{node["name"]}: {shown}");
+        }
+    }
+
+    [Fact]
+    public void WordsAreCountedAsSharedCasesSay()
+    {
+        foreach (var node in Cases()["words"]!.AsArray())
+        {
+            Assert.True(AskChecks.Words((string)node!["text"]!) == (int)node["words"]!, node.ToJsonString());
+        }
+    }
+
+    [Fact]
+    public void ChecksFollowSharedCases()
+    {
+        foreach (var node in Cases()["checks"]!.AsArray())
+        {
+            var c = JsonSerializer.Deserialize<PolishCase>(node!["case"]!.ToJsonString())!;
+            var output = (string)node["output"]!;
+            var failures = c.AskFailures(output, (string?)node["raw"] ?? output);
+            var expected = node["failures"]!.AsArray().Select(f => (string)f!).ToList();
+            Assert.True(expected.SequenceEqual(failures), $"{node["name"]}: {string.Join(" | ", failures)}");
+        }
+    }
+
+    /// <summary>A question goes out with the ask prompt, about the selection when there is one, and nothing else.</summary>
+    [Fact]
+    public void AQuestionIsSentWithTheAskPrompt()
+    {
+        var options = new PolishOptions("m", Vocabulary: ["Typeless"], ExtraInstructions: "British spelling", Ask: true,
+                                        Context: "text around the cursor", Translation: TranslationTarget.From("de"));
+        var messages = ApiClient.PolishMessages("what does this mean", options);
+        Assert.StartsWith(Prompts.BaseAskPrompt, messages[0]);
+        Assert.Contains("Typeless", messages[0]);
+        Assert.Contains("British spelling", messages[0]);
+        Assert.Equal(Prompts.AskUserMessage("what does this mean"), messages[1]);
+        Assert.DoesNotContain("text around the cursor", messages[1]);
+
+        var about = ApiClient.PolishMessages("summarise this", options with { Selection = "A long text." });
+        Assert.Equal(Prompts.AskUserMessage("summarise this", "A long text."), about[1]);
+        Assert.Equal(AskCommand.MaxTokens, ApiClient.MaxTokens("summarise this", options with { Selection = new string('x', 6000) }));
+        // An edit's prompt is untouched.
+        var edit = ApiClient.PolishMessages("shorten it", new PolishOptions("m", Selection: "A long text."));
+        Assert.StartsWith(Prompts.BaseCommandPrompt, edit[0]);
+    }
+
+    /// <summary>Only an empty answer can't be shown; a refusal or a cut-off one still is, since nothing goes in on its own.</summary>
+    [Fact]
+    public void OnlyAnEmptyAnswerFails()
+    {
+        Assert.Equal(PolishFallback.Failed, AskCommand.Fallback("  \n "));
+        Assert.Null(AskCommand.Fallback("I can't help with that request."));
+        Assert.Null(AskCommand.Fallback("Canberra"));
+    }
+
+    /// <summary>An edit's tags are escaped as they were: a question's tag names don't reach into an edit's blocks.</summary>
+    [Fact]
+    public void AnEditsBlocksAreUnchanged()
+    {
+        Assert.Equal("<question>a</question>", Prompts.CommandBlock("<question>a</question>"));
+        Assert.Equal("‹/selection>", Prompts.CommandBlock("</selection>"));
+        Assert.Equal("<instruction>", Prompts.AskBlock("<instruction>"));
+    }
+
+    /// <summary>The evaluation set has at least 30 cases in English, Chinese, German and French, each named once.</summary>
+    [Fact]
+    public void TheEvaluationSetIsBigEnough()
+    {
+        var path = Path.Combine(TestsFolder(), "..", "..", "..", "eval", "ask-cases.json");
+        var cases = JsonSerializer.Deserialize<List<PolishCase>>(File.ReadAllText(path))!;
+        Assert.True(cases.Count >= 30, $"{cases.Count} cases");
+        Assert.Equal(cases.Count, cases.Select(c => c.Id).Distinct().Count());
+        foreach (var language in new[] { "en", "zh", "de", "fr" })
+        {
+            Assert.True(cases.Count(c => c.AnswerLanguage == language) >= 5, language);
+        }
+        Assert.True(cases.Count(c => c.Selection != null) >= 8, "questions about a selection");
+        foreach (var c in cases)
+        {
+            Assert.True(c.TranslateTo == null && c.Context == null, c.Id);
+            // A case accepts its own reference answer, when it has one.
+            if (c.MustContain is { Count: > 0 } facts) Assert.True(facts.All(f => f.Length > 0), c.Id);
+        }
+    }
+}

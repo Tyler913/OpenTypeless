@@ -8365,6 +8365,177 @@ extension Translations {
     "ru": "{0}: {1}",
     "fr": "{0} : {1}",
     "de": "{0}: {1}"
+  },
+  "? Ask": {
+    "ja": "? 質問",
+    "ko": "? 질문",
+    "es": "? Preguntar",
+    "pt": "? Perguntar",
+    "ru": "? Вопрос",
+    "fr": "? Question",
+    "de": "? Fragen"
+  },
+  "A question can't be retried": {
+    "ja": "質問はやり直せません",
+    "ko": "질문은 다시 시도할 수 없습니다",
+    "es": "Una pregunta no se puede reintentar",
+    "pt": "Uma pergunta não pode ser repetida",
+    "ru": "Вопрос нельзя повторить",
+    "fr": "Une question ne peut pas être relancée",
+    "de": "Eine Frage kann nicht wiederholt werden"
+  },
+  "About the selected text ({0} characters)": {
+    "ja": "選択したテキストについて（{0} 文字）",
+    "ko": "선택한 텍스트에 관해({0}자)",
+    "es": "Sobre el texto seleccionado ({0} caracteres)",
+    "pt": "Sobre o texto selecionado ({0} caracteres)",
+    "ru": "О выделенном тексте ({0} симв.)",
+    "fr": "À propos du texte sélectionné ({0} caractères)",
+    "de": "Zum ausgewählten Text ({0} Zeichen)"
+  },
+  "Answer": {
+    "ja": "回答",
+    "ko": "답변",
+    "es": "Respuesta",
+    "pt": "Resposta",
+    "ru": "Ответ",
+    "fr": "Réponse",
+    "de": "Antwort"
+  },
+  "Answer: ": {
+    "ja": "回答：",
+    "ko": "답변: ",
+    "es": "Respuesta: ",
+    "pt": "Resposta: ",
+    "ru": "Ответ: ",
+    "fr": "Réponse : ",
+    "de": "Antwort: "
+  },
+  "Answering…": {
+    "ja": "回答中…",
+    "ko": "답변하는 중…",
+    "es": "Respondiendo…",
+    "pt": "Respondendo…",
+    "ru": "Отвечаю…",
+    "fr": "Réponse en cours…",
+    "de": "Antwortet …"
+  },
+  "Ask": {
+    "ja": "質問する",
+    "ko": "질문하기",
+    "es": "Preguntar",
+    "pt": "Perguntar",
+    "ru": "Спросить",
+    "fr": "Demander",
+    "de": "Fragen"
+  },
+  "Close": {
+    "ja": "閉じる",
+    "ko": "닫기",
+    "es": "Cerrar",
+    "pt": "Fechar",
+    "ru": "Закрыть",
+    "fr": "Fermer",
+    "de": "Schließen"
+  },
+  "Close (Esc)": {
+    "ja": "閉じる（Esc）",
+    "ko": "닫기(Esc)",
+    "es": "Cerrar (Esc)",
+    "pt": "Fechar (Esc)",
+    "ru": "Закрыть (Esc)",
+    "fr": "Fermer (Échap)",
+    "de": "Schließen (Esc)"
+  },
+  "Couldn't answer: ": {
+    "ja": "回答できませんでした：",
+    "ko": "답변하지 못했습니다: ",
+    "es": "No se pudo responder: ",
+    "pt": "Não foi possível responder: ",
+    "ru": "Не удалось ответить: ",
+    "fr": "Réponse impossible : ",
+    "de": "Antworten fehlgeschlagen: "
+  },
+  "Esc to close": {
+    "ja": "Esc で閉じる",
+    "ko": "Esc로 닫기",
+    "es": "Esc para cerrar",
+    "pt": "Esc para fechar",
+    "ru": "Esc — закрыть",
+    "fr": "Échap pour fermer",
+    "de": "Esc zum Schließen"
+  },
+  "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own": {
+    "ja": "押したまま質問すると、回答がカプセルの上に表示され、挿入・コピー・保存できます。テキストを選択していると、そのテキストについての質問になります。自動で挿入されることはありません",
+    "ko": "누른 채로 질문하면 답변이 캡슐 위에 나타나 삽입하거나 복사하거나 보관할 수 있습니다. 텍스트를 선택했으면 그 텍스트에 관한 질문이 됩니다. 저절로 삽입되지는 않습니다",
+    "es": "Mantenlo pulsado y haz una pregunta; la respuesta aparece sobre la cápsula para insertarla, copiarla o guardarla. Con texto seleccionado, la pregunta es sobre ese texto. Nunca se inserta nada por sí solo",
+    "pt": "Mantenha pressionado e faça uma pergunta; a resposta aparece acima da cápsula para inserir, copiar ou guardar. Com texto selecionado, a pergunta é sobre esse texto. Nada é inserido sozinho",
+    "ru": "Удерживайте и задайте вопрос: ответ появится над капсулой, его можно вставить, скопировать или сохранить. Если выделен текст, вопрос о нём. Сам по себе ничего не вставляется",
+    "fr": "Maintenez-le et posez une question ; la réponse s'affiche au-dessus de la capsule pour l'insérer, la copier ou la garder. Avec du texte sélectionné, la question porte sur ce texte. Rien n'est inséré tout seul",
+    "de": "Halte sie gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel zum Einfügen, Kopieren oder Behalten. Ist Text ausgewählt, geht es um diesen Text. Von selbst wird nichts eingefügt"
+  },
+  "Insert": {
+    "ja": "挿入",
+    "ko": "삽입",
+    "es": "Insertar",
+    "pt": "Inserir",
+    "ru": "Вставить",
+    "fr": "Insérer",
+    "de": "Einfügen"
+  },
+  "Open in Scratchpad": {
+    "ja": "スクラッチパッドで開く",
+    "ko": "스크래치패드에서 열기",
+    "es": "Abrir en el bloc de notas",
+    "pt": "Abrir no bloco de notas",
+    "ru": "Открыть в черновике",
+    "fr": "Ouvrir dans le bloc-notes",
+    "de": "Im Notizblock öffnen"
+  },
+  "Puts the answer at the cursor": {
+    "ja": "回答をカーソル位置に挿入します",
+    "ko": "답변을 커서 위치에 넣습니다",
+    "es": "Pone la respuesta en el cursor",
+    "pt": "Coloca a resposta no cursor",
+    "ru": "Вставляет ответ в позицию курсора",
+    "fr": "Place la réponse au curseur",
+    "de": "Setzt die Antwort an der Cursorposition ein"
+  },
+  "Question": {
+    "ja": "質問",
+    "ko": "질문",
+    "es": "Pregunta",
+    "pt": "Pergunta",
+    "ru": "Вопрос",
+    "fr": "Question",
+    "de": "Frage"
+  },
+  "Question about a selection ({0} characters)": {
+    "ja": "選択範囲についての質問（{0} 文字）",
+    "ko": "선택 영역에 관한 질문({0}자)",
+    "es": "Pregunta sobre una selección ({0} caracteres)",
+    "pt": "Pergunta sobre uma seleção ({0} caracteres)",
+    "ru": "Вопрос о выделении ({0} симв.)",
+    "fr": "Question sur une sélection ({0} caractères)",
+    "de": "Frage zu einer Auswahl ({0} Zeichen)"
+  },
+  "The model gave no answer": {
+    "ja": "モデルから回答がありませんでした",
+    "ko": "모델이 답변하지 않았습니다",
+    "es": "El modelo no dio ninguna respuesta",
+    "pt": "O modelo não deu nenhuma resposta",
+    "ru": "Модель не дала ответа",
+    "fr": "Le modèle n'a donné aucune réponse",
+    "de": "Das Modell hat keine Antwort gegeben"
+  },
+  "Transcription failed — the question wasn't sent": {
+    "ja": "文字起こしに失敗しました — 質問は送信されていません",
+    "ko": "받아쓰기에 실패했습니다 — 질문은 보내지 않았습니다",
+    "es": "La transcripción falló: la pregunta no se envió",
+    "pt": "A transcrição falhou — a pergunta não foi enviada",
+    "ru": "Не удалось распознать речь — вопрос не отправлен",
+    "fr": "La transcription a échoué — la question n'a pas été envoyée",
+    "de": "Transkription fehlgeschlagen – die Frage wurde nicht gesendet"
   }
 }
 

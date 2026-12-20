@@ -310,6 +310,8 @@ struct MenuPopoverView: View {
             }
             pasteLastButton
             undoLastButton
+            // Ask (WO-75): only once its shortcut is set, so the band is as it was for everyone else.
+            if let keys = settings.shortcut(for: .ask) { askButton(keys) }
             Spacer(minLength: Space.s)
             BandButton(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
         }
@@ -324,6 +326,17 @@ struct MenuPopoverView: View {
             controller.pasteLastDictation(releasing: nil)
         }
         .disabled(state != .idle || history.records.isEmpty)
+    }
+
+    /// Asks a question by voice, hands-free: the recording ends with the Ask shortcut or the capsule's ↑, and the answer
+    /// shows in its card (see `SessionController.askRequested`).
+    private func askButton(_ keys: Hotkey) -> some View {
+        let action = ShortcutAction.ask
+        return BandButton(symbol: action.symbol, title: action.title, shortcut: keys.displayName) {
+            close()
+            controller.askRequested()
+        }
+        .disabled(state != .idle)
     }
 
     /// Takes back what the last dictation put at the cursor of the app that had focus before the panel opened (see
@@ -345,7 +358,7 @@ struct MenuPopoverView: View {
     private var failedRecord: DictationRecord? {
         // An edit of a selection can't be run again without its selection.
         guard state == .idle, let last = history.records.first, !last.isFile,
-              last.status == .failed, last.hasAudio, !last.isCommand else { return nil }
+              last.status == .failed, last.hasAudio, !last.isRequest else { return nil }
         return last
     }
 

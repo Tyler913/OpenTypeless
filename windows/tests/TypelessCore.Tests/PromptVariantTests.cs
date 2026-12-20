@@ -47,6 +47,15 @@ public class PromptVariantTests
         Assert.Equal((string)Cases()["polishPromptSHA256"]!, hash);
     }
 
+    /// <summary>A question asked by voice (WO-75) is asked in the same words on both platforms too.</summary>
+    [Fact]
+    public void AskPromptIsTheSameOnBothPlatforms()
+    {
+        var text = Prompts.BaseAskPrompt + "\n\n" + Prompts.AskReminder;
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+        Assert.Equal((string)Cases()["askPromptSHA256"]!, hash);
+    }
+
     [Fact]
     public void BuiltInLayoutsFollowSharedCases()
     {

@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onOtherKey = { [weak self] key, time in self?.controller.otherKeyPressed(key, at: time) }
         hotkey.onEscape = { [weak self] in self?.controller.escapePressed() }
         hotkey.onSendKey = { [weak self] in self?.controller.sendKeyPressed() }
+        hotkey.onAskPress = { [weak self] time in self?.controller.askPressed(at: time) }
+        hotkey.onAskRelease = { [weak self] time in self?.controller.askReleased(at: time) }
         hotkey.onAction = { [weak self] action in
             guard let self else { return }
             self.controller.perform(action, shortcut: self.settings.shortcut(for: action))
@@ -65,11 +67,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile.
+        controller.askCard.model.$stage
+            .receive(on: RunLoop.main)
+            .sink { [weak self] stage in
+                guard let self else { return }
+                self.hotkey.swallowsEscape = self.controller.state != .idle || stage != .hidden
+            }
+            .store(in: &cancellables)
+
         controller.$state
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
                 // Esc cancels a dictation under way, and then shouldn't reach the focused app too.
-                self?.hotkey.swallowsEscape = state != .idle
+                // So does Esc closing a question's card (WO-75).
+                self?.hotkey.swallowsEscape = state != .idle || self?.controller.askCard.isShown == true
                 self?.updateStatusIcon(state)
                 guard state == .idle else { return }
                 self?.updater.sessionBecameIdle()

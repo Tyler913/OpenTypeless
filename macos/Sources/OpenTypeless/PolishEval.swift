@@ -54,6 +54,9 @@ enum PolishEval {
             let models = modelNames.split(separator: ",").map(String.init)
             guard !models.isEmpty, Set(models).count == models.count else { throw APIError.badResponse("duplicate/empty models") }
             let dryRun = args.contains("--dry-run")
+            // Every case is a question asked by voice (see `AskCommand`), about its `selection` when it has one, and its
+            // answer is checked as one (`PolishCase.askFailures`): eval/ask-cases.json.
+            let asks = args.contains("--ask")
             // Opt-in: `--key-from-keychain` (name kept from when keys lived there) uses the key saved by the app.
             let key = args.contains("--key-from-keychain")
                 ? (Credentials.load()["openrouter"] ?? "")
@@ -123,11 +126,16 @@ enum PolishEval {
                     for i in 0..<models.count {
                         let model = models[(i + offset) % models.count], price = prices[model]!
                         var caseOptions = options[model]!
-                        caseOptions.translation = c.translateTo.flatMap { TranslationTarget($0) }
-                        caseOptions.context = c.context
-                        caseOptions.layout = c.textLayout
-                        caseOptions.spokenLanguage = c.language ?? ""
-                        caseOptions.strength = strength
+                        if asks {
+                            caseOptions.ask = true
+                            caseOptions.selection = c.selection
+                        } else {
+                            caseOptions.translation = c.translateTo.flatMap { TranslationTarget($0) }
+                            caseOptions.context = c.context
+                            caseOptions.layout = c.textLayout
+                            caseOptions.spokenLanguage = c.language ?? ""
+                            caseOptions.strength = strength
+                        }
                         let plan = try client.evaluationPlan(transcript: c.input, options: caseOptions,
                                                             promptPrice: price.0, completionPrice: price.1, providerTag: providerTag,
                                                             providerRouting: providerRouting)
@@ -160,12 +168,15 @@ enum PolishEval {
                 let c = cases.first { $0.id == job.id }!
                 let reservation = try budget.reserve(job.plan.upperBoundUSD, future: future)
                 let attempt = await client.evaluatePolish(plan: job.plan)
-                // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say.
-                var failures = c.failures(attempt.output)
+                // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say; for a
+                // question, an answer's too (plain, brief, no preamble or refusal, in the asked language).
+                var failures = asks ? c.askFailures(attempt.output, raw: attempt.rawOutput) : c.failures(attempt.output)
                 // The app's own checks: it would insert the transcript as spoken (or, for a translation, its clean-up)
-                // instead of this output.
-                let translation = c.translateTo.flatMap { TranslationTarget($0) }
-                let fallback = if let translation {
+                // instead of this output; a question's card would show nothing.
+                let translation = asks ? nil : c.translateTo.flatMap { TranslationTarget($0) }
+                let fallback = if asks {
+                    AskCommand.fallback(output: attempt.output)
+                } else if let translation {
                     Prompts.translationFallback(input: c.input, output: attempt.output, truncated: false, target: translation)
                 } else {
                     Prompts.fallback(input: c.input, output: attempt.output, truncated: false, context: c.context,
@@ -175,7 +186,7 @@ enum PolishEval {
                 if attempt.truncated { failures.append("truncated") }
                 if attempt.error != nil { failures.append("request error; see private attempt") }
                 // English kept and similarity measure a clean-up against its transcript, which a translation isn't.
-                let ok = attempt.error == nil && !attempt.output.isEmpty && translation == nil
+                let ok = attempt.error == nil && !attempt.output.isEmpty && translation == nil && !asks
                 results.append(Result(id: c.id, round: job.round, model: job.plan.model, reservationID: reservation,
                                       parameters: job.plan, attempt: attempt, failures: failures,
                                       latinRetention: ok ? PolishMetrics.latinRetention(

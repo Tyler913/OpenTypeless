@@ -1,7 +1,7 @@
 {
   "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\". \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code.",
   "phases": ["idle", "recording", "processing"],
-  "modes": ["dictation", "translate", "command"],
+  "modes": ["dictation", "translate", "command", "ask"],
   "effects": ["startRecording", "finishRecording", "switchMode:translate", "switchMode:command", "cancel", "cancel:silently", "keepCancelled", "pasteLastDropped", "perform:pasteLastDictation", "perform:openScratchpad", "perform:undoLastInsertion"],
   "accidentalSeconds": 0.4,
   "accidental": [
@@ -342,6 +342,77 @@
         { "do": "ended" },
         { "do": "action", "action": "openScratchpad", "effects": ["perform:openScratchpad"] },
         { "do": "action", "action": "undoLastInsertion", "effects": ["perform:undoLastInsertion"] }
+      ]
+    },
+    {
+      "name": "holding Ask records a question, and letting go of it asks",
+      "steps": [
+        { "do": "askDown", "effects": ["startRecording"], "then": { "phase": "idle", "mode": "dictation" } },
+        { "do": "began", "at": 100, "then": { "phase": "recording", "mode": "ask", "handsFree": false } },
+        { "do": "hotkeyUp", "at": 101, "effects": [], "then": { "phase": "recording" } },
+        { "do": "otherKey", "key": 56, "at": 101.5, "effects": [] },
+        { "do": "askUp", "at": 102.5, "effects": ["finishRecording"], "then": { "phase": "recording", "mode": "ask" } },
+        { "do": "processing", "then": { "phase": "processing", "mode": "ask" } },
+        { "do": "askDown", "effects": [] },
+        { "do": "ended", "then": { "phase": "idle", "mode": "dictation", "generation": 1 } },
+        { "do": "hotkeyDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 200, "then": { "mode": "dictation" } }
+      ]
+    },
+    {
+      "name": "a tap on Ask goes hands-free, and the next press of it ends the question",
+      "steps": [
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 100 },
+        { "do": "askUp", "at": 100.2, "effects": [], "then": { "phase": "recording", "handsFree": true, "mode": "ask" } },
+        { "do": "askUp", "at": 100.5, "effects": [] },
+        { "do": "askDown", "effects": ["finishRecording"] },
+        { "do": "processing" },
+        { "do": "ended", "then": { "phase": "idle", "handsFree": false } }
+      ]
+    },
+    {
+      "name": "Ask does nothing to a dictation under way, nor the action to anything",
+      "steps": [
+        { "do": "action", "action": "ask", "effects": [] },
+        { "do": "hotkeyDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 100 },
+        { "do": "askDown", "effects": [], "then": { "mode": "dictation" } },
+        { "do": "askUp", "at": 100.1, "effects": [], "then": { "phase": "recording" } },
+        { "do": "hotkeyUp", "at": 100.2, "effects": [], "then": { "handsFree": true } },
+        { "do": "askDown", "effects": [], "then": { "phase": "recording", "mode": "dictation" } },
+        { "do": "escape", "seconds": 1, "effects": ["cancel"] },
+        { "do": "ended" },
+        { "do": "action", "action": "ask", "effects": [] }
+      ]
+    },
+    {
+      "name": "the panel's Ask tile asks hands-free, but not on the lock screen",
+      "steps": [
+        { "do": "locked", "seconds": 0, "effects": [] },
+        { "do": "askRequested", "effects": [], "then": { "phase": "idle" } },
+        { "do": "unlocked", "returns": true },
+        { "do": "askRequested", "effects": ["startRecording"] },
+        { "do": "began", "at": 100, "then": { "mode": "ask", "handsFree": true } },
+        { "do": "askRequested", "effects": [] },
+        { "do": "finishRequested", "effects": ["finishRecording"] },
+        { "do": "processing" },
+        { "do": "ended" },
+        { "do": "startRequested", "effects": ["startRecording"] },
+        { "do": "began", "at": 200, "then": { "mode": "dictation", "handsFree": true } }
+      ]
+    },
+    {
+      "name": "Esc on a question being recorded throws it away, and the next press is a dictation again",
+      "steps": [
+        { "do": "beginPasteLast", "returns": 1 },
+        { "do": "askDown", "effects": ["pasteLastDropped", "startRecording"], "then": { "pasteLast": null } },
+        { "do": "began", "at": 100, "then": { "mode": "ask" } },
+        { "do": "escape", "seconds": 2, "effects": ["cancel"] },
+        { "do": "ended", "then": { "phase": "idle", "mode": "dictation" } },
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "hotkeyDown", "effects": ["startRecording"], "then": { "phase": "idle" } },
+        { "do": "began", "at": 300, "then": { "mode": "dictation" } }
       ]
     },
     {

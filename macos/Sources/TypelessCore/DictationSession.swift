@@ -2,11 +2,13 @@ import Foundation
 
 /// What a recording is for: plain dictation, a translation (see `TranslationTarget`), or an edit of the text selected
 /// in the app in front (see `SelectionCommand`), which the translation and command chords (see `ModeChords`) switch it
-/// to while recording.
+/// to while recording; or a question asked by voice (see `AskCommand`), which only the Ask shortcut starts (see
+/// `DictationSession.askDown`), and nothing switches a recording to or from.
 public enum RecordingMode: String, CaseIterable, Equatable, Sendable {
     case dictation
     case translate
     case command
+    case ask
 }
 
 /// What the app is to do next about a dictation, as `DictationSession` decides it. The app carries each out with the
@@ -69,6 +71,8 @@ public struct DictationSession: Sendable {
     public private(set) var handsFree = false
     /// The next recording starts hands-free: a link asked for it (see `startRequested`), and no key will be let go of.
     private var startsHandsFree = false
+    /// The next recording is a question (see `askDown`, `askRequested`).
+    private var startsAsk = false
     /// What the running recording is for; plain dictation at every start.
     public private(set) var mode: RecordingMode = .dictation
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for
@@ -101,6 +105,7 @@ public struct DictationSession: Sendable {
         case .idle:
             isLocked = false
             startsHandsFree = false
+            startsAsk = false
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree:
             return [.finishRecording]
@@ -109,9 +114,10 @@ public struct DictationSession: Sendable {
         }
     }
 
-    /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it.
+    /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it. A question's
+    /// recording goes by the Ask shortcut's keys instead (see `askUp`).
     public mutating func hotkeyUp(at time: TimeInterval) -> [SessionEffect] {
-        guard phase == .recording, !handsFree, let pressedAt else { return [] }
+        guard phase == .recording, mode != .ask, !handsFree, let pressedAt else { return [] }
         if HotkeyPress.isTap(pressedAt: pressedAt, releasedAt: time) {
             handsFree = true
             return []
@@ -123,7 +129,8 @@ public struct DictationSession: Sendable {
     /// one it has); otherwise, soon after the press, it makes a key combination with the hotkey, which isn't a
     /// dictation.
     public func otherKey(_ keyCode: Int64, at time: TimeInterval) -> [SessionEffect] {
-        guard phase == .recording, let pressedAt else { return [] }
+        // A question is asked on its own shortcut, not with the hotkey held: there's no chord, nor a combination with it.
+        guard phase == .recording, mode != .ask, let pressedAt else { return [] }
         switch chords.otherKey(keyCode, pressedAt: pressedAt, at: time, handsFree: handsFree) {
         case let .switchMode(newMode): return newMode == mode ? [] : [.switchMode(newMode)]
         case .cancel: return [.cancel(silently: true)]
@@ -136,6 +143,45 @@ public struct DictationSession: Sendable {
     public mutating func startRequested() -> [SessionEffect] {
         guard phase == .idle, !isLocked else { return [] }
         startsHandsFree = true
+        startsAsk = false
+        return dropPasteLast() + [.startRecording]
+    }
+
+    // MARK: - Asking by voice
+
+    /// The Ask shortcut went down (see `AskCommand`): it works as the hotkey does, for a question. Between dictations it
+    /// starts one, which is a question once it records (see `began`); in a question being recorded hands-free it ends it.
+    /// Otherwise nothing: not while a dictation is recorded or processed, whose recording it can't turn into a question.
+    public mutating func askDown() -> [SessionEffect] {
+        switch phase {
+        case .idle:
+            isLocked = false
+            startsHandsFree = false
+            startsAsk = true
+            return dropPasteLast() + [.startRecording]
+        case .recording where handsFree && mode == .ask:
+            return [.finishRecording]
+        case .recording, .processing:
+            return []
+        }
+    }
+
+    /// The Ask shortcut was let go of at `time`: a tap makes the question's recording hands-free, a hold ends it.
+    public mutating func askUp(at time: TimeInterval) -> [SessionEffect] {
+        guard phase == .recording, mode == .ask, !handsFree, let pressedAt else { return [] }
+        if HotkeyPress.isTap(pressedAt: pressedAt, releasedAt: time) {
+            handsFree = true
+            return []
+        }
+        return [.finishRecording]
+    }
+
+    /// A question was asked for with no key to let go of (the menu-bar panel's Ask tile): between dictations one starts,
+    /// hands-free. Not while the screen is locked, nor while one is under way.
+    public mutating func askRequested() -> [SessionEffect] {
+        guard phase == .idle, !isLocked else { return [] }
+        startsHandsFree = true
+        startsAsk = true
         return dropPasteLast() + [.startRecording]
     }
 
@@ -189,9 +235,10 @@ public struct DictationSession: Sendable {
         return true
     }
 
-    /// An action's shortcut was pressed: only between dictations.
+    /// An action's shortcut was pressed: only between dictations. Ask is held like the hotkey, not carried out on its
+    /// own (see `askDown`): nothing here.
     public func actionPressed(_ action: ShortcutAction) -> [SessionEffect] {
-        phase == .idle ? [.perform(action)] : []
+        phase == .idle && action != .ask ? [.perform(action)] : []
     }
 
     /// Command mode found the selection can't be edited, for the dictation that was `generation`: while that one is
@@ -209,7 +256,8 @@ public struct DictationSession: Sendable {
         handsFree = startsHandsFree
         startsHandsFree = false
         sendKey = .off
-        mode = .dictation
+        mode = startsAsk ? .ask : .dictation
+        startsAsk = false
         deliversByPaste = true
     }
 
@@ -245,6 +293,7 @@ public struct DictationSession: Sendable {
         pressedAt = nil
         handsFree = false
         startsHandsFree = false
+        startsAsk = false
         sendKey = .off
         mode = .dictation
     }

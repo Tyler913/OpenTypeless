@@ -31,6 +31,13 @@ import Testing
         #expect(hash == (try Self.cases())["polishPromptSHA256"] as? String)
     }
 
+    /// A question asked by voice (WO-75) is asked in the same words on both platforms too.
+    @Test func askPromptIsTheSameOnBothPlatforms() throws {
+        let text = Prompts.baseAskPrompt + "\n\n" + Prompts.askReminder
+        let hash = SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        #expect(hash == (try Self.cases())["askPromptSHA256"] as? String)
+    }
+
     @Test func builtInLayoutsFollowSharedCases() throws {
         for item in try Self.cases()["builtInLayouts"] as! [[String: Any]] {
             #expect(TextLayout.builtIn(for: item["app"] as? String)?.rawValue == item["expected"] as? String, "\(item)")

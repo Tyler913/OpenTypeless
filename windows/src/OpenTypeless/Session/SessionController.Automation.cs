@@ -141,7 +141,7 @@ public sealed partial class SessionController
     {
         var records = _history.Records.ToList();
         var entries = records.Select(r => new LastDictation.Entry(
-            r.Status.PruningKind(), r.RawText.Trim().Length > 0, false, r.IsCommand, r.IsFile)).ToList();
+            r.Status.PruningKind(), r.RawText.Trim().Length > 0, false, r.IsRequest, r.IsFile)).ToList();
         if (LastDictation.Redoable(entries) is not { } index)
         {
             Hud.Show(new HudPhase.Error(L("还没有可以重新整理的听写", "No dictation to redo yet")), 2);
@@ -159,7 +159,7 @@ public sealed partial class SessionController
     public void Redo(DictationRecord saved, RedoChoice choice)
     {
         if (Redoing) return;
-        if (saved.IsFile || saved.IsCommand || saved.RawText.Trim().Length == 0)
+        if (saved.IsFile || saved.IsRequest || saved.RawText.Trim().Length == 0)
         {
             Hud.Show(new HudPhase.Error(L("这条记录不能重新整理", "This entry can't be redone")), 2.5);
             return;

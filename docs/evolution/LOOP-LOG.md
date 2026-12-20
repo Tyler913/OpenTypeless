@@ -151,3 +151,13 @@ Version: **3.5.0** (UI change across four pages).
 | WO-72 | CI: live wide windows sized to the screen with the right-way-round size message; macOS fit probes on Home/History/Scratchpad/HUD rows; expected trims (dictation previews) listed apart from real ones on both apps | CI |
 
 Version: **3.6.0** (new feature).
+
+3.6.0 merged as PR 106 (Dec 20).
+
+## 3.7.0: Ask by voice
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-75 | Ask shortcut (Shortcut › More shortcuts, off by default; panel tile only once set): hold and speak a question, the answer streams into a card above the capsule with Insert, Copy and Open in Scratchpad, Esc closes; nothing inserted automatically; a selection becomes the question's subject; clean-up provider and model; History "Question" badge and Answer section; SHA-pinned `baseAskPrompt`, `eval/ask-cases.json`; `hud-answer.png` | feature |
+
+Version: **3.7.0** (new feature).

@@ -1195,7 +1195,7 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private static bool ShowsCleanupChanges(DictationRecord record) =>
         record.PolishedText is { } cleaned && record.RawText.Length > 0 && !string.Equals(cleaned, record.RawText, StringComparison.Ordinal)
-        && record.Translation == null && !record.IsCommand;
+        && record.Translation == null && !record.IsRequest;
 
     /// <summary>The comparison for the record's current texts, started off the UI thread unless it's been done.</summary>
     private Task<List<CleanupDiff.Segment>?> Comparison(DictationRecord record)
@@ -1454,6 +1454,8 @@ public sealed class HistoryPage : PageBase
                 Ui.Text(Formatting.DurationLabel(record.Duration), TextRole.Detail, Sheet.SecondaryBrush),
             },
         };
+        // A question asked by voice (WO-75): its text is the question, its answer in the details.
+        if (record.IsAsk) meta.Children.Add(QuestionBadge());
         if (record.Status != DictationStatus.Done)
         {
             meta.Children.Add(new Ellipse
@@ -1502,6 +1504,22 @@ public sealed class HistoryPage : PageBase
         IsIndeterminate = progress.Fraction == null,
     };
 
+    /// <summary>The quiet "Question" badge on a History entry that is a question asked by voice (WO-75), as on macOS.</summary>
+    private static FrameworkElement QuestionBadge()
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS };
+        var glyph = Ui.Icon(Glyphs.Help, IconSize.Small, Sheet.SecondaryBrush);
+        glyph.VerticalAlignment = VerticalAlignment.Center;
+        content.Children.Add(glyph);
+        content.Children.Add(Ui.Text(L("提问", "Question"), TextRole.Detail, Sheet.SecondaryBrush));
+        return new Border
+        {
+            Child = content, BorderBrush = Sheet.SecondaryBrush, BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius), Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+            Margin = new Thickness(Space.XS, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+        };
+    }
+
     // MARK: Detail
 
     /// <summary>
@@ -1523,6 +1541,12 @@ public sealed class HistoryPage : PageBase
         {
             var length = record.SelectionLength is { } count ? UsageFormat.Count(count) : "?";
             chips.Add((L($"编辑选中文字（{length} 字符）", $"Edited a selection ({length} characters)"), Glyphs.Edit));
+        }
+        if (record.IsAsk)
+        {
+            chips.Add(record.SelectionLength is { } asked
+                ? (L($"关于选中文字的提问（{UsageFormat.Count(asked)} 字符）", $"Question about a selection ({UsageFormat.Count(asked)} characters)"), Glyphs.Help)
+                : (L("提问", "Question"), Glyphs.Help));
         }
         if (record.ProfileName is { } profile) chips.Add((profile, Glyphs.AllApps));
         if (AppCategories.From(record.Recommendation) is { } kind)
@@ -1662,6 +1686,18 @@ public sealed class HistoryPage : PageBase
                                record.OutputText.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush, wrap: true);
             text.IsTextSelectionEnabled = true;
             body.Children.Add(text);
+            // A question's answer, as its card showed it (WO-75).
+            if (record.IsAsk && record.Answer is { } answer)
+            {
+                var answered = new StackPanel { Spacing = Space.XS };
+                var heading = Ui.Text(L("答案", "Answer"), TextRole.Headline, Sheet.SecondaryBrush);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+                answered.Children.Add(heading);
+                var reply = Ui.Text(answer, TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+                reply.IsTextSelectionEnabled = true;
+                answered.Children.Add(reply);
+                body.Children.Add(answered);
+            }
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
             if (ShowsCleanupChanges(record))
@@ -1740,7 +1776,7 @@ public sealed class HistoryPage : PageBase
             leading.Children.Add(again);
         }
         // An edit of a selection can't be run again without its selection, which isn't kept.
-        if (record.HasAudio && !active && !record.IsFile && !record.IsCommand)
+        if (record.HasAudio && !active && !record.IsFile && !record.IsRequest)
         {
             var retryAction = RowAction.Make(Ui.Icon(Glyphs.Refresh, IconSize.Medium), L("重新转写", "Re-transcribe"),
                                              L("完成后复制到剪贴板", "Copies the result to the clipboard"), out var retryContent);

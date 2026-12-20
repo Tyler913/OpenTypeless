@@ -217,6 +217,12 @@ public sealed class HudController
 
     private void OnHideTimer(DispatcherQueueTimer sender, object args) => Show(new HudPhase.Hidden());
 
+    /// <summary>
+    /// Where the capsule's window is while it shows (physical pixels), and whether it hangs from the top of the screen: a
+    /// question's card goes over it, or under it (see <see cref="AskCardController"/>). Null while it's hidden.
+    /// </summary>
+    public (RectInt32 Rect, bool GrowsDown)? CardAnchor => _window is { IsShown: true } shown ? (shown.Placed, shown.HangsDown) : null;
+
     /// <summary>Used by the UI snapshot tool.</summary>
     internal HudWindow Window => _window ??= new HudWindow(Model);
 }
@@ -822,6 +828,10 @@ public sealed class HudWindow : Window
     }
 
     private RectInt32 _placed;
+    /// <summary>The capsule's client area as last placed, in physical pixels (see <see cref="HudController.CardAnchor"/>).</summary>
+    internal RectInt32 Placed => _placed;
+    /// <summary>Whether the capsule hangs from its top edge.</summary>
+    internal bool HangsDown => GrowsDown;
     /// <summary>Anchored anew: placed even at the same spot, as a capsule shown again always was.</summary>
     private bool _moved;
     private (int Width, int Height, int Diameter) _shape;

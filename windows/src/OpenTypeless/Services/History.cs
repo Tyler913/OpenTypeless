@@ -117,6 +117,19 @@ public sealed class DictationRecord
     /// <summary>An edit of a selection by voice rather than a dictation. Without its selection it can't be run again.</summary>
     [JsonIgnore] public bool IsCommand => SelectionCommand.IsCommand(Mode);
 
+    /// <summary>
+    /// A question asked by voice (see <see cref="AskCommand"/>), "ask" as its mode: its transcript is the question, and
+    /// <see cref="Answer"/> what came back. Nothing of it went in unless the user chose Insert, so it's never pasted again,
+    /// and without the selection it may have been about (only its length is kept) it isn't run again either.
+    /// </summary>
+    [JsonIgnore] public bool IsAsk => AskCommand.IsAsk(Mode);
+
+    /// <summary>The answer to a question asked by voice, as the card showed it; null for anything else.</summary>
+    [JsonPropertyName("answer")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Answer { get; set; }
+
+    /// <summary>Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.</summary>
+    [JsonIgnore] public bool IsRequest => IsCommand || IsAsk;
+
     /// <summary>What the speaker said: cleaned up, or as transcribed. Word counts go by it, not by what snippets put in.</summary>
     [JsonIgnore] public string FinalText => PolishedText ?? RawText;
     /// <summary>What was (or would be) inserted: the final text with its snippets expanded.</summary>

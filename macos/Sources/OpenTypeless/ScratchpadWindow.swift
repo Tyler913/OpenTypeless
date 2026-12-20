@@ -136,13 +136,7 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
     /// the cursor in it, ready to dictate.
     func show() {
         let wasOpen = window?.isVisible == true
-        if window == nil {
-            let window = Self.makeWindow(store: store, model: model)
-            window.delegate = self
-            if !window.setFrameUsingName(Self.frameName) { window.center() }
-            window.setFrameAutosaveName(Self.frameName)
-            self.window = window
-        }
+        makeWindowIfNeeded()
         if !wasOpen {
             model.deletedID = nil
             if let newest = store.notes.notes.first, newest.isBlank {
@@ -154,6 +148,29 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
         model.focusEditor()
+    }
+
+    /// Brings the window up on a new note holding `text` (an answer to a question asked by voice, WO-75), the cursor at
+    /// its end. The note is saved at once.
+    func show(note text: String) {
+        makeWindowIfNeeded()
+        let id = store.add()
+        store.setText(text, of: id)
+        store.save()
+        model.deletedID = nil
+        model.selection = id
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        model.focusEditor()
+    }
+
+    private func makeWindowIfNeeded() {
+        guard window == nil else { return }
+        let window = Self.makeWindow(store: store, model: model)
+        window.delegate = self
+        if !window.setFrameUsingName(Self.frameName) { window.center() }
+        window.setFrameAutosaveName(Self.frameName)
+        self.window = window
     }
 
     private static let frameName = "Scratchpad"

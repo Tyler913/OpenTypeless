@@ -228,6 +228,13 @@ public static class UISnapshots
             await Task.Delay(600);
             await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-nosound" + ".png"), false);
             hud.Show(new HudPhase.Hidden());
+            // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
+            var ask = controller.AskCard;
+            ask.Begin("What's the git command to undo the last commit?", null, null);
+            ask.Finish("git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too.");
+            await Task.Delay(600);
+            await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer" + ".png"), fill: true);
+            ask.Close();
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);

@@ -131,6 +131,9 @@ final class AppSettings: ObservableObject {
     /// Providers added on the Providers page that have no key or address of their own yet (a local server, say), by raw
     /// value, so the page keeps showing them.
     @Published private(set) var addedProviders: [String]
+    /// Providers just removed, Undo still possible (WO-71): off the page and out of use, but their key, address and place
+    /// stay saved until Undo runs out (`PendingRemovals.undoWindow`) or the app quits.
+    @Published private(set) var pendingRemovals = PendingRemovals()
     /// Prices the user entered for models of providers other than OpenRouter (whose prices are live), by `ModelPrice.key`.
     @Published private(set) var modelPrices: [String: ModelPrice]
     /// The OpenRouter host the user picked for a clean-up model (endpoint tag, by model ID); none means automatic.
@@ -169,6 +172,11 @@ final class AppSettings: ObservableObject {
         if appProfiles != savedProfiles { saveAppProfiles() }
         // IDs given to entries that had none (or another's) are kept, so editing or deleting them works next time too.
         if savedSnippets?.repaired == true { saveSnippets() }
+        // A removal still waiting for its Undo to run out is carried out as the app quits (WO-71).
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
+                                               queue: .main) { [weak self] _ in
+            self?.commitPendingRemovals()
+        }
     }
 
     /// Reads the settings kept outside `@AppStorage` again, after a settings file wrote them (see `SettingsFile`). API keys
@@ -250,13 +258,15 @@ final class AppSettings: ObservableObject {
 
     /// The key requests use: OPENROUTER_API_KEY, when set, in place of the saved OpenRouter key.
     func apiKey(for id: ProviderID) -> String {
+        // A provider just removed has no key as far as the app goes, though it stays saved until Undo runs out (WO-71).
+        if pendingRemovals.contains(id.rawValue) { return "" }
         if id == .openrouter, let env = Self.openRouterKeyFromEnvironment { return env }
         return savedAPIKey(for: id)
     }
 
     /// The key saved in Settings, which is what a key field shows and edits, so OPENROUTER_API_KEY is never saved.
     func savedAPIKey(for id: ProviderID) -> String {
-        apiKeys[id.rawValue] ?? ""
+        pendingRemovals.contains(id.rawValue) ? "" : apiKeys[id.rawValue] ?? ""
     }
 
     /// Read once: the environment doesn't change while the app runs, and copying all of it on every call added up, with
@@ -323,23 +333,72 @@ final class AppSettings: ObservableObject {
 
     /// Whether the Providers page lists this provider: one in use, with a key or an address of its own, or added there.
     func isSetUp(_ id: ProviderID) -> Bool {
-        isInUse(id) || !apiKey(for: id).isEmpty || baseURLs[id.rawValue] != nil || addedProviders.contains(id.rawValue)
+        if pendingRemovals.contains(id.rawValue), !isInUse(id) { return false }
+        return isInUse(id) || !apiKey(for: id).isEmpty || baseURLs[id.rawValue] != nil || addedProviders.contains(id.rawValue)
     }
 
     /// Lists a provider on the Providers page, to fill in its key or address.
     func addProvider(_ id: ProviderID) {
+        // Added again while its removal waits: the removal goes through first, so it comes back fresh.
+        if pendingRemovals.contains(id.rawValue) {
+            pendingRemovals.undo(id.rawValue)
+            forget(id.rawValue)
+        }
         guard !addedProviders.contains(id.rawValue) else { return }
         addedProviders.append(id.rawValue)
         UserDefaults.standard.set(addedProviders, forKey: "addedProviders")
     }
 
-    /// Takes a provider off the Providers page, forgetting its key and address. Not one a step uses.
+    /// Takes a provider off the Providers page (WO-71): at once as far as the app goes, but its key, address and place
+    /// are forgotten only when Undo runs out (`PendingRemovals.undoWindow`) or the app quits, so `undoRemoval` brings all
+    /// of it back. Not one a step uses.
     func removeProvider(_ id: ProviderID) {
-        guard !isInUse(id) else { return }
+        guard !isInUse(id), !pendingRemovals.contains(id.rawValue) else { return }
+        pendingRemovals.add(id.rawValue, at: Date())
+        DispatchQueue.main.asyncAfter(deadline: .now() + PendingRemovals.undoWindow + 0.05) { [weak self] in
+            self?.expireRemovals()
+        }
+    }
+
+    /// Undo for a provider just removed: nothing saved had changed, so its row, key and address are as they were.
+    func undoRemoval(_ id: ProviderID) {
+        pendingRemovals.undo(id.rawValue)
+    }
+
+    func isPendingRemoval(_ id: ProviderID) -> Bool {
+        pendingRemovals.contains(id.rawValue)
+    }
+
+    /// Carries out the removals whose Undo has run out.
+    private func expireRemovals() {
+        guard !pendingRemovals.isEmpty else { return }
+        var removals = pendingRemovals
+        removals.expire(at: Date(), in: Forgetter(settings: self))
+        pendingRemovals = removals
+    }
+
+    /// Carries out every removal still waiting (the app is quitting).
+    func commitPendingRemovals() {
+        guard !pendingRemovals.isEmpty else { return }
+        var removals = pendingRemovals
+        removals.expireAll(in: Forgetter(settings: self))
+        pendingRemovals = removals
+    }
+
+    /// Forgets a removed provider for good: its key (deleted from the credentials file), its address and its place on
+    /// the page. One a step was switched to meanwhile is kept as it is.
+    private func forget(_ provider: String) {
+        guard let id = ProviderID(rawValue: provider), !isInUse(id) else { return }
         setAPIKey("", for: id)
         setBaseURL("", for: id)
         addedProviders.removeAll { $0 == id.rawValue }
         UserDefaults.standard.set(addedProviders, forKey: "addedProviders")
+    }
+
+    /// The settings as `PendingRemovals` forgets through them.
+    private struct Forgetter: ProviderForgetting {
+        let settings: AppSettings
+        func forget(_ provider: String) { settings.forget(provider) }
     }
 
     var sttEndpoint: ProviderEndpoint? { endpoint(for: sttProvider) }

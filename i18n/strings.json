@@ -8152,5 +8152,41 @@
     "ru": "Отменить (Ctrl+Z)",
     "fr": "Annuler (Ctrl+Z)",
     "de": "Widerrufen (Strg+Z)"
+  },
+  "Click to change the key": {
+    "ja": "クリックしてキーを変更",
+    "ko": "클릭하여 키 변경",
+    "es": "Haz clic para cambiar la clave",
+    "pt": "Clique para trocar a chave",
+    "ru": "Нажмите, чтобы сменить ключ",
+    "fr": "Cliquez pour changer la clé",
+    "de": "Klicke, um den Schlüssel zu ändern"
+  },
+  "Removed {0}": {
+    "ja": "{0} を削除しました",
+    "ko": "{0} 제거됨",
+    "es": "{0} quitado",
+    "pt": "{0} removido",
+    "ru": "{0} удалён",
+    "fr": "{0} retiré",
+    "de": "{0} entfernt"
+  },
+  "Saved": {
+    "ja": "保存済み",
+    "ko": "저장됨",
+    "es": "Guardada",
+    "pt": "Salva",
+    "ru": "Сохранён",
+    "fr": "Enregistrée",
+    "de": "Gespeichert"
+  },
+  "You can undo this for 10 seconds": {
+    "ja": "10 秒間は取り消せます",
+    "ko": "10초 동안 실행 취소할 수 있습니다",
+    "es": "Puedes deshacerlo durante 10 segundos",
+    "pt": "Você pode desfazer por 10 segundos",
+    "ru": "Это можно отменить в течение 10 секунд",
+    "fr": "Vous pouvez annuler pendant 10 secondes",
+    "de": "Du kannst das 10 Sekunden lang widerrufen"
   }
 }

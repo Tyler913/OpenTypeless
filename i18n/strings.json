@@ -1007,24 +1007,6 @@
     "fr": "Un léger carillon au début et à la fin de l’enregistrement",
     "de": "Leiser Ton bei Start und Ende der Aufnahme"
   },
-  "Mute audio while recording": {
-    "ja": "録音中は消音",
-    "ko": "녹음 중 음소거",
-    "es": "Silenciar el audio al grabar",
-    "pt": "Silenciar o áudio ao gravar",
-    "ru": "Выключать звук во время записи",
-    "fr": "Couper le son pendant l’enregistrement",
-    "de": "Ton während der Aufnahme stummschalten"
-  },
-  "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop.": {
-    "ja": "録音中はスピーカーを消音して音楽や動画に邪魔されないようにし、録音が終わると元に戻します。",
-    "ko": "녹음하는 동안 스피커를 음소거해 음악이나 동영상이 방해되지 않게 하고, 녹음을 마치면 다시 켭니다.",
-    "es": "Silencia los altavoces mientras grabas para que la música o un vídeo no molesten, y los vuelve a activar al terminar.",
-    "pt": "Silencia os alto-falantes enquanto você grava, para que música ou um vídeo não atrapalhem, e os reativa quando você termina.",
-    "ru": "Выключает динамики, пока идёт запись, чтобы музыка или видео не мешали, и включает их снова, когда вы закончите.",
-    "fr": "Coupe les haut-parleurs pendant l’enregistrement, pour que la musique ou une vidéo ne gêne pas, puis les rétablit à la fin.",
-    "de": "Schaltet die Lautsprecher während der Aufnahme stumm, damit Musik oder ein Video nicht stören, und danach wieder ein."
-  },
   "Maximum recording": {
     "ja": "最大録音時間",
     "ko": "최대 녹음 시간",
@@ -7855,5 +7837,59 @@
     "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень ниже (её можно изменить и в разделе «Словарь и стиль»); для отдельного приложения — на странице «Приложения».",
     "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. L’intensité ci-dessous règle à quel point il le modifie (aussi dans Vocabulaire et style) ; une app peut avoir la sienne dans la page Apps.",
     "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke darunter fest (auch unter Vokabular & Stil); eine App kann auf der Seite Apps ihre eigene haben."
+  },
+  "Other audio": {
+    "ja": "ほかの音",
+    "ko": "다른 오디오",
+    "es": "Otro audio",
+    "pt": "Outros áudios",
+    "ru": "Другие звуки",
+    "fr": "Autres sons",
+    "de": "Anderer Ton"
+  },
+  "Keep playing": {
+    "ja": "再生を続ける",
+    "ko": "계속 재생",
+    "es": "Seguir reproduciendo",
+    "pt": "Continuar tocando",
+    "ru": "Продолжать воспроизведение",
+    "fr": "Continuer la lecture",
+    "de": "Weiterspielen"
+  },
+  "Lower volume": {
+    "ja": "音量を下げる",
+    "ko": "볼륨 낮추기",
+    "es": "Bajar el volumen",
+    "pt": "Abaixar o volume",
+    "ru": "Уменьшить громкость",
+    "fr": "Baisser le volume",
+    "de": "Leiser stellen"
+  },
+  "Mute": {
+    "ja": "消音",
+    "ko": "음소거",
+    "es": "Silenciar",
+    "pt": "Silenciar",
+    "ru": "Выключить звук",
+    "fr": "Couper le son",
+    "de": "Stummschalten"
+  },
+  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、またはスピーカーを消音。録音が終わると元に戻します（録音中に音量を変えた場合はそのまま）。Mac では一時停止は選べません：macOS は再生中のものをほかのアプリに知らせないためです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 또는 스피커 음소거. 녹음을 마치면 되돌립니다(녹음 중에 볼륨을 바꿨다면 그대로 둡니다). Mac에서는 일시 정지를 쓸 수 없습니다: macOS가 다른 앱에 무엇이 재생 중인지 알려 주지 않기 때문입니다.",
+    "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 % o silenciar los altavoces. Se restablece al terminar, salvo que hayas cambiado el volumen entretanto. En un Mac no se puede pausar: macOS no deja que otras apps vean qué se está reproduciendo.",
+    "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 % ou os alto-falantes são silenciados. Tudo volta ao normal quando você termina, a menos que você tenha mudado o volume nesse meio-tempo. No Mac não é possível pausar: o macOS não deixa outros apps verem o que está tocando.",
+    "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 % или динамики выключаются. Когда вы закончите, всё вернётся, если только вы не меняли громкость за это время. Паузы на Mac нет: macOS не даёт другим приложениям узнать, что сейчас играет.",
+    "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 % ou les haut-parleurs sont coupés. Tout est rétabli à la fin, sauf si vous avez changé le volume entre-temps. La pause n’est pas proposée sur Mac : macOS ne laisse pas les autres apps savoir ce qui est en cours de lecture.",
+    "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken oder die Lautsprecher stummschalten. Danach wird alles zurückgestellt, außer du hast die Lautstärke inzwischen geändert. Pausieren gibt es auf dem Mac nicht: macOS lässt andere Apps nicht sehen, was gerade abgespielt wird."
+  },
+  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、スピーカーを消音、または再生中のアプリを一時停止（Windows のメディア コントロールに表示される音楽、動画、ポッドキャスト）。録音が終わると元に戻します：再開するのは一時停止したアプリだけで、録音中に変えた音量はそのままです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 스피커 음소거, 또는 재생 중인 앱 일시 정지(Windows 미디어 컨트롤에 표시되는 음악, 동영상, 팟캐스트). 녹음을 마치면 되돌립니다: 일시 정지한 앱만 다시 재생하고, 녹음 중에 바꾼 볼륨은 그대로 둡니다.",
+    "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 %, silenciar los altavoces o pausar las apps que están sonando (música, vídeos y pódcasts que aparecen en los controles multimedia de Windows). Se restablece al terminar: solo se reanudan las apps que se pausaron, y si cambiaste el volumen entretanto, se queda como lo dejaste.",
+    "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 %, os alto-falantes são silenciados ou os apps que estão tocando são pausados (música, vídeos e podcasts que aparecem nos controles de mídia do Windows). Tudo volta ao normal quando você termina: só os apps pausados voltam a tocar, e um volume que você mudou nesse meio-tempo fica como está.",
+    "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 %, динамики выключаются или играющие приложения ставятся на паузу (музыка, видео и подкасты, которые видны в медиаэлементах управления Windows). Когда вы закончите, всё вернётся: снова заиграют только поставленные на паузу приложения, а громкость, которую вы изменили за это время, останется.",
+    "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 %, les haut-parleurs sont coupés ou les apps en cours de lecture sont mises en pause (musique, vidéos et podcasts visibles dans les contrôles multimédias de Windows). Tout est rétabli à la fin : seules les apps mises en pause reprennent, et un volume que vous avez changé entre-temps reste tel quel.",
+    "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken, die Lautsprecher stummschalten oder die Apps pausieren, die gerade spielen (Musik, Videos und Podcasts, die in den Mediensteuerelementen von Windows erscheinen). Danach wird alles zurückgestellt: Nur die pausierten Apps spielen weiter, und eine Lautstärke, die du inzwischen geändert hast, bleibt."
   }
 }

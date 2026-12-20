@@ -28,6 +28,7 @@ import os
 from pathlib import Path
 import random
 import subprocess
+import sys
 import wave
 
 from PIL import Image, ImageDraw, ImageFont
@@ -520,7 +521,10 @@ def main():
         except OSError as error:  # report only: never a reason to fail the run
             text += f"\n\n#### Sidebar flicker burst (report only)\n\nNot recorded: {error}\n"
     (output / "summary.md").write_text(text, encoding="utf-8")
-    print(text)
+    # The trimmed-text list quotes the pictures' text (Chinese, German…), which a Windows console's code page can't
+    # always print.
+    sys.stdout.buffer.write((text + "\n").encode("utf-8"))
+    sys.stdout.flush()
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write(text + "\n")

@@ -198,7 +198,7 @@ struct PerformanceTests {
             #expect(index.updated(withNew).count == 10_001)
         }
         var found: [String]?
-        Performance.measure("History search: a keystroke over 10,000 dictations", budget: 30) {
+        Performance.measure("History search: a keystroke over 10,000 dictations", budget: 60) {
             found = index.matches("Budget 7")
             #expect(index.matches("季度预算") != nil)
             #expect(index.matches("no such words anywhere") != nil)

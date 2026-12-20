@@ -47,6 +47,32 @@ public class AskCommandTests
         }
     }
 
+    /// <summary>
+    /// WO-81: the card keeps a command's flags and a hyphenated word whole, draws command lines monospaced, and changes
+    /// nothing but word joiners (Insert, Copy and Open in Scratchpad take the raw answer). testdata/ask-display-cases.json.
+    /// </summary>
+    [Fact]
+    public void AnswersAreDrawnAsSharedCasesSay()
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(TestsFolder(), "..", "..", "..", "testdata", "ask-display-cases.json")))!;
+        var cases = file["cases"]!.AsArray();
+        Assert.True(cases.Count >= 10);
+        var joiner = AskCommand.WordJoiner.ToString();
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var input = (string)node["input"]!;
+            var display = AskCommand.DisplayText(input);
+            Assert.True(display == (string)node["display"]!, $"{name}: {string.Join(" ", display.Select(c => ((int)c).ToString("x")))}");
+            var lines = AskCommand.DisplayLines(input);
+            var commands = Enumerable.Range(0, lines.Count).Where(i => lines[i].IsCommand).ToList();
+            var expected = node["commandLines"]!.AsArray().Select(n => (int)n!).ToList();
+            Assert.True(expected.SequenceEqual(commands), $"{name}: commands {string.Join(", ", commands)}");
+            Assert.Equal(display, string.Join("\n", lines.Select(line => line.Text)));
+            Assert.True(display.Replace(joiner, "") == input.Replace(joiner, ""), $"{name}: only word joiners are added");
+        }
+    }
+
     [Fact]
     public void WordsAreCountedAsSharedCasesSay()
     {

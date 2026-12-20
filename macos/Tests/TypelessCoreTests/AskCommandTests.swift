@@ -39,6 +39,28 @@ import Testing
         }
     }
 
+    /// WO-81: the card keeps a command's flags and a hyphenated word whole, draws command lines monospaced, and changes
+    /// nothing but word joiners (Insert, Copy and Open in Scratchpad take the raw answer). testdata/ask-display-cases.json.
+    @Test func answersAreDrawnAsSharedCasesSay() throws {
+        let data = try Data(contentsOf: Self.root.appendingPathComponent("testdata/ask-display-cases.json"))
+        let file = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        let cases = file["cases"] as! [[String: Any]]
+        #expect(cases.count >= 10)
+        for item in cases {
+            let name = item["name"] as! String
+            let input = item["input"] as! String
+            let display = AskCommand.displayText(input)
+            #expect(display == item["display"] as! String, "\(name): \(display.unicodeScalars.map { String($0.value, radix: 16) })")
+            let lines = AskCommand.displayLines(input)
+            let commands = lines.indices.filter { lines[$0].isCommand }
+            #expect(commands == item["commandLines"] as! [Int], "\(name): commands \(commands)")
+            #expect(lines.map(\.text).joined(separator: "\n") == display, "\(name)")
+            let joiner = String(AskCommand.wordJoiner)
+            #expect(display.replacingOccurrences(of: joiner, with: "") == input.replacingOccurrences(of: joiner, with: ""),
+                    "\(name): only word joiners are added")
+        }
+    }
+
     @Test func wordsAreCountedAsSharedCasesSay() throws {
         for item in try Self.cases()["words"] as! [[String: Any]] {
             #expect(AskChecks.words(item["text"] as! String) == item["words"] as! Int, "\(item)")

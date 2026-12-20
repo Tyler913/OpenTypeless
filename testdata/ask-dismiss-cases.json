@@ -1,0 +1,89 @@
+{
+  "comment": "WO-80: when the Ask card goes on its own (AskCardDismissal). Each case runs `steps` in order on a new machine. A step is {\"at\": seconds, \"event\": one of begin (the card shows for a question), answer (the whole answer is in), key (a key went down in another app; \"escape\": true for Esc, \"ask\": true for one of the Ask shortcut's own keys), mouse (a mouse button went down; \"inside\": inside the card), tick (the timer), closed (a button, the close button, the next dictation)}. `close` and `swallowed`: what a key, mouse or tick step did (the card goes; the input is kept from the app), false when missing. Checked when present: `swallowsEscape` (whether an Esc would now be kept from the app, after the step) and `deadline` (when a tick would close it, after the step). Shared by macos/Tests/TypelessCoreTests/AskCardDismissalTests.swift and windows/tests/TypelessCore.Tests/AskCardDismissalTests.cs.",
+  "grace": 1,
+  "idleLifetime": 120,
+  "cases": [
+    {"name": "a key typed into another app after the grace closes the card, and goes through", "steps": [
+      {"at": 0, "event": "begin", "swallowsEscape": true},
+      {"at": 2, "event": "answer", "swallowsEscape": true},
+      {"at": 3.5, "event": "key", "close": true, "swallowed": false, "swallowsEscape": false}
+    ]},
+    {"name": "Esc closes the card, and is swallowed", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 2.2, "event": "key", "escape": true, "close": true, "swallowed": true, "swallowsEscape": false}
+    ]},
+    {"name": "the next Esc after that reaches the app", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 30, "event": "key", "escape": true, "close": true, "swallowed": true},
+      {"at": 31, "event": "key", "escape": true, "close": false, "swallowed": false, "swallowsEscape": false}
+    ]},
+    {"name": "a mouse-down inside the card keeps it", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 5, "event": "mouse", "inside": true, "close": false, "swallowed": false, "swallowsEscape": true}
+    ]},
+    {"name": "a mouse-down outside the card after the grace closes it", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 4, "event": "mouse", "inside": false, "close": true, "swallowed": false, "swallowsEscape": false}
+    ]},
+    {"name": "a key during the grace keeps the card; the next one after it closes it", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 2.5, "event": "key", "close": false, "swallowsEscape": true},
+      {"at": 2.99, "event": "mouse", "inside": false, "close": false},
+      {"at": 3, "event": "key", "close": true, "swallowed": false}
+    ]},
+    {"name": "the Ask shortcut's own keys never close it", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 10, "event": "key", "ask": true, "close": false, "swallowed": false, "swallowsEscape": true}
+    ]},
+    {"name": "with no input it closes 120 s after the answer", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer", "deadline": 122},
+      {"at": 100, "event": "tick", "close": false},
+      {"at": 121.9, "event": "tick", "close": false},
+      {"at": 122, "event": "tick", "close": true, "swallowed": false, "swallowsEscape": false}
+    ]},
+    {"name": "a click inside the card starts the 120 s again", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 0, "event": "answer"},
+      {"at": 100, "event": "mouse", "inside": true, "close": false, "deadline": 220},
+      {"at": 121, "event": "tick", "close": false},
+      {"at": 220, "event": "tick", "close": true}
+    ]},
+    {"name": "while the answer is on its way only Esc does anything, and it cancels the question", "steps": [
+      {"at": 0, "event": "begin", "swallowsEscape": true},
+      {"at": 5, "event": "key", "close": false},
+      {"at": 6, "event": "mouse", "inside": false, "close": false},
+      {"at": 300, "event": "tick", "close": false, "swallowsEscape": true},
+      {"at": 301, "event": "key", "escape": true, "close": true, "swallowed": true, "swallowsEscape": false}
+    ]},
+    {"name": "closed by a button: nothing more is swallowed or closed", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer"},
+      {"at": 3, "event": "closed", "swallowsEscape": false},
+      {"at": 4, "event": "key", "escape": true, "close": false, "swallowed": false},
+      {"at": 5, "event": "key", "close": false},
+      {"at": 200, "event": "tick", "close": false}
+    ]},
+    {"name": "no card: Esc and keys go through untouched", "steps": [
+      {"at": 0, "event": "key", "escape": true, "close": false, "swallowed": false, "swallowsEscape": false},
+      {"at": 1, "event": "mouse", "inside": false, "close": false},
+      {"at": 2, "event": "tick", "close": false}
+    ]},
+    {"name": "a new question after a closed card starts over", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 1, "event": "answer"},
+      {"at": 5, "event": "key", "close": true},
+      {"at": 10, "event": "begin", "swallowsEscape": true},
+      {"at": 11, "event": "key", "close": false},
+      {"at": 12, "event": "answer"},
+      {"at": 12.5, "event": "key", "close": false},
+      {"at": 13.5, "event": "key", "close": true}
+    ]}
+  ]
+}

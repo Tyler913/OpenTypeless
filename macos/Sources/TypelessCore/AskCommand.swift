@@ -14,13 +14,13 @@ public enum AskCommand {
     /// Whether a History record's `mode` is a question.
     public static func isAsk(mode: String?) -> Bool { mode == recordMode }
 
-    /// Room for the answer: short ones are asked for, but "write an email" or "list all" can run longer. The card shows up
-    /// to `maxLines` of it, and Open in Scratchpad the rest.
+    /// Room for the answer: short ones are asked for, but "write an email" or "list all" can run longer. The card scrolls
+    /// through all of it (WO-81).
     public static let maxTokens = 2048
 
-    /// How many lines of the answer the card shows before it scrolls.
+    /// How many lines tall the answer's place in the card is at least, once there's an answer.
     public static let visibleLines = 3
-    /// How many lines it scrolls to; the rest of a longer answer is in Insert, Copy and Open in Scratchpad.
+    /// How many lines tall it grows to with a longer answer; past that, it scrolls through the whole answer.
     public static let maxLines = 12
 
     /// The longest selection a question can be about, in characters (as Swift counts them): the same as an edit's.
@@ -30,6 +30,115 @@ public enum AskCommand {
     /// since nothing goes anywhere until the user says so.
     public static func fallback(output: String) -> PolishFallback? {
         output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .failed : nil
+    }
+
+    // MARK: Showing the answer
+
+    /// The WORD JOINER (U+2060) that keeps a line from breaking where it stands: drawn as nothing.
+    public static let wordJoiner: Character = "\u{2060}"
+
+    /// One line of an answer as the card draws it: its text with word joiners (see `displayText`), and whether it's a
+    /// command, drawn in the monospaced body style.
+    public struct DisplayLine: Equatable, Sendable {
+        public let text: String
+        public let isCommand: Bool
+
+        public init(text: String, isCommand: Bool) {
+            self.text = text
+            self.isCommand = isCommand
+        }
+    }
+
+    /// The answer as the card draws it, one entry a line (WO-81). Only for the card: Insert, Copy and Open in Scratchpad
+    /// take the answer as it came, and the display text minus its word joiners is that answer. A line breaker may break
+    /// after a hyphen, which cut "Use --hard" into "Use --" / "hard": a WORD JOINER goes after every `-` with a non-space
+    /// on its right, so "--hard", "-rf", "e-mail" and "x86-64" never break inside. A line the prompt put on its own that
+    /// looks like a command (see `isCommandLine`) also gets one after each `/`, `\` and `|` inside a token, so a path stays
+    /// whole too, and is drawn monospaced. The same as the Windows app's, with shared cases in
+    /// `testdata/ask-display-cases.json`.
+    public static func displayLines(_ answer: String) -> [DisplayLine] {
+        // Split at each line feed as Windows does (a "\r\n" is one Character, so not by Characters).
+        answer.unicodeScalars.split(separator: "\n", omittingEmptySubsequences: false).map { scalars in
+            let line = String(String.UnicodeScalarView(scalars))
+            let command = isCommandLine(line)
+            return DisplayLine(text: joined(line, command: command), isCommand: command)
+        }
+    }
+
+    /// `displayLines`' text, one line after another.
+    public static func displayText(_ answer: String) -> String {
+        displayLines(answer).map(\.text).joined(separator: "\n")
+    }
+
+    /// The command words a command line can start with (followed by an argument), lower-case.
+    static let commandWords: Set<String> = [
+        "apt", "apt-get", "awk", "brew", "bundle", "cargo", "cat", "cd", "chmod", "chown", "choco", "cmd", "code", "composer",
+        "conda", "cp", "crontab", "curl", "defaults", "del", "df", "diff", "dir", "dism", "docker", "dotnet", "du", "echo",
+        "export", "ffmpeg", "find", "flutter", "gem", "gh", "git", "go", "gradle", "grep", "head", "java", "jq", "kill",
+        "killall", "kubectl", "launchctl", "less", "ln", "ls", "make", "man", "mkdir", "mv", "mvn", "nano", "netstat", "node",
+        "npm", "npx", "open", "osascript", "pbcopy", "php", "ping", "pip", "pip3", "pkill", "pnpm", "poetry", "powershell",
+        "ps", "pwsh", "python", "python3", "rails", "rm", "rmdir", "rsync", "ruby", "rustup", "scp", "sed", "setx", "sfc",
+        "sort", "source", "ssh", "sudo", "swift", "systemctl", "tail", "tar", "taskkill", "terraform", "tmux", "top",
+        "touch", "uv", "vim", "wc", "wget", "which", "winget", "xargs", "xcode-select", "yarn", "zip", "unzip",
+    ]
+
+    /// Whether `line` looks like a command the prompt put on a line of its own: it doesn't end like a sentence or an
+    /// introduction (`.`, `!`, `?`, `:`, `,`, `;`, `…`, in any width), isn't a list item, has no word ending in `:` or `,`
+    /// ("Subject: …"), and either holds `--`, `|`, `~`, `=` or `/` with no Chinese, Japanese or Korean in it, or starts
+    /// with a command word (or a PowerShell Verb-Noun) followed by an argument.
+    public static func isCommandLine(_ line: String) -> Bool {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let last = text.unicodeScalars.last else { return false }
+        if ".!?:,;…。！？：，；".unicodeScalars.contains(last) { return false }
+        let tokens = text.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        guard let first = tokens.first else { return false }
+        if ["-", "*", "•"].contains(first) { return false }
+        if isListNumber(first) { return false }
+        if tokens.contains(where: { $0.hasSuffix(":") || $0.hasSuffix(",") }) { return false }
+        let wide = text.unicodeScalars.contains { isWide($0.value) }
+        if !wide, ["--", "|", "~", "=", "/"].contains(where: { text.contains($0) }) { return true }
+        guard tokens.count >= 2 else { return false }
+        return commandWords.contains(first) || isVerbNoun(first)
+    }
+
+    /// "1." or "2)": a numbered list item's number.
+    private static func isListNumber(_ token: String) -> Bool {
+        let scalars = Array(token.unicodeScalars)
+        guard scalars.count >= 2, let mark = scalars.last, mark == "." || mark == ")" else { return false }
+        return scalars.dropLast().allSatisfy { (48...57).contains($0.value) }
+    }
+
+    /// A PowerShell cmdlet's name: "Get-ChildItem", "Set-ExecutionPolicy".
+    private static func isVerbNoun(_ token: String) -> Bool {
+        let parts = token.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 2 else { return false }
+        return parts.allSatisfy { part in
+            guard let head = part.unicodeScalars.first, (65...90).contains(head.value), part.unicodeScalars.count >= 2 else {
+                return false
+            }
+            return part.unicodeScalars.allSatisfy { (65...90).contains($0.value) || (97...122).contains($0.value) }
+        }
+    }
+
+    /// `line` with a word joiner after each `-` (and in a command, each `/`, `\` and `|`) that has a non-space on its
+    /// right, unless one is there already.
+    private static func joined(_ line: String, command: Bool) -> String {
+        let scalars = Array(line.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        for (index, scalar) in scalars.enumerated() {
+            out.append(scalar)
+            let joins = scalar == "-" || (command && (scalar == "/" || scalar == "\\" || scalar == "|"))
+            guard joins, index + 1 < scalars.count else { continue }
+            let next = scalars[index + 1]
+            if next.properties.isWhitespace || next == "\u{2060}" { continue }
+            out.append("\u{2060}")
+        }
+        return String(out)
+    }
+
+    private static func isWide(_ scalar: UInt32) -> Bool {
+        (0x3040...0x30FF).contains(scalar) || (0x4E00...0x9FFF).contains(scalar) || (0xAC00...0xD7AF).contains(scalar)
+            || (0xFF00...0xFFEF).contains(scalar)
     }
 
     // MARK: Running the question

@@ -22,14 +22,14 @@ public static class AskCommand
     public static bool IsAsk(string? mode) => mode == RecordMode;
 
     /// <summary>
-    /// Room for the answer: short ones are asked for, but "write an email" or "list all" can run longer. The card shows up
-    /// to <see cref="MaxLines"/> of it, and Open in Scratchpad the rest.
+    /// Room for the answer: short ones are asked for, but "write an email" or "list all" can run longer. The card scrolls
+    /// through all of it (WO-81).
     /// </summary>
     public const int MaxTokens = 2048;
 
-    /// <summary>How many lines of the answer the card shows before it scrolls.</summary>
+    /// <summary>How many lines tall the answer's place in the card is at least, once there's an answer.</summary>
     public const int VisibleLines = 3;
-    /// <summary>How many lines it scrolls to; the rest of a longer answer is in Insert, Copy and Open in Scratchpad.</summary>
+    /// <summary>How many lines tall it grows to with a longer answer; past that, it scrolls through the whole answer.</summary>
     public const int MaxLines = 12;
 
     /// <summary>The longest selection a question can be about, in characters (as Swift counts them): the same as an edit's.</summary>
@@ -40,6 +40,107 @@ public static class AskCommand
     /// since nothing goes anywhere until the user says so.
     /// </summary>
     public static PolishFallback? Fallback(string output) => output.Trim().Length == 0 ? PolishFallback.Failed : null;
+
+    // MARK: - Showing the answer
+
+    /// <summary>The WORD JOINER (U+2060) that keeps a line from breaking where it stands: drawn as nothing.</summary>
+    public const char WordJoiner = '\u2060';
+
+    /// <summary>
+    /// One line of an answer as the card draws it: its text with word joiners (see <see cref="DisplayText"/>), and whether
+    /// it's a command, drawn in the monospaced body style.
+    /// </summary>
+    public readonly record struct DisplayLine(string Text, bool IsCommand);
+
+    /// <summary>
+    /// The answer as the card draws it, one entry a line (WO-81). Only for the card: Insert, Copy and Open in Scratchpad
+    /// take the answer as it came, and the display text minus its word joiners is that answer. A line breaker may break
+    /// after a hyphen, which cut "Use --hard" into "Use --" / "hard": a WORD JOINER goes after every <c>-</c> with a
+    /// non-space on its right, so "--hard", "-rf", "e-mail" and "x86-64" never break inside. A line the prompt put on its
+    /// own that looks like a command (see <see cref="IsCommandLine"/>) also gets one after each <c>/</c>, <c>\</c> and
+    /// <c>|</c> inside a token, so a path stays whole too, and is drawn monospaced. The same as the macOS app's, with
+    /// shared cases in <c>testdata/ask-display-cases.json</c>.
+    /// </summary>
+    public static List<DisplayLine> DisplayLines(string answer) =>
+        answer.Split('\n').Select(line =>
+        {
+            var command = IsCommandLine(line);
+            return new DisplayLine(Joined(line, command), command);
+        }).ToList();
+
+    /// <summary><see cref="DisplayLines"/>' text, one line after another.</summary>
+    public static string DisplayText(string answer) => string.Join("\n", DisplayLines(answer).Select(line => line.Text));
+
+    /// <summary>The command words a command line can start with (followed by an argument), lower-case.</summary>
+    internal static readonly HashSet<string> CommandWords =
+    [
+        "apt", "apt-get", "awk", "brew", "bundle", "cargo", "cat", "cd", "chmod", "chown", "choco", "cmd", "code", "composer",
+        "conda", "cp", "crontab", "curl", "defaults", "del", "df", "diff", "dir", "dism", "docker", "dotnet", "du", "echo",
+        "export", "ffmpeg", "find", "flutter", "gem", "gh", "git", "go", "gradle", "grep", "head", "java", "jq", "kill",
+        "killall", "kubectl", "launchctl", "less", "ln", "ls", "make", "man", "mkdir", "mv", "mvn", "nano", "netstat", "node",
+        "npm", "npx", "open", "osascript", "pbcopy", "php", "ping", "pip", "pip3", "pkill", "pnpm", "poetry", "powershell",
+        "ps", "pwsh", "python", "python3", "rails", "rm", "rmdir", "rsync", "ruby", "rustup", "scp", "sed", "setx", "sfc",
+        "sort", "source", "ssh", "sudo", "swift", "systemctl", "tail", "tar", "taskkill", "terraform", "tmux", "top",
+        "touch", "uv", "vim", "wc", "wget", "which", "winget", "xargs", "xcode-select", "yarn", "zip", "unzip",
+    ];
+
+    /// <summary>
+    /// Whether <paramref name="line"/> looks like a command the prompt put on a line of its own: it doesn't end like a
+    /// sentence or an introduction (<c>.</c>, <c>!</c>, <c>?</c>, <c>:</c>, <c>,</c>, <c>;</c>, <c>…</c>, in any width),
+    /// isn't a list item, has no word ending in <c>:</c> or <c>,</c> ("Subject: …"), and either holds <c>--</c>,
+    /// <c>|</c>, <c>~</c>, <c>=</c> or <c>/</c> with no Chinese, Japanese or Korean in it, or starts with a command word
+    /// (or a PowerShell Verb-Noun) followed by an argument.
+    /// </summary>
+    public static bool IsCommandLine(string line)
+    {
+        var text = line.Trim();
+        if (text.Length == 0) return false;
+        if (".!?:,;…。！？：，；".Contains(text[^1])) return false;
+        var tokens = text.Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries);
+        var first = tokens[0];
+        if (first is "-" or "*" or "•") return false;
+        if (IsListNumber(first)) return false;
+        if (tokens.Any(token => token.EndsWith(':') || token.EndsWith(','))) return false;
+        var wide = text.Any(IsWide);
+        if (!wide && new[] { "--", "|", "~", "=", "/" }.Any(mark => text.Contains(mark, StringComparison.Ordinal))) return true;
+        if (tokens.Length < 2) return false;
+        return CommandWords.Contains(first) || IsVerbNoun(first);
+    }
+
+    /// <summary>"1." or "2)": a numbered list item's number.</summary>
+    private static bool IsListNumber(string token) =>
+        token.Length >= 2 && token[^1] is '.' or ')' && token[..^1].All(c => c is >= '0' and <= '9');
+
+    /// <summary>A PowerShell cmdlet's name: "Get-ChildItem", "Set-ExecutionPolicy".</summary>
+    private static bool IsVerbNoun(string token)
+    {
+        var parts = token.Split('-');
+        return parts.Length == 2 && parts.All(part =>
+            part.Length >= 2 && part[0] is >= 'A' and <= 'Z' && part.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z'));
+    }
+
+    /// <summary>
+    /// <paramref name="line"/> with a word joiner after each <c>-</c> (and in a command, each <c>/</c>, <c>\</c> and
+    /// <c>|</c>) that has a non-space on its right, unless one is there already.
+    /// </summary>
+    private static string Joined(string line, bool command)
+    {
+        var builder = new System.Text.StringBuilder(line.Length + 8);
+        for (var index = 0; index < line.Length; index++)
+        {
+            var c = line[index];
+            builder.Append(c);
+            var joins = c == '-' || (command && c is '/' or '\\' or '|');
+            if (!joins || index + 1 >= line.Length) continue;
+            var next = line[index + 1];
+            if (char.IsWhiteSpace(next) || next == WordJoiner) continue;
+            builder.Append(WordJoiner);
+        }
+        return builder.ToString();
+    }
+
+    private static bool IsWide(char c) =>
+        c is >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF' or >= '\uAC00' and <= '\uD7AF' or >= '\uFF00' and <= '\uFFEF';
 
     // MARK: - Running the question
 

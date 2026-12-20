@@ -1,0 +1,27 @@
+{
+  "comment": "WO-81: an answer as the Ask card draws it (AskCommand.displayLines / displayText). display: the text with a WORD JOINER (U+2060, written \\u2060) after each - with a non-space on its right, and in a command line also after each /, \\ and | with one. commandLines: the lines (counted from 0, split at \\n) drawn monospaced. Insert, Copy and Open in Scratchpad keep the raw answer: display without its word joiners is the input (an input's own word joiners aside). Shared by macos/Tests/TypelessCoreTests/AskCommandTests.swift and windows/tests/TypelessCore.Tests/AskCommandTests.cs.",
+  "cases": [
+    {"name": "the snapshot's answer: the command line monospaced, --hard whole in the sentence", "input": "git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too.", "display": "git reset -\u2060-\u2060soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use -\u2060-\u2060hard instead to drop them too.", "commandLines": [0]},
+    {"name": "hyphenated words in prose stay whole, and aren't commands", "input": "Send the e-mail to the x86-64 build owners.", "display": "Send the e-\u2060mail to the x86-\u206064 build owners.", "commandLines": []},
+    {"name": "a short flag", "input": "rm -rf build", "display": "rm -\u2060rf build", "commandLines": [0]},
+    {"name": "an introduction, then a path in a command", "input": "Run this:\nls -la ~/Downloads", "display": "Run this:\nls -\u2060la ~/\u2060Downloads", "commandLines": [1]},
+    {"name": "a dash between spaces, or at the end, is left alone", "input": "A - B and C -", "display": "A - B and C -", "commandLines": []},
+    {"name": "list items are prose", "input": "- first item\n- second item", "display": "- first item\n- second item", "commandLines": []},
+    {"name": "a numbered list item is prose, even with a command in it", "input": "1. git status", "display": "1. git status", "commandLines": []},
+    {"name": "a PowerShell pipeline", "input": "Get-ChildItem -Recurse | Select-String foo", "display": "Get-\u2060ChildItem -\u2060Recurse | Select-\u2060String foo", "commandLines": [0]},
+    {"name": "a PowerShell cmdlet with an argument", "input": "Set-ExecutionPolicy RemoteSigned", "display": "Set-\u2060ExecutionPolicy RemoteSigned", "commandLines": [0]},
+    {"name": "a word joiner already there isn't doubled", "input": "Already -\u2060x", "display": "Already -\u2060x", "commandLines": []},
+    {"name": "Chinese around a command: prose, its flag still whole", "input": "\u7528 git reset --soft HEAD~1 \u64a4\u9500", "display": "\u7528 git reset -\u2060-\u2060soft HEAD~1 \u64a4\u9500", "commandLines": []},
+    {"name": "a command word needs an argument", "input": "npm\nnpm install", "display": "npm\nnpm install", "commandLines": [1]},
+    {"name": "plain words", "input": "Hello world", "display": "Hello world", "commandLines": []},
+    {"name": "a word ending in a colon makes it prose", "input": "Subject: lunch on 3/4", "display": "Subject: lunch on 3/4", "commandLines": []},
+    {"name": "a formula", "input": "x = a-b", "display": "x = a-\u2060b", "commandLines": [0]},
+    {"name": "a pipe", "input": "echo hi|grep h", "display": "echo hi|\u2060grep h", "commandLines": [0]},
+    {"name": "a path in a sentence stays prose", "input": "The path is /usr/local/bin.", "display": "The path is /usr/local/bin.", "commandLines": []},
+    {"name": "a path in a command stays whole", "input": "cd /usr/local/bin", "display": "cd /\u2060usr/\u2060local/\u2060bin", "commandLines": [0]},
+    {"name": "a Windows path in a command", "input": "cd C:\\Users\\me", "display": "cd C:\\\u2060Users\\\u2060me", "commandLines": [0]},
+    {"name": "an empty answer", "input": "", "display": "", "commandLines": []},
+    {"name": "Windows line ends: the line break is kept, and the line still reads as a command", "input": "git log --oneline\r\nDone.", "display": "git log -\u2060-\u2060oneline\r\nDone.", "commandLines": [0]},
+    {"name": "a capitalised first word isn't a command word", "input": "Git is a version control system", "display": "Git is a version control system", "commandLines": []}
+  ]
+}

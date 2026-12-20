@@ -61,6 +61,20 @@ private final class FakeKeychain: ProviderForgetting {
         #expect(removals.nextDeadline == start.addingTimeInterval(PendingRemovals.undoWindow))
     }
 
+    @Test func undoKeyBringsBackTheNewestFirst() {
+        var removals = PendingRemovals()
+        #expect(removals.newest == nil)
+        removals.add("groq", at: start)
+        removals.add("openai", at: start.addingTimeInterval(2))
+        #expect(removals.newest == "openai")
+        let undone = removals.undo("openai")
+        #expect(undone)
+        #expect(removals.newest == "groq")
+        // Removed at the same moment: by name, so both platforms agree.
+        removals.add("deepseek", at: start)
+        #expect(removals.newest == "groq")
+    }
+
     @Test func aSavedKeyShowsOnlyItsLastFour() {
         #expect(KeyMask.masked("") == nil)
         #expect(KeyMask.masked("   ") == nil)

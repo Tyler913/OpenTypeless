@@ -29,7 +29,7 @@ struct HistoryPage: View {
     /// What the search field finds, searched off the main thread (WO-56).
     @StateObject private var search = HistorySearch()
     /// ⌘Z anywhere on the page while a delete can be undone, not only with the list focused (WO-79).
-    @StateObject private var undoKeys = HistoryUndoKeys()
+    @StateObject private var undoKeys = PageUndoKeys()
 
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
@@ -138,10 +138,8 @@ struct HistoryPage: View {
                 self.undoDelete()
                 return true
             }
-            undoKeys.start()
         }
-        .onDisappear { undoKeys.stop() }
-        .background(HistoryUndoWindow(keys: undoKeys))
+        .pageUndoKeys(undoKeys)
         .onChange(of: history.records) {
             search.index(history.records)
             if search.isActive { search.find(query, debounced: false) }
@@ -584,67 +582,6 @@ struct HistoryPage: View {
                     .fixedSize()
             }
             .transition(.opacity)
-        }
-    }
-}
-
-/// ⌘Z on History while a delete can be undone (WO-79): page-wide, as the Undo foot's (`UndoFootModel`), so it also
-/// works after the detail bar's Delete button, and a local monitor sees the key before the Edit menu's Undo can take it.
-/// A text field with text of its own to undo (the search field) keeps ⌘Z.
-final class HistoryUndoKeys: ObservableObject {
-    /// The page's window (set by `HistoryUndoWindow`).
-    fileprivate weak var window: NSWindow?
-    /// Undoes the newest delete; false when there's none (the key then goes on).
-    var undo: (() -> Bool)?
-    private var monitor: Any?
-
-    func start() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event)
-        }
-    }
-
-    func stop() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-    }
-
-    private func handle(_ event: NSEvent) -> NSEvent? {
-        guard let window, event.window === window,
-              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              // By the character, never the key code: layouts move Z around.
-              event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
-        if let text = window.firstResponder as? NSTextView, !text.string.isEmpty, text.undoManager?.canUndo == true {
-            return event
-        }
-        guard let undo, undo() else { return event }
-        return nil
-    }
-}
-
-/// Finds the window History is in, for its ⌘Z.
-private struct HistoryUndoWindow: NSViewRepresentable {
-    let keys: HistoryUndoKeys
-
-    func makeNSView(context: Context) -> Probe {
-        let probe = Probe()
-        probe.keys = keys
-        return probe
-    }
-
-    func updateNSView(_ probe: Probe, context: Context) {
-        probe.keys = keys
-        if let window = probe.window { keys.window = window }
-    }
-
-    final class Probe: NSView {
-        weak var keys: HistoryUndoKeys?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let window { keys?.window = window }
         }
     }
 }

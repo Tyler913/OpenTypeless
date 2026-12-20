@@ -22,6 +22,8 @@ struct ProvidersPage: View {
     @State private var shown: Set<ProviderID> = []
     /// The provider just added, whose key field takes the focus as its row opens.
     @State private var justAdded: ProviderID?
+    /// ⌘Z on the page brings back the provider removed last (WO-79).
+    @StateObject private var undoKeys = PageUndoKeys()
 
     var body: some View {
         PageScaffold(page: .providers,
@@ -74,7 +76,14 @@ struct ProvidersPage: View {
             // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
             expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
             openForLanding()
+            undoKeys.undo = {
+                guard let id = self.settings.newestPendingRemoval else { return false }
+                self.settings.undoRemoval(id)
+                self.shown.insert(id)
+                return true
+            }
         }
+        .pageUndoKeys(undoKeys)
         .onChange(of: landing?.serial) { openForLanding() }
     }
 
@@ -547,6 +556,7 @@ private struct RemovedProviderRow: View {
             Spacer(minLength: Space.l)
             Button(L("撤销", "Undo"), action: undo)
                 .buttonStyle(SheetLinkButtonStyle(style: .body))
+                .help(L("撤销（⌘Z）", "Undo (⌘Z)"))
                 .fixedSize()
         }
         .padding(.vertical, Space.s)

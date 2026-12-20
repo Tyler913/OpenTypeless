@@ -369,6 +369,17 @@ final class AppSettings: ObservableObject {
         pendingRemovals.contains(id.rawValue)
     }
 
+    /// The provider removed last whose Undo hasn't run out: what ⌘Z on the Providers page brings back (WO-79).
+    var newestPendingRemoval: ProviderID? {
+        pendingRemovals.newest.flatMap { ProviderID(rawValue: $0) }
+    }
+
+    /// A step switched to a provider whose removal waits keeps it: the removal is undone, so the step has its key at once
+    /// rather than none until the removal runs out (WO-79).
+    private func keepIfPendingRemoval(_ id: ProviderID) {
+        if pendingRemovals.contains(id.rawValue) { pendingRemovals.undo(id.rawValue) }
+    }
+
     /// Carries out the removals whose Undo has run out.
     private func expireRemovals() {
         guard !pendingRemovals.isEmpty else { return }
@@ -413,6 +424,7 @@ final class AppSettings: ObservableObject {
     }
 
     func selectSTTBackupProvider(_ id: ProviderID) {
+        keepIfPendingRemoval(id)
         guard id != sttBackupProvider else { return }
         sttBackupProvider = id
         sttBackupModel = id.defaultBackupSTTModel
@@ -428,18 +440,21 @@ final class AppSettings: ObservableObject {
 
     /// Switching provider swaps in that provider's default model, since model IDs aren't portable.
     func selectSTTProvider(_ id: ProviderID) {
+        keepIfPendingRemoval(id)
         guard id != sttProvider else { return }
         sttProvider = id
         sttModel = id.defaultSTTModel
     }
 
     func selectPolishProvider(_ id: ProviderID) {
+        keepIfPendingRemoval(id)
         guard id != polishProvider else { return }
         polishProvider = id
         polishModel = id.defaultChatModel
     }
 
     func selectPolishBackupProvider(_ id: ProviderID) {
+        keepIfPendingRemoval(id)
         guard id != polishBackupProvider else { return }
         polishBackupProvider = id
         polishBackupModel = id.defaultBackupChatModel

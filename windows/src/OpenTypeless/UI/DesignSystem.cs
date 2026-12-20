@@ -1606,6 +1606,18 @@ public sealed class BoundedList : UserControl
         Apply(_query);
     }
 
+    /// <summary>Takes <paramref name="row"/> out of the list, the other rows staying as they are (WO-79: a provider whose removal ran out).</summary>
+    public void Remove(UIElement row)
+    {
+        var index = _entries.FindIndex(e => ReferenceEquals(e.Row, row));
+        if (index < 0) return;
+        var entry = _entries[index];
+        entry.Holder.Children.Remove(entry.Row);
+        _rows.Children.Remove(entry.Holder);
+        _entries.RemoveAt(index);
+        Apply(_query);
+    }
+
     public void Clear()
     {
         foreach (var entry in _entries) entry.Holder.Children.Remove(entry.Row);

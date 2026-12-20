@@ -211,7 +211,7 @@ Tyler (Dec 20): finish the branches that were left unmerged and ship them as 3.1
 | Order | What changed | Kind |
 |---|---|---|
 | WO-93 | History's long comparison: "‹ 2 of 5 ›" on the floating bar, so the navigation stays on screen while scrolling; the summary wraps | UI |
-| WO-94 | Snippet variables ({date}, {time}, {clipboard}, {cursor}…) filled in at insert time; the caret goes back to {cursor} after the paste | feature (built in round 16) |
+| WO-94 | Snippet variables ({date}, {time}, {weekday}, {clipboard}, {cursor}) filled in at insert time; the caret goes back to {cursor} after the paste | feature (built in round 16) |
 | WO-74 | A long dictation's settled parts are cleaned up while still recording (from 60 s, not near the spend limit, at most 1 + 25 % stale requests); the split keeps parts of about 300 words from the start so early answers match the release split | perf |
 
 WO-74 changes how transcripts of three or more parts (over ~600 words) are split; the long-dictation eval (WO-73, needs

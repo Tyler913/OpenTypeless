@@ -2227,6 +2227,10 @@ internal static class HistoryDetails
         {
             var value = Seconds(polish);
             if (timing.PolishFirstToken is { } first) value += L($"（首字 {Seconds(first)}）", $" (first token {Seconds(first)})");
+            if (timing.PolishPartsEarly is { } early && timing.PolishParts is { } parts)
+            {
+                value += L($" · {early}/{parts} 段提前开始整理", $" · {early} of {parts} parts started early");
+            }
             rows.Add(new Row(L("整理", "Clean-up"), value));
         }
         if (timing.PolishModel is { } model)

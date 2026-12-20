@@ -851,6 +851,15 @@ struct CardSection<Content: View>: View {
     }
 }
 
+/// A link at the end of a row's line under its title: "… · 1 older version kept · Show" (WO-86).
+struct RowLink {
+    let label: String
+    let action: () -> Void
+
+    /// What the link opens: nothing outside the app, the row's own handler takes it.
+    static let url = URL(string: "opentypeless-row:link")!
+}
+
 /// A settings row (WO-32): an optional icon on its tile (`RowIcon`), the title in `body`, an optional line under it in
 /// `caption` (only for what the title can't say; the rest goes behind the row's "?"), and the control at the end,
 /// centred. At least 44 pt tall, 52 with a line under the title.
@@ -859,6 +868,8 @@ struct CardRow<Trailing: View>: View {
     var icon: String? = nil
     let title: String
     var subtitle: String? = nil
+    /// A link after the line under the title, " · " apart (WO-86); nil for none.
+    var subtitleLink: RowLink? = nil
     var help: String? = nil
     /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
     /// rather than its ideal width.
@@ -871,6 +882,31 @@ struct CardRow<Trailing: View>: View {
 
     /// A landing on this row: its section's title and its own, as the page shows them.
     private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
+
+    /// The line under the title, with `subtitleLink` after it (in the accent colour) when there's one.
+    private func subtitleText(_ subtitle: String) -> Text {
+        guard let subtitleLink else { return Text(subtitle) }
+        var line = AttributedString(subtitle + " · ")
+        var link = AttributedString(subtitleLink.label)
+        link.link = RowLink.url
+        line.append(link)
+        return Text(line)
+    }
+
+    /// The line's whole text, link and all (what the trim audit measures).
+    private func subtitleWithLink(_ subtitle: String) -> String {
+        subtitleLink.map { subtitle + " · " + $0.label } ?? subtitle
+    }
+
+    /// The link runs the row's action; any other URL opens as usual.
+    private var linkAction: OpenURLAction {
+        let action = subtitleLink?.action
+        return OpenURLAction { url in
+            guard url == RowLink.url, let action else { return .systemAction }
+            action()
+            return .handled
+        }
+    }
 
     var body: some View {
         if onSheet { sheetRow } else { cardRow }
@@ -894,14 +930,16 @@ struct CardRow<Trailing: View>: View {
                     if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                 }
                 if let subtitle {
-                    Text(subtitle)
+                    subtitleText(subtitle)
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
-                        .lineLimit(2)
+                        // A line that ends in a link gets a third line, so the link isn't cut off.
+                        .lineLimit(subtitleLink == nil ? 2 : 3)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(subtitle, .detail)
+                        .fitProbe(subtitleWithLink(subtitle), .detail)
                         .help(subtitle)
+                        .environment(\.openURL, linkAction)
                 }
             }
             HStack(spacing: 0) { trailing }
@@ -927,11 +965,12 @@ struct CardRow<Trailing: View>: View {
                         if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                     }
                     if let subtitle {
-                        Text(subtitle)
+                        subtitleText(subtitle)
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
-                            .fitProbe(subtitle, .caption)
+                            .fitProbe(subtitleWithLink(subtitle), .caption)
+                            .environment(\.openURL, linkAction)
                     }
                 }
                 HStack(spacing: 0) { trailing }

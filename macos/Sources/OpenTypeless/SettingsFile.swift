@@ -199,12 +199,15 @@ struct SettingsFileSection: View {
 struct SyncFolderRow: View {
     @ObservedObject private var sync = FolderSync.shared
     @ObservedObject private var settings = AppSettings.shared
+    /// The list of kept versions is open (WO-86).
+    @State private var showingKept = false
 
     var body: some View {
         // Redrawn every 30 s, so "Synced 2 min ago" stays true.
         TimelineView(.periodic(from: .now, by: 30)) { context in
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
                     subtitle: subtitle(at: context.date),
+                    subtitleLink: keptLink,
                     help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
                             "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.")) {
                 HStack(spacing: Sheet.controlGap) {
@@ -219,6 +222,28 @@ struct SyncFolderRow: View {
                 .fixedSize()
             }
         }
+        .sheet(isPresented: $showingKept) {
+            KeptVersionsSheet { self.showingKept = false }
+        }
+    }
+
+    /// The versions the last sync kept (WO-86), or the snapshot's sample.
+    private var kept: [SyncFolder.KeptVersion] { UISnapshots.syncKeptSample?.versions ?? sync.kept }
+
+    /// "Show", after "1 older version kept", while the last sync went well and kept any (WO-86).
+    private var keptLink: RowLink? {
+        guard keptShown else { return nil }
+        return RowLink(label: L("查看", "Show")) { self.showingKept = true }
+    }
+
+    private var keptShown: Bool {
+        guard folder != nil, !kept.isEmpty, case .synced = UISnapshots.syncSample?.status ?? sync.status else { return false }
+        return true
+    }
+
+    /// "1 older version kept", "3 older versions kept".
+    static func keptLine(_ count: Int) -> String {
+        count == 1 ? L("保留了 1 个旧版本", "1 older version kept") : L("保留了 \(count) 个旧版本", "\(count) older versions kept")
     }
 
     private func choose() {
@@ -253,7 +278,8 @@ struct SyncFolderRow: View {
         }
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }
-        return place + " · " + line
+        // "… · 1 older version kept", then the row's "Show" link (WO-86).
+        return place + " · " + line + (keptShown ? " · " + Self.keptLine(kept.count) : "")
     }
 
     static func displayPath(_ folder: URL) -> String {

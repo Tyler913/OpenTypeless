@@ -60,10 +60,12 @@ import Testing
         let removal = UndoableRemoval<String>.remove(from: &list) { $0.lowercased() == "neovim" }
         #expect(list == ["Figma", "Slack"])
         #expect(removal?.index == 1)
-        #expect(UndoableRemoval<String>.remove(from: &list) { $0 == "Zig" } == nil)
+        let none = UndoableRemoval<String>.remove(from: &list) { $0 == "Zig" }
+        #expect(none == nil)
         // The same item, by another test of sameness: a term differing in case is the term.
         var back = ["Figma", "NEOVIM", "Slack"]
-        #expect(removal?.restore(into: &back) { $0.lowercased() == $1.lowercased() } == nil)
+        let again = removal?.restore(into: &back) { $0.lowercased() == $1.lowercased() }
+        #expect(again == nil)
         #expect(back == ["Figma", "NEOVIM", "Slack"])
     }
 }

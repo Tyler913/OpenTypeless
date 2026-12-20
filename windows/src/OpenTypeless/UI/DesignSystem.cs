@@ -1969,14 +1969,59 @@ public sealed class CardRow : UserControl
 
     public string? Subtitle
     {
-        get => _subtitle.Text;
+        get => _subtitleText;
         set
         {
-            _subtitle.Text = value ?? "";
+            _subtitleText = value ?? "";
+            ShowSubtitle();
             var shown = !string.IsNullOrEmpty(value);
             _subtitle.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
             _grid.MinHeight = _sheet ? Sheet.RowMinHeight : shown ? MinRowHeightWithSubtitle : MinRowHeight;
         }
+    }
+
+    private string _subtitleText = "";
+    private (string Label, Action Action)? _subtitleLink;
+
+    /// <summary>
+    /// A link after the line under the title, " · " apart: "… · 1 older version kept · Show" (WO-86). Null for none. It
+    /// shows only with a line under the title.
+    /// </summary>
+    public (string Label, Action Action)? SubtitleLink
+    {
+        get => _subtitleLink;
+        set
+        {
+            if (_subtitleLink is { } was && value is { } now && was.Label == now.Label)
+            {
+                // The same link: only what it does is new, so the line isn't rebuilt (and a focused link keeps the focus).
+                _subtitleLink = value;
+                return;
+            }
+            if (_subtitleLink is null && value is null) return;
+            _subtitleLink = value;
+            ShowSubtitle();
+        }
+    }
+
+    /// <summary>The line under the title, as text, or as the text with the link after it.</summary>
+    private void ShowSubtitle()
+    {
+        if (_subtitleLink is not { } link || _subtitleText.Length == 0)
+        {
+            _subtitle.Text = _subtitleText;
+            return;
+        }
+        _subtitle.Inlines.Clear();
+        _subtitle.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _subtitleText + " · " });
+        var hyperlink = new Microsoft.UI.Xaml.Documents.Hyperlink { UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
+        hyperlink.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = link.Label });
+        // The action as it is when clicked (SubtitleLink may give a new one for the same label).
+        hyperlink.Click += (_, _) =>
+        {
+            if (_subtitleLink is { } current) current.Action();
+        };
+        _subtitle.Inlines.Add(hyperlink);
     }
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>

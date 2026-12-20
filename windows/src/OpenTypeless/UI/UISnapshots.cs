@@ -146,6 +146,7 @@ public static class UISnapshots
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
                     await CaptureHistoryLong(window, directory, language, sizes);
                     await CaptureHistoryDeleted(window, directory, language, sizes);
+                    await CaptureHistoryLongNarrow(window, directory, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -744,10 +745,7 @@ public static class UISnapshots
     /// </summary>
     private static async Task CaptureHistoryLong(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
-        var longest = HistoryStore.Shared.Records
-            .Where(r => r.PolishedText is { } cleaned && r.RawText.Length >= 2000 && cleaned != r.RawText)
-            .OrderByDescending(r => r.RawText.Length)
-            .FirstOrDefault();
+        var longest = LongDictation();
         if (longest == null)
         {
             // check_snapshots.py reports the pictures missing.
@@ -803,6 +801,61 @@ public static class UISnapshots
     /// (<c>history-long-next-&lt;lang&gt;.png</c>, WO-85). Set and read on the UI thread only.
     /// </summary>
     public static bool HistoryNext { get; private set; }
+
+    /// <summary>
+    /// A long comparison scrolls its summary line to the top of the detail (<c>narrow-de-history-long.png</c>, WO-93). Set
+    /// and read on the UI thread only.
+    /// </summary>
+    public static bool HistorySummary { get; private set; }
+
+    /// <summary>The longest dictation of 2,000 characters or more that clean-up changed (<c>--history-long</c>'s), or null.</summary>
+    private static DictationRecord? LongDictation() => HistoryStore.Shared.Records
+        .Where(r => r.PolishedText is { } cleaned && r.RawText.Length >= 2000 && cleaned != r.RawText)
+        .OrderByDescending(r => r.RawText.Length)
+        .FirstOrDefault();
+
+    /// <summary>
+    /// <c>narrow-de-history-long.png</c> (WO-93, with <c>--history-long</c>, en-light-used): History at the window's
+    /// minimum on the long dictation, in German, its comparison's summary line scrolled to the top: the longest summary
+    /// wraps under itself, and the floating bar holds "‹ 1 of 5 ›". The language is put back after; the next capture
+    /// sizes the window again. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryLongNarrow(SettingsWindow window, string directory, List<string> log)
+    {
+        const string name = "narrow-de-history-long.png";
+        var longest = LongDictation();
+        if (longest == null)
+        {
+            // check_snapshots.py reports the picture missing.
+            log.Add($"{name}: no dictation of 2,000 characters or more that clean-up changed");
+            return;
+        }
+        var settings = AppSettings.Shared;
+        var before = settings.AppLanguage;
+        HistorySelection = longest.Id;
+        HistorySummary = true;
+        try
+        {
+            settings.AppLanguage = AppLanguage.De;
+            var scale = WindowHelpers.Scale(window.Hwnd);
+            var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
+            // Away and back, so History is built again in German at the minimum.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(narrowWidth * scale), (int)Math.Round(narrowHeight * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1500);
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            settings.AppLanguage = before;
+            HistorySummary = false;
+            HistorySelection = null;
+        }
+    }
 
     /// <summary>
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted

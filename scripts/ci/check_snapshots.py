@@ -46,7 +46,8 @@ The seeded light scenario (en-light-used) also has a dictation of about 3,000 ch
 captures History wide on it (`history-long-en`), its detail scrolled to the comparison (`history-long-end-en`;
 WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
 size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
-shows (`history-deleted-en`, WO-69).
+shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, its comparison's
+summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`.
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -149,6 +150,10 @@ HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end", "history-long-next")
 # Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
+# Then History at the minimum on the long dictation, in German (the longest summary line, "20 Änderungen in 5 von 14
+# Absätzen", which must wrap) with the comparison's summary at the top and the floating bar's "‹ 1 of 5 ›" (WO-93): the
+# size of `narrow-<lang>-history`.
+HISTORY_LONG_NARROW_PICTURE = "narrow-de-history-long.png"
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Shortcut page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -218,6 +223,7 @@ def settings_pictures(language, page, live=False, used=False):
     if has_history_long(language, live, used) and page == "history":
         names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
+        names.append(HISTORY_LONG_NARROW_PICTURE)
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
     if not live and page == SYNC_KEPT_PAGE:
@@ -553,6 +559,15 @@ def history_long_errors(directory, language, live=False, used=False):
               "it isn't History's wide window"
               for name, image in [(first, top)] + scrolled
               if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(page.size, image.size))]
+    # WO-93: the German one at the minimum, as History's own narrow picture.
+    narrow = f"narrow-{language}-history.png"
+    try:
+        minimum, german = grey(directory / narrow), grey(directory / HISTORY_LONG_NARROW_PICTURE)
+    except (OSError, ValueError, SyntaxError):
+        minimum = german = None
+    if minimum is not None and any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(minimum.size, german.size)):
+        errors.append(f"{HISTORY_LONG_NARROW_PICTURE}: {german.size[0]}×{german.size[1]}, not the size of {narrow} "
+                      f"({minimum.size[0]}×{minimum.size[1]}): it isn't History's window at its minimum")
     if errors:
         return errors
     for name, image in scrolled:

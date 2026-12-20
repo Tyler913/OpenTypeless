@@ -1224,7 +1224,7 @@ public sealed class HistoryPage : PageBase
     /// What clean-up changed, or the raw transcript, under a two-way selector: removed words struck through in grey,
     /// added or changed ones on a light caret tint, everything else as it went in, and how many words changed under it.
     /// </summary>
-    private FrameworkElement CleanupChanges(DictationRecord record)
+    private FrameworkElement CleanupChanges(DictationRecord record, ChangeNavigation navigation)
     {
         var changesItem = new SelectorBarItem { Text = L("改动", "Changes") };
         var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
@@ -1267,7 +1267,7 @@ public sealed class HistoryPage : PageBase
                 {
                     blocks ??= CleanupDiff.Blocks(segments);
                     shown.Child = ReferenceEquals(selector.SelectedItem, rawItem) ? EarlierText(record.RawText)
-                        : blocks.IsLong && blocks.Changes > 0 ? LongChangesView(segments, blocks)
+                        : blocks.IsLong && blocks.Changes > 0 ? LongChangesView(segments, blocks, navigation)
                         : ChangesView(segments);
                 }
             }
@@ -1376,6 +1376,113 @@ public sealed class HistoryPage : PageBase
     internal static Action<int>? ChangeStep { get; private set; }
 
     /// <summary>
+    /// A long comparison's place (WO-93), shared by <see cref="LongChangesView"/>, which goes to its changes, and the
+    /// detail's floating bar, which shows "‹ 2 of 5 ›" while one shows. <see cref="Current"/> is the changed block at
+    /// hand: the one gone to last, or, as the detail scrolls, the one nearest its middle
+    /// (<see cref="CleanupDiff.NearestChanged"/>). One per detail, so per dictation; used on the UI thread only. As macOS.
+    /// </summary>
+    private sealed class ChangeNavigation
+    {
+        private IReadOnlyList<CleanupDiff.Block> _items = [];
+        private Func<IEnumerable<(int Index, FrameworkElement View)>>? _views;
+        private object? _owner;
+        private ScrollViewer? _scroll;
+        /// <summary>Scrolling doesn't move <see cref="Current"/> until then: a go's own scroll is under way.</summary>
+        private DateTime _settling = DateTime.MinValue;
+
+        /// <summary>How many changed blocks the comparison has while it shows; 0 when none shows.</summary>
+        public int Count { get; private set; }
+
+        /// <summary>The changed block at hand, by its index in the blocks; -1 before any is gone to or scrolled to.</summary>
+        public int Current { get; private set; } = -1;
+
+        /// <summary>The position of <see cref="Current"/> among the changed blocks (from 0), -1 for none.</summary>
+        public int Position => CleanupDiff.ChangedPosition(_items, Current);
+
+        /// <summary>The comparison's Previous (-1) and Next (1), while it shows.</summary>
+        public Action<int>? Step { get; private set; }
+
+        /// <summary>The comparison showed or went, or the place changed.</summary>
+        public event Action? Changed;
+
+        /// <summary>The detail's scroll viewer, watched for the changed block nearest its middle.</summary>
+        public void Attach(ScrollViewer scroll)
+        {
+            _scroll = scroll;
+            scroll.ViewChanged += (_, _) => Spot();
+            scroll.SizeChanged += (_, _) => Spot();
+        }
+
+        /// <summary>A long comparison shows, with these blocks; <paramref name="views"/> gives its changed blocks shown.</summary>
+        public void Begin(IReadOnlyList<CleanupDiff.Block> items, Action<int> step, Func<IEnumerable<(int Index, FrameworkElement View)>> views)
+        {
+            _items = items;
+            _views = views;
+            _owner = step;
+            Step = step;
+            Current = -1;
+            Count = items.Count(block => block.Kind == CleanupDiff.BlockKind.Changed);
+            Changed?.Invoke();
+            // Once it's laid out, where the detail is.
+            _scroll?.DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, Spot);
+        }
+
+        /// <summary>
+        /// It's gone (closed, the raw transcript chosen, or rebuilt), if it's the one that began last: a new one's Loaded
+        /// may come before the old one's Unloaded.
+        /// </summary>
+        public void End(Action<int> step)
+        {
+            if (!ReferenceEquals(_owner, step)) return;
+            _items = [];
+            _views = null;
+            _owner = null;
+            Step = null;
+            Current = -1;
+            Count = 0;
+            Changed?.Invoke();
+        }
+
+        /// <summary>Previous / Next went to the block at <paramref name="index"/>; the scroll that follows doesn't move it.</summary>
+        public void Went(int index)
+        {
+            Current = index;
+            _settling = DateTime.UtcNow + TimeSpan.FromMilliseconds(Motion.Reduced || UISnapshots.Active ? 100 : 600);
+            Changed?.Invoke();
+        }
+
+        /// <summary>
+        /// The changed block nearest the detail's middle (the last on screen at its end) becomes <see cref="Current"/>;
+        /// none on screen keeps the one there was.
+        /// </summary>
+        private void Spot()
+        {
+            if (Count == 0 || _scroll is not { } scroll || _views is not { } views || DateTime.UtcNow < _settling) return;
+            var viewport = scroll.ViewportHeight;
+            if (viewport <= 0) return;
+            var atEnd = scroll.ScrollableHeight > 1 && scroll.VerticalOffset >= scroll.ScrollableHeight - 2;
+            var frames = new List<CleanupDiff.BlockFrame>();
+            foreach (var (index, view) in views())
+            {
+                if (view.XamlRoot == null || view.ActualHeight <= 0) continue;
+                try
+                {
+                    var top = view.TransformToVisual(scroll).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+                    frames.Add(new CleanupDiff.BlockFrame(index, top, top + view.ActualHeight));
+                }
+                catch (Exception)
+                {
+                    // Not in the scroll viewer's tree (yet): left out.
+                }
+            }
+            var nearest = CleanupDiff.NearestChanged(_items, frames, viewport, atEnd);
+            if (nearest < 0 || nearest == Current) return;
+            Current = nearest;
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>
     /// <c>[</c> and <c>]</c> anywhere on the page while a long comparison shows: Previous and Next change. By the
     /// character typed, so a layout that types <c>[</c> with AltGr works too; a text box with the focus (the search box)
     /// keeps them, as it keeps Ctrl+Z.
@@ -1393,15 +1500,18 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// "What clean-up changed" in a long dictation (WO-85): a line with how many changes there are, in how many of the
-    /// paragraphs, and Previous · Next; then, in the comparison's light box, the changed paragraphs (or the parts round
+    /// paragraphs, wrapping where it doesn't fit; then, in the comparison's light box, the changed paragraphs (or the parts round
     /// their changes) marked as in a short one, the first sentence of the unchanged paragraph after each as context in
     /// the secondary colour, and each run of unchanged paragraphs or sentences as one quiet line ("4 paragraphs
     /// unchanged") that opens in place. At most <see cref="CleanupDiff.ChangedBlocksShown"/> changed blocks show at
     /// first, and "Show 12 more changes" adds as many again, so a dictation that changed throughout doesn't make the page
-    /// as long as it. Previous and Next (and <c>[</c> / <c>]</c>, <see cref="InstallChangeKeys"/>) scroll the detail to
-    /// the changed block before or after the last one gone to, and light it for <see cref="Motion.Feedback"/>. As macOS.
+    /// as long as it. The floating bar's ‹ › (WO-93, <see cref="ChangeNavigation"/>) and <c>[</c> / <c>]</c>
+    /// (<see cref="InstallChangeKeys"/>) scroll the detail to the changed block before or after the one at hand (the last
+    /// gone to, or the one nearest the middle as the detail scrolls), and light it for <see cref="Motion.Feedback"/>. As
+    /// macOS.
     /// </summary>
-    private static FrameworkElement LongChangesView(List<CleanupDiff.Segment> segments, CleanupDiff.BlockList blocks)
+    private static FrameworkElement LongChangesView(List<CleanupDiff.Segment> segments, CleanupDiff.BlockList blocks,
+                                                    ChangeNavigation navigation)
     {
         var items = blocks.Items;
         var changedIndices = Enumerable.Range(0, items.Count).Where(k => items[k].Kind == CleanupDiff.BlockKind.Changed).ToList();
@@ -1409,57 +1519,48 @@ public sealed class HistoryPage : PageBase
         var views = new FrameworkElement[items.Count];
         var changedShown = CleanupDiff.ChangedBlocksShown;
         var shownCount = 0;
-        int? current = null;
         Border? lit = null;
         var serial = 0;
         Button? more = null;
 
-        // Assigned before the buttons are made: their clicks reach Step, which reaches them.
-        Button previous = null!;
-        Button next = null!;
-        previous = Sheet.Link(L("上一处", "Previous"), () => Step(-1));
-        next = Sheet.Link(L("下一处", "Next"), () => Step(1));
-        ToolTipService.SetToolTip(previous, L("上一处改动（[）", "Previous change ([)"));
-        ToolTipService.SetToolTip(next, L("下一处改动（]）", "Next change (])"));
-        var summary = Ui.Text(SummaryLine(blocks), TextRole.Detail, Sheet.SecondaryBrush);
-        summary.VerticalAlignment = VerticalAlignment.Center;
-        var header = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = Space.S,
-            Children =
-            {
-                summary,
-                Dot(),
-                previous,
-                Dot(),
-                next,
-            },
-        };
+        // The summary alone, wrapping (WO-93): Previous and Next are on the floating bar, so it never runs past the detail.
+        var summary = Ui.Text(SummaryLine(blocks), TextRole.Detail, Sheet.SecondaryBrush, wrap: true);
         ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
-        UpdateButtons();
 
-        var view = new StackPanel { Spacing = Space.S, Children = { header, Box(column) } };
+        var view = new StackPanel { Spacing = Space.S, Children = { summary, Box(column) } };
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
         Action<int> registered = Step;
         view.Loaded += (_, _) =>
         {
             ChangeStep = registered;
+            navigation.Begin(items, registered, ShownChanged);
             // history-long-next-<lang>.png: as if Next had been pressed twice, the second change lit and held.
             if (UISnapshots.HistoryNext && changedIndices.Count > 0) Go(changedIndices[Math.Min(1, changedIndices.Count - 1)]);
+            // narrow-de-history-long.png (WO-93): the summary line at the top of the detail, to show it wrap.
+            if (UISnapshots.HistorySummary)
+            {
+                summary.DispatcherQueue.TryEnqueue(() => summary.StartBringIntoView(new BringIntoViewOptions
+                {
+                    VerticalAlignmentRatio = 0,
+                    AnimationDesired = false,
+                }));
+            }
         };
         view.Unloaded += (_, _) =>
         {
             if (ReferenceEquals(ChangeStep, registered)) ChangeStep = null;
+            navigation.End(registered);
         };
         return view;
 
-        static TextBlock Dot()
+        // The changed blocks shown and their views, for the one nearest the detail's middle.
+        IEnumerable<(int Index, FrameworkElement View)> ShownChanged()
         {
-            var dot = Ui.Text("·", TextRole.Detail, Sheet.SecondaryBrush);
-            dot.VerticalAlignment = VerticalAlignment.Center;
-            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(dot, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            return dot;
+            foreach (var k in changedIndices)
+            {
+                if (k >= shownCount) yield break;
+                if (views[k] is { } shownView) yield return (k, shownView);
+            }
         }
 
         // Adds the blocks up to `count`, then "Show 12 more changes" if any are left.
@@ -1544,36 +1645,25 @@ public sealed class HistoryPage : PageBase
             }
         }
 
-        void UpdateButtons()
-        {
-            var position = current is { } shownAt ? changedIndices.IndexOf(shownAt) : -1;
-            previous.IsEnabled = position != 0;
-            next.IsEnabled = position != changedIndices.Count - 1;
-        }
-
-        // The changed block `delta` after the last one gone to (the first for Next, the last for Previous, before
-        // either), held at both ends.
+        // The changed block `delta` after the one at hand, held at both ends (CleanupDiff.StepTarget, WO-93): with none
+        // at hand, Next goes to the first and Previous to the last one shown, never past "Show N more".
         void Step(int delta)
         {
-            if (changedIndices.Count == 0) return;
-            var position = current is { } goneTo ? changedIndices.IndexOf(goneTo) : -1;
-            position = position < 0 ? (delta > 0 ? 0 : changedIndices.Count - 1)
-                                    : Math.Clamp(position + delta, 0, changedIndices.Count - 1);
-            Go(changedIndices[position]);
+            var target = CleanupDiff.StepTarget(items, navigation.Current, delta, shownCount);
+            if (target >= 0) Go(target);
         }
 
-        // Shows the block (with more changed blocks, if it's past them), scrolls the detail to it once it's laid out, and
-        // lights it; the light fades after Motion.Feedback, except in the snapshots, which hold it.
+        // Shows the block (past the shown ones, as many more as "Show N more" adds), scrolls the detail to it once it's
+        // laid out, and lights it; the light fades after Motion.Feedback, except in the snapshots, which hold it.
         void Go(int target)
         {
-            var needed = CleanupDiff.ChangedBlocks(items, target);
-            if (needed > changedShown)
+            var wanted = CleanupDiff.ChangedShown(items, target, changedShown);
+            if (wanted > changedShown)
             {
-                changedShown = needed;
+                changedShown = wanted;
                 ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
             }
-            current = target;
-            UpdateButtons();
+            navigation.Went(target);
             if (lit != null) lit.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
             if (views[target] is not Border border) return;
             lit = border;
@@ -1926,6 +2016,8 @@ public sealed class HistoryPage : PageBase
 
         // The text scrolls under the floating bar; its last line clears it.
         var body = new StackPanel { Spacing = Space.L, Padding = new Thickness(Space.L, Space.L, Space.L, Space.L + BarClearance) };
+        // A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93).
+        var navigation = new ChangeNavigation();
         if (record.Status == DictationStatus.Cancelled)
         {
             var until = Formatting.ShortStamp(CancelPolicy.Expiry(record.Date));
@@ -1992,7 +2084,7 @@ public sealed class HistoryPage : PageBase
             if (ShowsCleanupChanges(record))
             {
                 // Open from the start in the snapshots, so they show what clean-up changed.
-                body.Children.Add(Disclosure(L("整理改了什么", "What clean-up changed"), CleanupChanges(record), expanded: UISnapshots.Active));
+                body.Children.Add(Disclosure(L("整理改了什么", "What clean-up changed"), CleanupChanges(record, navigation), expanded: UISnapshots.Active));
             }
             else if (record.PolishedText != null && record.RawText.Length > 0)
             {
@@ -2138,6 +2230,41 @@ public sealed class HistoryPage : PageBase
             ApplyLabels(next);
             leading.InvalidateMeasure();
         }
+        // "‹ 2 of 5 ›" first while a long comparison shows (WO-93), so its navigation stays on screen: Previous, the changed
+        // block at hand among the changed blocks ("– of 5" before any), Next, and a divider before Copy. Each arrow is off
+        // at its end; their tooltips name [ and ].
+        var changePrevious = new Button { Content = new FontIcon { Glyph = "\uE76B", FontSize = IconSize.Medium } };
+        FloatingActionBar.Quiet(changePrevious);
+        changePrevious.Padding = RowAction.ButtonPadding;
+        Ui.Label(changePrevious, L("上一处", "Previous"));
+        ToolTipService.SetToolTip(changePrevious, L("上一处改动（[）", "Previous change ([)"));
+        changePrevious.Click += (_, _) => navigation.Step?.Invoke(-1);
+        var changeNext = new Button { Content = new FontIcon { Glyph = "\uE76C", FontSize = IconSize.Medium } };
+        FloatingActionBar.Quiet(changeNext);
+        changeNext.Padding = RowAction.ButtonPadding;
+        Ui.Label(changeNext, L("下一处", "Next"));
+        ToolTipService.SetToolTip(changeNext, L("下一处改动（]）", "Next change (])"));
+        changeNext.Click += (_, _) => navigation.Step?.Invoke(1);
+        var changePlace = Ui.Text("", TextRole.Body);
+        changePlace.MaxLines = 1;
+        changePlace.VerticalAlignment = VerticalAlignment.Center;
+        changePlace.Margin = new Thickness(Space.XS, 0, Space.XS, 0);
+        var changeDivider = new Rectangle
+        {
+            Width = 1,
+            Height = Space.L,
+            Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(Space.XS, 0, Space.XS, 0),
+        };
+        var changeItems = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.XS,
+            Visibility = Visibility.Collapsed,
+            Children = { changePrevious, changePlace, changeNext, changeDivider },
+        };
+        buttons.Children.Add(changeItems);
         buttons.Children.Add(leading);
         var delete = new Button
         {
@@ -2175,6 +2302,8 @@ public sealed class HistoryPage : PageBase
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
         var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        // As it scrolls, the changed block nearest its middle becomes the one at hand (WO-93).
+        navigation.Attach(scroll);
         Grid.SetRow(scroll, 2);
         layout.Children.Add(scroll);
         // Lines fade out over the detail's last 24 px rather than meet the window's edge mid-glyph (round 9c, as macOS's
@@ -2186,6 +2315,7 @@ public sealed class HistoryPage : PageBase
         layout.Children.Add(floating);
         // The labels are chosen from the room the card leaves the bar: what the actions want labelled is measured once,
         // the first time the card is laid out (this detail is rebuilt for another dictation or language), never per pixel.
+        var barWidth = 0.0;
         layout.SizeChanged += (_, e) =>
         {
             if (!measured)
@@ -2199,17 +2329,49 @@ public sealed class HistoryPage : PageBase
                 // Measuring left the labels shown: make the choice below apply one again.
                 labelled = null;
             }
-            // The bar's own chrome: its padding and border, the separator with its margins, Delete and the spacing.
-            separator.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            delete.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            barWidth = e.NewSize.Width;
+            FitBar();
+        };
+        navigation.Changed += ShowPlace;
+        return layout;
+
+        // The room the bar leaves the actions: the card's width less 16 either side and the bar's own chrome (its padding
+        // and border, "‹ 2 of 5 ›" while it shows, the separator with its margins, Delete and the spacing).
+        void FitBar()
+        {
+            if (!measured) return;
+            var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+            separator.Measure(unbounded);
+            delete.Measure(unbounded);
+            changeItems.Measure(unbounded);
+            var placeWidth = changeItems.Visibility == Visibility.Visible ? changeItems.DesiredSize.Width + buttons.Spacing : 0;
             var chrome = floating.Padding.Left + floating.Padding.Right + floating.BorderThickness.Left + floating.BorderThickness.Right
-                         + separator.DesiredSize.Width + delete.DesiredSize.Width + 2 * buttons.Spacing;
-            var widest = Math.Max(0, e.NewSize.Width - 2 * Space.L);
+                         + separator.DesiredSize.Width + delete.DesiredSize.Width + 2 * buttons.Spacing + placeWidth;
+            var widest = Math.Max(0, barWidth - 2 * Space.L);
             floating.MaxWidth = widest;
             room = widest - chrome;
             ChooseLabels();
-        };
-        return layout;
+        }
+
+        // "‹ 2 of 5 ›" as the comparison shows, goes or scrolls (WO-93).
+        void ShowPlace()
+        {
+            var count = navigation.Count;
+            changeItems.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (count > 0)
+            {
+                var position = navigation.Position;
+                var at = position >= 0 ? UsageFormat.Count(position + 1) : "–";
+                var total = UsageFormat.Count(count);
+                changePlace.Text = L($"{at}/{total}", $"{at} of {total}");
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(changePlace, position < 0
+                    ? (count == 1 ? L("共 1 段改动", "1 changed paragraph") : L($"共 {total} 段改动", $"{total} changed paragraphs"))
+                    : L($"第 {at} 段改动，共 {total} 段", $"Changed paragraph {at} of {total}"));
+                changePrevious.IsEnabled = position != 0;
+                changeNext.IsEnabled = position != count - 1;
+            }
+            FitBar();
+        }
     }
 
     /// <summary>

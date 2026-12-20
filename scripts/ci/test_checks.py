@@ -143,14 +143,22 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(names[wide + 1:wide + 4], ["history-long-en.png", "history-long-end-en.png", "history-long-next-en.png"])
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
-                          "history-deleted-en.png"})
+                          "history-deleted-en.png", "narrow-de-history-long.png"})
+        # WO-93: the German one at the minimum comes last, after the Undo.
+        self.assertEqual(names[names.index("history-deleted-en.png") + 1], "narrow-de-history-long.png")
         for language in ("zh", "de"):
             self.assertEqual(expected_files(language, used=True), expected_files(language))
         self.assertEqual(expected_files("en", live=True, used=True), expected_files("en", live=True))
         # Without them an en-light-used folder fails; with them it passes.
         self.assertTrue(check(self.directory, "en", used=True))
-        for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png"):
+        for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
+                     "narrow-de-history-long.png"):
             picture(name).save(self.directory / name)
+        self.assertEqual(check(self.directory, "en", used=True), [])
+        # WO-93: the German one at another size than History's minimum fails.
+        picture("narrow-de-history-long.png", width=960, height=660).save(self.directory / "narrow-de-history-long.png")
+        self.assertIn("isn't History's window at its minimum", " ".join(check(self.directory, "en", used=True)))
+        picture("narrow-de-history-long.png").save(self.directory / "narrow-de-history-long.png")
         self.assertEqual(check(self.directory, "en", used=True), [])
         # Unexpected in any other scenario.
         self.assertTrue(check(self.directory, "en"))

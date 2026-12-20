@@ -139,6 +139,7 @@ enum UISnapshots {
             if historyLong {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
+                try captureHistoryLongNarrow(controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -569,13 +570,7 @@ enum UISnapshots {
     /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end, where
     /// "What clean-up changed" is open (as every snapshot opens it) and compared at once.
     private static func captureHistoryLong(language: AppLanguage, controller: SessionController, dir: URL) throws {
-        let long = HistoryStore.shared.records
-            .filter { record in
-                guard let cleaned = record.polishedText else { return false }
-                return record.rawText.count >= 2000 && cleaned != record.rawText
-            }
-            .max { $0.rawText.count < $1.rawText.count }
-        guard let long else {
+        guard let long = longDictation() else {
             // check_snapshots.py reports the pictures missing.
             print("history-long: no dictation of 2,000 characters or more that clean-up changed")
             return
@@ -600,6 +595,44 @@ enum UISnapshots {
     /// A long comparison goes to its second change as if Next had been pressed twice, and holds the light
     /// (`history-long-next-<lang>.png`, WO-85).
     nonisolated(unsafe) static var historyNext = false
+
+    /// A long comparison scrolls its summary line to the top of the detail (`narrow-de-history-long.png`, WO-93).
+    nonisolated(unsafe) static var historySummary = false
+
+    /// The longest dictation of 2,000 characters or more that clean-up changed (`--history-long`'s), if there is one.
+    private static func longDictation() -> DictationRecord? {
+        HistoryStore.shared.records
+            .filter { record in
+                guard let cleaned = record.polishedText else { return false }
+                return record.rawText.count >= 2000 && cleaned != record.rawText
+            }
+            .max { $0.rawText.count < $1.rawText.count }
+    }
+
+    /// `narrow-de-history-long.png` (WO-93, with `--history-long`, en-light-used): History at the window's minimum on the
+    /// long dictation, in German, its comparison's summary line scrolled to the top: the longest summary wraps under
+    /// itself, and the floating bar holds "‹ 1 of 5 ›". Laid out once to let the comparison appear and scroll, then
+    /// captured. The language is put back after. As Windows.
+    private static func captureHistoryLongNarrow(controller: SessionController, dir: URL) throws {
+        guard let long = longDictation() else {
+            // check_snapshots.py reports the picture missing.
+            print("narrow-de-history-long: no dictation of 2,000 characters or more that clean-up changed")
+            return
+        }
+        let language = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
+        UserDefaults.standard.set(AppLanguage.de.rawValue, forKey: AppLanguage.defaultsKey)
+        historySelection = long.id
+        historySummary = true
+        defer {
+            UserDefaults.standard.set(language, forKey: AppLanguage.defaultsKey)
+            historySummary = false
+            historySelection = nil
+        }
+        let navigation = SettingsNavigation()
+        navigation.page = .history
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
+                 sizes: [(settingsMinimum, nil), (settingsMinimum, dir.appendingPathComponent("narrow-de-history-long.png"))])
+    }
 
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
     /// WO-69); nothing is deleted.

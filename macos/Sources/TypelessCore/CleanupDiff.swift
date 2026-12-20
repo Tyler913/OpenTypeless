@@ -598,6 +598,68 @@ extension CleanupDiff {
         return items[0...min(max(index, 0), items.count - 1)].reduce(0) { $0 + ($1.kind == .changed ? 1 : 0) }
     }
 
+    /// Where Previous (`delta` -1) or Next (1) goes from the changed block at `current` (WO-93): the changed block
+    /// before or after it, held at both ends. With no `current` (nothing gone to or scrolled to yet), Next goes to the
+    /// first changed block and Previous to the last one among the first `shown` blocks, so it never opens every changed
+    /// block at once. Nil when nothing changed. As Windows; testdata/diff-navigation-cases.json.
+    public static func stepTarget(_ items: [Block], current: Int?, delta: Int, shown: Int) -> Int? {
+        let changed = items.indices.filter { items[$0].kind == .changed }
+        guard let first = changed.first else { return nil }
+        if let current, let at = changed.firstIndex(of: current) {
+            return changed[min(max(at + delta, 0), changed.count - 1)]
+        }
+        if delta > 0 { return first }
+        return changed.last { $0 < shown } ?? first
+    }
+
+    /// How many changed blocks may show once the block at `target` is gone to: as many as now, or as many more as each
+    /// "Show more changes" adds until it's among them (WO-93).
+    public static func changedShown(_ items: [Block], goingTo target: Int, from changedShown: Int) -> Int {
+        let needed = changedBlocks(items, through: target)
+        var shown = max(changedShown, 0)
+        while shown < needed { shown += changedBlocksShown }
+        return shown
+    }
+
+    /// The position of the changed block at `index` among the changed blocks (from 0), nil when it isn't one.
+    public static func changedPosition(_ items: [Block], of index: Int?) -> Int? {
+        guard let index, items.indices.contains(index), items[index].kind == .changed else { return nil }
+        return changedBlocks(items, through: index) - 1
+    }
+
+    /// Where a changed block is drawn, top and bottom, from the top of the scroll view showing it.
+    public struct BlockFrame: Sendable {
+        public let index: Int
+        public let top: Double
+        public let bottom: Double
+
+        public init(index: Int, top: Double, bottom: Double) {
+            self.index = index
+            self.top = top
+            self.bottom = bottom
+        }
+    }
+
+    /// The changed block the scrolled detail is at (WO-93): of the changed blocks on screen (any part between 0 and
+    /// `viewport`), the one nearest the middle (0 off it when it spans the middle; the earlier on a tie), or the last of
+    /// them when the detail is scrolled to its end (`atEnd`), where the last can't reach the middle. Nil when none is on
+    /// screen. As Windows; testdata/diff-navigation-cases.json.
+    public static func nearestChanged(_ items: [Block], frames: [BlockFrame], viewport: Double, atEnd: Bool) -> Int? {
+        let visible = frames
+            .filter { items.indices.contains($0.index) && items[$0.index].kind == .changed }
+            .filter { $0.bottom > 0 && $0.top < viewport }
+            .sorted { $0.index < $1.index }
+        guard !visible.isEmpty else { return nil }
+        if atEnd { return visible.last?.index }
+        let middle = viewport / 2
+        var best: (index: Int, distance: Double)?
+        for frame in visible {
+            let distance = frame.top <= middle && middle <= frame.bottom ? 0 : min(abs(frame.top - middle), abs(frame.bottom - middle))
+            if best == nil || distance < best!.distance { best = (frame.index, distance) }
+        }
+        return best?.index
+    }
+
     /// How many changes the segments hold: runs of removed and added segments between unchanged ones.
     public static func changeCount(_ segments: [Segment]) -> Int {
         var count = 0

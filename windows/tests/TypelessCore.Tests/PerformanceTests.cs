@@ -243,7 +243,7 @@ public class PerformanceTests
         Performance.Measure("History search: re-index after a new dictation (background)", budget: 100,
             () => Assert.Equal(10_001, index.Updated(withNew).Count));
         List<string>? found = null;
-        Performance.Measure("History search: a keystroke over 10,000 dictations", budget: 60, () =>
+        Performance.Measure("History search: a keystroke over 10,000 dictations", budget: 30, () =>
         {
             found = index.Matches("Budget 7");
             Assert.NotNull(index.Matches("季度预算"));

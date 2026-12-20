@@ -913,7 +913,7 @@ final class SessionController: ObservableObject {
             note("released in \(frontmostID), which has other settings than the app the recording started in → clipboard")
             session.deliverToClipboard(because: .movedAway)
         }
-        hud.showWorking(polishes: dictation.polishEnabled || record.translation != nil || record.isCommand)
+        hud.showWorking(polishes: dictation.polishEnabled || record.translation != nil || record.isRequest)
 
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.

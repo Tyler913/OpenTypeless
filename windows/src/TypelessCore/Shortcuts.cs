@@ -13,6 +13,12 @@ public enum ShortcutAction
     OpenScratchpad,
     /// <summary>Takes back the newest text put at a cursor, with the app's own Undo (see <see cref="InsertionUndo"/>).</summary>
     UndoLastInsertion,
+    /// <summary>
+    /// Held like the hotkey to ask a question by voice, answered in a card above the capsule (see <see cref="AskCommand"/>).
+    /// Unlike the others it isn't carried out as its keys go down: the session starts a recording
+    /// (<see cref="DictationSession.AskDown"/>) and ends it as they're let go of (<see cref="DictationSession.AskUp"/>).
+    /// </summary>
+    Ask,
 }
 
 public static class ShortcutActions
@@ -25,6 +31,7 @@ public static class ShortcutActions
         ShortcutAction.PasteLastDictation => "pasteLastDictation",
         ShortcutAction.OpenScratchpad => "openScratchpad",
         ShortcutAction.UndoLastInsertion => "undoLastInsertion",
+        ShortcutAction.Ask => "ask",
         _ => action.ToString(),
     };
 

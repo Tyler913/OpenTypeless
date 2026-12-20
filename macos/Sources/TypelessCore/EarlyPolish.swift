@@ -23,11 +23,11 @@ public struct PartRequest: Sendable {
         first.options.surrounding = surrounding
         var second = backup
         second?.options.surrounding = surrounding
-        let key = Self.key(text, first) + "\u{0}" + (second.map { Self.key(text, $0) } ?? "")
+        let key = keyOf(text, first) + "\u{0}" + (second.map { keyOf(text, $0) } ?? "")
         return PartRequest(text: text, primary: first, backup: second, key: key)
     }
 
-    private static func key(_ text: String, _ route: PolishRoute) -> String {
+    private static func keyOf(_ text: String, _ route: PolishRoute) -> String {
         let body = route.client.polishBody(transcript: text, options: route.options, includeOptional: true)
         let json = (try? JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) } ?? ""
         return route.client.endpoint.id.rawValue + " " + route.client.endpoint.baseURL.absoluteString + "\u{0}" + json

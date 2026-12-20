@@ -1133,12 +1133,22 @@ final class SessionController: ObservableObject {
             record.status = .done
         }
         if record.status == .polishFailed { record.polishedText = nil }
+        // WO-60: the vocabulary's "heard → written" pairs, in code, on the clean-up (or the transcript when it's off). The
+        // clean-up's text in History has them; without one, History's transcript stays as heard and what went in has them.
+        let written = text
+        let replaced = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements)
+        if replaced.count > 0 {
+            note("vocabulary: \(replaced.count) replacement(s)")
+            text = replaced.text
+            if record.polishedText != nil { record.polishedText = layout.around(text) }
+        }
         // Snippets go in here, in code, never through the clean-up: a model would paraphrase or translate a long expansion,
         // and its guards would take one for an answer. History keeps what was said (word counts go by it) and what went in.
         let expanded = SnippetExpander.expand(text, with: settings.snippets)
         // Scalar by scalar: an expansion that is the trigger in another composition is still a change (as on Windows).
         // Kept with the line breaks said around it, as it goes in.
-        record.insertedText = expanded.unicodeScalars.elementsEqual(text.unicodeScalars) ? nil : layout.around(expanded)
+        let shown = record.polishedText == nil ? written : text
+        record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
         text = expanded
 
         // Taken now: once the text is in, the next dictation may already be collecting its own.
@@ -1477,7 +1487,7 @@ final class SessionController: ObservableObject {
         // The Scratchpad's own editor, with the cursor in it: typed in directly, before Accessibility is asked about this
         // app's own window (which would wait on the main thread, this one). No Return, no send key, no watching for edits.
         if deliverByPaste, !focusMoved, suits(dictation),
-           ScratchpadWindowController.shared.insert(text, fit: settings.fitToSurroundingText, vocabulary: settings.vocabularyList) {
+           ScratchpadWindowController.shared.insert(text, fit: settings.fitToSurroundingText, vocabulary: settings.vocabularyTerms) {
             note("deliver → the Scratchpad's editor")
             AppLog.info("session", "deliver: Scratchpad")
             if let notice {
@@ -1606,7 +1616,7 @@ final class SessionController: ObservableObject {
     private func fitToCursor(_ text: String) async -> (text: String, surroundings: FocusProbe.Surroundings)? {
         guard settings.fitToSurroundingText, let surroundings = await FocusProbe.textAroundCursor() else { return nil }
         let result = InsertionJoiner.fit(text, before: surroundings.before, after: surroundings.after,
-                                         vocabulary: settings.vocabularyList, isCommonWord: EditWatcher.isCommonWord)
+                                         vocabulary: settings.vocabularyTerms, isCommonWord: EditWatcher.isCommonWord)
         guard !result.changes.isEmpty else { return nil }
         note("fitted to the text around the cursor: \(result.changes.joined(separator: ", "))")
         return (result.text, surroundings)
@@ -2027,12 +2037,16 @@ final class SessionController: ObservableObject {
             }
             text = result.text
         }
+        // The vocabulary's pairs, as a dictation puts them in (see polishAndDeliver).
+        let written = text
+        text = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text
         record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
         record.translation = choice.translationTarget
         record.status = .done
         record.error = nil
         let expanded = SnippetExpander.expand(text, with: settings.snippets)
-        record.insertedText = expanded.unicodeScalars.elementsEqual(text.unicodeScalars) ? nil : layout.around(expanded)
+        let shown = record.polishedText == nil ? written : text
+        record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
         history.update(record)
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")

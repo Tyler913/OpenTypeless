@@ -237,12 +237,15 @@ public sealed partial class SessionController
             }
             text = result.Text;
         }
+        // The vocabulary's pairs, as a dictation puts them in (see PolishAndDeliver).
+        var written = text;
+        text = VocabularyEntry.Replace(text, _settings.VocabularyReplacements).Text;
         record.PolishedText = choice is RedoChoice.CleanUp { Strength: PolishStrength.Off } ? null : layout.Around(text);
         record.Translation = choice.TranslatesInto;
         record.Status = DictationStatus.Done;
         record.Error = null;
         var expanded = SnippetExpander.Expand(text, _settings.Snippets);
-        record.InsertedText = expanded == text ? null : layout.Around(expanded);
+        record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         _history.Update(record);
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");

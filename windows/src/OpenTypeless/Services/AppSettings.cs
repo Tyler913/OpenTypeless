@@ -1051,7 +1051,7 @@ public sealed class AppSettings : INotifyPropertyChanged
                 continue;
             }
             learned.Add(new LearnedTerm { Term = term, HeardAs = [correction.Heard], Date = DateTimeOffset.Now });
-            if (!VocabularyList.Any(t => t.ToLowerInvariant() == key))
+            if (!VocabularyTerms.Any(t => t.ToLowerInvariant() == key))
             {
                 var current = Vocabulary.Trim();
                 Vocabulary = current.Length == 0 ? term : current + ", " + term;
@@ -1085,13 +1085,19 @@ public sealed class AppSettings : INotifyPropertyChanged
         var plan = VocabularyTransfer.Plan(terms, VocabularyList);
         if (plan.Added.Count > 0) Vocabulary = VocabularyTransfer.Merged(Vocabulary, plan.Added);
         var kept = VocabularyList.Select(t => t.ToLowerInvariant()).ToHashSet();
-        kept.IntersectWith(terms.Select(t => t.ToLowerInvariant()));
+        kept.IntersectWith(terms.Select(t => VocabularyEntry.Normalized(t).ToLowerInvariant()));
         var forgotten = ForgottenTerms;
         if (forgotten.Any(kept.Contains)) ForgottenTerms = forgotten.Where(t => !kept.Contains(t)).ToList();
         return plan;
     }
 
-    /// <summary>The vocabulary as it's exported: each term with how recognition misheard it, when it was learned from a fix.</summary>
+    /// <summary>Makes a learned term's misheard form a correction pair (WO-60): from now on it's replaced in every dictation.</summary>
+    public void AddReplacement(string heard, string term) => ImportVocabulary([new VocabularyEntry(heard, term).Text]);
+
+    /// <summary>
+    /// The vocabulary as it's exported: each term with how recognition misheard it, when it was learned from a fix, and
+    /// each correction pair with what it replaces.
+    /// </summary>
     public List<VocabularyTransfer.Term> VocabularyForExport
     {
         get
@@ -1099,36 +1105,44 @@ public sealed class AppSettings : INotifyPropertyChanged
             var learned = new Dictionary<string, List<string>>();
             foreach (var term in LearnedTerms) learned.TryAdd(term.Term.ToLowerInvariant(), term.HeardAs);
             return VocabularyList
-                .Select(t => new VocabularyTransfer.Term(t, learned.TryGetValue(t.ToLowerInvariant(), out var heard) ? heard : new List<string>()))
+                .Select(item => VocabularyEntry.Parse(item) is { Heard: { } replaces } pair
+                    ? new VocabularyTransfer.Term(pair.Term, [], replaces)
+                    : new VocabularyTransfer.Term(item, learned.TryGetValue(item.ToLowerInvariant(), out var heard) ? heard : new List<string>()))
                 .ToList();
         }
     }
 
-    /// <summary>Misheard forms of vocabulary terms, newest first, for the clean-up prompt.</summary>
+    /// <summary>The vocabulary's correction pairs, then the misheard forms of its terms, newest first, for the clean-up prompt.</summary>
     public List<Correction> MisheardHints
     {
         get
         {
-            var terms = VocabularyList.Select(t => t.ToLowerInvariant()).ToHashSet();
-            return Enumerable.Reverse(LearnedTerms)
+            var terms = VocabularyTerms.Select(t => t.ToLowerInvariant()).ToHashSet();
+            var learned = Enumerable.Reverse(LearnedTerms)
                 .Where(t => terms.Contains(t.Term.ToLowerInvariant()))
-                .SelectMany(t => t.HeardAs.Select(heard => new Correction(heard, t.Term)))
-                .Take(40)
-                .ToList();
+                .SelectMany(t => t.HeardAs.Select(heard => new Correction(heard, t.Term)));
+            return VocabularyReplacements.Concat(learned).Distinct().Take(40).ToList();
         }
     }
 
+    /// <summary>The vocabulary's entries as stored and shown: terms, and correction pairs "heard → written" (<see cref="VocabularyEntry"/>).</summary>
     public List<string> VocabularyList =>
         Vocabulary.Split([',', '，', '\n'])
                   .Select(t => t.Trim(' ', '\t', '\r'))
                   .Where(t => t.Length > 0)
                   .ToList();
 
+    /// <summary>The vocabulary's terms: a pair's written side.</summary>
+    public List<string> VocabularyTerms => VocabularyEntry.Terms(VocabularyList);
+
+    /// <summary>The vocabulary's correction pairs, put in after the clean-up (WO-60).</summary>
+    public List<Correction> VocabularyReplacements => VocabularyEntry.Pairs(VocabularyList);
+
     /// <summary>
-    /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary, so a
-    /// trigger comes through as written for its snippet to be found.
+    /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
+    /// terms, so a trigger comes through as written for its snippet to be found.
     /// </summary>
-    public List<string> DictationVocabulary => SnippetExpander.Vocabulary(Snippets, VocabularyList);
+    public List<string> DictationVocabulary => SnippetExpander.Vocabulary(Snippets, VocabularyTerms);
 
     // MARK: Snippets
 

@@ -864,9 +864,12 @@ public sealed class HistoryPage : PageBase
             : index + 1 < records.Count ? records[index + 1].Id
             : index > 0 ? records[index - 1].Id : null;
         var listHadFocus = _list.FocusState != FocusState.Unfocused || IsFocusWithin(_list);
+        // WO-83: from the bar's Delete too, the focus goes to the dictation selected now, not back to the sidebar.
+        var pageHadFocus = listHadFocus || IsFocusWithin(this);
+        var how = listHadFocus ? FocusState.Keyboard : UndoFoot.HowFocused(null, XamlRoot);
         _history.DeleteWithUndo(record);
         UndoNotes.Announce(this, UndoMessage);
-        if (listHadFocus) DispatcherQueue.TryEnqueue(FocusSelectedEntry);
+        if (pageHadFocus) DispatcherQueue.TryEnqueue(() => FocusSelectedEntry(how));
     }
 
     /// <summary>
@@ -878,20 +881,27 @@ public sealed class HistoryPage : PageBase
         if (_history.Undoable is not { } deleted) return false;
         // Selected before the store tells the page, so the list comes back with it selected.
         _selection = deleted.Id;
-        return _history.UndoDelete() != null;
+        // WO-83: the focus goes to the dictation brought back (Ctrl+Z, or the bar's Undo), as after a delete.
+        var pageHadFocus = IsFocusWithin(this);
+        var how = UndoFoot.HowFocused(null, XamlRoot);
+        var restored = _history.UndoDelete() != null;
+        if (restored && pageHadFocus) DispatcherQueue.TryEnqueue(() => FocusSelectedEntry(how));
+        return restored;
     }
 
-    /// <summary>The selected entry takes the keyboard focus, so the arrows go on from it.</summary>
-    private void FocusSelectedEntry()
+    /// <summary>The selected entry takes the focus (the keyboard's by default), so the arrows go on from it.</summary>
+    private void FocusSelectedEntry() => FocusSelectedEntry(FocusState.Keyboard);
+
+    private void FocusSelectedEntry(FocusState how)
     {
         if (_closed || !ReferenceEquals(_listHost.Child, _list)) return;
         if (_list.SelectedItem is { } item && _list.ContainerFromItem(item) is ListViewItem container)
         {
-            container.Focus(FocusState.Keyboard);
+            container.Focus(how);
         }
         else
         {
-            _list.Focus(FocusState.Keyboard);
+            _list.Focus(how);
         }
     }
 

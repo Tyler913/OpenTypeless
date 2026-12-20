@@ -507,6 +507,7 @@ public static class UISnapshots
             sizes.Add($"{undoName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                       + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, undoName));
+            await LogFocusAfterRemoval(window, undoName, sizes);
         }
         finally
         {
@@ -515,6 +516,38 @@ public static class UISnapshots
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
         }
+    }
+
+    /// <summary>
+    /// WO-83, after <c>crowded-&lt;lang&gt;-style-undo.png</c> (so the picture is as before): the vocabulary's first ✕ is
+    /// given the keyboard focus and pressed, as Tab and Space would, and the element with the focus afterwards is logged in
+    /// <c>window-sizes.txt</c>. It should be the ✕ of the next term, not the sidebar's search. The page's Undo is the
+    /// snapshot's own model, and the vocabulary is put back with the other crowded samples.
+    /// </summary>
+    private static async Task LogFocusAfterRemoval(SettingsWindow window, string picture, List<string> log)
+    {
+        var root = (FrameworkElement)window.Content;
+        var names = AppSettings.Shared.VocabularyList.Select(term => L($"移除 {term}", $"Remove {term}")).ToHashSet();
+        var removes = Descendant<PageBase>(root) is { } page
+            ? Descendants<Button>(page).Where(b => names.Contains(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b))).ToList()
+            : new List<Button>();
+        if (removes.Count < 2 || root.XamlRoot is not { } xamlRoot)
+        {
+            log.Add($"{picture}: focus after a removal: fewer than two terms' ✕ found");
+            return;
+        }
+        var pressed = removes[0];
+        var pressedName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(pressed);
+        var expected = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(removes[1]);
+        var tookFocus = pressed.Focus(FocusState.Keyboard);
+        await Task.Delay(300);
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(pressed).Invoke();
+        await Task.Delay(900);
+        var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot);
+        var focusedName = focused is DependencyObject element ? Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(element) : "";
+        var verdict = focusedName == expected ? "the next row's ✕" : "NOT the next row's ✕";
+        log.Add($"{picture}: focus after pressing “{pressedName}” (keyboard focus {(tookFocus ? "taken" : "refused")}): "
+                + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
     }
 
     /// <summary>

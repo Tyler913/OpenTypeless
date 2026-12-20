@@ -90,6 +90,17 @@ public sealed class StylePage : PageBase
     /// <summary>The lists of the page that offer Undo, by the name their foot is given.</summary>
     private const string VocabularyUndoList = "vocabulary", LearnedList = "learned", SnippetsList = "snippets";
 
+    /// <summary>
+    /// Where the focus goes once a list is drawn again after a removal (its display index) or an Undo (the restored row's
+    /// key), so it doesn't fall back to the sidebar (WO-83, <see cref="UndoFoot.RefocusAfterRemoval"/>).
+    /// </summary>
+    private sealed record Refocus(string List, int Index, string? Key, FocusState How);
+    private Refocus? _refocus;
+    /// <summary>Each list's ✕ buttons as drawn, top to bottom, with the key of the row each removes.</summary>
+    private readonly List<(string Key, Control Remove)> _termRemoves = [], _learnedRemoves = [], _snippetRemoves = [];
+    /// <summary>What the vocabulary and learned lists were last drawn from, so a settings change that redraws them with the same rows doesn't (and the focus stays on its button).</summary>
+    private string? _drawnTerms, _drawnLearned;
+
     public StylePage(SettingsWindow window) : base(SettingsPage.Style)
     {
         _window = window;
@@ -306,7 +317,7 @@ public sealed class StylePage : PageBase
         switch (e.PropertyName)
         {
             case nameof(AppSettings.LearnedTerms):
-                DispatcherQueue.TryEnqueue(RenderLearning);
+                DispatcherQueue.TryEnqueue(() => { if (LearnedSignature() != _drawnLearned) RenderLearning(); });
                 break;
             case nameof(AppSettings.TranslationEnabled) or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord)
                 or nameof(AppSettings.TranslationOtherLanguage) or nameof(AppSettings.Hotkey):
@@ -323,7 +334,8 @@ public sealed class StylePage : PageBase
                 break;
             case nameof(AppSettings.Vocabulary):
                 // A term was added, removed, learned or forgotten: show the rows again (the add field keeps its text).
-                DispatcherQueue.TryEnqueue(RenderTerms);
+                // Not when they're drawn already (a removal here draws them at once): the focus stays where it went.
+                DispatcherQueue.TryEnqueue(() => { if (TermsSignature() != _drawnTerms) RenderTerms(); });
                 break;
         }
     }
@@ -437,11 +449,16 @@ public sealed class StylePage : PageBase
         RenderTerms();
     }
 
-    /// <summary>Removes the term, with Undo in the list's foot (WO-68), which puts it back at its place.</summary>
-    private void RemoveTerm(int index)
+    /// <summary>
+    /// Removes the term, with Undo in the list's foot (WO-68), which puts it back at its place. The focus goes to the ✕ of
+    /// the row that takes its place (WO-83).
+    /// </summary>
+    private void RemoveTerm(int index, Control pressed)
     {
         var list = _settings.VocabularyList;
         if (UndoableRemoval<string>.Remove(list, index, DateTimeOffset.Now) is not { } removal) return;
+        _refocus = new Refocus(VocabularyUndoList, _termRemoves.FindIndex(r => ReferenceEquals(r.Remove, pressed)), null,
+                               UndoFoot.HowFocused(pressed));
         _settings.Vocabulary = string.Join(", ", list);
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderTerms();
@@ -452,8 +469,26 @@ public sealed class StylePage : PageBase
             var current = settings.VocabularyList;
             if (removal.Restore(current, DateTimeOffset.Now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is null) return;
             settings.Vocabulary = string.Join(", ", current);
-        });
+        }, removal.Item);
     }
+
+    /// <summary>The focus after a redraw of <paramref name="list"/>, if a removal or an Undo asked for it (WO-83).</summary>
+    private void ApplyRefocus(string list, List<(string Key, Control Remove)> removes, Control? empty)
+    {
+        if (_refocus is not { } request || request.List != list) return;
+        _refocus = null;
+        if (request.Key is { } key)
+        {
+            UndoFoot.RefocusAfterUndo(removes.FirstOrDefault(r => r.Key == key).Remove, request.How);
+            return;
+        }
+        UndoFoot.RefocusAfterRemoval(removes.Select(r => r.Remove).ToList(), Math.Max(0, request.Index), empty, request.How);
+    }
+
+    private string TermsSignature() => string.Join("\n", _settings.VocabularyList);
+
+    private string LearnedSignature() =>
+        string.Join("\n", _settings.LearnedTerms.Select(t => $"{t.Term}\t{string.Join("\t", t.HeardAs)}\t{t.Date.ToUnixTimeMilliseconds()}"));
 
     /// <summary>
     /// An Undo of the page's ran (WO-78), here or on this page as it was before it was left and opened again: the list it
@@ -461,6 +496,8 @@ public sealed class StylePage : PageBase
     /// </summary>
     private void OnUndone(string list)
     {
+        // The focus goes to the row brought back (WO-83).
+        if (_undo.LastUndoneKey is { } key) _refocus = new Refocus(list, 0, key, UndoFoot.HowFocused(null, XamlRoot));
         switch (list)
         {
             case VocabularyUndoList: RenderTerms(); break;
@@ -481,6 +518,8 @@ public sealed class StylePage : PageBase
         _export.IsEnabled = _settings.VocabularyList.Count > 0;
         _vocabulary.Body.Clear();
         _vocabulary.Body.Add(_addRow);
+        _drawnTerms = TermsSignature();
+        _termRemoves.Clear();
         // WO-51: every term, newest first, in a list that scrolls inside the panel past about seven rows (no Show all
         // that ran the column down the page); what's typed in the add field finds the terms like it.
         var terms = _settings.VocabularyList;
@@ -491,6 +530,7 @@ public sealed class StylePage : PageBase
         _vocabulary.Body.Add(_vocabularyFoot);
         _vocabulary.Body.Add(_countRow);
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
+        ApplyRefocus(VocabularyUndoList, _termRemoves, _addTerm);
     }
 
     /// <summary>A chip's height (round 9 §4.6): the clean-up examples' and a snippet's trigger; as macOS.</summary>
@@ -513,7 +553,8 @@ public sealed class StylePage : PageBase
     {
         var entry = VocabularyEntry.Parse(term);
         var remove = RemoveButton(L($"移除 {term}", $"Remove {term}"));
-        remove.Click += (_, _) => RemoveTerm(index);
+        remove.Click += (_, _) => RemoveTerm(index, remove);
+        _termRemoves.Add((term, remove));
         return new CardRow
         {
             Title = entry.Term,
@@ -754,6 +795,8 @@ public sealed class StylePage : PageBase
         // WO-51: every learned term, newest first, in a list that scrolls inside the panel past about seven rows, with a
         // search field over it once there are enough (as macOS).
         var learned = new BoundedList(L("搜索学到的词", "Search learned terms"));
+        _drawnLearned = LearnedSignature();
+        _learnedRemoves.Clear();
         foreach (var term in Enumerable.Reverse(_settings.LearnedTerms))
         {
             learned.Add(LearnedRow(term), $"{term.Term} {string.Join(" ", term.HeardAs)}");
@@ -761,6 +804,8 @@ public sealed class StylePage : PageBase
         _spelling.Body.Add(new CardDivider());
         _spelling.Body.Add(learned);
         _spelling.Body.Add(_learnedFoot);
+        // With none left, the switch above the list.
+        ApplyRefocus(LearnedList, _learnedRemoves, toggle);
     }
 
     /// <summary>A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.</summary>
@@ -771,11 +816,17 @@ public sealed class StylePage : PageBase
         var forget = RemoveButton(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         forget.Click += (_, _) =>
         {
+            var at = _learnedRemoves.FindIndex(r => ReferenceEquals(r.Remove, forget));
+            var how = UndoFoot.HowFocused(forget);
             // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
             var forgotten = _settings.Forget(learned);
+            // Drawn now, not when the change is told, so the focus can go to the next row's ✕ (WO-83).
+            _refocus = new Refocus(LearnedList, at, null, how);
+            RenderLearning();
             var settings = _settings;
-            _undo.Offer(UndoNotes.Removed(learned.Term), LearnedList, () => settings.RestoreForgotten(forgotten));
+            _undo.Offer(UndoNotes.Removed(learned.Term), LearnedList, () => settings.RestoreForgotten(forgotten), learned.Term);
         };
+        _learnedRemoves.Add((learned.Term, forget));
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
         // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
         if (Proposal(learned) is { } proposal)
@@ -891,6 +942,7 @@ public sealed class StylePage : PageBase
         var snippets = _settings.Snippets;
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
         var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
+        _snippetRemoves.Clear();
         add.Click += (_, _) =>
         {
             _undo.Edited();
@@ -916,6 +968,8 @@ public sealed class StylePage : PageBase
         _snippets.Body.Add(list);
         _snippets.Body.Add(_snippetsFoot);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
+        // With none left, Add snippet.
+        ApplyRefocus(SnippetsList, _snippetRemoves, add);
     }
 
     /// <summary>The first row's title.</summary>
@@ -946,13 +1000,17 @@ public sealed class StylePage : PageBase
         delete.Click += (_, _) =>
         {
             if (_editing?.Id == snippet.Id) _editing = null;
+            // The focus goes to the ✕ of the row that takes its place (WO-83).
+            _refocus = new Refocus(SnippetsList, _snippetRemoves.FindIndex(r => ReferenceEquals(r.Remove, delete)), null,
+                                   UndoFoot.HowFocused(delete));
             var removal = _settings.DeleteSnippet(snippet);
             RenderSnippets();
             // WO-68: back with Undo, at its place.
             if (removal is not { } taken) return;
             var settings = _settings;
-            _undo.Offer(UndoNotes.Removed(snippet.Trigger), SnippetsList, () => settings.RestoreSnippet(taken));
+            _undo.Offer(UndoNotes.Removed(snippet.Trigger), SnippetsList, () => settings.RestoreSnippet(taken), snippet.Id);
         };
+        _snippetRemoves.Add((snippet.Id, delete));
         var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
         trigger.VerticalAlignment = VerticalAlignment.Center;
         trigger.TextTrimming = TextTrimming.CharacterEllipsis;

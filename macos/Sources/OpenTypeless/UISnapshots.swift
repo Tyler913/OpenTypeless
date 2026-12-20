@@ -260,6 +260,19 @@ enum UISnapshots {
         let cardHost = NSHostingView(rootView: cardView)
         try save(cardHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: cardHost.fittingSize.height),
                  to: dir.appendingPathComponent("\("hud-answer").png"))
+        // WO-81: a long answer isn't cut at 12 lines any more; the card scrolls through all of it. Here, scrolled to its end.
+        let long = AskCardModel()
+        long.question = "Write a short checklist for leaving the office"
+        long.answer = AskCardView.sampleLongAnswer
+        long.stage = .answered
+        long.showsEnd = true
+        let longCard = AskCardView(model: long).padding(Space.l)
+        let longView = live ? AnyView(longCard) : AnyView(longCard.background(
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            .environment(\.controlActiveState, .key))
+        let longHost = NSHostingView(rootView: longView)
+        try save(longHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: longHost.fittingSize.height),
+                 to: dir.appendingPathComponent("\("hud-answer-long").png"))
         if live { try checkPopover(controller: controller, dir: dir) }
         print("✓ snapshots in \(dir.path)")
     }

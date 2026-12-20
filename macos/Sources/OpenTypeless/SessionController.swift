@@ -510,10 +510,11 @@ final class SessionController: ObservableObject {
     }
 
     func escapePressed() {
-        // Between dictations, Esc closes a question's card (see `AskCardController`).
+        // Between dictations, Esc closes a question's card (see `AskCardController`), and the tap keeps that one Esc
+        // from the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
         if state == .idle, askCard.isShown {
             note("ask card closed (Esc)")
-            askCard.close()
+            askCard.escape()
             return
         }
         carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
@@ -1460,6 +1461,11 @@ final class SessionController: ObservableObject {
             self.noteAnswerDelivery("scratchpad", recordID: recordID)
         }
         askCard.model.onClose = { [weak self] in self?.askCard.close() }
+        // Its keys never close the card (WO-80); the tap keeps them from every app anyway.
+        askCard.askKeyCode = { [weak self] in
+            guard let self, let keys = self.settings.shortcut(for: .ask), !keys.isModifierOnly else { return nil }
+            return keys.keyCode
+        }
         askCard.finish(answer)
     }
 

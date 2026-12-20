@@ -20,6 +20,12 @@ public readonly record struct TypedKey(int VirtualKey, string? Text, bool Ctrl, 
 public readonly record struct MouseButton(int Message, int X, int Y, uint Time);
 
 /// <summary>
+/// What the Ask card's dismissal is told of (WO-80): a key-down let through to the focused app, by its virtual key, or a
+/// mouse button going down (<paramref name="IsMouse"/>) at <paramref name="X"/>, <paramref name="Y"/> in physical pixels.
+/// </summary>
+public readonly record struct CardInput(int VirtualKey, bool IsMouse, int X, int Y);
+
+/// <summary>
 /// Listens globally for the configured hotkey via a low-level keyboard hook (<c>WH_KEYBOARD_LL</c>), the
 /// Windows counterpart of the macOS CGEventTap.
 ///
@@ -144,6 +150,7 @@ public sealed class HotkeyMonitor
     private nint _mouseHook;
     private Win32.LowLevelMouseProc? _mouseProc;
     private volatile Action<MouseButton>? _onClick;
+    private volatile Action<CardInput>? _cardWatcher;
     private volatile bool _countsInput;
     private long _inputCount;
 
@@ -154,6 +161,19 @@ public sealed class HotkeyMonitor
     public void WatchClicks(Action<MouseButton>? onClick)
     {
         _onClick = onClick;
+        UpdateMouseHook();
+    }
+
+    /// <summary>
+    /// While the Ask card's whole answer shows (WO-80): calls <paramref name="watcher"/> (on the UI thread) for every
+    /// key-down let through to the focused app, a modifier on its own and this app's own keys aside, and for every mouse
+    /// button going down anywhere. Observed only: nothing is swallowed for it (Esc is, as ever, while
+    /// <see cref="SwallowsEscape"/>, and goes to <see cref="OnEscape"/>). Stops with null. Apart from
+    /// <see cref="WatchClicks"/> and <see cref="KeyObserver"/>, which the edit watcher may hold meanwhile.
+    /// </summary>
+    public void WatchForCard(Action<CardInput>? watcher)
+    {
+        _cardWatcher = watcher;
         UpdateMouseHook();
     }
 
@@ -173,7 +193,8 @@ public sealed class HotkeyMonitor
 
     private void UpdateMouseHook()
     {
-        if (_threadId != 0) Win32.PostThreadMessage(_threadId, WM_WATCH_CLICKS, _onClick != null || _countsInput ? 1 : 0, 0);
+        var wanted = _onClick != null || _countsInput || _cardWatcher != null;
+        if (_threadId != 0) Win32.PostThreadMessage(_threadId, WM_WATCH_CLICKS, wanted ? 1 : 0, 0);
     }
 
     /// <summary>Starts the hook thread. Callbacks are delivered on the calling (UI) thread.</summary>
@@ -305,6 +326,11 @@ public sealed class HotkeyMonitor
                 // A modifier on its own (the hotkey's, say) moves no selection.
                 if ((int)wParam is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN && !IsModifier((int)info.vkCode)) Interlocked.Increment(ref _inputCount);
                 if (KeyObserver is { } observer && (int)wParam is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN) observer(Typed(info));
+                if (_cardWatcher is { } card && (int)wParam is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN && !IsModifier((int)info.vkCode))
+                {
+                    var key = new CardInput((int)info.vkCode, false, 0, 0);
+                    _dispatcher?.TryEnqueue(() => card(key));
+                }
             }
         }
         return Win32.CallNextHookEx(_hook, nCode, wParam, lParam);
@@ -322,6 +348,12 @@ public sealed class HotkeyMonitor
             var info = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam);
             var button = new MouseButton((int)wParam, info.pt.X, info.pt.Y, info.time);
             _dispatcher?.TryEnqueue(() => onClick(button));
+        }
+        if (nCode >= 0 && (int)wParam is Win32.WM_LBUTTONDOWN or Win32.WM_RBUTTONDOWN or Win32.WM_MBUTTONDOWN && _cardWatcher is { } card)
+        {
+            var point = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam).pt;
+            var click = new CardInput(0, true, point.X, point.Y);
+            _dispatcher?.TryEnqueue(() => card(click));
         }
         return Win32.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
     }

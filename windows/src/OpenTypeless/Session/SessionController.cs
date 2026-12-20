@@ -565,11 +565,12 @@ public sealed partial class SessionController
 
     public void EscapePressed()
     {
-        // Between dictations, Esc closes a question's card (see AskCardController).
+        // Between dictations, Esc closes a question's card (see AskCardController), and the hook keeps that one Esc from
+        // the app in front. Once the card is gone (on its own too, WO-80), Esc goes through again.
         if (State == SessionPhase.Idle && AskCard.IsShown)
         {
             Note("ask card closed (Esc)");
-            AskCard.Close();
+            AskCard.Escape();
             return;
         }
         CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
@@ -1624,6 +1625,8 @@ public sealed partial class SessionController
             ScratchpadWindow.OpenWithNote(answer);
             NoteAnswerDelivery("scratchpad", recordId);
         };
+        // Its keys never close the card (WO-80); the hook keeps them from every app anyway.
+        AskCard.AskKey = () => _settings.Shortcut(ShortcutAction.Ask) is { IsModifierOnly: false } keys ? keys.KeyCode : null;
         AskCard.Finish(answer);
     }
 

@@ -235,6 +235,14 @@ public static class UISnapshots
             await Task.Delay(600);
             await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer" + ".png"), fill: true);
             ask.Close();
+            // WO-81: a long answer isn't cut at 12 lines any more; the card scrolls through all of it. Here, scrolled to its end.
+            ask.Begin("Write a short checklist for leaving the office", null, null);
+            ask.Finish(AskCardWindow.SampleLongAnswer);
+            await Task.Delay(600);
+            ask.Window.ScrollToEnd();
+            await Task.Delay(300);
+            await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer-long" + ".png"), fill: true);
+            ask.Close();
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);

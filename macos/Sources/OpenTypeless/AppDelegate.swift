@@ -67,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
-        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile.
+        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile. The card goes
+        // on its own once the user moves on (WO-80), and Esc goes through again from then.
         controller.askCard.model.$stage
             .receive(on: RunLoop.main)
             .sink { [weak self] stage in

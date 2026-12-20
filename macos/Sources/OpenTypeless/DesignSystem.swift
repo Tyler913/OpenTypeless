@@ -1795,8 +1795,8 @@ struct SheetColumnsLayout: Layout {
 /// with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column past the other. The same
 /// numbers on Windows (`BoundedList`).
 enum BoundedListMetrics {
-    /// The most a list shows before it scrolls inside its panel: about seven rows, so the row cut by the edge says there
-    /// is more.
+    /// The most a list shows before it scrolls inside its panel: about seven rows. It ends partway into a row
+    /// (`ListCut`), so the row cut by the edge says there is more.
     static let maxHeight: CGFloat = 340 // metric: list.maxHeight
     /// A list whose rows open in place (a provider's key, an app's settings, a snippet's editor): room for one open row.
     static let tallMaxHeight: CGFloat = 520 // metric: list.maxHeightTall
@@ -1828,6 +1828,8 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
     /// The rows' height as last measured; until then, a sheet row's each.
     @State private var contentHeight: CGFloat?
     @State private var edges = ScrollEdges()
+    /// Each row's height with its hairline, as last measured: where the list ends cuts one visibly (`ListCut`).
+    @State private var rowHeights: [Item.ID: CGFloat] = [:]
 
     private struct ScrollEdges: Equatable {
         var top = false
@@ -1850,6 +1852,9 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
         let shown = shown
         let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
         let scrolls = natural > maxHeight + 1
+        // Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64).
+        let cut = CGFloat(ListCut.height(rows: shown.map { Double(rowHeights[$0.id] ?? RowMetrics.sheetMinHeight) },
+                                         maxHeight: Double(maxHeight)))
         VStack(alignment: .leading, spacing: 0) {
             if searches {
                 if divided { CardDivider() }
@@ -1861,8 +1866,14 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                     ScrollView(.vertical) {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-                                if index > 0 || divided || searches { CardDivider() }
-                                row(item).id(item.id)
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if index > 0 || divided || searches { CardDivider() }
+                                    row(item)
+                                }
+                                .id(item.id)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                    self.rowHeights[item.id] = height
+                                }
                             }
                             if shown.isEmpty, query == nil {
                                 if divided || searches { CardDivider() }
@@ -1881,7 +1892,7 @@ struct BoundedList<Item: Identifiable, Row: View>: View {
                     .padding(.horizontal, -Sheet.panelInset)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(scrolls ? .automatic : .never)
-                    .frame(height: min(natural, maxHeight))
+                    .frame(height: scrolls ? min(cut, maxHeight) : min(natural, maxHeight))
                     .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
                         let offset = geometry.contentOffset.y + geometry.contentInsets.top
                         return ScrollEdges(top: offset > 1,

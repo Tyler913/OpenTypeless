@@ -1,0 +1,16 @@
+{
+  "comment": "WO-64: how tall a bounded list shows when its rows go past its most, so the row at the edge is visibly cut (between 35 % and 75 % of it shows, else 55 %). Shared by macos/Tests/TypelessCoreTests/ListCutTests.swift and windows/tests/TypelessCore.Tests/ListCutTests.cs.",
+  "cases": [
+    {"name": "no rows", "rows": [], "max": 340, "height": 0},
+    {"name": "fits: the rows' own height", "rows": [48, 48, 48], "max": 340, "height": 144},
+    {"name": "exactly the most", "rows": [170, 170], "max": 340, "height": 340},
+    {"name": "seven rows end on the edge: back to 55 % of the seventh", "rows": [48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48], "max": 340, "height": 314.4},
+    {"name": "the edge already halves a row", "rows": [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40], "max": 340, "height": 340},
+    {"name": "the edge shows nearly a whole row", "rows": [49, 49, 49, 49, 49, 49, 49, 49, 49, 49], "max": 340, "height": 320.95},
+    {"name": "mixed heights", "rows": [48, 64, 48, 48, 48, 64, 48, 48], "max": 340, "height": 340},
+    {"name": "an open row taller than half the list", "rows": [48, 480, 48], "max": 520, "height": 520},
+    {"name": "one row taller than the list", "rows": [400], "max": 340, "height": 340},
+    {"name": "a tall row before the edge", "rows": [338, 48], "max": 340, "height": 340},
+    {"name": "a tall first row, the next nearly whole", "rows": [300, 48, 48], "max": 340, "height": 326.4}
+  ]
+}

@@ -752,7 +752,11 @@ public sealed class HistoryPage : PageBase
     /// <summary>Selects the dictation the user picked, or the newest one when it's gone (or none was picked), and shows it.</summary>
     private void SelectAndShow(List<DictationRecord> records)
     {
-        var selectedId = _selection != null && records.Any(r => r.Id == _selection) ? _selection : records.FirstOrDefault()?.Id;
+        // A snapshot of a particular dictation (--history-long, WO-64) in place of the newest.
+        var pinned = UISnapshots.Active ? UISnapshots.HistorySelection : null;
+        var selectedId = _selection != null && records.Any(r => r.Id == _selection) ? _selection
+            : pinned != null && records.Any(r => r.Id == pinned) ? pinned
+            : records.FirstOrDefault()?.Id;
         var entry = selectedId == null ? null : _entries.FirstOrDefault(e => e.Record?.Id == selectedId);
         if (!ReferenceEquals(_list.SelectedItem, entry))
         {

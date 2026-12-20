@@ -67,6 +67,7 @@ public static class UISnapshots
         var bottom = args.Contains("--bottom");
         var links = args.Contains("--links");
         var crowded = args.Contains("--crowded");
+        var historyLong = args.Contains("--history-long");
         var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         AppLanguage[] languages = Localization.ParseLanguage(lang) is var one and not AppLanguage.System
             ? [one]
@@ -137,6 +138,13 @@ public static class UISnapshots
                     window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(wideWidth * scale), (int)Math.Round(wideHeight * scale)));
                     await CaptureCrowded(window, directory, language, sizes);
+                }
+                if (historyLong)
+                {
+                    var (_, longWidth, longHeight) = SettingsSizes[0];
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
+                    await CaptureHistoryLong(window, directory, language, sizes);
                 }
                 window.CloseForExit();
 
@@ -442,6 +450,73 @@ public static class UISnapshots
             restore();
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        }
+    }
+
+    /// <summary>
+    /// The dictation History shows in a snapshot in place of the newest (<c>--history-long</c>, WO-64); null otherwise.
+    /// Set and read on the UI thread only.
+    /// </summary>
+    public static string? HistorySelection { get; private set; }
+
+    /// <summary>
+    /// <c>--history-long</c> (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about
+    /// 3,000 characters that clean-up rewrote): History wide on the longest dictation that clean-up changed, as
+    /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, where "What
+    /// clean-up changed" is open (as every snapshot opens it) and compared at once, as
+    /// <c>history-long-end-&lt;lang&gt;.png</c>. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryLong(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var longest = HistoryStore.Shared.Records
+            .Where(r => r.PolishedText is { } cleaned && r.RawText.Length >= 2000 && cleaned != r.RawText)
+            .OrderByDescending(r => r.RawText.Length)
+            .FirstOrDefault();
+        if (longest == null)
+        {
+            // check_snapshots.py reports the pictures missing.
+            log.Add("history-long: no dictation of 2,000 characters or more that clean-up changed");
+            return;
+        }
+        HistorySelection = longest.Id;
+        try
+        {
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var root = (FrameworkElement)window.Content;
+            var first = $"history-long-{language.RawValue()}.png";
+            log.Add($"{first}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture(root, Path.Combine(directory, first));
+            var end = $"history-long-end-{language.RawValue()}.png";
+            var detail = Descendants<ScrollViewer>(root).OrderByDescending(v => v.ScrollableHeight).FirstOrDefault();
+            if (detail is { ScrollableHeight: > 0 })
+            {
+                detail.ChangeView(null, detail.ScrollableHeight, null, true);
+                detail.UpdateLayout();
+                await Task.Delay(300);
+                log.Add($"{end}: scrolled to {detail.VerticalOffset:0} of {detail.ScrollableHeight:0} DIP");
+            }
+            else
+            {
+                log.Add($"{end}: no scroller with more to show");
+            }
+            await Capture(root, Path.Combine(directory, end));
+        }
+        finally
+        {
+            HistorySelection = null;
+        }
+    }
+
+    /// <summary>Every element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : class
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T found) yield return found;
+            foreach (var deeper in Descendants<T>(child)) yield return deeper;
         }
     }
 

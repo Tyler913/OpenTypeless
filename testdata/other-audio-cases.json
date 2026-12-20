@@ -1,0 +1,41 @@
+{
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites (WO-61). 'stored' reads the old switch (muteWhileRecording) and the choice next to it (otherAudio, null when it was never saved) into the choice; 'muteSwitch' is what's written back to the switch for that choice. 'available' maps a choice to what a platform does (Pause can't be done on macOS). 'lowered' is the volume lowering leaves.",
+  "stored": [
+    { "muteSwitch": false, "choice": null, "expected": "keep", "writesSwitch": false },
+    { "muteSwitch": true, "choice": null, "expected": "mute", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "", "expected": "mute", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "keep", "expected": "mute", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "lower", "expected": "lower", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "mute", "expected": "mute", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "pause", "expected": "pause", "writesSwitch": true },
+    { "muteSwitch": true, "choice": "muffle", "expected": "mute", "writesSwitch": true },
+    { "muteSwitch": false, "choice": "lower", "expected": "keep", "writesSwitch": false },
+    { "muteSwitch": false, "choice": "pause", "expected": "keep", "writesSwitch": false },
+    { "muteSwitch": false, "choice": "keep", "expected": "keep", "writesSwitch": false }
+  ],
+  "available": [
+    { "choice": "keep", "canPause": false, "expected": "keep" },
+    { "choice": "lower", "canPause": false, "expected": "lower" },
+    { "choice": "mute", "canPause": false, "expected": "mute" },
+    { "choice": "pause", "canPause": false, "expected": "mute" },
+    { "choice": "pause", "canPause": true, "expected": "pause" },
+    { "choice": "lower", "canPause": true, "expected": "lower" }
+  ],
+  "choices": [
+    { "canPause": false, "expected": ["keep", "lower", "mute"] },
+    { "canPause": true, "expected": ["keep", "lower", "mute", "pause"] }
+  ],
+  "lowered": [
+    { "volume": 1, "expected": 0.3 },
+    { "volume": 0.5, "expected": 0.15 },
+    { "volume": 0, "expected": 0 },
+    { "volume": 1.5, "expected": 0.3 },
+    { "volume": -0.2, "expected": 0 }
+  ],
+  "stillLowered": [
+    { "current": 0.3, "lowered": 0.3, "expected": true },
+    { "current": 0.31, "lowered": 0.3, "expected": true },
+    { "current": 0.36, "lowered": 0.3, "expected": false },
+    { "current": 0.0, "lowered": 0.3, "expected": false }
+  ]
+}

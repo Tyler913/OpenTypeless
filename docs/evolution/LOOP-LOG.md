@@ -214,5 +214,11 @@ Tyler (Dec 20): finish the branches that were left unmerged and ship them as 3.1
 | WO-94 | Snippet variables ({date}, {time}, {weekday}, {clipboard}, {cursor}) filled in at insert time; the caret goes back to {cursor} after the paste | feature (built in round 16) |
 | WO-74 | A long dictation's settled parts are cleaned up while still recording (from 60 s, not near the spend limit, at most 1 + 25 % stale requests); the split keeps parts of about 300 words from the start so early answers match the release split | perf |
 
-WO-74 changes how transcripts of three or more parts (over ~600 words) are split; the long-dictation eval (WO-73, needs
-an OpenRouter key) was not run before release. Version: **3.11.0**.
+WO-74 changes how transcripts of three or more parts (over ~600 words) are split, so the long-dictation eval (WO-73)
+was built for this release (`eval/polish-long.json`, `--segmented` on both command lines) and Tyler ran it on his Mac on
+Dec 20 with `google/gemini-3.1-flash-lite` ($0.05): 4 of 14 pass once four over-narrow checks are fixed, 0.99 s median.
+In 10 of 14 one part went in as spoken (its fillers kept) because the per-part guards rejected its answer: "copied" 7,
+"unrelated" 3, "answered" 1. That happens in the two-part cases too, whose split WO-74 leaves exactly as it was, so it
+comes from the reference text around each part and its guards (on main before WO-74), not from the new split; WO-74
+merged. Open for later: a part whose answer uses the start of the next part (a correction across the seam) is taken
+for copying. Version: **3.11.0**.

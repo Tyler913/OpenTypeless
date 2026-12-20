@@ -207,9 +207,9 @@
     ],
     "anyOf": [
       [
-        "每周五道",
-        "每周 5 道",
-        "每周5道"
+        "五道",
+        "5 道",
+        "5道"
       ],
       [
         "五公里",
@@ -271,7 +271,8 @@
       [
         "two thousand",
         "2,000",
-        "$2,000"
+        "$2,000",
+        "2000"
       ],
       [
         "sixteen",
@@ -300,11 +301,15 @@
     "input": "嗯，我来过一下这个 PR 的 review 意见啊。首先是那个 auth middleware，就是你把那个 token 的校验放到了 controller 里面，这个我觉得不太好，因为每个 controller 都要写一遍，嗯，建议还是放到 middleware 里面统一处理，然后 controller 里面只拿 user 的信息就行了。然后第二个是那个 database 的 query，你在 for loop 里面每次都去查一次数据库，这个就是典型的 N plus one 问题，嗯，数据量小的时候看不出来，但是一旦用户多了就会特别慢，建议你改成一次性用 IN 查出来，或者用 join。第三个是 error handling，嗯，你有好几个地方是直接 catch 了 exception 然后什么都不做，这个很危险，出了问题我们完全不知道，至少要打个 log，然后最好是往上抛，让上层去处理。嗯，然后第四个是 unit test，你这个 PR 加了大概五百行代码，但是测试只有两个，覆盖率太低了，我们的要求是新代码至少要百分之八十的覆盖率，呃，不是百分之八十，我记错了，我们的要求是百分之七十，但是你现在估计连百分之三十都不到，所以还是要补一些测试，特别是那个边界情况，比如说 token 过期了，或者 user 不存在的情况。嗯，第五个是一些小问题，就是 naming 的问题，有几个变量名叫 data、temp、result 这种，太笼统了，建议改成更有意义的名字，比如说 userList、expiredTokens 这种。然后还有就是那个 magic number，你写了一个 3600，我猜是一个小时的秒数，建议定义成一个常量，叫 TOKEN_TTL_SECONDS 之类的。然后整体来说思路是对的，就是一些细节需要改一下，嗯，你改完之后再 request 我 review 一下就行，不着急，这周五之前改完就可以，因为我们下周一要 merge 到 main 上面。",
     "mustContain": [
       "middleware",
-      "N plus one",
       "TOKEN_TTL_SECONDS",
       "3600"
     ],
     "anyOf": [
+      [
+        "N plus one",
+        "N+1",
+        "N + 1"
+      ],
       [
         "百分之七十",
         "70%"
@@ -358,7 +363,7 @@
     "layout": "chat",
     "mustContain": [
       "Kevin",
-      "小美订的"
+      "小美订"
     ],
     "anyOf": [
       [
@@ -415,9 +420,9 @@
         "4,000K"
       ],
       [
-        "每周五道",
-        "每周 5 道",
-        "每周5道"
+        "五道",
+        "5 道",
+        "5道"
       ],
       [
         "五公里",
@@ -441,7 +446,6 @@
     "input": "嗯，我来过一下这个 PR 的 review 意见啊。首先是那个 auth middleware，就是你把那个 token 的校验放到了 controller 里面，这个我觉得不太好，因为每个 controller 都要写一遍，嗯，建议还是放到 middleware 里面统一处理，然后 controller 里面只拿 user 的信息就行了。然后第二个是那个 database 的 query，你在 for loop 里面每次都去查一次数据库，这个就是典型的 N plus one 问题，嗯，数据量小的时候看不出来，但是一旦用户多了就会特别慢，建议你改成一次性用 IN 查出来，或者用 join。第三个是 error handling，嗯，你有好几个地方是直接 catch 了 exception 然后什么都不做，这个很危险，出了问题我们完全不知道，至少要打个 log，然后最好是往上抛，让上层去处理。嗯，然后第四个是 unit test，你这个 PR 加了大概五百行代码，但是测试只有两个，覆盖率太低了，我们的要求是新代码至少要百分之八十的覆盖率，呃，不是百分之八十，我记错了，我们的要求是百分之七十，但是你现在估计连百分之三十都不到，所以还是要补一些测试，特别是那个边界情况，比如说 token 过期了，或者 user 不存在的情况。嗯，第五个是一些小问题，就是 naming 的问题，有几个变量名叫 data、temp、result 这种，太笼统了，建议改成更有意义的名字，比如说 userList、expiredTokens 这种。然后还有就是那个 magic number，你写了一个 3600，我猜是一个小时的秒数，建议定义成一个常量，叫 TOKEN_TTL_SECONDS 之类的。然后整体来说思路是对的，就是一些细节需要改一下，嗯，你改完之后再 request 我 review 一下就行，不着急，这周五之前改完就可以，因为我们下周一要 merge 到 main 上面。嗯，review 就这些。然后另外，嗯，我总结一下我这周看的几篇 paper。第一篇是那个 FlashAttention，嗯，它的核心想法就是减少 GPU 的 HBM 和 SRAM 之间的数据搬运，因为 attention 计算的瓶颈其实不是计算量，而是 memory bandwidth，所以它用了 tiling 的方法，把 Q K V 切成小块，在 SRAM 里面算完再写回去，这样就不用把那个 N 乘 N 的 attention matrix 写到 HBM 里面了。然后效果的话，嗯，在 GPT-2 上面训练速度快了大概三倍，然后 memory 从 N 的平方降到了线性。第二篇是那个 vLLM 的 PagedAttention，它解决的是 inference 时候 KV cache 的内存浪费问题，嗯，传统的方法是给每个 request 预留一大块连续的内存，但是实际上用不了那么多，所以浪费很严重，然后 PagedAttention 借鉴了操作系统里面虚拟内存分页的思想，把 KV cache 切成固定大小的 block，按需分配，这样内存利用率可以到百分之九十六以上，呃，等一下，我看错了，论文里说的是浪费率降到百分之四以下，就是利用率大概是百分之九十六，嗯，这两个说法其实是一样的，但是原文是用浪费率来说的，你记的时候按原文的说法记。然后 throughput 比 HuggingFace 的 baseline 提高了十四到二十四倍。第三篇是 speculative decoding，嗯，就是用一个小模型先猜几个 token，然后大模型一次性验证，如果猜对了就直接接受，猜错了就从错的地方重新开始，这样可以在不改变输出分布的情况下加速，论文里说能快两到三倍。嗯，这三篇我觉得对我们的项目最有用的是第二篇，因为我们现在的瓶颈就是 inference 的时候内存不够，batch size 开不大，所以下周我想试一下把 vLLM 集成进来，看看效果怎么样。然后第一篇和第三篇可以先放一放，等我们后面做训练优化的时候再看。",
     "mustContain": [
       "middleware",
-      "N plus one",
       "TOKEN_TTL_SECONDS",
       "3600",
       "FlashAttention",
@@ -449,6 +453,11 @@
       "vLLM"
     ],
     "anyOf": [
+      [
+        "N plus one",
+        "N+1",
+        "N + 1"
+      ],
       [
         "百分之七十",
         "70%"

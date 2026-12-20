@@ -114,6 +114,14 @@ writes each pair of outputs in a shuffled order. Fill in the `vote` column (1, 2
 
 The best set for this is your own: 30–50 real dictations from History whose clean-up you didn't like, each with the version you wanted. Keep it outside the repository, like any real dictation, and run it as you would the holdout set.
 
+## Long dictations (Dec 2026)
+
+`polish-long.json --segmented`, one round, `google/gemini-3.1-flash-lite`, Dec 20, 2026 (3.11.0 with WO-74's split):
+$0.05 for the 14 cases; first token p50 0.38 s, p90 0.47 s; total p50 0.99 s, p90 1.23 s; English kept 0.996, similarity
+0.899. 4 of 14 pass. In 10, one part went in as spoken because the per-part guards rejected its answer (copied 7,
+unrelated 3, answered 1), which leaves that part's fillers in; in two-part cases too, where WO-74 split as before. In
+`long-en-standup` the plan the speaker withdrew ("scratch that") was kept.
+
 ## Reference numbers (Sep 2026)
 
 These were measured before the Nov 2026 prompt change (mending within a sentence, tone particles, layouts, examples per language) and the holdout set's growth from 23 to 73 cases; run the holdout set again with at least two models before relying on them.

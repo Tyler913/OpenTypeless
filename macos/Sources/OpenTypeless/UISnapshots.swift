@@ -530,14 +530,14 @@ enum UISnapshots {
     /// WO-69); nothing is deleted.
     nonisolated(unsafe) static var historyDeleted = false
 
-    /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History at the default size with the
-    /// Undo note a delete shows over the detail's bar.
+    /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History wide with the Undo note a
+    /// delete shows over the detail's bar. As Windows.
     private static func captureHistoryDeleted(language: AppLanguage, controller: SessionController, dir: URL) throws {
         historyDeleted = true
         defer { historyDeleted = false }
         let navigation = SettingsNavigation()
         navigation.page = .history
-        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("history-deleted-\(language.rawValue).png"))
     }
 

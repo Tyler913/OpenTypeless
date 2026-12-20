@@ -145,6 +145,7 @@ public static class UISnapshots
                     window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
                     await CaptureHistoryLong(window, directory, language, sizes);
+                    await CaptureHistoryDeleted(window, directory, language, sizes);
                 }
                 window.CloseForExit();
 
@@ -514,6 +515,36 @@ public static class UISnapshots
         finally
         {
             HistorySelection = null;
+        }
+    }
+
+    /// <summary>
+    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted
+    /// (<c>history-deleted-&lt;lang&gt;</c>, WO-69); nothing is deleted. Set and read on the UI thread only.
+    /// </summary>
+    public static bool HistoryDeleted { get; private set; }
+
+    /// <summary>
+    /// <c>history-deleted-&lt;lang&gt;.png</c> (WO-69, with <c>--history-long</c>, en-light-used): History wide with the
+    /// Undo note a delete shows over the detail's bar. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryDeleted(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        HistoryDeleted = true;
+        try
+        {
+            // Away and back, so History is built again with the note.
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var name = $"history-deleted-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            HistoryDeleted = false;
         }
     }
 

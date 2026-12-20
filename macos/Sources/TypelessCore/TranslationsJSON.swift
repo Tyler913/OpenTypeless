@@ -8950,6 +8950,87 @@ extension Translations {
     "ru": "«{0}»",
     "fr": "« {0} »",
     "de": "„{0}“"
+  },
+  "Variables": {
+    "ja": "変数",
+    "ko": "변수",
+    "es": "Variables",
+    "pt": "Variáveis",
+    "ru": "Переменные",
+    "fr": "Variables",
+    "de": "Variablen"
+  },
+  "Variables you can use in the text": {
+    "ja": "テキストで使える変数",
+    "ko": "텍스트에 쓸 수 있는 변수",
+    "es": "Variables que puedes usar en el texto",
+    "pt": "Variáveis que você pode usar no texto",
+    "ru": "Переменные, которые можно использовать в тексте",
+    "fr": "Variables que vous pouvez utiliser dans le texte",
+    "de": "Variablen, die du im Text verwenden kannst"
+  },
+  "a { as it is": {
+    "ja": "{ をそのまま入力",
+    "ko": "{ 그대로 입력",
+    "es": "una { tal cual",
+    "pt": "uma { como está",
+    "ru": "сам символ {",
+    "fr": "une { telle quelle",
+    "de": "ein { wie geschrieben"
+  },
+  "the date your way, with yyyy MM dd HH mm": {
+    "ja": "yyyy MM dd HH mm で指定した形式の日付",
+    "ko": "yyyy MM dd HH mm으로 정한 형식의 날짜",
+    "es": "la fecha a tu manera, con yyyy MM dd HH mm",
+    "pt": "a data do seu jeito, com yyyy MM dd HH mm",
+    "ru": "дата в вашем формате: yyyy MM dd HH mm",
+    "fr": "la date à votre façon, avec yyyy MM dd HH mm",
+    "de": "das Datum in deinem Format, mit yyyy MM dd HH mm"
+  },
+  "the day of the week": {
+    "ja": "曜日",
+    "ko": "요일",
+    "es": "el día de la semana",
+    "pt": "o dia da semana",
+    "ru": "день недели",
+    "fr": "le jour de la semaine",
+    "de": "der Wochentag"
+  },
+  "the text on your clipboard": {
+    "ja": "クリップボードのテキスト",
+    "ko": "클립보드의 텍스트",
+    "es": "el texto de tu portapapeles",
+    "pt": "o texto da sua área de transferência",
+    "ru": "текст из буфера обмена",
+    "fr": "le texte de votre presse-papiers",
+    "de": "der Text in deiner Zwischenablage"
+  },
+  "the time": {
+    "ja": "現在の時刻",
+    "ko": "현재 시각",
+    "es": "la hora",
+    "pt": "a hora",
+    "ru": "время",
+    "fr": "l’heure",
+    "de": "die Uhrzeit"
+  },
+  "today's date": {
+    "ja": "今日の日付",
+    "ko": "오늘 날짜",
+    "es": "la fecha de hoy",
+    "pt": "a data de hoje",
+    "ru": "сегодняшняя дата",
+    "fr": "la date du jour",
+    "de": "das heutige Datum"
+  },
+  "where the cursor is left": {
+    "ja": "挿入後にカーソルが置かれる位置",
+    "ko": "삽입 후 커서가 놓이는 위치",
+    "es": "donde queda el cursor",
+    "pt": "onde o cursor fica",
+    "ru": "где останется курсор",
+    "fr": "où le curseur reste",
+    "de": "wo der Cursor stehen bleibt"
   }
 }
 

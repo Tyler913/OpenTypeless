@@ -61,6 +61,9 @@ final class HUDModel: ObservableObject {
     @Published var growsDown = false
     /// Counts the recordings started, so the glow behind the capsule blooms once at the start of each.
     @Published private(set) var recordingStarts = 0
+    /// The input a recording has heard nothing from, by name ("" when it has none), while the line above (or below) the
+    /// capsule says so ("No sound from … · Change", see `NoSoundWatch`); nil otherwise.
+    @Published private(set) var silentDevice: String?
     let bar = ProcessingBar()
     let levels = InputLevels()
 
@@ -68,15 +71,82 @@ final class HUDModel: ObservableObject {
     var onCancel: @MainActor () -> Void = {}
     /// The ↑ button: ends the recording as letting go of the key would (set by the session).
     var onFinish: @MainActor () -> Void = {}
+    /// The "No sound" line's Change: opens General › Microphone (set by the session).
+    var onChangeMicrophone: @MainActor () -> Void = {}
     /// Where the capsule is in the panel (SwiftUI's top-left coordinates), reported by the view whenever it moves or
     /// changes size; the panel takes clicks only while the mouse is over it (see `HUDController.updateMouse`).
     var capsuleFrame: CGRect? {
         didSet { if capsuleFrame != oldValue { onLayout() } }
     }
+    /// Where the "No sound" line is, like `capsuleFrame`: its Change takes clicks too. Nil while it doesn't show.
+    var noticeFrame: CGRect? {
+        didSet { if noticeFrame != oldValue { onLayout() } }
+    }
     var onLayout: @MainActor () -> Void = {}
+
+    private var soundWatch = NoSoundWatch()
+    private var soundWatchStart: TimeInterval = 0
+    /// The name of the input the recording runs on, asked only when the line shows; nil while no recording is watched.
+    private var watchedDevice: (@MainActor () -> String)?
+    private var soundCheck: DispatchWorkItem?
 
     func push(level: Float) {
         levels.push(level)
+        checkSound(level: level)
+    }
+
+    /// A recording started on the input `device` names: from now on the capsule says so when nothing is heard from it for
+    /// `NoSoundWatch.wait` seconds. Checked by the clock too, for an input that delivers nothing at all.
+    func watchSound(from device: @escaping @MainActor () -> String) {
+        soundCheck?.cancel()
+        soundWatch = NoSoundWatch()
+        soundWatchStart = ProcessInfo.processInfo.systemUptime
+        watchedDevice = device
+        silentDevice = nil
+        let work = DispatchWorkItem { [weak self] in self?.checkSound(level: nil) }
+        soundCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + NoSoundWatch.wait + 0.05, execute: work)
+    }
+
+    /// The recording is over (or never was): no more "No sound".
+    func stopWatchingSound() {
+        soundCheck?.cancel()
+        soundCheck = nil
+        let watched = watchedDevice != nil
+        watchedDevice = nil
+        guard silentDevice != nil else { return }
+        silentDevice = nil
+        if watched { AppLog.info("hud", "no-sound notice cleared: recording ended") }
+    }
+
+    private func checkSound(level: Float?) {
+        guard let deviceName = watchedDevice else { return }
+        switch soundWatch.update(level: level, at: ProcessInfo.processInfo.systemUptime - soundWatchStart) {
+        case .shown?:
+            let device = deviceName()
+            silentDevice = device
+            AppLog.info("hud", "no-sound notice shown: nothing from \(device.isEmpty ? "the input" : device) for \(Int(NoSoundWatch.wait))s")
+            let spoken = Self.noSound(from: device)
+            NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                                 userInfo: [.announcement: spoken, .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        case .cleared?:
+            silentDevice = nil
+            AppLog.info("hud", "no-sound notice cleared: sound arrived")
+        case nil:
+            break
+        }
+    }
+
+    /// "No sound from {device}" ("" for an input without a name).
+    static func noSound(from device: String) -> String {
+        guard !device.isEmpty else { return L("麦克风没有声音", "No sound from the microphone") }
+        let name = NoSoundWatch.displayName(device)
+        return L("\(name) 没有声音", "No sound from \(name)")
+    }
+
+    /// For the UI snapshots: the "No sound" line as it shows.
+    func showSilentDevice(_ device: String) {
+        silentDevice = device
     }
 
     func resetLevels() {
@@ -206,6 +276,7 @@ final class HUDController {
     func show(_ phase: HUDModel.Phase, autoHideAfter: Double? = nil) {
         hideWork?.cancel()
         if phase != .working { model.bar.stop() }
+        if phase != .recording { model.stopWatchingSound() }
         let starts = phase == .recording && model.phase != .recording
         // With Reduce Motion the capsule changes without its spring.
         withAnimation(Motion.reduced ? nil : Animation.spring(duration: 0.32, bounce: 0.18)) { model.phase = phase }
@@ -413,10 +484,13 @@ final class HUDController {
     private func updateMouse() {
         guard let panel else { return }
         var over = false
-        if panel.isVisible, model.phase.hasButtons, let frame = model.capsuleFrame {
-            let capsule = NSRect(x: panel.frame.minX + frame.minX, y: panel.frame.maxY - frame.maxY,
-                                 width: frame.width, height: frame.height)
-            over = capsule.contains(NSEvent.mouseLocation)
+        if panel.isVisible, model.phase.hasButtons {
+            // The capsule, and the "No sound" line with its Change.
+            for frame in [model.capsuleFrame, model.noticeFrame].compactMap({ $0 }) {
+                let rect = NSRect(x: panel.frame.minX + frame.minX, y: panel.frame.maxY - frame.maxY,
+                                  width: frame.width, height: frame.height)
+                if rect.contains(NSEvent.mouseLocation) { over = true }
+            }
         }
         if panel.ignoresMouseEvents == over { panel.ignoresMouseEvents = !over }
     }
@@ -450,6 +524,7 @@ struct HUDView: View {
                 if model.growsDown { preview }
             }
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.preview.isEmpty)
+            .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.silentDevice)
         }
         // The capsule's anchored edge stays where it was put (see `HUDController.place`); the preview, and a notice that
         // wraps, grow away from it: upwards at the bottom of the screen, downwards at the top.
@@ -469,6 +544,17 @@ struct HUDView: View {
                 .padding(.horizontal, 14)
                 .frame(height: 30)
                 .glassEffect(Self.glass, in: .capsule)
+                .transition(.opacity)
+        } else if model.phase == .recording, let device = model.silentDevice {
+            // In the preview's place (it's empty: nothing has been heard), in the notices' style.
+            NoSoundNotice(device: device) { model.onChangeMicrophone() }
+                .glassEffect(Self.glass, in: .capsule)
+                .onGeometryChange(for: CGRect.self) { proxy in
+                    proxy.frame(in: .global)
+                } action: { frame in
+                    model.noticeFrame = frame
+                }
+                .onDisappear { model.noticeFrame = nil }
                 .transition(.opacity)
         }
     }
@@ -792,6 +878,30 @@ private struct NoticeRow<Tint: ShapeStyle>: View {
             Text(text).lineLimit(3).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: 340)
+    }
+}
+
+/// "No sound from {device} · Change", while a recording hears nothing (see `NoSoundWatch`): one line, in the notices'
+/// style; the device's name gives way first. Change opens General › Microphone.
+private struct NoSoundNotice: View {
+    let device: String
+    let change: @MainActor () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "mic.slash.fill").foregroundStyle(.orange)
+            Text(HUDModel.noSound(from: device))
+                .lineLimit(1)
+            Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
+            Button(L("更换", "Change")) { change() }
+                .buttonStyle(.plain)
+                .fontWeight(.semibold)
+                .foregroundStyle(Brand.voice)
+                .fixedSize()
+                .accessibilityHint(L("换一个麦克风", "Choose another microphone"))
+        }
+        .frame(maxWidth: 380)
+        .noticeStyle()
     }
 }
 

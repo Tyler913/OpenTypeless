@@ -80,3 +80,14 @@ WO-61 (pause media), WO-57 (long-dictation eval, needs an API key), Judge 13b sh
 Version: **3.2.0** (three new features).
 
 Judge 13c (PR 101 before WO-62/65): macOS 8.09 → 8.30, Windows 7.70 → 8.04 (`reviews/round-13c-judge.md`).
+
+3.2.0 merged as PR 101 (Dec 20).
+
+## Round 15 (3.3.0, PR 102)
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-59 | The capsule says "No sound from {device} · Change" when nothing above the voice floor has come in 3 s into a recording; it clears at the first sound and never returns in that recording. Change cancels the recording and opens General › Microphone › Input device. `hud-nosound.png` on both apps; the other HUD pictures unchanged | feature |
+| WO-66 | Windows de/fr Apps rows, panel captions and status line wrap instead of trimming; "Check now" a bordered button with the same gap on both; macOS snapshot run writes `trimmed.txt`/`wordbreaks.txt` like Windows (report only); `hud-glass.png` in live runs | UI/CI |
+
+Version: **3.3.0** (a new feature, UI touch-ups).

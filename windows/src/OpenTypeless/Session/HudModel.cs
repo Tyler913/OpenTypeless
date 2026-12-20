@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.UI.Dispatching;
 using OpenTypeless.Services;
 using TypelessCore;
 
@@ -33,13 +35,104 @@ public sealed class HudModel
     public event Action? LevelsChanged;
     public event Action? PreviewChanged;
     public event Action? BadgeChanged;
+    public event Action? SilentDeviceChanged;
     /// <summary>The capsule's ✕, and its ■ while the text is on its way: the same as Esc.</summary>
     public event Action? CancelRequested;
     /// <summary>The capsule's ↑: ends the recording as letting go of the key would.</summary>
     public event Action? FinishRequested;
+    /// <summary>The "No sound" line's Change: opens General › Microphone.</summary>
+    public event Action? ChangeMicrophoneRequested;
 
     public void RequestCancel() => CancelRequested?.Invoke();
     public void RequestFinish() => FinishRequested?.Invoke();
+    public void RequestChangeMicrophone() => ChangeMicrophoneRequested?.Invoke();
+
+    private string? _silentDevice;
+    /// <summary>
+    /// The input a recording has heard nothing from, by name ("" when it has none), while the capsule's extra line says
+    /// so ("No sound from … · Change", see <see cref="NoSoundWatch"/>); null otherwise.
+    /// </summary>
+    public string? SilentDevice
+    {
+        get => _silentDevice;
+        private set
+        {
+            if (_silentDevice == value) return;
+            _silentDevice = value;
+            SilentDeviceChanged?.Invoke();
+        }
+    }
+
+    /// <summary>"No sound from {device}" ("" for an input without a name). The same texts as macOS.</summary>
+    public static string NoSound(string device)
+    {
+        if (device.Length == 0) return L("麦克风没有声音", "No sound from the microphone");
+        var name = NoSoundWatch.DisplayName(device);
+        return L($"{name} 没有声音", $"No sound from {name}");
+    }
+
+    private NoSoundWatch _soundWatch = new();
+    private readonly Stopwatch _soundClock = new();
+    /// <summary>The name of the input the recording runs on, asked only when the line shows; null while no recording is watched.</summary>
+    private Func<string>? _watchedDevice;
+    private DispatcherQueueTimer? _soundCheck;
+
+    /// <summary>
+    /// A recording started on the input <paramref name="device"/> names: from now on the capsule says so when nothing is
+    /// heard from it for <see cref="NoSoundWatch.Wait"/> seconds. Checked by the clock too, for an input that delivers
+    /// nothing at all.
+    /// </summary>
+    public void WatchSound(Func<string> device)
+    {
+        _soundWatch = new NoSoundWatch();
+        _soundClock.Restart();
+        _watchedDevice = device;
+        SilentDevice = null;
+        _soundCheck ??= CreateSoundCheck();
+        _soundCheck?.Stop();
+        _soundCheck?.Start();
+    }
+
+    private DispatcherQueueTimer? CreateSoundCheck()
+    {
+        if (DispatcherQueue.GetForCurrentThread() is not { } queue) return null;
+        var timer = queue.CreateTimer();
+        timer.IsRepeating = false;
+        timer.Interval = TimeSpan.FromSeconds(NoSoundWatch.Wait + 0.05);
+        timer.Tick += (_, _) => CheckSound(null);
+        return timer;
+    }
+
+    /// <summary>The recording is over (or never was): no more "No sound".</summary>
+    public void StopWatchingSound()
+    {
+        _soundCheck?.Stop();
+        var watched = _watchedDevice != null;
+        _watchedDevice = null;
+        if (SilentDevice == null) return;
+        SilentDevice = null;
+        if (watched) AppLog.Info("hud", "no-sound notice cleared: recording ended");
+    }
+
+    private void CheckSound(float? level)
+    {
+        if (_watchedDevice is not { } deviceName) return;
+        switch (_soundWatch.Update(level, _soundClock.Elapsed.TotalSeconds))
+        {
+            case NoSoundWatch.Change.Shown:
+                var device = deviceName();
+                SilentDevice = device;
+                AppLog.Info("hud", $"no-sound notice shown: nothing from {(device.Length == 0 ? "the input" : device)} for {(int)NoSoundWatch.Wait}s");
+                break;
+            case NoSoundWatch.Change.Cleared:
+                SilentDevice = null;
+                AppLog.Info("hud", "no-sound notice cleared: sound arrived");
+                break;
+        }
+    }
+
+    /// <summary>For the UI snapshots: the "No sound" line as it shows.</summary>
+    internal void ShowSilentDevice(string device) => SilentDevice = device;
 
     private string? _badge;
     /// <summary>The mode the dictation is in, when it isn't plain dictation ("→ EN" for a translation into English).</summary>
@@ -94,6 +187,7 @@ public sealed class HudModel
         Array.Copy(Levels, 1, Levels, 0, Levels.Length - 1);
         Levels[^1] = scaled;
         LevelsChanged?.Invoke();
+        CheckSound(level);
     }
 
     public void ResetLevels()

@@ -112,6 +112,14 @@ public partial class App : Application
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
         _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);
+        // The capsule's "No sound · Change": on its section, instead of the page's setup issue.
+        _controller.LandSettingsRequested += (pageName, section, row) =>
+        {
+            if (SettingsPageInfo.Parse(pageName) is not { } target) return;
+            _settingsWindow ??= new SettingsWindow(_controller);
+            _settingsWindow.Show(target, landsOnIssue: false, from: SettingsOpenSource.Link);
+            _settingsWindow.Land(new SettingsAnchor(target, section, row));
+        };
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
         // Launching the app again (Start menu, Explorer) shows Home, like reopening it on macOS.

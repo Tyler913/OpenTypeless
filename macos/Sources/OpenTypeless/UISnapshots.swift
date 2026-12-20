@@ -29,6 +29,13 @@ enum UISnapshots {
         if live { prepareLiveApp() }
         let dir = URL(fileURLWithPath: outputDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // WO-66: the off-screen pictures' texts that are cut off or broken inside a word, in trimmed.txt and
+        // wordbreaks.txt (report only, as on Windows). Before any view exists, so every probed text records itself.
+        if !live && !CommandLine.arguments.contains("--flicker") {
+            FitProbe.recording = true
+            FitProbe.directory = dir
+            FitProbe.write()
+        }
         let controller = SessionController()
         let original = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(original, forKey: AppLanguage.defaultsKey) }
@@ -205,17 +212,35 @@ enum UISnapshots {
             ("hud-preview", .recording, words, false),
             ("hud-top", .recording, words, true),
         ]
-        for (name, phase, preview, growsDown) in phases {
-            model.phase = phase
-            model.preview = preview
-            model.growsDown = growsDown
+        func saveHUD(_ name: String, height: CGFloat = 110) throws {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
                 LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
                 .environment(\.controlActiveState, .key))
-            try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: 110), to: dir.appendingPathComponent("\(name).png"))
+            try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: height), to: dir.appendingPathComponent("\(name).png"))
         }
+        for (name, phase, preview, growsDown) in phases {
+            model.phase = phase
+            model.preview = preview
+            model.growsDown = growsDown
+            try saveHUD(name)
+        }
+        // WO-66 (13b SF-10): in a live run, the capsule's real Liquid Glass over a fixed busy backdrop, which the other
+        // live hud-* pictures (over the bare desktop) and the off-screen ones (no glass at all) can't show.
+        if live {
+            model.phase = .recording
+            model.preview = words
+            model.growsDown = false
+            captureLiveGlass(model: model, to: dir.appendingPathComponent("hud-glass.png"))
+        }
+        // A recording that hears nothing: "No sound from … · Change" in the live preview's place (WO-59). Taller, as the
+        // panel is (`HUDController.size`): the line has the notices' padding.
+        model.phase = .recording
+        model.preview = ""
+        model.growsDown = false
+        model.showSilentDevice("MacBook Pro Microphone")
+        try saveHUD("hud-nosound", height: 124)
         if live { try checkPopover(controller: controller, dir: dir) }
         print("✓ snapshots in \(dir.path)")
     }
@@ -344,6 +369,7 @@ enum UISnapshots {
         navigation.land(on: landedAnchor)
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
+        FitProbe.reset()
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: settingsDefault),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -522,10 +548,21 @@ enum UISnapshots {
         return unsafeBitCast(symbol, to: WindowImageFn.self)
     }()
 
-    private static func capture(_ window: NSWindow, to url: URL) throws {
-        // kCGWindowListOptionIncludingWindow = 1 << 3, kCGWindowImageBoundsIgnoreFraming = 1 << 0
+    /// The window alone; with `below`, the window and everything on screen under it, cropped to the window's frame
+    /// (`captureLiveGlass`: the glass with what it is drawn over).
+    private static func capture(_ window: NSWindow, to url: URL, below: Bool = false) throws {
+        // kCGWindowListOptionIncludingWindow = 1 << 3, kCGWindowListOptionOnScreenBelowWindow = 1 << 2,
+        // kCGWindowImageBoundsIgnoreFraming = 1 << 0
+        var bounds = CGRect.null
+        if below {
+            // Global display coordinates have their origin at the top left of the first screen, AppKit's at its bottom left.
+            let top = NSScreen.screens.first?.frame.maxY ?? window.frame.maxY
+            let frame = window.frame
+            bounds = CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
+        }
+        let options: UInt32 = below ? (1 << 3) | (1 << 2) : 1 << 3
         guard let fn = windowImage,
-              let image = fn(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue() else {
+              let image = fn(bounds, options, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue() else {
             throw failure("Capture failed for \(url.lastPathComponent)")
         }
         let rep = NSBitmapImageRep(cgImage: image)
@@ -622,6 +659,55 @@ enum UISnapshots {
         }
     }
 
+    /// The HUD in a real borderless window over a window of the off-screen HUD pictures' gradient, with lines of text
+    /// across it, both at the screen's centre, captured with what is under it (WO-66). The window server draws the
+    /// glass, so it blurs and tints what is really behind it. Best effort: a picture that can't be taken is left out and
+    /// reported missing.
+    private static func captureLiveGlass(model: HUDModel, to url: URL) {
+        let size = NSSize(width: 420, height: 110)
+        guard let screen = NSScreen.main else {
+            print("\(url.lastPathComponent): no screen; left out")
+            return
+        }
+        let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.midY - size.height / 2,
+                           width: size.width, height: size.height)
+        let busy = ZStack {
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)
+            VStack(spacing: Space.xs) {
+                ForEach(0..<6) { index in
+                    Text("Weekly sync notes: the onboarding flow is done, the billing migration is on track.")
+                        .textStyle(index.isMultiple(of: 2) ? .headline : .body)
+                        .foregroundStyle(index.isMultiple(of: 2) ? Color.black : Color.white)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        let backdrop = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        backdrop.contentView = NSHostingView(rootView: busy)
+        backdrop.level = .floating
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = .floating
+        window.contentView = NSHostingView(rootView: HUDView(model: model))
+        backdrop.orderFrontRegardless()
+        window.orderFrontRegardless()
+        defer {
+            window.orderOut(nil)
+            backdrop.orderOut(nil)
+        }
+        pumpEvents(for: 0.9)
+        do {
+            try capture(window, to: url, below: true)
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); left out")
+        }
+    }
+
     /// The first view of `type` in `root`'s subtree, depth first.
     private static func descendant<T: NSView>(_ type: T.Type, of root: NSView?) -> T? {
         guard let root else { return nil }
@@ -671,6 +757,8 @@ enum UISnapshots {
     private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false,
                              scrolledToEnd: (size: NSSize, url: URL)? = nil) throws {
         guard let size = sizes.first?.size else { return }
+        // What the views laid out before this one placed isn't in its pictures.
+        FitProbe.reset()
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
@@ -733,6 +821,7 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
+        FitProbe.audit(picture: url.lastPathComponent)
     }
 
     /// The Settings page's scroll view in a snapshot of the sidebar beside the page: of the scroll views right of

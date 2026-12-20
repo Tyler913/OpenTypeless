@@ -373,10 +373,9 @@ private struct UpdatesSection: View {
             }
         case .idle, .upToDate, .failed:
             if !updater.isDevelopmentBuild {
+                // A bordered button, as Download… and Restart to update in the same place (round 13c SF-10, 13b SF-5):
+                // as a text link it read as the switch's label rather than an action of its own.
                 Button(L("检查更新", "Check now")) { updater.checkNow() }
-                    .buttonStyle(SheetLinkButtonStyle(style: .body))
-                    // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
-                    .padding(.trailing, Sheet.controlGap)
             }
         }
     }

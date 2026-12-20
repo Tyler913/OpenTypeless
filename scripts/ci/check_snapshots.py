@@ -51,7 +51,7 @@ import sys
 from PIL import Image, ImageChops, ImageStat
 
 PAGES = ("home", "general", "shortcut", "providers", "models", "style", "apps", "history")
-HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top")
+HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.
@@ -194,14 +194,15 @@ def inventory(language, live=False, used=False):
     `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` pictures but Home's and
     History's and without `warning-*` (a real window at the default size and at the size it opens at, `opening-*`, Home
     and History also at the minimum and wide; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar panel from a status item
-    (`popover-live.png`). `used`: en-light-used, which also has History on a long dictation (`history-long-*`)."""
+    (`popover-live.png`), and draws the HUD's real glass over a fixed busy backdrop (`hud-glass.png`, WO-66). `used`:
+    en-light-used, which also has History on a long dictation (`history-long-*`)."""
     return ([name for page in PAGES for name in settings_pictures(language, page, live, used)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
             + [f"scratchpad-{language}.png"]
             + [f"hud-{state}.png" for state in HUD_STATES]
-            + (["popover-live.png"] if live else []))
+            + (["popover-live.png", "hud-glass.png"] if live else []))
 
 
 def expected_files(language, live=False, used=False):

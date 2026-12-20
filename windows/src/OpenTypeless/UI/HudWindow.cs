@@ -61,6 +61,7 @@ public sealed class HudController
             return;
         }
         var starts = phase is HudPhase.Recording && Model.Phase is not HudPhase.Recording;
+        if (phase is not HudPhase.Recording) Model.StopWatchingSound();
         Model.Phase = phase;
         if (phase is HudPhase.Hidden)
         {
@@ -228,7 +229,10 @@ public sealed class HudController
 public sealed class HudWindow : Window
 {
     private const double HeightDips = 44;
-    /// <summary>Extra height for the live preview line above the waveform (below it when the capsule grows downwards).</summary>
+    /// <summary>
+    /// Extra height for the live preview line above the waveform (below it when the capsule grows downwards), or for the
+    /// "No sound from … · Change" line in its place.
+    /// </summary>
     private const double PreviewDips = 26;
     /// <summary>
     /// From the taskbar (as it always was) or the top of the work area to the capsule; from the line being typed into;
@@ -317,6 +321,7 @@ public sealed class HudWindow : Window
         _model.LevelsChanged += UpdateLevels;
         _model.PreviewChanged += OnPreviewChanged;
         _model.BadgeChanged += Render;
+        _model.SilentDeviceChanged += OnSilentDeviceChanged;
         _preview.Foreground = Ui.Secondary;
         _frame.ActualThemeChanged += (_, _) => OnThemeChanged();
         Render();
@@ -408,13 +413,24 @@ public sealed class HudWindow : Window
             _root.Padding = new Thickness(16, 0, 16, 0);
             row = NoticeRow(phase);
         }
+        _noSoundShown = ShowsNoSound;
+        FrameworkElement? line = null;
         if (ShowsPreview)
         {
             _preview.Text = _model.Preview;
+            line = _preview;
+        }
+        else if (_noSoundShown && _model.SilentDevice is { } silent)
+        {
+            // In the preview's place (it's empty: nothing has been heard), in the notices' style.
+            line = NoSoundRow(silent);
+        }
+        if (line != null)
+        {
             // On the side the capsule grows to: above the controls at the bottom of the screen, below them at the top.
             var stack = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            stack.Children.Add(GrowsDown ? row : _preview);
-            stack.Children.Add(GrowsDown ? _preview : row);
+            stack.Children.Add(GrowsDown ? row : line);
+            stack.Children.Add(GrowsDown ? line : row);
             _root.Children.Add(stack);
         }
         else
@@ -562,6 +578,62 @@ public sealed class HudWindow : Window
 
     private bool ShowsPreview => _model.Phase is HudPhase.Recording && _model.Preview.Length > 0;
     private bool _previewShown;
+    /// <summary>A recording that has heard nothing, with no preview to show: the "No sound" line instead (WO-59).</summary>
+    private bool ShowsNoSound => _model.Phase is HudPhase.Recording && _model.Preview.Length == 0 && _model.SilentDevice != null;
+    private bool _noSoundShown;
+
+    private void OnSilentDeviceChanged()
+    {
+        if (ShowsNoSound != _noSoundShown) Render();
+        if (_noSoundShown && _model.SilentDevice is { } device) Announce(HudModel.NoSound(device));
+    }
+
+    /// <summary>
+    /// "No sound from {device} · Change", while a recording hears nothing (see <see cref="NoSoundWatch"/>): one line, in
+    /// the notices' style; the device's name gives way first. Change opens General › Microphone.
+    /// </summary>
+    private StackPanel NoSoundRow(string device)
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(8, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        row.Children.Add(Ui.Icon(Glyphs.Microphone, 14, Palette.Brush(Tint.Orange), filled: true));
+        var message = Label(HudModel.NoSound(device));
+        message.MaxWidth = 290;
+        message.TextWrapping = TextWrapping.NoWrap;
+        message.TextTrimming = TextTrimming.CharacterEllipsis;
+        row.Children.Add(message);
+        var dot = Label("·");
+        dot.Foreground = Ui.Tertiary;
+        AutomationProperties.SetAccessibilityView(dot, AccessibilityView.Raw);
+        row.Children.Add(dot);
+        var changeText = Label(L("更换", "Change"));
+        changeText.FontWeight = FontWeights.SemiBold;
+        changeText.Foreground = Brand.VoiceBrush;
+        var change = new Grid
+        {
+            // Transparent rather than none, so the whole word takes the click.
+            Background = new SolidColorBrush(Colors.Transparent),
+            AllowFocusOnInteraction = false,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { changeText },
+        };
+        AutomationProperties.SetName(change, L("更换", "Change"));
+        AutomationProperties.SetHelpText(change, L("换一个麦克风", "Choose another microphone"));
+        change.PointerPressed += (_, _) => change.Opacity = 0.7;
+        change.PointerReleased += (_, _) => change.Opacity = 1;
+        change.PointerExited += (_, _) => change.Opacity = 1;
+        change.PointerCaptureLost += (_, _) => change.Opacity = 1;
+        change.Tapped += (_, args) =>
+        {
+            args.Handled = true;
+            _model.RequestChangeMicrophone();
+        };
+        row.Children.Add(change);
+        return row;
+    }
 
     private void OnPreviewChanged()
     {
@@ -706,7 +778,7 @@ public sealed class HudWindow : Window
     private void Resize()
     {
         _previewShown = ShowsPreview;
-        var heightDips = _previewShown ? HeightDips + PreviewDips : HeightDips;
+        var heightDips = _previewShown || _noSoundShown ? HeightDips + PreviewDips : HeightDips;
         // Unbounded height, so a notice that wraps reports all of its lines.
         _root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         var contentWidth = _root.DesiredSize.Width;

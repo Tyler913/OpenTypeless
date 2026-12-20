@@ -86,6 +86,8 @@ public sealed partial class SessionController
     public event Action? StateChanged;
     /// <summary>Asks the app to open the settings window (on a page, or null for the current one).</summary>
     public event Action<string?>? OpenSettingsRequested;
+    /// <summary>Asks the app to open the settings window on a page's section (and row): page, section, row.</summary>
+    public event Action<string, string, string?>? LandSettingsRequested;
 
     /// <summary>
     /// Where the dictation stands: whether one is recording or being processed, hands-free or held, in which mode, which
@@ -229,6 +231,7 @@ public sealed partial class SessionController
         // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
         hudModel.CancelRequested += EscapePressed;
         hudModel.FinishRequested += FinishPressed;
+        hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
     }
 
     private string? ChosenDeviceId => _settings.MicrophoneId.Length == 0 ? null : _settings.MicrophoneId;
@@ -531,6 +534,28 @@ public sealed partial class SessionController
     public void EscapePressed() => CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
 
     /// <summary>
+    /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
+    /// opens on General › Microphone.
+    /// </summary>
+    private void ChangeMicrophone()
+    {
+        AppLog.Info("hud", "no-sound notice: Change");
+        EscapePressed();
+        LandSettingsRequested?.Invoke("general", L("麦克风", "Microphone"), L("输入设备", "Input device"));
+    }
+
+    /// <summary>
+    /// The name of the input this recording runs on, from the list read off the UI thread (<see cref="MicrophoneList"/>):
+    /// the chosen one when it was opened, else the default; "" when it isn't known.
+    /// </summary>
+    private string RecordingMicrophoneName()
+    {
+        if (MicrophoneList.Last is not { } microphones) return "";
+        var opened = _openDeviceId is { } openedId ? microphones.All.FirstOrDefault(m => m.Id == openedId) : null;
+        return (opened ?? microphones.Default)?.Name ?? "";
+    }
+
+    /// <summary>
     /// Esc on a long recording: stop and insert nothing, but keep it. The rest is transcribed in the background
     /// (no clean-up), so the text is in History for a day, where it can also be re-transcribed.
     /// </summary>
@@ -707,6 +732,7 @@ public sealed partial class SessionController
         Hud.Model.ResetLevels();
         Hud.Model.Badge = null;
         Hud.Show(new HudPhase.Recording());
+        Hud.Model.WatchSound(RecordingMicrophoneName);
         PlaySound(Sounds.Kind.Start);
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.
         if (dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();

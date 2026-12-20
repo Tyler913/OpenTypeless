@@ -310,11 +310,13 @@ struct ModeTile: View {
                                 .textStyle(.headline)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .fitProbe(title, .headline)
                             Text(caption)
                                 .textStyle(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(2)
                                 .fixedSize(horizontal: false, vertical: true)
+                                .fitProbe(caption, .caption)
                         }
                         .padding(.vertical, Space.s)
                         Spacer(minLength: 0)

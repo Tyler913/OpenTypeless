@@ -430,9 +430,11 @@ public sealed class PopoverWindow : Window
                 },
             },
         };
-        var tip = Ui.Text(LiveLine(), TextRole.Caption, Ui.Secondary);
+        // Up to two lines, then trimmed (round 13c SF-10: German and French "0:07 · Relâchez pour terminer · Échap pou…"
+        // were cut at the panel's width; macOS shrinks its line to 80 % instead, which WinUI can't).
+        var tip = Ui.Text(LiveLine(), TextRole.Caption, Ui.Secondary, wrap: true);
         tip.TextTrimming = TextTrimming.CharacterEllipsis;
-        tip.MaxLines = 1;
+        tip.MaxLines = 2;
         if (State != SessionPhase.Idle) _liveLine = tip;
         var text = new StackPanel { Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Center, Children = { title, tip } };
         if (State == SessionPhase.Idle && TodaySummary() is { } today)
@@ -591,8 +593,9 @@ public sealed class PopoverWindow : Window
         var name = Ui.Text(title, TextRole.Body, wrap: true);
         name.MaxLines = 2;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
-        var state = Ui.Text(caption, TextRole.Caption, Ui.Secondary);
-        state.MaxLines = 1;
+        // The caption may take a second line too (round 13c SF-10: "Während du spr…" was cut), the row growing with it.
+        var state = Ui.Text(caption, TextRole.Caption, Ui.Secondary, wrap: true);
+        state.MaxLines = 2;
         state.TextTrimming = TextTrimming.CharacterEllipsis;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { name, state } };
         var content = new Grid { ColumnSpacing = Space.S };

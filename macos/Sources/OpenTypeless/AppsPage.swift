@@ -146,6 +146,7 @@ private struct AddAppRow: View {
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"), .detail)
                 }
                 Spacer(minLength: Space.l)
             }
@@ -160,7 +161,7 @@ private struct AddAppRow: View {
 }
 
 /// An app's row: its real icon at 24 (its monogram on a hue from its name until the icon is found, or when there's none),
-/// its name, and what its profile changes on one line in the secondary colour; a chevron at the end that turns down while
+/// its name, and what its profile changes on up to two lines in the secondary colour; a chevron at the end that turns down while
 /// its settings are open under it. Clicking it opens or closes them.
 private struct AppProfileRow: View {
     let profile: AppProfile
@@ -187,11 +188,14 @@ private struct AppProfileRow: View {
                         .foregroundStyle(Sheet.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
+                    // Up to two lines (round 13c SF-10: "Bereinigung: Normal · English · Eigene Vorlieben für…" was cut).
                     Text(AppProfileFold.summary(profile))
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(AppProfileFold.summary(profile), .detail)
                 }
                 Spacer(minLength: Space.l)
                 Image(systemName: "chevron.right")

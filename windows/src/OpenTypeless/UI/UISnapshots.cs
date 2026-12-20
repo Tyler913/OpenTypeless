@@ -218,6 +218,14 @@ public static class UISnapshots
                 await Task.Delay(600);
                 await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, name + ".png"), position == HudPosition.Top);
             }
+            // A recording that hears nothing: "No sound from … · Change" in the live preview's place (WO-59).
+            hud.Show(new HudPhase.Hidden());
+            hud.Position = () => HudPosition.Bottom;
+            hud.Model.Preview = "";
+            hud.Show(new HudPhase.Recording());
+            hud.Model.ShowSilentDevice("Microphone (Realtek(R) Audio)");
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-nosound" + ".png"), false);
             hud.Show(new HudPhase.Hidden());
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.

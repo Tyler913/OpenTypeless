@@ -165,3 +165,57 @@ public sealed class PauseTracker
         return false;
     }
 }
+
+/// <summary>
+/// Notices a recording that hears nothing: a muted microphone, a virtual device, a headset asleep. When no level has
+/// risen above the voice-activity floor (<see cref="VoiceActivity.MinimumThreshold"/>) <see cref="Wait"/> seconds after
+/// the recording started, the capsule says so; it stops saying so at the first level above the floor, and once anything
+/// has been heard it never says so again in that recording (a pause to think isn't a silent microphone). Times are
+/// seconds from the start of the recording. The same as the macOS <c>NoSoundWatch</c>; checked against
+/// testdata/voice-activity-cases.json. Not thread-safe.
+/// </summary>
+public sealed class NoSoundWatch
+{
+    public const double Wait = 3.0;
+    public const float Floor = VoiceActivity.MinimumThreshold;
+
+    public enum Change { Shown, Cleared }
+
+    /// <summary>Whether the "no sound" notice shows.</summary>
+    public bool IsShowing { get; private set; }
+    private bool _heard;
+
+    /// <summary>
+    /// The input's name as the one-line notice shows it: up to <paramref name="limit"/> characters, a longer one shortened
+    /// in the middle ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay. Counts
+    /// text elements, as Swift counts characters.
+    /// </summary>
+    public static string DisplayName(string device, int limit = 24)
+    {
+        var info = new System.Globalization.StringInfo(device);
+        var count = info.LengthInTextElements;
+        if (count <= limit || limit <= 2) return device;
+        var head = limit / 2;
+        var tail = limit - head - 1;
+        return info.SubstringByTextElements(0, head) + "…" + info.SubstringByTextElements(count - tail, tail);
+    }
+
+    /// <summary>
+    /// Takes the level of a block of audio delivered <paramref name="time"/> seconds in, or only the time
+    /// (<paramref name="level"/> null: a check by the clock, for a microphone that delivers nothing at all). Says when the
+    /// notice should show or go.
+    /// </summary>
+    public Change? Update(float? level, double time)
+    {
+        if (level is { } heardLevel && heardLevel > Floor)
+        {
+            _heard = true;
+            if (!IsShowing) return null;
+            IsShowing = false;
+            return Change.Cleared;
+        }
+        if (_heard || IsShowing || time < Wait) return null;
+        IsShowing = true;
+        return Change.Shown;
+    }
+}

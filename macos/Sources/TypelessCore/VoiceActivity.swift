@@ -119,3 +119,45 @@ public final class PauseTracker {
         return from < to && levels[from..<to].contains { $0 > threshold }
     }
 }
+
+/// Notices a recording that hears nothing: a muted microphone, a virtual device, AirPods asleep. When no level has risen
+/// above the voice-activity floor (`VoiceActivity.minimumThreshold`) `wait` seconds after the recording started, the
+/// capsule says so; it stops saying so at the first level above the floor, and once anything has been heard it never
+/// says so again in that recording (a pause to think isn't a silent microphone). Times are seconds from the start of
+/// the recording. The same as the Windows `NoSoundWatch`; checked against testdata/voice-activity-cases.json.
+public struct NoSoundWatch: Equatable {
+    public static let wait = 3.0
+    public static let floor = VoiceActivity.minimumThreshold
+
+    public enum Change: Equatable {
+        case shown, cleared
+    }
+
+    /// Whether the "no sound" notice shows.
+    public private(set) var isShowing = false
+    private var heard = false
+
+    public init() {}
+
+    /// The input's name as the one-line notice shows it: up to `limit` characters, a longer one shortened in the middle
+    /// ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay.
+    public static func displayName(_ device: String, limit: Int = 24) -> String {
+        guard device.count > limit, limit > 2 else { return device }
+        let head = limit / 2
+        return String(device.prefix(head)) + "…" + String(device.suffix(limit - head - 1))
+    }
+
+    /// Takes the level of a block of audio delivered `time` seconds in, or only the time (`level` nil: a check by the
+    /// clock, for a microphone that delivers nothing at all). Says when the notice should show or go.
+    public mutating func update(level: Float?, at time: Double) -> Change? {
+        if let level, level > Self.floor {
+            heard = true
+            guard isShowing else { return nil }
+            isShowing = false
+            return .cleared
+        }
+        guard !heard, !isShowing, time >= Self.wait else { return nil }
+        isShowing = true
+        return .shown
+    }
+}

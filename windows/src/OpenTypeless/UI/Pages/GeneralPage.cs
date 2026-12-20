@@ -11,9 +11,10 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// General, as the round 11 sheet (design-direction-round11.md §4, the mockup F-General): two columns on a wide window
-/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text, Microphone), the
-/// right how it behaves and the app itself (While recording, Preferences, Settings file, Updates); About is in the
-/// sidebar's foot since 3.0. Every setting is a row the settings search lands on, as on macOS.
+/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text), the right the
+/// microphone and how it behaves while you talk (Microphone, While recording, Preferences); the app itself (Settings file,
+/// Updates) closes the page, under whichever column ends higher (WO-54: the columns ended 100 apart), last in one column.
+/// About is in the sidebar's foot since 3.0. Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
@@ -154,7 +155,6 @@ public sealed class GeneralPage : PageBase
             Trailing = Sheet.NumberField(minutes, L("分钟", "min"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(minutes, L("单次最长录音", "Maximum recording"));
-        columns.Right.Add(recording);
 
         // Microphone: which input to record from, and a live level meter to check it hears you.
         _micPicker.SelectionChanged += (_, _) =>
@@ -191,7 +191,9 @@ public sealed class GeneralPage : PageBase
             Trailing = Toggle(_settings.KeepMicrophoneWarm, on => _settings.KeepMicrophoneWarm = on),
         });
         _tester.Changed += RefreshTester;
-        columns.Left.Add(_microphone);
+        // The right column (WO-54): the microphone, then what happens while you talk.
+        columns.Right.Add(_microphone);
+        columns.Right.Add(recording);
         RefreshMicrophones();
         RefreshTester();
 
@@ -255,10 +257,11 @@ public sealed class GeneralPage : PageBase
 
         // Settings file
         _settingsFile.Body.Add(SettingsFileRow());
-        columns.Right.Add(_settingsFile);
+        // The app itself closes the page (WO-54): under whichever column ends higher, last in one column.
+        columns.Last.Add(_settingsFile);
 
         // Updates, and diagnostics with them.
-        columns.Right.Add(_updates);
+        columns.Last.Add(_updates);
         _updater.Changed += RefreshUpdates;
         RefreshUpdates();
 
@@ -491,7 +494,10 @@ public sealed class GeneralPage : PageBase
                 return download;
             case Updater.UpdatePhase.Idle or Updater.UpdatePhase.UpToDate or Updater.UpdatePhase.Failed when !_updater.IsDevelopmentBuild:
                 // A text link (round 11 §2), beside the switch.
-                return Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
+                // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
+                var checkNow = Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
+                checkNow.Margin = new Thickness(-Space.XS, 0, Sheet.ControlGap - Space.XS, 0);
+                return checkNow;
             default:
                 return null;
         }

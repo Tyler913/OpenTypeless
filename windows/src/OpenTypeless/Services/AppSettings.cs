@@ -879,6 +879,28 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>For the UI snapshots: shows these profiles in place of the saved ones, which stay as they are.</summary>
     public void ShowSampleAppProfiles(IEnumerable<AppProfile> profiles) => _sampleProfiles = profiles.ToList();
 
+    /// <summary>
+    /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts
+    /// with. The apps are samples (never saved); the rest are stored settings (in the scenario's own data folder), so the
+    /// action returned puts them back once the pictures are taken. As macOS' <c>showCrowdedSamples</c>.
+    /// </summary>
+    public Action ShowCrowdedSamples(IEnumerable<string> vocabulary, List<LearnedTerm> learned, List<Snippet> snippets,
+                                     IEnumerable<AppProfile> profiles)
+    {
+        var saved = (Vocabulary, LearnedTerms, Snippets, _sampleProfiles);
+        Vocabulary = string.Join(", ", vocabulary);
+        LearnedTerms = learned;
+        Snippets = snippets;
+        ShowSampleAppProfiles(profiles);
+        return () =>
+        {
+            Vocabulary = saved.Vocabulary;
+            LearnedTerms = saved.LearnedTerms;
+            Snippets = saved.Snippets;
+            _sampleProfiles = saved._sampleProfiles;
+        };
+    }
+
     /// <summary>Common chat, mail and coding apps get the clean-up strength recommended for their kind (see <see cref="RecommendedApps"/>).</summary>
     public bool RecommendedAppSettings
     {

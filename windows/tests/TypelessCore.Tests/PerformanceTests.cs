@@ -194,6 +194,121 @@ public class PerformanceTests
             () => bytes = Enum.GetValues<HistoryExport.Format>().Sum(format => HistoryExport.Data(entries, format).Length));
         Assert.True(bytes > 0);
     }
+
+    /// <summary>
+    /// History at launch with 10,000 dictations kept (text is kept forever; WO-56), each about 2 KB of text: the UI
+    /// thread reads only the newest <see cref="HistoryLoading.FirstPage"/> (listing the folders, picking the newest and
+    /// decoding them), and the rest is read on a background thread, spread over the cores.
+    /// </summary>
+    [PerformanceFact]
+    public void HistoryLaunchWithTenThousandDictations()
+    {
+        var root = SeededHistory.Create(10_000);
+        try
+        {
+            List<string> others = [];
+            Performance.Measure("History launch: newest 200 of 10,000 dictations (UI thread)", budget: 150, () =>
+            {
+                var (first, rest) = HistoryLoading.Split(Directory.EnumerateDirectories(root).Select(Path.GetFileName)!);
+                var records = HistoryLoading.ConcurrentMap(first, name => SeededHistory.Read(Path.Combine(root, name)))
+                    .OfType<SeededHistory.Record>().OrderByDescending(r => r.Date).ToList();
+                Assert.Equal(HistoryLoading.FirstPage, records.Count);
+                others = rest;
+            });
+            Performance.Measure("History launch: the other 9,800 (background)", budget: 3000, () =>
+                Assert.Equal(9_800, HistoryLoading.ConcurrentMap(others, name => SeededHistory.Read(Path.Combine(root, name))).Count(r => r != null)), runs: 2);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    /// <summary>
+    /// History's search over 10,000 dictations of about 2 KB each (WO-56): folding them all once, the first time the page
+    /// is shown (off the UI thread); a rebuild after a new dictation; and a keystroke's search, debounced, also off it.
+    /// </summary>
+    [PerformanceFact]
+    public void SearchingTenThousandDictations()
+    {
+        var documents = Enumerable.Range(0, 10_000).Select(i =>
+        {
+            var (raw, cleaned) = SeededHistory.Texts(i);
+            return new HistorySearchIndex.Document(i.ToString(CultureInfo.InvariantCulture), [cleaned, raw]);
+        }).ToList();
+        var index = HistorySearchIndex.Empty;
+        Performance.Measure("History search: index 10,000 dictations (background)", budget: 2000,
+            () => index = HistorySearchIndex.Empty.Updated(documents), runs: 2);
+        var withNew = documents.Prepend(new HistorySearchIndex.Document("new", ["a brand new dictation"])).ToList();
+        Performance.Measure("History search: re-index after a new dictation (background)", budget: 100,
+            () => Assert.Equal(10_001, index.Updated(withNew).Count));
+        List<string>? found = null;
+        Performance.Measure("History search: a keystroke over 10,000 dictations", budget: 60, () =>
+        {
+            found = index.Matches("Budget 7");
+            Assert.NotNull(index.Matches("季度预算"));
+            Assert.NotNull(index.Matches("no such words anywhere"));
+        });
+        // "budget 7", "budget 70"…, "budget 7000"…: 1 + 10 + 100 + 1000 numbers start with 7.
+        Assert.Equal(1_111, found!.Count);
+    }
+}
+
+/// <summary>A History folder of seeded dictations, saved as the apps save them (<c>Sessions\&lt;id&gt;\session.json</c>).</summary>
+internal static class SeededHistory
+{
+    internal sealed class Record
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("id")] public string Id { get; set; } = "";
+        [System.Text.Json.Serialization.JsonPropertyName("date")] public DateTimeOffset Date { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("status")] public string Status { get; set; } = "";
+        [System.Text.Json.Serialization.JsonPropertyName("rawText")] public string RawText { get; set; } = "";
+        [System.Text.Json.Serialization.JsonPropertyName("polishedText")] public string? PolishedText { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("duration")] public double Duration { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("chunkTexts")] public Dictionary<int, string> ChunkTexts { get; set; } = new();
+    }
+
+    /// <summary>About 2 KB of text: a transcript and its clean-up of about 1,000 characters each, mixed Chinese and English.</summary>
+    public static (string Raw, string Cleaned) Texts(int i)
+    {
+        var raw = string.Concat(Enumerable.Range(0, 12).Select(n => $"嗯那个季度预算 budget {i} 我们下周再讨论 um the release plan part {n} ok "));
+        var cleaned = string.Concat(Enumerable.Range(0, 12).Select(n => $"季度预算（Budget {i}）下周再讨论。The release plan, part {n}. "));
+        return (raw, cleaned);
+    }
+
+    public static string Create(int count)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "history-" + Guid.NewGuid().ToString("N"));
+        var start = new DateTimeOffset(2026, 12, 19, 9, 0, 0, TimeSpan.Zero);
+        for (var i = 0; i < count; i++)
+        {
+            var date = start.AddMinutes(-17 * i);
+            var id = date.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + (i % 10_000).ToString("X4", CultureInfo.InvariantCulture);
+            var folder = Directory.CreateDirectory(Path.Combine(root, id)).FullName;
+            var (raw, cleaned) = Texts(i);
+            var json = new JsonObject
+            {
+                ["id"] = id, ["date"] = date.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+                ["status"] = "done", ["duration"] = 42.5, ["rawText"] = raw, ["polishedText"] = cleaned,
+                ["chunkTexts"] = new JsonObject { ["0"] = raw },
+                ["timing"] = new JsonObject { ["transcription"] = 0.8, ["polish"] = 1.2, ["polishModel"] = "google/gemini-3.8-flash" },
+            };
+            File.WriteAllText(Path.Combine(folder, "session.json"), json.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
+        return root;
+    }
+
+    public static Record? Read(string folder)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<Record>(File.ReadAllBytes(Path.Combine(folder, "session.json")));
+        }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>A test that only runs with OPENTYPELESS_PERF=1 (see <see cref="PerformanceTests"/>).</summary>

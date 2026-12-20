@@ -1,0 +1,26 @@
+{
+  "about": "WO-51: what a long settings list keeps while its search field holds text (ListFilter on both platforms). A row is kept when every word of the query is in its text, in any order, ignoring case, accents and width; spaces in the text don't count.",
+  "cases": [
+    {"text": "OpenAI", "query": "", "matches": true},
+    {"text": "OpenAI", "query": "   ", "matches": true},
+    {"text": "OpenAI", "query": "open", "matches": true},
+    {"text": "OpenAI", "query": "OPENAI", "matches": true},
+    {"text": "OpenAI", "query": "open ai", "matches": true},
+    {"text": "OpenAI", "query": "ai open", "matches": true},
+    {"text": "OpenAI", "query": "groq", "matches": false},
+    {"text": "LM Studio", "query": "lmstudio", "matches": true},
+    {"text": "LM Studio", "query": "studio lm", "matches": true},
+    {"text": "Alibaba Cloud Model Studio (Qwen)", "query": "qwen", "matches": true},
+    {"text": "Alibaba Cloud Model Studio (Qwen)", "query": "cloud qwen", "matches": true},
+    {"text": "Alibaba Cloud Model Studio (Qwen)", "query": "cloud kimi", "matches": false},
+    {"text": "智谱 GLM", "query": "智谱", "matches": true},
+    {"text": "智谱 GLM", "query": "glm", "matches": true},
+    {"text": "Café Müller", "query": "cafe", "matches": true},
+    {"text": "Café Müller", "query": "MULLER", "matches": true},
+    {"text": "ＧｉｔＨｕｂ", "query": "github", "matches": true},
+    {"text": "GitHub", "query": "ｇｉｔ", "matches": true},
+    {"text": "my email → name@example.com", "query": "example", "matches": true},
+    {"text": "Slack com.tinyspeck.slackmacgap", "query": "tinyspeck", "matches": true},
+    {"text": "Typeless", "query": "typeless x", "matches": false}
+  ]
+}

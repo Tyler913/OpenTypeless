@@ -80,12 +80,15 @@ struct HomePage: View {
         // (the figures as a strip) where the row is too narrow. The legend at the grid's header's end (§4.2).
         GoldenRow {
             StatTiles(settings: settings, navigation: navigation, all: all, todayTotals: todayTotals, month: month,
-                      wpm: wpm, streaks: streaks, spendHelp: spendHelp)
+                      wpm: wpm, spendHelp: spendHelp)
             SectionCard(title: L("活跃度", "Activity"), caption: Self.streakLine(streaks)) {
                 ActivityLegend()
             } content: {
+                // As tall as the figures beside it, the grid centred in the room under the title rather than leaving
+                // ~50 pt empty under it (WO-54).
                 ActivityHeatmap(ledger: ledger, today: today)
                     .padding(.horizontal, Space.l)
+                    .frame(maxHeight: .infinity)
                     .padding(.bottom, Space.l)
             }
         }
@@ -458,12 +461,17 @@ struct GoldenRow: Layout {
     }
 }
 
-/// Four tiles side by side, or two by two under `PageFrame.narrow`, each row as tall as its tallest, 16 apart.
+/// Four tiles side by side, or two by two under `PageFrame.narrow` or when four across would make a tile narrower than
+/// `minCell` (WO-63: a mode title that two lines can't hold), each row as tall as its tallest, 16 apart.
 private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
+    /// The narrowest a tile may be four across; 0 for no floor.
+    var minCell: CGFloat = 0
 
     private func columns(_ width: CGFloat, count: Int) -> Int {
-        max(1, width < PageFrame.narrow ? min(2, count) : count)
+        let all = max(1, width < PageFrame.narrow ? min(2, count) : count)
+        if minCell > 0, all > 2, cellWidth(width, columns: all) < minCell { return min(2, count) }
+        return all
     }
 
     private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
@@ -518,7 +526,6 @@ private struct StatTiles: View {
     let todayTotals: UsageTotals
     let month: UsageTotals
     let wpm: Int
-    let streaks: (current: Int, longest: Int)
     let spendHelp: String
     @State private var showsSpend = false
     /// The width the tiles have, which picks the tiles or the strip.
@@ -621,11 +628,12 @@ private struct StatTiles: View {
 
     private var wordsLabel: String { L("总字数", "Words dictated") }
     private var wordsValue: String { UsageFormat.count(all.words) }
+    /// The month's words; today's are the tooltip (WO-52: "today" is the Dictations tile's line).
     private var wordsTrend: String {
-        L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today")
+        L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month")
     }
     private var wordsHelp: String {
-        L("本月 \(UsageFormat.count(month.words))", "\(UsageFormat.count(month.words)) this month")
+        L("今天 \(UsageFormat.count(todayTotals.words))", "\(UsageFormat.count(todayTotals.words)) today")
     }
 
     private var speedLabel: String { L("说话速度", "Speaking speed") }
@@ -641,20 +649,20 @@ private struct StatTiles: View {
 
     private var dictationsLabel: String { L("听写次数", "Dictations") }
     private var dictationsValue: String { UsageFormat.count(all.dictations) }
-    /// The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
+    /// Today's dictations; the month's are the tooltip. The streak is the Activity card's caption alone (WO-52: it was
+    /// said twice).
     private var dictationsTrend: String {
-        streaks.current > 0
-            ? L("连续 \(streaks.current) 天", "\(streaks.current)-day streak")
-            : L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days")
+        L("今天 \(UsageFormat.count(todayTotals.dictations))", "\(UsageFormat.count(todayTotals.dictations)) today")
     }
     private var dictationsHelp: String {
-        streaks.current > 0 ? L("最长连续 \(streaks.longest) 天", "Longest streak \(streaks.longest) days") : ""
+        L("本月 \(UsageFormat.count(month.dictations))", "\(UsageFormat.count(month.dictations)) this month")
     }
 
     private var monthLabel: String { L("本月", "This month") }
     private var monthValue: String { UsageFormat.spend(month.cost) }
     private var monthTrend: String? {
-        settings.activeSpendLimit == nil && month.cost > 0 ? SpendSplit.text(month) : nil
+        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Clean-u…").
+        settings.activeSpendLimit == nil && month.cost > 0 ? ListLine.wrappingBetweenItems(SpendSplit.text(month)) : nil
     }
 }
 
@@ -676,7 +684,11 @@ private struct StatColumn<Accessory: View>: View {
             FigureText(value: value, style: .stat)
                 .minimumScaleFactor(0.6)
             if let trend {
-                Text(trend).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
+                // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
+                Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                    .lineLimit(opens ? 3 : 2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             accessory
         }
@@ -785,7 +797,7 @@ private struct ModesRow: View {
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid {
+            TileGrid(minCell: ModeTile.minWidth(titles: HomeMode.allCases.map(\.title))) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {
@@ -1002,6 +1014,10 @@ struct DictationTips: View {
 
     var layout: Layout = .rows
 
+    /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
+    /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
+    @State private var titleHeights: [Int: CGFloat] = [:]
+
     private struct Tip {
         let symbol: String
         /// The outline symbol, for the columns.
@@ -1052,6 +1068,8 @@ struct DictationTips: View {
                                 Text(tip.title)
                                     .textStyle(.headline)
                                     .fixedSize(horizontal: false, vertical: true)
+                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights[index] = $0 }
+                                    .frame(minHeight: titleHeights.values.max() ?? 0, alignment: .topLeading)
                                 Text(tip.subtitle)
                                     .textStyle(.caption)
                                     .foregroundStyle(.secondary)
@@ -1226,21 +1244,6 @@ private struct RecentDictations: View {
     }
 }
 
-/// A dictation's text on one line, its lines joined by " · " and a list's bullets dropped, so a dictated list reads as
-/// its items rather than "… - Update the changelog - Tag the build" (WO-39).
-private func recentLine(_ text: String) -> String {
-    text.split(whereSeparator: \.isNewline)
-        .map { line -> String in
-            var item = line.trimmingCharacters(in: .whitespaces)
-            for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
-                item = String(item.dropFirst(bullet.count))
-            }
-            return item
-        }
-        .filter { !$0.isEmpty }
-        .joined(separator: " · ")
-}
-
 /// One row, 44 tall: the text in `body`; at the end when it was said and how long it took in `caption`, which the copy
 /// glyph replaces under the pointer and turns into a check once copied.
 private struct RecentDictationRow: View {
@@ -1250,7 +1253,7 @@ private struct RecentDictationRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Text(recentLine(record.outputText))
+            Text(record.outputText.asListLine)
                 .textStyle(.body)
                 .foregroundStyle(.primary)
                 .lineLimit(1)

@@ -166,7 +166,9 @@ public sealed class StatTile : UserControl
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
         if (help != null) head.Children.Add(new HelpTip(help, label));
         _value = FigureRuns.Text(value, TextRole.Stat);
-        _trend.MaxLines = 1;
+        // Up to two lines rather than an ellipsis (WO-52).
+        _trend.TextWrapping = TextWrapping.Wrap;
+        _trend.MaxLines = 2;
         _trend.TextTrimming = TextTrimming.CharacterEllipsis;
         Trend = trend;
         var stack = new StackPanel { Spacing = Space.XS, Children = { head, _value, _trend } };
@@ -190,7 +192,7 @@ public sealed class StatTile : UserControl
 }
 
 /// <summary>
-/// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on one line, the chord or
+/// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on up to two lines, the chord or
 /// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
 /// and a switch at the end with no On/Off text. The switch is the setting itself: the page sets
 /// <see cref="Switch"/>'s IsOn and handles its Toggled as the setting's own row does. Clicking the rest of the tile calls
@@ -211,7 +213,9 @@ public sealed class ModeTile : UserControl
         var icon = Ui.Icon(glyph ?? PageHue.Glyph(page), IconSize.Large, PageHue.Brush(page));
         icon.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Headline);
-        name.MaxLines = 1;
+        // Two lines (WO-63): even "Learn my style" was cut at 1180, and German and French titles at every size.
+        name.MaxLines = 2;
+        name.TextWrapping = TextWrapping.Wrap;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         _caption.MaxLines = 2;
         _caption.TextWrapping = TextWrapping.WrapWholeWords;
@@ -252,6 +256,22 @@ public sealed class ModeTile : UserControl
 
     /// <summary>The chord or state under the title.</summary>
     public string Caption { set => _caption.Text = value; }
+
+    /// <summary>The switch's own width once its On/Off room is taken back (<see cref="CardRow.AlignSwitchEdge"/>): its track.</summary>
+    private const double SwitchWidth = 40;
+
+    /// <summary>
+    /// The narrowest a tile keeps each of <paramref name="titles"/> whole on at most two lines (WO-63), for Home's four
+    /// across: the card's insets and border, the glyph, the two gaps and the switch, and of the widest title its widest
+    /// word or a little over half of it. macOS: <c>ModeTile.minWidth(titles:)</c>.
+    /// </summary>
+    public static double MinWidth(IEnumerable<string> titles)
+    {
+        var like = Ui.Text("", TextRole.Headline);
+        var text = titles.Select(title => Math.Max(TextFit.Width(like, TypelessCore.RowFit.WidestWord(title)), Math.Ceiling(TextFit.Width(like, title) * 0.55)))
+            .DefaultIfEmpty(0).Max();
+        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + SwitchWidth + Math.Ceiling(text);
+    }
 
     /// <summary>
     /// The glyph, then the title over the caption in the width that's left (a Grid, not a horizontal StackPanel, which
@@ -636,7 +656,7 @@ public static class SetupSteps
 /// <summary>
 /// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
 /// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
-/// title, and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -694,8 +714,11 @@ public sealed class SetupChecklist : UserControl
     {
         var mark = Mark(item.State);
         var title = Ui.Text(item.Title, TextRole.Body, item.State == StepState.Done ? Ui.Secondary : Ui.Primary);
-        title.MaxLines = 1;
+        // Two lines (WO-63): "Aucune clé API pour OpenRouter" was cut at every size.
+        title.MaxLines = 2;
+        title.TextWrapping = TextWrapping.WrapWholeWords;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.Margin = new Thickness(0, Space.XS, 0, Space.XS);
         title.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {
@@ -819,13 +842,9 @@ public static class StrengthText
         {
             for (var i = 0; i < segments.Count; i++)
             {
-                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text };
-                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed)
-                {
-                    run.Foreground = Sheet.SecondaryBrush;
-                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
-                }
-                text.Inlines.Add(run);
+                // The words struck, the spaces round them plain, as History draws them.
+                if (segments[i].Kind == TypelessCore.CleanupDiff.Kind.Removed) HistoryPage.AddStruck(text.Inlines, segments[i].Text, Sheet.SecondaryBrush);
+                else text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = segments[i].Text });
                 if (HistoryPage.GapAfter(segments, i)) text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = " " });
             }
         }

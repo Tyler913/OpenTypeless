@@ -248,7 +248,10 @@ struct StatTile<Accessory: View>: View {
                 }
                 FigureText(value: value, style: .stat)
                 if let trend {
-                    Text(trend).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    // Up to two lines rather than an ellipsis (WO-52).
+                    Text(trend).textStyle(.caption).foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 accessory
             }
@@ -302,7 +305,11 @@ struct ModeTile: View {
                             .frame(width: IconSize.hero, height: IconSize.hero)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title).textStyle(.headline).lineLimit(1)
+                            // Two lines (WO-63): "Auswahl bearbeiten", "Modifier la sélection" were cut at 1180.
+                            Text(title)
+                                .textStyle(.headline)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(caption)
                                 .textStyle(.caption)
                                 .foregroundStyle(.secondary)
@@ -324,6 +331,18 @@ struct ModeTile: View {
             .padding(.horizontal, Space.l)
             .frame(maxWidth: .infinity, minHeight: style.height)
         }
+    }
+
+    /// The mini switch's track (`InkSwitchStyle`).
+    private static let switchWidth: CGFloat = 26
+
+    /// The narrowest a tile keeps each of `titles` whole on at most two lines (WO-63), for `TileGrid`'s four across: the
+    /// tile's insets, glyph, gaps and switch, and of the widest title its widest word or a little over half of it.
+    static func minWidth(titles: [String]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
+        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
+        let text = titles.map { max(width(RowFit.widestWord($0)), ceil(width($0) * 0.55)) }.max() ?? 0
+        return Space.l * 2 + IconSize.hero + Space.m * 2 + switchWidth + text
     }
 }
 
@@ -603,8 +622,8 @@ enum SetupStep: CaseIterable {
 }
 
 /// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
-/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title, and
-/// its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
+/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
+/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -637,7 +656,10 @@ struct SetupChecklist: View {
                     Text(item.title)
                         .textStyle(.body)
                         .foregroundStyle(item.state == .done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
-                        .lineLimit(1)
+                        // Two lines (WO-63): "Kein API-Schlüssel für OpenRouter" was cut at every size.
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, Space.xs)
                     Spacer(minLength: Space.s)
                     if item.state != .done, let title = item.actionTitle, let action = item.action {
                         Button(title, action: action).controlSize(.small)

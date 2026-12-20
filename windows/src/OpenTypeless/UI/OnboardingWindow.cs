@@ -594,7 +594,7 @@ public sealed class OnboardingWindow : Window
         {
             Children =
             {
-                ModelRow(Glyphs.Speech, L("语音转文字", "Speech-to-text"), stt, _provider),
+                ModelRow(Glyphs.Speech, L("语音转文字", "Speech to text"), stt, _provider),
                 new CardDivider { Inset = CardRow.TextInsetWithIcon },
                 ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },
@@ -1145,20 +1145,30 @@ internal sealed class BeforeAfter : UserControl
         var line = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         Ui.Style(line, TextRole.Body);
         line.Foreground = Ui.Secondary;
-        // A removed run of whitespace goes with the word before it, so each step strikes a word or a mark.
+        // Each step strikes a removed run's words or mark; the whitespace round them stays plain (round 13a: "~~um so ~~I").
         var step = 0;
+        void Add(string text, int at)
+        {
+            if (text.Length == 0) return;
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = text };
+            _runs.Add((run, at));
+            line.Inlines.Add(run);
+        }
         foreach (var segment in CleanupDiff.Diff(raw, cleaned) ?? new List<CleanupDiff.Segment> { new(CleanupDiff.Kind.Same, raw) })
         {
             if (segment.Kind == CleanupDiff.Kind.Added) continue;
-            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
-            var at = 0;
             if (segment.Kind == CleanupDiff.Kind.Removed)
             {
-                if (segment.Text.Trim().Length > 0) step++;
-                at = Math.Max(step, 1);
+                var (lead, body, trail) = CleanupDiff.StrikeParts(segment.Text);
+                if (body.Length > 0) step++;
+                Add(lead, 0);
+                Add(body, step);
+                Add(trail, 0);
             }
-            _runs.Add((run, at));
-            line.Inlines.Add(run);
+            else
+            {
+                Add(segment.Text, 0);
+            }
         }
         _steps = step;
 
@@ -1170,8 +1180,11 @@ internal sealed class BeforeAfter : UserControl
 
         var card = Card.Feature(new StackPanel { Spacing = Space.M, Children = { Row(Glyphs.Speech, Brand.VoiceFillBrush, line), _cleaned } });
         card.Width = CardWidth;
-        card.MinHeight = CardHeight;
         card.HorizontalAlignment = HorizontalAlignment.Center;
+        // The card hugs its two lines (WO-54: a 132 minimum on the card left ~55 empty under them); the room stays round
+        // it, the card centred in it, as macOS' frame does, so the step doesn't move as the cleaned line slides in.
+        card.VerticalAlignment = VerticalAlignment.Center;
+        MinHeight = CardHeight;
         Content = card;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(this, $"{raw} → {cleaned}");
 

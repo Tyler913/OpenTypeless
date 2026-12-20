@@ -101,12 +101,24 @@ public sealed class HistoryPage : PageBase
     private string _size = "…";
     /// <summary>"Recordings: 1 month" at the end of the list's foot, opening the choices.</summary>
     private readonly TextBlock _retention = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    /// <summary>The waveform before "1 month" in the foot's short form, which keeps the subject (WO-52).</summary>
+    private readonly FontIcon _retentionIcon = Ui.Icon(Glyphs.Speech, IconSize.Small, Sheet.SecondaryBrush);
     private readonly ContentControl _content = new()
     {
         HorizontalContentAlignment = HorizontalAlignment.Stretch,
         VerticalContentAlignment = VerticalAlignment.Stretch,
     };
     private readonly DispatcherQueueTimer _searchDelay;
+    /// <summary>
+    /// The search's index (WO-56), or its build: each build starts from the one before it, off the UI thread, so only what
+    /// changed is folded again, and a search runs over it off the UI thread too.
+    /// </summary>
+    private Task<HistorySearchIndex> _indexing = Task.FromResult(HistorySearchIndex.Empty);
+    /// <summary>The IDs of the dictations the search found; null while the box is empty (or before the first search answers).</summary>
+    private HashSet<string>? _matches;
+    /// <summary>Counts the searches, so one that answers after a newer one started is dropped.</summary>
+    private int _searchGeneration;
+    private bool _closed;
     /// <summary>
     /// The list is bound to <see cref="_entries"/> and updated in place, so only the rows on screen exist, a new or
     /// changed dictation redraws just its row, and the list keeps its scroll position and selection.
@@ -217,11 +229,11 @@ public sealed class HistoryPage : PageBase
 
         InstallHead();
         Fill.Children.Add(_content);
-        // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses.
+        // A new search rebuilds the whole list, so a burst of typing does that once, when it pauses (WO-56: 120 ms, as on macOS).
         _searchDelay = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _searchDelay.Interval = TimeSpan.FromMilliseconds(150);
+        _searchDelay.Interval = TimeSpan.FromMilliseconds(120);
         _searchDelay.IsRepeating = false;
-        _searchDelay.Tick += (_, _) => Render();
+        _searchDelay.Tick += (_, _) => _ = RunSearch(rebuild: true);
         _search.TextChanged += (_, _) =>
         {
             _searchDelay.Stop();
@@ -235,11 +247,13 @@ public sealed class HistoryPage : PageBase
         if (Content is Panel { Background: null } root) root.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         DragOver += OnDragOver;
         Drop += OnDrop;
+        Reindex();
         Render();
     }
 
     protected override void OnClosed()
     {
+        _closed = true;
         _searchDelay.Stop();
         RecordingPlayer.Shared.Stop();
         _history.Changed -= OnHistoryChanged;
@@ -248,7 +262,10 @@ public sealed class HistoryPage : PageBase
 
     private void OnHistoryChanged()
     {
+        Reindex();
         Update();
+        // A search finds the new and changed dictations at once, without the pause.
+        if (_search.Text.Trim().Length > 0) _ = RunSearch(rebuild: false);
         RefreshStorage();
     }
 
@@ -340,7 +357,7 @@ public sealed class HistoryPage : PageBase
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.S,
-                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe File…"), TextRole.RowTitle) },
+                Children = { Ui.Icon(Glyphs.OpenFile, IconSize.Regular), Ui.Text(L("转写文件…", "Transcribe file…"), TextRole.RowTitle) },
             },
         };
         ToolTipService.SetToolTip(transcribe, L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -367,8 +384,8 @@ public sealed class HistoryPage : PageBase
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes ("128
     /// dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it (no fill or border
     /// until the pointer is over it). The count and the size are the facts and always show whole (round 11a): where
-    /// "Recordings: 1 month" doesn't fit beside them, the menu says only "1 month" (<see cref="FitFooter"/>), its name
-    /// and tooltip "Keep recordings". On the title's edge, as the hairlines above it.
+    /// "Recordings: 1 month" doesn't fit beside them, the menu says "1 month" after a waveform (<see cref="FitFooter"/>,
+    /// WO-52), its name "Keep recordings" and its tooltip the whole line. On the title's edge, as the hairlines above it.
     /// </summary>
     private Grid Footer()
     {
@@ -410,10 +427,17 @@ public sealed class HistoryPage : PageBase
         if (_footerRow is not { ActualWidth: > 0 } row || _retentionButton is not { } button) return;
         var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
         _retention.Text = RetentionLine(_settings.HistoryRetention);
+        _retentionIcon.Visibility = Visibility.Collapsed;
+        ToolTipService.SetToolTip(button, L("保留录音", "Keep recordings"));
         _storage.Measure(unbounded);
         button.Measure(unbounded);
         if (_storage.DesiredSize.Width + row.ColumnSpacing + button.DesiredSize.Width > row.ActualWidth)
+        {
+            // The short form keeps its subject: a waveform before "1 month", the whole line on its tooltip (WO-52).
             _retention.Text = _settings.HistoryRetention.Label();
+            _retentionIcon.Visibility = Visibility.Visible;
+            ToolTipService.SetToolTip(button, RetentionLine(_settings.HistoryRetention));
+        }
     }
 
     /// <summary>"Recordings: 1 month" (Chinese: "录音保存 1 个月"); "Don't keep recordings" says itself.</summary>
@@ -428,9 +452,12 @@ public sealed class HistoryPage : PageBase
     private DropDownButton RetentionButton()
     {
         _retention.Text = RetentionLine(_settings.HistoryRetention);
+        _retentionIcon.VerticalAlignment = VerticalAlignment.Center;
+        _retentionIcon.Visibility = Visibility.Collapsed;
+        _retention.VerticalAlignment = VerticalAlignment.Center;
         var button = new DropDownButton
         {
-            Content = _retention,
+            Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { _retentionIcon, _retention } },
             Padding = new Thickness(Space.XS, 2, Space.XS, 2),
             Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
             BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
@@ -547,17 +574,56 @@ public sealed class HistoryPage : PageBase
 
     // MARK: List
 
-    private List<DictationRecord> Filtered
+    /// <summary>
+    /// What the list shows: every dictation, or what the search found (see <see cref="RunSearch"/>). While a new search runs
+    /// the last one's finds stay; after a change to the history the search runs again at once.
+    /// </summary>
+    private List<DictationRecord> Filtered =>
+        _matches is { } matches ? _history.Records.Where(r => matches.Contains(r.Id)).ToList() : _history.Records.ToList();
+
+    /// <summary>Rebuilds the search's index for the history as it is now, off the UI thread.</summary>
+    private void Reindex()
     {
-        get
+        var documents = _history.Records.Select(SearchDocument).ToList();
+        Task<HistorySearchIndex>? previous = _indexing;
+        _indexing = Task.Run(async () =>
         {
-            var needle = _search.Text.Trim();
-            if (needle.Length == 0) return _history.Records.ToList();
-            return _history.Records.Where(r => r.OutputText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.FinalText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.RawText.Contains(needle, StringComparison.CurrentCultureIgnoreCase)
-                                                || r.SourceName?.Contains(needle, StringComparison.CurrentCultureIgnoreCase) == true).ToList();
+            var basis = await previous!;
+            // Let go of the build before, so the chain of builds doesn't keep every index alive.
+            previous = null;
+            return basis.Updated(documents);
+        });
+    }
+
+    /// <summary>What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.</summary>
+    private static HistorySearchIndex.Document SearchDocument(DictationRecord record)
+    {
+        var texts = new List<string>(4);
+        foreach (var text in new[] { record.OutputText, record.FinalText, record.RawText, record.SourceName ?? "" })
+        {
+            if (text.Length > 0 && !texts.Contains(text)) texts.Add(text);
         }
+        return new HistorySearchIndex.Document(record.Id, texts);
+    }
+
+    /// <summary>
+    /// Searches for what the box holds, off the UI thread, then shows what it found: the list from scratch for a new
+    /// search (<paramref name="rebuild"/>), or changed in place after a change to the history. A search that answers after
+    /// a newer one started is dropped; an empty box shows everything.
+    /// </summary>
+    private async Task RunSearch(bool rebuild)
+    {
+        var generation = ++_searchGeneration;
+        var needle = _search.Text.Trim();
+        HashSet<string>? found = null;
+        if (needle.Length > 0)
+        {
+            var indexing = _indexing;
+            found = await Task.Run(async () => (await indexing).Matches(needle)?.ToHashSet(StringComparer.Ordinal));
+            if (generation != _searchGeneration || _closed) return;
+        }
+        _matches = found;
+        if (rebuild) Render(); else Update();
     }
 
     /// <summary>"Today", "Yesterday", "Fri, Sep 26" (with the year when it isn't this year).</summary>
@@ -605,11 +671,25 @@ public sealed class HistoryPage : PageBase
         UpdateSubtitle();
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
         _export.IsEnabled = records.Count > 0 && !_exporting;
+        var wanted = Entries(records);
         _syncing = true;
-        Sync(_entries, Entries(records));
+        if (Math.Abs(wanted.Count - _entries.Count) > LargeChange)
+        {
+            // The rest of the history read in after launch (WO-56): thousands of inserts one at a time would each tell the
+            // list; a new collection tells it once.
+            _entries = new ObservableCollection<Entry>(wanted);
+            _list.ItemsSource = _entries;
+        }
+        else
+        {
+            Sync(_entries, wanted);
+        }
         _syncing = false;
         SelectAndShow(records);
     }
+
+    /// <summary>More entries than this coming or going at once replace the list's collection rather than change it in place.</summary>
+    private const int LargeChange = 200;
 
     /// <summary>
     /// The first run, built like Windows' and macOS' empty states: the brand mark's bars, 72 px in the tertiary colour, a
@@ -980,7 +1060,8 @@ public sealed class HistoryPage : PageBase
                 }
                 else if (!comparison.IsCompletedSuccessfully || comparison.Result is not { } segments)
                 {
-                    // Nothing to compare when it's too long: the raw transcript is all there is.
+                    // Nothing to compare when it's too long (past CleanupDiff.MaxCells: two texts of some 20,000 characters
+                    // that differ throughout, rare): the raw transcript is all there is.
                     selector.SelectedItem = rawItem;
                     selector.IsEnabled = false;
                     shown.Child = new StackPanel
@@ -1036,19 +1117,21 @@ public sealed class HistoryPage : PageBase
         for (var i = 0; i < segments.Count; i++)
         {
             var segment = segments[i];
-            var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
             if (segment.Kind == CleanupDiff.Kind.Removed)
             {
-                run.Foreground = Ui.Secondary;
-                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough;
+                AddStruck(text.Inlines, segment.Text, Ui.Secondary);
             }
-            else if (segment.Kind == CleanupDiff.Kind.Added)
+            else
             {
-                // Underlined on an amber tint: crimson read as an error (round 9 judge).
-                run.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
-                added.Add((offset, segment.Text.Length));
+                var run = new Microsoft.UI.Xaml.Documents.Run { Text = segment.Text };
+                if (segment.Kind == CleanupDiff.Kind.Added)
+                {
+                    // Underlined on an amber tint: crimson read as an error (round 9 judge).
+                    run.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+                    added.Add((offset, segment.Text.Length));
+                }
+                text.Inlines.Add(run);
             }
-            text.Inlines.Add(run);
             offset += segment.Text.Length;
             if (GapAfter(segments, i))
             {
@@ -1084,6 +1167,27 @@ public sealed class HistoryPage : PageBase
         var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
         return view;
+    }
+
+    /// <summary>
+    /// A removed run as runs: its words struck through in <paramref name="foreground"/>, the whitespace it starts and
+    /// ends with plain (<see cref="CleanupDiff.StrikeParts"/>; round 13a: "~~um so ~~I" ran into the next word). The
+    /// same characters as the run, so offsets after it don't move. As macOS' attributed text.
+    /// </summary>
+    internal static void AddStruck(Microsoft.UI.Xaml.Documents.InlineCollection inlines, string text, Microsoft.UI.Xaml.Media.Brush foreground)
+    {
+        var (lead, body, trail) = CleanupDiff.StrikeParts(text);
+        if (lead.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = lead });
+        if (body.Length > 0)
+        {
+            inlines.Add(new Microsoft.UI.Xaml.Documents.Run
+            {
+                Text = body,
+                Foreground = foreground,
+                TextDecorations = global::Windows.UI.Text.TextDecorations.Strikethrough,
+            });
+        }
+        if (trail.Length > 0) inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = trail });
     }
 
     /// <summary>
@@ -1149,7 +1253,7 @@ public sealed class HistoryPage : PageBase
     private static string Preview(DictationRecord record)
     {
         // A dictated list reads as its items, as on Home ("release: · Update the changelog · Tag the build").
-        if (record.OutputText.Length > 0) return HomePage.RecentLine(record.OutputText);
+        if (record.OutputText.Length > 0) return ListLine.Of(record.OutputText);
         return record.Status switch
         {
             DictationStatus.Recording => L("正在录音…", "Recording…"),
@@ -1863,7 +1967,7 @@ public sealed class HistoryPage : PageBase
             var dialog = new ContentDialog
             {
                 XamlRoot = XamlRoot,
-                Title = L("转写文件", "Transcribe Files"),
+                Title = L("转写文件", "Transcribe files"),
                 Content = content,
                 PrimaryButtonText = L("开始转写", "Transcribe"),
                 CloseButtonText = L("取消", "Cancel"),

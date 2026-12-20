@@ -29,6 +29,16 @@ History at the minimum and wide from the real window (round 9, WO-42), checked l
 Models is also captured with clean-up on a provider that has no key (`warning-<lang>-models`, at the default size, not
 in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size of
 the page's `settings-*` picture.
+
+The pages whose lists grow with the user's data (Providers, Vocabulary & Style, Apps) are also captured wide with far
+more in their lists than anyone starts with (`crowded-<lang>-<page>`, in English, not in a live run; WO-51), so a judge
+sees every list stay bounded. Each must be the size of the page's `wide-*` picture.
+
+Every Settings page is also captured at the size the app really opens at, 1180 × 760 (`default-<lang>-<page>`, before
+its `settings-*` picture, not in a live run; WO-55): the two columns the owner sees first. Its width is checked as
+`narrow-*`'s is. On Windows the wide pictures must now be really wide (at least 1400 px at 1x): CI raises the runner's
+display and the snapshot run lets the window grow past the screen (WO-55), so Windows' two columns are pictured too. The
+Windows run also writes `trimmed.txt`, every text cut off with "…" in each picture (see run_snapshots.py).
 """
 import argparse
 from pathlib import Path
@@ -48,24 +58,29 @@ CLOSE_BUTTON_RADIUS = 2
 NOT_KEY = "not key"
 
 
-# Every Settings page is captured after a resize, in one window: laid out wide, then at the default size
-# (`settings-*`), then at the minimum (`narrow-*`). Home and History are also kept wide (`wide-*`). The sizes at 1x,
-# in points / DIP: wide 1600 × 1000, default 960 × 660, minimum 860 × 540, the same on both platforms.
+# Every Settings page is captured after a resize, in one window: laid out wide (`wide-*`), then at the size the app
+# opens at (`default-*`, WO-55), then at the one-column size the older pictures call the default (`settings-*`), then at
+# the minimum (`narrow-*`). The sizes at 1x, in points / DIP: wide 1600 × 1000, opening 1180 × 760, one column
+# 960 × 660, minimum 860 × 540, the same on both platforms.
 # - macOS draws the window's content at exactly that size: narrow is 860 × scale (± 2 px), wide at least 1600 × scale.
 # - Windows sizes the whole window and captures the area inside its frame, about 16 px narrower at 100 %: narrow is
-#   between (860 − 24) × scale and 860 × scale + 2. The runner's small screen may clamp the wide size, so wide only has
-#   to be at least 1000 × scale (the default is about 944). UISnapshots.cs logs the sizes it got in window-sizes.txt.
+#   between (860 − 24) × scale and 860 × scale + 2, and `default-*` the same way round 1180. Wide has to be at least
+#   1400 × scale (WO-55: before, the runner's 1024 × 768 screen clamped it to about 1012, under the two columns' width,
+#   so Windows' two-column pages were never pictured; CI now raises the display, and the snapshot run lets the window
+#   grow past the screen). UISnapshots.cs logs the sizes it got in window-sizes.txt.
 WIDE_PAGES = ("home", "history")
 NARROW_WIDTH = 860
 WIDE_WIDTH = 1600
+OPENING_WIDTH = 1180  # `default-*` (WO-55): SettingsWindowSize.opening, SettingsWindow's 1180 × 760
+OPENING_HEIGHT = 760
 SIZE_TOLERANCE = 2  # pixels
 WINDOWS_FRAME = 24  # pixels at 1x: the most the Windows frame may take off the window's width
-WINDOWS_WIDE_WIDTH = 1000
+WINDOWS_WIDE_WIDTH = 1400
 # - macOS draws the content at exactly the window's height too: 660 at the default size, 540 at the minimum, 1000 wide,
 #   × scale (± 2 px). A taller picture means a view reported a minimum height that pushed the window open (WO-18 R1: an
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
-MAC_HEIGHTS = {"settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "warning": 660}
+MAC_HEIGHTS = {"default": OPENING_HEIGHT, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "crowded": 1000, "warning": 660}
 # The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
 # too (WO-26), from the real window.
 FIND_PICTURES = ("search", "landed")
@@ -87,6 +102,16 @@ BOTTOM_DIFFERENCE = 2.0
 LINKS_PAGE = "shortcut"
 LINKS_LANGUAGES = ("de", "fr")
 
+# The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
+# (`crowded-<lang>-<page>.png`: 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps, eleven providers), right
+# after the page's `wide-*` picture, in English (light, dark and the seeded light scenario; not live), so a judge sees
+# that every list stays bounded and the columns keep their proportions. Checked to be the size of the page's `wide-*`.
+CROWDED_PAGES = ("providers", "style", "apps")
+CROWDED_LANGUAGES = ("en",)
+
+# The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
+OPENING_PREFIX = "default"
+
 # Models with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step that
 # is set up (`warning-<lang>-models.png`, at the default size, right after the page's other pictures). Every off-screen
 # scenario, not live. Checked to be the size of the page's `settings-*` picture: the same window, another setting.
@@ -98,19 +123,26 @@ def has_bottom(language, live=False):
     return not live and language in BOTTOM_LANGUAGES
 
 
+def has_crowded(language, live=False):
+    """Whether a scenario of `language` captures the pages with growing lists crowded (`crowded-*`, WO-51)."""
+    return not live and language in CROWDED_LANGUAGES
+
+
 def has_links(language, live=False):
     """Whether a scenario of `language` captures the Shortcut page's links at the minimum size (`links-*`)."""
     return not live and language in LINKS_LANGUAGES
 
 
 def settings_pictures(language, page, live=False):
-    """A page's Settings pictures, in reading order: the default size, scrolled to its end (the long pages, in English
+    """A page's Settings pictures, in reading order: the size the app opens at (`default-*`, off screen), the
+    one-column size, scrolled to its end (the long pages, in English
     and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
     History), then Models with its warning (`warning-*`).
 
     A `--live` run captures the real window at the size it opens at, and Home and History also at the minimum and wide
     (round 9, WO-42), resizing the real window."""
-    names = [f"settings-{language}-{page}.png"]
+    names = [] if live else [f"{OPENING_PREFIX}-{language}-{page}.png"]
+    names.append(f"settings-{language}-{page}.png")
     if has_bottom(language, live) and page in BOTTOM_PAGES:
         names.append(f"bottom-{language}-{page}.png")
     if not live or page in WIDE_PAGES:
@@ -121,6 +153,8 @@ def settings_pictures(language, page, live=False):
     # live, only Home and History are resized.
     if not live or page in WIDE_PAGES:
         names.append(f"wide-{language}-{page}.png")
+    if has_crowded(language, live) and page in CROWDED_PAGES:
+        names.append(f"crowded-{language}-{page}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")
@@ -192,12 +226,13 @@ def scale_of(default_width):
     return max(0.25, round(default_width / SETTINGS_WIDTH * 4) / 4)
 
 
-def narrow_range(scale, platform):
-    """The widths (lowest, highest) a `narrow-*` picture may have, in pixels."""
-    high = round(NARROW_WIDTH * scale) + SIZE_TOLERANCE
+def narrow_range(scale, platform, width=NARROW_WIDTH):
+    """The widths (lowest, highest) a `narrow-*` picture may have, in pixels (`width`: another window width in points,
+    checked the same way: OPENING_WIDTH for `default-*`)."""
+    high = round(width * scale) + SIZE_TOLERANCE
     if platform == "windows":
-        return round((NARROW_WIDTH - WINDOWS_FRAME) * scale), high
-    return round(NARROW_WIDTH * scale) - SIZE_TOLERANCE, high
+        return round((width - WINDOWS_FRAME) * scale), high
+    return round(width * scale) - SIZE_TOLERANCE, high
 
 
 def wide_minimum(scale, platform):
@@ -222,6 +257,12 @@ def size_errors(widths, language, platform):
             if not low <= narrow <= high:
                 errors.append(f"{narrow_name}: {narrow} px wide, not the minimum ({low}–{high} px at {scale:g}×): "
                               "the window wasn't shrunk to its minimum before the capture")
+        opening_name = f"{OPENING_PREFIX}-{language}-{page}.png"
+        if (opening := widths.get(opening_name)) is not None:
+            low, high = narrow_range(scale, platform, OPENING_WIDTH)
+            if not low <= opening <= high:
+                errors.append(f"{opening_name}: {opening} px wide, not the size the app opens at ({low}–{high} px at "
+                              f"{scale:g}×): the window wasn't resized to 1180 × 760 before the capture")
         links_name = f"links-{language}.png"
         if page == LINKS_PAGE and (links := widths.get(links_name)) is not None:
             low, high = narrow_range(scale, platform)
@@ -231,12 +272,14 @@ def size_errors(widths, language, platform):
         wide_name = f"wide-{language}-{page}.png"
         if (wide := widths.get(wide_name)) is not None and wide < (least := wide_minimum(scale, platform)):
             errors.append(f"{wide_name}: {wide} px wide, less than {least} px at {scale:g}×: "
-                          "the window wasn't widened before the capture")
+                          "the window wasn't widened before the capture"
+                          + (" (on Windows: the runner's display wasn't raised, see window-sizes.txt)"
+                             if platform == "windows" else ""))
     return errors
 
 
 def height_errors(sizes, language, platform):
-    """Each macOS Settings picture (`settings-*`, `bottom-*`, `narrow-*`, `wide-*`, `links-*`) not as tall as its window
+    """Each macOS Settings picture (`default-*`, `settings-*`, `bottom-*`, `narrow-*`, `wide-*`, `links-*`) not as tall as its window
     was sized (see MAC_HEIGHTS; `links-*` as `narrow-*`). `sizes`: the decoded pictures' (width, height) by name. The scale is read from the page's
     default-size picture. Windows: none."""
     if platform != "macos":
@@ -374,6 +417,22 @@ def landed_errors(directory, language, live=False):
     return []
 
 
+def crowded_errors(sizes, language, live=False):
+    """Each `crowded-*` picture (WO-51) not the size of its page's `wide-*` picture, ± SIZE_TOLERANCE: the same wide
+    window, with more data. `sizes`: the decoded pictures' (width, height) by name; a missing one is left to `check`."""
+    if not has_crowded(language, live):
+        return []
+    errors = []
+    for page in CROWDED_PAGES:
+        wide, crowded = f"wide-{language}-{page}.png", f"crowded-{language}-{page}.png"
+        if (first := sizes.get(wide)) is None or (second := sizes.get(crowded)) is None:
+            continue
+        if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(first, second)):
+            errors.append(f"{crowded}: {second[0]}×{second[1]}, not the size of {wide} ({first[0]}×{first[1]}): "
+                          "it isn't the same wide window")
+    return errors
+
+
 def check(directory, language, live=False, platform=None):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
     default the one this runs on."""
@@ -411,7 +470,8 @@ def check(directory, language, live=False, platform=None):
     widths = {name: size[0] for name, size in sizes.items()}
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
-            + landed_errors(directory, language, live) + warning_errors(directory, language, live))
+            + landed_errors(directory, language, live) + warning_errors(directory, language, live)
+            + crowded_errors(sizes, language, live))
 
 
 def main():

@@ -160,6 +160,102 @@ struct PerformanceTests {
         }
         XCTAssertTrue(bytes > 0)
     }
+
+    /// History at launch with 10,000 dictations kept (text is kept forever; WO-56), each about 2 KB of text: the main
+    /// thread reads only the newest `HistoryLoading.firstPage` (listing the folders, picking the newest and decoding
+    /// them), and the rest is read on a background thread, spread over the cores.
+    @Test func historyLaunchWithTenThousandDictations() throws {
+        let root = try SeededHistory.create(10_000)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var others: [String] = []
+        Performance.measure("History launch: newest 200 of 10,000 dictations (UI thread)", budget: 150) {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: root.path)) ?? []
+            let split = HistoryLoading.split(names)
+            let records = HistoryLoading.concurrentMap(split.first) { SeededHistory.read(root.appendingPathComponent($0)) }
+                .compactMap { $0 }.sorted { $0.date > $1.date }
+            #expect(records.count == HistoryLoading.firstPage)
+            others = split.others
+        }
+        Performance.measure("History launch: the other 9,800 (background)", budget: 3000, runs: 2) {
+            let rest = HistoryLoading.concurrentMap(others) { SeededHistory.read(root.appendingPathComponent($0)) }
+            #expect(rest.compactMap { $0 }.count == 9_800)
+        }
+    }
+
+    /// History's search over 10,000 dictations of about 2 KB each (WO-56): folding them all once, the first time the page
+    /// is shown (off the main thread); a rebuild after a new dictation; and a keystroke's search, debounced, also off it.
+    @Test func searchingTenThousandDictations() {
+        let documents = (0..<10_000).map { i in
+            let sample = SeededHistory.texts(i)
+            return HistorySearchIndex.Document(id: String(i), texts: [sample.cleaned, sample.raw])
+        }
+        var index = HistorySearchIndex()
+        Performance.measure("History search: index 10,000 dictations (background)", budget: 2000, runs: 2) {
+            index = HistorySearchIndex().updated(documents)
+        }
+        let withNew = [HistorySearchIndex.Document(id: "new", texts: ["a brand new dictation"])] + documents
+        Performance.measure("History search: re-index after a new dictation (background)", budget: 100) {
+            #expect(index.updated(withNew).count == 10_001)
+        }
+        var found: [String]?
+        Performance.measure("History search: a keystroke over 10,000 dictations", budget: 60) {
+            found = index.matches("Budget 7")
+            #expect(index.matches("季度预算") != nil)
+            #expect(index.matches("no such words anywhere") != nil)
+        }
+        // "budget 7", "budget 70"…, "budget 7000"…: 1 + 10 + 100 + 1000 numbers start with 7.
+        #expect(found?.count == 1_111)
+    }
+}
+
+/// A History folder of seeded dictations, saved as the apps save them (`Sessions/<id>/session.json`).
+enum SeededHistory {
+    struct Record: Codable {
+        let id: String
+        let date: Date
+        let status: String
+        let rawText: String
+        let polishedText: String?
+        let duration: Double
+        let chunkTexts: [Int: String]
+    }
+
+    /// About 2 KB of text: a transcript and its clean-up of about 1,000 characters each, mixed Chinese and English.
+    static func texts(_ i: Int) -> (raw: String, cleaned: String) {
+        let raw = (0..<12).map { "嗯那个季度预算 budget \(i) 我们下周再讨论 um the release plan part \($0) ok " }.joined()
+        let cleaned = (0..<12).map { "季度预算（Budget \(i)）下周再讨论。The release plan, part \($0). " }.joined()
+        return (raw, cleaned)
+    }
+
+    static func create(_ count: Int) throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("history-" + UUID().uuidString, isDirectory: true)
+        let start = Date(timeIntervalSince1970: 1_797_670_800)
+        let names = DateFormatter()
+        names.locale = Locale(identifier: "en_US_POSIX")
+        names.timeZone = TimeZone(identifier: "UTC")
+        names.dateFormat = "yyyyMMdd-HHmmss"
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        for i in 0..<count {
+            let date = start.addingTimeInterval(-17 * 60 * Double(i))
+            let id = names.string(from: date) + "-" + String(format: "%04X", i % 10_000)
+            let folder = root.appendingPathComponent(id, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let sample = texts(i)
+            let record = Record(id: id, date: date, status: "done", rawText: sample.raw, polishedText: sample.cleaned, duration: 42.5,
+                                chunkTexts: [0: sample.raw])
+            try encoder.encode(record).write(to: folder.appendingPathComponent("session.json"))
+        }
+        return root
+    }
+
+    static func read(_ folder: URL) -> Record? {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let data = try? Data(contentsOf: folder.appendingPathComponent("session.json")) else { return nil }
+        return try? decoder.decode(Record.self, from: data)
+    }
 }
 
 enum Performance {

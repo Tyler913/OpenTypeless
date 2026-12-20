@@ -96,8 +96,11 @@ enum UISnapshots {
                     // `--bottom`: the long pages at the default size scrolled to their end too, right after their
                     // first screen (check_snapshots.py checks that the two differ).
                     let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil
+                    // WO-55: at the size the window really opens at (1180 × 760) too, between wide and the one-column
+                    // size: the two columns the owner sees first.
                     try save(NSHostingView(rootView: view), sizes: [
                         (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
+                        (settingsOpening, dir.appendingPathComponent("default-" + name)),
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
@@ -119,6 +122,7 @@ enum UISnapshots {
                     }
                 }
             }
+            if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
                 // missing, and the rest of the live run goes on.
@@ -150,10 +154,13 @@ enum UISnapshots {
                 let scratchpad = ScratchpadWindowController.makeWindow(store: store, model: model)
                 scratchpad.center()
                 try showAndCapture(scratchpad, to: scratchpadURL)
+            } else if captureScratchpadWindow(store: store, model: model, to: scratchpadURL) {
+                // WO-55: the real window, its title bar and toolbar (New note, Copy, Delete) in the picture.
             } else {
                 // The window's two panes side by side, built like the settings pages above: the split view
                 // controller's own view, moved into another window, drew nothing but a gradient. The sidebar at the
-                // width the window opens with (`makeWindow`'s minimumThickness).
+                // width the window opens with (`makeWindow`'s minimumThickness). Only when the window server
+                // couldn't capture the real window.
                 let view = HStack(spacing: 0) {
                     ScratchpadSidebar(store: store, model: model).frame(width: 220)
                     Divider()
@@ -402,6 +409,60 @@ enum UISnapshots {
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
     static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .apps] // Models fits one screen since round 11
 
+    /// `--crowded` (WO-51; run_snapshots.py passes it in the English scenarios): `crowdedPages` are also captured wide
+    /// with far more in their lists than anyone starts with, as `crowded-<lang>-<page>.png`, so a judge sees that every
+    /// list stays bounded. Not in a `--live` run.
+    static var crowded: Bool { CommandLine.arguments.contains("--crowded") && !live }
+
+    /// The pages with lists that grow with the user's data (check_snapshots.py's CROWDED_PAGES).
+    static let crowdedPages: [SettingsPage] = [.providers, .style, .apps]
+
+    /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's
+    /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
+    nonisolated(unsafe) static var crowdedProviders: Set<ProviderID> = []
+
+    /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
+    /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let terms = ["Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
+                     "Linear", "Vercel", "Supabase", "Tailwind", "TypeScript", "WebAssembly", "Grafana", "Prometheus",
+                     "Terraform", "Datadog", "Sentry", "Cloudflare", "Redis", "Kafka", "GraphQL", "Svelte", "Next.js",
+                     "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
+                     "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
+                     "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
+                     "Hong Tyler", "欧阳娜娜", "罗技", "张小龙", "小红书"]
+        let now = Date()
+        let learned = (0..<14).map { index in
+            LearnedTerm(term: terms[index * 3 % terms.count], heardAs: ["\(terms[index * 3 % terms.count].lowercased()) one"],
+                        date: now.addingTimeInterval(-Double(index) * 86_400))
+        }
+        let snippets = (1...14).map { index in
+            Snippet(id: "crowded-snippet-\(index)", trigger: "snippet \(index)",
+                    expansion: "The text snippet \(index) puts in, on one line or several.")
+        }
+        let apps = ["Slack", "Mail", "Terminal", "Messages", "WeChat", "Notion", "Linear", "Figma", "Xcode", "Safari",
+                    "Chrome", "Arc", "Telegram", "Discord", "Zoom", "Teams", "Outlook", "Obsidian", "Cursor", "VS Code",
+                    "Pages", "Keynote", "Notes", "Reminders"]
+        let profiles = apps.enumerated().map { index, name in
+            AppProfile(id: "crowded-app-\(index)", app: "com.example.\(name.lowercased().replacingOccurrences(of: " ", with: ""))",
+                       name: name, pressEnter: index % 3 == 0)
+        }
+        let restore = settings.showCrowdedSamples(vocabulary: terms, learned: learned, snippets: snippets, profiles: profiles)
+        crowdedProviders = [.openai, .groq, .deepseek, .gemini, .anthropic, .mistral, .xai, .dashscope, .zhipu, .moonshot]
+        defer {
+            restore()
+            crowdedProviders = []
+            settings.showSampleAppProfiles(sampleAppProfiles)
+        }
+        for page in crowdedPages {
+            let navigation = SettingsNavigation()
+            navigation.page = page
+            try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                     to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
+        }
+    }
+
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;
     /// check_snapshots.py's WIDE_PAGES): `wide-<lang>-<page>.png`, `narrow-<lang>-<page>.png`.
     static let liveResizedPages: [SettingsPage] = [.home, .history]
@@ -438,6 +499,31 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
+    }
+
+    /// The off-screen run's Scratchpad picture (WO-55): the real window (`ScratchpadWindowController.makeWindow`) with its
+    /// chrome, the title bar and the toolbar's New note, Copy and Delete, which a view drawn off screen leaves out. The
+    /// window is shown on screen for a moment and captured by the window server without its shadow
+    /// (`CGWindowListCreateImage`, as the live run does). The app is asked to be active so the window looks as it does
+    /// in use, but the picture is taken either way. False, with nothing written, when the window server can't capture
+    /// it: the caller then draws the two panes off screen, as before.
+    private static func captureScratchpadWindow(store: ScratchpadStore, model: ScratchpadModel, to url: URL) -> Bool {
+        let window = ScratchpadWindowController.makeWindow(store: store, model: model)
+        if let forced = NSApp.appearance { window.appearance = forced }
+        window.center()
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
+        if !NSApp.isActive { NSApp.activate() }
+        pumpEvents(for: 1.5, until: { NSApp.isActive && window.isKeyWindow })
+        pumpEvents(for: 0.6)
+        print("\(url.lastPathComponent): the real window, app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
+        do {
+            try capture(window, to: url)
+            return true
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); drawn off screen without the window's chrome")
+            return false
+        }
     }
 
     /// What a live run's error says when a window wasn't key: run_snapshots.py looks for it in the app's output, since
@@ -532,9 +618,11 @@ enum UISnapshots {
     }
 
     /// The Settings window's sizes the off-screen pictures go through (`SettingsWindowController.makeWindow`): wide (a
-    /// maximised large display), the size it opens at, and its minimum (`contentMinSize`). check_snapshots.py checks
-    /// the pictures' widths against these.
+    /// maximised large display), the size it opens at (`default-*`, WO-55), the one-column size the older pictures call
+    /// the default (`settings-*`; the live run's real windows open at it), and its minimum (`contentMinSize`).
+    /// check_snapshots.py checks the pictures' widths against these.
     static let settingsWide = NSSize(width: 1600, height: 1000)
+    static let settingsOpening = SettingsWindowSize.opening
     static let settingsDefault = NSSize(width: 960, height: 660)
     static let settingsMinimum = NSSize(width: 860, height: 540)
 

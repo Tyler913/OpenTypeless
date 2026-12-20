@@ -194,7 +194,10 @@ struct ShortcutPage: View {
                 })
             }
         }
-        return CardSection(title: L("听写快捷键", "Dictation shortcut")) {
+        // What the key can be, under the section that sets it (round 13a: it hung under How it works).
+        return CardSection(title: L("听写快捷键", "Dictation shortcut"),
+                           footer: L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）",
+                                     "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)")) {
             ShortcutRow(title: L("开始听写", "Start dictating"), actions: actions, revealed: true) {
                 if recording {
                     RecordingChip()
@@ -356,13 +359,11 @@ struct ShortcutPage: View {
 
     // MARK: How it works and the options (right)
 
-    /// How the dictation key works, as a legend: hold, tap, Esc, each with its keys at the row's end; what the key can be
-    /// under them. (What the round 9 hero said in a line, and its "?" at length.)
+    /// How the dictation key works, as a legend: hold, tap, Esc, each with its keys at the row's end. (What the round 9
+    /// hero said in a line, and its "?" at length.) What the key can be is the Dictation shortcut section's footer.
     private var usageSection: some View {
         let caps = settings.hotkey.keyCaps
-        return CardSection(title: L("用法", "How it works"),
-                           footer: L("可以是单个修饰键（如 Fn、右 ⌘），也可以是组合键（如 ⌥ Space、F5）",
-                                     "A single modifier (Fn, right ⌘…) or a combination (⌥ Space, F5…)")) {
+        return CardSection(title: L("用法", "How it works")) {
             CardRow(title: L("按住说话", "Hold to talk"),
                     subtitle: L("按住快捷键说话，松开后自动整理并插入到光标处", "Hold the shortcut while you speak; release to clean up and insert")) {
                 KeyCaps(caps: caps).accessibilityHidden(true)

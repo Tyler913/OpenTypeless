@@ -860,6 +860,9 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
     var help: String? = nil
+    /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
+    /// rather than its ideal width.
+    var growsTrailing = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -878,7 +881,9 @@ struct CardRow<Trailing: View>: View {
     /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
     /// `CardDivider`'s. At least 36 tall.
     private var sheetRow: some View {
-        HStack(spacing: 0) {
+        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
+            RowLayout.titleProbe(title, style: .rowTitle)
+            RowLayout.wordProbe(title, style: .rowTitle)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 5) {
                     Text(title)
@@ -897,8 +902,7 @@ struct CardRow<Trailing: View>: View {
                         .help(subtitle)
                 }
             }
-            Spacer(minLength: Space.l)
-            trailing
+            HStack(spacing: 0) { trailing }
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
@@ -912,20 +916,23 @@ struct CardRow<Trailing: View>: View {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 5) {
-                    Text(title).textStyle(.body)
-                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+            RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
+                RowLayout.titleProbe(title, style: .body)
+                RowLayout.wordProbe(title, style: .body)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(title).textStyle(.body)
+                        if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .textStyle(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .textStyle(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                HStack(spacing: 0) { trailing }
             }
-            Spacer(minLength: Space.m)
-            trailing
         }
         .padding(.horizontal, RowMetrics.inset)
         .padding(.vertical, RowMetrics.verticalPadding)
@@ -933,6 +940,113 @@ struct CardRow<Trailing: View>: View {
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
+    }
+}
+
+/// A settings row's title and the control at its end (WO-63): side by side, the title's text leading and the control
+/// trailing, both centred; or, when beside the control the title would get less than it asks for
+/// (`RowFit.titleNeed`: all of a short title, the widest word and 120 of a long one), the control on a line of its own
+/// under the title, at its leading edge, so a title never breaks inside a word ("Nettoy / er avec / l'IA" beside four
+/// segments). Its subviews are the title's two hidden probes (`titleProbe`, `wordProbe`: the title on one line and its
+/// widest word, in the title's style), the text, and the control (one view: `CardRow` wraps its trailing in an `HStack`). The same on
+/// Windows (`CardRow.MeasureOverride`).
+struct RowLayout: Layout {
+    /// Between the title and the control beside it.
+    var gap: CGFloat
+    /// The room the title's "?" takes beside it (0 with none).
+    var helpRoom: CGFloat
+    /// Whether the control is offered what the title leaves (up to its own maximum) rather than its ideal width.
+    var growsTrailing = false
+    /// Between the title and the control under it.
+    var stackedGap: CGFloat = Space.s
+
+    /// The "?" (a 13 pt symbol) and its gap of 5.
+    static let helpTipRoom: CGFloat = 22
+
+    /// The first hidden view the layout measures the title by: the whole title on one line, in its style.
+    static func titleProbe(_ title: String, style: TextStyle) -> some View {
+        Text(title).textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+    }
+
+    /// The second: the title's widest word (`RowFit.widestWord`), in its style.
+    static func wordProbe(_ title: String, style: TextStyle) -> some View {
+        Text(RowFit.widestWord(title)).textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+    }
+
+    /// A finite width, or nil.
+    private func finite(_ width: CGFloat?) -> CGFloat? {
+        guard let width, width.isFinite else { return nil }
+        return width
+    }
+
+    /// The control's own width with the gap before it; 0 for none.
+    private func trailingRoom(_ subviews: Subviews) -> CGFloat {
+        let width = subviews[3].sizeThatFits(.unspecified).width
+        return width > 0 ? width + gap : 0
+    }
+
+    /// What the title asks for beside the control.
+    private func need(_ subviews: Subviews) -> CGFloat {
+        let title = subviews[0].sizeThatFits(.unspecified).width
+        guard title > 0 else { return 0 }
+        return CGFloat(RowFit.titleNeed(title: Double(title), word: Double(subviews[1].sizeThatFits(.unspecified).width))) + helpRoom
+    }
+
+    private func stacked(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
+        guard let width else { return false }
+        return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)))
+    }
+
+    /// Side by side: the control's width (its ideal, or with `growsTrailing` as much as it takes of what the title
+    /// leaves) and the text's.
+    private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> (text: CGFloat, trailing: CGFloat) {
+        let ideal = subviews[3].sizeThatFits(.unspecified).width
+        guard ideal > 0 else { return (width, 0) }
+        let offered = growsTrailing ? max(ideal, width - gap - need(subviews)) : ideal
+        let trailing = min(subviews[3].sizeThatFits(ProposedViewSize(width: offered, height: nil)).width, max(0, width - gap))
+        return (max(0, width - gap - trailing), trailing)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 4 else { return .zero }
+        let text = subviews[2], trailing = subviews[3]
+        guard let width = finite(proposal.width) else {
+            let title = text.sizeThatFits(.unspecified)
+            let control = trailing.sizeThatFits(.unspecified)
+            return CGSize(width: title.width + (control.width > 0 ? gap + control.width : 0), height: max(title.height, control.height))
+        }
+        if stacked(width, subviews) {
+            let title = text.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            let ideal = trailing.sizeThatFits(.unspecified)
+            let control = trailing.sizeThatFits(ProposedViewSize(width: min(ideal.width, width), height: nil))
+            return CGSize(width: width, height: title.height + stackedGap + control.height)
+        }
+        let widths = sideBySide(width, subviews)
+        let title = text.sizeThatFits(ProposedViewSize(width: widths.text, height: nil))
+        let control = trailing.sizeThatFits(ProposedViewSize(width: widths.trailing, height: nil))
+        return CGSize(width: width, height: max(title.height, control.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 4 else { return }
+        for probe in subviews.prefix(2) {
+            probe.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
+        }
+        let text = subviews[2], trailing = subviews[3]
+        if stacked(bounds.width, subviews) {
+            let titleProposal = ProposedViewSize(width: bounds.width, height: nil)
+            let title = text.sizeThatFits(titleProposal)
+            text.place(at: bounds.origin, anchor: .topLeading, proposal: titleProposal)
+            let ideal = trailing.sizeThatFits(.unspecified)
+            trailing.place(at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + stackedGap), anchor: .topLeading,
+                           proposal: ProposedViewSize(width: min(ideal.width, bounds.width), height: nil))
+            return
+        }
+        let widths = sideBySide(bounds.width, subviews)
+        text.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+                   proposal: ProposedViewSize(width: widths.text, height: nil))
+        trailing.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+                       proposal: ProposedViewSize(width: widths.trailing, height: nil))
     }
 }
 
@@ -1578,15 +1692,17 @@ struct SheetStatus: View {
 /// edge, the left sections first and then the right ones, `Space.xl` apart as sections are. Sections never split. Each
 /// column is a `VStack` of its sections, `Space.xl` apart. Landings and VoiceOver go left column first.
 ///
-/// `last` (optional) holds sections that close the page: at the foot of the left column when two columns stand, and
-/// after the right column's sections in one column, so a page's About ends the page rather than its middle (round 11a).
+/// `last` (optional) holds sections that close the page: when two columns stand, each goes under whichever column ends
+/// higher, measured (the left on a tie; `ColumnBalance`, WO-54), so the columns end together rather than one leaving a
+/// hole; in one column they come after the right column's sections, so they end the page rather than its middle (round
+/// 11a). Each section of `last` is placed on its own.
 ///
 ///     SheetColumns {
 ///         CardSection(title: …) { … }      // left
 ///     } right: {
 ///         CardSection(title: …) { … }      // right
 ///     } last: {
-///         CardSection(title: …) { … }      // under the left column; last of all in one column
+///         CardSection(title: …) { … }      // under the shorter column; last of all in one column
 ///     }
 struct SheetColumns<Left: View, Right: View, Last: View>: View {
     @ViewBuilder var left: Left
@@ -1603,7 +1719,8 @@ struct SheetColumns<Left: View, Right: View, Last: View>: View {
         SheetColumnsLayout {
             VStack(alignment: .leading, spacing: Space.xl) { left }
             VStack(alignment: .leading, spacing: Space.xl) { right }
-            VStack(alignment: .leading, spacing: Space.xl) { last }
+            // A subview each, so each can go under the column that ends higher.
+            Group { last }
         }
     }
 }
@@ -1615,13 +1732,23 @@ extension SheetColumns where Last == EmptyView {
     }
 }
 
-/// `SheetColumns`' layout: three subviews, the left column, the right one, and what closes the page (`last`): under the
-/// left column when two stand, after the right one in one column. An empty one takes no room and no gap.
+/// `SheetColumns`' layout: the left column, the right one, then each section that closes the page (`last`): under the
+/// column that ends higher when two stand (`ColumnBalance`), after the right one in one column. An empty one takes no
+/// room and no gap.
 struct SheetColumnsLayout: Layout {
     /// The width of one column and whether the two stand side by side, for a width offered.
     static func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
         if width >= Sheet.twoColumnsFrom { return ((width - Sheet.gutter) / 2, true) }
         return (min(width, Sheet.singleColumnMax), false)
+    }
+
+    /// The column each subview stands in (0 left, 1 right) when two stand: the left column's, the right's, then the
+    /// closing sections' as `ColumnBalance` places them.
+    private static func lanes(_ heights: [CGFloat]) -> [Int] {
+        guard heights.count > 2 else { return Array([0, 1].prefix(heights.count)) }
+        let closing = heights.dropFirst(2).map { Double($0) }
+        return [0, 1] + ColumnBalance.lanes(left: Double(heights[0]), right: Double(heights[1]), closing: closing,
+                                            gap: Double(Space.xl))
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -1630,9 +1757,10 @@ struct SheetColumnsLayout: Layout {
         let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
         let height: CGFloat
         if sideBySide {
-            // The left column with `last` under it, beside the right one.
-            let left = stacked(heights.enumerated().filter { $0.offset != 1 }.map(\.element))
-            height = max(left, heights.count > 1 ? heights[1] : 0)
+            let lanes = Self.lanes(heights)
+            let left = stacked(zip(heights, lanes).filter { $0.1 == 0 }.map(\.0))
+            let right = stacked(zip(heights, lanes).filter { $0.1 == 1 }.map(\.0))
+            height = max(left, right)
         } else {
             height = stacked(heights)
         }
@@ -1642,14 +1770,15 @@ struct SheetColumnsLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let (column, sideBySide) = Self.columns(for: bounds.width)
         let size = ProposedViewSize(width: column, height: nil)
+        let heights = subviews.map { $0.sizeThatFits(size).height }
+        let lanes = sideBySide ? Self.lanes(heights) : Array(repeating: 0, count: subviews.count)
         // Where the next subview goes in each column: one column uses the first.
         var y: [CGFloat] = [bounds.minY, bounds.minY]
         for (index, subview) in subviews.enumerated() {
-            let lane = sideBySide && index == 1 ? 1 : 0
+            let lane = lanes[index]
             let x = bounds.minX + CGFloat(lane) * (column + Sheet.gutter)
-            let height = subview.sizeThatFits(size).height
             subview.place(at: CGPoint(x: x, y: y[lane]), anchor: .topLeading, proposal: size)
-            if height > 0 { y[lane] += height + Space.xl }
+            if heights[index] > 0 { y[lane] += heights[index] + Space.xl }
         }
     }
 
@@ -1660,28 +1789,185 @@ struct SheetColumnsLayout: Layout {
     }
 }
 
-extension String {
-    /// The text on one line, for a preview of a line or two: a dictation's own line breaks (a list, paragraphs) would
-    /// otherwise end the preview at its first line and leave the next one empty.
-    var onOneLine: String {
-        split(whereSeparator: \.isNewline).joined(separator: " ")
+// MARK: - Bounded lists (WO-51)
+
+/// How far a list of rows may grow on a page (WO-51): no section grows with its data, so a page keeps its proportions
+/// with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column past the other. The same
+/// numbers on Windows (`BoundedList`).
+enum BoundedListMetrics {
+    /// The most a list shows before it scrolls inside its panel: about seven rows, so the row cut by the edge says there
+    /// is more.
+    static let maxHeight: CGFloat = 340 // metric: list.maxHeight
+    /// A list whose rows open in place (a provider's key, an app's settings, a snippet's editor): room for one open row.
+    static let tallMaxHeight: CGFloat = 520 // metric: list.maxHeightTall
+    /// From this many rows a list has a search field over it.
+    static let searchFrom = 9 // metric: list.searchFrom
+    /// The fade over an edge with more rows past it.
+    static let edgeFade: CGFloat = 24 // metric: list.edgeFade
+}
+
+/// A section's list of rows that never grows without bound (WO-51). Up to `maxHeight` it is the rows, a hairline between
+/// them, as the section's other rows are; past it, it scrolls inside the panel (the scroller at the panel's edge), with a
+/// fade over the edge that has more rows past it. From `BoundedListMetrics.searchFrom` rows it has a search field over
+/// it (`searchKey` gives an item's text, `ListFilter` keeps the rows it finds), unless the page filters it from a field
+/// of its own (`query`, the vocabulary's add field). `divided`: rows stand above it in the section, so a hairline goes on
+/// top of its first row (or its field). `reveal`: an item brought into view inside the list, the least scroll that shows
+/// it, when it changes (a row just opened or added). Rows that open in place stay in the list; give such a list `BoundedListMetrics.tallMaxHeight`.
+struct BoundedList<Item: Identifiable, Row: View>: View {
+    let items: [Item]
+    var searchPrompt: String = ""
+    var searchKey: ((Item) -> String)? = nil
+    /// The page's own field's text, filtering the list in place of a field of the list's own.
+    var query: String? = nil
+    var maxHeight: CGFloat = BoundedListMetrics.maxHeight
+    var divided = false
+    var reveal: Item.ID? = nil
+    @ViewBuilder var row: (Item) -> Row
+
+    @State private var ownQuery = ""
+    /// The rows' height as last measured; until then, a sheet row's each.
+    @State private var contentHeight: CGFloat?
+    @State private var edges = ScrollEdges()
+
+    private struct ScrollEdges: Equatable {
+        var top = false
+        var bottom = false
     }
 
-    /// The text on one line for a list of dictations (History's entries, as Home's Recent reads them, WO-39): its lines
-    /// joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… - Update the
-    /// changelog - Tag the build". Windows: `HomePage.RecentLine`.
-    var asListLine: String {
-        split(whereSeparator: \.isNewline)
-            .map { line -> String in
-                var item = line.trimmingCharacters(in: .whitespaces)
-                for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
-                    item = String(item.dropFirst(bullet.count))
-                }
-                return item
-            }
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+    /// The list's own search field shows: long enough, or something is typed in it (so removing a row while searching
+    /// doesn't take the field away under the pointer).
+    private var searches: Bool {
+        query == nil && searchKey != nil && (items.count >= BoundedListMetrics.searchFrom || !ownQuery.isEmpty)
     }
+
+    private var shown: [Item] {
+        guard let searchKey else { return items }
+        let text = query ?? (searches ? ownQuery : "")
+        return ListFilter.filter(items, query: text, key: searchKey)
+    }
+
+    var body: some View {
+        let shown = shown
+        let natural = contentHeight ?? CGFloat(max(shown.count, 1)) * RowMetrics.sheetMinHeight
+        let scrolls = natural > maxHeight + 1
+        VStack(alignment: .leading, spacing: 0) {
+            if searches {
+                if divided { CardDivider() }
+                SheetSearchField(prompt: searchPrompt, text: $ownQuery)
+                    .padding(.vertical, RowMetrics.sheetVerticalPadding)
+            }
+            if !items.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+                                if index > 0 || divided || searches { CardDivider() }
+                                row(item).id(item.id)
+                            }
+                            if shown.isEmpty, query == nil {
+                                if divided || searches { CardDivider() }
+                                Text(L("没有匹配“\(ownQuery)”的项", "Nothing matches “\(ownQuery)”"))
+                                    .textStyle(.detail)
+                                    .foregroundStyle(Sheet.secondary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, minHeight: RowMetrics.sheetMinHeight, alignment: .leading)
+                            }
+                        }
+                        // The scroller stands at the panel's edge, and a row's hover fill reaching past its ends isn't
+                        // cut: the scroll view takes the panel's inset back, and its rows keep it.
+                        .padding(.horizontal, Sheet.panelInset)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+                    }
+                    .padding(.horizontal, -Sheet.panelInset)
+                    .scrollBounceBehavior(.basedOnSize)
+                    .scrollIndicators(scrolls ? .automatic : .never)
+                    .frame(height: min(natural, maxHeight))
+                    .onScrollGeometryChange(for: ScrollEdges.self) { geometry in
+                        let offset = geometry.contentOffset.y + geometry.contentInsets.top
+                        return ScrollEdges(top: offset > 1,
+                                           bottom: offset + geometry.containerSize.height < geometry.contentSize.height - 1)
+                    } action: { _, new in
+                        edges = new
+                    }
+                    .overlay(alignment: .top) { EdgeFade(towardTop: true).opacity(scrolls && edges.top ? 1 : 0) }
+                    .overlay(alignment: .bottom) { EdgeFade(towardTop: false).opacity(scrolls && edges.bottom ? 1 : 0) }
+                    .animation(Motion.reduced ? nil : Motion.quick, value: edges)
+                    .onChange(of: reveal) { _, id in
+                        guard let id else { return }
+                        // After the row has opened, so the scroll knows its height; the least scroll that shows it.
+                        DispatchQueue.main.async {
+                            withAnimation(Motion.reduced ? nil : Motion.standard) { proxy.scrollTo(id) }
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The panel's colour fading to nothing over the list's edge, the panel's whole width; never in the way of a click.
+    private struct EdgeFade: View {
+        let towardTop: Bool
+
+        var body: some View {
+            LinearGradient(colors: [Sheet.panel, Sheet.panel.opacity(0)],
+                           startPoint: towardTop ? .top : .bottom, endPoint: towardTop ? .bottom : .top)
+                .frame(height: BoundedListMetrics.edgeFade)
+                .padding(.horizontal, -Sheet.panelInset)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// A list's search field on a sheet (WO-51): a magnifier and the text on the control fill, the control's height and
+/// corners, an accent ring while it has the focus (as the vocabulary's add field), a ✕ that clears it, and Esc clears it.
+struct SheetSearchField: View {
+    let prompt: String
+    @Binding var text: String
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous)
+        HStack(spacing: Space.s) {
+            Image(systemName: "magnifyingglass")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityHidden(true)
+            TextField(prompt, text: $text, prompt: Text(prompt))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.primary)
+                .multilineTextAlignment(.leading)
+                .focused($focused)
+                .onExitCommand { text = "" }
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.icon(IconSize.small, weight: .medium))
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(L("清除", "Clear"))
+                .accessibilityLabel(L("清除", "Clear"))
+            }
+        }
+        .padding(.horizontal, Space.m)
+        .frame(maxWidth: .infinity, minHeight: Sheet.controlHeight, alignment: .leading)
+        .background(shape.fill(Sheet.controlFill))
+        .overlay(shape.strokeBorder(Sheet.accent.opacity(focused ? 0.6 : 0), lineWidth: 1))
+        .contentShape(shape)
+        .onTapGesture { focused = true }
+        .animation(Motion.reduced ? nil : Motion.quick, value: focused)
+    }
+}
+
+extension String {
+    /// The text on one line for a list of dictations (History's entries, Home's and the panel's Recent, WO-39, WO-52):
+    /// its lines joined by " · " and a list's bullets dropped, so a dictated list reads as its items rather than "… -
+    /// Update the changelog - Tag the build". `ListLine.of`, as on Windows.
+    var asListLine: String { ListLine.of(self) }
 }
 
 extension Locale {

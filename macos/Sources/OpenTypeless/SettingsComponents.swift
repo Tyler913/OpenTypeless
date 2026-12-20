@@ -61,6 +61,8 @@ enum ColumnWidth {
     static let wide: CGFloat = 280
     /// The narrowest a wide control gets, at the window's minimum.
     static let wideMinimum: CGFloat = 210
+    /// The widest an address field gets beside a short title (WO-63; Windows' `ColumnWidth.Address`).
+    static let address: CGFloat = 360
 }
 
 extension View {
@@ -78,8 +80,9 @@ extension View {
 
 /// A provider's or a model maker's mark (3.0, the owner's ask): the company's own logo (`ModelLogo`, drawn from LobeHub's
 /// MIT icon set by `scripts/make_logos.py`) on a small neutral tile with a hairline edge, the same tile for every mark so
-/// a list of them reads as one. A provider with no logo in the set (Deepgram) keeps its letters on the same tile; Custom,
-/// any server of the user's own, a glyph ("</>"), as On-device has. A model's mark goes by the model's name ("claude-…" is
+/// a list of them reads as one. A provider with no logo in the set (Deepgram) has a glyph for what it does (a waveform,
+/// round 13a: "Dg" was the one monogram among real marks) on the same tile; Custom, any server of the user's own, a
+/// glyph ("</>"), as On-device has. The letters stay for a provider that has neither. A model's mark goes by the model's name ("claude-…" is
 /// Anthropic's whoever serves it), else its provider's. The same as Windows' `ProviderMark`.
 enum ProviderMark {
     static func letters(_ id: ProviderID) -> String {
@@ -111,6 +114,9 @@ enum ProviderMark {
             LogoTile(image: image, size: size)
         } else if id == .custom {
             GlyphMark(symbol: "chevron.left.forwardslash.chevron.right", size: size)
+        } else if id == .deepgram {
+            // Not in the set: a glyph for what it does (speech to text), not "Dg" among real marks (round 13a).
+            GlyphMark(symbol: "waveform", size: size)
         } else {
             MarkTile(size: size) {
                 Text(letters(id))
@@ -500,8 +506,12 @@ enum StrengthText {
             let segment = segments[index]
             var run = AttributedString(segment.text)
             if segment.kind == .removed {
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                // The words struck, the spaces round them plain, as History draws them.
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Sheet.secondary
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             }
             text.append(run)
             // A space after a struck run that would touch the next word, as History draws it (not between CJK).

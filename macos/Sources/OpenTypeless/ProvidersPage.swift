@@ -26,7 +26,7 @@ struct ProvidersPage: View {
     var body: some View {
         PageScaffold(page: .providers,
                      help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                             "Add API keys. Speech-to-text and clean-up can use different providers.")
+                             "Add API keys. Speech to text and clean-up can use different providers.")
                          + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                        "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                          + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
@@ -36,8 +36,14 @@ struct ProvidersPage: View {
         } content: {
             // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right.
             SheetColumns {
+                // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so
+                // the page keeps its proportions however many providers there are. Yours open in place: room for one open.
                 CardSection(title: Self.yourProvidersTitle) {
-                    rows(listed.filter { $0.group != .local })
+                    BoundedList(items: listed.filter { $0.group != .local }, searchPrompt: Self.searchPrompt,
+                                searchKey: Self.searchText, maxHeight: BoundedListMetrics.tallMaxHeight,
+                                reveal: justAdded?.id) { id in
+                        providerRow(id)
+                    }
                 }
                 // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
                 // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
@@ -55,13 +61,16 @@ struct ProvidersPage: View {
                 let cloud = available.filter { $0.group != .local }
                 if !cloud.isEmpty {
                     CardSection(title: UiLines.addProvider) {
-                        addRows(cloud, afterFirst: false)
+                        BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
+                            AddProviderRow(id: id) { add(id) }
+                        }
                     }
                 }
             }
         }
         .onAppear {
-            shown = Set(ProviderID.allCases.filter(settings.isSetUp))
+            // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
+            shown = Set(ProviderID.allCases.filter(settings.isSetUp)).union(UISnapshots.crowdedProviders)
             // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
             expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
             openForLanding()
@@ -73,20 +82,32 @@ struct ProvidersPage: View {
 
     static var yourProvidersTitle: String { L("你的服务商", "Your providers") }
 
+    /// What a list's search field finds a provider by: its name, what it does and its identifier.
+    static func searchText(_ id: ProviderID) -> String {
+        "\(id.displayName) \(id.group.title) \(id.rawValue)"
+    }
+
+    static var searchPrompt: String { L("搜索服务商", "Search providers") }
+
     /// The rows of `ids`, a hairline between them.
     @ViewBuilder private func rows(_ ids: [ProviderID]) -> some View {
         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
             if index > 0 { CardDivider() }
-            ProviderRow(settings: settings, id: id, expanded: Binding(
-                get: { expanded.contains(id) },
-                set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-            ), focusKey: justAdded == id, onRemove: {
-                shown.remove(id)
-                expanded.remove(id)
-            })
-            // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
-            .id(id.id)
+            providerRow(id)
         }
+    }
+
+    /// A provider set up, opening in place.
+    private func providerRow(_ id: ProviderID) -> some View {
+        ProviderRow(settings: settings, id: id, expanded: Binding(
+            get: { expanded.contains(id) },
+            set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
+        ), focusKey: justAdded == id, onRemove: {
+            shown.remove(id)
+            expanded.remove(id)
+        })
+        // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
+        .id(id.id)
     }
 
     /// A row with Add for each of `ids`, a hairline between them (and above the first, `afterFirst`, below other rows).
@@ -150,7 +171,7 @@ extension ProviderGroup {
     /// The heading of the providers of this group, in the Add menu, and what a provider not set up yet does.
     var title: String {
         switch self {
-        case .both: return L("语音转文字和文字整理", "Speech-to-text and clean-up")
+        case .both: return L("语音转文字和文字整理", "Speech to text and clean-up")
         case .chat: return L("文字整理", "Clean-up")
         case .speech: return L("语音转文字", "Speech to text")
         case .local: return L("本机或自建服务", "On this computer or your own server")
@@ -177,6 +198,7 @@ private struct ProviderRow: View {
     @State private var testResult: (ok: Bool, text: String, color: Color)?
     @State private var testing = false
     @FocusState private var keyFocused: Bool
+    @FocusState private var addressFocused: Bool
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this provider: its name as the section, no row.
@@ -189,7 +211,9 @@ private struct ProviderRow: View {
                     ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                        // Up to two lines (WO-63): "Used for speech to text and clean-up" was cut at 1180.
+                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: Space.l)
                     status
@@ -276,8 +300,15 @@ private struct ProviderRow: View {
         }
     }
 
+    /// The address, and at rest (not being edited) its value drawn over the field cut in the middle where it doesn't fit,
+    /// "https://openrou…/api/v1" (round 13a: in German at the narrow width the field clipped it mid-glyph). The field's
+    /// own text is clear meanwhile and comes back with the focus, so a click edits as ever; the face lets clicks through
+    /// and VoiceOver reads the field. The whole address in the tooltip. Windows draws the same face, cut at the end.
     private var addressRow: some View {
-        CardRow(title: L("接口地址", "Base URL")) {
+        let address = settings.baseURL(for: id)
+        let atRest = !addressFocused && !address.isEmpty
+        let font = TextStyle.detail.font().monospaced()
+        return CardRow(title: L("接口地址", "Base URL"), growsTrailing: true) {
             HStack(spacing: Sheet.controlGap) {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },
@@ -286,13 +317,31 @@ private struct ProviderRow: View {
                 .labelsHidden()
                 .multilineTextAlignment(.leading)
                 // Monospaced at the detail size, so the address reads no heavier than the key beside it (round 11a N5).
-                .font(TextStyle.detail.font().monospaced())
+                .font(font)
+                .foregroundStyle(atRest ? Color.clear : Sheet.primary)
+                .focused($addressFocused)
                 .sheetField()
+                .overlay(alignment: .leading) {
+                    if atRest {
+                        Text(verbatim: address)
+                            .font(font)
+                            .foregroundStyle(Sheet.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .padding(.horizontal, Space.s)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .help(address)
                 if id != .custom, settings.baseURL(for: id) != id.defaultBaseURL {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }
             }
-            .wideColumn()
+            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up, not cut beside a
+            // short title with room to spare. At least the wide column's minimum; the row stacks it under the title when
+            // even that leaves the title too little (`RowLayout`).
+            .frame(minWidth: ColumnWidth.wideMinimum, idealWidth: ColumnWidth.wideMinimum, maxWidth: ColumnWidth.address)
         }
     }
 
@@ -352,12 +401,12 @@ private struct ProviderRow: View {
         let stt = settings.speechEngine == .provider && settings.sttProvider == id
         let chat = settings.polishEnabled && settings.polishProvider == id
         switch (stt, chat) {
-        case (true, true): return L("用于语音转文字和文字整理", "Used for speech-to-text and clean-up")
-        case (true, false): return L("用于语音转文字", "Used for speech-to-text")
+        case (true, true): return L("用于语音转文字和文字整理", "Used for speech to text and clean-up")
+        case (true, false): return L("用于语音转文字", "Used for speech to text")
         case (false, true): return L("用于文字整理", "Used for clean-up")
         case (false, false):
-            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech-to-text and clean-up") }
-            return id.supportsSTT ? L("仅语音转文字", "Speech-to-text only") : L("仅文字整理", "Clean-up only")
+            if id.supportsSTT && id.supportsChat { return L("可用于语音转文字和文字整理", "Can do speech to text and clean-up") }
+            return id.supportsSTT ? L("仅语音转文字", "Speech to text only") : L("仅文字整理", "Clean-up only")
         }
     }
 
@@ -414,16 +463,27 @@ private struct OnDeviceRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(L("设备端", "On-device")).textStyle(.body).foregroundStyle(Sheet.primary)
                 Text(settings.speechEngine == .onDevice
-                     ? L("用于语音转文字", "Used for speech-to-text")
+                     ? L("用于语音转文字", "Used for speech to text")
                      : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
-                    .textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                    .textStyle(.detail).foregroundStyle(Sheet.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.l)
-            Button(SettingsPage.models.title) {
+            // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status).
+            Button {
                 navigation.land(on: SettingsAnchor(page: .models, section: L("语音转文字", "Speech to text"),
                                                    row: L("转写方式", "Engine")))
+            } label: {
+                HStack(spacing: Space.xs) {
+                    Text(SettingsPage.models.title)
+                    Image(systemName: "chevron.right")
+                        .font(.icon(IconSize.small, weight: .semibold))
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
             }
             .buttonStyle(SheetLinkButtonStyle(style: .body))
+            .accessibilityLabel(SettingsPage.models.title)
             .help(L("转写方式", "Engine"))
         }
         .padding(.vertical, Space.s)
@@ -446,7 +506,8 @@ private struct AddProviderRow: View {
                 ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                    Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                    Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Space.l)
                 Label(L("添加", "Add"), systemImage: "plus")

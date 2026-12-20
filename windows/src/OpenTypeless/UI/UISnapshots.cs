@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -14,11 +15,14 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
-/// default size (with <c>--bottom</c>, the long ones scrolled to their end too) and at the minimum (with
-/// <c>--links</c>, the Shortcut page scrolled to its links there too), the onboarding,
+/// size the window opens at (1180 × 760, WO-55), at the one-column size (with <c>--bottom</c>, the long ones scrolled
+/// to their end too) and at the minimum (with <c>--links</c>, the Shortcut page scrolled to its links there too), the
+/// onboarding,
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
 /// OPENTYPELESS_DATA_DIR pointing at sample history, so no real dictations end up in screenshots).
+/// Every text cut off with "…" in a picture is listed in <c>trimmed.txt</c> (WO-55), and every wrapped text broken
+/// inside a word in <c>wordbreaks.txt</c> (WO-63), which run_snapshots.py puts in the run's summary.
 /// </summary>
 public static class UISnapshots
 {
@@ -35,11 +39,16 @@ public static class UISnapshots
 
     /// <summary>
     /// The settings window's sizes in DIPs, of the whole window as <see cref="SettingsWindow"/> sets them, in the order
-    /// each page goes through them (WO-11): wide (a smaller screen clamps it), the default, and the minimum the window
-    /// allows (its PreferredMinimumWidth/Height). The pictures are of the client area inside the frame.
+    /// each page goes through them (WO-11): wide (the window may grow past a smaller screen, WO-55), the size the window
+    /// opens at (<see cref="SettingsWindow"/>'s 1180 × 760, <c>default-*</c>, WO-55), the one-column size the older
+    /// pictures call the default (<c>settings-*</c>), and the minimum the window allows (its
+    /// PreferredMinimumWidth/Height). The pictures are of the client area inside the frame.
     /// </summary>
     private static readonly (string Prefix, double Width, double Height)[] SettingsSizes =
-        [("wide", 1600, 1000), ("settings", 960, 660), ("narrow", 860, 540)];
+        [("wide", 1600, 1000), ("default", 1180, 760), ("settings", 960, 660), ("narrow", 860, 540)];
+
+    /// <summary>The one-column size (<c>settings-*</c>): the search, the landing and Models' warning are taken at it.</summary>
+    private static (string Prefix, double Width, double Height) OneColumnSize => SettingsSizes.First(size => size.Prefix == "settings");
 
     /// <summary>
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES): with
@@ -57,6 +66,7 @@ public static class UISnapshots
         Permissions.AssumeGranted = args.Contains("--demo");
         var bottom = args.Contains("--bottom");
         var links = args.Contains("--links");
+        var crowded = args.Contains("--crowded");
         var lang = Array.IndexOf(args, "--lang") is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         AppLanguage[] languages = Localization.ParseLanguage(lang) is var one and not AppLanguage.System
             ? [one]
@@ -81,6 +91,11 @@ public static class UISnapshots
                     presenter.PreferredMaximumWidth = (int)Math.Round(SettingsSizes[0].Width * scale);
                     presenter.PreferredMaximumHeight = (int)Math.Round(SettingsSizes[0].Height * scale);
                 }
+                // That maximum alone wasn't enough: the window still stopped at the screen's size plus its frame (the
+                // system's maximum tracking size), 1028 × 779 on the runner's 1024 × 768 screen, under the two columns'
+                // width (WO-55). CI raises the display; should that fail, the window is let grow past the screen.
+                LetGrowPastScreen(window.Hwnd, (int)Math.Round(SettingsSizes[0].Width * scale) + MaxTrackSlack,
+                                  (int)Math.Round(SettingsSizes[0].Height * scale) + MaxTrackSlack);
                 sizes.Add($"{language.RawValue()}: work area {area.Width} × {area.Height} px at ({area.X}, {area.Y}), scale {scale:0.##}");
                 foreach (var page in SettingsPageInfo.All)
                 {
@@ -109,13 +124,20 @@ public static class UISnapshots
                         }
                     }
                 }
-                // Find a setting and landing on one (WO-22), at the default size. The landing first (WO-26): as after a
-                // Fix, the search box is at rest in it, never left focused by the search's picture.
-                var (_, defaultWidth, defaultHeight) = SettingsSizes[1];
+                // Find a setting and landing on one (WO-22), at the one-column size. The landing first (WO-26): as after
+                // a Fix, the search box is at rest in it, never left focused by the search's picture.
+                var (_, defaultWidth, defaultHeight) = OneColumnSize;
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
                 await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-models.png"));
+                if (crowded)
+                {
+                    var (_, wideWidth, wideHeight) = SettingsSizes[0];
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(wideWidth * scale), (int)Math.Round(wideHeight * scale)));
+                    await CaptureCrowded(window, directory, language, sizes);
+                }
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -192,6 +214,12 @@ public static class UISnapshots
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);
+            // Every text cut off with "…" (WO-55), one "<picture>\t<text>" a line; empty when none is.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
+            Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
+            // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
+            Console.WriteLine($"{WordBreaks.Count} text(s) broken inside a word in wordbreaks.txt");
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -336,6 +364,199 @@ public static class UISnapshots
         }
     }
 
+    /// <summary>
+    /// The pages with lists that grow with the user's data (check_snapshots.py's CROWDED_PAGES): with <c>--crowded</c>
+    /// (run_snapshots.py passes it in the English scenarios), each is also captured wide with far more in its lists than
+    /// anyone starts with, as <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51), so a judge sees every list stay bounded.
+    /// </summary>
+    private static readonly SettingsPage[] CrowdedPages = [SettingsPage.Providers, SettingsPage.Style, SettingsPage.Apps];
+
+    /// <summary>
+    /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's search
+    /// threshold), as if each had been added; nothing is saved. Empty otherwise. As macOS.
+    /// </summary>
+    public static IReadOnlyCollection<ProviderId> CrowdedProviders { get; private set; } = [];
+
+    /// <summary>
+    /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
+    /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// </summary>
+    private static async Task CaptureCrowded(SettingsWindow window, string directory, AppLanguage language, List<string> sizes)
+    {
+        string[] terms =
+        [
+            "Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
+            "Linear", "Vercel", "Supabase", "Tailwind", "TypeScript", "WebAssembly", "Grafana", "Prometheus",
+            "Terraform", "Datadog", "Sentry", "Cloudflare", "Redis", "Kafka", "GraphQL", "Svelte", "Next.js",
+            "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
+            "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
+            "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
+            "Hong Tyler", "欧阳娜娜", "罗技", "张小龙", "小红书",
+        ];
+        var now = DateTimeOffset.Now;
+        var learned = Enumerable.Range(0, 14).Select(index => new LearnedTerm
+        {
+            Term = terms[index * 3 % terms.Length],
+            HeardAs = [$"{terms[index * 3 % terms.Length].ToLowerInvariant()} one"],
+            Date = now.AddDays(-index),
+        }).ToList();
+        var snippets = Enumerable.Range(1, 14).Select(index => new Snippet
+        {
+            Id = $"crowded-snippet-{index}",
+            Trigger = $"snippet {index}",
+            Expansion = $"The text snippet {index} puts in, on one line or several.",
+        }).ToList();
+        string[] apps =
+        [
+            "Slack", "Outlook", "Terminal", "Teams", "WeChat", "Notion", "Linear", "Figma", "Visual Studio", "Edge",
+            "Chrome", "Arc", "Telegram", "Discord", "Zoom", "Word", "Excel", "Obsidian", "Cursor", "VS Code",
+            "PowerPoint", "OneNote", "Notepad", "Thunderbird",
+        ];
+        var profiles = apps.Select((name, index) => new AppProfile
+        {
+            Id = $"crowded-app-{index}",
+            App = name.ToLowerInvariant().Replace(" ", "") + ".exe",
+            Name = name,
+            PressEnter = index % 3 == 0 ? true : null,
+        }).ToList();
+        var restore = AppSettings.Shared.ShowCrowdedSamples(terms, learned, snippets, profiles);
+        CrowdedProviders =
+        [
+            ProviderId.OpenAI, ProviderId.Groq, ProviderId.DeepSeek, ProviderId.Gemini, ProviderId.Anthropic,
+            ProviderId.Mistral, ProviderId.XAI, ProviderId.DashScope, ProviderId.Zhipu, ProviderId.Moonshot,
+        ];
+        try
+        {
+            foreach (var page in CrowdedPages)
+            {
+                window.Navigate(page);
+                await Task.Delay(900);
+                var name = $"crowded-{language.RawValue()}-{page.RawValue()}.png";
+                sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                          + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+                await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+            }
+        }
+        finally
+        {
+            restore();
+            CrowdedProviders = [];
+            AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        }
+    }
+
+    /// <summary>
+    /// Every text cut off with "…" in the pictures so far, as "&lt;picture&gt;\t&lt;text&gt;" (WO-55): written to
+    /// <c>trimmed.txt</c>, which run_snapshots.py lists in the run's summary. Truncation was found by eye before.
+    /// </summary>
+    private static readonly List<string> Trimmed = [];
+
+    /// <summary>
+    /// Every wrapped text in the pictures so far that a line broke inside a word, as "&lt;picture&gt;\t&lt;text&gt;\t&lt;word&gt;"
+    /// (WO-63: "Sen / d / key" beside four segments): written to <c>wordbreaks.txt</c>, which run_snapshots.py lists in
+    /// the run's summary.
+    /// </summary>
+    private static readonly List<string> WordBreaks = [];
+
+    /// <summary>
+    /// Adds each <see cref="TextBlock"/> under <paramref name="root"/> whose text is cut off (<see
+    /// cref="TextBlock.IsTextTrimmed"/>) to <see cref="Trimmed"/>, as in <paramref name="picture"/>. Hidden subtrees
+    /// (collapsed, or fully transparent) are skipped: what they hold isn't in the picture.
+    /// </summary>
+    private static void AuditTrimmed(DependencyObject root, string picture)
+    {
+        var seen = new HashSet<string>();
+        var broken = new HashSet<string>();
+        Visit(root);
+
+        void Visit(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBlock { IsTextTrimmed: true } block)
+            {
+                var text = TextOf(block).ReplaceLineEndings(" ").Trim();
+                if (text.Length > 0 && seen.Add(text)) Trimmed.Add($"{picture}\t{text}");
+            }
+            if (node is TextBlock { TextWrapping: not TextWrapping.NoWrap, ActualWidth: > 0 } wrapped && BrokenWord(wrapped) is { } word)
+            {
+                var whole = wrapped.Text.ReplaceLineEndings(" ").Trim();
+                if (broken.Add(whole)) WordBreaks.Add($"{picture}\t{whole}\t{word}");
+            }
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+        }
+    }
+
+    /// <summary>
+    /// The word of a wrapped <paramref name="block"/> wider than the block (so a line broke inside it), measured in the
+    /// block's font (<see cref="TextFit"/>), or null. Only a block of plain text: one built of runs in other sizes isn't
+    /// in its own font.
+    /// </summary>
+    private static string? BrokenWord(TextBlock block)
+    {
+        if (string.IsNullOrEmpty(block.Text)) return null;
+        var line = block.ActualWidth - block.Padding.Left - block.Padding.Right;
+        foreach (var candidate in TypelessCore.RowFit.Words(block.Text).Distinct())
+        {
+            if (TypelessCore.RowFit.BreaksWord(TextFit.Width(block, candidate), line)) return candidate;
+        }
+        return null;
+    }
+
+    /// <summary>A text block's whole text: its <see cref="TextBlock.Text"/>, or its runs' when it's built of inlines.</summary>
+    private static string TextOf(TextBlock block)
+    {
+        if (!string.IsNullOrEmpty(block.Text)) return block.Text;
+        return string.Concat(block.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>().Select(run => run.Text));
+    }
+
+    private const uint WM_GETMINMAXINFO = 0x0024;
+
+    /// <summary>Pixels beyond the wide size the window may grow to, for its frame.</summary>
+    private const int MaxTrackSlack = 64;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public Win32.POINT ptReserved;
+        public Win32.POINT ptMaxSize;
+        public Win32.POINT ptMaxPosition;
+        public Win32.POINT ptMinTrackSize;
+        public Win32.POINT ptMaxTrackSize;
+    }
+
+    /// <summary>The largest window <see cref="GrowPastScreen"/> allows, in pixels.</summary>
+    private static int _maxTrackWidth, _maxTrackHeight;
+
+    /// <summary>Kept for as long as the windows it's installed on, so the collector never frees it.</summary>
+    private static readonly Win32.SUBCLASSPROC GrowPastScreenProc = GrowPastScreen;
+
+    /// <summary>
+    /// Lets the window at <paramref name="hwnd"/> be sized up to <paramref name="width"/> × <paramref name="height"/>
+    /// pixels, past the screen it's on (WO-55): Windows otherwise stops a window at its screen's size plus the frame (the
+    /// maximum tracking size of WM_GETMINMAXINFO), so on the runner's small screen the wide pictures were never wide.
+    /// Snapshots only.
+    /// </summary>
+    private static void LetGrowPastScreen(nint hwnd, int width, int height)
+    {
+        _maxTrackWidth = width;
+        _maxTrackHeight = height;
+        Win32.SetWindowSubclass(hwnd, GrowPastScreenProc, 0x5755, 0);
+    }
+
+    /// <summary>The window's own answer to WM_GETMINMAXINFO, with the maximum tracking size raised to the wide size.</summary>
+    private static nint GrowPastScreen(nint hwnd, uint msg, nint wParam, nint lParam, nuint id, nuint data)
+    {
+        var result = Win32.DefSubclassProc(hwnd, msg, wParam, lParam);
+        if (msg == WM_GETMINMAXINFO && lParam != 0)
+        {
+            var info = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            info.ptMaxTrackSize.X = Math.Max(info.ptMaxTrackSize.X, _maxTrackWidth);
+            info.ptMaxTrackSize.Y = Math.Max(info.ptMaxTrackSize.Y, _maxTrackHeight);
+            Marshal.StructureToPtr(info, lParam, false);
+        }
+        return result;
+    }
+
     /// <summary>The first element of type <typeparamref name="T"/> under <paramref name="root"/> in the visual tree, depth first.</summary>
     private static T? Descendant<T>(DependencyObject root) where T : class
     {
@@ -371,6 +592,7 @@ public static class UISnapshots
         }
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
+        AuditTrimmed(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)
         {

@@ -1,0 +1,66 @@
+# 自循环改动日志 (self-improvement loop log)
+
+Started Dec 19, 2026 at Tyler's request: score the app, fix, re-score, add features, keep going. Each round below lists
+its score, what changed, the version it became and the PR.
+
+Version rule (Tyler, Dec 19): a small bug fix is a patch (3.0.x); a new feature, or UI fixes and polish, is a minor
+(3.x.0); a complete UI rebuild is a major (x.0.0).
+
+Baseline: 3.0.1 (main `d0017b6`).
+
+## Round 13 (plan)
+
+Owner's notes of Dec 19:
+
+1. Blocks that "show all / show more" grow without bound and break the page's proportions. Providers' add list (it
+   could hold 10 000 providers) is the clearest case.
+2. Many small UI bugs, which can't be seen without using the app.
+3. History "What clean-up changed" gives up on long dictations ("too long to compare"); a few thousand characters
+   should still compare.
+4. Better looks overall (structure and detail), performance, accuracy, LLM output quality, and features other
+   dictation apps have that are worth doing.
+
+Orders:
+
+- WO-50: long dictations compare in History (both cores, shared fixture).
+- WO-51: bounded lists: no block grows without limit (both apps).
+- Judge 13a: score 3.0.1 from the code and the CI pictures, list the next orders.
+
+### Judge 13a (done)
+
+- Scores 3.0.1 (macOS / Windows): Home 8.0/7.5, General 8.5/8.0, Shortcut 8.0/7.5, Vocabulary & Style 7.5/7.0,
+  Apps 8.0/7.5, Providers 7.5/7.0, Models 8.5/8.0, History 7.0/7.0, Scratchpad/panel 7.5/7.5, Onboarding 8.0/7.5,
+  HUD 8.0/8.0, Performance 7.5/7.5, Accuracy 7.0/7.0, Features 7.5/7.5. Review: `reviews/round-13a-judge.md`.
+- Next orders: `work-orders/round-13.md`, WO-52..58 (fixes, pictures, performance, eval, locale), WO-59..62 (no-sound
+  warning, correction pairs, media pause, import from other apps).
+
+### Judge 13b (PR 100: WO-50..56, WO-58)
+
+- Scores (macOS / Windows, Δ vs 13a): Home 8.25/7.5 (+0.25/0), General 8.75/8.25 (+0.25/+0.25), Shortcut 8.5/7.0
+  (+0.5/−0.5), Vocabulary & Style 8.25/7.75 (+0.75/+0.75), Apps 8.25/7.75 (+0.25/+0.25), Providers 8.25/7.75
+  (+0.75/+0.75), Models 8.5/7.75 (0/−0.25), History 8.0/7.75 (+1.0/+0.75), Scratchpad/panel 7.75/7.75 (+0.25/+0.25),
+  Onboarding 8.25/8.0 (+0.25/+0.5), HUD 8.0/8.0, Performance 8.0/8.0 (+0.5/+0.5), Accuracy 7.0/7.0, Features 7.5/7.5.
+  Averages 8.09 / 7.70. Review: `reviews/round-13b-judge.md`.
+- Every order's claim holds; no regression from 3.0.1. WO-55's new default-size and Windows two-column pictures expose
+  shipped bugs: row titles broken per letter beside segmented controls (Windows Send key / Clean up with AI, mac fr),
+  Home mode titles cut at 1180. Must-fix: those two, Windows fr narrow spend caption, version bump to 3.1.0.
+
+### What landed in 3.1.0 (PR 100)
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-50 | History compares long dictations: old table up to 2M cells (same output), Hirschberg split above, cap 400M cells (two ~20,000-character texts, ~1 s off the UI thread) | fix |
+| WO-51 | `BoundedList` on both apps: Providers (yours + add), vocabulary, learned terms, snippets, app profiles scroll inside their panel past ~7 rows, with search from 9 rows; `crowded-*` pictures | UI |
+| WO-52 | macOS History Delete visible in light mode; Home spend caption wraps between items; streak shown once; panel Recent rows drop "- " bullets (shared `ListLine`); History retention keeps its subject when narrow | fix |
+| WO-53 | Shortcut footnote under the right section; strike-through only on words; Base URL never clipped mid-glyph; hyphenation and sentence case; Deepgram glyph; ⓘ on Models' Clean-up; Apps bundle ID quieter | fix |
+| WO-54 | Closing sections go under the shorter column (`ColumnBalance`); General re-split; even onboarding cards; Home Activity grid centred | UI |
+| WO-55 | CI pictures: Windows wide really 1600, `default-*` at 1180 × 760 on both, macOS Scratchpad chrome, Windows `trimmed.txt` | CI |
+| WO-56 | History at 10,000 dictations: newest 200 read on the UI thread, the rest in the background; search index off the main thread with debounce (Windows 4 ms a keystroke, macOS ~40 ms) | perf |
+| WO-58 | German uses du everywhere (19 strings); `i18n/check.py` lints the form of address per language | fix |
+| WO-63 | Judge 13b must-fixes: a row's control drops under its title instead of breaking the title per letter (`RowFit`); Home tiles' titles on two lines, 2 × 2 when narrow; fr spend caption; Base URL grows to 360; Get started and provider captions two lines; Spending pinned under Clean-up; one delete glyph | fix |
+| CI fixes | macOS `self.` in UsageStore; Windows History type-initializer deadlock with the parallel read; snapshot summary encoding on Windows; search budget 60 ms | fix |
+
+Version: **3.1.0** (UI fixes and polish, bounded lists, faster History: a minor by the owner's rule).
+
+Next: WO-60 (heard → written pairs, branch `claude/wo-60`, ready) in its own PR; then WO-59 (no-sound warning),
+WO-61 (pause media), WO-57 (long-dictation eval, needs an API key), Judge 13b should-fixes 3, 6, 8, 10–12.

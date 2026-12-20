@@ -11,6 +11,11 @@ in order of appearance:
 
 A translation may reorder the placeholders but must use each of them exactly as the key does.
 
+Each language addresses the user one way throughout (see ADDRESS): German and Spanish informally (du, tú), French,
+Portuguese and Russian with vous, você and вы. A translation that uses the other set of pronouns is reported. Text in
+quotation marks (an example of what to say, „förmlicher“) is not checked, and ADDRESS_ALLOWED lists the keys whose
+translation may use the other form on purpose.
+
 The macOS app compiles strings.json in as a Swift string (see swift_table.py): when that file is out of date, this
 regenerates it and reports it, so commit the regenerated file.
 
@@ -28,6 +33,39 @@ import swift_table
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGUAGES = ["ja", "ko", "es", "pt", "ru", "fr", "de"]
 PLACEHOLDER = re.compile(r"\{(\d+)\}")
+
+# Language → (how the app addresses the user, the other form, the pronouns that give the other form away). Words that
+# also mean something else are left out (French "ton" is a tone, Portuguese "te" goes with você in Brazil). German
+# "Sie"/"Ihr…" counts only inside a sentence: at its start it may be "she", "they" or "it". Spanish usted imperatives
+# without a pronoun ("Pulse") aren't caught.
+ADDRESS = {
+    "de": ("du", "Sie", r"\b(?:Sie|Ihnen|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres)\b"),
+    "es": ("tú", "usted", r"\b(?i:usted|ustedes)\b"),
+    "fr": ("vous", "tu", r"\b(?i:tu|toi|te|tes)\b|\b[Tt]['’]"),
+    "pt": ("você", "tu", r"\b(?i:tu|ti|contigo|teu|tua|teus|tuas)\b"),
+    "ru": ("вы", "ты", r"\b(?i:ты|тебя|тебе|тобой|твой|твоя|твоё|твое|твои|твоего|твоей|твоему|твоим|твоими|твоих|твою)\b"),
+}
+ADDRESS_ALLOWED = set()  # English keys whose translation uses the other form on purpose
+QUOTED = re.compile(r"„[^“”]*[“”]|‚[^‘’]*[‘’]|“[^”]*”|«[^»]*»|‹[^›]*›|\"[^\"]*\"|「[^」]*」")
+SENTENCE_START = re.compile(r"(?:^|[.!?:]\s+)$")
+
+
+def address_problems(table):
+    """Reports each translation that addresses the user with the form its language doesn't use."""
+    problems = []
+    for language, (usual, other, pattern) in ADDRESS.items():
+        for key, translations in table.items():
+            text = translations.get(language)
+            if not text or key in ADDRESS_ALLOWED:
+                continue
+            text = QUOTED.sub("", text)
+            for match in re.finditer(pattern, text):
+                if language == "de" and SENTENCE_START.search(text[:match.start()]):
+                    continue
+                problems.append(f"{key!r}: the {language} translation says {match.group(0)!r} ({other}), "
+                                f"but {language} addresses the user as {usual!r}")
+                break
+    return problems
 
 
 def string_literal(src, i, swift):
@@ -177,6 +215,8 @@ def main():
                 problems.append(f"{key!r}: the {language} translation has different placeholders")
         for language in translations.keys() - set(LANGUAGES):
             problems.append(f"{key!r}: unknown language {language!r}")
+
+    problems += address_problems(table)
 
     if swift_table.write():
         problems.append(f"{os.path.relpath(swift_table.TARGET, ROOT)} was out of date with strings.json: regenerated it, commit it")

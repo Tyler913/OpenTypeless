@@ -1,0 +1,40 @@
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+
+namespace TypelessCore.Tests;
+
+/// <summary>WO-63: the words a row title never breaks inside, and when a row's control goes under its title; the same on both platforms.</summary>
+public class RowFitTests
+{
+    /// <summary>testdata/row-fit-cases.json, shared with the macOS tests.</summary>
+    private static JsonNode Cases([CallerFilePath] string source = "") =>
+        JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "row-fit-cases.json")))!;
+
+    [Fact]
+    public void Words()
+    {
+        var cases = Cases()["words"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var item in cases)
+        {
+            var text = (string)item!["text"]!;
+            var words = item["words"]!.AsArray().Select(w => (string)w!).ToList();
+            Assert.Equal(words, RowFit.Words(text));
+            Assert.Equal((string)item["widest"]!, RowFit.WidestWord(text));
+        }
+    }
+
+    [Fact]
+    public void NeedStacksAndBreaks()
+    {
+        var root = Cases();
+        foreach (var item in root["need"]!.AsArray())
+            Assert.True((double)item!["need"]! == RowFit.TitleNeed((double)item["title"]!, (double)item["word"]!), (string)item["name"]!);
+        foreach (var item in root["stacks"]!.AsArray())
+            Assert.True((bool)item!["stacks"]! == RowFit.Stacks((double)item["width"]!, (double)item["lead"]!, (double)item["trailing"]!, (double)item["need"]!),
+                (string)item["name"]!);
+        foreach (var item in root["breaks"]!.AsArray())
+            Assert.True((bool)item!["breaks"]! == RowFit.BreaksWord((double)item["word"]!, (double)item["line"]!), (string)item["name"]!);
+        Assert.False(RowFit.Stacks(double.PositiveInfinity, 0, 400, 120));
+    }
+}

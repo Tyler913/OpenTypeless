@@ -321,9 +321,14 @@ public sealed class HomePage : PageBase
             // (the figures as a strip) where the row is too narrow, as macOS' GoldenRow. A new heatmap on every render: XAML
             // refuses (E_INVALIDARG) to put an element into a second card, and one thrown from a dispatcher callback (a new
             // price list, a finished dictation) ends the app with 0xC000027B.
-            var heatmap = new ActivityHeatmap { Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger };
+            // Centred in the room under the title: the card is as tall as the figures beside it, and a grid at the top
+            // left a strip empty under it (WO-54).
+            var heatmap = new ActivityHeatmap
+            {
+                Margin = new Thickness(Space.L, 0, Space.L, Space.L), Ledger = ledger, VerticalAlignment = VerticalAlignment.Center,
+            };
             // The legend at the header's end (§4.2), so the grid ends the card.
-            body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm, streaks),
+            body.Add(GoldenRow(StatTiles(all, todayTotals, month, wpm),
                                SectionCard(L("活跃度", "Activity"), null, heatmap, ActivityHeatmap.Legend(Brand.ThemeOf(this)),
                                            caption: StreakLine(streaks))));
             // Then Recent (WO-39's five rows), under the grid.
@@ -669,10 +674,11 @@ public sealed class HomePage : PageBase
     // MARK: Stat tiles
 
     /// <summary>
-    /// Tiles four side by side, or two by two where the page is narrower than <see cref="NarrowWidth"/>, 16 apart, each
-    /// row as tall as its tallest.
+    /// Tiles four side by side, or two by two where the page is narrower than <see cref="NarrowWidth"/> or four across
+    /// would make a tile narrower than <paramref name="minCell"/> (WO-63: a mode title two lines can't hold), 16 apart,
+    /// each row as tall as its tallest.
     /// </summary>
-    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth)
+    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0)
     {
         var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L };
         foreach (var tile in tiles) grid.Children.Add(tile);
@@ -681,6 +687,7 @@ public sealed class HomePage : PageBase
         {
             if (width <= 0) return;
             var columns = width < NarrowWidth ? Math.Min(2, tiles.Count) : Math.Max(1, tiles.Count);
+            if (minCell > 0 && columns > 2 && (width - Space.L * (columns - 1)) / columns < minCell) columns = Math.Min(2, tiles.Count);
             if (columns == shown) return;
             shown = columns;
             grid.ColumnDefinitions.Clear();
@@ -752,10 +759,11 @@ public sealed class HomePage : PageBase
     /// from <see cref="NarrowWidth"/> up; under it one card with the four side by side between hairlines (round 9b: two by
     /// two, each tile two-thirds empty, the grid cost 240 px of the default window for four numbers).
     /// </summary>
-    private Grid StatTiles(UsageTotals all, UsageTotals todayTotals, UsageTotals month, int wpm, (int Current, int Longest) streaks)
+    private Grid StatTiles(UsageTotals all, UsageTotals todayTotals, UsageTotals month, int wpm)
     {
-        var wordsTrend = L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today");
-        var wordsHelp = L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month");
+        // The month's words; today's are the tooltip (WO-52: "today" is the Dictations tile's line).
+        var wordsTrend = L($"本月 {UsageFormat.Count(month.Words)}", $"{UsageFormat.Count(month.Words)} this month");
+        var wordsHelp = L($"今天 {UsageFormat.Count(todayTotals.Words)}", $"{UsageFormat.Count(todayTotals.Words)} today");
 
         var speed = all.SpeakingWordsPerMinute;
         string speedLine;
@@ -771,14 +779,15 @@ public sealed class HomePage : PageBase
         var perMinute = speed is { } s ? UsageFormat.Count((long)Math.Round(s, MidpointRounding.AwayFromZero)) : null;
         var speedValue = perMinute is null ? "—" : L($"{perMinute} 字/分钟", $"{perMinute} wpm");
 
-        // The streak; the longest one is the tooltip while a streak runs, and the line when none does (WO-33).
-        var dictationsTrend = streaks.Current > 0 ? L($"连续 {streaks.Current} 天", $"{streaks.Current}-day streak")
-                                                  : L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days");
-        string? dictationsHelp = streaks.Current > 0 ? L($"最长连续 {streaks.Longest} 天", $"Longest streak {streaks.Longest} days") : null;
+        // Today's dictations; the month's are the tooltip. The streak is the Activity card's caption alone (WO-52: it was
+        // said twice).
+        var dictationsTrend = L($"今天 {UsageFormat.Count(todayTotals.Dictations)}", $"{UsageFormat.Count(todayTotals.Dictations)} today");
+        string? dictationsHelp = L($"本月 {UsageFormat.Count(month.Dictations)}", $"{UsageFormat.Count(month.Dictations)} this month");
 
         var limit = _settings.ActiveSpendLimit;
         var monthValue = UsageFormat.Spend(month.Cost);
-        var monthTrend = limit is null && month.Cost > 0 ? SplitText(month) : null;
+        // Two lines where one is too narrow, broken after the "·" only (WO-52: it ended in "Speech $0.19 · Cl…").
+        var monthTrend = limit is null && month.Cost > 0 ? ListLine.WrappingBetweenItems(SplitText(month)) : null;
 
         // This month's tile or column as the button that opens the rest of the spend.
         Button SpendButton(UIElement content)
@@ -942,8 +951,11 @@ public sealed class HomePage : PageBase
         var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, figure } };
         if (!string.IsNullOrEmpty(trend))
         {
+            // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the spend's
+            // split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $…" was cut four across at 860).
             var line = Ui.Text(trend, TextRole.Caption, Ui.Secondary);
-            line.MaxLines = 1;
+            line.TextWrapping = TextWrapping.Wrap;
+            line.MaxLines = opens ? 3 : 2;
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             column.Children.Add(line);
         }
@@ -1028,7 +1040,7 @@ public sealed class HomePage : PageBase
             _modeTiles[mode] = tile;
             tiles.Add(tile);
         }
-        return new StackPanel { Spacing = Space.S, Children = { caption, TileGrid(tiles, Body.ActualWidth) } };
+        return new StackPanel { Spacing = Space.S, Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) } };
     }
 
     /// <summary>The mode switches and captions set from the settings, after a change here or on the mode's page.</summary>
@@ -1349,32 +1361,13 @@ public sealed class HomePage : PageBase
         return SectionCard(L("最近", "Recent"), null, list, all);
     }
 
-    /// <summary>
-    /// A dictation's text on one line, its lines joined by " · " and a list's bullets dropped, so a dictated list reads as
-    /// its items rather than "… - Update the changelog - Tag the build" (WO-39).
-    /// </summary>
-    internal static string RecentLine(string text)
-    {
-        var items = new List<string>();
-        foreach (var line in text.Split(['\r', '\n', '\u2028', '\u2029'], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var item = line.Trim();
-            foreach (var bullet in new[] { "- ", "• ", "* " })
-            {
-                if (item.StartsWith(bullet, StringComparison.Ordinal)) item = item[bullet.Length..];
-            }
-            if (item.Length > 0) items.Add(item);
-        }
-        return string.Join(" · ", items);
-    }
-
     /// <summary>One row, 44 tall.</summary>
     private const double RecentRowHeight = 44;
 
     private Button RecentRow(DictationRecord record)
     {
         // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
-        var text = Ui.Text(RecentLine(record.OutputText), TextRole.Body);
+        var text = Ui.Text(ListLine.Of(record.OutputText), TextRole.Body);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.TextWrapping = TextWrapping.NoWrap;
         text.MaxLines = 1;
@@ -1674,10 +1667,17 @@ internal static class DictationTips
         return Card.Make(rows, large: true);
     }
 
-    /// <summary>Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it.</summary>
+    /// <summary>
+    /// Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it. The icons, the
+    /// titles and the lines each share a grid row, so a title that wraps to two lines (a narrow window, a long language)
+    /// doesn't drop its line below the others' (WO-54).
+    /// </summary>
     private static Border Columns()
     {
-        var grid = new Grid();
+        var grid = new Grid { Padding = new Thickness(0, Space.L, 0, Space.L) };
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var tips = Tips();
         for (var i = 0; i < tips.Length; i++)
         {
@@ -1689,36 +1689,31 @@ internal static class DictationTips
                 {
                     Width = 1,
                     Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
-                    Margin = new Thickness(0, Space.L, 0, Space.L),
                     VerticalAlignment = VerticalAlignment.Stretch,
                 };
                 Grid.SetColumn(divider, grid.ColumnDefinitions.Count - 1);
+                Grid.SetRowSpan(divider, 3);
                 grid.Children.Add(divider);
             }
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var column = grid.ColumnDefinitions.Count - 1;
             var icon = Ui.Icon(glyph, IconSize.Large, Brand.InkBrush);
             icon.HorizontalAlignment = HorizontalAlignment.Left;
-            var column = new StackPanel
+            icon.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
+            var heading = Ui.Text(title, TextRole.Headline, wrap: true);
+            heading.Margin = new Thickness(Space.L, 0, Space.L, 2);
+            var line = Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+            line.Margin = new Thickness(Space.L, 0, Space.L, 0);
+            // One stop for Narrator per tip, as the column was: the title carries both, the line is left out.
+            AutomationProperties.SetName(heading, $"{title}. {subtitle}");
+            AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            FrameworkElement[] cells = [icon, heading, line];
+            for (var row = 0; row < cells.Length; row++)
             {
-                Spacing = Space.S,
-                Padding = new Thickness(Space.L),
-                Children =
-                {
-                    icon,
-                    new StackPanel
-                    {
-                        Spacing = 2,
-                        Children =
-                        {
-                            Ui.Text(title, TextRole.Headline, wrap: true),
-                            Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true),
-                        },
-                    },
-                },
-            };
-            AutomationProperties.SetName(column, $"{title}. {subtitle}");
-            Grid.SetColumn(column, grid.ColumnDefinitions.Count - 1);
-            grid.Children.Add(column);
+                Grid.SetColumn(cells[row], column);
+                Grid.SetRow(cells[row], row);
+                grid.Children.Add(cells[row]);
+            }
         }
         return HomePage.HomeCard(grid);
     }

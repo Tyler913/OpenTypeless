@@ -26,6 +26,8 @@ struct HistoryPage: View {
     @State private var dropTargeted = false
     /// What clean-up changed in each dictation shown, compared once while the page is open.
     @StateObject private var comparisons = CleanupComparisons()
+    /// What the search field finds, searched off the main thread (WO-56).
+    @StateObject private var search = HistorySearch()
 
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
@@ -112,6 +114,14 @@ struct HistoryPage: View {
             }
         }
         .onChange(of: settings.historyRetention) { history.applyRetention() }
+        // The search's index follows the records (folding only what changed), from when the page opens, so the first
+        // keystroke doesn't wait for every dictation to be folded.
+        .onAppear { search.index(history.records) }
+        .onChange(of: history.records) {
+            search.index(history.records)
+            if search.isActive { search.find(query, debounced: false) }
+        }
+        .onChange(of: query) { search.find(query, debounced: true) }
         .task(id: history.changeCount) {
             storageBytes = await Task.detached { HistoryStore.storageBytes() }.value
         }
@@ -160,7 +170,7 @@ struct HistoryPage: View {
     /// Transcribe File…: the head's action, and the empty page's.
     private var transcribeButton: some View {
         Button { picking = true } label: {
-            Label(L("转写文件…", "Transcribe File…"), systemImage: "doc.badge.plus").lineLimit(1)
+            Label(L("转写文件…", "Transcribe file…"), systemImage: "doc.badge.plus").lineLimit(1)
         }
         .fixedSize()
         .help(L("转写语音备忘录、会议录音或视频（也可以直接拖到这里）",
@@ -204,7 +214,7 @@ struct HistoryPage: View {
     /// The list's foot, 36 tall under a hairline: how many dictations there are and how much room History takes
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
     /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
-    /// the menu says only "1 month", its title and tooltip "Keep recordings".
+    /// the menu says "1 month" after a waveform, which keeps the subject (WO-52), and its tooltip says it in full.
     private var storageFooter: some View {
         VStack(spacing: 0) {
             SheetHairline()
@@ -242,6 +252,12 @@ struct HistoryPage: View {
                 // Caption in the secondary colour, as the size beside it: a borderless menu drew its title in
                 // the text colour (round 9b judge).
                 HStack(spacing: 2) {
+                    if short {
+                        Image(systemName: "waveform")
+                            .font(.icon(IconSize.small))
+                            .foregroundStyle(Sheet.secondary)
+                            .padding(.trailing, 2)
+                    }
                     Text(short ? settings.historyRetention.label : Self.retentionLine(settings.historyRetention))
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
@@ -256,7 +272,7 @@ struct HistoryPage: View {
             .buttonStyle(.plain)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help(L("保留录音", "Keep recordings"))
+            .help(short ? Self.retentionLine(settings.historyRetention) : L("保留录音", "Keep recordings"))
             .accessibilityLabel(L("保留录音", "Keep recordings"))
             .accessibilityValue(settings.historyRetention.label)
         }
@@ -356,14 +372,11 @@ struct HistoryPage: View {
 
     // MARK: List
 
+    /// What the list shows: every dictation, or what the search found (see `HistorySearch`). While a new search runs
+    /// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
     private var filtered: [DictationRecord] {
-        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !needle.isEmpty else { return history.records }
-        return history.records.filter {
-            $0.outputText.localizedCaseInsensitiveContains(needle) || $0.finalText.localizedCaseInsensitiveContains(needle)
-                || $0.rawText.localizedCaseInsensitiveContains(needle)
-                || $0.sourceName?.localizedCaseInsensitiveContains(needle) == true
-        }
+        guard let matches = search.matches else { return history.records }
+        return history.records.filter { matches.contains($0.id) }
     }
 
     private func selectedID(in records: [DictationRecord]) -> DictationRecord.ID? {
@@ -377,15 +390,16 @@ struct HistoryPage: View {
         var id: String { title }
     }
 
-    /// Records grouped by the day they were made, newest day first ("Today", "Yesterday", "Fri, Sep 26").
+    /// Records grouped by the day they were made, newest day first ("Today", "Yesterday", "Fri, Sep 26"). The calendar
+    /// is asked once a day rather than once a record: with thousands of dictations that was most of a redraw (WO-56).
     private static func sections(of records: [DictationRecord]) -> [DaySection] {
         let calendar = Calendar.current
         var result: [DaySection] = []
-        var currentDay: Date?
+        var currentDay: DateInterval?
         for record in records {
-            let day = calendar.startOfDay(for: record.date)
-            if day != currentDay {
-                currentDay = day
+            if currentDay.map({ record.date >= $0.start && record.date < $0.end }) != true {
+                let day = calendar.startOfDay(for: record.date)
+                currentDay = calendar.dateInterval(of: .day, for: day) ?? DateInterval(start: day, duration: 24 * 60 * 60)
                 result.append(DaySection(title: Self.dayTitle(day, calendar: calendar), records: []))
             }
             result[result.count - 1].records.append(record)
@@ -821,10 +835,16 @@ private struct HistoryDetail: View {
     }
 
     /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
+    /// The glyph is painted red itself (WO-52): through the button's role it came out near-white in the window's
+    /// pictures, invisible on the bar in Light mode. Dimmed with the bar's other actions when it's off.
     private var deleteButton: some View {
-        Button(role: .destructive) {
+        Button {
             if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
-        } label: { Image(systemName: "trash") }
+        } label: {
+            Image(systemName: "trash")
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(Self.deleteRed)
+        }
             .disabled(files.isActive(record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
@@ -840,6 +860,10 @@ private struct HistoryDetail: View {
                          "Its recording is deleted too, so it can't be re-transcribed."))
             }
     }
+
+    /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the
+    /// system red in Dark mode.
+    private static let deleteRed = Color.dynamic(light: 0xC4161C, dark: 0xFF453A)
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
@@ -1002,12 +1026,71 @@ private enum CleanupView: Hashable {
     case changes, raw
 }
 
+/// History's search (WO-56): its index (`HistorySearchIndex`) is built and searched off the main thread, a search
+/// waits for typing to pause (`debounce`), and a newer one cancels the one before. The main thread only filters the
+/// records by the IDs found.
+@MainActor private final class HistorySearch: ObservableObject {
+    /// The IDs of the dictations the search found; nil while the field is empty (or before the first search answers).
+    @Published private(set) var matches: Set<DictationRecord.ID>?
+    /// The field holds a search.
+    private(set) var isActive = false
+    /// The latest index, or its build: each build starts from the one before it, so only what changed is folded again.
+    private var indexing: Task<HistorySearchIndex, Never>?
+    private var finding: Task<Void, Never>?
+
+    /// How long typing pauses before the search runs.
+    static let debounce: Duration = .milliseconds(120)
+
+    /// Rebuilds the index for `records` off the main thread.
+    func index(_ records: [DictationRecord]) {
+        let previous = indexing
+        indexing = Task.detached(priority: .utility) {
+            let base = await previous?.value ?? HistorySearchIndex()
+            return base.updated(records.map(HistorySearch.document))
+        }
+    }
+
+    /// Searches for `query` (after the pause, when `debounced`), replacing any search still under way.
+    func find(_ query: String, debounced: Bool) {
+        finding?.cancel()
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        isActive = !needle.isEmpty
+        guard isActive else {
+            // Cleared: everything at once.
+            matches = nil
+            return
+        }
+        let indexing = indexing
+        finding = Task {
+            if debounced {
+                try? await Task.sleep(for: Self.debounce)
+                guard !Task.isCancelled else { return }
+            }
+            guard let index = await indexing?.value else { return }
+            let found = await Task.detached(priority: .userInitiated) { Set(index.matches(needle) ?? []) }.value
+            guard !Task.isCancelled else { return }
+            matches = found
+        }
+    }
+
+    /// What a search looks in: what went in, the clean-up, the transcript and a file's name, each once.
+    nonisolated static func document(_ record: DictationRecord) -> HistorySearchIndex.Document {
+        var texts: [String] = []
+        for text in [record.outputText, record.finalText, record.rawText, record.sourceName ?? ""]
+        where !text.isEmpty && !texts.contains(text) {
+            texts.append(text)
+        }
+        return HistorySearchIndex.Document(id: record.id, texts: texts)
+    }
+}
+
 /// What clean-up changed in each dictation History shows (`CleanupDiff`), compared off the main thread the first time
 /// it's shown and kept, by record, while the page is open.
 @MainActor private final class CleanupComparisons: ObservableObject {
     enum Outcome: Sendable {
         case compared([CleanupDiff.Segment])
-        /// Different over too long a stretch to compare (`CleanupDiff.maxCells`).
+        /// Different over too long a stretch to compare (past `CleanupDiff.maxCells`: two texts of some 20,000 characters
+        /// that differ throughout, rare).
         case tooLong
 
         var isTooLong: Bool {
@@ -1066,8 +1149,12 @@ private enum CleanupView: Hashable {
             case .same:
                 break
             case .removed:
-                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
-                run[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                // The words struck, the spaces round them plain (round 13a: "~~um so ~~I" ran into the next word).
+                let parts = CleanupDiff.strikeParts(segment.text)
+                var body = AttributedString(parts.body)
+                body[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Color.secondary
+                body[AttributeScopes.SwiftUIAttributes.StrikethroughStyleAttribute.self] = Text.LineStyle.single
+                run = AttributedString(parts.lead) + body + AttributedString(parts.trail)
             case .added:
                 // Amber, the voice colour, underlined: crimson read as an error (round 9 judge).
                 run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Brand.voiceFill.opacity(0.18)
@@ -1201,7 +1288,7 @@ private struct FileImportSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(L("转写文件", "Transcribe Files")).textStyle(.title2)
+            Text(L("转写文件", "Transcribe files")).textStyle(.title2)
             Card {
                 ScrollView {
                     VStack(spacing: 0) {

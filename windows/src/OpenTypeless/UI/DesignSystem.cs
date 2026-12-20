@@ -1381,6 +1381,261 @@ public sealed class SectionBody
 }
 
 /// <summary>
+/// A section's list of rows that never grows without bound (WO-51), as macOS' <c>BoundedList</c>: up to
+/// <see cref="MaxHeightDefault"/> it is the rows, a hairline between them, as the section's other rows are; past it, it
+/// scrolls inside the panel (the scroll bar at the panel's edge), with a fade over the edge that has more rows past it.
+/// From <see cref="SearchFrom"/> rows it has a search field over it (<see cref="TypelessCore.ListFilter"/> keeps the rows it finds),
+/// unless the page filters it from a field of its own (<see cref="Filter"/>: the vocabulary's add field). Added to a
+/// <see cref="SectionBody"/> as one item, so the section's hairline above it is the line on top of its first row (or
+/// its field). Rows that open in place stay in the list; give such a list <see cref="TallMaxHeight"/>. A page keeps its
+/// proportions with 5 terms or 100, 3 apps or 40, and in two columns a long list doesn't stretch its column.
+/// </summary>
+public sealed class BoundedList : UserControl
+{
+    /// <summary>The most a list shows before it scrolls inside its panel: about seven rows, so the row cut by the edge says there is more.</summary>
+    public const double MaxHeightDefault = 340; // metric: list.maxHeight
+    /// <summary>A list whose rows open in place (a provider's key, an app's settings, a snippet's editor): room for one open row.</summary>
+    public const double TallMaxHeight = 520; // metric: list.maxHeightTall
+    /// <summary>From this many rows a list has a search field over it.</summary>
+    public const int SearchFrom = 9; // metric: list.searchFrom
+    /// <summary>The fade over an edge with more rows past it.</summary>
+    public const double EdgeFade = 24; // metric: list.edgeFade
+
+    /// <summary>A row: the row, what holds it with its hairline, and the text the search finds it by.</summary>
+    private sealed record Entry(UIElement Row, Grid Holder, Rectangle Line, string Key);
+
+    private readonly List<Entry> _entries = [];
+    private readonly StackPanel _rows = new() { Padding = new Thickness(Sheet.PanelInset, 0, Sheet.PanelInset, 0) };
+    private readonly ScrollViewer _scroll;
+    private readonly Rectangle _topFade = Fade();
+    private readonly Rectangle _bottomFade = Fade();
+    private readonly TextBox? _search;
+    private readonly Grid? _searchRow;
+    private readonly TextBlock _empty = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
+    private readonly Grid _emptyRow;
+    private readonly Rectangle _emptyLine = Hairline();
+    /// <summary>The page's own field filters the list (<see cref="Filter"/>): no field of the list's own.</summary>
+    private bool _external;
+    private string _query = "";
+
+    /// <param name="searchPrompt">The search field's placeholder; null: never a field of its own.</param>
+    /// <param name="maxHeight">How tall the list gets before it scrolls.</param>
+    public BoundedList(string? searchPrompt = null, double maxHeight = MaxHeightDefault)
+    {
+        IsTabStop = false;
+        _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty, _emptyLine } };
+        _empty.VerticalAlignment = VerticalAlignment.Center;
+        _rows.Children.Add(_emptyRow);
+        _scroll = new ScrollViewer
+        {
+            Content = _rows,
+            MaxHeight = maxHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            IsTabStop = false,
+        };
+        // The scroll bar stands at the panel's edge, and a row's fill isn't cut: the list takes the panel's inset back,
+        // and its rows keep it.
+        _topFade.VerticalAlignment = VerticalAlignment.Top;
+        _bottomFade.VerticalAlignment = VerticalAlignment.Bottom;
+        var viewport = new Grid
+        {
+            Margin = new Thickness(-Sheet.PanelInset, 0, -Sheet.PanelInset, 0),
+            Children = { _scroll, _topFade, _bottomFade },
+        };
+        _scroll.ViewChanged += (_, _) => UpdateFades();
+        _scroll.SizeChanged += (_, _) => UpdateFades();
+        _rows.SizeChanged += (_, _) => UpdateFades();
+        ActualThemeChanged += (_, _) => PaintFades();
+        Loaded += (_, _) => PaintFades();
+
+        var stack = new StackPanel();
+        if (searchPrompt != null)
+        {
+            _search = new TextBox
+            {
+                PlaceholderText = searchPrompt,
+                Height = Sheet.ControlHeight,
+                MinHeight = Sheet.ControlHeight,
+                CornerRadius = new CornerRadius(Sheet.ControlRadius),
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(Space.XXL, Space.XS, Space.S, Space.XS),
+                FontSize = Ui.SizeOf(TextRole.RowTitle),
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, searchPrompt);
+            _search.TextChanged += (_, _) => Apply(_search.Text);
+            _search.KeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Escape || _search.Text.Length == 0) return;
+                _search.Text = "";
+                e.Handled = true;
+            };
+            var glyph = Ui.Icon(Glyphs.Search, IconSize.Small, Sheet.SecondaryBrush);
+            glyph.HorizontalAlignment = HorizontalAlignment.Left;
+            glyph.VerticalAlignment = VerticalAlignment.Center;
+            glyph.Margin = new Thickness(Space.M, 0, 0, 0);
+            glyph.IsHitTestVisible = false;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            _searchRow = new Grid
+            {
+                Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding),
+                Visibility = Visibility.Collapsed,
+                Children = { _search, glyph },
+            };
+            stack.Children.Add(_searchRow);
+        }
+        stack.Children.Add(viewport);
+        Content = stack;
+        Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>How many rows the list holds, shown or not.</summary>
+    public int Count => _entries.Count;
+
+    /// <summary>Adds a row at the end; <paramref name="searchKey"/> is what the search finds it by.</summary>
+    public void Add(UIElement row, string searchKey = "")
+    {
+        CardRow.UseSheetLook(row);
+        var line = Hairline();
+        var holder = new Grid { Children = { row, line } };
+        _entries.Add(new Entry(row, holder, line, searchKey));
+        _rows.Children.Insert(_rows.Children.Count - 1, holder);
+        Apply(_query);
+    }
+
+    public void Clear()
+    {
+        foreach (var entry in _entries) entry.Holder.Children.Remove(entry.Row);
+        _entries.Clear();
+        while (_rows.Children.Count > 1) _rows.Children.RemoveAt(0);
+        Apply(_query);
+    }
+
+    /// <summary>Filters the list from the page's own field (the vocabulary's add field): the list then has no field of its own.</summary>
+    public void Filter(string query)
+    {
+        _external = true;
+        Apply(query);
+    }
+
+    /// <summary>
+    /// Scrolls the list, and only the list, the least that brings <paramref name="row"/>, one of its rows, into view: a
+    /// row just opened or added (its top first when it's taller than the list). As macOS' <c>reveal</c>.
+    /// </summary>
+    public void Reveal(UIElement row)
+    {
+        if (_entries.FirstOrDefault(e => ReferenceEquals(e.Row, row)) is not { } entry) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (entry.Holder.XamlRoot == null) return;
+            _rows.UpdateLayout();
+            var top = entry.Holder.TransformToVisual(_rows).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            var bottom = top + entry.Holder.ActualHeight;
+            var view = _scroll.VerticalOffset;
+            double target;
+            if (top < view) target = top;
+            else if (bottom > view + _scroll.ViewportHeight) target = Math.Min(top, bottom - _scroll.ViewportHeight);
+            else return;
+            _scroll.ChangeView(null, target, null, Motion.Reduced || UISnapshots.Active);
+        });
+    }
+
+    /// <summary>Shows the rows <paramref name="query"/> finds, a hairline on top of each but the first (or on the first too under the field).</summary>
+    private void Apply(string query)
+    {
+        _query = query;
+        var searching = !_external && _search != null && (_entries.Count >= SearchFrom || query.Trim().Length > 0);
+        if (_searchRow != null) _searchRow.Visibility = searching ? Visibility.Visible : Visibility.Collapsed;
+        var filters = _external || searching;
+        var first = true;
+        foreach (var entry in _entries)
+        {
+            var shown = !filters || TypelessCore.ListFilter.Matches(entry.Key, query);
+            entry.Holder.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+            if (!shown) continue;
+            entry.Line.Visibility = first && !searching ? Visibility.Collapsed : Visibility.Visible;
+            first = false;
+        }
+        var none = first && _entries.Count > 0 && searching;
+        _empty.Text = L($"没有匹配“{query.Trim()}”的项", $"Nothing matches “{query.Trim()}”");
+        _emptyRow.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+        _emptyLine.Visibility = Visibility.Visible;
+        Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateFades();
+    }
+
+    /// <summary>The fade over each edge with more rows past it; none in high contrast, where the scroll bar says so.</summary>
+    private void UpdateFades()
+    {
+        var more = !Brand.HighContrast && _scroll.ScrollableHeight > 0.5;
+        _topFade.Visibility = more && _scroll.VerticalOffset > 0.5 ? Visibility.Visible : Visibility.Collapsed;
+        _bottomFade.Visibility = more && _scroll.VerticalOffset < _scroll.ScrollableHeight - 0.5 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>The fades in the panel's colour, fading to nothing toward the rows, for the theme the list is drawn in.</summary>
+    private void PaintFades()
+    {
+        var panel = Brand.Of(Sheet.Panel, Brand.ThemeOf(this));
+        var clear = Color.FromArgb(0, panel.R, panel.G, panel.B);
+        _topFade.Fill = Gradient(panel, clear);
+        _bottomFade.Fill = Gradient(clear, panel);
+    }
+
+    private static LinearGradientBrush Gradient(Color top, Color bottom) => new()
+    {
+        StartPoint = new Windows.Foundation.Point(0, 0),
+        EndPoint = new Windows.Foundation.Point(0, 1),
+        GradientStops =
+        {
+            new GradientStop { Color = top, Offset = 0 },
+            new GradientStop { Color = bottom, Offset = 1 },
+        },
+    };
+
+    private static Rectangle Fade() => new()
+    {
+        Height = EdgeFade,
+        IsHitTestVisible = false,
+        Visibility = Visibility.Collapsed,
+    };
+
+    private static Rectangle Hairline() => new()
+    {
+        Height = 1,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsHitTestVisible = false,
+        Fill = Sheet.HairlineBrush,
+    };
+}
+
+/// <summary>
+/// Text measured in a text block's font, off the visual tree (WO-63): a row's title and its widest word, and the
+/// snapshots' check for a word a line broke inside. UI thread only.
+/// </summary>
+internal static class TextFit
+{
+    private static TextBlock? _probe;
+
+    /// <summary>How wide <paramref name="text"/> is on one line in <paramref name="like"/>'s font.</summary>
+    public static double Width(TextBlock like, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        var probe = _probe ??= new TextBlock { TextWrapping = TextWrapping.NoWrap };
+        probe.FontFamily = like.FontFamily;
+        probe.FontSize = like.FontSize;
+        probe.FontWeight = like.FontWeight;
+        probe.FontStyle = like.FontStyle;
+        probe.FontStretch = like.FontStretch;
+        probe.CharacterSpacing = like.CharacterSpacing;
+        probe.Text = text;
+        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = probe.DesiredSize.Width;
+        // Should a probe off the tree ever measure nothing, an estimate: about half an em a character.
+        return width > 0 ? width : text.Length * like.FontSize * 0.55;
+    }
+}
+
+/// <summary>
 /// A settings row (WO-32; round 9 took the tile away): an optional glyph (<see cref="Glyph"/>, 16 px in a 20 px frame, no
 /// tile), the title, an optional line under it (only for what the title can't say; the rest goes behind the row's "?"),
 /// and a control on the trailing edge, centred. At least 48 px tall, 56 with a line under the title. The same row as
@@ -1457,10 +1712,17 @@ public sealed class CardRow : UserControl
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
+            // The second row holds the control only when it's put under the title (WO-63, see MeasureOverride).
+            RowDefinitions =
+            {
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                new RowDefinition { Height = GridLength.Auto },
+            },
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
         Grid.SetColumnSpan(_highlight.Fill, 3);
+        Grid.SetRowSpan(_highlight.Fill, 2);
         _grid.Children.Add(_highlight.Fill);
         _grid.Children.Add(_tile);
         _grid.Children.Add(text);
@@ -1674,6 +1936,60 @@ public sealed class CardRow : UserControl
             if (FindNamed(child, name) is { } found) return found;
         }
         return null;
+    }
+
+    /// <summary>Whether the control stands under the title rather than beside it (WO-63).</summary>
+    private bool _stacked;
+    /// <summary>The title and font <see cref="_need"/> was measured for.</summary>
+    private (string Text, double Size, ushort Weight) _measured;
+    private double _need;
+    /// <summary>The room the row's "?" takes beside a title: the button (3 + 14 + 3) and its gap.</summary>
+    private const double HelpRoom = 24;
+
+    /// <summary>
+    /// A title never breaks inside a word (WO-63): a wide control (Send key's or Clean up with AI's four segments) beside
+    /// it took all the row and the title broke letter by letter ("Sen / d / key"), or vanished. When the row's width less
+    /// the control leaves the title less than it asks for (<c>RowFit.TitleNeed</c>: all of a short title; the
+    /// widest word and 120 of a long one), the control goes on a line of its own under the title, at its leading edge.
+    /// The same on macOS (<c>RowLayout</c>).
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var stack = false;
+        if (_trailing.Content is UIElement && double.IsFinite(availableSize.Width) && availableSize.Width > 0)
+        {
+            _trailing.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var margin = _trailing.Margin;
+            var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
+            if (trailing > 0) trailing += Space.L;
+            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
+            stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed());
+        }
+        if (stack != _stacked)
+        {
+            _stacked = stack;
+            Grid.SetRow(_trailing, stack ? 1 : 0);
+            Grid.SetColumn(_trailing, stack ? 1 : 2);
+            Grid.SetColumnSpan(_trailing, stack ? 2 : 1);
+            _trailing.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(Space.L, 0, 0, 0);
+        }
+        return base.MeasureOverride(availableSize);
+    }
+
+    /// <summary>The width the title asks for beside the control, measured in its font once per title and style.</summary>
+    private double TitleNeed()
+    {
+        var label = _title.Label;
+        var key = (label.Text ?? "", label.FontSize, label.FontWeight.Weight);
+        if (key != _measured)
+        {
+            _measured = key;
+            _need = key.Item1.Length == 0
+                ? 0
+                : TypelessCore.RowFit.TitleNeed(TextFit.Width(label, key.Item1), TextFit.Width(label, TypelessCore.RowFit.WidestWord(key.Item1)));
+        }
+        return _need == 0 ? 0 : _need + (_title.Help != null ? HelpRoom : 0);
     }
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
@@ -2119,13 +2435,6 @@ public static class Formatting
         var pattern = Regex.Replace(dates.ShortDatePattern, @"^y+[^dM]*|[^dM]*y+[^dM]*$", "").Trim();
         return pattern.Contains('d') && pattern.Contains('M') ? pattern : "M/d";
     }
-
-    /// <summary>
-    /// The text on one line, for a preview of a line or two: a dictation's own line breaks (a list, paragraphs) would
-    /// otherwise end the preview at its first line and leave the next one empty.
-    /// </summary>
-    public static string OneLine(string text) =>
-        string.Join(' ', text.Split(['\r', '\n', '\u2028', '\u2029'], StringSplitOptions.RemoveEmptyEntries));
 
     public static string DurationLabel(double seconds)
     {

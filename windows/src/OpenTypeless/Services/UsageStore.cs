@@ -28,13 +28,19 @@ public sealed class UsageStore
         }
         else
         {
-            // First run of a version with the Home page: start from the dictations History still has.
+            // First run of a version with the Home page: start from the dictations History still has, once it has read
+            // them all (the oldest are read off the UI thread, see HistoryStore.Load). Not saved before then, so a quit in
+            // between starts over next time.
             Ledger = new UsageLedger();
-            foreach (var record in HistoryStore.Shared.Records.ToList())
+            HistoryStore.Shared.WhenLoaded(() =>
             {
-                if (CountIfFinished(record)) HistoryStore.Shared.Update(record);
-            }
-            using (AppLog.During("usage.save")) Ledger.Save(FilePath, AppDataWrites.Queue);
+                foreach (var record in HistoryStore.Shared.Records.ToList())
+                {
+                    if (CountIfFinished(record)) HistoryStore.Shared.Update(record);
+                }
+                using (AppLog.During("usage.save")) Ledger.Save(FilePath, AppDataWrites.Queue);
+                Changed?.Invoke();
+            });
         }
     }
 

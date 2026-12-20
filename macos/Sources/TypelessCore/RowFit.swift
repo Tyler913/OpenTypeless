@@ -1,0 +1,87 @@
+import Foundation
+
+/// When a settings row's control goes on a line of its own under the title (WO-63): a title never breaks inside a
+/// word. A wide control (four segments) beside a title used to squeeze it until it broke letter by letter ("Sen / d /
+/// key"). The title asks for `titleNeed`: its whole width, or, when it's longer, at least its widest word and
+/// `titleFloor`. When the row can't give it that beside the control, the control goes under the title. The same on
+/// Windows (`RowFit`); both test suites read `testdata/row-fit-cases.json`.
+public enum RowFit {
+    /// The least a title that has to wrap keeps beside its control, in points (DIP on Windows).
+    public static let titleFloor: Double = 120
+
+    /// The runs of `text` that a line never breaks inside: split at white space (not at a no-break space), after a
+    /// hyphen or a slash, and around each Chinese, Japanese or Korean character, which a line may break before or after.
+    public static func words(_ text: String) -> [String] {
+        var words: [String] = []
+        var current = String.UnicodeScalarView()
+        func flush() {
+            if !current.isEmpty { words.append(String(current)) }
+            current = String.UnicodeScalarView()
+        }
+        for scalar in text.unicodeScalars {
+            if isBreakingSpace(scalar.value) {
+                flush()
+            } else if isIdeographic(scalar.value) {
+                flush()
+                current.append(scalar)
+                flush()
+            } else {
+                current.append(scalar)
+                if breaksAfter(scalar.value) { flush() }
+            }
+        }
+        flush()
+        return words
+    }
+
+    /// The word of `text` with the most characters (the first of those), or "" when there's none: what a title is
+    /// measured by.
+    public static func widestWord(_ text: String) -> String {
+        var widest = ""
+        var count = 0
+        for word in words(text) {
+            let length = word.unicodeScalars.count
+            if length > count {
+                widest = word
+                count = length
+            }
+        }
+        return widest
+    }
+
+    /// The width a title asks for beside its control: all of it (`title`, on one line) when that's less than the
+    /// floor, otherwise at least its widest `word` and `floor`.
+    public static func titleNeed(title: Double, word: Double, floor: Double = titleFloor) -> Double {
+        min(title, max(word, floor))
+    }
+
+    /// Whether the control goes under the title: the row's `width` (finite), less what comes before the text (`lead`:
+    /// an icon, padding) and the control with its gap (`trailing`), leaves less than the title's `need`. A row with no
+    /// control, or not given a width, never stacks.
+    public static func stacks(width: Double, lead: Double, trailing: Double, need: Double) -> Bool {
+        guard width.isFinite, width > 0, trailing > 0 else { return false }
+        return width - lead - trailing < need
+    }
+
+    /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (a point of rounding).
+    public static func breaksWord(word: Double, lineWidth: Double) -> Bool {
+        lineWidth > 0 && word > lineWidth + 1
+    }
+
+    private static func isBreakingSpace(_ value: UInt32) -> Bool {
+        switch value {
+        case 0x00A0, 0x2007, 0x202F: return false // no-break spaces ("0,14 $", "Note :")
+        case 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0x85, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x205F, 0x3000: return true
+        default: return false
+        }
+    }
+
+    private static func breaksAfter(_ value: UInt32) -> Bool {
+        value == 0x2D || value == 0x2F || value == 0x2010 || value == 0x2013
+    }
+
+    private static func isIdeographic(_ value: UInt32) -> Bool {
+        (0x2E80...0x9FFF).contains(value) || (0xAC00...0xD7AF).contains(value) || (0xF900...0xFAFF).contains(value)
+            || (0xFF00...0xFFEF).contains(value) || (0x20000...0x3FFFF).contains(value)
+    }
+}

@@ -24,16 +24,18 @@ struct GeneralPage: View {
 
     var body: some View {
         // Round 11: a quiet sheet in two columns on a wide window (left: what dictation needs and where text goes; right:
-        // how it behaves and the app itself), one column below `Sheet.twoColumnsFrom`, left first. About is in the
-        // sidebar's foot since 3.0.
+        // the microphone and how it behaves while you talk), one column below `Sheet.twoColumnsFrom`, left first. The app
+        // itself (Settings file, Updates) closes the page: under whichever column ends higher, which keeps the columns'
+        // ends together (WO-54: they ended 100 pt apart), and last in one column. About is in the sidebar's foot since 3.0.
         PageScaffold(page: .general, wide: true) {
             SheetColumns {
                 permissionsSection
                 insertingSection
-                microphoneSection
             } right: {
+                microphoneSection
                 recordingSection
                 preferencesSection
+            } last: {
                 SettingsFileSection(settings: settings)
                 UpdatesSection(settings: settings)
             }
@@ -363,6 +365,8 @@ private struct UpdatesSection: View {
             if !updater.isDevelopmentBuild {
                 Button(L("检查更新", "Check now")) { updater.checkNow() }
                     .buttonStyle(SheetLinkButtonStyle(style: .body))
+                    // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
+                    .padding(.trailing, Sheet.controlGap)
             }
         }
     }

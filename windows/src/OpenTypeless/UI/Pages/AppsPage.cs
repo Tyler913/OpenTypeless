@@ -51,20 +51,27 @@ public sealed class AppsPage : PageBase
         var columns = new SheetColumns();
         var section = new CardSection { Title = L("应用配置", "App profiles") };
         section.Body.Add(AddRow());
+        // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
+        // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
+        var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
         foreach (var profile in _settings.AppProfiles)
         {
             var open = profile.Id == _expanded;
             var row = ProfileRow(profile, open, out var summary);
+            var key = $"{profile.Name} {profile.App}";
             if (!open)
             {
-                section.Body.Add(row);
+                list.Add(row, key);
                 continue;
             }
-            // The row and its settings are one item of the section: the hairline over the row is the section's, the ones
-            // in the fold start at its indent.
+            // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
+            // the fold start at its indent.
             var fold = new AppProfileFold(profile, changed => summary.Text = AppProfileFold.Summary(changed), Close, Close);
-            section.Body.Add(new StackPanel { Children = { row, fold } });
+            var item = new StackPanel { Children = { row, fold } };
+            list.Add(item, key);
+            list.Reveal(item);
         }
+        section.Body.Add(list);
         columns.Left.Add(section);
         columns.Right.Add(RecommendedSection());
         UseColumns(columns);
@@ -149,7 +156,8 @@ public sealed class AppsPage : PageBase
         _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
         summary = Ui.Text(AppProfileFold.Summary(profile), TextRole.Detail, Sheet.SecondaryBrush);
         var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
-        ToolTipService.SetToolTip(button, profile.Name);
+        // The app's name and what it matches (its executable) in the tooltip, as the fold's last row shows it quietly.
+        ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.App})");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, profile.Name);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, open ? L("已展开", "Expanded") : L("已收起", "Collapsed"));
         var id = profile.Id;
@@ -391,8 +399,9 @@ internal sealed class AppProfileFold : UserControl
         };
         _preferences = new StackPanel { Spacing = Space.S, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { titleLine, _instructions } };
 
-        // The last row: what the profile matches (selectable) and Remove, quiet.
-        var executable = Ui.Text(profile.App, TextRole.Detail, Sheet.SecondaryBrush);
+        // The last row: what the profile matches (selectable) and Remove, quiet. The executable in tertiary text, a caption
+        // of the row rather than a value of its own (round 13a: in secondary it read as a row of its own). As macOS.
+        var executable = Ui.Text(profile.App, TextRole.Detail, Ui.Tertiary);
         executable.IsTextSelectionEnabled = true;
         executable.TextTrimming = TextTrimming.CharacterEllipsis;
         executable.VerticalAlignment = VerticalAlignment.Center;

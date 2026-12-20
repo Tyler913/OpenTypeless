@@ -17,14 +17,19 @@ final class UsageStore: ObservableObject {
             ledger = loaded
             return
         }
-        // First run of a version with the Home page: start from the dictations History still has.
+        // First run of a version with the Home page: start from the dictations History still has, once it has read them
+        // all (the oldest are read off the main thread, see `HistoryStore.load`). Not saved before then, so a quit in
+        // between starts over next time.
         ledger = UsageLedger()
         let history = HistoryStore.shared
-        for saved in history.records {
-            var record = saved
-            if countIfFinished(&record) { history.update(record) }
+        history.whenLoaded { [weak self] in
+            guard let self else { return }
+            for saved in history.records {
+                var record = saved
+                if countIfFinished(&record) { history.update(record) }
+            }
+            AppLog.during("usage.save") { self.ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
         }
-        AppLog.during("usage.save") { ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
     }
 
     /// Adds a finished dictation's words, speaking time and busy time (the recording plus the wait from release to the

@@ -342,16 +342,20 @@ private struct BeforeAfterCard: View {
     private let raw = UiLines.strengthSampleRaw
     private let cleaned = UiLines.strengthSamplePolished
 
-    /// The raw line's runs, each with the step at which it's struck (0: never). A removed run of whitespace goes with
-    /// the word before it, so each step strikes a word or a mark.
+    /// The raw line's runs, each with the step at which it's struck (0: never): each step strikes a removed run's words
+    /// or mark, and the whitespace round them stays plain.
     private var runs: [(text: String, step: Int)] {
         let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) ?? [CleanupDiff.Segment(.same, raw)]
         var runs: [(text: String, step: Int)] = []
         var step = 0
         for segment in segments where segment.kind != .added {
             if segment.kind == .removed {
-                if !segment.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { step += 1 }
-                runs.append((segment.text, max(step, 1)))
+                // The words struck, the spaces round them never (round 13a: "~~um so ~~I").
+                let parts = CleanupDiff.strikeParts(segment.text)
+                if !parts.body.isEmpty { step += 1 }
+                if !parts.lead.isEmpty { runs.append((parts.lead, 0)) }
+                if !parts.body.isEmpty { runs.append((parts.body, step)) }
+                if !parts.trail.isEmpty { runs.append((parts.trail, 0)) }
             } else {
                 runs.append((segment.text, 0))
             }
@@ -597,7 +601,7 @@ private struct ModelSummary: View {
         let models = Onboarding.models(for: provider)
         VStack(alignment: .leading, spacing: Space.s) {
             Card {
-                row(icon: "waveform", title: L("语音转文字", "Speech-to-text"), model: models.stt)
+                row(icon: "waveform", title: L("语音转文字", "Speech to text"), model: models.stt)
                 CardDivider(inset: Self.textInset)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }
@@ -805,13 +809,16 @@ private struct DoneStep: View {
                     LargeKey(caps: ["esc"], held: false)
                 }
             }
+            // The three cards as tall as the tallest (WO-54: Hold to talk wraps to three lines, the others two): each
+            // fills the row's height, and the row is as tall as its tallest card.
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 44)
     }
 }
 
 /// One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name in headline, a line
-/// in caption.
+/// in caption. It fills the height it's offered, so the three in a row stand equally tall.
 private struct GestureCard<Illustration: View>: View {
     let title: String
     let detail: String
@@ -834,7 +841,7 @@ private struct GestureCard<Illustration: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Space.m)
-        .frame(maxWidth: .infinity, minHeight: 120, alignment: .top)
+        .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity, alignment: .top)
         .background(shape.fill(Theme.cardFill))
         .overlay(shape.strokeBorder(Theme.cardBorder, lineWidth: 1).allowsHitTesting(false))
         .accessibilityElement(children: .combine)

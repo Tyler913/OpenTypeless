@@ -32,12 +32,17 @@ struct AppsPage: View {
             SheetColumns {
                 CardSection(title: L("应用配置", "App profiles")) {
                     AddAppRow { showAddMenu() }
-                    ForEach(settings.appProfiles) { profile in
-                        CardDivider()
-                        AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
-                        if expanded == profile.id {
-                            AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
-                                .transition(.opacity)
+                    // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and
+                    // a search field over it once there are enough, so forty apps don't run the column down the page.
+                    BoundedList(items: settings.appProfiles, searchPrompt: L("搜索应用", "Search apps"),
+                                searchKey: { "\($0.name) \($0.app)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
+                                divided: true, reveal: expanded) { profile in
+                        VStack(alignment: .leading, spacing: 0) {
+                            AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
+                            if expanded == profile.id {
+                                AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
+                                    .transition(.opacity)
+                            }
                         }
                     }
                 }
@@ -201,7 +206,8 @@ private struct AppProfileRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .help(AppProfileFold.summary(profile))
+        // The app's name and what it matches (its bundle ID) in the tooltip, as the fold's last row shows it quietly.
+        .help(profile.name + " (" + profile.app + ")\n" + AppProfileFold.summary(profile))
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
         .accessibilityHint(AppProfileFold.summary(profile))
@@ -433,12 +439,13 @@ private struct AppProfileFold: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row.
+    /// What the profile matches (its bundle ID, selectable) and Remove, quiet, on the fold's last row: the ID in tertiary
+    /// text, a caption of the row rather than a value of its own (round 13a: in secondary it read as a row of its own).
     private var footer: some View {
         HStack(spacing: Space.s) {
             Text(profile.app)
                 .textStyle(.detail)
-                .foregroundStyle(Sheet.secondary)
+                .foregroundStyle(.tertiary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .textSelection(.enabled)

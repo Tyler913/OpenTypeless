@@ -1,0 +1,75 @@
+{
+  "comment": "WO-79: History's deletes that can still be undone, a stack with a deadline each. Each case runs `steps` in order on an empty stack. A step is one of: {\"delete\": id, \"at\": seconds}; {\"undo\": id or null} (Undo brings back the newest, null: nothing to undo); {\"expire\": seconds, \"purged\": [ids]} (the deletes whose time ran out by then, oldest first); {\"quit\": [ids]} (everything left, oldest first). `pending`, when given, is the stack after the step, oldest first. Shared by macos/Tests/TypelessCoreTests/PendingDeletesTests.swift and windows/tests/TypelessCore.Tests/PendingDeletesTests.cs.",
+  "lifetime": 8,
+  "cases": [
+    {"name": "two deletes, two undos: both come back, newest first", "steps": [
+      {"delete": "a", "at": 0, "pending": ["a"]},
+      {"delete": "b", "at": 1, "pending": ["a", "b"]},
+      {"undo": "b", "pending": ["a"]},
+      {"undo": "a", "pending": []},
+      {"undo": null, "pending": []}
+    ]},
+    {"name": "a second delete doesn't make the first final", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 0.2},
+      {"expire": 0.2, "purged": [], "pending": ["a", "b"]}
+    ]},
+    {"name": "the first's expiry doesn't purge the second", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 3},
+      {"expire": 8, "purged": ["a"], "pending": ["b"]},
+      {"undo": "b", "pending": []}
+    ]},
+    {"name": "both expire, each at its own time", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 3},
+      {"expire": 7.9, "purged": [], "pending": ["a", "b"]},
+      {"expire": 8, "purged": ["a"], "pending": ["b"]},
+      {"expire": 10.9, "purged": [], "pending": ["b"]},
+      {"expire": 11, "purged": ["b"], "pending": []},
+      {"undo": null}
+    ]},
+    {"name": "a late expiry purges both, oldest first", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 1},
+      {"expire": 60, "purged": ["a", "b"], "pending": []}
+    ]},
+    {"name": "a held key: five deletes, five undos", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 0.05},
+      {"delete": "c", "at": 0.1},
+      {"delete": "d", "at": 0.15},
+      {"delete": "e", "at": 0.2, "pending": ["a", "b", "c", "d", "e"]},
+      {"undo": "e"}, {"undo": "d"}, {"undo": "c"}, {"undo": "b"}, {"undo": "a"},
+      {"undo": null, "pending": []}
+    ]},
+    {"name": "undo, then delete again: the new one is the newest", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 1},
+      {"undo": "b"},
+      {"delete": "c", "at": 2, "pending": ["a", "c"]},
+      {"undo": "c"},
+      {"undo": "a"}
+    ]},
+    {"name": "the same dictation again replaces its earlier entry", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 1},
+      {"delete": "a", "at": 5, "pending": ["b", "a"]},
+      {"expire": 9, "purged": ["b"], "pending": ["a"]},
+      {"expire": 13, "purged": ["a"], "pending": []}
+    ]},
+    {"name": "quit makes every pending delete final", "steps": [
+      {"delete": "a", "at": 0},
+      {"delete": "b", "at": 1},
+      {"delete": "c", "at": 2},
+      {"undo": "c"},
+      {"quit": ["a", "b"], "pending": []},
+      {"undo": null}
+    ]},
+    {"name": "nothing to undo or expire", "steps": [
+      {"undo": null, "pending": []},
+      {"expire": 100, "purged": [], "pending": []},
+      {"quit": [], "pending": []}
+    ]}
+  ]
+}

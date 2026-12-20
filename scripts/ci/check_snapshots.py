@@ -49,6 +49,7 @@ delete shows (`history-deleted-en`, WO-69).
 """
 import argparse
 from pathlib import Path
+import re
 import sys
 
 from PIL import Image, ImageChops, ImageStat
@@ -87,6 +88,11 @@ WINDOWS_WIDE_WIDTH = 1400
 #   × scale (± 2 px). A taller picture means a view reported a minimum height that pushed the window open (WO-18 R1: an
 #   empty state wrapped at no width made History 2000+ pt tall off screen). Windows' height isn't checked: its frame
 #   and the runner's work area vary.
+# - A live macOS run (WO-72) fits its resized real windows to the screen's visible frame (the CI screen is shorter than
+#   1000 pt) and logs the size each was asked for in window-sizes.txt ("wide-zh-home.png: asked 1600 × 677 pt …"):
+#   those pictures are checked against that size instead.
+WINDOW_SIZES = "window-sizes.txt"
+ASKED_SIZE = re.compile(r"^(\S+\.png): asked (\d+) × (\d+) pt")
 MAC_HEIGHTS = {"default": OPENING_HEIGHT, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "crowded": 1000, "warning": 660}
 # The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
 # too (WO-26), from the real window.
@@ -279,9 +285,24 @@ def wide_minimum(scale, platform):
     return round(WIDE_WIDTH * scale) - SIZE_TOLERANCE
 
 
-def size_errors(widths, language, platform):
+def asked_sizes(directory):
+    """The sizes a live macOS run asked its resized windows for, in points (WO-72: `window-sizes.txt`), by picture name.
+    Empty when the file isn't there (an off-screen run), and for the Windows run's lines, which are in DIP."""
+    path = directory / WINDOW_SIZES
+    if not path.is_file():
+        return {}
+    asked = {}
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        if match := ASKED_SIZE.match(line.strip()):
+            asked[match[1]] = (int(match[2]), int(match[3]))
+    return asked
+
+
+def size_errors(widths, language, platform, asked=None):
     """Each `narrow-*` / `wide-*` picture whose width shows the window wasn't resized (see WIDE_PAGES for the rules).
-    `widths`: the decoded pictures' widths by name. The scale is read from the page's default-size picture."""
+    `widths`: the decoded pictures' widths by name. The scale is read from the page's default-size picture. `asked`
+    (macOS live, WO-72): the sizes in points the app logged it asked for, which a `wide-*` picture is held to instead."""
+    asked = asked or {}
     errors = []
     for page in PAGES:
         default = widths.get(f"settings-{language}-{page}.png")
@@ -307,7 +328,10 @@ def size_errors(widths, language, platform):
                 errors.append(f"{links_name}: {links} px wide, not the minimum ({low}–{high} px at {scale:g}×): "
                               "the window wasn't at its minimum for the capture")
         wide_name = f"wide-{language}-{page}.png"
-        if (wide := widths.get(wide_name)) is not None and wide < (least := wide_minimum(scale, platform)):
+        least = wide_minimum(scale, platform)
+        if platform == "macos" and wide_name in asked:
+            least = min(least, round(asked[wide_name][0] * scale) - SIZE_TOLERANCE)
+        if (wide := widths.get(wide_name)) is not None and wide < least:
             errors.append(f"{wide_name}: {wide} px wide, less than {least} px at {scale:g}×: "
                           "the window wasn't widened before the capture"
                           + (" (on Windows: the runner's display wasn't raised, see window-sizes.txt)"
@@ -315,12 +339,26 @@ def size_errors(widths, language, platform):
     return errors
 
 
-def height_errors(sizes, language, platform):
+def height_message(name, height, expected, scale, asked=False):
+    """What a picture not as tall as its window was sized says: shorter or taller, and what that means (WO-72: a live
+    wide picture held short by the screen was reported as pushed taller)."""
+    where = f"{height} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×"
+    if asked:
+        where += f" (the size the app logged in {WINDOW_SIZES})"
+    if height < expected:
+        return (f"{name}: {where}: the window is shorter than it was sized (a live window is held to the screen's "
+                f"visible frame; see {WINDOW_SIZES})")
+    return f"{name}: {where}: a view's minimum height pushed the window taller than it was sized"
+
+
+def height_errors(sizes, language, platform, asked=None):
     """Each macOS Settings picture (`default-*`, `settings-*`, `bottom-*`, `narrow-*`, `wide-*`, `links-*`) not as tall as its window
     was sized (see MAC_HEIGHTS; `links-*` as `narrow-*`). `sizes`: the decoded pictures' (width, height) by name. The scale is read from the page's
-    default-size picture. Windows: none."""
+    default-size picture. `asked` (macOS live, WO-72): the sizes in points the app logged it asked for, which win over
+    MAC_HEIGHTS. Windows: none."""
     if platform != "macos":
         return []
+    asked = asked or {}
     errors = []
     for page in PAGES:
         default = sizes.get(f"settings-{language}-{page}.png")
@@ -333,10 +371,10 @@ def height_errors(sizes, language, platform):
         for name, height in pictures:
             if (size := sizes.get(name)) is None:
                 continue
-            expected = round(height * scale)
+            logged = name in asked
+            expected = round((asked[name][1] if logged else height) * scale)
             if abs(size[1] - expected) > SIZE_TOLERANCE:
-                errors.append(f"{name}: {size[1]} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×: "
-                              "a view's minimum height pushed the window taller than it was sized")
+                errors.append(height_message(name, size[1], expected, scale, logged))
     # Finding a setting: at the default size, General's scale.
     if (general := sizes.get(f"settings-{language}-general.png")) is not None:
         scale = scale_of(general[0])
@@ -344,8 +382,7 @@ def height_errors(sizes, language, platform):
         for prefix in FIND_PICTURES:
             name = f"{prefix}-{language}.png"
             if (size := sizes.get(name)) is not None and abs(size[1] - expected) > SIZE_TOLERANCE:
-                errors.append(f"{name}: {size[1]} px tall, not {expected} ± {SIZE_TOLERANCE} px at {scale:g}×: "
-                              "a view's minimum height pushed the window taller than it was sized")
+                errors.append(height_message(name, size[1], expected, scale))
     return errors
 
 
@@ -531,7 +568,8 @@ def check(directory, language, live=False, platform=None, used=False):
         except (OSError, ValueError, SyntaxError) as error:
             errors.append(f"{name}: {error}")
     widths = {name: size[0] for name, size in sizes.items()}
-    return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
+    asked = asked_sizes(directory) if platform == "macos" else {}
+    return (errors + size_errors(widths, language, platform, asked) + height_errors(sizes, language, platform, asked)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used))

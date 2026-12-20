@@ -429,8 +429,12 @@ public sealed class HistoryStore
     /// record is left out, as before; one with neither a record nor a recording is what a delete that couldn't finish
     /// left behind (a cancelled file's transcoder still had its output open), nothing in it anyone's, and is removed.
     /// </summary>
-    private static List<Loaded> Read(List<string> names, string sessions) =>
-        HistoryLoading.ConcurrentMap(names, name =>
+    private static List<Loaded> Read(List<string> names, string sessions)
+    {
+        // Read here, not in the lambda: at launch this runs inside HistoryStore's type initializer (Shared), and a worker
+        // thread touching a static of this type would wait for that initializer, which is waiting for the workers.
+        var options = Json;
+        return HistoryLoading.ConcurrentMap(names, name =>
         {
             var folder = Path.Combine(sessions, name);
             var json = Path.Combine(folder, "session.json");
@@ -442,7 +446,7 @@ public sealed class HistoryStore
                     if (!audio.Exists) Directory.Delete(folder, recursive: true);
                     return null;
                 }
-                var record = JsonSerializer.Deserialize<DictationRecord>(File.ReadAllBytes(json), Json);
+                var record = JsonSerializer.Deserialize<DictationRecord>(File.ReadAllBytes(json), options);
                 if (record == null || record.Id.Length == 0) return null;
                 return new Loaded(record, audio.Exists ? audio.Length : 0);
             }
@@ -451,6 +455,7 @@ public sealed class HistoryStore
                 return null;
             }
         }).OfType<Loaded>().ToList();
+    }
 
     /// <summary>
     /// Takes in records just read: their recordings' sizes, and a record still "recording"/"processing", which means the

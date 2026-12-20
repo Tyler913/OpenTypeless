@@ -14,7 +14,7 @@ public static class RedoMenu
     /// <summary>A dictation that finished with a transcript; not a transcribed file, nor an edit of a selection.</summary>
     public static bool AppliesTo(DictationRecord record) =>
         record.Status is DictationStatus.Done or DictationStatus.PolishFailed
-        && !record.IsFile && !record.IsCommand && record.RawText.Trim().Length > 0;
+        && !record.IsFile && !record.IsRequest && record.RawText.Trim().Length > 0;
 
     /// <summary>The two submenus: clean up again, and translate into.</summary>
     public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller)

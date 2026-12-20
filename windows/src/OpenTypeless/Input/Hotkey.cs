@@ -186,6 +186,7 @@ public static class ShortcutActionText
         ShortcutAction.PasteLastDictation => L("粘贴上一次听写", "Paste last dictation"),
         ShortcutAction.OpenScratchpad => L("打开草稿本", "Open Scratchpad"),
         ShortcutAction.UndoLastInsertion => L("撤销上一次插入", "Undo last insertion"),
+        ShortcutAction.Ask => L("提问", "Ask"),
         _ => action.ToString(),
     };
 
@@ -197,6 +198,8 @@ public static class ShortcutActionText
                                            "Opens a fresh note to dictate into; dictations with nowhere to go are kept here too"),
         ShortcutAction.UndoLastInsertion => L("用这个 App 自己的撤销，删掉刚插入的那段文字；五分钟内、在同一个 App 里、文字没被改过时才会撤销",
                                               "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged"),
+        ShortcutAction.Ask => L("按住说出问题，答案显示在胶囊上方，可插入、复制或存进草稿本；选中文字时问的是这段文字。不会自动插入",
+                                "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own"),
         _ => "",
     };
 

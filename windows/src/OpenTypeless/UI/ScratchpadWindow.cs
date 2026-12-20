@@ -34,7 +34,17 @@ public sealed class ScratchpadWindow : Window
         _shared.Show();
     }
 
-    /// <summary>Closes it, its notes saved, when the app quits.</summary>
+    /// <summary>
+    /// Brings up the Scratchpad on a new note holding <paramref name="text"/> (an answer to a question asked by voice,
+    /// WO-75), saved at once.
+    /// </summary>
+    public static void OpenWithNote(string text)
+    {
+        _shared ??= new ScratchpadWindow(ScratchpadStore.Shared);
+        _shared.ShowNote(text);
+    }
+
+        /// <summary>Closes it, its notes saved, when the app quits.</summary>
     public static void CloseForQuit()
     {
         _shared?.CloseForExit();
@@ -119,7 +129,23 @@ public sealed class ScratchpadWindow : Window
         DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusEditor);
     }
 
-    /// <summary>Hides the window; a note never typed in goes, the rest is saved.</summary>
+    /// <summary>Shows the window on a new note holding <paramref name="text"/>, the cursor in its editor.</summary>
+    private void ShowNote(string text)
+    {
+        if (_language != Localization.Resolved) Build();
+        _deletedId = null;
+        var id = _store.Add();
+        _store.SetText(text, id);
+        _store.Save();
+        Select(id);
+        UpdateUndoBar();
+        AppWindow.Show();
+        Activate();
+        ForegroundHelper.Bring(Hwnd);
+        DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, FocusEditor);
+    }
+
+        /// <summary>Hides the window; a note never typed in goes, the rest is saved.</summary>
     public void Hide()
     {
         _store.RemoveBlank(null);

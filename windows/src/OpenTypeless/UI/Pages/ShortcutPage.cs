@@ -482,6 +482,7 @@ public sealed class ShortcutPage : PageBase
         // Glyphs.Undo is a Segoe glyph the bundled font doesn't have, and drew nothing (round-9 judge): the hooked arrow
         // back is the font's own, and macOS's arrow.uturn.backward's shape.
         ShortcutAction.UndoLastInsertion => Glyphs.Enter,
+        ShortcutAction.Ask => Glyphs.Help,
         _ => Glyphs.Page,
     };
 

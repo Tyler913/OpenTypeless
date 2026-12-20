@@ -44,8 +44,14 @@ public sealed class HotkeyMonitor
     /// </summary>
     public Action<int, double>? OnOtherKey;
     public Action? OnEscape;
-    /// <summary>An action's shortcut went down (see <see cref="Shortcuts"/>).</summary>
+    /// <summary>
+    /// An action's shortcut went down (see <see cref="Shortcuts"/>); not Ask's, which is held like the hotkey (see
+    /// <see cref="OnAskPress"/>).
+    /// </summary>
     public Action<ShortcutAction>? OnAction;
+    /// <summary>The Ask shortcut went down, and was let go of (see <see cref="ShortcutAction.Ask"/>), by the key event's own time.</summary>
+    public Action<double>? OnAskPress;
+    public Action<double>? OnAskRelease;
     /// <summary>The send key went down while recording (see <see cref="RecordingSendKey"/>).</summary>
     public Action? OnSendKey;
 
@@ -70,6 +76,9 @@ public sealed class HotkeyMonitor
     /// Hook thread only.
     /// </summary>
     private readonly HashSet<int> _swallowedKeys = new();
+
+    /// <summary>The key of the Ask shortcut while it's held, -1 otherwise: its release ends the question's recording. Hook thread only.</summary>
+    private int _askHeldKey = -1;
 
     /// <summary>
     /// The keys physically down, from every key event the hook sees, the ones it swallows too. Noted on the hook thread,
@@ -350,6 +359,15 @@ public sealed class HotkeyMonitor
         // auto-repeat flag: a key-down for a key already down is one.
         var repeat = _held.Note(vk, down, info.time);
 
+        // The Ask shortcut let go of: told whatever else happens to its key-up (swallowed below as the rest of its press).
+        if (up && vk == _askHeldKey)
+        {
+            _askHeldKey = -1;
+            HotkeyLog.Debug("ask shortcut up");
+            Services.AppLog.Info("hotkey", "ask release");
+            Fire(OnAskRelease, HotkeyPress.TickTime(info.time, Environment.TickCount64), "shortcut.ask.release");
+        }
+
         if (Recorder is { } recorder) return recorder(new KeyEvent(vk, down, injected));
 
         // A key whose press was swallowed (an action's shortcut, a mode chord) stays swallowed until it's let go, its
@@ -437,7 +455,7 @@ public sealed class HotkeyMonitor
                 }
             }
             // After the combo above, which cancels a dictation the shortcut's modifier may have just started.
-            return HandleAction(vk, repeat) || KeepsFromApp(vk, repeat);
+            return HandleAction(vk, repeat, time) || KeepsFromApp(vk, repeat);
         }
 
         // Key combination.
@@ -482,7 +500,7 @@ public sealed class HotkeyMonitor
             Fire(OnOtherKey, vk, time);
             return Swallow(vk);
         }
-        return HandleAction(vk, repeat) || KeepsFromApp(vk, repeat);
+        return HandleAction(vk, repeat, time) || KeepsFromApp(vk, repeat);
     }
 
     /// <summary>
@@ -501,7 +519,7 @@ public sealed class HotkeyMonitor
     /// A key going down that is an action's shortcut fires the action (once, not on its auto-repeats), and is swallowed,
     /// like the rest of its presses.
     /// </summary>
-    private bool HandleAction(int vk, bool repeat)
+    private bool HandleAction(int vk, bool repeat, double time)
     {
         var shortcuts = Shortcuts;
         // Every key typed comes through here: with no shortcut set, nothing more is asked of the system.
@@ -513,7 +531,16 @@ public sealed class HotkeyMonitor
             // Alt and Win act on their own release (menu bar / Start menu, or Alt + Shift switching the keyboard layout)
             // unless another key is seen while they're held, and the shortcut's key is kept from the system.
             if ((shortcuts.Chords[action].Modifiers & (int)(HotkeyModifiers.Alt | HotkeyModifiers.Win)) != 0) SendMenuMask();
-            Fire(OnAction, action);
+            if (action == ShortcutAction.Ask)
+            {
+                // Held like the hotkey: its release is followed too.
+                _askHeldKey = vk;
+                Fire(OnAskPress, time, "shortcut.ask.press");
+            }
+            else
+            {
+                Fire(OnAction, action);
+            }
         }
         return Swallow(vk);
     }

@@ -899,7 +899,7 @@ public sealed class PopoverWindow : Window
         if (State != SessionPhase.Idle) return null;
         var last = _history.Records.FirstOrDefault();
         // An edit of a selection can't be run again without its selection.
-        return last is { Status: DictationStatus.Failed, HasAudio: true, IsFile: false, IsCommand: false } ? last : null;
+        return last is { Status: DictationStatus.Failed, HasAudio: true, IsFile: false, IsRequest: false } ? last : null;
     }
 
     private FrameworkElement? Recent()
@@ -1065,7 +1065,10 @@ public sealed class PopoverWindow : Window
     private FrameworkElement Band()
     {
         var grid = new Grid { ColumnSpacing = Space.XS };
-        for (var i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // Ask (WO-75): a tile only once its shortcut is set, so the band is as it was for everyone else.
+        var askKeys = _settings.Shortcut(ShortcutAction.Ask);
+        var leading = askKeys is null ? 4 : 5;
+        for (var i = 0; i < leading; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1111,6 +1114,19 @@ public sealed class PopoverWindow : Window
         quit.Click += (_, _) => _quit();
 
         Button[] start = [history, scratchpad, pasteLast, undoLast];
+        if (askKeys is not null)
+        {
+            // Asks a question by voice, hands-free: the recording ends with the Ask shortcut or the capsule's ↑, and the
+            // answer shows in its card (see SessionController.AskRequested).
+            var askAction = ShortcutAction.Ask;
+            var ask = BandCommand(Glyphs.Help, askAction.Title(), askKeys.DisplayName, enabled: State == SessionPhase.Idle);
+            ask.Click += (_, _) =>
+            {
+                Dismiss();
+                _controller.AskRequested();
+            };
+            start = [.. start, ask];
+        }
         for (var i = 0; i < start.Length; i++)
         {
             Grid.SetColumn(start[i], i);
@@ -1125,9 +1141,9 @@ public sealed class PopoverWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(Space.XS, 0, Space.XS, 0),
         };
-        Grid.SetColumn(divider, 5);
+        Grid.SetColumn(divider, leading + 1);
         grid.Children.Add(divider);
-        Grid.SetColumn(quit, 6);
+        Grid.SetColumn(quit, leading + 2);
         grid.Children.Add(quit);
         return grid;
     }

@@ -1,0 +1,101 @@
+using System.Text;
+
+namespace TypelessCore;
+
+/// <summary>
+/// When a settings row's control goes on a line of its own under the title (WO-63): a title never breaks inside a word.
+/// A wide control (four segments) beside a title used to squeeze it until it broke letter by letter ("Sen / d / key").
+/// The title asks for <see cref="TitleNeed"/>: its whole width, or, when it's longer, at least its widest word and
+/// <see cref="TitleFloor"/>. When the row can't give it that beside the control, the control goes under the title. The
+/// same on macOS (<c>RowFit</c>); both test suites read testdata/row-fit-cases.json.
+/// </summary>
+public static class RowFit
+{
+    /// <summary>The least a title that has to wrap keeps beside its control, in DIP (points on macOS).</summary>
+    public const double TitleFloor = 120;
+
+    /// <summary>
+    /// The runs of <paramref name="text"/> that a line never breaks inside: split at white space (not at a no-break
+    /// space), after a hyphen or a slash, and around each Chinese, Japanese or Korean character, which a line may break
+    /// before or after.
+    /// </summary>
+    public static List<string> Words(string text)
+    {
+        var words = new List<string>();
+        var current = new StringBuilder();
+        void Flush()
+        {
+            if (current.Length > 0) words.Add(current.ToString());
+            current.Clear();
+        }
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var value = rune.Value;
+            if (IsBreakingSpace(value))
+            {
+                Flush();
+            }
+            else if (IsIdeographic(value))
+            {
+                Flush();
+                current.Append(rune.ToString());
+                Flush();
+            }
+            else
+            {
+                current.Append(rune.ToString());
+                if (BreaksAfter(value)) Flush();
+            }
+        }
+        Flush();
+        return words;
+    }
+
+    /// <summary>The word with the most characters (the first of those), or "" when there's none: what a title is measured by.</summary>
+    public static string WidestWord(string text)
+    {
+        var widest = "";
+        var count = 0;
+        foreach (var word in Words(text))
+        {
+            var length = word.EnumerateRunes().Count();
+            if (length <= count) continue;
+            widest = word;
+            count = length;
+        }
+        return widest;
+    }
+
+    /// <summary>
+    /// The width a title asks for beside its control: all of it (<paramref name="title"/>, on one line) when that's less
+    /// than the floor, otherwise at least its widest <paramref name="word"/> and <paramref name="floor"/>.
+    /// </summary>
+    public static double TitleNeed(double title, double word, double floor = TitleFloor) => Math.Min(title, Math.Max(word, floor));
+
+    /// <summary>
+    /// Whether the control goes under the title: the row's <paramref name="width"/> (finite), less what comes before the
+    /// text (<paramref name="lead"/>: an icon, padding) and the control with its gap (<paramref name="trailing"/>), leaves
+    /// less than the title's <paramref name="need"/>. A row with no control, or not given a width, never stacks.
+    /// </summary>
+    public static bool Stacks(double width, double lead, double trailing, double need)
+    {
+        if (!double.IsFinite(width) || width <= 0 || trailing <= 0) return false;
+        return width - lead - trailing < need;
+    }
+
+    /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (half a DIP of rounding).</summary>
+    public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 0.5;
+
+    private static bool IsBreakingSpace(int value) => value switch
+    {
+        0x00A0 or 0x2007 or 0x202F => false, // no-break spaces ("0,14 $", "Note :")
+        0x09 or 0x0A or 0x0B or 0x0C or 0x0D or 0x20 or 0x85 or 0x1680 or (>= 0x2000 and <= 0x200A) or 0x2028 or 0x2029 or 0x205F or 0x3000 => true,
+        _ => false,
+    };
+
+    private static bool BreaksAfter(int value) => value is 0x2D or 0x2F or 0x2010 or 0x2013;
+
+    private static bool IsIdeographic(int value) =>
+        value is (>= 0x2E80 and <= 0x9FFF) or (>= 0xAC00 and <= 0xD7AF) or (>= 0xF900 and <= 0xFAFF)
+            or (>= 0xFF00 and <= 0xFFEF) or (>= 0x20000 and <= 0x3FFFF);
+}

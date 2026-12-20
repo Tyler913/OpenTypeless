@@ -1258,6 +1258,8 @@ private struct RecentDictationRow: View {
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                // A dictation's start: meant to be cut (WO-72).
+                .fitProbe(record.outputText.asListLine, .body, expected: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: .trailing) {
                 Text("\(record.date.shortStamp) · \(record.duration.durationLabel)")

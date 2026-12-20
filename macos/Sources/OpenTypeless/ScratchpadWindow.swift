@@ -323,6 +323,7 @@ struct ScratchpadSidebar: View {
                     // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, .headline)
                 HStack(spacing: Space.s) {
                     Text(note.modified.shortStamp)
                         .textStyle(.caption)
@@ -333,6 +334,8 @@ struct ScratchpadSidebar: View {
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            // The note's next line, at most 80 characters: meant to be cut (WO-72).
+                            .fitProbe(preview, .caption, expected: true)
                     }
                 }
             }

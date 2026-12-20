@@ -47,7 +47,12 @@ public sealed class ProvidersPage : PageBase
     protected override void OnClosed() => _settings.PropertyChanged -= OnSettingsChanged;
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) =>
-        DispatcherQueue.TryEnqueue(() => _rows.ForEach(r => r.RefreshHeader()));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            // A removal, its Undo or its time running out (WO-71): the notice comes or goes, in the provider's place.
+            if (e.PropertyName == "PendingRemovals") Render();
+            else _rows.ForEach(r => r.RefreshHeader());
+        });
 
     private static string YourProvidersTitle => L("你的服务商", "Your providers");
 
@@ -75,8 +80,11 @@ public sealed class ProvidersPage : PageBase
     {
         Body.Children.Clear();
         _rows.Clear();
-        // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
-        var listed = ProviderIdExtensions.All.Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p)).ToList();
+        // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those
+        // just removed whose Undo still stands, in their place (WO-71).
+        var listed = ProviderIdExtensions.All
+            .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p))
+            .ToList();
 
         // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
         var columns = new SheetColumns();
@@ -86,6 +94,11 @@ public sealed class ProvidersPage : PageBase
         var yourList = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local))
         {
+            if (_settings.IsPendingRemoval(id))
+            {
+                yourList.Add(RemovedRow(id), SearchText(id));
+                continue;
+            }
             var row = Row(id, focus);
             yourList.Add(row, SearchText(id));
             if (focus == id) yourList.Reveal(row);
@@ -103,7 +116,10 @@ public sealed class ProvidersPage : PageBase
         // set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
         var local = new CardSection { Title = GroupTitle(ProviderGroup.Local) };
         local.Body.Add(OnDeviceRow());
-        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(Row(id, focus));
+        foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local))
+        {
+            local.Body.Add(_settings.IsPendingRemoval(id) ? RemovedRow(id) : (UIElement)Row(id, focus));
+        }
         foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
         columns.Left.Add(local);
 
@@ -129,13 +145,51 @@ public sealed class ProvidersPage : PageBase
             },
             () =>
             {
+                // Stays open, so Undo brings it back as it was; the page is drawn again as the removal is announced
+                // (PendingRemovals), with the notice in the row's place.
                 _shown.Remove(id);
-                _expanded.Remove(id);
-                Render();
+                Announce(this, RemovedText(id));
             },
             focusKey: focus == id);
         _rows.Add(row);
         return row;
+    }
+
+    /// <summary>"Removed OpenRouter".</summary>
+    private static string RemovedText(ProviderId id) => L($"已移除 {id.DisplayName()}", $"Removed {id.DisplayName()}");
+
+    /// <summary>
+    /// A provider just removed (WO-71), in its row's place for <see cref="PendingRemovals.UndoWindow"/>: "Removed
+    /// OpenRouter" and Undo, which brings the provider back with its key and address (nothing saved had changed); then it
+    /// goes. The app's notice style: quiet text, Undo as a link. As macOS' <c>RemovedProviderRow</c>.
+    /// </summary>
+    private Grid RemovedRow(ProviderId id)
+    {
+        var icon = Ui.Icon(Glyphs.Delete, IconSize.Small, Sheet.SecondaryBrush);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        var tile = new Border { Width = MarkSide, Height = MarkSide, Child = icon };
+        var line = Ui.Text(RemovedText(id), TextRole.RowTitle, Sheet.SecondaryBrush);
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.TextWrapping = TextWrapping.NoWrap;
+        line.VerticalAlignment = VerticalAlignment.Center;
+        var undo = Sheet.Link(L("撤销", "Undo"), () =>
+        {
+            _shown.Add(id);
+            _settings.UndoRemoval(id);
+        });
+        var grid = new Grid { ColumnSpacing = Space.M, MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        tile.VerticalAlignment = VerticalAlignment.Center;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        grid.Children.Add(tile);
+        Grid.SetColumn(line, 1);
+        grid.Children.Add(line);
+        undo.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(undo, 2);
+        grid.Children.Add(undo);
+        return grid;
     }
 
     /// <summary>A row's mark: a provider's monogram (or the on-device glyph) at a sheet row's size (round 11).</summary>
@@ -363,12 +417,13 @@ internal sealed class ProviderRow : UserControl
             UpdateExpansion();
         };
 
+        // Undo stands for 10 s in the row's place, and only then is the key deleted (WO-71).
         _remove = Sheet.Link(L("移除", "Remove"), () =>
         {
             if (_settings.IsInUse(_id)) return;
-            _settings.RemoveProvider(_id);
-            onRemoved();
+            if (_settings.RemoveProvider(_id)) onRemoved();
         });
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(_remove, L("10 秒内可以撤销", "You can undo this for 10 seconds"));
         BuildDetails(focusKey);
         Content = new StackPanel { Children = { _toggle, _details } };
         RefreshHeader();
@@ -493,6 +548,59 @@ internal sealed class ProviderRow : UserControl
     }
 
     /// <summary>
+    /// The key field with a saved key drawn over it at rest (WO-71): "•••• 3f9a" (<see cref="KeyMask"/>) in the text colour
+    /// and a Saved check at its end, never the key itself nor a row of dots that reads as one. The field's own dots are
+    /// clear while it hasn't the focus and come back with it, so a click edits as ever; the face lets clicks through and
+    /// isn't read by Narrator (the field is, its help text saying a key is saved). With none saved the empty field shows
+    /// its placeholder, "Paste your API key". As macOS' saved-key face.
+    /// </summary>
+    private static Grid SavedKeyFace(PasswordBox key)
+    {
+        var masked = Ui.Text("", TextRole.RowTitle, Sheet.PrimaryBrush);
+        masked.TextWrapping = TextWrapping.NoWrap;
+        masked.TextTrimming = TextTrimming.CharacterEllipsis;
+        masked.VerticalAlignment = VerticalAlignment.Center;
+        var savedText = L("已保存", "Saved");
+        var saved = Sheet.Status(savedText);
+        var face = new Grid
+        {
+            ColumnSpacing = Space.S,
+            IsHitTestVisible = false,
+            VerticalAlignment = VerticalAlignment.Center,
+            // At the field's text inset: its 1 px border, then its padding.
+            Margin = new Thickness(key.Padding.Left + 1, 0, key.Padding.Right + 1, 0),
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        face.Children.Add(masked);
+        Grid.SetColumn(saved, 1);
+        face.Children.Add(saved);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(face, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        var clear = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        key.Resources["TextControlForegroundPointerOver"] = clear;
+        var focused = false;
+        void Show()
+        {
+            var text = KeyMask.Masked(key.Password);
+            var atRest = !focused && text != null;
+            masked.Text = text ?? "";
+            face.Visibility = atRest ? Visibility.Visible : Visibility.Collapsed;
+            if (atRest) key.Foreground = clear;
+            else key.ClearValue(Control.ForegroundProperty);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(key, text != null ? savedText : "");
+            ToolTipService.SetToolTip(key, atRest ? L("点按可更换 Key", "Click to change the key") : null);
+        }
+        key.GotFocus += (_, _) => { focused = true; Show(); };
+        key.LostFocus += (_, _) => { focused = false; Show(); };
+        key.PasswordChanged += (_, _) => Show();
+        Show();
+        return new Grid { Children = { key, face } };
+    }
+
+    /// <summary>
     /// A row's end as macOS' <c>wideColumn()</c> draws it: the field in a star column, its button (Paste, Reset) in an Auto
     /// one, the whole the wide column's width (<see cref="ColumnWidth.FollowRow"/>), so the key's field and the address's
     /// end at one x and the address runs to the edge while Reset is hidden (round 11a M3). The address's is wider where the
@@ -565,7 +673,8 @@ internal sealed class ProviderRow : UserControl
                 ? L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
                     "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set")
                 : null,
-            Trailing = FieldEnd(key, paste),
+            // The address's width and so its leading edge (WO-71: they had two edges and two widths in one group).
+            Trailing = FieldEnd(SavedKeyFace(key), paste, ColumnWidth.Address, ColumnWidth.AddressReserve),
         };
         AddDetail(keyRow);
         _keyError.Margin = new Thickness(0, 0, 0, Space.S);
@@ -595,7 +704,8 @@ internal sealed class ProviderRow : UserControl
         AddDetail(new CardRow
         {
             Title = UrlLabel,
-            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up.
+            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up. The key's field takes
+            // the same width, so the two share their leading edge (WO-71).
             Trailing = FieldEnd(_urlCell, _reset, ColumnWidth.Address, ColumnWidth.AddressReserve),
         });
 

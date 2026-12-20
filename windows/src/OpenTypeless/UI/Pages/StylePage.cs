@@ -80,9 +80,21 @@ public sealed class StylePage : PageBase
     private readonly Button _clearStyle = new() { Content = L("清除", "Clear") };
     private readonly ProgressRing _learning = new() { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
 
+    /// <summary>The page's one Undo for a removal (WO-68), in the foot of the list the term, learned term or snippet left.</summary>
+    private readonly UndoFootModel _undo = new();
+    private readonly UndoFoot _vocabularyFoot, _learnedFoot, _snippetsFoot;
+    /// <summary>The lists of the page that offer Undo, by the name their foot is given.</summary>
+    private const string VocabularyUndoList = "vocabulary", LearnedList = "learned", SnippetsList = "snippets";
+
     public StylePage(SettingsWindow window) : base(SettingsPage.Style)
     {
         _window = window;
+        _vocabularyFoot = new UndoFoot(_undo, VocabularyUndoList);
+        _learnedFoot = new UndoFoot(_undo, LearnedList);
+        _snippetsFoot = new UndoFoot(_undo, SnippetsList);
+        // The crowded-<lang>-style-undo.png snapshot shows the foot after one removal.
+        if (UISnapshots.UndoSample is { } sample) _undo.ShowSample(UndoFootModel.Removed(sample.Name), sample.List);
+        _undo.AttachKeys(this);
         // Round 11: a quiet sheet in two columns (SheetColumns). Left, the words: Vocabulary (an add field at the top, the
         // terms as rows, import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up
         // strength with what it does to one sentence, Writing style, Clean-up preferences, Translation. One column on a
@@ -279,6 +291,7 @@ public sealed class StylePage : PageBase
 
     protected override void OnClosed()
     {
+        _undo.Dismiss();
         _settings.PropertyChanged -= OnSettingsChanged;
         StyleLearner.Shared.Changed -= OnStyleChanged;
     }
@@ -410,6 +423,7 @@ public sealed class StylePage : PageBase
         var terms = TermsIn(text);
         _addTerm.Text = "";
         if (terms.Count == 0) return;
+        _undo.Edited();
         var plan = _settings.ImportVocabulary(terms);
         // What couldn't go in is said under the field.
         var leftOut = plan with { Added = [], Known = 0 };
@@ -418,14 +432,21 @@ public sealed class StylePage : PageBase
         RenderTerms();
     }
 
+    /// <summary>Removes the term, with Undo in the list's foot (WO-68), which puts it back at its place.</summary>
     private void RemoveTerm(int index)
     {
         var list = _settings.VocabularyList;
-        if (index < 0 || index >= list.Count) return;
-        list.RemoveAt(index);
+        if (UndoableRemoval<string>.Remove(list, index, DateTimeOffset.Now) is not { } removal) return;
         _settings.Vocabulary = string.Join(", ", list);
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderTerms();
+        _undo.Offer(UndoFootModel.Removed(VocabularyEntry.Parse(removal.Item).Term), VocabularyUndoList, () =>
+        {
+            var current = _settings.VocabularyList;
+            if (removal.Restore(current, DateTimeOffset.Now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is null) return;
+            _settings.Vocabulary = string.Join(", ", current);
+            RenderTerms();
+        });
     }
 
     /// <summary>
@@ -447,6 +468,7 @@ public sealed class StylePage : PageBase
         for (var i = terms.Count - 1; i >= 0; i--) _terms.Add(TermRow(terms[i], i), terms[i]);
         _terms.Filter(_addTerm.Text);
         _vocabulary.Body.Add(_terms);
+        _vocabulary.Body.Add(_vocabularyFoot);
         _vocabulary.Body.Add(_countRow);
         if (hadFocus) _addTerm.Focus(FocusState.Programmatic);
     }
@@ -463,44 +485,22 @@ public sealed class StylePage : PageBase
     };
 
     /// <summary>
-    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, faint at rest (it
-    /// is the row's only control, round-11a judge) and full while the pointer is over the row or the ✕ has the focus.
+    /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, the page's one
+    /// <see cref="RemoveButton"/> (WO-68: it was faded at rest, while the learned terms' was full).
     /// </summary>
     /// <remarks>A correction pair (WO-60) shows its written side, with what it replaces under it.</remarks>
     private CardRow TermRow(string term, int index)
     {
         var entry = VocabularyEntry.Parse(term);
-        var remove = IconButton(Glyphs.Cancel, L($"移除 {term}", $"Remove {term}"));
-        ToolTipService.SetToolTip(remove, L($"移除 {term}", $"Remove {term}"));
-        remove.Opacity = TermRemoveRestOpacity;
+        var remove = RemoveButton(L($"移除 {term}", $"Remove {term}"));
         remove.Click += (_, _) => RemoveTerm(index);
-        var row = new CardRow
+        return new CardRow
         {
             Title = entry.Term,
             Subtitle = entry.Heard is { } heard ? L($"替换“{heard}”", $"replaces “{heard}”") : null,
             Trailing = remove,
         };
-        var hovering = false;
-        row.PointerEntered += (_, _) =>
-        {
-            hovering = true;
-            remove.Opacity = 1;
-        };
-        row.PointerExited += (_, _) =>
-        {
-            hovering = false;
-            remove.Opacity = TermRemoveRestOpacity;
-        };
-        remove.GotFocus += (_, _) => remove.Opacity = 1;
-        remove.LostFocus += (_, _) =>
-        {
-            if (!hovering) remove.Opacity = TermRemoveRestOpacity;
-        };
-        return row;
     }
-
-    /// <summary>The ✕ at rest, as macOS' VocabularyRow.</summary>
-    private const double TermRemoveRestOpacity = 0.45;
 
     // MARK: Import and export
 
@@ -740,6 +740,7 @@ public sealed class StylePage : PageBase
         }
         _spelling.Body.Add(new CardDivider());
         _spelling.Body.Add(learned);
+        _spelling.Body.Add(_learnedFoot);
     }
 
     /// <summary>A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.</summary>
@@ -747,8 +748,13 @@ public sealed class StylePage : PageBase
     {
         var date = Ui.Text(learned.Date.ToLocalTime().ToString("d", Formatting.DateCulture), TextRole.Caption, Ui.Tertiary);
         date.VerticalAlignment = VerticalAlignment.Center;
-        var forget = IconButton(Glyphs.Cancel, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
-        forget.Click += (_, _) => _settings.Forget(learned);
+        var forget = RemoveButton(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
+        forget.Click += (_, _) =>
+        {
+            // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
+            var forgotten = _settings.Forget(learned);
+            _undo.Offer(UndoFootModel.Removed(learned.Term), LearnedList, () => _settings.RestoreForgotten(forgotten));
+        };
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
         // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
         if (Proposal(learned) is { } proposal)
@@ -758,6 +764,7 @@ public sealed class StylePage : PageBase
             ToolTipService.SetToolTip(replace, label);
             replace.Click += (_, _) =>
             {
+                _undo.Edited();
                 _settings.AddReplacement(proposal.Heard, proposal.Corrected);
                 replace.Visibility = Visibility.Collapsed;
             };
@@ -863,7 +870,11 @@ public sealed class StylePage : PageBase
         var snippets = _settings.Snippets;
         var addingNew = _editing is { } open && snippets.All(s => s.Id != open.Id);
         var add = new Button { Content = L("添加快捷短语", "Add snippet"), IsEnabled = !addingNew };
-        add.Click += (_, _) => Edit(new Snippet());
+        add.Click += (_, _) =>
+        {
+            _undo.Edited();
+            Edit(new Snippet());
+        };
         _snippets.Body.Add(new CardRow
         {
             Glyph = Glyphs.TextExpand, Title = SnippetCount(snippets.Count),
@@ -882,6 +893,7 @@ public sealed class StylePage : PageBase
             if (isOpen) list.Reveal(item);
         }
         _snippets.Body.Add(list);
+        _snippets.Body.Add(_snippetsFoot);
         if (addingNew && _editing is { } editing) _snippets.Body.Add(SnippetEditor(editing, snippets));
     }
 
@@ -909,12 +921,18 @@ public sealed class StylePage : PageBase
     {
         var edit = IconButton(Glyphs.Edit, L("编辑快捷短语", "Edit snippet"));
         edit.Click += (_, _) => Edit(snippet);
-        var delete = IconButton(Glyphs.Cancel, L("删除", "Delete"));
+        var delete = RemoveButton(L("删除", "Delete"));
         delete.Click += (_, _) =>
         {
             if (_editing?.Id == snippet.Id) _editing = null;
-            _settings.DeleteSnippet(snippet);
+            var removal = _settings.DeleteSnippet(snippet);
             RenderSnippets();
+            // WO-68: back with Undo, at its place.
+            if (removal is not { } taken) return;
+            _undo.Offer(UndoFootModel.Removed(snippet.Trigger), SnippetsList, () =>
+            {
+                if (_settings.RestoreSnippet(taken)) RenderSnippets();
+            });
         };
         var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
         trigger.VerticalAlignment = VerticalAlignment.Center;
@@ -1029,6 +1047,7 @@ public sealed class StylePage : PageBase
         save.Click += (_, _) =>
         {
             _editing = null;
+            _undo.Edited();
             // The expansion exactly as written, indentation and final line break included.
             _settings.SaveSnippet(original with { Trigger = _draftTrigger.Trim(), Expansion = _draftExpansion });
             RenderSnippets();
@@ -1044,6 +1063,34 @@ public sealed class StylePage : PageBase
         footer.Children.Add(buttons);
         // On the column's edges, as the rows (round 11).
         return new StackPanel { Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M), Children = { SheetBox(trigger), expansion, footer } };
+    }
+
+    /// <summary>
+    /// The page's one ✕ button (WO-68): the same on every list, in the sheet's secondary glyph colour at rest (4.5:1 on the
+    /// sheet; the vocabulary's was faded to 45 % while the learned terms' was full) and its primary one while the pointer
+    /// is over it or it has the focus. Named and with a tooltip. As macOS' RemoveButton.
+    /// </summary>
+    private static Button RemoveButton(string label)
+    {
+        var glyph = Ui.Icon(Glyphs.Cancel, IconSize.Small, Sheet.SecondaryBrush);
+        var button = IconButton(Glyphs.Cancel, label);
+        button.Content = glyph;
+        ToolTipService.SetToolTip(button, label);
+        var hovering = false;
+        void Paint() => glyph.Foreground = hovering || button.FocusState == FocusState.Keyboard ? Sheet.PrimaryBrush : Sheet.SecondaryBrush;
+        button.PointerEntered += (_, _) =>
+        {
+            hovering = true;
+            Paint();
+        };
+        button.PointerExited += (_, _) =>
+        {
+            hovering = false;
+            Paint();
+        };
+        button.GotFocus += (_, _) => Paint();
+        button.LostFocus += (_, _) => Paint();
+        return button;
     }
 
     /// <summary>A borderless button showing only a glyph, named for Narrator.</summary>

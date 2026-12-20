@@ -30,6 +30,9 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
     /// <summary>Whether <see cref="Text"/> is the whole laid out again, rather than the parts as they were joined.</summary>
     public bool Relaid { get; init; }
 
+    /// <summary>How many of <see cref="Parts"/> got the answer to a request sent while the speaker was still talking (see <see cref="EarlyPolish"/>).</summary>
+    public int EarlyParts { get; init; }
+
     /// <summary>Every answer that came back, used or not, for pricing.</summary>
     public IReadOnlyList<HedgedPolishResult> Answers =>
         Parts.Select(p => p.Answer).Append(Relayout).OfType<HedgedPolishResult>().ToList();
@@ -45,6 +48,35 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
 
 /// <summary>The end of the part before one part of a long transcript and the start of the one after it, as spoken; null where there's none.</summary>
 public sealed record SurroundingParts(string? Before, string? After);
+
+/// <summary>
+/// The request one part of a dictation's clean-up sends: hedged between the routes (see <see cref="HedgedPolish"/>) and
+/// asked a second time after a transient failure, but not after a timeout, nor when the system has no connection at all.
+/// <see cref="Key"/> is everything the request carries (each route's address and body), so two requests with the same
+/// key are the same request (see <see cref="EarlyPolish"/>).
+/// </summary>
+public sealed record PartRequest(string Text, PolishRoute Primary, PolishRoute? Backup, string Key)
+{
+    private static RetryPolicy Policy => new(MaxAttempts: 2, RetriesTimeouts: false,
+                                             StopsEarly: failed => failed.Offline == NetworkFailure.NoConnection);
+
+    /// <summary>The request for <paramref name="text"/>, sent with <paramref name="surrounding"/> as the parts around it.</summary>
+    public static PartRequest Of(string text, SurroundingParts? surrounding, PolishRoute primary, PolishRoute? backup)
+    {
+        PolishRoute With(PolishRoute route) => route with { Options = route.Options with { Surrounding = surrounding } };
+        var first = With(primary);
+        var second = backup is null ? null : With(backup);
+        return new PartRequest(text, first, second, KeyOf(text, first) + "\u0000" + (second is null ? "" : KeyOf(text, second)));
+    }
+
+    private static string KeyOf(string text, PolishRoute route) =>
+        route.Client.Endpoint.Id + " " + route.Client.Endpoint.BaseUrl.AbsoluteUri + "\u0000"
+        + route.Client.PolishBody(text, route.Options, includeOptional: true).ToJsonString();
+
+    public Task<HedgedPolishResult> Send(Action<string>? onPartial, CancellationToken cancellationToken) =>
+        Policy.Run((_, ct) => HedgedPolish.Run(Text, Primary, Backup, cancellationToken: ct, onPartial: onPartial),
+                   cancellationToken: cancellationToken);
+}
 
 /// <summary>
 /// Long transcripts are cleaned up in parts. Asked to clean up a long dictation in one go, models summarise it instead:
@@ -146,34 +178,74 @@ public static class SegmentedPolish
     public static List<string> Parts(string transcript) => PartsAndBreaks(transcript).Select(p => p.Text).ToList();
 
     /// <summary><see cref="Parts"/>, each with the number of line breaks that follow it in the transcript (none after the last).</summary>
+    /// <remarks>
+    /// Each part but the last two is filled up to about <see cref="PartSize"/> from the start; only the last two are made
+    /// about the same size, as the whole used to be. So a part never depends on what is said after the part that follows
+    /// it, and while the speaker is still talking the parts said a while ago are already what this split will make of
+    /// them once they stop (see <see cref="EarlyPolish"/>).
+    /// </remarks>
     internal static List<(string Text, int BreaksAfter)> PartsAndBreaks(string transcript)
     {
         if (!NeedsParts(transcript)) return [(transcript, 0)];
-        var text = transcript.Trim();
-        var total = WordCount.Count(text);
-        var count = (total + PartSize - 1) / PartSize;
-        var target = (double)total / count;
+        var pieces = Pieces(transcript.Trim());
+        var filled = Fill(pieces, PartSize);
+        // The last two parts are balanced against each other.
+        var head = filled.Count > 2 ? filled.Take(filled.Count - 2).ToList() : [];
+        var tail = filled.Skip(head.Count).SelectMany(part => part).ToList();
+        var parts = head.Select(Joined).Concat(Balanced(tail)).ToList();
+        // What ends a piece (the space and line breaks after a sentence) stays with it, so the breaks between two parts are
+        // at the end of the first.
+        return parts.Select(p => (Text: p.Text.Trim(), BreaksAfter: TrailingBreaks(p.Text))).Where(p => p.Text.Length > 0).ToList();
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> cut at sentence ends, each with its size in words; a sentence too long to fit is cut at
+    /// commas, and only a run-on without either (speech recognition sometimes leaves Chinese unpunctuated) between words
+    /// or characters.
+    /// </summary>
+    internal static List<(string Text, int Words)> Pieces(string text)
+    {
         const int limit = PartSize / 2;
-        var pieces = Split(text, IsSentenceEnd).SelectMany(sentence => WordCount.Count(sentence) <= limit
+        return Split(text, IsSentenceEnd).SelectMany(sentence => WordCount.Count(sentence) <= limit
             ? [sentence]
-            : Split(sentence, IsClauseEnd).SelectMany(clause => WordCount.Count(clause) > limit ? Split(clause, IsWordEnd) : [clause]));
-        var parts = new List<(string Text, int Words)>();
-        var current = new StringBuilder();
+            : Split(sentence, IsClauseEnd).SelectMany(clause => WordCount.Count(clause) > limit ? Split(clause, IsWordEnd) : [clause]))
+            .Select(piece => (piece, WordCount.Count(piece))).ToList();
+    }
+
+    /// <summary>
+    /// <paramref name="pieces"/> in parts of about <paramref name="target"/> words: a part ends where that leaves it closer
+    /// to the target than taking the next piece as well. Where a part ends depends only on the pieces up to the next one.
+    /// </summary>
+    internal static List<List<(string Text, int Words)>> Fill(IEnumerable<(string Text, int Words)> pieces, double target)
+    {
+        var parts = new List<List<(string Text, int Words)>>();
+        var current = new List<(string Text, int Words)>();
         var words = 0;
         foreach (var piece in pieces)
         {
-            var size = WordCount.Count(piece);
-            // Ends the part here when that leaves it closer to the target than taking this piece as well.
-            if (words > 0 && words + size / 2.0 > target)
+            if (words > 0 && words + piece.Words / 2.0 > target)
             {
-                parts.Add((current.ToString(), words));
-                current.Clear();
+                parts.Add(current);
+                current = [];
                 words = 0;
             }
-            current.Append(piece);
-            words += size;
+            current.Add(piece);
+            words += piece.Words;
         }
-        if (current.Length > 0) parts.Add((current.ToString(), words));
+        if (current.Count > 0) parts.Add(current);
+        return parts;
+    }
+
+    private static (string Text, int Words) Joined(List<(string Text, int Words)> pieces) =>
+        (string.Concat(pieces.Select(p => p.Text)), pieces.Sum(p => p.Words));
+
+    /// <summary><paramref name="pieces"/> in parts of about the same size, none much over <see cref="PartSize"/>.</summary>
+    private static List<(string Text, int Words)> Balanced(List<(string Text, int Words)> pieces)
+    {
+        var total = pieces.Sum(p => p.Words);
+        if (total == 0) return pieces.Count == 0 ? [] : [Joined(pieces)];
+        var count = (total + PartSize - 1) / PartSize;
+        var parts = Fill(pieces, (double)total / count).Select(Joined).ToList();
         // A short leftover goes with the part before it, as long as that doesn't make it too long.
         if (parts.Count > 1 && parts[^1].Words < PartSize / 3 && parts[^2].Words + parts[^1].Words <= SingleRequestLimit)
         {
@@ -181,9 +253,26 @@ public static class SegmentedPolish
             parts.RemoveAt(parts.Count - 1);
             parts[^1] = (parts[^1].Text + last.Text, parts[^1].Words + last.Words);
         }
-        // What ends a piece (the space and line breaks after a sentence) stays with it, so the breaks between two parts are
-        // at the end of the first.
-        return parts.Select(p => (Text: p.Text.Trim(), BreaksAfter: TrailingBreaks(p.Text))).Where(p => p.Text.Length > 0).ToList();
+        return parts;
+    }
+
+    /// <summary>
+    /// The parts of a transcript that begins with <paramref name="settled"/> that are certain whatever is said after it,
+    /// with the text of the parts around them as their requests send it (see <see cref="Surrounding"/>): what
+    /// <see cref="PartsAndBreaks"/> makes of the longer transcript starts with these. Its last piece may still go on in
+    /// what follows, the part it is in may still grow, and the part before that may be among the last two, which are
+    /// balanced once the speaker stops: none of those is here.
+    /// </summary>
+    public static List<(string Text, SurroundingParts? Surrounding)> SettledParts(string settled)
+    {
+        var text = settled.TrimStart();
+        var pieces = Pieces(text);
+        if (pieces.Count < 2) return [];
+        var filled = Fill(pieces.Take(pieces.Count - 1), PartSize);
+        // The open part, and the one before it.
+        if (filled.Count < 3) return [];
+        var texts = filled.Take(filled.Count - 1).Select(part => Joined(part).Text.Trim()).ToList();
+        return Enumerable.Range(0, texts.Count - 1).Select(index => (texts[index], Surrounding(texts, index))).ToList();
     }
 
     /// <summary>The line breaks among the spaces at the end of <paramref name="text"/>, a "\r\n" counting as one (as on macOS).</summary>
@@ -246,22 +335,36 @@ public static class SegmentedPolish
     /// </remarks>
     public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
                                                         Action<string>? onPartial = null, CancellationToken cancellationToken = default,
-                                                        int? concurrency = null, Func<bool>? holdWhile = null)
+                                                        int? concurrency = null, Func<bool>? holdWhile = null,
+                                                        EarlyPolish? early = null)
     {
-        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false,
-                                     StopsEarly: failed => failed.Offline == NetworkFailure.NoConnection);
         var options = primary.Options;
         var dictation = concurrency is null;
-        var result = await RunParts(transcript, (part, surrounding, partial, token) =>
+        var reused = 0;
+        var result = await RunParts(transcript, async (part, surrounding, partial, token) =>
                                     {
-                                        PolishRoute With(PolishRoute route) => route with { Options = route.Options with { Surrounding = surrounding } };
-                                        return policy.Run((_, ct) => HedgedPolish.Run(part, With(primary), backup is null ? null : With(backup),
-                                                                                      cancellationToken: ct, onPartial: partial),
-                                                          cancellationToken: token);
+                                        var request = PartRequest.Of(part, surrounding, primary, backup);
+                                        // The same request, sent while the speaker was still talking (see EarlyPolish).
+                                        if (early?.Take(request.Key) is { } ahead)
+                                        {
+                                            try
+                                            {
+                                                var answer = await ahead.WaitAsync(token).ConfigureAwait(false);
+                                                Interlocked.Increment(ref reused);
+                                                partial?.Invoke(answer.Result.Text);
+                                                return answer;
+                                            }
+                                            catch (Exception) when (!token.IsCancellationRequested)
+                                            {
+                                                // It failed: this part gets a request of its own, as it would have.
+                                            }
+                                        }
+                                        return await request.Send(partial, token).ConfigureAwait(false);
                                     },
                                     onPartial, cancellationToken, options.Translation, options.Vocabulary, options.Context,
                                     concurrency, holdWhile, options.DictatedLineBreaks,
                                     sendsSurrounding: dictation && options.Translation is null, strength: options.Strength).ConfigureAwait(false);
+        result = result with { EarlyParts = Volatile.Read(ref reused) };
         if (!dictation || result.Parts.Count < 2 || !Prompts.Relayouts(options.Layout) || options.DictatedLineBreaks
             || WordCount.Count(result.Text) > RelayoutLimit)
         {

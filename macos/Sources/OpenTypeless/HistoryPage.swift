@@ -2135,6 +2135,9 @@ enum HistoryDetails {
             if let first = timing.polishFirstToken {
                 value += L("（首字 \(seconds(first))）", " (first token \(seconds(first)))")
             }
+            if let early = timing.polishPartsEarly, let parts = timing.polishParts {
+                value += L(" · \(early)/\(parts) 段提前开始整理", " · \(early) of \(parts) parts started early")
+            }
             rows.append(Row(name: L("整理", "Clean-up"), value: value))
         }
         if let model = timing.polishModel {

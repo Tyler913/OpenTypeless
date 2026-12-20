@@ -472,6 +472,49 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         }
         observer?(index, outcome.state)
         announce()
+        announceSettled()
+    }
+
+    /// Called, on a background thread, with the transcript of the chunks that are final so far, from the first one up to
+    /// the first still out, whenever it grows while recording (see EarlyPolish). Called one call at a time, never with an
+    /// older transcript after a newer one; it mustn't call back into the pipeline. Set it before the first audio is
+    /// appended.
+    public func onSettled(_ handler: (@Sendable (String) -> Void)?) {
+        lock.withLock { self.settledHandler = handler }
+    }
+
+    private var settledHandler: (@Sendable (String) -> Void)?
+    /// The transcript last passed to the settled handler, and its number, as for `announce`.
+    private var settled = ""
+    private var settledChanges = 0
+    private var settledUpTo = 0
+    private let settledLock = NSLock()
+
+    private func announceSettled() {
+        let change = lock.withLock { () -> (number: Int, text: String, handler: @Sendable (String) -> Void)? in
+            guard let handler = self.settledHandler, !self.finished, !self.cancelled else { return nil }
+            var parts: [String] = []
+            var index = 0
+            loop: while let state = self.results[index] {
+                switch state {
+                case let .done(text): parts.append(text)
+                case .skippedSilence: break
+                default: break loop
+                }
+                index += 1
+            }
+            let text = TranscriptJoiner.join(parts)
+            guard text != self.settled else { return nil }
+            self.settled = text
+            self.settledChanges += 1
+            return (self.settledChanges, text, handler)
+        }
+        guard let change else { return }
+        settledLock.withLock {
+            guard change.number > self.settledUpTo else { return }
+            self.settledUpTo = change.number
+            change.handler(change.text)
+        }
     }
 
     /// Where the audio stops counting as speech: `releaseSeconds` before the end of what has been appended. Under the lock.

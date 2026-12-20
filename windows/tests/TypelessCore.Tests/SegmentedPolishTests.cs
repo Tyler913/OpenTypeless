@@ -258,7 +258,7 @@ public class SegmentedPolishTests
         var outcome = await SegmentedPolish.Run(transcript, async (part, onPartial, _) =>
         {
             // The second part comes back summarised; the others cleaned up (here: the filler-free text as is).
-            var text = part.Contains("第11个") ? "讨论了缓存和数据库的性能问题。" : part;
+            var text = part.Contains("第15个") ? "讨论了缓存和数据库的性能问题。" : part;
             onPartial?.Invoke(text);
             await Task.Delay(50);
             return Answer(text);

@@ -8977,6 +8977,24 @@ extension Translations {
     "ru": "«{0}»",
     "fr": "« {0} »",
     "de": "„{0}“"
+  },
+  " · {0} of {1} parts started early": {
+    "ja": " · {1} 区間中 {0} 区間は早めに整理開始",
+    "ko": " · {1}개 구간 중 {0}개 미리 정리 시작",
+    "es": " · {0} de {1} partes empezadas antes",
+    "pt": " · {0} de {1} partes iniciadas antes",
+    "ru": " · {0} из {1} частей начаты заранее",
+    "fr": " · {0} parties sur {1} commencées en avance",
+    "de": " · {0} von {1} Teilen vorab begonnen"
+  },
+  "{0} of {1} parts started early": {
+    "ja": "{1} 区間中 {0} 区間は早めに開始",
+    "ko": "{1}개 구간 중 {0}개 미리 시작",
+    "es": "{0} de {1} partes empezadas antes",
+    "pt": "{0} de {1} partes iniciadas antes",
+    "ru": "{0} из {1} частей начаты заранее",
+    "fr": "{0} parties sur {1} commencées en avance",
+    "de": "{0} von {1} Teilen vorab begonnen"
   }
 }
 

@@ -161,7 +161,7 @@ import Testing
         let partials = TextLog()
         let outcome = try await SegmentedPolish.run(transcript: transcript, polish: { part, onPartial in
             // The second part comes back summarised; the others cleaned up (here: the filler-free text as is).
-            let text = part.contains("第11个") ? "讨论了缓存和数据库的性能问题。" : part
+            let text = part.contains("第15个") ? "讨论了缓存和数据库的性能问题。" : part
             onPartial?(text)
             try await Task.sleep(nanoseconds: 50_000_000)
             return answer(text)

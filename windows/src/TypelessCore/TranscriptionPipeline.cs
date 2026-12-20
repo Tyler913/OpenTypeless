@@ -502,6 +502,48 @@ public sealed class TranscriptionPipeline
         }
         _observer?.Invoke(index, outcome.State);
         Announce();
+        AnnounceSettled();
+    }
+
+    /// <summary>
+    /// Called, on a background thread, with the transcript of the chunks that are final so far, from the first one up to
+    /// the first still out, whenever it grows while recording (see <see cref="EarlyPolish"/>). Called one call at a time,
+    /// never with an older transcript after a newer one; it mustn't call back into the pipeline. Set it before the first
+    /// audio is appended.
+    /// </summary>
+    public Action<string>? OnSettled { get; set; }
+
+    /// <summary>The transcript last passed to <see cref="OnSettled"/>, and its number, as for <see cref="Announce"/>.</summary>
+    private string? _settled;
+    private int _settledChanges;
+    private int _settledUpTo;
+    private readonly object _settledLock = new();
+
+    private void AnnounceSettled()
+    {
+        if (OnSettled is not { } onSettled) return;
+        string text;
+        int number;
+        lock (_lock)
+        {
+            if (_finished || _cancelled) return;
+            var parts = new List<string>();
+            for (var index = 0; _results.TryGetValue(index, out var state); index++)
+            {
+                if (state is ChunkState.Done done) parts.Add(done.Text);
+                else if (state is not ChunkState.SkippedSilence) break;
+            }
+            text = TranscriptJoiner.Join(parts);
+            if (text == (_settled ?? "")) return;
+            _settled = text;
+            number = ++_settledChanges;
+        }
+        lock (_settledLock)
+        {
+            if (number <= _settledUpTo) return;
+            _settledUpTo = number;
+            onSettled(text);
+        }
     }
 
     /// <summary>Where the audio stops counting as speech: <see cref="ReleaseSeconds"/> before the end of what has been appended. Under the lock.</summary>

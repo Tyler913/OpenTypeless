@@ -159,6 +159,8 @@ final class SessionController: ObservableObject {
     private let outputMute = OutputMute()
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
+    /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
+    private var earlyPolish: EarlyPolish?
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
     private var discardedPolishes: [SegmentedPolishResult] = []
     /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see `PolishLedger`), so
@@ -651,6 +653,14 @@ final class SessionController: ObservableObject {
                 }
             }
         })
+        pipeline.onSettled { [weak self] settled in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.record?.id == recordID else { return }
+                    self.settledChanged(settled)
+                }
+            }
+        }
         // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
         let counter = SampleCounter()
@@ -1102,9 +1112,10 @@ final class SessionController: ObservableObject {
                 dropSpeculativePolish()
                 let body = layout.body, dictated = layout.dictatedBreaks
                 let onPartial = onPolishPartial(expected: body)
+                let early = earlyPolish
                 polishing = Task {
                     try await self.polish(body, with: dictation, translation: translation, context: context, sent: sent,
-                                          dictatedLineBreaks: dictated, onPartial: onPartial)
+                                          dictatedLineBreaks: dictated, onPartial: onPartial, early: early)
                 }
             }
             // Saved while the clean-up runs, so the transcript survives a crash.
@@ -1166,6 +1177,11 @@ final class SessionController: ObservableObject {
                     ledger.add(outcome)
                     polished = outcome
                     noteTiming(of: outcome, ahead: ahead, in: &record, what: "polish")
+                    if outcome.earlyParts > 0 {
+                        record.timing?.polishPartsEarly = outcome.earlyParts
+                        record.timing?.polishParts = outcome.parts.count
+                        note("clean-up: \(outcome.earlyParts) of \(outcome.parts.count) parts sent while recording")
+                    }
                     let fallbacks = outcome.fallbacks
                     if fallbacks.count == outcome.parts.count {
                         // Cut off, an answer, a summary or a translation rather than the speaker's text, part after part.
@@ -1699,10 +1715,36 @@ final class SessionController: ObservableObject {
         if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
     }
 
+    /// The chunks that are final so far say `settled`: sends a long dictation's parts that are settled by now with the
+    /// very request the clean-up will send for them once the key is released (see EarlyPolish). Only a clean-up (not a
+    /// translation or an edit), once the recording is a minute long, with the text around the cursor in (its request
+    /// carries it), and not while this month's spend is near the limit.
+    private func settledChanged(_ settled: String) {
+        guard state == .recording, mode == .dictation, record?.translation == nil, let dictation = dictationSettings,
+              dictation.polishEnabled, cursorRead == nil,
+              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend),
+              let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
+                                        dictatedLineBreaks: laidOutTranscript(settled).dictatedBreaks, forFile: false)
+        else { return }
+        // As the clean-up would be given it once the key is released (see `process`).
+        let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
+        earlyPolish = early
+        early.update(settled: laidOutTranscript(settled).body, primary: routes.primary, backup: routes.backup)
+    }
+
+    /// Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see
+    /// `EarlyPolish.drop`).
+    private func dropEarlyPolish() {
+        guard let early = earlyPolish else { return }
+        earlyPolish = nil
+        if let thrownAway = early.drop() { discardedPolishes.append(thrownAway) }
+    }
+
     /// The clean-ups done ahead of time that this dictation won't use, for its costs: the one still held is dropped
     /// first, so it isn't left for `reset` to drop after the costs were written (and then lost).
     private func takeDiscardedPolishes() -> [SegmentedPolishResult] {
         dropSpeculativePolish()
+        dropEarlyPolish()
         defer { discardedPolishes = [] }
         return discardedPolishes
     }
@@ -1912,10 +1954,21 @@ final class SessionController: ObservableObject {
     func polish(_ raw: String, with dictation: DictationSettings? = nil, translation: TranslationTarget? = nil,
                 context: String? = nil, sent: ContextSent? = nil, dictatedLineBreaks: Bool = false, forFile: Bool = false,
                 holdWhile: (@Sendable () -> Bool)? = nil,
-                onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
-        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
+                onPartial: (@Sendable (String) -> Void)? = nil,
+                early: EarlyPolish? = nil) async throws -> SegmentedPolishResult {
+        guard let routes = polishRoutes(dictation: dictation, translation: translation, context: context, sent: sent,
+                                        dictatedLineBreaks: dictatedLineBreaks, forFile: forFile) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
+        return try await SegmentedPolish.run(transcript: raw, primary: routes.primary, backup: routes.backup,
+                                             concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
+                                             holdWhile: holdWhile, onPartial: onPartial, early: early)
+    }
+
+    /// The routes `polish` sends its requests on; nil when the clean-up provider isn't set up.
+    private func polishRoutes(dictation: DictationSettings?, translation: TranslationTarget?, context: String?, sent: ContextSent?,
+                              dictatedLineBreaks: Bool, forFile: Bool) -> (primary: PolishRoute, backup: PolishRoute?)? {
+        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else { return nil }
         let dictation = dictation ?? settings.globalDictationSettings
         let instructions = dictation.extraInstructions
         let primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: translation,
@@ -1926,9 +1979,7 @@ final class SessionController: ObservableObject {
                   context: context, sent: sent, dictatedLineBreaks: dictatedLineBreaks, forFile: forFile,
                   layout: dictation.layout, spokenLanguage: dictation.language, strength: dictation.strength)
         }
-        return try await SegmentedPolish.run(transcript: raw, primary: primary, backup: backup,
-                                             concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
-                                             holdWhile: holdWhile, onPartial: onPartial)
+        return (primary, backup)
     }
 
     private func route(_ endpoint: ProviderEndpoint, model: String, instructions: String, translation: TranslationTarget?,
@@ -2609,6 +2660,7 @@ final class SessionController: ObservableObject {
 
     private func reset() {
         dropSpeculativePolish()
+        dropEarlyPolish()
         session.ended()
         preRollSeconds = 0
         pipeline = nil

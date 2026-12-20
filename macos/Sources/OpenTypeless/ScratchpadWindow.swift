@@ -305,7 +305,7 @@ struct ScratchpadSidebar: View {
         }
     }
 
-    /// A note in the list, 56 tall (round 9 §4.12): its first line in `headline`; under it when it was last edited and the
+    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in `headline`, on up to two lines; under it when it was last edited and the
     /// first words of its next line, in `caption`. The selected one is drawn
     /// as the settings sidebar draws its page (WO-17): a pill of radius 8, 10 pt in from the row's edges and the row's
     /// full height, behind the title in the text colour.
@@ -320,7 +320,9 @@ struct ScratchpadSidebar: View {
                 Text(note.isBlank ? L("新笔记", "New note") : note.title)
                     .textStyle(.headline)
                     .foregroundStyle(titleStyle)
-                    .lineLimit(1)
+                    // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Space.s) {
                     Text(note.modified.shortStamp)
                         .textStyle(.caption)

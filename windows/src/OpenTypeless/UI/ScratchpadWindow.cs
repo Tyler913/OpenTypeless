@@ -473,15 +473,16 @@ public sealed class ScratchpadWindow : Window
     }
 
     /// <summary>
-    /// A note in the list, 56 tall (round 9 §4.12): its first line in Headline; under it when it was last edited and the
+    /// A note in the list, at least 56 tall (round 9 §4.12): its first line in Headline, on up to two lines; under it when it was last edited and the
     /// first words of its next line, in Caption.
     /// </summary>
     private static StackPanel Row(ScratchpadNote note)
     {
+        // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
         var title = Ui.Text(note.IsBlank ? L("新笔记", "New note") : note.Title, TextRole.Headline,
-                            note.IsBlank ? Ui.Secondary : null);
+                            note.IsBlank ? Ui.Secondary : null, wrap: true);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
-        title.MaxLines = 1;
+        title.MaxLines = 2;
         var stamp = Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary);
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { stamp } };
         if (Preview(note.Text) is { } preview)

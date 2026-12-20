@@ -279,10 +279,16 @@ public static class PolishEval
         {
             var result = await SegmentedPolish.Run(transcript, route, null);
             attempt.Output = result.Text;
-            attempt.RawOutput = result.Text;
+            // Each part's answer, and the one set aside when the part was asked again on its own, to read.
+            attempt.RawOutput = string.Join("\n\n", result.Parts.Select((part, index) =>
+                $"## part {index + 1}" + (part.Fallback is { } reason ? $", as spoken: {reason.ToString().ToLowerInvariant()}" : "") + "\n"
+                + (part.Rejected is { } aside ? $"### set aside\n{aside.Result.Text}\n### asked again on its own\n" : "")
+                + (part.Answer?.Result.Text ?? "(no answer)")));
             attempt.Seconds = result.TotalSeconds;
             attempt.FirstTokenSeconds = result.FirstTokenSeconds;
-            attempt.Provider = $"{result.Parts.Count} parts" + (result.Relaid ? ", laid out again" : "");
+            var again = result.Parts.Count(p => p.Rejected != null);
+            attempt.Provider = $"{result.Parts.Count} parts" + (again > 0 ? $", {again} asked again on its own" : "")
+                               + (result.Relaid ? ", laid out again" : "");
             var usages = result.Answers.Select(a => a.Result.Usage).ToList();
             var costs = usages.Select(u => u is { Estimated: false } ? u.Cost : null).ToList();
             attempt.Usage = new EvaluationUsage

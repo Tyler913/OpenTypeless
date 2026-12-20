@@ -276,11 +276,29 @@ import Testing
         #expect(all.filter { $0?.before == nil }.count == 1)
         #expect(all.filter { $0?.after == nil }.count == 1)
         #expect(outcome.fallbacks.isEmpty)
-        // An answer that took a sentence over from the part after it goes in as spoken.
-        let copied = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+        // An answer that took a sentence over from the part after it is set aside (and billed), and the part is asked
+        // again on its own: it is still cleaned up.
+        func copying(_ part: String, _ surrounding: SurroundingParts?) -> HedgedPolishResult {
             Self.answer(part + (surrounding?.after.map { "另外，" + String($0.prefix(12)) + "部署脚本也改好了" } ?? ""))
+        }
+        let asked = Seen()
+        let copied = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            asked.add(surrounding)
+            return copying(part, surrounding)
         }, sendsSurrounding: true)
-        #expect(copied.fallbacks.contains { $0.fallback == .copied })
+        #expect(copied.fallbacks.isEmpty)
+        #expect(copied.text == outcome.text)
+        let retried = copied.parts.filter { $0.rejected != nil }
+        #expect(retried.count == copied.parts.count - 1) // the last has no part after it
+        #expect(asked.all.filter { $0 == nil }.count == retried.count)
+        #expect(copied.answers.count == copied.parts.count + retried.count)
+        // Asked again, it failed: the part goes in as spoken, as before.
+        let failed = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            guard surrounding != nil else { throw APIError.badResponse("down") }
+            return copying(part, surrounding)
+        }, sendsSurrounding: true)
+        #expect(failed.fallbacks.count == failed.parts.count - 1)
+        #expect(failed.fallbacks.allSatisfy { $0.fallback == .copied })
         // Without them, the same as before.
         let alone = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
             #expect(surrounding == nil)

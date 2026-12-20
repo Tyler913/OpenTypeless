@@ -222,3 +222,14 @@ In 10 of 14 one part went in as spoken (its fillers kept) because the per-part g
 comes from the reference text around each part and its guards (on main before WO-74), not from the new split; WO-74
 merged. Open for later: a part whose answer uses the start of the next part (a correction across the seam) is taken
 for copying. Version: **3.11.0**.
+
+## 3.11.1: a long dictation's part is cleaned up even when its answer leaned on the parts around it
+
+Tyler (Dec 20, after 3.11.0): bugs and improvements are welcome again, a version at a time. First, the open item from the
+long-dictation eval: in 10 of 14 cases one part went in as spoken because its answer, given the ends of the parts around
+it as reference, was rejected (copied 7, unrelated 3, answered 1). Now such a part is asked again on its own, as parts
+were before they had a reference, and that answer goes through the guards as usual; the first one is billed with the
+rest. A correction across the seam then stays in the next part, as spoken. Both apps (`SegmentedPolish.retriedAlone` /
+`RetriedAlone`), with the tests changed to match; `--segmented` now writes each part's answer, and any set aside, to the
+private output. Version: **3.11.1** (bug fix).
+

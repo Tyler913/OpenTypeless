@@ -15,7 +15,12 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
     /// <param name="Answer">The clean-up's answer, when one came back. Kept even when it isn't used: it was billed all the same.</param>
     /// <param name="Fallback">Why <paramref name="Transcript"/> goes in as spoken instead, or null when the answer is used.</param>
     /// <param name="Error">What went wrong when no answer came back.</param>
-    public sealed record Part(string Transcript, HedgedPolishResult? Answer, PolishFallback? Fallback, ApiException? Error)
+    /// <param name="Rejected">
+    /// The first answer, given the parts around it, when it was unusable because of them and the part was asked again on
+    /// its own (see <see cref="SegmentedPolish.RetriedAlone"/>); billed all the same.
+    /// </param>
+    public sealed record Part(string Transcript, HedgedPolishResult? Answer, PolishFallback? Fallback, ApiException? Error,
+                              HedgedPolishResult? Rejected = null)
     {
         /// <summary>What this part contributes to the text.</summary>
         public string Text => Fallback == null && Answer != null ? Answer.Result.Text : Transcript;
@@ -35,7 +40,7 @@ public sealed record SegmentedPolishResult(string Text, IReadOnlyList<SegmentedP
 
     /// <summary>Every answer that came back, used or not, for pricing.</summary>
     public IReadOnlyList<HedgedPolishResult> Answers =>
-        Parts.Select(p => p.Answer).Append(Relayout).OfType<HedgedPolishResult>().ToList();
+        Parts.SelectMany(p => new[] { p.Rejected, p.Answer }).Append(Relayout).OfType<HedgedPolishResult>().ToList();
 
     /// <summary>The parts that go in as spoken.</summary>
     public IReadOnlyList<Part> Fallbacks => Parts.Where(p => p.Fallback != null).ToList();
@@ -443,13 +448,11 @@ public static class SegmentedPolish
         var results = new List<SegmentedPolishResult.Part>();
         for (var i = 0; i < texts.Count; i++)
         {
-            var (answer, error) = outcomes[i];
+            var (answer, error, alone, rejected) = outcomes[i];
             if (answer != null)
             {
-                var fallback = translation is null
-                    ? Prompts.Fallback(texts[i], answer.Result.Text, answer.Result.Truncated, Reference(context, surroundings[i]), strength)
-                    : Prompts.TranslationFallback(texts[i], answer.Result.Text, answer.Result.Truncated, translation, vocabulary);
-                results.Add(new SegmentedPolishResult.Part(texts[i], answer, fallback, null));
+                var fallback = Unusable(texts[i], answer, alone ? null : surroundings[i]);
+                results.Add(new SegmentedPolishResult.Part(texts[i], answer, fallback, null, rejected));
             }
             else
             {
@@ -463,7 +466,14 @@ public static class SegmentedPolish
         var firstToken = results.Where(p => p.Answer != null).Select(p => p.Answer!.FirstTokenSeconds).DefaultIfEmpty(0).Min();
         return new SegmentedPolishResult(Join(results.Select(p => p.Text), breaks), results, firstToken, clock.Elapsed.TotalSeconds);
 
-        async Task<(HedgedPolishResult? Answer, Exception? Error)> Attempt(string text, int index)
+        // Why an answer can't go in for a part, given these surrounding parts as its reference, or null when it can.
+        PolishFallback? Unusable(string text, HedgedPolishResult answer, SurroundingParts? surrounding) => translation is null
+            ? Prompts.Fallback(text, answer.Result.Text, answer.Result.Truncated, Reference(context, surrounding), strength)
+            : Prompts.TranslationFallback(text, answer.Result.Text, answer.Result.Truncated, translation, vocabulary);
+
+        // A part's answer, and with it whether the part was cleaned up without the parts around it, and the first answer
+        // that was set aside for that.
+        async Task<(HedgedPolishResult? Answer, Exception? Error, bool Alone, HedgedPolishResult? Rejected)> Attempt(string text, int index)
         {
             if (gate != null)
             {
@@ -474,13 +484,13 @@ public static class SegmentedPolish
                 }
                 catch (OperationCanceledException)
                 {
-                    return (null, ApiException.Cancelled());
+                    return (null, ApiException.Cancelled(), false, null);
                 }
                 // The turn can come with the cancellation, freed by the part it stopped: the semaphore doesn't check it then.
                 if (cancellationToken.IsCancellationRequested)
                 {
                     gate.Release();
-                    return (null, ApiException.Cancelled());
+                    return (null, ApiException.Cancelled(), false, null);
                 }
             }
             try
@@ -489,11 +499,25 @@ public static class SegmentedPolish
                 {
                     while (holdWhile()) await Task.Delay(200, cancellationToken).ConfigureAwait(false);
                 }
-                return (await polish(text, surroundings[index], partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false), null);
+                var answer = await polish(text, surroundings[index], partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+                if (surroundings[index] is { } around && Unusable(text, answer, around) is { } reason && RetriedAlone.Contains(reason)
+                    && !cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var alone = await polish(text, null, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+                        return (alone, null, true, answer);
+                    }
+                    catch (Exception error) when (!ApiException.From(error).IsCancelled)
+                    {
+                        // The first answer stands (and goes in as spoken).
+                    }
+                }
+                return (answer, null, surroundings[index] is null, null);
             }
             catch (Exception error)
             {
-                return (null, error);
+                return (null, error, false, null);
             }
             finally
             {
@@ -501,6 +525,16 @@ public static class SegmentedPolish
             }
         }
     }
+
+    /// <summary>
+    /// What, in a part's answer given the parts around it, the reference itself explains: it took their text over
+    /// (<c>Copied</c>), or wrote them out too (<c>Answered</c>: much longer; <c>Unrelated</c>: far from the part). The eval
+    /// of long dictations (eval/polish-long.json, Dec 2026) had one part in most of them go in as spoken this way, its
+    /// fillers kept. Such a part is asked again on its own, as parts were before they had a reference: a correction across
+    /// the seam then stays in the next part, as spoken, and the part is still cleaned up. As macOS.
+    /// </summary>
+    internal static readonly IReadOnlySet<PolishFallback> RetriedAlone =
+        new HashSet<PolishFallback> { PolishFallback.Copied, PolishFallback.Answered, PolishFallback.Unrelated };
 
     /// <summary>
     /// Everything a part's request carried as reference, for <see cref="Prompts.CopiedContext"/>: the text around the cursor

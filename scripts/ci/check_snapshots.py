@@ -32,7 +32,9 @@ the page's `settings-*` picture.
 
 The pages whose lists grow with the user's data (Providers, Vocabulary & Style, Apps) are also captured wide with far
 more in their lists than anyone starts with (`crowded-<lang>-<page>`, in English, not in a live run; WO-51), so a judge
-sees every list stay bounded. Each must be the size of the page's `wide-*` picture.
+sees every list stay bounded. Each must be the size of the page's `wide-*` picture. Providers is also captured with one
+provider shown as just removed, the app's one Undo look in its row's place (`providers-removed-<lang>`, WO-78), the
+same size.
 
 Every Settings page is also captured at the size the app really opens at, 1180 × 760 (`default-<lang>-<page>`, before
 its `settings-*` picture, not in a live run; WO-55): the two columns the owner sees first. Its width is checked as
@@ -116,6 +118,11 @@ CROWDED_LANGUAGES = ("en",)
 # Vocabulary & Style crowded after one removal, with its Undo foot (`crowded-<lang>-style-undo.png`, WO-68), right after
 # the page's `crowded-*` picture.
 CROWDED_UNDO_PAGE = "style"
+# Providers crowded with one provider shown as just removed, the app's one Undo look in its row's place
+# (`providers-removed-<lang>.png`, WO-78; a snapshot flag, nothing removed), right after the page's `crowded-*` picture.
+# Checked to be the size of the page's `wide-*`, as `crowded-*` is.
+PROVIDERS_REMOVED_PAGE = "providers"
+PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
 # (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
@@ -123,7 +130,7 @@ CROWDED_UNDO_PAGE = "style"
 # must be the size of `wide-*-history`, and the end must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
-# Then History wide with "Dictation deleted · Undo" over the detail's bar (WO-69), in the same scenario.
+# Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
@@ -179,6 +186,8 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"crowded-{language}-{page}.png")
         if page == CROWDED_UNDO_PAGE:
             names.append(f"crowded-{language}-{page}-undo.png")
+        if page == PROVIDERS_REMOVED_PAGE:
+            names.append(f"{PROVIDERS_REMOVED_PICTURE}-{language}.png")
     if has_history_long(language, live, used) and page == "history":
         names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
@@ -451,8 +460,9 @@ def crowded_errors(sizes, language, live=False):
     if not has_crowded(language, live):
         return []
     errors = []
-    for page in CROWDED_PAGES:
-        wide, crowded = f"wide-{language}-{page}.png", f"crowded-{language}-{page}.png"
+    pairs = [(f"wide-{language}-{page}.png", f"crowded-{language}-{page}.png") for page in CROWDED_PAGES]
+    pairs.append((f"wide-{language}-{PROVIDERS_REMOVED_PAGE}.png", f"{PROVIDERS_REMOVED_PICTURE}-{language}.png"))
+    for wide, crowded in pairs:
         if (first := sizes.get(wide)) is None or (second := sizes.get(crowded)) is None:
             continue
         if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(first, second)):

@@ -106,10 +106,10 @@ struct ProvidersPage: View {
         }
     }
 
-    /// A provider set up, opening in place; one just removed, "Removed OpenRouter · Undo" in its place until Undo runs out
-    /// (WO-71).
+    /// A provider set up, opening in place; one just removed, "Removed “OpenRouter” · Undo" in its place until Undo runs
+    /// out (WO-71, WO-78). The `providers-removed-<lang>.png` snapshot shows one as removed without removing anything.
     @ViewBuilder private func providerRow(_ id: ProviderID) -> some View {
-        if settings.isPendingRemoval(id) {
+        if settings.isPendingRemoval(id) || UISnapshots.removedProvider == id {
             RemovedProviderRow(id: id) {
                 settings.undoRemoval(id)
                 shown.insert(id)
@@ -123,7 +123,7 @@ struct ProvidersPage: View {
                 // Stays open, so Undo brings it back as it was.
                 shown.remove(id)
                 if justAdded == id { justAdded = nil }
-                SettingsSearch.announce(RemovedProviderRow.text(id))
+                UndoNotes.announce(RemovedProviderRow.text(id))
             })
             // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
             .id(id.id)
@@ -143,6 +143,7 @@ struct ProvidersPage: View {
     private var listed: [ProviderID] {
         ProviderID.allCases.filter {
             $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) || settings.isPendingRemoval($0)
+                || UISnapshots.removedProvider == $0
         }
     }
 
@@ -532,32 +533,20 @@ private struct ProviderRow: View {
     }
 }
 
-/// A provider just removed (WO-71), in its row's place for `PendingRemovals.undoWindow`: "Removed OpenRouter" and Undo,
-/// which brings the provider back with its key and address (nothing saved had changed); then it goes. The app's notice
-/// style (Scratchpad's "Note deleted · Undo"): quiet text, Undo as a link. Windows draws the same.
+/// A provider just removed (WO-71), in its row's place for `PendingRemovals.undoWindow` (10 s): the app's one Undo look
+/// (`UndoNote`, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the message starts where the
+/// names do. Undo brings the provider back with its key and address (nothing saved had changed); then it goes. Windows
+/// draws the same.
 private struct RemovedProviderRow: View {
     let id: ProviderID
     let undo: () -> Void
 
-    static func text(_ id: ProviderID) -> String { L("已移除 \(id.displayName)", "Removed \(id.displayName)") }
+    static func text(_ id: ProviderID) -> String { UndoNotes.removed(id.displayName) }
 
     var body: some View {
-        HStack(spacing: Space.m) {
-            Image(systemName: "trash")
-                .font(.icon(IconSize.small, weight: .medium))
-                .foregroundStyle(Sheet.secondary)
-                .frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide)
-                .accessibilityHidden(true)
-            Text(Self.text(id))
-                .textStyle(.body)
-                .foregroundStyle(Sheet.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+        HStack(spacing: 0) {
+            UndoNote(message: Self.text(id), iconWidth: ProviderRowMetrics.markSide, iconGap: Space.m, undo: undo)
             Spacer(minLength: Space.l)
-            Button(L("撤销", "Undo"), action: undo)
-                .buttonStyle(SheetLinkButtonStyle(style: .body))
-                .help(L("撤销（⌘Z）", "Undo (⌘Z)"))
-                .fixedSize()
         }
         .padding(.vertical, Space.s)
         .frame(minHeight: RowMetrics.sheetMinHeight)

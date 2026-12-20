@@ -60,21 +60,12 @@ public sealed class ProvidersPage : PageBase
     /// Ctrl+Z on the page brings back the provider removed last while its Undo stands (WO-79), as the notice's Undo does.
     /// A text box with the focus keeps Ctrl+Z for its own typing; a held Ctrl+Z undoes once.
     /// </summary>
-    private void InstallUndoKeys()
+    private void InstallUndoKeys() => PageUndoKeys.Attach(this, () => _settings.NewestPendingRemoval is not null, () =>
     {
-        PreviewKeyDown += (_, args) =>
-        {
-            if (args.Key != Windows.System.VirtualKey.Z || _settings.NewestPendingRemoval is not { } newest) return;
-            static bool Down(Windows.System.VirtualKey key) =>
-                Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-            if (!Down(Windows.System.VirtualKey.Control) || Down(Windows.System.VirtualKey.Shift) || Down(Windows.System.VirtualKey.Menu)) return;
-            if (XamlRoot != null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox) return;
-            args.Handled = true;
-            if (args.KeyStatus.WasKeyDown) return;
-            _shown.Add(newest);
-            _settings.UndoRemoval(newest);
-        };
-    }
+        if (_settings.NewestPendingRemoval is not { } newest) return;
+        _shown.Add(newest);
+        _settings.UndoRemoval(newest);
+    });
 
     protected override void OnClosed() => _settings.PropertyChanged -= OnSettingsChanged;
 
@@ -114,7 +105,8 @@ public sealed class ProvidersPage : PageBase
     /// removed whose Undo still stands, in their place (WO-71).
     /// </summary>
     private List<ProviderId> Listed() => ProviderIdExtensions.All
-        .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p))
+        .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p)
+                    || UISnapshots.RemovedProvider == p)
         .ToList();
 
     /// <summary>The providers not on the page yet, in the Add menu's order: by what they do, then as listed.</summary>
@@ -179,11 +171,15 @@ public sealed class ProvidersPage : PageBase
         return add;
     }
 
-    /// <summary>A listed provider's place: its row, or its removed notice while its Undo stands.</summary>
+    /// <summary>
+    /// A listed provider's place: its row, or its removed notice while its Undo stands. The
+    /// <c>providers-removed-&lt;lang&gt;.png</c> snapshot draws the notice for a provider nothing has removed.
+    /// </summary>
     private Border Slot(ProviderId id, ProviderId? focus)
     {
         var pending = _settings.IsPendingRemoval(id);
-        var slot = new Border { Child = pending ? RemovedRow(id) : (UIElement)Row(id, focus) };
+        var notice = pending || UISnapshots.RemovedProvider == id;
+        var slot = new Border { Child = notice ? RemovedRow(id) : (UIElement)Row(id, focus) };
         if (pending) _drawnPending.Add(id);
         _slots[id] = slot;
         return slot;
@@ -258,49 +254,30 @@ public sealed class ProvidersPage : PageBase
                 // Stays open, so Undo brings it back as it was; the page is drawn again as the removal is announced
                 // (PendingRemovals), with the notice in the row's place.
                 _shown.Remove(id);
-                Announce(this, RemovedText(id));
+                UndoNotes.Announce(this, RemovedText(id));
             },
             focusKey: focus == id);
         _rows.Add(row);
         return row;
     }
 
-    /// <summary>"Removed OpenRouter".</summary>
-    private static string RemovedText(ProviderId id) => L($"已移除 {id.DisplayName()}", $"Removed {id.DisplayName()}");
+    /// <summary>"Removed “OpenRouter”", the app's one wording (WO-78).</summary>
+    private static string RemovedText(ProviderId id) => UndoNotes.Removed(id.DisplayName());
 
     /// <summary>
-    /// A provider just removed (WO-71), in its row's place for <see cref="PendingRemovals.UndoWindow"/>: "Removed
-    /// OpenRouter" and Undo, which brings the provider back with its key and address (nothing saved had changed); then it
-    /// goes. The app's notice style: quiet text, Undo as a link. As macOS' <c>RemovedProviderRow</c>.
+    /// A provider just removed (WO-71), in its row's place for <see cref="PendingRemovals.UndoWindow"/> (10 s): the app's
+    /// one Undo look (<see cref="UndoNote"/>, WO-78), "Removed “OpenRouter” · Undo", the arrow in the marks' column so the
+    /// message starts where the names do. Undo brings the provider back with its key and address (nothing saved had
+    /// changed); then it goes. As macOS' <c>RemovedProviderRow</c>.
     /// </summary>
     private Grid RemovedRow(ProviderId id)
     {
-        var icon = Ui.Icon(Glyphs.Delete, IconSize.Small, Sheet.SecondaryBrush);
-        icon.HorizontalAlignment = HorizontalAlignment.Center;
-        var tile = new Border { Width = MarkSide, Height = MarkSide, Child = icon };
-        var line = Ui.Text(RemovedText(id), TextRole.RowTitle, Sheet.SecondaryBrush);
-        line.TextTrimming = TextTrimming.CharacterEllipsis;
-        line.TextWrapping = TextWrapping.NoWrap;
-        line.VerticalAlignment = VerticalAlignment.Center;
-        var undo = Sheet.Link(L("撤销", "Undo"), () =>
+        var note = new UndoNote(RemovedText(id), () =>
         {
             _shown.Add(id);
             _settings.UndoRemoval(id);
-        });
-        ToolTipService.SetToolTip(undo, L("撤销（Ctrl+Z）", "Undo (Ctrl+Z)"));
-        var grid = new Grid { ColumnSpacing = Space.M, MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        tile.VerticalAlignment = VerticalAlignment.Center;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(tile, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-        grid.Children.Add(tile);
-        Grid.SetColumn(line, 1);
-        grid.Children.Add(line);
-        undo.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(undo, 2);
-        grid.Children.Add(undo);
-        return grid;
+        }, iconWidth: MarkSide, iconGap: Space.M) { VerticalAlignment = VerticalAlignment.Center };
+        return new Grid { MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S), Children = { note } };
     }
 
     /// <summary>A row's mark: a provider's monogram (or the on-device glyph) at a sheet row's size (round 11).</summary>

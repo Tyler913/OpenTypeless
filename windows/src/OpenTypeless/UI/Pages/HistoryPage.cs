@@ -152,12 +152,12 @@ public sealed class HistoryPage : PageBase
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
     private bool _syncing;
     /// <summary>
-    /// "Dictation deleted · Undo" just above the detail's floating bar while the last delete can be undone (WO-69), in
+    /// "Deleted dictation · Undo" just above the detail's floating bar while the last delete can be undone (WO-69), in
     /// the bar's acrylic; the empty state builds its own (<see cref="UndoBar"/>).
     /// </summary>
     private readonly Border _undoBar;
-    /// <summary>The bar's message: "Dictation deleted", or "3 dictations deleted" while several can come back (WO-79).</summary>
-    private readonly TextBlock _undoText;
+    /// <summary>The bar's Undo, the app's one look (WO-78): "Deleted dictation", or "Deleted 3 dictations" while several can come back (WO-79).</summary>
+    private readonly UndoNote _undoNote;
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
     private bool _confirming;
     private string? _selection;
@@ -223,7 +223,7 @@ public sealed class HistoryPage : PageBase
         var footer = Footer();
         Grid.SetRow(footer, 2);
         listPane.Children.Add(footer);
-        _undoBar = UndoBar(out _undoText);
+        _undoBar = UndoBar(out _undoNote);
         // Over the detail's bar (its 40 and the 16 under it) and 8 above it.
         _undoBar.Margin = new Thickness(Space.L, 0, Space.L, BarBand + Space.S);
         _detailCard.Child = new Grid { Children = { _detailHost, _undoBar } };
@@ -838,19 +838,7 @@ public sealed class HistoryPage : PageBase
     /// bar's Delete button too. Read on the way down to the focused element, so only one Undo runs per press; a text box
     /// with the focus keeps Ctrl+Z for its own typing, as the Undo foot's does, and a held Ctrl+Z undoes once.
     /// </summary>
-    private void InstallUndoKeys()
-    {
-        PreviewKeyDown += (_, args) =>
-        {
-            if (args.Key != Windows.System.VirtualKey.Z || _history.Undoable is null) return;
-            static bool Down(Windows.System.VirtualKey key) =>
-                Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
-            if (!Down(Windows.System.VirtualKey.Control) || Down(Windows.System.VirtualKey.Shift) || Down(Windows.System.VirtualKey.Menu)) return;
-            if (XamlRoot != null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox) return;
-            args.Handled = true;
-            if (!args.KeyStatus.WasKeyDown) UndoDelete();
-        };
-    }
+    private void InstallUndoKeys() => PageUndoKeys.Attach(this, () => _history.Undoable is not null, () => UndoDelete());
 
     /// <summary>Space on the list: plays or pauses the recording, while no dictation is recording (the microphone would hear it).</summary>
     private void Play(DictationRecord record)
@@ -877,6 +865,7 @@ public sealed class HistoryPage : PageBase
             : index > 0 ? records[index - 1].Id : null;
         var listHadFocus = _list.FocusState != FocusState.Unfocused || IsFocusWithin(_list);
         _history.DeleteWithUndo(record);
+        UndoNotes.Announce(this, UndoMessage);
         if (listHadFocus) DispatcherQueue.TryEnqueue(FocusSelectedEntry);
     }
 
@@ -918,32 +907,23 @@ public sealed class HistoryPage : PageBase
         return false;
     }
 
-    /// <summary>"Dictation deleted", or "3 dictations deleted" while several deletes can be undone (WO-79).</summary>
-    private string UndoMessage
-    {
-        get
-        {
-            var count = _history.UndoableCount;
-            if (count <= 1) return L("听写已删除", "Dictation deleted");
-            var n = UsageFormat.Count(count);
-            return L($"已删除 {n} 条听写", $"{n} dictations deleted");
-        }
-    }
+    /// <summary>"Deleted dictation", or "Deleted 3 dictations" while several deletes can be undone (WO-79, WO-78).</summary>
+    private string UndoMessage => UndoNotes.DeletedDictations(_history.UndoableCount);
 
-    /// <summary>"Dictation deleted · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
-    private Border UndoBar(out TextBlock message)
+    /// <summary>
+    /// "Deleted dictation · Undo", the app's one Undo look (<see cref="UndoNote"/>, WO-78), in the floating bar's acrylic,
+    /// hidden until a delete can be undone.
+    /// </summary>
+    private Border UndoBar(out UndoNote note)
     {
-        var text = Ui.Text(UndoMessage, TextRole.Body, Sheet.SecondaryBrush);
-        message = text;
-        text.VerticalAlignment = VerticalAlignment.Center;
-        text.MaxLines = 1;
-        text.Margin = new Thickness(Space.S, 0, Space.XS, 0);
-        var undo = new Button { Content = L("撤销", "Undo") };
-        FloatingActionBar.Quiet(undo);
-        undo.Padding = RowAction.ButtonPadding;
-        undo.Click += (_, _) => UndoDelete();
+        note = new UndoNote(UndoMessage, () => UndoDelete())
+        {
+            MinHeight = Sheet.ControlHeight,
+            Margin = new Thickness(Space.S, 0, Space.S, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
         var bar = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
-        bar.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, undo } };
+        bar.Child = note;
         bar.HorizontalAlignment = HorizontalAlignment.Center;
         bar.VerticalAlignment = VerticalAlignment.Bottom;
         return bar;
@@ -954,7 +934,7 @@ public sealed class HistoryPage : PageBase
 
     private void RefreshUndo()
     {
-        _undoText.Text = UndoMessage;
+        _undoNote.Message = UndoMessage;
         _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -1841,7 +1821,7 @@ public sealed class HistoryPage : PageBase
         FloatingActionBar.Quiet(delete);
         delete.Padding = RowAction.ButtonPadding;
         Ui.Label(delete, L("删除", "Delete"));
-        // At once, recording too, with "Dictation deleted · Undo" over the bar instead of a confirmation (WO-69).
+        // At once, recording too, with "Deleted dictation · Undo" over the bar instead of a confirmation (WO-69).
         delete.Click += (_, _) => DeleteWithUndo(record);
         var separator = new Rectangle
         {

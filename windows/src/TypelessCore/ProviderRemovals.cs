@@ -17,8 +17,8 @@ public interface IProviderForgetter
 /// </summary>
 public sealed class PendingRemovals
 {
-    /// <summary>How long Undo stays.</summary>
-    public static readonly TimeSpan UndoWindow = TimeSpan.FromSeconds(10);
+    /// <summary>How long Undo stays: the app's one Undo lifetime (WO-78).</summary>
+    public static TimeSpan UndoWindow => UndoableRemovals.Lifetime;
 
     private readonly object _lock = new();
     private readonly Dictionary<string, DateTimeOffset> _deadlines = new();

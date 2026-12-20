@@ -340,7 +340,7 @@ public sealed class HistoryStore
     /// How long a delete can be undone. A property, not a static field: <see cref="Shared"/> is made by the type's static
     /// initializer before a field declared down here would be set, and the stack below reads this while it's made.
     /// </summary>
-    public static TimeSpan UndoTime => TimeSpan.FromSeconds(8);
+    public static TimeSpan UndoTime => UndoableRemovals.Lifetime;
 
     /// <summary>
     /// The dictations deleted while their Undo lasts (WO-69, WO-79): each one's folder waits in

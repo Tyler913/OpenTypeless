@@ -174,4 +174,29 @@ import Testing
         #expect(!trash.contains("d"))
         #expect(stack.isEmpty)
     }
+    /// WO-78: one page's stack across its lists (Vocabulary & Style's three feet). A foot's Undo takes the newest of its
+    /// own list; ⌘Z (no filter) the newest of the page; each keeps its deadline.
+    @Test func aNewestPerListAndOneForThePage() {
+        var stack = PendingDeletes<String>(lifetime: UndoableRemovals.lifetime)
+        stack.push("vocabulary", id: "a", at: Self.start)
+        stack.push("snippets", id: "b", at: Self.start.addingTimeInterval(1))
+        stack.push("vocabulary", id: "c", at: Self.start.addingTimeInterval(2))
+        let fromVocabulary = stack.popNewest { $0 == "vocabulary" }
+        #expect(fromVocabulary?.id == "c")
+        #expect(stack.entries.map(\.id) == ["a", "b"])
+        let fromLearned = stack.popNewest { $0 == "learned" }
+        #expect(fromLearned == nil)
+        let fromPage = stack.popNewest()
+        #expect(fromPage?.id == "b")
+        #expect(stack.nextDeadline == Self.start.addingTimeInterval(UndoableRemovals.lifetime))
+        let last = stack.popNewest { $0 == "vocabulary" }
+        #expect(last?.id == "a")
+        #expect(stack.isEmpty)
+    }
+
+    /// WO-78: every page's Undo lasts the same: the foot, History (its stack's lifetime) and Providers.
+    @Test func oneUndoLifetime() {
+        #expect(UndoableRemovals.lifetime == 10)
+        #expect(PendingRemovals.undoWindow == UndoableRemovals.lifetime)
+    }
 }

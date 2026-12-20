@@ -1,9 +1,10 @@
 import Foundation
 
-/// How long a removal can be undone (WO-68): the Undo line in a list's foot (`UndoFoot`) lasts this long, or until the
-/// next edit. The same on Windows (`UndoableRemovals.Lifetime`).
+/// How long anything removed or deleted can be undone, on every page (WO-78): a list's Undo foot (Vocabulary & Style,
+/// Apps), History's deletes (`HistoryStore.undoSeconds`) and Providers' removals (`PendingRemovals.undoWindow`) all
+/// last this long. The same on Windows (`UndoableRemovals.Lifetime`).
 public enum UndoableRemovals {
-    public static let lifetime: TimeInterval = 8
+    public static let lifetime: TimeInterval = 10
 }
 
 /// An item taken out of a list, with where it was and when, so Undo can put it back at its old index (WO-68). Pure: the

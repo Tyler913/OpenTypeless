@@ -5,194 +5,248 @@ import Combine
 import SwiftUI
 import TypelessCore
 
+// MARK: - Undo, one look and one behaviour (WO-78)
+
+/// How every page says what can be undone (WO-78): one pattern, the verb first, as Windows' `UndoNotes`. Vocabulary &
+/// Style, Apps and Providers: "Removed “Neovim”". History: "Deleted dictation", "Deleted 3 dictations". With more than
+/// one waiting in a list's foot: "Removed “Neovim” and 2 more". VoiceOver hears the message and "Press ⌘Z to undo".
+enum UndoNotes {
+    /// "Removed “Neovim”".
+    static func removed(_ name: String) -> String {
+        L("已移除“\(name)”", "Removed “\(name)”")
+    }
+
+    /// "Deleted dictation", or "Deleted 3 dictations" while several can come back.
+    static func deletedDictations(_ count: Int) -> String {
+        guard count > 1 else { return L("已删除听写", "Deleted dictation") }
+        let n = UsageFormat.count(count)
+        return L("已删除 \(n) 条听写", "Deleted \(n) dictations")
+    }
+
+    /// `message` with how many more wait under it: "Removed “Neovim” and 2 more". Just `message` with none.
+    static func message(_ message: String, more: Int) -> String {
+        guard more > 0 else { return message }
+        let n = UsageFormat.count(more)
+        return L("\(message)，另有 \(n) 项", "\(message) and \(n) more")
+    }
+
+    /// The Undo button's tooltip.
+    static var keyHelp: String { L("撤销（⌘Z）", "Undo (⌘Z)") }
+
+    /// Says `message` with VoiceOver, then how to undo it, after what it's saying (as Settings' search results are).
+    static func announce(_ message: String) {
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                             userInfo: [.announcement: message + ". " + L("按 ⌘Z 撤销", "Press ⌘Z to undo"),
+                                        .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+    }
+}
+
+/// The one look of an Undo (WO-78), wherever it is: the arrow back, the message in the secondary colour, "·", and Undo
+/// in the accent. A list's foot (`UndoFoot`), History's floating bar and a removed provider's row all draw this. The
+/// message may be cut in the middle, never Undo. `iconWidth` puts the arrow in a column that wide, so the message lines
+/// up with the names of the rows around it (Providers' marks); `iconGap` is the room after that column. As Windows'
+/// `UndoNote`.
+struct UndoNote: View {
+    let message: String
+    var iconWidth: CGFloat?
+    var iconGap: CGFloat = Space.s
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: Space.s) {
+            Image(systemName: "arrow.uturn.backward")
+                .font(.icon(IconSize.small, weight: .semibold))
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: iconWidth)
+                .padding(.trailing, iconGap - Space.s)
+                .accessibilityHidden(true)
+            Text(message)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text("·")
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityHidden(true)
+            Button { undo() } label: {
+                Text(L("撤销", "Undo"))
+                    .textStyle(.body)
+                    .fontWeight(.semibold)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Sheet.accent)
+            .help(UndoNotes.keyHelp)
+            .fixedSize()
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 // MARK: - Undo foot
 
-/// One page's Undo for a removal (WO-68): "Removed “Neovim” · Undo" in the foot of the list the item left, for
-/// `UndoableRemovals.lifetime` (8 s) or until the next edit. One per page: a newer removal replaces the older one,
-/// which can't be undone then. ⌘Z in the page's window does the same as Undo, unless a text field there has typing of
-/// its own to undo. The same as Windows' `UndoFoot`.
+/// A page's removals that can still be undone (WO-68, WO-78): "Removed “Neovim” · Undo" in the foot of the list each
+/// item left, for `UndoableRemovals.lifetime` (10 s, as History and Providers). A stack: each removal is added with its
+/// own deadline, a list's foot shows its newest, and each Undo (the foot's, or ⌘Z for the page's newest) brings back
+/// one, newest first. Applied at once and restored on Undo, so nothing is left to carry out when one runs out.
 ///
-/// A page keeps one in a `@StateObject`, shows `UndoFoot(model:list:)` at the end of each list, and after a removal
-/// calls `offer(_:in:undo:)` with `UndoFootModel.removed(name)`; it calls `edited()` when anything else changes the
-/// page's data, and puts `.undoFootKeys(model)` on the page for ⌘Z.
+/// The leave-page rule, the same on every page (WO-78): an Undo lasts its time, wherever you go. Leaving the page,
+/// closing the window and coming back within it still offer it; only its time running out, or quitting, ends it. So the
+/// two pages' models live as long as the app (`style`, `apps`). An edit to the page's lists ends its Undo, so ⌘Z never
+/// reaches past the latest change. The same as Windows' `UndoFootModel`.
+///
+/// A page shows `UndoFoot(model:list:)` at the end of each list, and after a removal calls `offer(_:in:undo:)` with
+/// `UndoNotes.removed(name)`; it calls `edited()` when anything else changes the page's data, and puts
+/// `.undoFootKeys(model)` on the page for ⌘Z.
 final class UndoFootModel: ObservableObject {
-    /// What the foot shows: the message, and the list whose foot it's in.
+    /// What a foot shows: the message, and the list whose foot it's in.
     struct Offer: Equatable {
         let id: UUID
         let list: String
         let message: String
     }
 
-    @Published private(set) var current: Offer?
-    private var action: (() -> Void)?
+    private struct Pending {
+        let offer: Offer
+        let undo: () -> Void
+    }
+
+    /// Vocabulary & Style's Undo (its vocabulary, learned terms and snippets), for as long as the app runs.
+    static let style = UndoFootModel()
+    /// Apps' Undo (its profiles), for as long as the app runs.
+    static let apps = UndoFootModel()
+
+    @Published private var stack = PendingDeletes<Pending>(lifetime: UndoableRemovals.lifetime)
     private var expiry: DispatchWorkItem?
-    private var monitor: Any?
-    /// The page's window, for ⌘Z (set by `undoFootKeys`).
-    fileprivate weak var window: NSWindow?
 
     init() {}
 
     /// For the UI snapshots (WO-68's `crowded-<lang>-style-undo.png`): the foot showing `message` under `list`, kept until
     /// the picture is taken, undoing nothing.
     init(sample message: String, in list: String) {
-        current = Offer(id: UUID(), list: list, message: message)
-    }
-
-    /// The message after removing `name`: "Removed “Neovim”".
-    static func removed(_ name: String) -> String {
-        L("已移除“\(name)”", "Removed “\(name)”")
-    }
-
-    /// Shows the foot under `list` with `message`, `undo` run if Undo is pressed (or ⌘Z) within `lifetime`. Replaces
-    /// whatever the foot offered before.
-    func offer(_ message: String, in list: String, lifetime: TimeInterval = UndoableRemovals.lifetime, undo: @escaping () -> Void) {
-        expiry?.cancel()
         let offer = Offer(id: UUID(), list: list, message: message)
-        current = offer
-        action = undo
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.current?.id == offer.id else { return }
-            self.dismiss()
+        stack.push(Pending(offer: offer, undo: {}), id: offer.id.uuidString)
+    }
+
+    /// Whether anything on the page can be undone.
+    var isEmpty: Bool { stack.isEmpty }
+
+    /// The newest removal from `list` that can still be undone.
+    func current(in list: String) -> Offer? {
+        stack.entries.last { $0.item.offer.list == list }?.item.offer
+    }
+
+    /// What `list`'s foot says: its newest removal, and how many more wait under it.
+    func message(in list: String) -> String? {
+        guard let offer = current(in: list) else { return nil }
+        let more = stack.entries.filter { $0.item.offer.list == list }.count - 1
+        return UndoNotes.message(offer.message, more: more)
+    }
+
+    /// Adds a removal from `list` to the page's stack, `undo` run if Undo is pressed (or ⌘Z) within `lifetime`.
+    func offer(_ message: String, in list: String, undo: @escaping () -> Void) {
+        let offer = Offer(id: UUID(), list: list, message: message)
+        stack.push(Pending(offer: offer, undo: undo), id: offer.id.uuidString)
+        schedule()
+        UndoNotes.announce(message)
+    }
+
+    /// Undo: brings back the newest removal from `list` (the foot's Undo), or the page's newest (⌘Z, `list` nil).
+    /// False when there was none.
+    @discardableResult
+    func undo(in list: String? = nil) -> Bool {
+        let popped: PendingDeletes<Pending>.Entry?
+        if let list {
+            popped = stack.popNewest { $0.offer.list == list }
+        } else {
+            popped = stack.popNewest()
         }
-        expiry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + lifetime, execute: work)
-        installKeys()
-        // Said with VoiceOver after what it's saying, as Settings' search results are.
-        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
-                             userInfo: [.announcement: message + ". " + L("按 ⌘Z 撤销", "Press ⌘Z to undo"),
-                                        .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        guard let entry = popped else { return false }
+        schedule()
+        entry.item.undo()
+        return true
     }
 
-    /// Undo: runs what the removal offered, once, and closes the foot.
-    func undo() {
-        guard current != nil, let action else { return }
-        dismiss()
-        action()
-    }
-
-    /// Something else changed the page's data: what was offered can't be undone any more.
+    /// Something else changed the page's data: nothing offered before can be undone any more.
     func edited() {
-        if current != nil { dismiss() }
+        guard !stack.isEmpty else { return }
+        _ = stack.removeAll()
+        schedule()
     }
 
-    /// Closes the foot without undoing.
-    func dismiss() {
+    /// One timer for the earliest deadline; on it, the removals whose time has run out leave the stack. Never more than
+    /// the lifetime away, should the clock have been set back.
+    private func schedule() {
         expiry?.cancel()
         expiry = nil
-        action = nil
-        current = nil
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
-    }
-
-    /// ⌘Z while the foot shows (local monitors run on the main thread).
-    private func installKeys() {
-        guard monitor == nil else { return }
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self else { return event }
-            return self.handle(event)
+        guard let deadline = stack.nextDeadline else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            _ = self.stack.expire(at: Date())
+            self.schedule()
         }
-    }
-
-    private func handle(_ event: NSEvent) -> NSEvent? {
-        guard current != nil, let window, event.window === window,
-              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              // By the character, never the key code: layouts move Z around (on AZERTY the ANSI-Z key types W, on
-              // QWERTZ Y), and matching the key would take ⌘W or ⌘Y (WO-79).
-              event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
-        // Typing in a field of the page is undone by its own Undo first, but only while the field holds text: after
-        // Enter adds a term and empties the field, the field editor still has the typing on its undo stack, and ⌘Z
-        // would put the term back into the field instead of undoing the removal (WO-79).
-        if let text = window.firstResponder as? NSTextView, !text.string.isEmpty, text.undoManager?.canUndo == true {
-            return event
-        }
-        undo()
-        return nil
+        expiry = work
+        let wait = min(max(deadline.timeIntervalSinceNow, 0.05), UndoableRemovals.lifetime)
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
     }
 }
 
-/// The foot of a list (WO-68): while `model` offers an Undo for this list, a hairline and "Removed “Neovim” · Undo" in
-/// the detail text, Undo in the accent. Nothing otherwise.
+/// The foot of a list (WO-68, WO-78): while the page can undo a removal from this list, a hairline and its `UndoNote`,
+/// "Removed “Neovim” · Undo". Nothing otherwise.
 struct UndoFoot: View {
     @ObservedObject var model: UndoFootModel
     /// The list's name, as given to `offer(_:in:undo:)`.
     let list: String
 
     var body: some View {
-        if let offer = model.current, offer.list == list {
+        if let offer = model.current(in: list), let message = model.message(in: list) {
             VStack(alignment: .leading, spacing: 0) {
                 CardDivider()
-                HStack(spacing: Space.s) {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.icon(IconSize.small, weight: .semibold))
-                        .foregroundStyle(Sheet.secondary)
-                        .accessibilityHidden(true)
-                    Text(offer.message)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text("·")
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        .accessibilityHidden(true)
-                    Button { model.undo() } label: {
-                        Text(L("撤销", "Undo"))
-                            .textStyle(.detail)
-                            .fontWeight(.semibold)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(Sheet.accent)
-                    .help(L("撤销（⌘Z）", "Undo (⌘Z)"))
-                    .fixedSize()
+                HStack(spacing: 0) {
+                    UndoNote(message: message) { self.model.undo(in: self.list) }
                     Spacer(minLength: 0)
                 }
                 .frame(minHeight: RowMetrics.sheetMinHeight)
             }
             .id(offer.id)
             .transition(.opacity)
-            .accessibilityElement(children: .contain)
         }
     }
 }
 
 extension View {
-    /// ⌘Z for the page's Undo foot (WO-68): finds the page's window, and closes the foot when the page goes away.
+    /// ⌘Z for the page's Undo foot (WO-68, WO-78): the page's newest removal, page-wide while the page shows, with
+    /// `PageUndoKeys`' rules (by the character; a text field with typing of its own keeps it). The Undo itself outlives
+    /// the page (see `UndoFootModel`).
     func undoFootKeys(_ model: UndoFootModel) -> some View {
-        background(UndoFootWindow(model: model)).onDisappear { model.dismiss() }
+        modifier(UndoFootKeys(model: model))
     }
 }
 
-/// Finds the window a page is in, for its Undo foot's ⌘Z.
-private struct UndoFootWindow: NSViewRepresentable {
+/// `undoFootKeys(_:)`: the page's own `PageUndoKeys`, undoing the model's newest.
+private struct UndoFootKeys: ViewModifier {
     let model: UndoFootModel
+    @StateObject private var keys = PageUndoKeys()
 
-    func makeNSView(context: Context) -> Probe {
-        let probe = Probe()
-        probe.model = model
-        return probe
+    init(model: UndoFootModel) {
+        self.model = model
     }
 
-    func updateNSView(_ probe: Probe, context: Context) {
-        probe.model = model
-        if let window = probe.window { model.window = window }
-    }
-
-    final class Probe: NSView {
-        weak var model: UndoFootModel?
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let window { model?.window = window }
-        }
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                let model = self.model
+                self.keys.undo = { model.undo() }
+            }
+            .pageUndoKeys(keys)
     }
 }
 
 // MARK: - Page-wide ⌘Z
 
-/// ⌘Z anywhere on a page whose Undo isn't an Undo foot's (WO-79): History's deletes, Providers' removals. A local
-/// monitor, as `UndoFootModel`'s, so it sees the key before the Edit menu's Undo can take it, wherever the focus is on
-/// the page. A text field with text of its own to undo (a search field) keeps ⌘Z. The page sets `undo` and puts
+/// ⌘Z anywhere on a page that can undo (WO-79, WO-78): History's deletes, Providers' removals, and the Undo foot of
+/// Vocabulary & Style and Apps (`undoFootKeys`). A local monitor, so it sees the key before the Edit menu's Undo can
+/// take it, wherever the focus is on the page. A text field with text of its own to undo (a search field) keeps ⌘Z. The page sets `undo` and puts
 /// `.pageUndoKeys(_:)` on itself.
 final class PageUndoKeys: ObservableObject {
     /// The page's window (set by `PageUndoWindow`).

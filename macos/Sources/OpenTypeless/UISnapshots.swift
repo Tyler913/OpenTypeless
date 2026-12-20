@@ -448,8 +448,13 @@ enum UISnapshots {
     /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
     nonisolated(unsafe) static var crowdedProviders: Set<ProviderID> = []
 
+    /// The Undo foot a snapshot's Vocabulary & Style page shows (WO-68's `crowded-<lang>-style-undo.png`): the list whose
+    /// foot it's in, and the name of what was removed from it. Nil otherwise.
+    nonisolated(unsafe) static var undoSample: (list: String, name: String)?
+
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
     /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// Then `crowded-<lang>-style-undo.png` (WO-68): Vocabulary & Style after "Neovim" was removed, with its Undo foot.
     private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let terms = ["Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
@@ -488,6 +493,13 @@ enum UISnapshots {
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                      to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
         }
+        settings.vocabulary = terms.filter { $0 != "Neovim" }.joined(separator: ", ")
+        undoSample = (list: "vocabulary", name: "Neovim")
+        defer { undoSample = nil }
+        let navigation = SettingsNavigation()
+        navigation.page = .style
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("crowded-\(language.rawValue)-style-undo.png"))
     }
 
     /// `--history-long` (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about 3,000

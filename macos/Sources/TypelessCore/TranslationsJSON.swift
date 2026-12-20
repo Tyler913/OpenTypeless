@@ -3290,33 +3290,6 @@ extension Translations {
     "fr": "URL de base",
     "de": "Basis-URL"
   },
-  "Delete this dictation?": {
-    "ja": "この音声入力を削除しますか？",
-    "ko": "이 받아쓰기를 삭제할까요?",
-    "es": "¿Eliminar este dictado?",
-    "pt": "Excluir este ditado?",
-    "ru": "Удалить эту диктовку?",
-    "fr": "Supprimer cette dictée ?",
-    "de": "Dieses Diktat löschen?"
-  },
-  "It was never transcribed. Its recording is deleted too, so it can't be retried.": {
-    "ja": "まだ文字起こしされていません。録音も削除されるため、再試行できなくなります。",
-    "ko": "아직 변환되지 않았습니다. 녹음도 함께 삭제되어 다시 시도할 수 없습니다.",
-    "es": "Nunca se transcribió. Su grabación también se elimina, así que no se podrá reintentar.",
-    "pt": "Ele nunca foi transcrito. A gravação também é excluída, então não será possível tentar de novo.",
-    "ru": "Она так и не была распознана. Запись тоже удалится, и повторить попытку будет нельзя.",
-    "fr": "Elle n’a jamais été transcrite. Son enregistrement est aussi supprimé : impossible de réessayer ensuite.",
-    "de": "Es wurde nie transkribiert. Die Aufnahme wird mitgelöscht, ein neuer Versuch ist dann nicht mehr möglich."
-  },
-  "Its recording is deleted too, so it can't be re-transcribed.": {
-    "ja": "録音も削除されるため、もう一度文字起こしすることはできなくなります。",
-    "ko": "녹음도 함께 삭제되어 다시 변환할 수 없습니다.",
-    "es": "Su grabación también se elimina, así que no se podrá volver a transcribir.",
-    "pt": "A gravação também é excluída, então não será possível transcrever de novo.",
-    "ru": "Запись тоже удалится, и распознать её заново будет нельзя.",
-    "fr": "Son enregistrement est aussi supprimé : impossible de la retranscrire ensuite.",
-    "de": "Die Aufnahme wird mitgelöscht und kann nicht neu transkribiert werden."
-  },
   "Transcribe file…": {
     "ja": "ファイルを文字起こし…",
     "ko": "파일 변환…",
@@ -4234,6 +4207,15 @@ extension Translations {
     "ru": "Заметка удалена",
     "fr": "Note supprimée",
     "de": "Notiz gelöscht"
+  },
+  "Dictation deleted": {
+    "ja": "音声入力を削除しました",
+    "ko": "받아쓰기를 삭제했습니다",
+    "es": "Dictado eliminado",
+    "pt": "Ditado excluído",
+    "ru": "Диктовка удалена",
+    "fr": "Dictée supprimée",
+    "de": "Diktat gelöscht"
   },
   "A modifier on its own can't be used here — add a key to it.": {
     "ja": "修飾キー単独はここでは使えません。ほかのキーと組み合わせてください。",
@@ -7898,18 +7880,18 @@ extension Translations {
     "fr": "Couper le son",
     "de": "Stummschalten"
   },
-  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.": {
-    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、またはスピーカーを消音。録音が終わると元に戻します（録音中に音量を変えた場合はそのまま）。Mac では一時停止は選べません：macOS は再生中のものをほかのアプリに知らせないためです。",
-    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 또는 스피커 음소거. 녹음을 마치면 되돌립니다(녹음 중에 볼륨을 바꿨다면 그대로 둡니다). Mac에서는 일시 정지를 쓸 수 없습니다: macOS가 다른 앱에 무엇이 재생 중인지 알려 주지 않기 때문입니다.",
+  "What other apps' sound does while you record: keep playing, lower the volume to 30%, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30% に下げる、またはスピーカーを消音。録音が終わると元に戻します（録音中に音量を変えた場合はそのまま）。Mac では一時停止は選べません：macOS は再生中のものをほかのアプリに知らせないためです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30%로 낮추기, 또는 스피커 음소거. 녹음을 마치면 되돌립니다(녹음 중에 볼륨을 바꿨다면 그대로 둡니다). Mac에서는 일시 정지를 쓸 수 없습니다: macOS가 다른 앱에 무엇이 재생 중인지 알려 주지 않기 때문입니다.",
     "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 % o silenciar los altavoces. Se restablece al terminar, salvo que hayas cambiado el volumen entretanto. En un Mac no se puede pausar: macOS no deja que otras apps vean qué se está reproduciendo.",
     "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 % ou os alto-falantes são silenciados. Tudo volta ao normal quando você termina, a menos que você tenha mudado o volume nesse meio-tempo. No Mac não é possível pausar: o macOS não deixa outros apps verem o que está tocando.",
     "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 % или динамики выключаются. Когда вы закончите, всё вернётся, если только вы не меняли громкость за это время. Паузы на Mac нет: macOS не даёт другим приложениям узнать, что сейчас играет.",
     "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 % ou les haut-parleurs sont coupés. Tout est rétabli à la fin, sauf si vous avez changé le volume entre-temps. La pause n’est pas proposée sur Mac : macOS ne laisse pas les autres apps savoir ce qui est en cours de lecture.",
     "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken oder die Lautsprecher stummschalten. Danach wird alles zurückgestellt, außer du hast die Lautstärke inzwischen geändert. Pausieren gibt es auf dem Mac nicht: macOS lässt andere Apps nicht sehen, was gerade abgespielt wird."
   },
-  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays.": {
-    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、スピーカーを消音、または再生中のアプリを一時停止（Windows のメディア コントロールに表示される音楽、動画、ポッドキャスト）。録音が終わると元に戻します：再開するのは一時停止したアプリだけで、録音中に変えた音量はそのままです。",
-    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 스피커 음소거, 또는 재생 중인 앱 일시 정지(Windows 미디어 컨트롤에 표시되는 음악, 동영상, 팟캐스트). 녹음을 마치면 되돌립니다: 일시 정지한 앱만 다시 재생하고, 녹음 중에 바꾼 볼륨은 그대로 둡니다.",
+  "What other apps' sound does while you record: keep playing, lower the volume to 30%, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30% に下げる、スピーカーを消音、または再生中のアプリを一時停止（Windows のメディア コントロールに表示される音楽、動画、ポッドキャスト）。録音が終わると元に戻します：再開するのは一時停止したアプリだけで、録音中に変えた音量はそのままです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30%로 낮추기, 스피커 음소거, 또는 재생 중인 앱 일시 정지(Windows 미디어 컨트롤에 표시되는 음악, 동영상, 팟캐스트). 녹음을 마치면 되돌립니다: 일시 정지한 앱만 다시 재생하고, 녹음 중에 바꾼 볼륨은 그대로 둡니다.",
     "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 %, silenciar los altavoces o pausar las apps que están sonando (música, vídeos y pódcasts que aparecen en los controles multimedia de Windows). Se restablece al terminar: solo se reanudan las apps que se pausaron, y si cambiaste el volumen entretanto, se queda como lo dejaste.",
     "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 %, os alto-falantes são silenciados ou os apps que estão tocando são pausados (música, vídeos e podcasts que aparecem nos controles de mídia do Windows). Tudo volta ao normal quando você termina: só os apps pausados voltam a tocar, e um volume que você mudou nesse meio-tempo fica como está.",
     "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 %, динамики выключаются или играющие приложения ставятся на паузу (музыка, видео и подкасты, которые видны в медиаэлементах управления Windows). Когда вы закончите, всё вернётся: снова заиграют только поставленные на паузу приложения, а громкость, которую вы изменили за это время, останется.",
@@ -8069,7 +8051,7 @@ extension Translations {
     "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
     "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
   },
-  "Lower volume: to 30 % while you speak": {
+  "Lower volume: to 30% while you speak": {
     "ja": "音量を下げる：話している間は 30% に",
     "ko": "볼륨 낮추기: 말하는 동안 30%로",
     "es": "Bajar el volumen: al 30 % mientras hablas",
@@ -8078,7 +8060,7 @@ extension Translations {
     "fr": "Baisser le volume : à 30 % pendant que vous parlez",
     "de": "Leiser stellen: auf 30 %, während du sprichst"
   },
-  "Lower volume: to 30 % · Pause: apps in the volume flyout": {
+  "Lower volume: to 30% · Pause: apps in the volume flyout": {
     "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
     "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
     "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
@@ -8113,6 +8095,87 @@ extension Translations {
     "ru": "Выберите другой микрофон",
     "fr": "Choisissez un autre micro",
     "de": "Wähle ein anderes Mikrofon"
+  },
+  "Removed “{0}”": {
+    "ja": "「{0}」を削除しました",
+    "ko": "‘{0}’ 삭제됨",
+    "es": "Se quitó «{0}»",
+    "pt": "“{0}” removido",
+    "ru": "«{0}» удалено",
+    "fr": "« {0} » retiré",
+    "de": "„{0}“ entfernt"
+  },
+  "Press ⌘Z to undo": {
+    "ja": "⌘Z で取り消せます",
+    "ko": "⌘Z를 눌러 실행 취소",
+    "es": "Pulsa ⌘Z para deshacer",
+    "pt": "Pressione ⌘Z para desfazer",
+    "ru": "Нажмите ⌘Z, чтобы отменить",
+    "fr": "Appuyez sur ⌘Z pour annuler",
+    "de": "Drücke ⌘Z zum Widerrufen"
+  },
+  "Press Ctrl+Z to undo": {
+    "ja": "Ctrl+Z で取り消せます",
+    "ko": "Ctrl+Z를 눌러 실행 취소",
+    "es": "Pulsa Ctrl+Z para deshacer",
+    "pt": "Pressione Ctrl+Z para desfazer",
+    "ru": "Нажмите Ctrl+Z, чтобы отменить",
+    "fr": "Appuyez sur Ctrl+Z pour annuler",
+    "de": "Drücke Strg+Z zum Widerrufen"
+  },
+  "Undo (⌘Z)": {
+    "ja": "取り消す（⌘Z）",
+    "ko": "실행 취소(⌘Z)",
+    "es": "Deshacer (⌘Z)",
+    "pt": "Desfazer (⌘Z)",
+    "ru": "Отменить (⌘Z)",
+    "fr": "Annuler (⌘Z)",
+    "de": "Widerrufen (⌘Z)"
+  },
+  "Undo (Ctrl+Z)": {
+    "ja": "取り消す（Ctrl+Z）",
+    "ko": "실행 취소(Ctrl+Z)",
+    "es": "Deshacer (Ctrl+Z)",
+    "pt": "Desfazer (Ctrl+Z)",
+    "ru": "Отменить (Ctrl+Z)",
+    "fr": "Annuler (Ctrl+Z)",
+    "de": "Widerrufen (Strg+Z)"
+  },
+  "Click to change the key": {
+    "ja": "クリックしてキーを変更",
+    "ko": "클릭하여 키 변경",
+    "es": "Haz clic para cambiar la clave",
+    "pt": "Clique para trocar a chave",
+    "ru": "Нажмите, чтобы сменить ключ",
+    "fr": "Cliquez pour changer la clé",
+    "de": "Klicke, um den Schlüssel zu ändern"
+  },
+  "Removed {0}": {
+    "ja": "{0} を削除しました",
+    "ko": "{0} 제거됨",
+    "es": "{0} quitado",
+    "pt": "{0} removido",
+    "ru": "{0} удалён",
+    "fr": "{0} retiré",
+    "de": "{0} entfernt"
+  },
+  "Saved": {
+    "ja": "保存済み",
+    "ko": "저장됨",
+    "es": "Guardada",
+    "pt": "Salva",
+    "ru": "Сохранён",
+    "fr": "Enregistrée",
+    "de": "Gespeichert"
+  },
+  "You can undo this for 10 seconds": {
+    "ja": "10 秒間は取り消せます",
+    "ko": "10초 동안 실행 취소할 수 있습니다",
+    "es": "Puedes deshacerlo durante 10 segundos",
+    "pt": "Você pode desfazer por 10 segundos",
+    "ru": "Это можно отменить в течение 10 секунд",
+    "fr": "Vous pouvez annuler pendant 10 secondes",
+    "de": "Du kannst das 10 Sekunden lang widerrufen"
   }
 }
 

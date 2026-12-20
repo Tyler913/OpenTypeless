@@ -31,6 +31,11 @@ public sealed class AppsPage : PageBase
     private string? _expanded;
     /// <summary>The running apps are being listed for the Add menu.</summary>
     private bool _listing;
+    /// <summary>Undo for a removed profile (WO-68), in the foot of the list.</summary>
+    private readonly UndoFootModel _undo = new();
+    private readonly UndoFoot _foot;
+    /// <summary>The name of the profiles' list for its Undo foot.</summary>
+    private const string UndoList = "apps";
 
     public AppsPage(SettingsWindow window) : base(SettingsPage.Apps, help:
         L("给一个应用添加配置后，在它里面听写时就用这里的设置，比如在 Slack 里说完直接发送，在邮件里用更正式的语气。其他应用照常使用你平时的设置。",
@@ -39,6 +44,8 @@ public sealed class AppsPage : PageBase
                       "The app in front when you start recording decides which profile is used, even if you switch apps before you finish. Whatever a profile leaves on Default follows your usual settings."))
     {
         _window = window;
+        _foot = new UndoFoot(_undo, UndoList);
+        _undo.AttachKeys(this);
         // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
         if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
         Render();
@@ -66,12 +73,18 @@ public sealed class AppsPage : PageBase
             }
             // The row and its settings are one item of the list: the hairline over the row is the list's, the ones in
             // the fold start at its indent.
-            var fold = new AppProfileFold(profile, changed => summary.Text = AppProfileFold.Summary(changed), Close, Close);
+            var fold = new AppProfileFold(profile, changed =>
+            {
+                // A changed setting is an edit, after which a removal can't be undone (WO-68).
+                _undo.Edited();
+                summary.Text = AppProfileFold.Summary(changed);
+            }, Close, () => Remove(profile));
             var item = new StackPanel { Children = { row, fold } };
             list.Add(item, key);
             list.Reveal(item);
         }
         section.Body.Add(list);
+        section.Body.Add(_foot);
         columns.Left.Add(section);
         columns.Right.Add(RecommendedSection());
         UseColumns(columns);
@@ -82,6 +95,26 @@ public sealed class AppsPage : PageBase
         _expanded = null;
         Render();
     }
+
+    /// <summary>
+    /// Removes the profile, with Undo in the list's foot (WO-68), which puts the whole profile back at its place, its
+    /// preferences included, and opens it again.
+    /// </summary>
+    private void Remove(AppProfile profile)
+    {
+        var removal = _settings.RemoveAppProfile(profile.Id);
+        _expanded = null;
+        Render();
+        if (removal is not { } taken) return;
+        _undo.Offer(UndoFootModel.Removed(profile.Name), UndoList, () =>
+        {
+            if (!_settings.RestoreAppProfile(taken)) return;
+            _expanded = taken.Item.Id;
+            Render();
+        });
+    }
+
+    protected override void OnClosed() => _undo.Dismiss();
 
     /// <summary>
     /// A row of the list as a button (round 11): no fill until the pointer is over it, then the control's hover fill
@@ -291,6 +324,7 @@ public sealed class AppsPage : PageBase
 
     private void Add(RunningApp app)
     {
+        _undo.Edited();
         var profile = _settings.AddAppProfile(app.Executable, app.Name);
         _expanded = profile.Id;
         Render();
@@ -348,8 +382,8 @@ internal sealed class AppProfileFold : UserControl
 
     /// <param name="changed">Told each change, so the app's row says what it changes now.</param>
     /// <param name="onClose">Esc: the page closes the fold.</param>
-    /// <param name="onRemoved">Called once Remove has taken the profile away.</param>
-    public AppProfileFold(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemoved)
+    /// <param name="onRemove">Remove: the page takes the profile away, with Undo (WO-68).</param>
+    public AppProfileFold(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemove)
     {
         _profile = profile;
         _changed = changed;
@@ -421,11 +455,7 @@ internal sealed class AppProfileFold : UserControl
             VerticalAlignment = VerticalAlignment.Center,
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(remove, L("移除", "Remove"));
-        remove.Click += (_, _) =>
-        {
-            _settings.RemoveAppProfile(_profile.Id);
-            onRemoved();
-        };
+        remove.Click += (_, _) => onRemove();
         var footer = new Grid
         {
             MinHeight = Sheet.RowMinHeight,

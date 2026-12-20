@@ -186,18 +186,50 @@ public sealed class NoSoundWatch
     private bool _heard;
 
     /// <summary>
-    /// The input's name as the one-line notice shows it: up to <paramref name="limit"/> characters, a longer one shortened
-    /// in the middle ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay. Counts
-    /// text elements, as Swift counts characters.
+    /// The input's name as the one-line notice shows it (WO-70): first simplified, then up to <paramref name="limit"/>
+    /// characters, a longer one shortened in the middle, so the start and the end that tell devices apart both stay.
+    /// Simplified means the generic words of a Windows endpoint go ("Microphone (Realtek(R) Audio)" is "Realtek Audio";
+    /// also "Microphone Array (…)", "Headset Microphone (…)", "Mikrofon (…)"), and so do "(R)", "(TM)", "®" and "™".
+    /// Counts text elements, as Swift counts characters. The same as macOS; checked against
+    /// testdata/voice-activity-cases.json ("displayName").
     /// </summary>
-    public static string DisplayName(string device, int limit = 24)
+    public static string DisplayName(string device, int limit = 32)
     {
-        var info = new System.Globalization.StringInfo(device);
+        var simplified = SimplifiedName(device);
+        var name = simplified.Length == 0 ? device : simplified;
+        var info = new System.Globalization.StringInfo(name);
         var count = info.LengthInTextElements;
-        if (count <= limit || limit <= 2) return device;
+        if (count <= limit || limit <= 2) return name;
         var head = limit / 2;
         var tail = limit - head - 1;
         return info.SubstringByTextElements(0, head) + "…" + info.SubstringByTextElements(count - tail, tail);
+    }
+
+    /// <summary>
+    /// The generic words a device's name is wrapped in, longest first, so "Microphone Array (X)" isn't read as
+    /// "Microphone" followed by "Array (X)".
+    /// </summary>
+    private static readonly string[] GenericNames =
+        ["Headset Microphone", "Headsetmikrofon", "Microphone Array", "Mikrofonarray", "Microphone", "Mikrofon"];
+
+    private static readonly string[] Marks = ["(R)", "(TM)", "®", "™"];
+
+    internal static string SimplifiedName(string device)
+    {
+        var name = device.Trim();
+        foreach (var generic in GenericNames)
+        {
+            if (!name.StartsWith(generic, StringComparison.OrdinalIgnoreCase)) continue;
+            var rest = name[generic.Length..].Trim();
+            if (rest.Length > 2 && rest.StartsWith('(') && rest.EndsWith(')'))
+            {
+                var inner = rest[1..^1].Trim();
+                if (inner.Length > 0) name = inner;
+            }
+            break;
+        }
+        foreach (var mark in Marks) name = name.Replace(mark, "", StringComparison.OrdinalIgnoreCase);
+        return string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
     }
 
     /// <summary>

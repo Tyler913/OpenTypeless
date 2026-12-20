@@ -41,11 +41,34 @@ public class ListLineTests
     }
 
     [Fact]
-    public void ACaptionBreaksOnlyAfterItsSeparators()
+    public void SharedBreaks()
+    {
+        var breaks = Cases()["breaks"]!.AsArray();
+        Assert.NotEmpty(breaks);
+        foreach (var item in breaks)
+        {
+            var caption = ListLine.WrappingBetweenItems((string)item!["text"]!);
+            var pieces = caption.Split(' ')
+                .Select(piece => piece.Replace("\u2060", "", StringComparison.Ordinal).Replace('\u00A0', ' ').Replace('\u202F', ' '))
+                .ToArray();
+            Assert.Equal(item["pieces"]!.AsArray().Select(piece => (string)piece!).ToArray(), pieces);
+        }
+    }
+
+    [Fact]
+    public void ACaptionBreaksOnlyAfterItsSeparatorsOrBeforeAnAmount()
     {
         var caption = ListLine.WrappingBetweenItems("Speech $0.19 · Clean-up $0.10");
-        // The one ordinary space left is the one after the "·".
-        Assert.Single(caption, c => c == ' ');
+        // The ordinary spaces left: before each amount and after the "·".
+        Assert.Equal(3, caption.Count(c => c == ' '));
         Assert.Equal("Speech $0.19 · Clean-up $0.10", caption.Replace("\u2060", "").Replace('\u00A0', ' '));
+    }
+
+    [Fact]
+    public void AFrenchAmountStaysWhole()
+    {
+        // WO-67: "Nettoyage 0,14 $US" was one unbreakable run and broke as "$U / S".
+        var caption = ListLine.WrappingBetweenItems("Nettoyage 0,14\u00A0$US");
+        Assert.Equal("Nettoyage 0,14\u00A0$US", caption);
     }
 }

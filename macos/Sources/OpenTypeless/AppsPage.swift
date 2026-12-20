@@ -14,6 +14,8 @@ struct AppsPage: View {
     @ObservedObject var settings: AppSettings
     /// The app whose settings are open under its row, if any: one at a time.
     @State private var expanded: String?
+    /// Undo for a removed profile (WO-68), in the foot of the list.
+    @StateObject private var undo = UndoFootModel()
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -40,15 +42,35 @@ struct AppsPage: View {
                         VStack(alignment: .leading, spacing: 0) {
                             AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
                             if expanded == profile.id {
-                                AppProfileFold(settings: settings, profile: profile) { toggle(profile.id) }
+                                AppProfileFold(settings: settings, profile: profile, undo: undo,
+                                               close: { toggle(profile.id) }, remove: { remove(profile) })
                                     .transition(.opacity)
                             }
                         }
                     }
+                    UndoFoot(model: undo, list: Self.undoList)
                 }
             } right: {
                 RecommendedAppsSection(settings: settings)
             }
+        }
+        .undoFootKeys(undo)
+    }
+
+    /// The name of the profiles' list for its Undo foot.
+    private static let undoList = "apps"
+
+    /// Removes the profile, with Undo in the list's foot (WO-68), which puts the whole profile back at its place, its
+    /// preferences included, and opens it again.
+    private func remove(_ profile: AppProfile) {
+        let store = self.settings
+        guard let removal = store.removeAppProfile(id: profile.id) else { return }
+        if expanded == profile.id { expanded = nil }
+        let reopen = { (id: String) in
+            withAnimation(Motion.reduced ? nil : Motion.quick) { self.expanded = id }
+        }
+        undo.offer(UndoFootModel.removed(profile.name), in: Self.undoList) {
+            if store.restoreAppProfile(removal) { reopen(removal.item.id) }
         }
     }
 
@@ -78,6 +100,7 @@ struct AppsPage: View {
     }
 
     private func add(bundleID: String, name: String) {
+        undo.edited()
         let profile = settings.addAppProfile(bundleID: bundleID, name: name)
         withAnimation(Motion.reduced ? nil : Motion.quick) { expanded = profile.id }
     }
@@ -352,7 +375,11 @@ struct AppMonogram: View {
 private struct AppProfileFold: View {
     @ObservedObject var settings: AppSettings
     let profile: AppProfile
+    /// The page's Undo foot (WO-68): changing a setting is an edit, after which a removal can't be undone.
+    let undo: UndoFootModel
     let close: () -> Void
+    /// Removes the profile (with Undo, `AppsPage.remove`).
+    let remove: () -> Void
 
     /// The profile as it's stored now (the row's copy is from when the page last drew).
     private var current: AppProfile { settings.appProfiles.first { $0.id == profile.id } ?? profile }
@@ -454,9 +481,7 @@ private struct AppProfileFold: View {
                 .truncationMode(.middle)
                 .textSelection(.enabled)
             Spacer(minLength: Space.m)
-            Button(role: .destructive) {
-                settings.removeAppProfile(id: profile.id)
-            } label: {
+            Button(role: .destructive, action: remove) {
                 Text(L("移除", "Remove")).textStyle(.detail)
             }
             .buttonStyle(.plain)
@@ -474,6 +499,7 @@ private struct AppProfileFold: View {
             set: { value in
                 var updated = current
                 updated[keyPath: keyPath] = value
+                if updated != current { undo.edited() }
                 settings.updateAppProfile(updated)
             }
         )

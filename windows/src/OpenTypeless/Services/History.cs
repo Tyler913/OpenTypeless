@@ -247,6 +247,15 @@ public static class AppDataWrites
 }
 
 /// <summary>
+/// Where History's deleted dictations wait while their Undo lasts (WO-69, see <see cref="HistoryTrash"/>): <c>Trash</c>
+/// beside <c>Sessions</c>, so loading History and measuring its storage never see them. Emptied at quit and at launch.
+/// </summary>
+public static class DeletedDictations
+{
+    public static HistoryTrash Trash => new(Path.Combine(AppPaths.Support, "Trash"));
+}
+
+/// <summary>
 /// Every dictation is saved (audio + transcripts) so nothing is ever lost to a failure. What expires, by the
 /// retention setting and a cap on the recordings' total size, is decided by <see cref="HistoryPruning"/>: finished
 /// dictations lose their recording first and their text later; failed ones keep theirs for at least a month, so they
@@ -277,6 +286,8 @@ public sealed class HistoryStore
 
     private HistoryStore()
     {
+        // What a delete left when the app last stopped without quitting (a crash): its Undo is long gone.
+        DeletedDictations.Trash.Empty();
         Load();
         // Expiry is by age, so a tray app that runs for days has to check on its own.
         _retentionTimer = DispatcherQueue.GetForCurrentThread()?.CreateTimer();
@@ -310,6 +321,10 @@ public sealed class HistoryStore
         if (record.Status is DictationStatus.Done or DictationStatus.PolishFailed) ApplyRetention();
     }
 
+    /// <summary>
+    /// Deletes a dictation for good, at once: what the app itself throws away (a press too short to be speech, a file
+    /// whose transcription was cancelled). The user's Delete in History is <see cref="DeleteWithUndo"/>.
+    /// </summary>
     public void Delete(DictationRecord record)
     {
         RecordingPlayer.Shared.Stop(record.Id);
@@ -319,6 +334,85 @@ public sealed class HistoryStore
         try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
         _audioSizes.Remove(record.Id);
         Changed?.Invoke();
+    }
+
+    /// <summary>How long a delete can be undone.</summary>
+    public static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(8);
+
+    /// <summary>
+    /// The dictation deleted last, while its Undo lasts (WO-69): its folder waits in <see cref="DeletedDictations.Trash"/>
+    /// until then. One at a time: another delete makes the one before it final.
+    /// </summary>
+    public DictationRecord? Undoable { get; private set; }
+    private DispatcherQueueTimer? _undoTimer;
+
+    /// <summary>
+    /// History's Delete: takes the dictation off History at once. Its folder (record and recording) is moved to the
+    /// trash, and deleted only when the Undo expires or the app quits; one that can't be moved is deleted at once, as
+    /// before, with no Undo.
+    /// </summary>
+    public void DeleteWithUndo(DictationRecord record)
+    {
+        RecordingPlayer.Shared.Stop(record.Id);
+        FinishDelete(notify: false);
+        _records.RemoveAll(r => r.Id == record.Id);
+        // A save still waiting would write the record back into a folder of its own.
+        AppDataWrites.Queue.Cancel(record.Folder);
+        _audioSizes.Remove(record.Id);
+        if (DeletedDictations.Trash.Put(record.Folder))
+        {
+            Undoable = record.Copy();
+            if (_undoTimer == null && DispatcherQueue.GetForCurrentThread() is { } queue)
+            {
+                _undoTimer = queue.CreateTimer();
+                _undoTimer.IsRepeating = false;
+                _undoTimer.Interval = UndoTime;
+                _undoTimer.Tick += (_, _) => FinishDelete(notify: true);
+            }
+            _undoTimer?.Stop();
+            _undoTimer?.Start();
+        }
+        else
+        {
+            try { Directory.Delete(record.Folder, recursive: true); } catch { /* already gone */ }
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Brings back the dictation deleted last, record and recording, where it was by date; null when its Undo has expired
+    /// or its folder couldn't be moved back.
+    /// </summary>
+    public DictationRecord? UndoDelete()
+    {
+        if (Undoable is not { } record) return null;
+        _undoTimer?.Stop();
+        Undoable = null;
+        if (!DeletedDictations.Trash.Restore(record.Id, record.Folder))
+        {
+            Changed?.Invoke();
+            return null;
+        }
+        if (!_records.Any(r => r.Id == record.Id))
+        {
+            var index = _records.FindIndex(r => r.Date < record.Date);
+            _records.Insert(index < 0 ? _records.Count : index, record);
+        }
+        // What a save cancelled by the delete would have written.
+        Save(record);
+        Changed?.Invoke();
+        return record.Copy();
+    }
+
+    /// <summary>Makes the last delete final: its Undo expired, or another delete came.</summary>
+    private void FinishDelete(bool notify)
+    {
+        _undoTimer?.Stop();
+        if (Undoable is not { } record) return;
+        Undoable = null;
+        DeletedDictations.Trash.Purge(record.Id);
+        // The Undo bar goes.
+        if (notify) Changed?.Invoke();
     }
 
     /// <summary>

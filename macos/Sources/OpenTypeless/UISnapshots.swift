@@ -130,7 +130,10 @@ enum UISnapshots {
                 }
             }
             if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
-            if historyLong { try captureHistoryLong(language: language, controller: controller, dir: dir) }
+            if historyLong {
+                try captureHistoryLong(language: language, controller: controller, dir: dir)
+                try captureHistoryDeleted(language: language, controller: controller, dir: dir)
+            }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
                 // missing, and the rest of the live run goes on.
@@ -448,8 +451,13 @@ enum UISnapshots {
     /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
     nonisolated(unsafe) static var crowdedProviders: Set<ProviderID> = []
 
+    /// The Undo foot a snapshot's Vocabulary & Style page shows (WO-68's `crowded-<lang>-style-undo.png`): the list whose
+    /// foot it's in, and the name of what was removed from it. Nil otherwise.
+    nonisolated(unsafe) static var undoSample: (list: String, name: String)?
+
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
     /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// Then `crowded-<lang>-style-undo.png` (WO-68): Vocabulary & Style after "Neovim" was removed, with its Undo foot.
     private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let terms = ["Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
@@ -488,6 +496,13 @@ enum UISnapshots {
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                      to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
         }
+        settings.vocabulary = terms.filter { $0 != "Neovim" }.joined(separator: ", ")
+        undoSample = (list: "vocabulary", name: "Neovim")
+        defer { undoSample = nil }
+        let navigation = SettingsNavigation()
+        navigation.page = .style
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("crowded-\(language.rawValue)-style-undo.png"))
     }
 
     /// `--history-long` (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about 3,000
@@ -521,6 +536,21 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
+    }
+
+    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
+    /// WO-69); nothing is deleted.
+    nonisolated(unsafe) static var historyDeleted = false
+
+    /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History wide with the Undo note a
+    /// delete shows over the detail's bar. As Windows.
+    private static func captureHistoryDeleted(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        historyDeleted = true
+        defer { historyDeleted = false }
+        let navigation = SettingsNavigation()
+        navigation.page = .history
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-deleted-\(language.rawValue).png"))
     }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;

@@ -145,6 +145,7 @@ public static class UISnapshots
                     window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
                     await CaptureHistoryLong(window, directory, language, sizes);
+                    await CaptureHistoryDeleted(window, directory, language, sizes);
                 }
                 window.CloseForExit();
 
@@ -394,8 +395,16 @@ public static class UISnapshots
     public static IReadOnlyCollection<ProviderId> CrowdedProviders { get; private set; } = [];
 
     /// <summary>
+    /// The Undo foot a snapshot's Vocabulary &amp; Style page shows (WO-68's <c>crowded-&lt;lang&gt;-style-undo.png</c>): the
+    /// list whose foot it's in, and the name of what was removed from it. Null otherwise. Set and read on the UI thread.
+    /// </summary>
+    public static (string List, string Name)? UndoSample { get; private set; }
+
+    /// <summary>
     /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
     /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
+    /// Then <c>crowded-&lt;lang&gt;-style-undo.png</c> (WO-68): Vocabulary &amp; Style after "Neovim" was removed, with its
+    /// Undo foot.
     /// </summary>
     private static async Task CaptureCrowded(SettingsWindow window, string directory, AppLanguage language, List<string> sizes)
     {
@@ -452,9 +461,19 @@ public static class UISnapshots
                           + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
                 await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
             }
+            // WO-68: the page is built again (Navigate builds it, the page shown or not), with the foot showing.
+            AppSettings.Shared.Vocabulary = string.Join(", ", terms.Where(term => term != "Neovim"));
+            UndoSample = ("vocabulary", "Neovim");
+            window.Navigate(SettingsPage.Style);
+            await Task.Delay(900);
+            var undoName = $"crowded-{language.RawValue()}-style-undo.png";
+            sizes.Add($"{undoName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                      + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, undoName));
         }
         finally
         {
+            UndoSample = null;
             restore();
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
@@ -514,6 +533,36 @@ public static class UISnapshots
         finally
         {
             HistorySelection = null;
+        }
+    }
+
+    /// <summary>
+    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted
+    /// (<c>history-deleted-&lt;lang&gt;</c>, WO-69); nothing is deleted. Set and read on the UI thread only.
+    /// </summary>
+    public static bool HistoryDeleted { get; private set; }
+
+    /// <summary>
+    /// <c>history-deleted-&lt;lang&gt;.png</c> (WO-69, with <c>--history-long</c>, en-light-used): History wide with the
+    /// Undo note a delete shows over the detail's bar. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryDeleted(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        HistoryDeleted = true;
+        try
+        {
+            // Away and back, so History is built again with the note.
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var name = $"history-deleted-{language.RawValue()}.png";
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            HistoryDeleted = false;
         }
     }
 

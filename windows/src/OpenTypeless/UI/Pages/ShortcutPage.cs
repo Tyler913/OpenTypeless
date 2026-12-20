@@ -145,7 +145,8 @@ public sealed class ShortcutPage : PageBase
         columns.Left.Add(DictationSection(hotkey));
         if (_recorder.Message is { } message) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
         var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
-        columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr)));
+        // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
+        columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
         if (_actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
         columns.Left.Add(CommandModeSection());
         if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
@@ -171,7 +172,7 @@ public sealed class ShortcutPage : PageBase
         // What the key can be, under the section that sets it (round 13a: it hung under How it works). With Right Alt,
         // the AltGr caution under it in the same caption (round 13a: a full row read as primary text on any layout).
         var footer = L("可以是单个修饰键（如 右 Ctrl、右 Alt），也可以是组合键（如 Alt + Space、F5）", "A single modifier (Right Ctrl, Right Alt…) or a combination (Alt + Space, F5…)");
-        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
+        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
         {
             footer += "\n" + L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",
                                "On keyboard layouts such as German or French, Right Alt is AltGr and types characters like @ and €. If you use it for typing, pick another shortcut.");

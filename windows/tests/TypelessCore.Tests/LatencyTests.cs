@@ -152,11 +152,21 @@ public class LatencyTests
     }
 
     [Fact]
+    public void NoSoundNamesTheDeviceAsTheSharedCasesSay()
+    {
+        foreach (var item in Cases()["displayName"]!.AsArray())
+        {
+            var actual = NoSoundWatch.DisplayName((string)item!["device"]!);
+            Assert.True((string)item["expected"]! == actual, $"{(string)item["name"]!}: got {actual}");
+            Assert.True(new System.Globalization.StringInfo(actual).LengthInTextElements <= 32, (string)item["name"]!);
+        }
+    }
+
+    [Fact]
     public void NoSoundShortensALongDeviceNameInTheMiddle()
     {
-        Assert.Equal("MacBook Pro Microphone", NoSoundWatch.DisplayName("MacBook Pro Microphone"));
-        Assert.Equal("Microphone A…tion Audio)", NoSoundWatch.DisplayName("Microphone Array (Realtek(R) High Definition Audio)"));
-        Assert.Equal(24, NoSoundWatch.DisplayName("Microphone Array (Realtek(R) High Definition Audio)").Length);
+        Assert.Equal("MacBo…hone", NoSoundWatch.DisplayName("MacBook Pro Microphone", limit: 10));
+        Assert.Equal("Realt…udio", NoSoundWatch.DisplayName("Microphone (Realtek(R) Audio)", limit: 10));
         Assert.Equal("", NoSoundWatch.DisplayName(""));
     }
 

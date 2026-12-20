@@ -601,7 +601,6 @@ public sealed class HudWindow : Window
         };
         row.Children.Add(Ui.Icon(Glyphs.Microphone, 14, Palette.Brush(Tint.Orange), filled: true));
         var message = Label(HudModel.NoSound(device));
-        message.MaxWidth = 290;
         message.TextWrapping = TextWrapping.NoWrap;
         message.TextTrimming = TextTrimming.CharacterEllipsis;
         row.Children.Add(message);
@@ -632,6 +631,16 @@ public sealed class HudWindow : Window
             _model.RequestChangeMicrophone();
         };
         row.Children.Add(change);
+        // The name takes what the widest capsule leaves after its padding, the row's margins, the icon, the gaps, the dot
+        // and Change (WO-70: a fixed 290 cut names the capsule had room for).
+        var unbounded = new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity);
+        dot.Measure(unbounded);
+        change.Measure(unbounded);
+        var chrome = _root.Padding.Left + _root.Padding.Right + row.Margin.Left + row.Margin.Right + 14 + 3 * row.Spacing;
+        var ends = dot.DesiredSize.Width + change.DesiredSize.Width;
+        // Before XAML can measure, about what the dot and Change take at 13 px.
+        var others = chrome + (dot.DesiredSize.Width > 0 && change.DesiredSize.Width > 0 ? ends : 60);
+        message.MaxWidth = Math.Max(120, MaxWidthDips - others);
         return row;
     }
 

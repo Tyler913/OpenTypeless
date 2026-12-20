@@ -97,17 +97,28 @@ struct ProvidersPage: View {
         }
     }
 
-    /// A provider set up, opening in place.
-    private func providerRow(_ id: ProviderID) -> some View {
-        ProviderRow(settings: settings, id: id, expanded: Binding(
-            get: { expanded.contains(id) },
-            set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-        ), focusKey: justAdded == id, onRemove: {
-            shown.remove(id)
-            expanded.remove(id)
-        })
-        // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
-        .id(id.id)
+    /// A provider set up, opening in place; one just removed, "Removed OpenRouter · Undo" in its place until Undo runs out
+    /// (WO-71).
+    @ViewBuilder private func providerRow(_ id: ProviderID) -> some View {
+        if settings.isPendingRemoval(id) {
+            RemovedProviderRow(id: id) {
+                settings.undoRemoval(id)
+                shown.insert(id)
+            }
+            .id(id.id)
+        } else {
+            ProviderRow(settings: settings, id: id, expanded: Binding(
+                get: { expanded.contains(id) },
+                set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
+            ), focusKey: justAdded == id, onRemove: {
+                // Stays open, so Undo brings it back as it was.
+                shown.remove(id)
+                if justAdded == id { justAdded = nil }
+                SettingsSearch.announce(RemovedProviderRow.text(id))
+            })
+            // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
+            .id(id.id)
+        }
     }
 
     /// A row with Add for each of `ids`, a hairline between them (and above the first, `afterFirst`, below other rows).
@@ -118,9 +129,12 @@ struct ProvidersPage: View {
         }
     }
 
-    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened.
+    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those just
+    /// removed whose Undo still stands, in their place.
     private var listed: [ProviderID] {
-        ProviderID.allCases.filter { $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) }
+        ProviderID.allCases.filter {
+            $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) || settings.isPendingRemoval($0)
+        }
     }
 
     /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
@@ -199,6 +213,11 @@ private struct ProviderRow: View {
     @State private var testing = false
     @FocusState private var keyFocused: Bool
     @FocusState private var addressFocused: Bool
+    /// The saved key is being changed: its field is drawn in place of the masked face (WO-71).
+    @State private var editingKey = false
+    /// The open fold's width and the wider of its two titles (API Key, Base URL), which the fields' one width comes from.
+    @State private var foldWidth: CGFloat = 0
+    @State private var titleWidth: CGFloat = 0
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this provider: its name as the section, no row.
@@ -241,6 +260,18 @@ private struct ProviderRow: View {
                     CardDivider()
                     actions
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.foldWidth = $0 }
+                .background(alignment: .topLeading) {
+                    // The two titles on one line each, measured and never drawn.
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(Self.keyTitle).textStyle(.rowTitle).lineLimit(1).fixedSize()
+                        Text(Self.addressTitle).textStyle(.rowTitle).lineLimit(1).fixedSize()
+                    }
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.titleWidth = $0 }
+                    .hidden()
+                    .accessibilityHidden(true)
+                }
                 .padding(.leading, FoldIndent.rows)
             }
         }
@@ -273,31 +304,90 @@ private struct ProviderRow: View {
         }
     }
 
+    static var keyTitle: String { L("API Key", "API Key") }
+    static var addressTitle: String { L("接口地址", "Base URL") }
+
+    /// The key's and the address's one width (WO-71: they had two edges and two widths in one group): what the open fold
+    /// leaves beside the wider of the two titles, between the wide column's minimum and `ColumnWidth.address`. Both rows
+    /// end at the fold's edge, so they share their leading edge too. The same on Windows.
+    private var fieldWidth: CGFloat {
+        guard foldWidth > 0 else { return ColumnWidth.wide }
+        return min(ColumnWidth.address, max(ColumnWidth.wideMinimum, (foldWidth - Space.l - titleWidth).rounded(.down)))
+    }
+
+    /// The key: at rest, a saved one as "•••• 3f9a" in the text colour with a Saved check (WO-71), which a click turns
+    /// back into the field; with none saved, the empty field asks to paste one ("Paste your API key"), never key-like
+    /// text. The key itself is never drawn whole.
     private var keyRow: some View {
-        CardRow(title: L("API Key", "API Key"),
-                subtitle: id == .openrouter && AppSettings.openRouterKeyFromEnvironment != nil
-                    ? L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
-                        "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set")
-                    : nil) {
+        let masked = KeyMask.masked(settings.savedAPIKey(for: id))
+        return CardRow(title: Self.keyTitle,
+                       subtitle: id == .openrouter && AppSettings.openRouterKeyFromEnvironment != nil
+                           ? L("正在使用环境变量 OPENROUTER_API_KEY 中的 Key；没有设置这个变量时才用这里保存的 Key",
+                               "Using the key in the OPENROUTER_API_KEY environment variable; the key saved here is used when it isn't set")
+                           : nil) {
             HStack(spacing: Sheet.controlGap) {
-                SecureField(id.keyPlaceholder, text: Binding(
-                    get: { settings.savedAPIKey(for: id) },
-                    set: { settings.setAPIKey($0, for: id) }
-                ), prompt: Text(id.keyPlaceholder))
-                .labelsHidden()
-                .multilineTextAlignment(.leading)
-                .sheetField()
-                .focused($keyFocused)
-                .onAppear {
-                    // A provider just added opens with its key field ready to paste into.
-                    if focusKey { DispatchQueue.main.async { keyFocused = true } }
+                if let masked, !editingKey {
+                    savedKeyFace(masked)
+                } else {
+                    SecureField(id.keyPlaceholder, text: Binding(
+                        get: { settings.savedAPIKey(for: id) },
+                        set: { settings.setAPIKey($0, for: id) }
+                    ), prompt: Text(id.keyPlaceholder))
+                    .labelsHidden()
+                    .multilineTextAlignment(.leading)
+                    .sheetField()
+                    .focused($keyFocused)
+                    .onAppear {
+                        // A provider just added opens with its key field ready to paste into; a saved key being changed too.
+                        if focusKey || editingKey { DispatchQueue.main.async { self.keyFocused = true } }
+                    }
+                    // Typed into, the field stays a field (a first letter mustn't turn it into the face); left, the
+                    // face comes back over what's saved.
+                    .onChange(of: keyFocused) { _, focused in
+                        self.editingKey = focused
+                    }
                 }
                 Button(L("粘贴", "Paste")) {
-                    if let text = NSPasteboard.general.string(forType: .string) { settings.setAPIKey(text, for: id) }
+                    if let text = NSPasteboard.general.string(forType: .string) {
+                        settings.setAPIKey(text, for: id)
+                        self.editingKey = false
+                    }
                 }
             }
-            .wideColumn()
+            .frame(width: fieldWidth)
         }
+    }
+
+    /// A saved key at rest, drawn as the field is (its fill, height and corners): its last four, and Saved at the end.
+    private func savedKeyFace(_ masked: String) -> some View {
+        Button {
+            self.editingKey = true
+        } label: {
+            HStack(spacing: Space.s) {
+                Text(verbatim: masked)
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.primary)
+                    .lineLimit(1)
+                Spacer(minLength: Space.xs)
+                HStack(spacing: Space.xs) {
+                    Image(systemName: "checkmark")
+                        .font(.icon(IconSize.small, weight: .medium))
+                    Text(L("已保存", "Saved")).textStyle(.detail).lineLimit(1)
+                }
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize()
+            }
+            .padding(.horizontal, Space.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: Sheet.controlHeight)
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(L("点按可更换 Key", "Click to change the key"))
+        .accessibilityLabel(Self.keyTitle)
+        .accessibilityValue(L("已保存", "Saved"))
+        .accessibilityHint(L("点按可更换 Key", "Click to change the key"))
     }
 
     /// The address, and at rest (not being edited) its value drawn over the field cut in the middle where it doesn't fit,
@@ -308,7 +398,7 @@ private struct ProviderRow: View {
         let address = settings.baseURL(for: id)
         let atRest = !addressFocused && !address.isEmpty
         let font = TextStyle.detail.font().monospaced()
-        return CardRow(title: L("接口地址", "Base URL"), growsTrailing: true) {
+        return CardRow(title: Self.addressTitle) {
             HStack(spacing: Sheet.controlGap) {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },
@@ -338,10 +428,9 @@ private struct ProviderRow: View {
                     Button(L("恢复默认", "Reset")) { settings.setBaseURL(id.defaultBaseURL, for: id) }
                 }
             }
-            // As wide as the row allows, up to 360 (WO-63): the default address whole from 1180 up, not cut beside a
-            // short title with room to spare. At least the wide column's minimum; the row stacks it under the title when
-            // even that leaves the title too little (`RowLayout`).
-            .frame(minWidth: ColumnWidth.wideMinimum, idealWidth: ColumnWidth.wideMinimum, maxWidth: ColumnWidth.address)
+            // The key's width and edge (WO-71): as wide as the fold allows beside the wider title, up to 360 (WO-63: the
+            // default address whole from 1180 up), at least the wide column's minimum.
+            .frame(width: fieldWidth)
         }
     }
 
@@ -377,10 +466,11 @@ private struct ProviderRow: View {
                     .lineLimit(2)
                     .help(testResult.text)
             }
-            // A provider a step uses stays: switch the step to another one first.
+            // A provider a step uses stays: switch the step to another one first. Undo stands for 10 s in the row's place,
+            // and only then is the key deleted (WO-71).
             Button(L("移除", "Remove"), role: .destructive) {
                 settings.removeProvider(id)
-                onRemove()
+                if settings.isPendingRemoval(id) { onRemove() }
             }
             .buttonStyle(SheetLinkButtonStyle(style: .body))
             // OpenRouter stays listed: with nothing set up there's nothing to remove.
@@ -388,6 +478,7 @@ private struct ProviderRow: View {
             .help(settings.isInUse(id)
                   ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
+            .accessibilityHint(L("10 秒内可以撤销", "You can undo this for 10 seconds"))
             Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
                 .help(L("检查 API Key，并测三次往返延迟取中位数", "Checks the API key and times three round trips (median)"))
                 .disabled(testing || settings.endpoint(for: id) == nil)
@@ -429,6 +520,38 @@ private struct ProviderRow: View {
                 testResult = (false, APIError.from(error).localizedDescription, .red)
             }
         }
+    }
+}
+
+/// A provider just removed (WO-71), in its row's place for `PendingRemovals.undoWindow`: "Removed OpenRouter" and Undo,
+/// which brings the provider back with its key and address (nothing saved had changed); then it goes. The app's notice
+/// style (Scratchpad's "Note deleted · Undo"): quiet text, Undo as a link. Windows draws the same.
+private struct RemovedProviderRow: View {
+    let id: ProviderID
+    let undo: () -> Void
+
+    static func text(_ id: ProviderID) -> String { L("已移除 \(id.displayName)", "Removed \(id.displayName)") }
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Image(systemName: "trash")
+                .font(.icon(IconSize.small, weight: .medium))
+                .foregroundStyle(Sheet.secondary)
+                .frame(width: ProviderRowMetrics.markSide, height: ProviderRowMetrics.markSide)
+                .accessibilityHidden(true)
+            Text(Self.text(id))
+                .textStyle(.body)
+                .foregroundStyle(Sheet.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: Space.l)
+            Button(L("撤销", "Undo"), action: undo)
+                .buttonStyle(SheetLinkButtonStyle(style: .body))
+                .fixedSize()
+        }
+        .padding(.vertical, Space.s)
+        .frame(minHeight: RowMetrics.sheetMinHeight)
+        .accessibilityElement(children: .contain)
     }
 }
 

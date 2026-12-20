@@ -762,7 +762,8 @@ public sealed class OnboardingWindow : Window
         // centred, the one caveat about it.
         _tryKey = new HeldKey(hotkey.KeyCaps) { HorizontalAlignment = HorizontalAlignment.Center };
         var key = new StackPanel { Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center, Children = { _tryKey } };
-        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU)
+        // Only where a layout has AltGr (WO-67: it showed on a US layout, where it isn't true).
+        if (hotkey.IsModifierOnly && hotkey.KeyCode == Hotkey.VK_RMENU && KeyboardLayouts.AnyHasAltGr())
         {
             key.Children.Add(Centered(Ui.Text(
                 L("在德语、法语等键盘布局里，右 Alt 是 AltGr，用来输入 @、€ 等字符。如果你要用它打字，请换一个快捷键。",

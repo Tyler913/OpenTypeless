@@ -13,7 +13,7 @@ namespace OpenTypeless.Services;
 /// User preferences. API keys live in Windows Credential Manager; everything else in
 /// <c>%LOCALAPPDATA%\OpenTypeless\settings.json</c>, with the same keys and defaults as the macOS app's UserDefaults.
 /// </summary>
-public sealed class AppSettings : INotifyPropertyChanged
+public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 {
     public static AppSettings Shared { get; } = new();
 
@@ -69,7 +69,8 @@ public sealed class AppSettings : INotifyPropertyChanged
         // with it still needs the others (and must not save over them when one is edited).
         _apiKeys = Credentials.Load();
         Localization.Preference = () => GetString(Localization.SettingsKey, "system");
-        // Saving waits a moment (see Save): whatever is still waiting is written as the process ends.
+        // Saving waits a moment (see Save): whatever is still waiting is written as the process ends, after the removals
+        // still waiting for their Undo to run out are carried out (WO-71).
         AppDomain.CurrentDomain.ProcessExit += (_, _) => Flush();
     }
 
@@ -602,6 +603,8 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>The key requests use: OPENROUTER_API_KEY, when set, in place of the saved OpenRouter key.</summary>
     public string ApiKey(ProviderId id)
     {
+        // A provider just removed has no key as far as the app goes, though it stays saved until Undo runs out (WO-71).
+        if (_removals.Contains(id.RawValue())) return "";
         if (id == ProviderId.OpenRouter && OpenRouterKeyFromEnvironment is { } env) return env;
         return SavedApiKey(id);
     }
@@ -609,6 +612,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>The key saved in Settings, which is what a key field shows and edits, so OPENROUTER_API_KEY is never saved.</summary>
     public string SavedApiKey(ProviderId id)
     {
+        if (_removals.Contains(id.RawValue())) return "";
         lock (_lock) return _apiKeys.GetValueOrDefault(id.RawValue(), "");
     }
 
@@ -699,6 +703,7 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>Whether the Providers page lists this provider: one in use, with a key or an address of its own, or added there.</summary>
     public bool IsSetUp(ProviderId id)
     {
+        if (_removals.Contains(id.RawValue()) && !IsInUse(id)) return false;
         if (IsInUse(id) || ApiKey(id).Length > 0 || AddedProviders.Contains(id.RawValue())) return true;
         lock (_lock) return _store["baseURLs"] is JsonObject urls && urls.ContainsKey(id.RawValue());
     }
@@ -706,21 +711,94 @@ public sealed class AppSettings : INotifyPropertyChanged
     /// <summary>Lists a provider on the Providers page, to fill in its key or address.</summary>
     public void AddProvider(ProviderId id)
     {
+        // Added again while its removal waits: the removal goes through first, so it comes back fresh.
+        if (_removals.Undo(id.RawValue()))
+        {
+            Forget(id.RawValue());
+            Raise("PendingRemovals");
+        }
         var added = AddedProviders;
         if (added.Contains(id.RawValue())) return;
         SetNode("addedProviders", new JsonArray(added.Append(id.RawValue()).Select(s => (JsonNode)JsonValue.Create(s)!).ToArray()), "AddedProviders");
     }
 
-    /// <summary>Takes a provider off the Providers page, forgetting its key and address. Not one a step uses.</summary>
-    /// <returns>False when Credential Manager refused to forget the key.</returns>
+    /// <summary>Providers just removed whose Undo still stands (WO-71).</summary>
+    private readonly PendingRemovals _removals = new();
+    /// <summary>Carries out the next removal when its Undo runs out; on a pool thread (the handlers of PropertyChanged dispatch).</summary>
+    private System.Threading.Timer? _removalTimer;
+    private readonly object _removalTimerLock = new();
+
+    /// <summary>
+    /// Takes a provider off the Providers page (WO-71): at once as far as the app goes, but its key, address and place are
+    /// forgotten only when Undo runs out (<see cref="PendingRemovals.UndoWindow"/>) or the app quits, so
+    /// <see cref="UndoRemoval"/> brings all of it back. Not one a step uses.
+    /// </summary>
+    /// <returns>Whether it's now waiting for its Undo to run out.</returns>
     public bool RemoveProvider(ProviderId id)
     {
-        if (IsInUse(id)) return true;
-        var forgotten = SetApiKey("", id);
+        if (IsInUse(id) || _removals.Contains(id.RawValue())) return false;
+        _removals.Add(id.RawValue(), DateTimeOffset.UtcNow);
+        ScheduleRemovals();
+        Raise("PendingRemovals");
+        Raise("ApiKeys");
+        return true;
+    }
+
+    /// <summary>Undo for a provider just removed: nothing saved had changed, so its row, key and address are as they were.</summary>
+    public void UndoRemoval(ProviderId id)
+    {
+        if (!_removals.Undo(id.RawValue())) return;
+        Raise("PendingRemovals");
+        Raise("ApiKeys");
+    }
+
+    public bool IsPendingRemoval(ProviderId id) => _removals.Contains(id.RawValue());
+
+    /// <summary>The timer, set for the first removal due.</summary>
+    private void ScheduleRemovals()
+    {
+        lock (_removalTimerLock)
+        {
+            _removalTimer?.Dispose();
+            _removalTimer = null;
+            if (_removals.NextDeadline is not { } next) return;
+            var wait = next - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(50);
+            if (wait < TimeSpan.Zero) wait = TimeSpan.Zero;
+            _removalTimer = new System.Threading.Timer(_ => ExpireRemovals(), null, wait, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    /// <summary>Carries out the removals whose Undo has run out, then waits for the next.</summary>
+    private void ExpireRemovals()
+    {
+        var due = _removals.Expire(DateTimeOffset.UtcNow, this);
+        ScheduleRemovals();
+        if (due.Count > 0) Raise("PendingRemovals");
+    }
+
+    /// <summary>Carries out every removal still waiting (the app is quitting).</summary>
+    public void CommitPendingRemovals()
+    {
+        lock (_removalTimerLock)
+        {
+            _removalTimer?.Dispose();
+            _removalTimer = null;
+        }
+        if (_removals.ExpireAll(this).Count > 0) Raise("PendingRemovals");
+    }
+
+    /// <summary>
+    /// Forgets a removed provider for good: its key (deleted from Credential Manager), its address and its place on the
+    /// page. One a step was switched to meanwhile is kept as it is. A key Credential Manager refused to forget is logged.
+    /// </summary>
+    public void Forget(string provider)
+    {
+        if (ProviderIdExtensions.All.Cast<ProviderId?>().FirstOrDefault(p => p!.Value.RawValue() == provider) is not { } id) return;
+        if (IsInUse(id)) return;
+        if (!SetApiKey("", id)) AppLog.Debug("credentials", "a removed provider's key could not be deleted");
         SetBaseUrl("", id);
         var added = AddedProviders.Where(s => s != id.RawValue()).Select(s => (JsonNode)JsonValue.Create(s)!).ToArray();
         SetNode("addedProviders", new JsonArray(added), "AddedProviders");
-        return forgotten;
     }
 
     public ProviderEndpoint? SttEndpoint => Endpoint(SttProvider);
@@ -978,7 +1056,26 @@ public sealed class AppSettings : INotifyPropertyChanged
         AppProfiles = profiles;
     }
 
-    public void RemoveAppProfile(string id) => AppProfiles = AppProfiles.Where(p => p.Id != id).ToList();
+    /// <summary>Removes the profile; what it returns puts the whole profile back (WO-68, <see cref="RestoreAppProfile"/>).</summary>
+    public UndoableRemoval<AppProfile>? RemoveAppProfile(string id)
+    {
+        var profiles = AppProfiles;
+        var removal = UndoableRemoval<AppProfile>.RemoveFirst(profiles, p => p.Id == id, DateTimeOffset.Now);
+        AppProfiles = profiles.Where(p => p.Id != id).ToList();
+        return removal;
+    }
+
+    /// <summary>
+    /// Undo for <see cref="RemoveAppProfile"/> (WO-68): the profile back at its place, preferences and all, unless it has
+    /// run out or the app has a profile again. Returns whether it went back.
+    /// </summary>
+    public bool RestoreAppProfile(UndoableRemoval<AppProfile> removal)
+    {
+        var profiles = AppProfiles;
+        if (removal.Restore(profiles, DateTimeOffset.Now, (a, b) => a.Id == b.Id || a.Matches(b.App)) is null) return false;
+        AppProfiles = profiles;
+        return true;
+    }
 
     // MARK: Model prices
 
@@ -1070,17 +1167,62 @@ public sealed class AppSettings : INotifyPropertyChanged
         return added;
     }
 
-    /// <summary>Removes a learned term from the vocabulary and makes sure it isn't learned again.</summary>
-    public void Forget(LearnedTerm term)
+    /// <summary>What <see cref="Forget"/> took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.</summary>
+    public sealed record ForgottenTerm(UndoableRemoval<LearnedTerm>? Learned, UndoableRemoval<string>? Entry, string Key, DateTimeOffset At);
+
+    /// <summary>
+    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
+    /// (<see cref="RestoreForgotten"/>, WO-68).
+    /// </summary>
+    public ForgottenTerm Forget(LearnedTerm term)
     {
+        var now = DateTimeOffset.Now;
         var key = term.Term.ToLowerInvariant();
-        LearnedTerms = LearnedTerms.Where(t => t.Term.ToLowerInvariant() != key).ToList();
+        var learned = LearnedTerms;
+        var removal = UndoableRemoval<LearnedTerm>.RemoveFirst(learned, t => t.Term.ToLowerInvariant() == key, now);
+        LearnedTerms = learned.Where(t => t.Term.ToLowerInvariant() != key).ToList();
         var forgotten = ForgottenTerms;
         if (!forgotten.Contains(key)) ForgottenTerms = [.. forgotten, key];
-        if (VocabularyList.Any(t => t.ToLowerInvariant() == key))
+        var list = VocabularyList;
+        var entry = UndoableRemoval<string>.RemoveFirst(list, t => t.ToLowerInvariant() == key, now);
+        if (entry is not null) Vocabulary = string.Join(", ", list.Where(t => t.ToLowerInvariant() != key));
+        return new ForgottenTerm(removal, entry, key, now);
+    }
+
+    /// <summary>
+    /// Undo for <see cref="Forget"/> (WO-68): the learned term back at its place, its vocabulary entry back at its own,
+    /// and the term learnable again. Returns whether anything went back (nothing does once it has run out).
+    /// </summary>
+    public bool RestoreForgotten(ForgottenTerm forgottenTerm)
+    {
+        var now = DateTimeOffset.Now;
+        if (now - forgottenTerm.At >= UndoableRemovals.Lifetime) return false;
+        var changed = false;
+        if (forgottenTerm.Learned is { } removal)
         {
-            Vocabulary = string.Join(", ", VocabularyList.Where(t => t.ToLowerInvariant() != key));
+            var learned = LearnedTerms;
+            if (removal.Restore(learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) is not null)
+            {
+                LearnedTerms = learned;
+                changed = true;
+            }
         }
+        if (forgottenTerm.Entry is { } entry)
+        {
+            var list = VocabularyList;
+            if (entry.Restore(list, now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is not null)
+            {
+                Vocabulary = string.Join(", ", list);
+                changed = true;
+            }
+        }
+        var forgotten = ForgottenTerms;
+        if (forgotten.Contains(forgottenTerm.Key))
+        {
+            ForgottenTerms = forgotten.Where(t => t != forgottenTerm.Key).ToList();
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>
@@ -1174,7 +1316,27 @@ public sealed class AppSettings : INotifyPropertyChanged
         Snippets = snippets;
     }
 
-    public void DeleteSnippet(Snippet snippet) => Snippets = Snippets.Where(s => s.Id != snippet.Id).ToList();
+    /// <summary>Removes the snippet; what it returns puts it back (WO-68, <see cref="RestoreSnippet"/>).</summary>
+    public UndoableRemoval<Snippet>? DeleteSnippet(Snippet snippet)
+    {
+        var snippets = Snippets;
+        var removal = UndoableRemoval<Snippet>.RemoveFirst(snippets, s => s.Id == snippet.Id, DateTimeOffset.Now);
+        Snippets = snippets.Where(s => s.Id != snippet.Id).ToList();
+        return removal;
+    }
+
+    /// <summary>
+    /// Undo for <see cref="DeleteSnippet"/> (WO-68): the snippet back at its place, unless it has run out or its trigger
+    /// is taken again. Returns whether it went back.
+    /// </summary>
+    public bool RestoreSnippet(UndoableRemoval<Snippet> removal)
+    {
+        var snippets = Snippets;
+        var key = SnippetExpander.Key(removal.Item.Trigger);
+        if (removal.Restore(snippets, DateTimeOffset.Now, (a, b) => a.Id == b.Id || SnippetExpander.Key(a.Trigger) == key) is null) return false;
+        Snippets = snippets;
+        return true;
+    }
 
     /// <summary>Adds an imported file's new snippets (WO-62), leaving out ones whose trigger is already taken. Returns what it did.</summary>
     public AppImport.SnippetPlan ImportSnippets(IReadOnlyCollection<Snippet> imported)
@@ -1282,7 +1444,11 @@ public sealed class AppSettings : INotifyPropertyChanged
     private readonly object _writeLock = new();
 
     /// <summary>Writes any change not yet saved, now, on the calling thread. Called when the app quits.</summary>
-    public void Flush() => WritePending();
+    public void Flush()
+    {
+        CommitPendingRemovals();
+        WritePending();
+    }
 
     private void WritePending()
     {

@@ -185,6 +185,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.files.stopForQuit()
         // History's records (the one just saved above included) and the usage ledger still waiting to be written.
         AppDataWrites.queue.flush()
+        // A delete in History whose Undo hadn't expired yet is final now (WO-69).
+        DeletedDictations.trash.empty()
         // The Scratchpad's last keystrokes, saved a second after typing stops, are written now.
         ScratchpadStore.shared.flush()
         // And mustn't leave the speakers muted.

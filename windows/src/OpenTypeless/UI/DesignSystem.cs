@@ -1199,26 +1199,27 @@ internal sealed class TitleLine : UserControl
 {
     public readonly TextBlock Label;
     private readonly HelpTip _help = new() { Visibility = Visibility.Collapsed };
+    private readonly TitleLinePanel _line;
 
     public TitleLine(TextBlock label)
     {
         Label = label;
         label.VerticalAlignment = VerticalAlignment.Center;
         // A title longer than the room a wide control leaves wraps onto a second line, as in Windows 11 Settings,
-        // rather than being cut mid-glyph: the label's column is a star one, so it's measured at the room there is.
-        // Aligned left, the line is only as wide as its text, so a short title keeps its "?" right after it; a
-        // wrapped one has the "?" beside its last line.
+        // rather than being cut mid-glyph: it's measured at the room there is. Aligned left, the line is only as wide as
+        // its text, so a short title keeps its "?" right after it; a wrapped one has the "?" beside its last line.
         label.TextWrapping = TextWrapping.Wrap;
         HorizontalAlignment = HorizontalAlignment.Left;
         _help.VerticalAlignment = VerticalAlignment.Bottom;
-        var line = new Grid { ColumnSpacing = 3 };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        line.Children.Add(label);
-        Grid.SetColumn(_help, 1);
-        line.Children.Add(_help);
-        Content = line;
+        _line = new TitleLinePanel(label, _help);
+        Content = _line;
     }
+
+    /// <summary>
+    /// How far the "?" may reach past the title's column (into the gap before the row's control) rather than push the
+    /// title's last word onto a line of its own (WO-67). 0, the default, never.
+    /// </summary>
+    public double HelpHang { get => _line.Hang; set => _line.Hang = value; }
 
     /// <summary>Whether the "?" is in sight; see <see cref="HelpTip.Revealed"/>.</summary>
     public bool HelpRevealed { get => _help.Revealed; set => _help.Revealed = value; }
@@ -1232,6 +1233,88 @@ internal sealed class TitleLine : UserControl
             _help.Text = value ?? "";
             _help.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
         }
+    }
+}
+
+/// <summary>
+/// <see cref="TitleLine"/>'s layout: the title, and its "?" 3 px after the title's last line, at the bottom. The "?" takes
+/// its room from the title's width, unless that alone would put a word on a line of its own: then, when the "?" fits in
+/// <see cref="Hang"/> past the column's edge, the title takes the whole width and the "?" reaches past it (it shows
+/// only while the pointer is over the row, in the gap before the row's control).
+/// </summary>
+internal sealed class TitleLinePanel : Panel
+{
+    private const double HelpGap = 3;
+    private readonly TextBlock _label;
+    private readonly FrameworkElement _help;
+    private double _hang;
+
+    public TitleLinePanel(TextBlock label, FrameworkElement help)
+    {
+        _label = label;
+        _help = help;
+        Children.Add(label);
+        Children.Add(help);
+    }
+
+    public double Hang
+    {
+        get => _hang;
+        set
+        {
+            if (Math.Abs(_hang - value) < 0.01) return;
+            _hang = value;
+            InvalidateMeasure();
+        }
+    }
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        _help.Measure(new Windows.Foundation.Size(double.PositiveInfinity, availableSize.Height));
+        var helpWidth = _help.Visibility == Visibility.Visible ? _help.DesiredSize.Width + HelpGap : 0;
+        var width = availableSize.Width;
+        if (double.IsFinite(width) && helpWidth > 0)
+        {
+            var beside = Math.Max(0, width - helpWidth);
+            _label.Measure(new Windows.Foundation.Size(beside, availableSize.Height));
+            var besideHeight = _label.DesiredSize.Height;
+            if (_hang > 0)
+            {
+                _label.Measure(new Windows.Foundation.Size(width, availableSize.Height));
+                var whole = _label.DesiredSize;
+                // The "?" alone put a word on another line, and it fits in the hang: keep the title's lines.
+                var fewerLines = whole.Height < besideHeight - 0.5;
+                if (!(fewerLines && whole.Width + helpWidth <= width + _hang))
+                {
+                    _label.Measure(new Windows.Foundation.Size(beside, availableSize.Height));
+                }
+            }
+        }
+        else
+        {
+            _label.Measure(new Windows.Foundation.Size(double.IsFinite(width) ? width : double.PositiveInfinity, availableSize.Height));
+        }
+        var label = _label.DesiredSize;
+        var desiredWidth = label.Width + helpWidth;
+        if (double.IsFinite(width)) desiredWidth = Math.Min(width, desiredWidth);
+        var height = Math.Max(label.Height, helpWidth > 0 ? _help.DesiredSize.Height : 0);
+        return new Windows.Foundation.Size(desiredWidth, height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var label = _label.DesiredSize;
+        _label.Arrange(new Windows.Foundation.Rect(0, Math.Max(0, (finalSize.Height - label.Height) / 2), label.Width, label.Height));
+        if (_help.Visibility == Visibility.Visible)
+        {
+            var help = _help.DesiredSize;
+            _help.Arrange(new Windows.Foundation.Rect(label.Width + HelpGap, Math.Max(0, finalSize.Height - help.Height), help.Width, help.Height));
+        }
+        else
+        {
+            _help.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+        }
+        return finalSize;
     }
 }
 
@@ -1811,6 +1894,8 @@ public sealed class CardRow : UserControl
             _textStack.Spacing = 0;
             _highlight.Fill.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
             _highlight.Fill.CornerRadius = Card.Radius;
+            if (!_stacked) _trailing.Margin = new Thickness(TrailingGap, 0, 0, 0);
+            UpdateHelpHang();
             ShapeTrailing(_trailing.Content);
         }
     }
@@ -1913,6 +1998,7 @@ public sealed class CardRow : UserControl
         set
         {
             _trailing.Content = value;
+            UpdateHelpHang();
             NameControl();
             ShapeTrailing(value);
             AlignSwitches(value);
@@ -1973,6 +2059,19 @@ public sealed class CardRow : UserControl
         return null;
     }
 
+    /// <summary>
+    /// Between the title and the control beside it: on a sheet, <see cref="Sheet.ControlGap"/>, so a title takes all the
+    /// row but the control and that gap (WO-67: "Save to Scratchpad when there's nowhere to / type" wrapped its last word
+    /// beside a 36 px switch); a card row keeps <see cref="Space.L"/>.
+    /// </summary>
+    private double TrailingGap => _sheet ? Sheet.ControlGap : Space.L;
+
+    /// <summary>
+    /// Lets the title's "?" reach into the gap before the control beside it (all but 2 px of it) rather than wrap the
+    /// title's last word (WO-67); none while the control is under the title or there's no control.
+    /// </summary>
+    private void UpdateHelpHang() => _title.HelpHang = _stacked || _trailing.Content is null ? 0 : TrailingGap - 2;
+
     /// <summary>Whether the control stands under the title rather than beside it (WO-63).</summary>
     private bool _stacked;
     /// <summary>The title and font <see cref="_need"/> was measured for.</summary>
@@ -1996,7 +2095,7 @@ public sealed class CardRow : UserControl
             _trailing.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
             var margin = _trailing.Margin;
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
-            if (trailing > 0) trailing += Space.L;
+            if (trailing > 0) trailing += TrailingGap;
             var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
             stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed());
         }
@@ -2007,7 +2106,8 @@ public sealed class CardRow : UserControl
             Grid.SetColumn(_trailing, stack ? 1 : 2);
             Grid.SetColumnSpan(_trailing, stack ? 2 : 1);
             _trailing.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
-            _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(Space.L, 0, 0, 0);
+            _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(TrailingGap, 0, 0, 0);
+            UpdateHelpHang();
         }
         return base.MeasureOverride(availableSize);
     }

@@ -14,9 +14,15 @@ import Testing
         let caption: String
     }
 
+    struct Break: Decodable {
+        let text: String
+        let pieces: [String]
+    }
+
     struct File: Decodable {
         let lines: [Line]
         let captions: [Caption]
+        let breaks: [Break]
     }
 
     /// testdata/list-line-cases.json, shared with the Windows tests.
@@ -40,6 +46,21 @@ import Testing
         #expect(!captions.isEmpty)
         for item in captions {
             #expect(ListLine.wrappingBetweenItems(item.text) == item.caption, "“\(item.text)”")
+        }
+    }
+
+    /// WO-67: a caption breaks only at its ordinary spaces, between a label and its amount or after a "·".
+    @Test func sharedBreaks() throws {
+        let breaks = try Self.cases().breaks
+        #expect(!breaks.isEmpty)
+        for item in breaks {
+            let caption = ListLine.wrappingBetweenItems(item.text)
+            let pieces = caption.components(separatedBy: " ").map { piece in
+                piece.replacingOccurrences(of: "\u{2060}", with: "")
+                    .replacingOccurrences(of: "\u{00A0}", with: " ")
+                    .replacingOccurrences(of: "\u{202F}", with: " ")
+            }
+            #expect(pieces == item.pieces, "“\(item.text)”")
         }
     }
 

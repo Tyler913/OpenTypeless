@@ -93,10 +93,17 @@ import Testing
         }
     }
 
+    @Test func noSoundNamesTheDeviceAsTheSharedCasesSay() throws {
+        for item in try Self.cases()["displayName"] as! [[String: Any]] {
+            let actual = NoSoundWatch.displayName(item["device"] as! String)
+            #expect(actual == item["expected"] as! String, "\(item["name"]!): got \(actual)")
+            #expect(actual.count <= 32, "\(item["name"]!)")
+        }
+    }
+
     @Test func noSoundShortensALongDeviceNameInTheMiddle() {
-        #expect(NoSoundWatch.displayName("MacBook Pro Microphone") == "MacBook Pro Microphone")
-        #expect(NoSoundWatch.displayName("Microphone Array (Realtek(R) High Definition Audio)") == "Microphone A…tion Audio)")
-        #expect(NoSoundWatch.displayName("Microphone Array (Realtek(R) High Definition Audio)").count == 24)
+        #expect(NoSoundWatch.displayName("MacBook Pro Microphone", limit: 10) == "MacBo…hone")
+        #expect(NoSoundWatch.displayName("Microphone (Realtek(R) Audio)", limit: 10) == "Realt…udio")
         #expect(NoSoundWatch.displayName("") == "")
     }
 

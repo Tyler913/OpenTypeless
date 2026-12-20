@@ -42,7 +42,8 @@ Windows run also writes `trimmed.txt`, every text cut off with "…" in each pic
 
 The seeded light scenario (en-light-used) also has a dictation of about 3,000 characters that clean-up rewrote, and
 captures History wide on it (`history-long-en`) and its detail scrolled to the comparison (`history-long-end-en`;
-WO-64): both the size of `wide-en-history`, the end different from the first screen.
+WO-64): both the size of `wide-en-history`, the end different from the first screen. Then History with the Undo a
+delete shows (`history-deleted-en`, WO-69).
 """
 import argparse
 from pathlib import Path
@@ -112,6 +113,9 @@ LINKS_LANGUAGES = ("de", "fr")
 # that every list stays bounded and the columns keep their proportions. Checked to be the size of the page's `wide-*`.
 CROWDED_PAGES = ("providers", "style", "apps")
 CROWDED_LANGUAGES = ("en",)
+# Vocabulary & Style crowded after one removal, with its Undo foot (`crowded-<lang>-style-undo.png`, WO-68), right after
+# the page's `crowded-*` picture.
+CROWDED_UNDO_PAGE = "style"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
 # (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
@@ -119,6 +123,8 @@ CROWDED_LANGUAGES = ("en",)
 # must be the size of `wide-*-history`, and the end must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
+# Then History wide with "Dictation deleted · Undo" over the detail's bar (WO-69), in the same scenario.
+HISTORY_DELETED_PICTURE = "history-deleted"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
 OPENING_PREFIX = "default"
@@ -171,8 +177,11 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"wide-{language}-{page}.png")
     if has_crowded(language, live) and page in CROWDED_PAGES:
         names.append(f"crowded-{language}-{page}.png")
+        if page == CROWDED_UNDO_PAGE:
+            names.append(f"crowded-{language}-{page}-undo.png")
     if has_history_long(language, live, used) and page == "history":
         names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
+        names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")

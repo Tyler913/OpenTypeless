@@ -1609,6 +1609,33 @@ public sealed class BoundedList : UserControl
 }
 
 /// <summary>
+/// Text measured in a text block's font, off the visual tree (WO-63): a row's title and its widest word, and the
+/// snapshots' check for a word a line broke inside. UI thread only.
+/// </summary>
+internal static class TextFit
+{
+    private static TextBlock? _probe;
+
+    /// <summary>How wide <paramref name="text"/> is on one line in <paramref name="like"/>'s font.</summary>
+    public static double Width(TextBlock like, string text)
+    {
+        if (string.IsNullOrEmpty(text)) return 0;
+        var probe = _probe ??= new TextBlock { TextWrapping = TextWrapping.NoWrap };
+        probe.FontFamily = like.FontFamily;
+        probe.FontSize = like.FontSize;
+        probe.FontWeight = like.FontWeight;
+        probe.FontStyle = like.FontStyle;
+        probe.FontStretch = like.FontStretch;
+        probe.CharacterSpacing = like.CharacterSpacing;
+        probe.Text = text;
+        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var width = probe.DesiredSize.Width;
+        // Should a probe off the tree ever measure nothing, an estimate: about half an em a character.
+        return width > 0 ? width : text.Length * like.FontSize * 0.55;
+    }
+}
+
+/// <summary>
 /// A settings row (WO-32; round 9 took the tile away): an optional glyph (<see cref="Glyph"/>, 16 px in a 20 px frame, no
 /// tile), the title, an optional line under it (only for what the title can't say; the rest goes behind the row's "?"),
 /// and a control on the trailing edge, centred. At least 48 px tall, 56 with a line under the title. The same row as
@@ -1685,10 +1712,17 @@ public sealed class CardRow : UserControl
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
+            // The second row holds the control only when it's put under the title (WO-63, see MeasureOverride).
+            RowDefinitions =
+            {
+                new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                new RowDefinition { Height = GridLength.Auto },
+            },
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
         Grid.SetColumnSpan(_highlight.Fill, 3);
+        Grid.SetRowSpan(_highlight.Fill, 2);
         _grid.Children.Add(_highlight.Fill);
         _grid.Children.Add(_tile);
         _grid.Children.Add(text);
@@ -1902,6 +1936,60 @@ public sealed class CardRow : UserControl
             if (FindNamed(child, name) is { } found) return found;
         }
         return null;
+    }
+
+    /// <summary>Whether the control stands under the title rather than beside it (WO-63).</summary>
+    private bool _stacked;
+    /// <summary>The title and font <see cref="_need"/> was measured for.</summary>
+    private (string Text, double Size, ushort Weight) _measured;
+    private double _need;
+    /// <summary>The room the row's "?" takes beside a title: the button (3 + 14 + 3) and its gap.</summary>
+    private const double HelpRoom = 24;
+
+    /// <summary>
+    /// A title never breaks inside a word (WO-63): a wide control (Send key's or Clean up with AI's four segments) beside
+    /// it took all the row and the title broke letter by letter ("Sen / d / key"), or vanished. When the row's width less
+    /// the control leaves the title less than it asks for (<c>RowFit.TitleNeed</c>: all of a short title; the
+    /// widest word and 120 of a long one), the control goes on a line of its own under the title, at its leading edge.
+    /// The same on macOS (<c>RowLayout</c>).
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var stack = false;
+        if (_trailing.Content is UIElement && double.IsFinite(availableSize.Width) && availableSize.Width > 0)
+        {
+            _trailing.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            var margin = _trailing.Margin;
+            var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
+            if (trailing > 0) trailing += Space.L;
+            var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
+            stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed());
+        }
+        if (stack != _stacked)
+        {
+            _stacked = stack;
+            Grid.SetRow(_trailing, stack ? 1 : 0);
+            Grid.SetColumn(_trailing, stack ? 1 : 2);
+            Grid.SetColumnSpan(_trailing, stack ? 2 : 1);
+            _trailing.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(Space.L, 0, 0, 0);
+        }
+        return base.MeasureOverride(availableSize);
+    }
+
+    /// <summary>The width the title asks for beside the control, measured in its font once per title and style.</summary>
+    private double TitleNeed()
+    {
+        var label = _title.Label;
+        var key = (label.Text ?? "", label.FontSize, label.FontWeight.Weight);
+        if (key != _measured)
+        {
+            _measured = key;
+            _need = key.Item1.Length == 0
+                ? 0
+                : TypelessCore.RowFit.TitleNeed(TextFit.Width(label, key.Item1), TextFit.Width(label, TypelessCore.RowFit.WidestWord(key.Item1)));
+        }
+        return _need == 0 ? 0 : _need + (_title.Help != null ? HelpRoom : 0);
     }
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>

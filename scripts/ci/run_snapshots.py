@@ -101,9 +101,10 @@ SAMPLE_DICTATIONS = (
 )
 
 # A long dictation that clean-up rewrote (round 13b SF-11, WO-64), only in en-light-used, so History's comparison of a
-# long one is pictured (`history-long-*`): about 3,000 Chinese characters said with fillers and a self-correction in each
-# paragraph, which clean-up took out. Long enough that CleanupDiff goes past its 2M-cell table to Hirschberg (WO-50),
-# where the owner saw "Too long to compare" before. (hours ago, seconds)
+# long one is pictured (`history-long-*`): about 3,000 Chinese characters in 14 paragraphs, said clean but for the
+# paragraphs in LONG_CHANGED, where fillers and a self-correction crept in and clean-up took them out (WO-85: the
+# comparison shows those paragraphs and folds the rest). Long enough that CleanupDiff goes past its 2M-cell table to
+# Hirschberg (WO-50), where the owner saw "Too long to compare" before. (hours ago, seconds)
 LONG_DICTATION_AGE = (50.0, 540)
 LONG_SENTENCES = (
     ("这周我们主要讨论了发布计划，{f}目标是在月底之前把新版本推到所有用户。",
@@ -122,20 +123,26 @@ LONG_SENTENCES = (
 LONG_FILLERS = ("嗯，", "那个，", "就是说，", "然后呢，", "呃，", "怎么说呢，")
 LONG_CORRECTIONS = ("下周二，不对，下周一交给开发。", "这周五，哦不，下周一交给开发。")
 LONG_PARAGRAPHS = 14
+# The paragraphs (from 0) clean-up changed: in each, a filler in every third sentence and the self-correction.
+LONG_CHANGED = (1, 2, 6, 10, 13)
 
 
 def long_dictation():
     """(what was heard, what clean-up made of it): LONG_SENTENCES in LONG_PARAGRAPHS paragraphs, about 3,000
-    characters once cleaned up, the same on every run."""
+    characters once cleaned up, the same on every run. Only the LONG_CHANGED paragraphs differ."""
     raw, cleaned = [], []
     for paragraph in range(LONG_PARAGRAPHS):
         heard, kept = [], []
+        changed = paragraph in LONG_CHANGED
         for index, (said, written) in enumerate(LONG_SENTENCES):
             filler = LONG_FILLERS[(paragraph + index) % len(LONG_FILLERS)]
             correction = LONG_CORRECTIONS[paragraph % len(LONG_CORRECTIONS)]
-            heard.append(said.format(f=filler, c=correction))
+            if changed and (index == 1 or (paragraph + index) % 3 == 0):
+                heard.append(said.format(f=filler if (paragraph + index) % 3 == 0 else "", c=correction))
+            else:
+                heard.append(written)
             kept.append(written)
-        raw.append(f"第{paragraph + 1}点，" + "".join(heard))
+        raw.append(f"第{paragraph + 1}点" + ("，" if changed else "：") + "".join(heard))
         cleaned.append(f"第{paragraph + 1}点：" + "".join(kept))
     return "\n\n".join(raw), "\n\n".join(cleaned)
 
@@ -480,7 +487,8 @@ def report(errors, live_errors, live, not_key=()):
              "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Providers, "
              "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
              f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
-             "clean-up rewrote, its first screen and its comparison at the end (`history-long-*`). "
+             "clean-up rewrote, its first screen, its comparison at the end and the comparison after Next "
+             "(`history-long-*`). "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
@@ -599,7 +607,8 @@ def main():
             # The pages with lists that grow with the user's data, wide with far more in them (`crowded-*`, WO-51).
             arguments.append("--crowded")
         if has_history_long(language, live, used):
-            # History wide on the long dictation clean-up rewrote, and scrolled to its comparison (`history-long-*`).
+            # History wide on the long dictation clean-up rewrote, scrolled to its comparison, and after Next
+            # (`history-long-*`).
             arguments.append("--history-long")
         env = scenario_env(data, seeded)
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")

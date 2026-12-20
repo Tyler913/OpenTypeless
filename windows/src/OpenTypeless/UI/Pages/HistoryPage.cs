@@ -197,6 +197,7 @@ public sealed class HistoryPage : PageBase
         _list.SelectionChanged += OnSelectionChanged;
         InstallListKeys();
         InstallUndoKeys();
+        InstallChangeKeys();
         // The selected entry on the control's fill (round 11), no card; its corners are set on each row.
         var selectedFill = Sheet.ControlFillBrush;
         _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
@@ -1232,6 +1233,8 @@ public sealed class HistoryPage : PageBase
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, L("整理改了什么", "What clean-up changed"));
         var shown = new Border();
         var comparison = Comparison(record);
+        // A long dictation's blocks (WO-85), cut once from the segments the first time they're shown.
+        CleanupDiff.BlockList? blocks = null;
         var rendering = false;
         void Render()
         {
@@ -1262,7 +1265,10 @@ public sealed class HistoryPage : PageBase
                 }
                 else
                 {
-                    shown.Child = ReferenceEquals(selector.SelectedItem, rawItem) ? EarlierText(record.RawText) : ChangesView(segments);
+                    blocks ??= CleanupDiff.Blocks(segments);
+                    shown.Child = ReferenceEquals(selector.SelectedItem, rawItem) ? EarlierText(record.RawText)
+                        : blocks.IsLong && blocks.Changes > 0 ? LongChangesView(segments, blocks)
+                        : ChangesView(segments);
                 }
             }
             finally
@@ -1294,6 +1300,17 @@ public sealed class HistoryPage : PageBase
     /// would touch the next one ("~~let's~~Let's") is followed by a plain space, on screen only (<see cref="GapAfter"/>).
     /// </summary>
     private static FrameworkElement ChangesView(List<CleanupDiff.Segment> segments)
+    {
+        var view = new StackPanel { Spacing = Space.S, Children = { Box(ChangesText(segments)) } };
+        if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
+        return view;
+    }
+
+    /// <summary>
+    /// The segments in the reading style, selectable: removed words struck through in grey, added ones underlined on an
+    /// amber tint, with Narrator's summary as its name. The short comparison's text, and each changed block's in a long one.
+    /// </summary>
+    private static TextBlock ChangesText(IReadOnlyList<CleanupDiff.Segment> segments)
     {
         var text = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         Ui.Style(text, TextRole.Reading);
@@ -1349,9 +1366,258 @@ public sealed class HistoryPage : PageBase
         }
         // The strike-through and tint are visual only: Narrator reads the text and then what changed.
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(text, SpokenChanges(segments));
-        var view = new StackPanel { Spacing = Space.S, Children = { Box(text) } };
+        return text;
+    }
+
+    /// <summary>
+    /// <c>[</c> / <c>]</c> on History, and the snapshots' Next (WO-85): goes to the change before (-1) or after (1) in the
+    /// long comparison on screen; null while none is. Set and read on the UI thread only.
+    /// </summary>
+    internal static Action<int>? ChangeStep { get; private set; }
+
+    /// <summary>
+    /// <c>[</c> and <c>]</c> anywhere on the page while a long comparison shows: Previous and Next change. By the
+    /// character typed, so a layout that types <c>[</c> with AltGr works too; a text box with the focus (the search box)
+    /// keeps them, as it keeps Ctrl+Z.
+    /// </summary>
+    private void InstallChangeKeys()
+    {
+        CharacterReceived += (_, e) =>
+        {
+            if (e.Character is not ('[' or ']') || ChangeStep is not { } step) return;
+            if (XamlRoot != null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox) return;
+            e.Handled = true;
+            step(e.Character == ']' ? 1 : -1);
+        };
+    }
+
+    /// <summary>
+    /// "What clean-up changed" in a long dictation (WO-85): a line with how many changes there are, in how many of the
+    /// paragraphs, and Previous · Next; then, in the comparison's light box, the changed paragraphs (or the parts round
+    /// their changes) marked as in a short one, the first sentence of the unchanged paragraph after each as context in
+    /// the secondary colour, and each run of unchanged paragraphs or sentences as one quiet line ("4 paragraphs
+    /// unchanged") that opens in place. At most <see cref="CleanupDiff.ChangedBlocksShown"/> changed blocks show at
+    /// first, and "Show 12 more changes" adds as many again, so a dictation that changed throughout doesn't make the page
+    /// as long as it. Previous and Next (and <c>[</c> / <c>]</c>, <see cref="InstallChangeKeys"/>) scroll the detail to
+    /// the changed block before or after the last one gone to, and light it for <see cref="Motion.Feedback"/>. As macOS.
+    /// </summary>
+    private static FrameworkElement LongChangesView(List<CleanupDiff.Segment> segments, CleanupDiff.BlockList blocks)
+    {
+        var items = blocks.Items;
+        var changedIndices = Enumerable.Range(0, items.Count).Where(k => items[k].Kind == CleanupDiff.BlockKind.Changed).ToList();
+        var column = new StackPanel { Spacing = Space.M };
+        var views = new FrameworkElement[items.Count];
+        var changedShown = CleanupDiff.ChangedBlocksShown;
+        var shownCount = 0;
+        int? current = null;
+        Border? lit = null;
+        var serial = 0;
+        Button? more = null;
+
+        // Assigned before the buttons are made: their clicks reach Step, which reaches them.
+        Button previous = null!;
+        Button next = null!;
+        previous = Sheet.Link(L("上一处", "Previous"), () => Step(-1));
+        next = Sheet.Link(L("下一处", "Next"), () => Step(1));
+        ToolTipService.SetToolTip(previous, L("上一处改动（[）", "Previous change ([)"));
+        ToolTipService.SetToolTip(next, L("下一处改动（]）", "Next change (])"));
+        var summary = Ui.Text(SummaryLine(blocks), TextRole.Detail, Sheet.SecondaryBrush);
+        summary.VerticalAlignment = VerticalAlignment.Center;
+        var header = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = Space.S,
+            Children =
+            {
+                summary,
+                Dot(),
+                previous,
+                Dot(),
+                next,
+            },
+        };
+        ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
+        UpdateButtons();
+
+        var view = new StackPanel { Spacing = Space.S, Children = { header, Box(column) } };
         if (CleanupCaption(segments) is { } caption) view.Children.Add(Ui.Text(caption, TextRole.Detail, Sheet.SecondaryBrush, wrap: true));
+        Action<int> registered = Step;
+        view.Loaded += (_, _) =>
+        {
+            ChangeStep = registered;
+            // history-long-next-<lang>.png: as if Next had been pressed twice, the second change lit and held.
+            if (UISnapshots.HistoryNext && changedIndices.Count > 0) Go(changedIndices[Math.Min(1, changedIndices.Count - 1)]);
+        };
+        view.Unloaded += (_, _) =>
+        {
+            if (ReferenceEquals(ChangeStep, registered)) ChangeStep = null;
+        };
         return view;
+
+        static TextBlock Dot()
+        {
+            var dot = Ui.Text("·", TextRole.Detail, Sheet.SecondaryBrush);
+            dot.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(dot, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            return dot;
+        }
+
+        // Adds the blocks up to `count`, then "Show 12 more changes" if any are left.
+        void ShowUpTo(int count)
+        {
+            if (more != null)
+            {
+                column.Children.Remove(more);
+                more = null;
+            }
+            for (var at = shownCount; at < count; at++)
+            {
+                views[at] = BlockView(at);
+                column.Children.Add(views[at]);
+            }
+            shownCount = Math.Max(shownCount, count);
+            if (shownCount >= items.Count) return;
+            var left = blocks.Changes - items[shownCount].FirstChange;
+            more = Sheet.Link(left == 1 ? L("再显示 1 处改动", "Show 1 more change")
+                                        : L($"再显示 {UsageFormat.Count(left)} 处改动", $"Show {UsageFormat.Count(left)} more changes"), () =>
+            {
+                changedShown += CleanupDiff.ChangedBlocksShown;
+                ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
+            });
+            column.Children.Add(more);
+        }
+
+        FrameworkElement BlockView(int at)
+        {
+            var block = items[at];
+            switch (block.Kind)
+            {
+                case CleanupDiff.BlockKind.Changed:
+                    // Lit after Previous / Next, as a landing lights its row: the soft selection reaches 4 past the text.
+                    return new Border
+                    {
+                        Child = ChangesText(block.Segments),
+                        Padding = new Thickness(Space.XS),
+                        Margin = new Thickness(-Space.XS),
+                        CornerRadius = new CornerRadius(Sheet.ControlRadius),
+                        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                    };
+                case CleanupDiff.BlockKind.Context:
+                    var context = Ui.Text(string.Concat(block.Segments.Select(part => part.Text)), TextRole.Reading, Sheet.SecondaryBrush, wrap: true);
+                    context.IsTextSelectionEnabled = true;
+                    return context;
+                default:
+                    var glyph = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Sheet.SecondaryBrush);
+                    glyph.VerticalAlignment = VerticalAlignment.Center;
+                    var line = Ui.Text(CollapsedLine(block), TextRole.Detail, Sheet.SecondaryBrush);
+                    line.VerticalAlignment = VerticalAlignment.Center;
+                    var opener = new Button
+                    {
+                        Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { glyph, line } },
+                        Padding = new Thickness(Space.XS, 0, Space.XS, 0),
+                        Margin = new Thickness(-Space.XS, 0, -Space.XS, 0),
+                        MinWidth = 0,
+                        MinHeight = Sheet.ControlHeight,
+                        Height = Sheet.ControlHeight,
+                        CornerRadius = new CornerRadius(Sheet.ControlRadius),
+                        Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+                        BorderThickness = new Thickness(0),
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                    };
+                    ToolTipService.SetToolTip(opener, L("显示未改动的文字", "Show the unchanged text"));
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(opener, CollapsedLine(block));
+                    opener.Click += (_, _) =>
+                    {
+                        var opened = new StackPanel { Spacing = Space.M };
+                        foreach (var paragraph in block.Texts)
+                        {
+                            var unchanged = Ui.Text(paragraph, TextRole.Reading, Sheet.SecondaryBrush, wrap: true);
+                            unchanged.IsTextSelectionEnabled = true;
+                            opened.Children.Add(unchanged);
+                        }
+                        var place = column.Children.IndexOf(opener);
+                        if (place < 0) return;
+                        column.Children[place] = opened;
+                        views[at] = opened;
+                    };
+                    return opener;
+            }
+        }
+
+        void UpdateButtons()
+        {
+            var position = current is { } shownAt ? changedIndices.IndexOf(shownAt) : -1;
+            previous.IsEnabled = position != 0;
+            next.IsEnabled = position != changedIndices.Count - 1;
+        }
+
+        // The changed block `delta` after the last one gone to (the first for Next, the last for Previous, before
+        // either), held at both ends.
+        void Step(int delta)
+        {
+            if (changedIndices.Count == 0) return;
+            var position = current is { } goneTo ? changedIndices.IndexOf(goneTo) : -1;
+            position = position < 0 ? (delta > 0 ? 0 : changedIndices.Count - 1)
+                                    : Math.Clamp(position + delta, 0, changedIndices.Count - 1);
+            Go(changedIndices[position]);
+        }
+
+        // Shows the block (with more changed blocks, if it's past them), scrolls the detail to it once it's laid out, and
+        // lights it; the light fades after Motion.Feedback, except in the snapshots, which hold it.
+        void Go(int target)
+        {
+            var needed = CleanupDiff.ChangedBlocks(items, target);
+            if (needed > changedShown)
+            {
+                changedShown = needed;
+                ShowUpTo(CleanupDiff.ShownCount(items, changedShown));
+            }
+            current = target;
+            UpdateButtons();
+            if (lit != null) lit.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+            if (views[target] is not Border border) return;
+            lit = border;
+            border.Background = Brand.SelectionBrush(Brand.ThemeOf(border));
+            var goes = ++serial;
+            var queue = border.DispatcherQueue;
+            queue.TryEnqueue(() => border.StartBringIntoView(new BringIntoViewOptions
+            {
+                VerticalAlignmentRatio = 0.5,
+                AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+            }));
+            if (UISnapshots.Active) return;
+            var fade = queue.CreateTimer();
+            fade.Interval = Motion.Feedback;
+            fade.IsRepeating = false;
+            fade.Tick += (timer, _) =>
+            {
+                timer.Stop();
+                if (serial != goes || !ReferenceEquals(lit, border)) return;
+                border.Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+                lit = null;
+            };
+            fade.Start();
+        }
+    }
+
+    /// <summary>"12 changes in 9 of 14 paragraphs"; "3 changes" in a dictation of one long paragraph. As macOS.</summary>
+    private static string SummaryLine(CleanupDiff.BlockList blocks)
+    {
+        var n = UsageFormat.Count(blocks.Changes);
+        var p = UsageFormat.Count(blocks.Paragraphs);
+        var c = UsageFormat.Count(blocks.ChangedParagraphs);
+        if (blocks.Paragraphs <= 1) return blocks.Changes == 1 ? L("1 处改动", "1 change") : L($"{n} 处改动", $"{n} changes");
+        if (blocks.Changes == 1) return L($"{p} 段中有 1 段改动，共 1 处", $"1 change in 1 of {p} paragraphs");
+        if (blocks.ChangedParagraphs == 1) return L($"{p} 段中有 1 段改动，共 {n} 处", $"{n} changes in 1 of {p} paragraphs");
+        return L($"{p} 段中有 {c} 段改动，共 {n} 处", $"{n} changes in {c} of {p} paragraphs");
+    }
+
+    /// <summary>"4 paragraphs unchanged", "3 sentences unchanged". As macOS.</summary>
+    private static string CollapsedLine(CleanupDiff.Block block)
+    {
+        var n = UsageFormat.Count(block.Count);
+        if (block.Sentences) return block.Count == 1 ? L("1 句未改动", "1 sentence unchanged") : L($"{n} 句未改动", $"{n} sentences unchanged");
+        return block.Count == 1 ? L("1 段未改动", "1 paragraph unchanged") : L($"{n} 段未改动", $"{n} paragraphs unchanged");
     }
 
     /// <summary>
@@ -1410,7 +1676,7 @@ public sealed class HistoryPage : PageBase
         new(Brand.Rgb(theme == ElementTheme.Dark ? Brand.VoiceFill.Dark : Brand.VoiceFill.Light, 0.18));
 
     /// <summary>The Changes view for Narrator: "I think we should go. Removed: Um, so, uh." (<see cref="CleanupDiff.SpokenSummary"/>).</summary>
-    private static string SpokenChanges(List<CleanupDiff.Segment> segments) =>
+    private static string SpokenChanges(IReadOnlyList<CleanupDiff.Segment> segments) =>
         CleanupDiff.SpokenSummary(segments,
                                   words => L($"删去：{words}。", $"Removed: {words}."),
                                   words => L($"新增：{words}。", $"Added: {words}."),

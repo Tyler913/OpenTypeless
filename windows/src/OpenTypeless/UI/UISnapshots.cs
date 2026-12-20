@@ -678,7 +678,8 @@ public static class UISnapshots
     /// 3,000 characters that clean-up rewrote): History wide on the longest dictation that clean-up changed, as
     /// <c>history-long-&lt;lang&gt;.png</c>, then its detail (the scroller with the most below) at its end, where "What
     /// clean-up changed" is open (as every snapshot opens it) and compared at once, as
-    /// <c>history-long-end-&lt;lang&gt;.png</c>. As macOS.
+    /// <c>history-long-end-&lt;lang&gt;.png</c>, and after Next (WO-85) as <c>history-long-next-&lt;lang&gt;.png</c>. As
+    /// macOS.
     /// </summary>
     private static async Task CaptureHistoryLong(SettingsWindow window, string directory, AppLanguage language, List<string> log)
     {
@@ -716,12 +717,31 @@ public static class UISnapshots
                 log.Add($"{end}: no scroller with more to show");
             }
             await Capture(root, Path.Combine(directory, end));
+            // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Away and back, so History is
+            // built again and its comparison goes to the change as it's loaded.
+            HistoryNext = true;
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1500);
+            var nextName = $"history-long-next-{language.RawValue()}.png";
+            var nextRoot = (FrameworkElement)window.Content;
+            var scrolled = Descendants<ScrollViewer>(nextRoot).OrderByDescending(v => v.ScrollableHeight).FirstOrDefault();
+            log.Add($"{nextName}: " + (scrolled == null ? "no scroller" : $"scrolled to {scrolled.VerticalOffset:0} of {scrolled.ScrollableHeight:0} DIP"));
+            await Capture(nextRoot, Path.Combine(directory, nextName));
         }
         finally
         {
+            HistoryNext = false;
             HistorySelection = null;
         }
     }
+
+    /// <summary>
+    /// A long comparison goes to its second change as if Next had been pressed twice, and holds the light
+    /// (<c>history-long-next-&lt;lang&gt;.png</c>, WO-85). Set and read on the UI thread only.
+    /// </summary>
+    public static bool HistoryNext { get; private set; }
 
     /// <summary>
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted

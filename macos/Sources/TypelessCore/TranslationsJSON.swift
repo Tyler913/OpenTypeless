@@ -8563,6 +8563,150 @@ extension Translations {
     "ru": "Синхронизирует словарь, фрагменты и настройки приложений с другими вашими компьютерами. Без ключей.",
     "fr": "Partage le vocabulaire, les extraits et les réglages des apps avec vos autres ordinateurs. Sans clés.",
     "de": "Teilt Vokabular, Textbausteine und App-Einstellungen mit deinen anderen Computern. Ohne Schlüssel."
+  },
+  "{0} changes in {1} of {2} paragraphs": {
+    "ja": "{2} 段落中 {1} 段落に {0} か所の変更",
+    "ko": "{2}개 문단 중 {1}개 문단에서 {0}곳 변경",
+    "es": "{0} cambios en {1} de {2} párrafos",
+    "pt": "{0} alterações em {1} de {2} parágrafos",
+    "ru": "Изменений: {0} в {1} из {2} абзацев",
+    "fr": "{0} modifications dans {1} paragraphes sur {2}",
+    "de": "{0} Änderungen in {1} von {2} Absätzen"
+  },
+  "{0} changes in 1 of {1} paragraphs": {
+    "ja": "{1} 段落中 1 段落に {0} か所の変更",
+    "ko": "{1}개 문단 중 1개 문단에서 {0}곳 변경",
+    "es": "{0} cambios en 1 de {1} párrafos",
+    "pt": "{0} alterações em 1 de {1} parágrafos",
+    "ru": "Изменений: {0} в 1 из {1} абзацев",
+    "fr": "{0} modifications dans 1 paragraphe sur {1}",
+    "de": "{0} Änderungen in 1 von {1} Absätzen"
+  },
+  "1 change in 1 of {0} paragraphs": {
+    "ja": "{0} 段落中 1 段落に 1 か所の変更",
+    "ko": "{0}개 문단 중 1개 문단에서 1곳 변경",
+    "es": "1 cambio en 1 de {0} párrafos",
+    "pt": "1 alteração em 1 de {0} parágrafos",
+    "ru": "1 изменение в 1 из {0} абзацев",
+    "fr": "1 modification dans 1 paragraphe sur {0}",
+    "de": "1 Änderung in 1 von {0} Absätzen"
+  },
+  "1 change": {
+    "ja": "1 か所の変更",
+    "ko": "1곳 변경",
+    "es": "1 cambio",
+    "pt": "1 alteração",
+    "ru": "1 изменение",
+    "fr": "1 modification",
+    "de": "1 Änderung"
+  },
+  "{0} changes": {
+    "ja": "{0} か所の変更",
+    "ko": "{0}곳 변경",
+    "es": "{0} cambios",
+    "pt": "{0} alterações",
+    "ru": "Изменений: {0}",
+    "fr": "{0} modifications",
+    "de": "{0} Änderungen"
+  },
+  "Previous": {
+    "ja": "前へ",
+    "ko": "이전",
+    "es": "Anterior",
+    "pt": "Anterior",
+    "ru": "Назад",
+    "fr": "Précédent",
+    "de": "Zurück"
+  },
+  "Next": {
+    "ja": "次へ",
+    "ko": "다음",
+    "es": "Siguiente",
+    "pt": "Próxima",
+    "ru": "Далее",
+    "fr": "Suivant",
+    "de": "Weiter"
+  },
+  "Previous change ([)": {
+    "ja": "前の変更（[）",
+    "ko": "이전 변경 사항([)",
+    "es": "Cambio anterior ([)",
+    "pt": "Alteração anterior ([)",
+    "ru": "Предыдущее изменение ([)",
+    "fr": "Modification précédente ([)",
+    "de": "Vorherige Änderung ([)"
+  },
+  "Next change (])": {
+    "ja": "次の変更（]）",
+    "ko": "다음 변경 사항(])",
+    "es": "Cambio siguiente (])",
+    "pt": "Próxima alteração (])",
+    "ru": "Следующее изменение (])",
+    "fr": "Modification suivante (])",
+    "de": "Nächste Änderung (])"
+  },
+  "1 paragraph unchanged": {
+    "ja": "変更のない段落 1 つ",
+    "ko": "변경 없는 문단 1개",
+    "es": "1 párrafo sin cambios",
+    "pt": "1 parágrafo sem alterações",
+    "ru": "1 абзац без изменений",
+    "fr": "1 paragraphe inchangé",
+    "de": "1 Absatz unverändert"
+  },
+  "{0} paragraphs unchanged": {
+    "ja": "変更のない段落 {0} つ",
+    "ko": "변경 없는 문단 {0}개",
+    "es": "{0} párrafos sin cambios",
+    "pt": "{0} parágrafos sem alterações",
+    "ru": "Абзацев без изменений: {0}",
+    "fr": "{0} paragraphes inchangés",
+    "de": "{0} Absätze unverändert"
+  },
+  "1 sentence unchanged": {
+    "ja": "変更のない文 1 つ",
+    "ko": "변경 없는 문장 1개",
+    "es": "1 frase sin cambios",
+    "pt": "1 frase sem alterações",
+    "ru": "1 предложение без изменений",
+    "fr": "1 phrase inchangée",
+    "de": "1 Satz unverändert"
+  },
+  "{0} sentences unchanged": {
+    "ja": "変更のない文 {0} つ",
+    "ko": "변경 없는 문장 {0}개",
+    "es": "{0} frases sin cambios",
+    "pt": "{0} frases sem alterações",
+    "ru": "Предложений без изменений: {0}",
+    "fr": "{0} phrases inchangées",
+    "de": "{0} Sätze unverändert"
+  },
+  "Show the unchanged text": {
+    "ja": "変更のないテキストを表示",
+    "ko": "변경 없는 텍스트 보기",
+    "es": "Mostrar el texto sin cambios",
+    "pt": "Mostrar o texto sem alterações",
+    "ru": "Показать текст без изменений",
+    "fr": "Afficher le texte inchangé",
+    "de": "Unveränderten Text zeigen"
+  },
+  "Show 1 more change": {
+    "ja": "さらに 1 か所の変更を表示",
+    "ko": "변경 1곳 더 보기",
+    "es": "Mostrar 1 cambio más",
+    "pt": "Mostrar mais 1 alteração",
+    "ru": "Показать ещё 1 изменение",
+    "fr": "Afficher 1 modification de plus",
+    "de": "1 weitere Änderung zeigen"
+  },
+  "Show {0} more changes": {
+    "ja": "さらに {0} か所の変更を表示",
+    "ko": "변경 {0}곳 더 보기",
+    "es": "Mostrar {0} cambios más",
+    "pt": "Mostrar mais {0} alterações",
+    "ru": "Показать ещё изменения: {0}",
+    "fr": "Afficher {0} modifications de plus",
+    "de": "{0} weitere Änderungen zeigen"
   }
 }
 

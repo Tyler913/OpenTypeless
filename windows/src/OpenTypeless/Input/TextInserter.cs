@@ -180,6 +180,38 @@ public static class TextInserter
         return true;
     }
 
+    /// <summary>
+    /// A snippet's <c>{cursor}</c> (WO-94): presses ← <paramref name="count"/> times in the app in front once the paste is
+    /// in, unless <paramref name="shouldMove"/> says it's no longer wanted by then. Not while a modifier is still held (the
+    /// hotkey's Ctrl would make it Ctrl+←, a word at a time), nor past <see cref="MaxCaretMoves"/>: then the caret is left
+    /// at the end. Returns whether it moved.
+    /// </summary>
+    public static async Task<bool> MoveCaretLeft(int count, Func<bool>? shouldMove = null)
+    {
+        if (count <= 0 || count > MaxCaretMoves) return false;
+        await Task.Delay(80);
+        if (shouldMove?.Invoke() == false) return false;
+        foreach (var modifier in new[] { 0x10, 0x11, 0x12, 0x5B, 0x5C }) // Shift, Ctrl, Alt, the Windows keys
+        {
+            if ((Win32.GetAsyncKeyState(modifier) & 0x8000) != 0)
+            {
+                Services.AppLog.Info("insert", "caret left at the end: a modifier is held");
+                return false;
+            }
+        }
+        var inputs = new List<Win32.INPUT>(count * 2);
+        for (var i = 0; i < count; i++)
+        {
+            inputs.Add(Win32.Key(Win32.VK_LEFT, up: false, extended: true));
+            inputs.Add(Win32.Key(Win32.VK_LEFT, up: true, extended: true));
+        }
+        Win32.SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<Win32.INPUT>());
+        Services.AppLog.Info("insert", "caret moved back for a snippet's cursor");
+        return true;
+    }
+
+    public const int MaxCaretMoves = 1000;
+
     /// <summary>Ctrl+Z in the app in front: its own Undo, which takes back what was just pasted.</summary>
     public static void PressUndo()
     {

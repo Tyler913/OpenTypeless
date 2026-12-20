@@ -655,6 +655,80 @@ public static class CleanupDiff
         return count;
     }
 
+    /// <summary>
+    /// Where Previous (<paramref name="delta"/> -1) or Next (1) goes from the changed block at <paramref name="current"/>
+    /// (WO-93): the changed block before or after it, held at both ends. With no current one (-1: nothing gone to or
+    /// scrolled to yet), Next goes to the first changed block and Previous to the last one among the first
+    /// <paramref name="shown"/> blocks, so it never opens every changed block at once. -1 when nothing changed. As macOS;
+    /// testdata/diff-navigation-cases.json.
+    /// </summary>
+    public static int StepTarget(IReadOnlyList<Block> items, int current, int delta, int shown)
+    {
+        var changed = new List<int>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].Kind == BlockKind.Changed) changed.Add(i);
+        }
+        if (changed.Count == 0) return -1;
+        var at = changed.IndexOf(current);
+        if (at >= 0) return changed[Math.Clamp(at + delta, 0, changed.Count - 1)];
+        if (delta > 0) return changed[0];
+        for (var k = changed.Count - 1; k >= 0; k--)
+        {
+            if (changed[k] < shown) return changed[k];
+        }
+        return changed[0];
+    }
+
+    /// <summary>
+    /// How many changed blocks may show once the block at <paramref name="target"/> is gone to: as many as now, or as many
+    /// more as each "Show more changes" adds until it's among them (WO-93).
+    /// </summary>
+    public static int ChangedShown(IReadOnlyList<Block> items, int target, int changedShown)
+    {
+        var needed = ChangedBlocks(items, target);
+        var shown = Math.Max(changedShown, 0);
+        while (shown < needed) shown += ChangedBlocksShown;
+        return shown;
+    }
+
+    /// <summary>The position of the changed block at <paramref name="index"/> among the changed blocks (from 0), -1 when it isn't one.</summary>
+    public static int ChangedPosition(IReadOnlyList<Block> items, int index) =>
+        index >= 0 && index < items.Count && items[index].Kind == BlockKind.Changed ? ChangedBlocks(items, index) - 1 : -1;
+
+    /// <summary>Where a changed block is drawn, top and bottom, from the top of the scroll viewer showing it.</summary>
+    public readonly record struct BlockFrame(int Index, double Top, double Bottom);
+
+    /// <summary>
+    /// The changed block the scrolled detail is at (WO-93): of the changed blocks on screen (any part between 0 and
+    /// <paramref name="viewport"/>), the one nearest the middle (0 off it when it spans the middle; the earlier on a tie),
+    /// or the last of them when the detail is scrolled to its end (<paramref name="atEnd"/>), where the last can't reach
+    /// the middle. -1 when none is on screen. As macOS; testdata/diff-navigation-cases.json.
+    /// </summary>
+    public static int NearestChanged(IReadOnlyList<Block> items, IEnumerable<BlockFrame> frames, double viewport, bool atEnd)
+    {
+        var visible = frames
+            .Where(f => f.Index >= 0 && f.Index < items.Count && items[f.Index].Kind == BlockKind.Changed)
+            .Where(f => f.Bottom > 0 && f.Top < viewport)
+            .OrderBy(f => f.Index)
+            .ToList();
+        if (visible.Count == 0) return -1;
+        if (atEnd) return visible[^1].Index;
+        var middle = viewport / 2;
+        var best = -1;
+        var bestDistance = double.PositiveInfinity;
+        foreach (var frame in visible)
+        {
+            var distance = frame.Top <= middle && middle <= frame.Bottom ? 0 : Math.Min(Math.Abs(frame.Top - middle), Math.Abs(frame.Bottom - middle));
+            if (distance < bestDistance)
+            {
+                best = frame.Index;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
     /// <summary>How many changes the segments hold: runs of removed and added segments between unchanged ones.</summary>
     public static int ChangeCount(IReadOnlyList<Segment> segments)
     {

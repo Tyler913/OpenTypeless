@@ -283,14 +283,19 @@ public static class CorrectionLearner
     /// The misheard form of a learned term to offer as a correction pair "heard → term" (<see cref="VocabularyEntry"/>),
     /// replaced in every dictation from then on; null where that could change words meant as they are. Only a form with
     /// three or more Chinese characters (克劳德, not 逻辑, a word of its own), or Latin words of three or more letters in
-    /// all that aren't all everyday words ("TypeList", not "type less"). <paramref name="isCommonWord"/> gets each word
-    /// lowercased.
+    /// all that aren't all everyday words ("TypeList", not "type less"), and not the term itself with other words
+    /// ("esbuild one"). <paramref name="isCommonWord"/> gets each word lowercased.
     /// </summary>
     public static Correction? ProposedPair(string heard, string term, Func<string, bool>? isCommonWord = null)
     {
         var spoken = heard.Trim();
         var written = term.Trim();
         if (spoken.Length == 0 || written.Length == 0 || spoken == written) return null;
+        // The term said, with other words around it ("esbuild one" → esbuild): as a pair it would delete "one" from later
+        // dictations (round 13c SF-4). A case-only fix (github → GitHub) or a term that adds words (Jim → Jim Smith) stays.
+        var heardWords = LatinWords(spoken).Select(word => word.ToLowerInvariant()).ToHashSet();
+        var termWords = LatinWords(written).Select(word => word.ToLowerInvariant()).ToHashSet();
+        if (heardWords.Overlaps(termWords) && !heardWords.IsSubsetOf(termWords)) return null;
         var han = spoken.EnumerateRunes().Count(IsHan);
         if (han > 0) return han >= 3 ? new Correction(spoken, written) : null;
         var words = LatinWords(spoken);

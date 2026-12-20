@@ -417,6 +417,21 @@
         "pair": false
       },
       {
+        "heard": "esbuild one",
+        "term": "esbuild",
+        "pair": false
+      },
+      {
+        "heard": "winui one",
+        "term": "WinUI",
+        "pair": false
+      },
+      {
+        "heard": "Jim",
+        "term": "Jim Smith",
+        "pair": true
+      },
+      {
         "heard": "",
         "term": "Typeless",
         "pair": false

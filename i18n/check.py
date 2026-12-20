@@ -68,6 +68,27 @@ def address_problems(table):
     return problems
 
 
+# English, Chinese, Japanese and Korean write a percentage with no space ("30%"); French, German, Spanish, Russian and
+# Portuguese put one before the sign ("30 %") and aren't checked (WO-67).
+PERCENT_SPACE = re.compile(r"\d[ \u00A0\u202F]%")
+PERCENT_TIGHT = ["ja", "ko"]
+
+
+def percent_problems(calls, table):
+    """Reports a space between a number and "%" in English, Chinese, Japanese or Korean text."""
+    problems = []
+    for path, line, zh, en in calls:
+        for language, text in (("en", en), ("zh", zh)):
+            if text and PERCENT_SPACE.search(text):
+                problems.append(f"{path}:{line}: the {language} text writes a space before \"%\" ({text!r}): write \"30%\"")
+    for key, translations in table.items():
+        for language in PERCENT_TIGHT:
+            text = translations.get(language)
+            if text and PERCENT_SPACE.search(text):
+                problems.append(f"{key!r}: the {language} translation writes a space before \"%\": write \"30%\"")
+    return problems
+
+
 def string_literal(src, i, swift):
     """Parses a string literal starting at src[i]. Returns (key, end) or None if it isn't one."""
     interpolated = False
@@ -217,6 +238,7 @@ def main():
             problems.append(f"{key!r}: unknown language {language!r}")
 
     problems += address_problems(table)
+    problems += percent_problems(calls, table)
 
     if swift_table.write():
         problems.append(f"{os.path.relpath(swift_table.TARGET, ROOT)} was out of date with strings.json: regenerated it, commit it")

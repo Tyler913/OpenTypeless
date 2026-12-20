@@ -322,7 +322,10 @@ public sealed class GeneralPage : PageBase
     private void RefreshSync()
     {
         if (_closed) return;
-        var hasFolder = _sync.Folder is not null;
+        // The snapshot's sample folder and status (WO-84's general-sync-on-<lang>.png): never read or written.
+        var sample = UISnapshots.SyncSample;
+        var shownFolder = sample?.Folder ?? _sync.Folder;
+        var hasFolder = shownFolder is not null;
         if (_syncButtonsForFolder != hasFolder)
         {
             _syncButtonsForFolder = hasFolder;
@@ -344,9 +347,15 @@ public sealed class GeneralPage : PageBase
             }
             _syncRow.Trailing = buttons;
         }
-        var subtitle = _sync.Folder is { } folder
-            ? SyncFolderLabel(folder) + (SyncStatusLine(DateTimeOffset.Now) is { } line ? " · " + line : "")
-            : null;
+        var now = DateTimeOffset.Now;
+        var status = sample is { } canned
+            ? SyncStatusLine(FolderSync.StatusKind.Synced, canned.At, canned.Changes, null, now)
+            : SyncStatusLine(_sync.Kind, _sync.SyncedAt, _sync.RecentChanges, _sync.Failure, now);
+        // Off, what it shares (WO-84).
+        var subtitle = shownFolder is { } folder
+            ? SyncFolderLabel(folder) + (status is { } line ? " · " + line : "")
+            : L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
+                "Shares vocabulary, snippets and app settings with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
     }
 
@@ -385,9 +394,10 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>How the last sync went: "Synced 2 min ago: 3 added, 1 updated".</summary>
-    private string? SyncStatusLine(DateTimeOffset now)
+    private static string? SyncStatusLine(FolderSync.StatusKind kind, DateTimeOffset? syncedAt, SyncFolder.Changes? recentChanges,
+                                          string? failure, DateTimeOffset now)
     {
-        switch (_sync.Kind)
+        switch (kind)
         {
             case FolderSync.StatusKind.Off:
                 return null;
@@ -399,20 +409,21 @@ public sealed class GeneralPage : PageBase
                 return L("同步文件来自更新版本的 OpenTypeless。更新这个 App 才能继续同步。",
                          "The sync file is from a newer version of OpenTypeless. Update this app to keep syncing.");
             case FolderSync.StatusKind.Failed:
-                var reason = _sync.Failure ?? "";
+                var reason = failure ?? "";
                 return L($"未能同步：{reason}", $"Couldn't sync: {reason}");
         }
-        var at = _sync.SyncedAt ?? now;
+        var at = syncedAt ?? now;
         var minutes = (int)Math.Max(0, (now - at).TotalMinutes);
         var time = at.ToString("t", Formatting.DateCulture);
         var when = minutes < 1 ? L("刚刚已同步", "Synced just now")
             : minutes < 60 ? L($"{minutes} 分钟前已同步", $"Synced {minutes} min ago")
             : L($"已于 {time} 同步", $"Synced at {time}");
-        if (_sync.RecentChanges is not { IsEmpty: false } changes) return when;
+        if (recentChanges is not { IsEmpty: false } changes) return when;
         var parts = new List<string>();
         if (changes.Added > 0) parts.Add(L($"新增 {changes.Added} 项", $"{changes.Added} added"));
         if (changes.Updated > 0) parts.Add(L($"更新 {changes.Updated} 项", $"{changes.Updated} updated"));
         if (changes.Removed > 0) parts.Add(L($"移除 {changes.Removed} 项", $"{changes.Removed} removed"));
+        if (changes.OverLimit > 0) parts.Add(L($"{changes.OverLimit} 个词超出词汇表上限，未添加", $"{changes.OverLimit} terms over the limit not added"));
         var list = string.Join(L("、", ", "), parts);
         return L($"{when}：{list}", $"{when}: {list}");
     }

@@ -203,6 +203,16 @@ public static class ShortcutActionText
         _ => "",
     };
 
+    /// <summary>
+    /// The line under the row's title on the Shortcut page (WO-84): only Ask's, whose one-word title doesn't say what it
+    /// does; the others' titles do, and their <see cref="Subtitle"/> is in the "?". As macOS' <c>rowLine</c>.
+    /// </summary>
+    public static string? RowLine(this ShortcutAction action) => action switch
+    {
+        ShortcutAction.Ask => L("按住说出问题，答案显示在胶囊上方", "Hold and ask a question; the answer shows above the capsule"),
+        _ => null,
+    };
+
     public static string Message(this ShortcutConflict conflict) => conflict switch
     {
         ShortcutConflict.ModifierOnly => L("单独的修饰键不能用作这个快捷键，请再加一个键。", "A modifier on its own can't be used here — add a key to it."),

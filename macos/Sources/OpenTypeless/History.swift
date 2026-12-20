@@ -253,6 +253,13 @@ final class HistoryStore: ObservableObject {
         return record
     }
 
+    /// UI snapshots only (WO-84's `history-question-<lang>.png`): `record` first in History, never saved; the closure
+    /// returned takes it off again.
+    func showSnapshotSample(_ record: DictationRecord) -> () -> Void {
+        records.insert(record, at: 0)
+        return { [weak self] in self?.records.removeAll { $0.id == record.id } }
+    }
+
     func update(_ record: DictationRecord) {
         if let index = records.firstIndex(where: { $0.id == record.id }) {
             records[index] = record

@@ -38,6 +38,11 @@ public sealed class AppsPage : PageBase
     /// opened again later). Read and written on the UI thread only.
     /// </summary>
     private static string? s_reopen;
+    /// <summary>The rows as drawn, top to bottom, with each profile's ID, for the focus after a removal or an Undo (WO-83).</summary>
+    private readonly List<(string Id, Control Row)> _rows = [];
+    private Control? _addRow;
+    /// <summary>Where the focus goes once the list is drawn again: the row at this index, or the profile with this ID.</summary>
+    private (int Index, string? Id, FocusState How)? _refocus;
     private readonly UndoFoot _foot;
     /// <summary>The name of the profiles' list for its Undo foot.</summary>
     private const string UndoList = "apps";
@@ -63,7 +68,9 @@ public sealed class AppsPage : PageBase
         Body.Children.Clear();
         var columns = new SheetColumns();
         var section = new CardSection { Title = L("应用配置", "App profiles") };
-        section.Body.Add(AddRow());
+        _addRow = AddRow();
+        section.Body.Add(_addRow);
+        _rows.Clear();
         // WO-51: the apps in a list that scrolls inside the panel past a few rows, with room for one open and a search
         // field over it once there are enough, so forty apps don't run the column down the page (as macOS).
         var list = new BoundedList(L("搜索应用", "Search apps"), BoundedList.TallMaxHeight);
@@ -71,6 +78,7 @@ public sealed class AppsPage : PageBase
         {
             var open = profile.Id == _expanded;
             var row = ProfileRow(profile, open, out var summary);
+            _rows.Add((profile.Id, row));
             var key = $"{profile.Name} {profile.App}";
             if (!open)
             {
@@ -94,6 +102,13 @@ public sealed class AppsPage : PageBase
         columns.Left.Add(section);
         columns.Right.Add(RecommendedSection());
         UseColumns(columns);
+        // After a removal, the row that took its place (or the one before, or Add app); after an Undo, the row back (WO-83).
+        if (_refocus is { } request)
+        {
+            _refocus = null;
+            if (request.Id is { } id) UndoFoot.RefocusAfterUndo(_rows.FirstOrDefault(r => r.Id == id).Row, request.How);
+            else UndoFoot.RefocusAfterRemoval(_rows.Select(r => r.Row).ToList(), request.Index, _addRow, request.How);
+        }
     }
 
     private void Close()
@@ -108,6 +123,8 @@ public sealed class AppsPage : PageBase
     /// </summary>
     private void Remove(AppProfile profile)
     {
+        var at = _rows.FindIndex(r => r.Id == profile.Id);
+        _refocus = (Math.Max(0, at), null, UndoFoot.HowFocused(null, XamlRoot));
         var removal = _settings.RemoveAppProfile(profile.Id);
         _expanded = null;
         Render();
@@ -124,7 +141,11 @@ public sealed class AppsPage : PageBase
     private void OnUndone(string list)
     {
         if (list != UndoList) return;
-        if (s_reopen is { } id) _expanded = id;
+        if (s_reopen is { } id)
+        {
+            _expanded = id;
+            _refocus = (0, id, UndoFoot.HowFocused(null, XamlRoot));
+        }
         s_reopen = null;
         Render();
     }

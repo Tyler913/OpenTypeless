@@ -134,6 +134,8 @@ enum UISnapshots {
                 }
             }
             if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
+            // WO-84: Ask and sync switched on, in every scenario that lists the pages.
+            if !live { try captureAskAndSync(language: language, controller: controller, dir: dir) }
             if historyLong {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
@@ -597,6 +599,61 @@ enum UISnapshots {
         navigation.page = .history
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("history-deleted-\(language.rawValue).png"))
+    }
+
+    /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder
+    /// that is never read or written, and a canned "Synced 2 min ago: 3 added, 1 updated". Nil otherwise.
+    nonisolated(unsafe) static var syncSample: (folder: URL, status: FolderSync.Status)?
+
+    /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
+    /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
+    /// - `shortcut-ask-set-<lang>.png`: the Shortcut page with Ask on ⌃⌥Space, its line under the title.
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile, shown once the shortcut is set.
+    /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
+    /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
+    private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let settings = AppSettings.shared
+        let previous = settings.shortcut(for: .ask)
+        let space: Int64 = 49
+        let modifiers = CGEventFlags([.maskControl, .maskAlternate]).rawValue
+        settings.setShortcut(Hotkey(keyCode: space, modifiers: modifiers, isModifierOnly: false, keyLabel: "Space"), for: .ask)
+        defer { settings.setShortcut(previous, for: .ask) }
+        let shortcut = SettingsNavigation()
+        shortcut.page = .shortcut
+        try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
+        let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
+            .background(Color(nsColor: .windowBackgroundColor))
+        let host = NSHostingView(rootView: activeLook(popover))
+        try save(host, size: host.fittingSize, to: dir.appendingPathComponent("popover-\(language.rawValue)-ask.png"))
+
+        // A made-up question and answer, as the card showed it (no request), first in History and never saved.
+        var question = DictationRecord(id: "snapshot-question", date: Date().addingTimeInterval(-90))
+        question.status = .done
+        question.duration = 3.4
+        question.mode = AskCommand.recordMode
+        question.rawText = "What's the git command to undo the last commit?"
+        question.answer = "git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too."
+        let removeQuestion = HistoryStore.shared.showSnapshotSample(question)
+        historySelection = question.id
+        defer {
+            historySelection = nil
+            removeQuestion()
+        }
+        let history = SettingsNavigation()
+        history.page = .history
+        try save(NSHostingView(rootView: settingsView(history, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-question-\(language.rawValue).png"))
+
+        // A folder under iCloud Drive that is only shown, never opened.
+        let folder = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs/OpenTypeless", isDirectory: true)
+        syncSample = (folder, .synced(Date().addingTimeInterval(-120), SyncFolder.Changes(added: 3, updated: 1)))
+        defer { syncSample = nil }
+        let general = SettingsNavigation()
+        general.page = .general
+        try save(NSHostingView(rootView: settingsView(general, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("general-sync-on-\(language.rawValue).png"))
     }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;

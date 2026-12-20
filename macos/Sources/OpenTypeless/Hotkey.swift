@@ -144,6 +144,15 @@ extension ShortcutAction {
         }
     }
 
+    /// The line under the row's title on the Shortcut page (WO-84): only Ask's, whose one-word title doesn't say what it
+    /// does; the others' titles do, and their `subtitle` is in the "?".
+    var rowLine: String? {
+        switch self {
+        case .ask: return L("按住说出问题，答案显示在胶囊上方", "Hold and ask a question; the answer shows above the capsule")
+        case .pasteLastDictation, .openScratchpad, .undoLastInsertion: return nil
+        }
+    }
+
     var symbol: String {
         switch self {
         case .pasteLastDictation: return "doc.on.clipboard"

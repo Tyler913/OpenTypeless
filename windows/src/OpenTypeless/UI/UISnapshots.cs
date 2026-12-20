@@ -147,6 +147,13 @@ public static class UISnapshots
                     await CaptureHistoryLong(window, directory, language, sizes);
                     await CaptureHistoryDeleted(window, directory, language, sizes);
                 }
+                // WO-84: Ask and sync switched on, wide.
+                {
+                    var (_, onWidth, onHeight) = SettingsSizes[0];
+                    window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
+                    window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(onWidth * scale), (int)Math.Round(onHeight * scale)));
+                    await CaptureAskAndSync(window, directory, language, sizes);
+                }
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -181,6 +188,21 @@ public static class UISnapshots
                     await Task.Delay(900);
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
                     busy.Dismiss();
+                }
+                // WO-84: the panel's Ask tile, shown once the Ask shortcut is set (put back after).
+                var askBefore = settings.Shortcut(ShortcutAction.Ask);
+                settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
+                try
+                {
+                    var askPanel = new PopoverWindow(controller, _ => { }, () => { });
+                    askPanel.Open(new Win32.RECT { Left = work.Right - 200, Right = work.Right - 180, Top = work.Bottom + 4, Bottom = work.Bottom + 30 });
+                    await Task.Delay(900);
+                    await Capture((FrameworkElement)askPanel.Content, Path.Combine(directory, $"popover-{language.RawValue()}-ask.png"));
+                    askPanel.Dismiss();
+                }
+                finally
+                {
+                    settings.SetShortcut(ShortcutAction.Ask, askBefore);
                 }
 
                 // The Scratchpad with sample notes (never saved), the newest selected.
@@ -515,6 +537,7 @@ public static class UISnapshots
             sizes.Add($"{undoName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                       + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, undoName));
+            await LogFocusAfterRemoval(window, undoName, sizes);
         }
         finally
         {
@@ -522,6 +545,125 @@ public static class UISnapshots
             restore();
             CrowdedProviders = [];
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        }
+    }
+
+    /// <summary>
+    /// WO-83, after <c>crowded-&lt;lang&gt;-style-undo.png</c> (so the picture is as before): the vocabulary's first ✕ is
+    /// given the keyboard focus and pressed, as Tab and Space would, and the element with the focus afterwards is logged in
+    /// <c>window-sizes.txt</c>. It should be the ✕ of the next term, not the sidebar's search. The page's Undo is the
+    /// snapshot's own model, and the vocabulary is put back with the other crowded samples.
+    /// </summary>
+    private static async Task LogFocusAfterRemoval(SettingsWindow window, string picture, List<string> log)
+    {
+        var root = (FrameworkElement)window.Content;
+        var names = AppSettings.Shared.VocabularyList.Select(term => L($"移除 {term}", $"Remove {term}")).ToHashSet();
+        var removes = Descendant<PageBase>(root) is { } page
+            ? Descendants<Button>(page).Where(b => names.Contains(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(b))).ToList()
+            : new List<Button>();
+        if (removes.Count < 2 || root.XamlRoot is not { } xamlRoot)
+        {
+            log.Add($"{picture}: focus after a removal: fewer than two terms' ✕ found");
+            return;
+        }
+        var pressed = removes[0];
+        var pressedName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(pressed);
+        var expected = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(removes[1]);
+        var tookFocus = pressed.Focus(FocusState.Keyboard);
+        await Task.Delay(300);
+        new Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer(pressed).Invoke();
+        await Task.Delay(900);
+        var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(xamlRoot);
+        var focusedName = focused is DependencyObject element ? Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(element) : "";
+        var verdict = focusedName == expected ? "the next row's ✕" : "NOT the next row's ✕";
+        log.Add($"{picture}: focus after pressing “{pressedName}” (keyboard focus {(tookFocus ? "taken" : "refused")}): "
+                + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
+    }
+
+    /// <summary>The Ask shortcut the WO-84 pictures set: Ctrl + Alt + Space.</summary>
+    private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut =
+        new(0x20, OpenTypeless.Input.HotkeyModifiers.Control | OpenTypeless.Input.HotkeyModifiers.Alt, false, "Space");
+
+    /// <summary>
+    /// The sync row's folder and status in <c>general-sync-on-&lt;lang&gt;.png</c> (WO-84), in place of
+    /// <see cref="FolderSync"/>'s: a folder that is never read or written, and a canned "Synced 2 min ago: 3 added,
+    /// 1 updated". Null otherwise. Set and read on the UI thread.
+    /// </summary>
+    public static (string Folder, DateTimeOffset At, SyncFolder.Changes Changes)? SyncSample { get; private set; }
+
+    /// <summary>
+    /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
+    /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: the Shortcut page with Ask on Ctrl + Alt + Space, its line under the title.
+    /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
+    /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
+    /// (The panel's Ask tile, <c>popover-&lt;lang&gt;-ask.png</c>, is taken with the other panels.)
+    /// </summary>
+    private static async Task CaptureAskAndSync(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var askBefore = settings.Shortcut(ShortcutAction.Ask);
+        settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Shortcut);
+            await Task.Delay(900);
+            var shortcutName = $"shortcut-ask-set-{language.RawValue()}.png";
+            log.Add($"{shortcutName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, shortcutName));
+        }
+        finally
+        {
+            settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+
+        // A made-up question and answer, as the card showed it (no request), first in History and never saved.
+        var question = new DictationRecord
+        {
+            Id = "snapshot-question",
+            Date = DateTimeOffset.Now.AddSeconds(-90),
+            Status = DictationStatus.Done,
+            Duration = 3.4,
+            Mode = AskCommand.RecordMode,
+            RawText = "What's the git command to undo the last commit?",
+            Answer = "git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too.",
+        };
+        var removeQuestion = HistoryStore.Shared.ShowSnapshotSample(question);
+        HistorySelection = question.Id;
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var historyName = $"history-question-{language.RawValue()}.png";
+            log.Add($"{historyName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, historyName));
+        }
+        finally
+        {
+            HistorySelection = null;
+            removeQuestion();
+        }
+
+        // A folder under OneDrive that is only shown, never opened.
+        var oneDrive = Environment.GetEnvironmentVariable("OneDrive") is { Length: > 0 } root ? root : @"C:\Users\Sample\OneDrive";
+        SyncSample = (Path.Combine(oneDrive, "OpenTypeless"), DateTimeOffset.Now.AddMinutes(-2), new SyncFolder.Changes(Added: 3, Updated: 1));
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.General);
+            await Task.Delay(900);
+            var generalName = $"general-sync-on-{language.RawValue()}.png";
+            log.Add($"{generalName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, generalName));
+        }
+        finally
+        {
+            SyncSample = null;
         }
     }
 

@@ -324,6 +324,21 @@ public sealed class HistoryStore
         return record.Copy();
     }
 
+    /// <summary>
+    /// UI snapshots only (WO-84's <c>history-question-&lt;lang&gt;.png</c>): <paramref name="record"/> first in History,
+    /// never saved; the action returned takes it off again.
+    /// </summary>
+    public Action ShowSnapshotSample(DictationRecord record)
+    {
+        _records.Insert(0, record);
+        Changed?.Invoke();
+        return () =>
+        {
+            _records.RemoveAll(r => r.Id == record.Id);
+            Changed?.Invoke();
+        };
+    }
+
     public void Update(DictationRecord record)
     {
         var stored = record.Copy();

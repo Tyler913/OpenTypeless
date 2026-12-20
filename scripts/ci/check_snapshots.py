@@ -140,6 +140,13 @@ HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
 # Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 
+# Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
+# Shortcut page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
+# (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
+# live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
+SWITCHED_ON_PICTURES = {"shortcut": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
+POPOVER_ASK = "ask"
+
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
 OPENING_PREFIX = "default"
 
@@ -198,6 +205,8 @@ def settings_pictures(language, page, live=False, used=False):
     if has_history_long(language, live, used) and page == "history":
         names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
+    if not live and page in SWITCHED_ON_PICTURES:
+        names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")
@@ -225,6 +234,7 @@ def inventory(language, live=False, used=False):
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
+            + ([] if live else [f"popover-{language}-{POPOVER_ASK}.png"])
             + [f"scratchpad-{language}.png"]
             + [f"hud-{state}.png" for state in HUD_STATES]
             + (["popover-live.png", "hud-glass.png"] if live else []))

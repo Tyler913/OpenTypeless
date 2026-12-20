@@ -73,6 +73,37 @@ import Testing
         }
     }
 
+    @Test func noSoundMatchesSharedCases() throws {
+        for item in try Self.cases()["noSound"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let audio = Self.signal(item["segments"] as! [[String: Any]])
+            var watch = NoSoundWatch()
+            var shownAt: Int?, clearedAt: Int?
+            for i in stride(from: 0, to: audio.count, by: 640) {
+                let end = min(i + 640, audio.count)
+                let level = AudioLevel.rms(audio[i..<end])
+                switch watch.update(level: level, at: Double(end) / Double(AudioFormat.sampleRate)) {
+                case .shown?: shownAt = shownAt ?? end
+                case .cleared?: clearedAt = clearedAt ?? end
+                case nil: break
+                }
+            }
+            #expect(shownAt == item["shownAt"] as? Int, "\(name): shown at \(String(describing: shownAt))")
+            #expect(clearedAt == item["clearedAt"] as? Int, "\(name): cleared at \(String(describing: clearedAt))")
+        }
+    }
+
+    @Test func noSoundShowsByTheClockWhenNothingArrives() {
+        var watch = NoSoundWatch()
+        #expect(watch.update(level: nil, at: 2.9) == nil)
+        #expect(watch.update(level: nil, at: 3.0) == .shown)
+        #expect(watch.update(level: nil, at: 3.5) == nil)
+        #expect(watch.isShowing)
+        #expect(watch.update(level: 0.05, at: 3.6) == .cleared)
+        #expect(!watch.isShowing)
+        #expect(watch.update(level: 0, at: 9) == nil)
+    }
+
     @Test func forgettingCutAudioIgnoresItsSpeech() {
         let tracker = PauseTracker()
         tracker.append(LatencyAudio.tone(1))

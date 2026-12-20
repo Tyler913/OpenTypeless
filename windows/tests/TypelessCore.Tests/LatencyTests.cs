@@ -128,6 +128,43 @@ public class LatencyTests
     }
 
     [Fact]
+    public void NoSoundMatchesSharedCases()
+    {
+        foreach (var item in Cases()["noSound"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var audio = Signal(item["segments"]!);
+            var watch = new NoSoundWatch();
+            int? shownAt = null, clearedAt = null;
+            for (var i = 0; i < audio.Length; i += 640)
+            {
+                var end = Math.Min(i + 640, audio.Length);
+                var level = AudioLevel.Rms(audio.AsSpan(i, end - i));
+                switch (watch.Update(level, (double)end / AudioFormat.SampleRate))
+                {
+                    case NoSoundWatch.Change.Shown: shownAt ??= end; break;
+                    case NoSoundWatch.Change.Cleared: clearedAt ??= end; break;
+                }
+            }
+            Assert.True((int?)item["shownAt"] == shownAt, $"{name}: shown at {shownAt}");
+            Assert.True((int?)item["clearedAt"] == clearedAt, $"{name}: cleared at {clearedAt}");
+        }
+    }
+
+    [Fact]
+    public void NoSoundShowsByTheClockWhenNothingArrives()
+    {
+        var watch = new NoSoundWatch();
+        Assert.Null(watch.Update(null, 2.9));
+        Assert.Equal(NoSoundWatch.Change.Shown, watch.Update(null, 3.0));
+        Assert.Null(watch.Update(null, 3.5));
+        Assert.True(watch.IsShowing);
+        Assert.Equal(NoSoundWatch.Change.Cleared, watch.Update(0.05f, 3.6));
+        Assert.False(watch.IsShowing);
+        Assert.Null(watch.Update(0f, 9));
+    }
+
+    [Fact]
     public void ForgettingCutAudioIgnoresItsSpeech()
     {
         var tracker = new PauseTracker();

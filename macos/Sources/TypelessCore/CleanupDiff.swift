@@ -431,3 +431,266 @@ public enum CleanupDiff {
         return key
     }
 }
+
+// MARK: Long dictations (WO-85)
+
+extension CleanupDiff {
+    /// A dictation of more paragraphs than this (or more words than `longWords`) shows only what changed.
+    public static let longParagraphs = 3
+
+    /// A dictation of more words than this (as `WordCount` counts them) shows only what changed.
+    public static let longWords = 400
+
+    /// Inside a changed paragraph, a run of unchanged sentences collapses when it holds at least this many, after the
+    /// one that follows a change (kept as context). A single sentence stays: its line would be as long as it.
+    public static let collapsedSentences = 2
+
+    /// A part of a long dictation's "What clean-up changed": a changed paragraph, or the part of one round its changes
+    /// (`changed`); the first sentence of the unchanged paragraph after a change (`context`); or a run of unchanged
+    /// paragraphs or sentences, as one quiet line that opens in place (`collapsed`).
+    public enum BlockKind: Sendable {
+        case changed, context, collapsed
+    }
+
+    /// One block. `segments`: a changed block's segments, or a context block's sentence as one same segment. `texts`: a
+    /// collapsed block's paragraphs (or its sentences, as one text, when `sentences`), to show when it's opened; `count`
+    /// how many paragraphs or sentences it holds. `firstChange`: the number of a changed block's first change in the
+    /// whole dictation (from 0), and `changes` how many it holds.
+    public struct Block: Sendable {
+        public let kind: BlockKind
+        public let segments: [Segment]
+        public let texts: [String]
+        public let count: Int
+        public let sentences: Bool
+        public let firstChange: Int
+        public let changes: Int
+    }
+
+    /// A dictation's blocks, with how many changes there are (runs of removed and added segments between unchanged
+    /// ones), in how many paragraphs, of how many, for "12 changes in 9 of 14 paragraphs". `isLong`: more than
+    /// `longParagraphs` paragraphs or `longWords` words, so History shows the blocks; a shorter one shows its segments
+    /// whole, as before.
+    public struct BlockList: Sendable {
+        public let items: [Block]
+        public let changes: Int
+        public let changedParagraphs: Int
+        public let paragraphs: Int
+        public let isLong: Bool
+    }
+
+    /// The segments as blocks (WO-85). Paragraphs are parted by whitespace with a line break in it, in the unchanged
+    /// text (the cleaned-up text's breaks; a break clean-up took out joins two). An unchanged paragraph run collapses
+    /// into one block; after a change, the first sentence of the run's first paragraph goes before it as context (and
+    /// is the whole run when that paragraph is that one sentence). A changed paragraph is shown but for its runs of
+    /// unchanged sentences: each keeps the sentence after a change, and the rest collapse when they are at least
+    /// `collapsedSentences`. Linear in the segments' length. The same on Windows; both run
+    /// testdata/diff-blocks-cases.json.
+    public static func blocks(_ segments: [Segment]) -> BlockList {
+        let parts = paragraphs(segments)
+        let words = WordCount.count(segments.filter { $0.kind != .removed }.map(\.text).joined())
+        let isLong = parts.count > longParagraphs || words > longWords
+        var blocks: [Block] = []
+        var changes = 0
+        var changedParagraphs = 0
+        var run: [String] = []
+        var afterChange = false
+        func flush() {
+            if run.isEmpty { return }
+            if afterChange {
+                let sentence = firstSentence(run[0])
+                blocks.append(Block(kind: .context, segments: [Segment(.same, sentence)], texts: [], count: 0,
+                                    sentences: false, firstChange: changes, changes: 0))
+                if run.count == 1, sentence.unicodeScalars.elementsEqual(run[0].unicodeScalars) {
+                    run = []
+                    return
+                }
+            }
+            blocks.append(Block(kind: .collapsed, segments: [], texts: run, count: run.count, sentences: false,
+                                firstChange: changes, changes: 0))
+            run = []
+        }
+        for part in parts {
+            if changeCount(part) == 0 {
+                run.append(part.map(\.text).joined())
+                continue
+            }
+            flush()
+            changedParagraphs += 1
+            let sentences = self.sentences(part)
+            let changed = sentences.map { changeCount($0) > 0 }
+            // Shown: a changed sentence, the one after it, and a run of unchanged ones too short to collapse.
+            var shown = [Bool](repeating: false, count: sentences.count)
+            for i in sentences.indices { shown[i] = changed[i] || (i > 0 && changed[i - 1]) }
+            var piece: [Segment] = []
+            var index = 0
+            while index < sentences.count {
+                if shown[index] {
+                    piece += sentences[index]
+                    index += 1
+                    continue
+                }
+                var end = index
+                while end < sentences.count, !shown[end] { end += 1 }
+                if end - index < collapsedSentences {
+                    for k in index..<end { piece += sentences[k] }
+                    index = end
+                    continue
+                }
+                if !piece.isEmpty {
+                    changes += addChanged(&blocks, piece, changes)
+                    piece = []
+                }
+                var hidden = ""
+                for k in index..<end {
+                    for segment in sentences[k] { hidden += segment.text }
+                }
+                blocks.append(Block(kind: .collapsed, segments: [], texts: [hidden], count: end - index, sentences: true,
+                                    firstChange: changes, changes: 0))
+                index = end
+            }
+            if !piece.isEmpty { changes += addChanged(&blocks, piece, changes) }
+            afterChange = true
+        }
+        flush()
+        return BlockList(items: blocks, changes: changes, changedParagraphs: changedParagraphs, paragraphs: parts.count,
+                         isLong: isLong)
+    }
+
+    /// Adds a changed block of `piece`'s segments, joined; returns how many changes it holds.
+    private static func addChanged(_ blocks: inout [Block], _ piece: [Segment], _ firstChange: Int) -> Int {
+        let merged = merge(piece)
+        let count = changeCount(merged)
+        blocks.append(Block(kind: .changed, segments: merged, texts: [], count: 1, sentences: false,
+                            firstChange: firstChange, changes: count))
+        return count
+    }
+
+    /// How many changes the segments hold: runs of removed and added segments between unchanged ones.
+    public static func changeCount(_ segments: [Segment]) -> Int {
+        var count = 0
+        for i in segments.indices where segments[i].kind != .same && (i == 0 || segments[i - 1].kind == .same) {
+            count += 1
+        }
+        return count
+    }
+
+    /// The segments in paragraphs: an unchanged segment is cut at each whitespace run with a line break in it, which
+    /// belongs to neither side. A paragraph is never empty.
+    public static func paragraphs(_ segments: [Segment]) -> [[Segment]] {
+        var result: [[Segment]] = []
+        var current: [Segment] = []
+        for segment in segments {
+            if segment.kind != .same {
+                current.append(segment)
+                continue
+            }
+            let scalars = Array(segment.text.unicodeScalars)
+            var start = 0
+            var index = 0
+            while index < scalars.count {
+                if !scalars[index].properties.isWhitespace {
+                    index += 1
+                    continue
+                }
+                var end = index
+                var breaks = false
+                while end < scalars.count, scalars[end].properties.isWhitespace {
+                    if isLineBreak(scalars[end]) { breaks = true }
+                    end += 1
+                }
+                if breaks {
+                    if index > start { current.append(Segment(.same, join(scalars, start, index))) }
+                    if !current.isEmpty { result.append(current) }
+                    current = []
+                    start = end
+                }
+                index = end
+            }
+            if scalars.count > start { current.append(Segment(.same, join(scalars, start, scalars.count))) }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// A paragraph's segments in sentences: an unchanged segment is cut after each sentence end (`sentenceEnd`), the
+    /// whitespace after it going with the sentence it ends. A sentence is never empty.
+    public static func sentences(_ paragraph: [Segment]) -> [[Segment]] {
+        var result: [[Segment]] = []
+        var current: [Segment] = []
+        for position in paragraph.indices {
+            let segment = paragraph[position]
+            if segment.kind != .same {
+                current.append(segment)
+                continue
+            }
+            let scalars = Array(segment.text.unicodeScalars)
+            let open = position + 1 < paragraph.count
+            var start = 0
+            var index = 0
+            while index < scalars.count {
+                let end = sentenceEnd(scalars, index, open)
+                if end < 0 {
+                    index += 1
+                    continue
+                }
+                current.append(Segment(.same, join(scalars, start, end)))
+                result.append(current)
+                current = []
+                start = end
+                index = end
+            }
+            if scalars.count > start { current.append(Segment(.same, join(scalars, start, scalars.count))) }
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    /// A paragraph's first sentence, for context: up to its first sentence end, without the whitespace after it; the
+    /// whole paragraph when it has no other.
+    public static func firstSentence(_ paragraph: String) -> String {
+        let scalars = Array(paragraph.unicodeScalars)
+        for index in scalars.indices {
+            let end = sentenceEnd(scalars, index, false)
+            if end < 0 { continue }
+            var rest = end
+            while rest < scalars.count, scalars[rest].properties.isWhitespace { rest += 1 }
+            if rest == scalars.count { return paragraph }
+            var stop = end
+            while stop > 0, scalars[stop - 1].properties.isWhitespace { stop -= 1 }
+            return join(scalars, 0, stop)
+        }
+        return paragraph
+    }
+
+    /// Where a sentence ending at `index` stops, or -1: a . ! ? … (or Chinese 。！？) with any closing quotes and
+    /// brackets after it, then whitespace (taken with it) or, after a Chinese end, anything. Not at the text's end
+    /// (nothing follows to part from), unless it's `open` (another segment follows) and the end is Chinese; and not
+    /// "3.5".
+    private static func sentenceEnd(_ scalars: [Unicode.Scalar], _ index: Int, _ open: Bool) -> Int {
+        let value = scalars[index].value
+        let wide = value == 0x3002 || value == 0xFF01 || value == 0xFF1F
+        if !wide, value != 0x2E, value != 0x21, value != 0x3F, value != 0x2026 { return -1 }
+        var end = index + 1
+        while end < scalars.count, isCloser(scalars[end].value) { end += 1 }
+        if end == scalars.count { return open && wide ? end : -1 }
+        if scalars[end].properties.isWhitespace {
+            while end < scalars.count, scalars[end].properties.isWhitespace { end += 1 }
+            return end
+        }
+        return wide ? end : -1
+    }
+
+    private static func isCloser(_ value: UInt32) -> Bool {
+        [0x22, 0x27, 0x29, 0x5D, 0x201D, 0x2019, 0xBB, 0x203A, 0x300D, 0x300F, 0xFF09].contains(value)
+    }
+
+    private static func isLineBreak(_ scalar: Unicode.Scalar) -> Bool {
+        [0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029].contains(scalar.value)
+    }
+
+    private static func join(_ scalars: [Unicode.Scalar], _ start: Int, _ end: Int) -> String {
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: scalars[start..<end])
+        return String(view)
+    }
+}

@@ -17,7 +17,7 @@ as `<picture>\t<text>` (with a third column, `expected`, for a text meant to be 
 the summary lists those apart, under "Trimmed (expected: dictation previews)", after "Trimmed (unexpected)"), and `window-sizes.txt`, the sizes the settings window really had. Both are listed under
 "Trimmed text (Windows)" in the summary: report only, but a Windows scenario that ends without `trimmed.txt` fails.
 It writes `wordbreaks.txt` too (WO-63): every wrapped text a line broke inside a word ("Sen / d / key"), as
-`<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)": report only.
+`<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)".
 
 The macOS app writes both files in its off-screen scenarios too (WO-66, `FitProbe.swift`), for the texts that carry
 its probe (settings rows, the panel's and Home's mode tiles and Recent rows, the Apps rows, the Models details,
@@ -25,6 +25,12 @@ History's rows, the Scratchpad's notes and the HUD's notices; WO-72 tags the dic
 measured by SwiftUI's own layout. A live macOS run writes `window-sizes.txt`: the size each resized window was asked
 for, fitted to the screen (WO-72), which check_snapshots.py checks the pictures against. They are
 listed under "Trimmed text (macOS)" and "Broken inside a word (macOS)": report only, and a missing file fails nothing.
+
+`--baseline <folder>` (WO-91, both platforms' CI): the previous run's `trimmed.txt` and `wordbreaks.txt`, a folder per
+scenario (trim_baseline.py fetches them from the ci-screenshots branch). An off-screen scenario then fails on an
+unexpected cut (not tagged `expected`) or a word break that its baseline didn't have, unless scripts/ci/trim-allow.txt
+allows it; "New cut lines" in the summary lists them. A scenario with no baseline passes, as on a first run. Without
+the option, the two files stay report only.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -44,7 +50,7 @@ import wave
 from PIL import Image, ImageDraw, ImageFont
 
 from check_snapshots import (NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long, has_links,
-                             inventory)
+                             inventory, new_cut_errors)
 import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
@@ -521,6 +527,19 @@ def report(errors, live_errors, live, not_key=()):
     return text
 
 
+def gate_report(baseline, new_cuts):
+    """The summary's section on the cut-line gate (WO-91): what it compared with, and the new cuts that failed the run."""
+    source = baseline / "SOURCE.txt"
+    where = source.read_text(encoding="utf-8").strip() if source.is_file() else f"the folders in {baseline}"
+    lines = ["#### New cut lines (WO-91)", "",
+             "Each off-screen scenario's unexpected `trimmed.txt` lines and its `wordbreaks.txt` lines, against the "
+             f"previous run's: {where}. A new one fails the run unless `scripts/ci/trim-allow.txt` allows it.", ""]
+    if not new_cuts:
+        lines.append("- none")
+    lines += [f"- {cut}" for cut in new_cuts]
+    return "\n".join(lines) + "\n"
+
+
 def run_flicker(executable, output):
     """The flicker bursts (FLICKER_RUNS): each run of the app writes `<run>/flicker/`, measured by flicker_report.py
     (its strip is `flicker-<run>.png` beside the contact sheets). Returns the summary's section. Report only: a run that
@@ -567,6 +586,9 @@ def main():
                              "window server (macOS)")
     parser.add_argument("--flicker", action="store_true",
                         help="also record the sidebar as the settings window opens from the menu-bar panel (macOS, WO-36)")
+    parser.add_argument("--baseline", type=Path,
+                        help="the previous run's cut lines, a folder per scenario (trim_baseline.py): a scenario fails on "
+                             "an unexpected cut its baseline didn't have (WO-91)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
@@ -581,6 +603,7 @@ def main():
     word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
     mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
     mac_word_breaks = []
+    new_cuts = []  # the cut-line gate's failures (WO-91), also in `errors`
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -644,6 +667,11 @@ def main():
             else:
                 hung = True
         found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
+        if not live and args.baseline:
+            # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
+            cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]
+            new_cuts.extend(cuts)
+            found.extend(cuts)
         if windows:
             entries = read_trimmed(directory)
             trimmed.append((scenario, entries, wide_size(directory)))
@@ -660,6 +688,8 @@ def main():
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
     text = report(errors, live_errors, args.live, not_key)
+    if args.baseline:
+        text += "\n\n" + gate_report(args.baseline, new_cuts)
     if windows:
         text += "\n\n" + trimmed_report(trimmed)
         text += "\n\n" + word_breaks_report(word_breaks)

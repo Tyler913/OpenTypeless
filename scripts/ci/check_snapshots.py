@@ -47,8 +47,16 @@ captures History wide on it (`history-long-en`), its detail scrolled to the comp
 WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
 size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
 shows (`history-deleted-en`, WO-69).
+
+The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
+and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
+ci-screenshots branch (the base branch's folder, fetched by trim_baseline.py). A cut that the baseline didn't have fails
+the run, naming the picture and the text, unless `trim-allow.txt` allows it (a line each: picture, text and the reason,
+tab-separated; the picture and the text may be `fnmatch` patterns). With no baseline for a scenario, the first run
+passes.
 """
 import argparse
+import fnmatch
 from pathlib import Path
 import re
 import sys
@@ -601,6 +609,77 @@ def check(directory, language, live=False, platform=None, used=False):
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used))
 
 
+# The cut-line gate (WO-91): the files it compares, and the allowed cuts.
+TRIMMED_FILE = "trimmed.txt"
+WORD_BREAKS_FILE = "wordbreaks.txt"
+TRIM_ALLOW = Path(__file__).with_name("trim-allow.txt")
+
+
+def unexpected_cuts(directory):
+    """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
+    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt` line counts. A file that isn't there is left out
+    of the result, so it's never compared."""
+    cuts = {}
+    for name in (TRIMMED_FILE, WORD_BREAKS_FILE):
+        path = Path(directory) / name
+        if not path.is_file():
+            continue
+        found = set()
+        for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            columns = [column.strip() for column in line.split("\t")]
+            picture, text = columns[0], columns[1] if len(columns) > 1 else ""
+            if name == TRIMMED_FILE and len(columns) > 2 and columns[2] == "expected":
+                continue
+            found.add((picture, text))
+        cuts[name] = found
+    return cuts
+
+
+def read_allow(path=TRIM_ALLOW):
+    """The cuts the gate lets through (`trim-allow.txt`): (picture pattern, text pattern, reason) triples. Blank lines
+    and lines starting with `#` are skipped. A line without all three, tab-separated, is an error: every allowed cut
+    says why."""
+    allowed = []
+    path = Path(path)
+    if not path.is_file():
+        return allowed
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        columns = [column.strip() for column in line.split("\t")]
+        if len(columns) != 3 or not all(columns):
+            raise ValueError(f"{path.name}:{number}: want picture, text and reason, tab-separated: {line!r}")
+        allowed.append(tuple(columns))
+    return allowed
+
+
+def is_allowed(picture, text, allowed):
+    return any(fnmatch.fnmatchcase(picture, picture_pattern) and fnmatch.fnmatchcase(text, text_pattern)
+               for picture_pattern, text_pattern, _ in allowed)
+
+
+def new_cut_errors(directory, baseline, allowed=None):
+    """The cuts in a scenario's `directory` that its `baseline` folder (the same scenario in the previous run) didn't
+    have and `allowed` (default: trim-allow.txt) doesn't let through, one error each. Nothing when there's no baseline,
+    or for a file the baseline doesn't have: the first run passes."""
+    if baseline is None or not Path(baseline).is_dir():
+        return []
+    allowed = read_allow() if allowed is None else allowed
+    before = unexpected_cuts(baseline)
+    errors = []
+    for name, cuts in unexpected_cuts(directory).items():
+        if name not in before:
+            continue
+        what = "cut off" if name == TRIMMED_FILE else "broken inside a word"
+        for picture, text in sorted(cuts - before[name]):
+            if not is_allowed(picture, text, allowed):
+                errors.append(f"{picture}: new text {what} ({name}; allow it in trim-allow.txt with a reason if "
+                              f"meant): {text}")
+    return errors
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
@@ -608,8 +687,11 @@ def main():
     parser.add_argument("--live", action="store_true", help="a macOS --live run: also popover-live.png")
     parser.add_argument("--platform", choices=("macos", "windows"), help="the app's platform (default: this one)")
     parser.add_argument("--used", action="store_true", help="en-light-used: also History on a long dictation")
+    parser.add_argument("--baseline", type=Path,
+                        help="the same scenario's folder in the previous run: a new unexpected cut fails (WO-91)")
     args = parser.parse_args()
     errors = check(args.directory, args.lang, args.live, args.platform, args.used)
+    errors += new_cut_errors(args.directory, args.baseline)
     if errors:
         parser.exit(1, "UI smoke test failed:\n" + "\n".join(errors) + "\n")
     print(f"Validated all {len(expected_files(args.lang, args.live, args.used))} UI images in {args.directory}")

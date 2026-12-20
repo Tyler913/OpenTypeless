@@ -494,7 +494,10 @@ public sealed class GeneralPage : PageBase
                 return download;
             case Updater.UpdatePhase.Idle or Updater.UpdatePhase.UpToDate or Updater.UpdatePhase.Failed when !_updater.IsDevelopmentBuild:
                 // A text link (round 11 §2), beside the switch.
-                return Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
+                // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
+                var checkNow = Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
+                checkNow.Margin = new Thickness(-Space.XS, 0, Sheet.ControlGap - Space.XS, 0);
+                return checkNow;
             default:
                 return null;
         }

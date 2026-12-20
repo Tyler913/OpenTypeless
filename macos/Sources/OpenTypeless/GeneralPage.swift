@@ -365,6 +365,8 @@ private struct UpdatesSection: View {
             if !updater.isDevelopmentBuild {
                 Button(L("检查更新", "Check now")) { updater.checkNow() }
                     .buttonStyle(SheetLinkButtonStyle(style: .body))
+                    // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
+                    .padding(.trailing, Sheet.controlGap)
             }
         }
     }

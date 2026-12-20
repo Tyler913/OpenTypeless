@@ -53,6 +53,8 @@ public sealed class StylePage : PageBase
     private Snippet? _editing;
     /// <summary>What the editor holds, kept apart from its text boxes so a redraw of the list doesn't lose it.</summary>
     private string _draftTrigger = "", _draftExpansion = "";
+    /// <summary>The variables an expansion can hold (WO-94), listed under the editor's text while open.</summary>
+    private bool _showsVariables;
 
     /// <summary>
     /// Translation mode: on or off, the language dictations are translated into, and the key that switches a recording to
@@ -109,6 +111,14 @@ public sealed class StylePage : PageBase
         _snippetsFoot = new UndoFoot(_undo, SnippetsList);
         // The crowded-<lang>-style-undo.png snapshot shows the foot after one removal.
         if (UISnapshots.UndoSample is { } sample) _undo.ShowSample(UndoNotes.Removed(sample.Name), sample.List);
+        // style-snippets-<lang>.png (WO-94) shows its sample open in the editor, with the variables listed.
+        if (UISnapshots.SnippetEditing is { } snippetSample)
+        {
+            _editing = snippetSample;
+            _draftTrigger = snippetSample.Trigger;
+            _draftExpansion = snippetSample.Expansion;
+            _showsVariables = true;
+        }
         _undo.AttachKeys(this);
         _undo.Undone += OnUndone;
         // Round 11: a quiet sheet in two columns (SheetColumns). Left, the words: Vocabulary (an add field at the top, the
@@ -1028,8 +1038,11 @@ public sealed class StylePage : PageBase
         };
         var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
         arrow.VerticalAlignment = VerticalAlignment.Center;
-        // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant.
-        var expansion = TrimAudit.Expected(Ui.Text(Preview(snippet.Expansion), TextRole.Body, Ui.Secondary));
+        // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant. Its variables
+        // (WO-94) as tokens.
+        var preview = Preview(snippet.Expansion);
+        var expansion = TrimAudit.Expected(Ui.Text(preview, TextRole.Body, Ui.Secondary));
+        if (SnippetVariables.HasVariables(preview)) PreviewInlines(expansion, preview);
         expansion.VerticalAlignment = VerticalAlignment.Center;
         expansion.TextTrimming = TextTrimming.CharacterEllipsis;
         expansion.MaxLines = 1;
@@ -1074,6 +1087,71 @@ public sealed class StylePage : PageBase
         return line[..cut] + "…";
     }
 
+    /// <summary>The monospaced face of a variable's token (WO-94), as the Ask card's command lines.</summary>
+    private const string TokenFamily = "Cascadia Mono, Consolas";
+
+    /// <summary>
+    /// The preview with its variables (WO-94) as small tokens, as typed and not put in: monospaced, in ink. As macOS'
+    /// previewText (whose tokens also sit on the control fill, which a run can't have).
+    /// </summary>
+    private static void PreviewInlines(TextBlock block, string preview)
+    {
+        block.Text = "";
+        block.Inlines.Clear();
+        foreach (var (text, isVariable) in SnippetVariables.Segments(preview))
+        {
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = text };
+            if (isVariable)
+            {
+                run.FontFamily = new FontFamily(TokenFamily);
+                run.Foreground = Brand.InkBrush;
+            }
+            block.Inlines.Add(run);
+        }
+    }
+
+    /// <summary>
+    /// The variables a snippet's text can hold (WO-94, <see cref="SnippetVariables"/>): each as typed, and what it puts in.
+    /// Under the editor's text while its Variables is open. As macOS' SnippetVariablesList.
+    /// </summary>
+    private static Border SnippetVariablesList()
+    {
+        (string Token, string Meaning)[] entries =
+        [
+            ("{date}", L("今天的日期", "today's date")),
+            ("{time}", L("现在的时间", "the time")),
+            ("{weekday}", L("星期几", "the day of the week")),
+            ("{date:yyyy-MM-dd}", L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
+            ("{clipboard}", L("剪贴板里的文字", "the text on your clipboard")),
+            ("{cursor}", L("插入后光标停在这里", "where the cursor is left")),
+            ("{{", L("写出一个 {", "a { as it is")),
+        ];
+        var grid = new Grid { ColumnSpacing = Space.M, RowSpacing = Space.XS };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (var index = 0; index < entries.Length; index++)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var token = Ui.Text(entries[index].Token, TextRole.Caption, Brand.InkBrush);
+            token.FontFamily = new FontFamily(TokenFamily);
+            var meaning = Ui.Text(entries[index].Meaning, TextRole.Caption, Ui.Secondary, wrap: true);
+            Grid.SetRow(token, index);
+            Grid.SetRow(meaning, index);
+            Grid.SetColumn(meaning, 1);
+            grid.Children.Add(token);
+            grid.Children.Add(meaning);
+        }
+        var box = new Border
+        {
+            Background = Sheet.ControlFillBrush,
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            Padding = new Thickness(Space.M),
+            Child = grid,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, L("可以写在内容里的变量", "Variables you can use in the text"));
+        return box;
+    }
+
     /// <summary>A snippet being written: its trigger, its expansion (several lines if need be), and why it can't be saved yet.</summary>
     private FrameworkElement SnippetEditor(Snippet original, List<Snippet> snippets)
     {
@@ -1096,6 +1174,7 @@ public sealed class StylePage : PageBase
         ScrollViewer.SetVerticalScrollBarVisibility(expansion, ScrollBarVisibility.Auto);
         var taken = Ui.Text(L("已经有这个触发词了", "That trigger is already in use"), TextRole.Caption, Palette.Brush(Tint.Orange));
         taken.VerticalAlignment = VerticalAlignment.Center;
+        taken.TextWrapping = TextWrapping.WrapWholeWords;
         var cancel = new Button { Content = L("取消", "Cancel") };
         var save = new Button { Content = L("保存", "Save"), Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
 
@@ -1132,15 +1211,47 @@ public sealed class StylePage : PageBase
         };
         Update();
 
+        // WO-94: what can go in braces, behind a "?", as macOS' Variables.
+        var variablesList = SnippetVariablesList();
+        variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+        var variablesLabel = L("可以写在内容里的变量", "Variables you can use in the text");
+        var variables = new Button
+        {
+            Content = new StackPanel
+            {
+                Orientation = Orientation.Horizontal, Spacing = Space.XS,
+                Children = { Ui.Icon(Glyphs.Help, IconSize.Small, Ui.Secondary), Ui.Text(L("变量", "Variables"), TextRole.Caption, Ui.Secondary) },
+            },
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            Padding = new Thickness(Space.XS),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTipService.SetToolTip(variables, variablesLabel);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(variables, variablesLabel);
+        variables.Click += (_, _) =>
+        {
+            _showsVariables = !_showsVariables;
+            variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
+        };
+
+        // Variables, then why it can't be saved (in the room left, so it's never pushed out of sight), then the buttons.
         var footer = new Grid { ColumnSpacing = 8 };
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.Children.Add(variables);
+        Grid.SetColumn(taken, 1);
         footer.Children.Add(taken);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { cancel, save } };
-        Grid.SetColumn(buttons, 1);
+        Grid.SetColumn(buttons, 2);
         footer.Children.Add(buttons);
         // On the column's edges, as the rows (round 11).
-        return new StackPanel { Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M), Children = { SheetBox(trigger), expansion, footer } };
+        return new StackPanel
+        {
+            Spacing = 8, Padding = new Thickness(0, Space.M, 0, Space.M),
+            Children = { SheetBox(trigger), expansion, variablesList, footer },
+        };
     }
 
     /// <summary>

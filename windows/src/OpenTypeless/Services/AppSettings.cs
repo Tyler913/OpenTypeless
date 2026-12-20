@@ -1001,6 +1001,17 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         };
     }
 
+    /// <summary>
+    /// <c>style-snippets-&lt;lang&gt;.png</c> (WO-94): the snippets shown as <paramref name="samples"/>, as
+    /// <see cref="ShowCrowdedSamples"/> does; the action puts the user's back.
+    /// </summary>
+    public Action ShowSampleSnippets(List<Snippet> samples)
+    {
+        var saved = Snippets;
+        Snippets = samples;
+        return () => Snippets = saved;
+    }
+
     /// <summary>Common chat, mail and coding apps get the clean-up strength recommended for their kind (see <see cref="RecommendedApps"/>).</summary>
     public bool RecommendedAppSettings
     {

@@ -44,6 +44,24 @@ public class VocabularyEntryTests
         }
     }
 
+    /// <summary>WO-65: a pair applied to its own result changes nothing, so a clean-up that already followed the hint
+    /// isn't doubled ("Jim Smith Smith"). Only a chain of pairs is exempt (searched once).</summary>
+    [Fact]
+    public void ReplacingTwiceIsReplacingOnce()
+    {
+        var file = Fixture();
+        var shared = Pairs(file["pairs"]!);
+        foreach (var node in file["replace"]!.AsArray())
+        {
+            if (node!["idempotent"] is { } flag && !(bool)flag!) continue;
+            var pairs = node["pairs"] is { } own ? Pairs(own) : shared;
+            var once = VocabularyEntry.Replace((string)node["text"]!, pairs).Text;
+            var (twice, count) = VocabularyEntry.Replace(once, pairs);
+            Assert.True(string.Equals(once, twice, StringComparison.Ordinal), $"{node["id"]}: “{once}” became “{twice}”");
+            Assert.True(count == 0, $"{node["id"]}: {count} changes the second time");
+        }
+    }
+
     /// <summary>The hints get the written side; the pairs come out in order; a plain term is no pair.</summary>
     [Fact]
     public void TermsAndPairsOfAVocabulary()

@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-60: vocabulary entries, a term or a correction pair \"heard → written\", shared by the macOS and Windows tests (VocabularyEntry). `parse`: an entry as typed, and what it is (heard null for a plain term). `replace`: a dictation's text with the pairs put in, compared scalar by scalar, and how many places changed. A case without its own pairs uses the shared list.",
+  "_comment": "WO-60: vocabulary entries, a term or a correction pair \"heard → written\", shared by the macOS and Windows tests (VocabularyEntry). `parse`: an entry as typed, and what it is (heard null for a plain term). `replace`: a dictation's text with the pairs put in, compared scalar by scalar, and how many places changed. A case without its own pairs uses the shared list. WO-65: a pair is idempotent, applying it to its own result changes nothing (count 0), except where `idempotent` is false (a chain of pairs, which is searched once). A heard side that is part of its written side, with the written side standing there in full (matched the way a heard side is, a whole word at a Latin edge), is already written and left alone.",
   "pairs": [
     {
       "heard": "TypeList",
@@ -209,7 +209,8 @@
           "heard": "beta",
           "written": "gamma"
         }
-      ]
+      ],
+      "idempotent": false
     },
     {
       "id": "written side holds the heard side",
@@ -236,6 +237,110 @@
         {
           "heard": "Jim",
           "written": "James"
+        }
+      ]
+    },
+    {
+      "id": "already written by the clean-up",
+      "text": "ask Jim Smith",
+      "expected": "ask Jim Smith",
+      "count": 0,
+      "pairs": [
+        {
+          "heard": "jim",
+          "written": "Jim Smith"
+        },
+        {
+          "heard": "Jim",
+          "written": "James"
+        }
+      ]
+    },
+    {
+      "id": "already written, any case",
+      "text": "ask jim smith",
+      "expected": "ask jim smith",
+      "count": 0,
+      "pairs": [
+        {
+          "heard": "jim",
+          "written": "Jim Smith"
+        }
+      ]
+    },
+    {
+      "id": "written side ends with the heard side",
+      "text": "We use Claude Code and Visual Studio daily",
+      "expected": "We use Claude Code and Visual Studio daily",
+      "count": 0,
+      "pairs": [
+        {
+          "heard": "Code",
+          "written": "Claude Code"
+        },
+        {
+          "heard": "Studio",
+          "written": "Visual Studio"
+        }
+      ]
+    },
+    {
+      "id": "heard side alone next to the written side",
+      "text": "Code, then Claude Code",
+      "expected": "Claude Code, then Claude Code",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "Code",
+          "written": "Claude Code"
+        }
+      ]
+    },
+    {
+      "id": "written side only as part of a word",
+      "text": "jim smithers",
+      "expected": "Jim Smith smithers",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "jim",
+          "written": "Jim Smith"
+        }
+      ]
+    },
+    {
+      "id": "chinese already written",
+      "text": "我用通义千问写代码",
+      "expected": "我用通义千问写代码",
+      "count": 0,
+      "pairs": [
+        {
+          "heard": "通义",
+          "written": "通义千问"
+        }
+      ]
+    },
+    {
+      "id": "chinese heard side alone",
+      "text": "我用通义写代码，不是通义千问",
+      "expected": "我用通义千问写代码，不是通义千问",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "通义",
+          "written": "通义千问"
+        }
+      ]
+    },
+    {
+      "id": "latin written side inside chinese",
+      "text": "我用 Claude Code 写，也用code",
+      "expected": "我用 Claude Code 写，也用 Claude Code",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "code",
+          "written": "Claude Code"
         }
       ]
     },

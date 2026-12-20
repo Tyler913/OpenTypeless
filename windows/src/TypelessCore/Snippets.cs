@@ -85,7 +85,7 @@ public static class SnippetExpander
             var snippet = snippets[index];
             var keys = KeysOf(snippet.Trigger);
             if (keys.Length == 0 || snippet.Expansion.Trim().Length == 0) continue;
-            patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index));
+            patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index, asWords ? KeysOf(snippet.Expansion) : Array.Empty<string>()));
         }
         if (patterns.Count == 0 || text.Length == 0) return (text, 0);
         var clusters = Clusters(text);
@@ -109,6 +109,15 @@ public static class SnippetExpander
             foreach (var i in candidates)
             {
                 if (i < next || i + n > units.Count || !Found(pattern, i, units) || Array.IndexOf(claimed, true, i, n) >= 0) continue;
+                // Already written: the heard side is part of the written side standing there in full ("jim" in "Jim
+                // Smith", when the clean-up followed the hint). It's left as it is, and no other pair takes part of it.
+                var writtenAt = AlreadyWritten(pattern, i, units);
+                if (writtenAt >= 0)
+                {
+                    for (var w = writtenAt; w < writtenAt + pattern.Written.Length; w++) claimed[w] = true;
+                    next = i + n;
+                    continue;
+                }
                 for (var k = i; k < i + n; k++) claimed[k] = true;
                 matches.Add(new Match(units[i].Start, units[i + n - 1].End, pattern.Expansion));
                 next = i + n;
@@ -208,7 +217,37 @@ public static class SnippetExpander
 
     // MARK: Matching
 
-    private sealed record Pattern(string[] Keys, Piece Expansion, int Order);
+    /// <summary>
+    /// A trigger or heard side. <c>Written</c>: the written side as compared, for pairs (<c>asWords</c>); empty for
+    /// snippets. <c>Offsets</c>: where the heard side occurs inside the written side, when the written side is longer
+    /// ("jim" at 0 in "jim smith", "code" at 7 in "claude code"); empty when it doesn't, or the two are as long (a
+    /// case-only fix).
+    /// </summary>
+    private sealed class Pattern
+    {
+        public Pattern(string[] keys, Piece expansion, int order, string[] written)
+        {
+            Keys = keys;
+            Expansion = expansion;
+            Order = order;
+            Written = written;
+            var offsets = new List<int>();
+            if (written.Length > keys.Length)
+            {
+                for (var k = 0; k <= written.Length - keys.Length; k++)
+                {
+                    if (written.AsSpan(k, keys.Length).SequenceEqual(keys)) offsets.Add(k);
+                }
+            }
+            Offsets = [.. offsets];
+        }
+
+        public string[] Keys { get; }
+        public Piece Expansion { get; }
+        public int Order { get; }
+        public string[] Written { get; }
+        public int[] Offsets { get; }
+    }
 
     /// <summary>Where a trigger was found, in the text's characters.</summary>
     private readonly record struct Match(int Start, int End, Piece Expansion);
@@ -241,18 +280,38 @@ public static class SnippetExpander
         public bool EndsBlock { get; }
     }
 
-    private static bool Found(Pattern pattern, int i, List<Unit> units)
+    private static bool Found(Pattern pattern, int i, List<Unit> units) => Matches(pattern.Keys, i, units);
+
+    /// <summary>
+    /// <paramref name="keys"/> stand at <paramref name="i"/>, as a whole word at a Latin edge. A trigger that starts or
+    /// ends with a Latin letter or digit is a whole word there. Next to Chinese, Japanese or Korean (whose particles attach
+    /// to the word before) anything goes.
+    /// </summary>
+    private static bool Matches(string[] keys, int i, List<Unit> units)
     {
-        var n = pattern.Keys.Length;
+        var n = keys.Length;
+        if (n == 0 || i < 0 || i + n > units.Count) return false;
         for (var k = 0; k < n; k++)
         {
-            if (units[i + k].Key != pattern.Keys[k]) return false;
+            if (units[i + k].Key != keys[k]) return false;
         }
-        // A trigger that starts or ends with a Latin letter or digit is a whole word there. Next to Chinese, Japanese or
-        // Korean (whose particles attach to the word before) anything goes.
         if (IsLatinWord(units[i].Base) && i > 0 && IsLatinWord(units[i - 1].Base)) return false;
         if (IsLatinWord(units[i + n - 1].Base) && i + n < units.Count && IsLatinWord(units[i + n].Base)) return false;
         return true;
+    }
+
+    /// <summary>
+    /// Where the written side starts when the heard side found at <paramref name="i"/> is part of it, standing there in
+    /// full (matched the way the heard side is), or -1. Then putting the written side in again would double it: "Jim
+    /// Smith" → "Jim Smith Smith". So a pair applied twice gives what it gives once.
+    /// </summary>
+    private static int AlreadyWritten(Pattern pattern, int i, List<Unit> units)
+    {
+        foreach (var k in pattern.Offsets)
+        {
+            if (Matches(pattern.Written, i - k, units)) return i - k;
+        }
+        return -1;
     }
 
     /// <summary>The text's characters (grapheme clusters, as Swift's <c>Character</c>), each as compared.</summary>

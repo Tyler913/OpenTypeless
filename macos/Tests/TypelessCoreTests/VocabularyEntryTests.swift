@@ -23,6 +23,7 @@ import Testing
         let text: String
         let expected: String
         let count: Int
+        let idempotent: Bool?
     }
 
     private struct ProposalCase: Decodable {
@@ -72,6 +73,19 @@ import Testing
             let result = VocabularyEntry.replace(c.text, pairs: Self.corrections(c.pairs ?? file.pairs))
             #expect(Array(result.text.unicodeScalars) == Array(c.expected.unicodeScalars), "\(c.id): \(result.text)")
             #expect(result.count == c.count, "\(c.id): \(result.count) changes")
+        }
+    }
+
+    /// WO-65: a pair applied to its own result changes nothing, so a clean-up that already followed the hint isn't
+    /// doubled ("Jim Smith Smith"). Only a chain of pairs is exempt (searched once).
+    @Test func replacingTwiceIsReplacingOnce() throws {
+        let file = try Self.fixture()
+        for c in file.replace where c.idempotent != false {
+            let pairs = Self.corrections(c.pairs ?? file.pairs)
+            let once = VocabularyEntry.replace(c.text, pairs: pairs).text
+            let twice = VocabularyEntry.replace(once, pairs: pairs)
+            #expect(Array(twice.text.unicodeScalars) == Array(once.unicodeScalars), "\(c.id): \(once) became \(twice.text)")
+            #expect(twice.count == 0, "\(c.id): \(twice.count) changes the second time")
         }
     }
 

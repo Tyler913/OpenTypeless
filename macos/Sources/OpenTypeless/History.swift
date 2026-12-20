@@ -187,6 +187,14 @@ enum AppDataWrites {
     })
 }
 
+/// Where History's deleted dictations wait while their Undo lasts (WO-69, see `HistoryTrash`): `Trash` beside
+/// `Sessions`, so loading History and measuring its storage never see them. Emptied at quit and at launch.
+enum DeletedDictations {
+    static var trash: HistoryTrash {
+        HistoryTrash(folder: AppPaths.support.appendingPathComponent("Trash", isDirectory: true))
+    }
+}
+
 /// Every dictation is saved (audio + transcripts) so nothing is ever lost to a failure. What expires, by the
 /// retention setting and a cap on the recordings' total size, is decided by `HistoryPruning`: finished dictations
 /// lose their recording first and their text later; failed ones keep theirs for at least a month, so they can be
@@ -205,6 +213,8 @@ final class HistoryStore: ObservableObject {
     private var audioSizes: [String: Int64] = [:]
 
     private init() {
+        // What a delete left when the app last stopped without quitting (a crash): its Undo is long gone.
+        DeletedDictations.trash.empty()
         load()
         // Expiry is by age, so a menu-bar app that runs for days has to check on its own.
         retentionTimer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { _ in
@@ -245,6 +255,16 @@ final class HistoryStore: ObservableObject {
         if record.status == .done || record.status == .polishFailed { applyRetention() }
     }
 
+    /// The dictation deleted last, while its Undo lasts (WO-69): its folder waits in `DeletedDictations.trash` until
+    /// then. One at a time: another delete makes the one before it final.
+    @Published private(set) var undoable: DictationRecord?
+    private var undoTimer: Timer?
+
+    /// How long a delete can be undone.
+    static let undoSeconds: TimeInterval = 8
+
+    /// Deletes a dictation for good, at once: what the app itself throws away (a press too short to be speech, a file
+    /// whose transcription was cancelled). The user's Delete in History is `deleteWithUndo`.
     func delete(_ record: DictationRecord) {
         RecordingPlayer.shared.stop(recordID: record.id)
         records.removeAll { $0.id == record.id }
@@ -253,6 +273,57 @@ final class HistoryStore: ObservableObject {
         try? FileManager.default.removeItem(at: record.folder)
         audioSizes[record.id] = nil
         changeCount += 1
+    }
+
+    /// History's Delete: takes the dictation off History at once. Its folder (record and recording) is moved to the
+    /// trash, and deleted only when the Undo expires or the app quits; one that can't be moved is deleted at once, as
+    /// before, with no Undo.
+    func deleteWithUndo(_ record: DictationRecord) {
+        RecordingPlayer.shared.stop(recordID: record.id)
+        finishDelete()
+        records.removeAll { $0.id == record.id }
+        // A save still waiting would write the record back into a folder of its own.
+        AppDataWrites.queue.cancel(under: record.folder)
+        audioSizes[record.id] = nil
+        if DeletedDictations.trash.put(record.folder) {
+            undoable = record
+            let id = record.id
+            undoTimer = Timer.scheduledTimer(withTimeInterval: Self.undoSeconds, repeats: false) { _ in
+                Task { @MainActor in HistoryStore.shared.finishDelete(of: id) }
+            }
+        } else {
+            try? FileManager.default.removeItem(at: record.folder)
+        }
+        changeCount += 1
+    }
+
+    /// Brings back the dictation deleted last, record and recording, where it was by date; nil when its Undo has
+    /// expired or its folder couldn't be moved back.
+    @discardableResult
+    func undoDelete() -> DictationRecord? {
+        guard let record = undoable else { return nil }
+        undoTimer?.invalidate()
+        undoTimer = nil
+        undoable = nil
+        guard DeletedDictations.trash.restore(record.id, to: record.folder) else { return nil }
+        if !records.contains(where: { $0.id == record.id }) {
+            let index = records.firstIndex(where: { $0.date < record.date }) ?? records.count
+            records.insert(record, at: index)
+        }
+        // What a save cancelled by the delete would have written.
+        save(record)
+        changeCount += 1
+        return record
+    }
+
+    /// Makes the last delete final: its Undo expired (`id`: the one whose Undo did, so a later delete's isn't cut
+    /// short), or another delete came.
+    func finishDelete(of id: String? = nil) {
+        guard let record = undoable, id == nil || id == record.id else { return }
+        undoTimer?.invalidate()
+        undoTimer = nil
+        undoable = nil
+        DeletedDictations.trash.purge(record.id)
     }
 
     /// Encodes the record here, on the main thread, and leaves the writing to `AppDataWrites` (see `WriteQueue`): a

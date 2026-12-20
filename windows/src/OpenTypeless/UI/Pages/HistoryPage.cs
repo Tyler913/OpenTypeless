@@ -151,6 +151,11 @@ public sealed class HistoryPage : PageBase
     private readonly Border _detailCard = new() { BorderBrush = Sheet.HairlineBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
     private bool _syncing;
+    /// <summary>
+    /// "Dictation deleted · Undo" just above the detail's floating bar while the last delete can be undone (WO-69), in
+    /// the bar's acrylic; the empty state builds its own (<see cref="UndoBar"/>).
+    /// </summary>
+    private readonly Border _undoBar;
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
     private bool _confirming;
     private string? _selection;
@@ -188,6 +193,7 @@ public sealed class HistoryPage : PageBase
         };
         _list.ContainerContentChanging += OnContainerContentChanging;
         _list.SelectionChanged += OnSelectionChanged;
+        InstallListKeys();
         // The selected entry on the control's fill (round 11), no card; its corners are set on each row.
         var selectedFill = Sheet.ControlFillBrush;
         _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
@@ -214,7 +220,11 @@ public sealed class HistoryPage : PageBase
         var footer = Footer();
         Grid.SetRow(footer, 2);
         listPane.Children.Add(footer);
-        _detailCard.Child = _detailHost;
+        _undoBar = UndoBar();
+        // Over the detail's bar (its 40 and the 16 under it) and 8 above it.
+        _undoBar.Margin = new Thickness(Space.L, 0, Space.L, BarBand + Space.S);
+        _detailCard.Child = new Grid { Children = { _detailHost, _undoBar } };
+        RefreshUndo();
         _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MaxListWidth) });
         _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _panes.Children.Add(listPane);
@@ -239,6 +249,14 @@ public sealed class HistoryPage : PageBase
             _searchDelay.Stop();
             _searchDelay.Start();
         };
+        // Esc in the search box clears it and gives the keyboard back to the list (WO-69), as on macOS.
+        _search.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Windows.System.VirtualKey.Escape) return;
+            _search.Text = "";
+            FocusSelectedEntry();
+            e.Handled = true;
+        };
         _history.Changed += OnHistoryChanged;
         _files.Changed += Update;
         // Audio and video files dropped anywhere on the page are offered for transcribing.
@@ -262,6 +280,7 @@ public sealed class HistoryPage : PageBase
 
     private void OnHistoryChanged()
     {
+        RefreshUndo();
         Reindex();
         Update();
         // A search finds the new and changed dictations at once, without the pause.
@@ -744,6 +763,14 @@ public sealed class HistoryPage : PageBase
                 action,
             },
         };
+        // The last dictation deleted can still come back (WO-69): its Undo at the foot of the page, until it expires
+        // (History's change then builds this again without it).
+        if (ShowsUndo && _content.Content is FrameworkElement empty)
+        {
+            var undo = UndoBar();
+            undo.Margin = new Thickness(0, 0, 0, Space.L);
+            _content.Content = new Grid { Children = { empty, undo } };
+        }
     }
 
     /// <summary>The empty state's mark, as on macOS (an empty state's own size, not one of the IconSize steps).</summary>
@@ -766,6 +793,127 @@ public sealed class HistoryPage : PageBase
         }
         ShowDetail(entry?.Record);
     }
+
+    // MARK: Keyboard and Undo (WO-69)
+
+    /// <summary>
+    /// The list from the keyboard while it has the focus (WO-69), besides what a ListView does itself (↑/↓, Home/End,
+    /// Page Up/Down): Delete or Backspace deletes the selected dictation (with Undo; Ctrl+Z undoes), Ctrl+C copies its
+    /// text, Space plays or pauses its recording. Read before the list's items see the key (Space would select), and only
+    /// while the focus is in the list, so Ctrl+C in the search box or in the detail's text copies what is selected there.
+    /// </summary>
+    private void InstallListKeys()
+    {
+        _list.PreviewKeyDown += (_, e) =>
+        {
+            if (_list.SelectedItem is not Entry { Record: { } selected }) return;
+            var control = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Delete or Windows.System.VirtualKey.Back:
+                    DeleteWithUndo(selected);
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.C when control:
+                    if (selected.OutputText.Length > 0) TextInserter.CopyToClipboard(selected.OutputText);
+                    e.Handled = true;
+                    break;
+                case Windows.System.VirtualKey.Z when control:
+                    e.Handled = UndoDelete();
+                    break;
+                case Windows.System.VirtualKey.Space when !control:
+                    Play(selected);
+                    e.Handled = true;
+                    break;
+            }
+        };
+    }
+
+    /// <summary>Space on the list: plays or pauses the recording, while no dictation is recording (the microphone would hear it).</summary>
+    private void Play(DictationRecord record)
+    {
+        if (!record.IsPlayable || _controller.State != SessionPhase.Idle || XamlRoot == null) return;
+        if (RecordingPlayer.Shared.Toggle(record)) return;
+        _ = Exports.ShowDialog(XamlRoot, L("无法播放录音", "Couldn't play the recording"),
+                               L("录音文件已损坏或无法读取。", "The recording is damaged or can't be read."));
+    }
+
+    /// <summary>
+    /// Delete (the bar's button, Delete or Backspace on the list): the dictation goes at once, with "Dictation deleted ·
+    /// Undo" for <see cref="HistoryStore.UndoTime"/>, and the one below it (or above, at the end) is selected. A file
+    /// still being transcribed is cancelled first, from its own Cancel.
+    /// </summary>
+    private void DeleteWithUndo(DictationRecord record)
+    {
+        if (_files.IsActive(record.Id)) return;
+        var records = Filtered;
+        var index = records.FindIndex(r => r.Id == record.Id);
+        _selection = index < 0 ? null
+            : index + 1 < records.Count ? records[index + 1].Id
+            : index > 0 ? records[index - 1].Id : null;
+        var listHadFocus = _list.FocusState != FocusState.Unfocused || IsFocusWithin(_list);
+        _history.DeleteWithUndo(record);
+        if (listHadFocus) DispatcherQueue.TryEnqueue(FocusSelectedEntry);
+    }
+
+    /// <summary>Undo: the dictation deleted last comes back, record and recording, and is selected again.</summary>
+    private bool UndoDelete()
+    {
+        if (_history.Undoable is not { } deleted) return false;
+        // Selected before the store tells the page, so the list comes back with it selected.
+        _selection = deleted.Id;
+        return _history.UndoDelete() != null;
+    }
+
+    /// <summary>The selected entry takes the keyboard focus, so the arrows go on from it.</summary>
+    private void FocusSelectedEntry()
+    {
+        if (_closed || !ReferenceEquals(_listHost.Child, _list)) return;
+        if (_list.SelectedItem is { } item && _list.ContainerFromItem(item) is ListViewItem container)
+        {
+            container.Focus(FocusState.Keyboard);
+        }
+        else
+        {
+            _list.Focus(FocusState.Keyboard);
+        }
+    }
+
+    /// <summary>Whether the keyboard focus is on <paramref name="element"/> or inside it.</summary>
+    private bool IsFocusWithin(DependencyObject element)
+    {
+        if (XamlRoot == null) return false;
+        for (var node = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as DependencyObject; node != null;
+             node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, element)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>"Dictation deleted · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
+    private Border UndoBar()
+    {
+        var text = Ui.Text(L("听写已删除", "Dictation deleted"), TextRole.Body, Sheet.SecondaryBrush);
+        text.VerticalAlignment = VerticalAlignment.Center;
+        text.MaxLines = 1;
+        text.Margin = new Thickness(Space.S, 0, Space.XS, 0);
+        var undo = new Button { Content = L("撤销", "Undo") };
+        FloatingActionBar.Quiet(undo);
+        undo.Padding = RowAction.ButtonPadding;
+        undo.Click += (_, _) => UndoDelete();
+        var bar = FloatingActionBar.Make(Array.Empty<ICommandBarElement>());
+        bar.Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { text, undo } };
+        bar.HorizontalAlignment = HorizontalAlignment.Center;
+        bar.VerticalAlignment = VerticalAlignment.Bottom;
+        return bar;
+    }
+
+    /// <summary>Whether a delete can be undone now (or a snapshot shows that it can).</summary>
+    private bool ShowsUndo => _history.Undoable != null || UISnapshots.HistoryDeleted;
+
+    private void RefreshUndo() => _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -1645,13 +1793,8 @@ public sealed class HistoryPage : PageBase
         FloatingActionBar.Quiet(delete);
         delete.Padding = RowAction.ButtonPadding;
         Ui.Label(delete, L("删除", "Delete"));
-        delete.Click += async (_, _) =>
-        {
-            // Text alone goes straight away; a recording can't be got back, so that asks first.
-            if (record.HasAudio && !await ConfirmDelete(record)) return;
-            _selection = null;
-            _history.Delete(record);
-        };
+        // At once, recording too, with "Dictation deleted · Undo" over the bar instead of a confirmation (WO-69).
+        delete.Click += (_, _) => DeleteWithUndo(record);
         var separator = new Rectangle
         {
             Width = 1,
@@ -2054,38 +2197,6 @@ public sealed class HistoryPage : PageBase
         }
         return L($"共 {total}。{model} 没有按分钟的价格，无法预估费用。",
                  $"{total} in all. {model} has no per-minute price, so the cost can't be estimated.");
-    }
-
-    private async Task<bool> ConfirmDelete(DictationRecord record)
-    {
-        // One dialog at a time: a second ShowAsync while one is open would throw.
-        if (_confirming || XamlRoot == null) return false;
-        _confirming = true;
-        try
-        {
-            var dialog = new ContentDialog
-            {
-                XamlRoot = XamlRoot,
-                Title = L("删除这条听写？", "Delete this dictation?"),
-                Content = record.Status == DictationStatus.Failed
-                    ? L("这次听写还没转写成功，删除后录音也会删掉，无法再重试。",
-                        "It was never transcribed. Its recording is deleted too, so it can't be retried.")
-                    : L("录音也会一起删除，之后无法重新转写。",
-                        "Its recording is deleted too, so it can't be re-transcribed."),
-                PrimaryButtonText = L("删除", "Delete"),
-                CloseButtonText = L("取消", "Cancel"),
-                DefaultButton = ContentDialogButton.Close,
-            };
-            if (Application.Current.Resources.TryGetValue("DefaultContentDialogStyle", out var style) && style is Style dialogStyle)
-            {
-                dialog.Style = dialogStyle;
-            }
-            return await dialog.ShowAsync() == ContentDialogResult.Primary;
-        }
-        finally
-        {
-            _confirming = false;
-        }
     }
 }
 

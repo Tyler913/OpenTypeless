@@ -130,7 +130,10 @@ enum UISnapshots {
                 }
             }
             if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
-            if historyLong { try captureHistoryLong(language: language, controller: controller, dir: dir) }
+            if historyLong {
+                try captureHistoryLong(language: language, controller: controller, dir: dir)
+                try captureHistoryDeleted(language: language, controller: controller, dir: dir)
+            }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
                 // missing, and the rest of the live run goes on.
@@ -533,6 +536,21 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
+    }
+
+    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
+    /// WO-69); nothing is deleted.
+    nonisolated(unsafe) static var historyDeleted = false
+
+    /// `history-deleted-<lang>.png` (WO-69, with `--history-long`, en-light-used): History wide with the Undo note a
+    /// delete shows over the detail's bar. As Windows.
+    private static func captureHistoryDeleted(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        historyDeleted = true
+        defer { historyDeleted = false }
+        let navigation = SettingsNavigation()
+        navigation.page = .history
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-deleted-\(language.rawValue).png"))
     }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;

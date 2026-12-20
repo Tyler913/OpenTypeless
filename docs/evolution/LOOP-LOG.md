@@ -231,5 +231,11 @@ it as reference, was rejected (copied 7, unrelated 3, answered 1). Now such a pa
 were before they had a reference, and that answer goes through the guards as usual; the first one is billed with the
 rest. A correction across the seam then stays in the next part, as spoken. Both apps (`SegmentedPolish.retriedAlone` /
 `RetriedAlone`), with the tests changed to match; `--segmented` now writes each part's answer, and any set aside, to the
-private output. Version: **3.11.1** (bug fix).
+private output. Tyler ran the eval on this branch (Dec 20, flash-lite, $0.06): **11 of 14 pass** (was 1 of 14).
+11 parts were asked again on their own, and none of them went in as spoken for the reference any more. Left: two
+structured-layout cases where the part asked again came back as a compact list that keeps under 55% of the words
+(summarised, the guard is right: it drops what the speaker said), and `long-en-standup` keeps a plan the speaker
+withdrew. English kept 0.958 (was 0.996): "X of f" became "X(f)", "N plus one" "N+1", which is right; before, those
+parts went in as spoken. Total p50 1.78 s (was 0.99 s): a part asked again waits for a second request. Version:
+**3.11.1** (bug fix).
 

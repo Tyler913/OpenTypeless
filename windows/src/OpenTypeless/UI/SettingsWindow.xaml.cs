@@ -616,9 +616,17 @@ public sealed partial class SettingsWindow : Window
             var needed = pages.Contains(page);
             if (needed && item.InfoBadge == null)
             {
-                // An InfoBadge with neither a value nor an icon is a dot; the attention style sizes it as Fluent's.
+                // An InfoBadge with neither a value nor an icon is a dot. The attention style places it as Fluent's, and
+                // its own size makes it 8 × 8 as the status chip's dot and macOS' sidebar dot (WO-67: Fluent's 4 px dot
+                // was barely visible).
                 var badge = new InfoBadge { Background = Brand.WarningBrush };
                 if (Palette.Resource<Style?>("AttentionDotInfoBadgeStyle", null) is { } style) badge.Style = style;
+                badge.Width = StatusDot;
+                badge.Height = StatusDot;
+                badge.MinWidth = StatusDot;
+                badge.MinHeight = StatusDot;
+                badge.CornerRadius = new CornerRadius(StatusDot / 2);
+                badge.VerticalAlignment = VerticalAlignment.Center;
                 AutomationProperties.SetName(badge, name);
                 item.InfoBadge = badge;
                 AutomationProperties.SetItemStatus(item, name);

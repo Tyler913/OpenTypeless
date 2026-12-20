@@ -978,7 +978,26 @@ public sealed class AppSettings : INotifyPropertyChanged
         AppProfiles = profiles;
     }
 
-    public void RemoveAppProfile(string id) => AppProfiles = AppProfiles.Where(p => p.Id != id).ToList();
+    /// <summary>Removes the profile; what it returns puts the whole profile back (WO-68, <see cref="RestoreAppProfile"/>).</summary>
+    public UndoableRemoval<AppProfile>? RemoveAppProfile(string id)
+    {
+        var profiles = AppProfiles;
+        var removal = UndoableRemoval<AppProfile>.RemoveFirst(profiles, p => p.Id == id, DateTimeOffset.Now);
+        AppProfiles = profiles.Where(p => p.Id != id).ToList();
+        return removal;
+    }
+
+    /// <summary>
+    /// Undo for <see cref="RemoveAppProfile"/> (WO-68): the profile back at its place, preferences and all, unless it has
+    /// run out or the app has a profile again. Returns whether it went back.
+    /// </summary>
+    public bool RestoreAppProfile(UndoableRemoval<AppProfile> removal)
+    {
+        var profiles = AppProfiles;
+        if (removal.Restore(profiles, DateTimeOffset.Now, (a, b) => a.Id == b.Id || a.Matches(b.App)) is null) return false;
+        AppProfiles = profiles;
+        return true;
+    }
 
     // MARK: Model prices
 
@@ -1070,17 +1089,62 @@ public sealed class AppSettings : INotifyPropertyChanged
         return added;
     }
 
-    /// <summary>Removes a learned term from the vocabulary and makes sure it isn't learned again.</summary>
-    public void Forget(LearnedTerm term)
+    /// <summary>What <see cref="Forget"/> took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.</summary>
+    public sealed record ForgottenTerm(UndoableRemoval<LearnedTerm>? Learned, UndoableRemoval<string>? Entry, string Key, DateTimeOffset At);
+
+    /// <summary>
+    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
+    /// (<see cref="RestoreForgotten"/>, WO-68).
+    /// </summary>
+    public ForgottenTerm Forget(LearnedTerm term)
     {
+        var now = DateTimeOffset.Now;
         var key = term.Term.ToLowerInvariant();
-        LearnedTerms = LearnedTerms.Where(t => t.Term.ToLowerInvariant() != key).ToList();
+        var learned = LearnedTerms;
+        var removal = UndoableRemoval<LearnedTerm>.RemoveFirst(learned, t => t.Term.ToLowerInvariant() == key, now);
+        LearnedTerms = learned.Where(t => t.Term.ToLowerInvariant() != key).ToList();
         var forgotten = ForgottenTerms;
         if (!forgotten.Contains(key)) ForgottenTerms = [.. forgotten, key];
-        if (VocabularyList.Any(t => t.ToLowerInvariant() == key))
+        var list = VocabularyList;
+        var entry = UndoableRemoval<string>.RemoveFirst(list, t => t.ToLowerInvariant() == key, now);
+        if (entry is not null) Vocabulary = string.Join(", ", list.Where(t => t.ToLowerInvariant() != key));
+        return new ForgottenTerm(removal, entry, key, now);
+    }
+
+    /// <summary>
+    /// Undo for <see cref="Forget"/> (WO-68): the learned term back at its place, its vocabulary entry back at its own,
+    /// and the term learnable again. Returns whether anything went back (nothing does once it has run out).
+    /// </summary>
+    public bool RestoreForgotten(ForgottenTerm forgottenTerm)
+    {
+        var now = DateTimeOffset.Now;
+        if (now - forgottenTerm.At >= UndoableRemovals.Lifetime) return false;
+        var changed = false;
+        if (forgottenTerm.Learned is { } removal)
         {
-            Vocabulary = string.Join(", ", VocabularyList.Where(t => t.ToLowerInvariant() != key));
+            var learned = LearnedTerms;
+            if (removal.Restore(learned, now, (a, b) => a.Term.ToLowerInvariant() == b.Term.ToLowerInvariant()) is not null)
+            {
+                LearnedTerms = learned;
+                changed = true;
+            }
         }
+        if (forgottenTerm.Entry is { } entry)
+        {
+            var list = VocabularyList;
+            if (entry.Restore(list, now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is not null)
+            {
+                Vocabulary = string.Join(", ", list);
+                changed = true;
+            }
+        }
+        var forgotten = ForgottenTerms;
+        if (forgotten.Contains(forgottenTerm.Key))
+        {
+            ForgottenTerms = forgotten.Where(t => t != forgottenTerm.Key).ToList();
+            changed = true;
+        }
+        return changed;
     }
 
     /// <summary>
@@ -1174,7 +1238,27 @@ public sealed class AppSettings : INotifyPropertyChanged
         Snippets = snippets;
     }
 
-    public void DeleteSnippet(Snippet snippet) => Snippets = Snippets.Where(s => s.Id != snippet.Id).ToList();
+    /// <summary>Removes the snippet; what it returns puts it back (WO-68, <see cref="RestoreSnippet"/>).</summary>
+    public UndoableRemoval<Snippet>? DeleteSnippet(Snippet snippet)
+    {
+        var snippets = Snippets;
+        var removal = UndoableRemoval<Snippet>.RemoveFirst(snippets, s => s.Id == snippet.Id, DateTimeOffset.Now);
+        Snippets = snippets.Where(s => s.Id != snippet.Id).ToList();
+        return removal;
+    }
+
+    /// <summary>
+    /// Undo for <see cref="DeleteSnippet"/> (WO-68): the snippet back at its place, unless it has run out or its trigger
+    /// is taken again. Returns whether it went back.
+    /// </summary>
+    public bool RestoreSnippet(UndoableRemoval<Snippet> removal)
+    {
+        var snippets = Snippets;
+        var key = SnippetExpander.Key(removal.Item.Trigger);
+        if (removal.Restore(snippets, DateTimeOffset.Now, (a, b) => a.Id == b.Id || SnippetExpander.Key(a.Trigger) == key) is null) return false;
+        Snippets = snippets;
+        return true;
+    }
 
     /// <summary>Adds an imported file's new snippets (WO-62), leaving out ones whose trigger is already taken. Returns what it did.</summary>
     public AppImport.SnippetPlan ImportSnippets(IReadOnlyCollection<Snippet> imported)

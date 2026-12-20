@@ -471,9 +471,24 @@ final class AppSettings: ObservableObject {
         saveAppProfiles()
     }
 
-    func removeAppProfile(id: String) {
+    /// Removes the profile; what it returns puts the whole profile back (WO-68, `restoreAppProfile`).
+    @discardableResult
+    func removeAppProfile(id: String) -> UndoableRemoval<AppProfile>? {
+        let removal = UndoableRemoval<AppProfile>.remove(from: &appProfiles) { $0.id == id }
         appProfiles.removeAll { $0.id == id }
         saveAppProfiles()
+        return removal
+    }
+
+    /// Undo for `removeAppProfile` (WO-68): the profile back at its place, preferences and all, unless it has run out or
+    /// the app has a profile again. Returns whether it went back.
+    @discardableResult
+    func restoreAppProfile(_ removal: UndoableRemoval<AppProfile>) -> Bool {
+        var profiles = appProfiles
+        guard removal.restore(into: &profiles, isSame: { $0.id == $1.id || $0.matches($1.app) }) != nil else { return false }
+        appProfiles = profiles
+        saveAppProfiles()
+        return true
     }
 
     /// Set for the UI snapshots: the profiles shown are samples, and nothing about them is saved.
@@ -560,16 +575,60 @@ final class AppSettings: ObservableObject {
         return added
     }
 
-    /// Removes a learned term from the vocabulary and makes sure it isn't learned again.
-    func forget(_ learned: LearnedTerm) {
+    /// What `forget` took out (WO-68): the learned term, and the vocabulary's entry for it if there was one.
+    struct ForgottenTerm {
+        let learned: UndoableRemoval<LearnedTerm>?
+        let vocabulary: UndoableRemoval<String>?
+        let key: String
+    }
+
+    /// Removes a learned term from the vocabulary and makes sure it isn't learned again. What it returns undoes it
+    /// (`restoreForgotten`, WO-68).
+    @discardableResult
+    func forget(_ learned: LearnedTerm) -> ForgottenTerm {
         let key = learned.term.lowercased()
+        let removal = UndoableRemoval<LearnedTerm>.remove(from: &learnedTerms) { $0.term.lowercased() == key }
         learnedTerms.removeAll { $0.term.lowercased() == key }
         forgottenTerms.insert(key)
         UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
-        if vocabularyList.contains(where: { $0.lowercased() == key }) {
-            vocabulary = vocabularyList.filter { $0.lowercased() != key }.joined(separator: ", ")
+        var list = vocabularyList
+        let entry = UndoableRemoval<String>.remove(from: &list) { $0.lowercased() == key }
+        if entry != nil {
+            vocabulary = list.filter { $0.lowercased() != key }.joined(separator: ", ")
         }
         saveLearnedTerms()
+        return ForgottenTerm(learned: removal, vocabulary: entry, key: key)
+    }
+
+    /// Undo for `forget` (WO-68): the learned term back at its place, its vocabulary entry back at its own, and the term
+    /// learnable again. Returns whether anything went back (nothing does once it has run out).
+    @discardableResult
+    func restoreForgotten(_ forgotten: ForgottenTerm) -> Bool {
+        if let removedAt = forgotten.learned?.removedAt ?? forgotten.vocabulary?.removedAt,
+           Date().timeIntervalSince(removedAt) >= UndoableRemovals.lifetime {
+            return false
+        }
+        var changed = false
+        if let removal = forgotten.learned {
+            var terms = learnedTerms
+            if removal.restore(into: &terms, isSame: { $0.term.lowercased() == $1.term.lowercased() }) != nil {
+                learnedTerms = terms
+                saveLearnedTerms()
+                changed = true
+            }
+        }
+        if let entry = forgotten.vocabulary {
+            var list = vocabularyList
+            if entry.restore(into: &list, isSame: { $0.lowercased() == $1.lowercased() }) != nil {
+                vocabulary = list.joined(separator: ", ")
+                changed = true
+            }
+        }
+        if forgottenTerms.remove(forgotten.key) != nil {
+            UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
+            changed = true
+        }
+        return changed
     }
 
     /// Adds an imported file's new terms to the vocabulary, leaving out ones already in it (ignoring case) and ones
@@ -646,9 +705,25 @@ final class AppSettings: ObservableObject {
         saveSnippets()
     }
 
-    func deleteSnippet(_ snippet: Snippet) {
+    /// Removes the snippet; what it returns puts it back (WO-68, `restoreSnippet`).
+    @discardableResult
+    func deleteSnippet(_ snippet: Snippet) -> UndoableRemoval<Snippet>? {
+        let removal = UndoableRemoval<Snippet>.remove(from: &snippets) { $0.id == snippet.id }
         snippets.removeAll { $0.id == snippet.id }
         saveSnippets()
+        return removal
+    }
+
+    /// Undo for `deleteSnippet` (WO-68): the snippet back at its place, unless it has run out or its trigger is taken
+    /// again. Returns whether it went back.
+    @discardableResult
+    func restoreSnippet(_ removal: UndoableRemoval<Snippet>) -> Bool {
+        var list = snippets
+        let key = SnippetExpander.key(removal.item.trigger)
+        guard removal.restore(into: &list, isSame: { $0.id == $1.id || SnippetExpander.key($0.trigger) == key }) != nil else { return false }
+        snippets = list
+        saveSnippets()
+        return true
     }
 
     /// Adds an imported file's new snippets (WO-62), leaving out ones whose trigger is already taken. Returns what it did.

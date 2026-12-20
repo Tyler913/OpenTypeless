@@ -140,7 +140,10 @@ public sealed class UndoFoot : UserControl
         _message.TextTrimming = TextTrimming.CharacterEllipsis;
         _message.MaxLines = 1;
         _message.VerticalAlignment = VerticalAlignment.Center;
-        var icon = Ui.Icon(Glyphs.Undo, IconSize.Small, Sheet.SecondaryBrush);
+        // Glyphs.Undo is a Segoe glyph the bundled icon font (which Ui.Icon draws with) doesn't have: it drew a blank
+        // 16 px before the message (judge 14b). The font's own hooked arrow back is macOS' arrow.uturn.backward's shape,
+        // as on the Shortcut page.
+        var icon = Ui.Icon(Glyphs.Enter, IconSize.Small, Sheet.SecondaryBrush);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var dot = Ui.Text("·", TextRole.Detail, Sheet.SecondaryBrush);
         dot.VerticalAlignment = VerticalAlignment.Center;

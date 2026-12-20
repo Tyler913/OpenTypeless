@@ -421,7 +421,7 @@ public sealed class GeneralPage : PageBase
         _updates.Footer = manual != null && unclean != null ? manual + "\n" + unclean : manual ?? unclean;
         // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title, and the action that
         // fits it (Check now, Download…, Restart to update) before the switch (round 11, as macOS).
-        var check = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S };
+        var check = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap };
         if (UpdateAction() is { } action) check.Children.Add(action);
         check.Children.Add(Toggle(_settings.AutoCheckUpdates, on => _settings.AutoCheckUpdates = on));
         _updates.Body.Add(new CardRow
@@ -506,10 +506,10 @@ public sealed class GeneralPage : PageBase
                 download.Click += (_, _) => Updater.OpenInBrowser(update.PageUrl);
                 return download;
             case Updater.UpdatePhase.Idle or Updater.UpdatePhase.UpToDate or Updater.UpdatePhase.Failed when !_updater.IsDevelopmentBuild:
-                // A text link (round 11 §2), beside the switch.
-                // A text link has no edge of its own: twice the gap off the switch, not jammed against it (WO-63).
-                var checkNow = Sheet.Link(L("检查更新", "Check now"), _updater.CheckNow);
-                checkNow.Margin = new Thickness(-Space.XS, 0, Sheet.ControlGap - Space.XS, 0);
+                // A bordered button, as Download… and Restart to update in the same place (round 13c SF-10, 13b SF-5):
+                // as a text link it read as the switch's label rather than an action of its own. As macOS.
+                var checkNow = new Button { Content = L("检查更新", "Check now") };
+                checkNow.Click += (_, _) => _updater.CheckNow();
                 return checkNow;
             default:
                 return null;

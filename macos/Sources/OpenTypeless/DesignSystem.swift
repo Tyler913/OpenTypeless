@@ -1560,7 +1560,7 @@ struct SheetButtonStyle: ButtonStyle {
     }
 }
 
-/// A link-like action on a sheet ("Check now", "Project page"): text only, secondary, `primary` under the pointer. Its
+/// A link-like action on a sheet ("Show log", "Project page"): text only, secondary, `primary` under the pointer. Its
 /// text sits on its own edges (round 11a: it ended 4 pt inside the column's edge), the hit area 4 pt past them.
 struct SheetLinkButtonStyle: ButtonStyle {
     var style: TextStyle = .detail

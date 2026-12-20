@@ -371,7 +371,7 @@ public static class Sheet
     }
 
     /// <summary>
-    /// A link-like action at a row's end (§2: "Check now", "Project page"): text only, in the secondary colour. Its text
+    /// A link-like action at a row's end (§2: "Show log", "Project page"): text only, in the secondary colour. Its text
     /// sits on its own edges (round 11a: it ended 4 px inside the column's edge), the hit area 4 px past them.
     /// </summary>
     public static Button Link(string text, Action click)

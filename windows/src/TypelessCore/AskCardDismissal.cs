@@ -8,7 +8,7 @@ namespace TypelessCore;
 /// way when the answer landed doesn't count). That key or click goes where it was going; nothing but Esc is ever
 /// swallowed. With no input at all, the card goes <see cref="IdleLifetime"/> after the answer (or after the last click
 /// inside it). A click inside the card keeps it. The answer stays in History either way. The app feeds it the low-level
-/// hooks' keys and clicks (observed only) and a timer's ticks, and closes the card quietly when an input says
+/// hooks' keys and clicks (observed only), a timer's ticks and wheel turns over the card (<see cref="Activity"/>), and closes the card quietly when an input says
 /// <see cref="Outcome.Close"/>. Times are seconds on any one clock. The same as the macOS app's, with shared cases in
 /// <c>testdata/ask-dismiss-cases.json</c>. Not thread-safe: the UI thread's.
 /// </summary>
@@ -91,6 +91,14 @@ public sealed class AskCardDismissal
         if (time < _answeredAt + Grace) return Outcome.Stays;
         Current = Phase.Hidden;
         return new Outcome(true, false);
+    }
+
+    /// <summary>Something at <paramref name="time"/> shows the user is still reading the card, such as a scroll over it
+    /// (WO-90): the idle clock starts again, as with a click inside. It never closes the card.</summary>
+    public void Activity(double time)
+    {
+        if (Current != Phase.Answered) return;
+        _activeAt = Math.Max(_activeAt, time);
     }
 
     /// <summary>The time is <paramref name="time"/>: closes the card once it has had no input for <see cref="IdleLifetime"/>.</summary>

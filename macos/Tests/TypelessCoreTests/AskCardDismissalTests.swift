@@ -54,6 +54,7 @@ import Testing
                 case "begin": machine.begin()
                 case "answer": machine.answerComplete(at: step.at)
                 case "closed": machine.closed()
+                case "scroll": machine.activity(at: step.at)
                 case "key":
                     outcome = machine.keyElsewhere(at: step.at, isEscape: step.escape ?? false, isAskKey: step.ask ?? false)
                 case "mouse": outcome = machine.mouseDown(at: step.at, insideCard: step.inside ?? false)

@@ -120,9 +120,10 @@ import Testing
             let result = SnippetExpander.expand(text, with: snippets, variables: context)
             #expect(Self.same(result.text, SnippetExpander.expand(text, with: snippets)) && result.caretFromEnd == 0)
         }
-        let marked = SnippetVariables.expand("a{cursor}\u{FDD0}b{clipboard}", now: SnippetVariables.Moment(year: 2026, month: 1, day: 1, hour: 0, minute: 0),
-                                             language: "en", clipboard: "\u{FDD0}")
-        #expect(!marked.text.unicodeScalars.contains("\u{FDD0}"))
+        let marker = String(SnippetVariables.marker)
+        let marked = SnippetVariables.expand("a{cursor}" + marker + "b{clipboard}", now: SnippetVariables.Moment(year: 2026, month: 1, day: 1, hour: 0, minute: 0),
+                                             language: "en", clipboard: marker)
+        #expect(!marked.text.unicodeScalars.contains(SnippetVariables.marker))
     }
 
     @Test func weekdaysAreGregorian() {

@@ -22,7 +22,7 @@ public enum SnippetVariables {
 
     /// Stands for `{cursor}` while the snippets go into the text around them (a noncharacter, which no transcript or
     /// clipboard holds once `clean` has had it).
-    static let marker: Unicode.Scalar = "\u{FDD0}"
+    static let marker = Unicode.Scalar(0xFDD0 as UInt32)!  // a literal "\u{FDD0}" is refused by Swift
 
     /// A wall-clock moment, in the time zone the text goes in: what the date variables write.
     public struct Moment: Equatable, Sendable {

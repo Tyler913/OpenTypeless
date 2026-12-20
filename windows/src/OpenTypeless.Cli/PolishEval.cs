@@ -17,7 +17,10 @@ public static class PolishEval
     public sealed record Job(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("round")] int Round,
-        [property: JsonPropertyName("plan")] EvaluationPlan Plan);
+        [property: JsonPropertyName("plan")] EvaluationPlan Plan,
+        // What the job may cost at most: the plan's bound, or with `--segmented` one such bound for each part and two more
+        // (a part's request is never larger than the whole transcript's, nor is the layout's).
+        [property: JsonPropertyName("upperBoundUSD")] double UpperBoundUsd);
 
     public sealed record Result(
         [property: JsonPropertyName("id")] string Id,
@@ -86,6 +89,10 @@ public static class PolishEval
             // Every case is a question asked by voice (see AskCommand), about its `selection` when it has one, and its
             // answer is checked as one (PolishCase.AskFailures): eval/ask-cases.json.
             var asks = args.Contains("--ask");
+            // Every case goes through the app's own long-dictation path (SegmentedPolish.Run: parts, the text around each,
+            // per-part guards, layout again) instead of one request: eval/polish-long.json.
+            var segmented = args.Contains("--segmented");
+            if (segmented && asks) throw ApiException.BadResponse("--segmented and --ask don't go together");
             // Opt-in: `--key-from-credential-store` uses the key saved by the app instead of the environment.
             var key = args.Contains("--key-from-credential-store") || args.Contains("--key-from-keychain")
                 ? Credentials.Load().GetValueOrDefault("openrouter", "")
@@ -163,6 +170,7 @@ public static class PolishEval
             }
 
             var jobs = new List<Job>();
+            var caseOptionsByJob = new List<PolishOptions>();
             // Latin-style rotation per case AND round, all requests sequential on a reused connection.
             for (var round = 1; round <= rounds; round++)
             {
@@ -186,14 +194,16 @@ public static class PolishEval
                         {
                             throw ApiException.BadResponse("input crosses unbudgeted price tier");
                         }
-                        jobs.Add(new Job(c.Id, round, plan));
+                        var bound = segmented ? plan.UpperBoundUsd * (SegmentedPolish.Parts(c.Input).Count + 2) : plan.UpperBoundUsd;
+                        jobs.Add(new Job(c.Id, round, plan, bound));
+                        caseOptionsByJob.Add(caseOptions);
                     }
                 }
             }
             if (dryRun)
             {
                 Save(jobs, outPath);
-                Cli.Log($"dry-run: {jobs.Count} requests, conservative upper ${jobs.Sum(j => j.Plan.UpperBoundUsd):0.000000}");
+                Cli.Log($"dry-run: {jobs.Count} requests, conservative upper ${jobs.Sum(j => j.UpperBoundUsd):0.000000}");
                 return 0;
             }
             if (Value("--budget-ledger") is not { } ledgerPath
@@ -205,14 +215,18 @@ public static class PolishEval
             }
             if (File.Exists(outPath)) throw ApiException.BadResponse("output exists; use a new stage filename to avoid losing evidence");
             using var budget = new EvaluationBudget(ledgerPath, budgetLimit);
-            budget.Check(jobs.Sum(j => j.Plan.UpperBoundUsd), future);
+            budget.Check(jobs.Sum(j => j.UpperBoundUsd), future);
             var results = new List<Result>();
             Save(results, outPath);
-            foreach (var job in jobs)
+            for (var jobIndex = 0; jobIndex < jobs.Count; jobIndex++)
             {
+                var job = jobs[jobIndex];
                 var c = cases.First(x => x.Id == job.Id);
-                var reservation = budget.Reserve(job.Plan.UpperBoundUsd, future);
-                var attempt = await client.EvaluatePolish(job.Plan);
+                var reservation = budget.Reserve(job.UpperBoundUsd, future);
+                var partFailures = new List<string>();
+                var attempt = segmented
+                    ? await SegmentedAttempt(c.Input, new PolishRoute(client, caseOptionsByJob[jobIndex]), partFailures)
+                    : await client.EvaluatePolish(job.Plan);
                 // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say; for a
                 // question, an answer's too (plain, brief, no preamble or refusal, in the asked language).
                 var failures = asks ? c.AskFailures(attempt.Output, attempt.RawOutput) : c.Failures(attempt.Output);
@@ -221,6 +235,8 @@ public static class PolishEval
                 var translation = asks ? null : TranslationTarget.From(c.TranslateTo);
                 var rejected = asks
                     ? AskCommand.Fallback(attempt.Output)
+                    : segmented
+                    ? null // judged part by part, as the app does (partFailures)
                     : translation is null
                     ? Prompts.Fallback(c.Input, attempt.Output, truncated: false, c.Context, strength)
                     : Prompts.TranslationFallback(c.Input, attempt.Output, truncated: false, translation);
@@ -228,6 +244,7 @@ public static class PolishEval
                 {
                     failures.Add($"the app would reject it: {fallback.ToString().ToLowerInvariant()}");
                 }
+                failures.AddRange(partFailures);
                 if (attempt.Truncated) failures.Add("truncated");
                 if (attempt.Error != null) failures.Add("request error; see private attempt");
                 // English kept and similarity measure a clean-up against its transcript, which a translation isn't.
@@ -248,6 +265,51 @@ public static class PolishEval
             Cli.Log($"evaluation stopped: {error.Message}");
             return 1;
         }
+    }
+
+    /// <summary>
+    /// One case through the app's long-dictation path: the joined text as the output, the parts' answers' cost (null when
+    /// any was only estimated, so the budget keeps its bound), and in <paramref name="failures"/> every part that would go
+    /// in as spoken.
+    /// </summary>
+    private static async Task<EvaluationAttempt> SegmentedAttempt(string transcript, PolishRoute route, List<string> failures)
+    {
+        var attempt = new EvaluationAttempt();
+        try
+        {
+            var result = await SegmentedPolish.Run(transcript, route, null);
+            attempt.Output = result.Text;
+            attempt.RawOutput = result.Text;
+            attempt.Seconds = result.TotalSeconds;
+            attempt.FirstTokenSeconds = result.FirstTokenSeconds;
+            attempt.Provider = $"{result.Parts.Count} parts" + (result.Relaid ? ", laid out again" : "");
+            var usages = result.Answers.Select(a => a.Result.Usage).ToList();
+            var costs = usages.Select(u => u is { Estimated: false } ? u.Cost : null).ToList();
+            attempt.Usage = new EvaluationUsage
+            {
+                PromptTokens = usages.Sum(u => u?.InputTokens ?? 0),
+                CompletionTokens = usages.Sum(u => u?.OutputTokens ?? 0),
+                Cost = costs.Any(x => x is null) ? null : costs.Sum(x => x!.Value),
+            };
+            attempt.FinishReason = result.Parts.Any(p => p.Answer?.Result.Truncated == true) ? "length" : "stop";
+            for (var i = 0; i < result.Parts.Count; i++)
+            {
+                var part = result.Parts[i];
+                if (part.Fallback is { } fallback)
+                {
+                    failures.Add($"part {i + 1} of {result.Parts.Count} would go in as spoken: {fallback.ToString().ToLowerInvariant()}");
+                }
+                else if (part.Answer is null)
+                {
+                    failures.Add($"part {i + 1} of {result.Parts.Count} got no answer");
+                }
+            }
+        }
+        catch (Exception error)
+        {
+            attempt.Error = error.Message;
+        }
+        return attempt;
     }
 
     /// <summary>

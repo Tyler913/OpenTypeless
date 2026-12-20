@@ -3182,14 +3182,14 @@ extension Translations {
     "fr": "Si vous corrigez un mot mal reconnu après le collage (par exemple TypeList → Typeless), il est ajouté au vocabulaire quand vous quittez le champ ou envoyez. Si le champ peut être lu, son texte est comparé ; sinon, les touches pressées après le collage sont suivies, mais pas le texte saisi avec une méthode de saisie chinoise, japonaise ou coréenne. Seules les corrections de sonorité proche sont apprises, jamais les reformulations, les nombres modifiés ou les remplacements de mots courants. Tout reste sur ce PC.",
     "de": "Wenn du nach dem Einfügen ein falsch erkanntes Wort korrigierst (etwa TypeList → Typeless), wird es beim Verlassen des Felds oder beim Senden ins Vokabular übernommen. Lässt sich das Feld lesen, wird sein Text verglichen; sonst werden die Tasten verfolgt, die du nach dem Einfügen drückst – nicht aber Text, der mit einer chinesischen, japanischen oder koreanischen Eingabemethode getippt wird. Gelernt werden nur ähnlich klingende Korrekturen, nie Umformulierungen, geänderte Zahlen oder normale Wortwechsel. Alles bleibt auf diesem PC."
   },
-  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.": {
-    "ja": "カンマまたは改行で区切ります（人名、製品名、プロジェクト名など）。対応する文字起こしモデルには綴りのヒントとして渡し、整形時にもこの表記で認識ミスを修正します。",
-    "ko": "쉼표나 줄바꿈으로 구분합니다(이름, 제품, 프로젝트 등). 이를 지원하는 음성 인식 모델에는 철자 힌트로 전달되고, 다듬기 단계에서도 이 표기로 인식 오류를 고칩니다.",
-    "es": "Separados por comas o líneas: nombres, productos, proyectos. Los modelos de voz a texto que lo admiten los reciben como pistas de ortografía, y la limpieza usa estas grafías para corregir errores de reconocimiento.",
-    "pt": "Separados por vírgula ou linha: nomes, produtos, projetos. Os modelos de voz para texto que aceitam recebem esses termos como dicas de grafia, e a limpeza usa essas grafias para corrigir erros de reconhecimento.",
-    "ru": "Через запятую или с новой строки: имена, продукты, проекты. Модели распознавания речи, которые это поддерживают, получают их как подсказки написания, а очистка использует это написание, чтобы исправлять ошибки распознавания.",
-    "fr": "Séparés par des virgules ou des retours à la ligne : noms, produits, projets. Les modèles de transcription qui l’acceptent les reçoivent comme indications d’orthographe, et le nettoyage utilise ces graphies pour corriger les erreurs de reconnaissance.",
-    "de": "Durch Kommas oder Zeilenumbrüche getrennt: Namen, Produkte, Projekte. Spracherkennungsmodelle, die das unterstützen, bekommen sie als Schreibhinweise, und die Bereinigung korrigiert mit diesen Schreibweisen Erkennungsfehler."
+  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.": {
+    "ja": "カンマまたは改行で区切ります（人名、製品名、プロジェクト名など）。対応する文字起こしモデルには綴りのヒントとして渡し、整形時にもこの表記で認識ミスを修正します。「TypeList → Typeless」のように書くと、左側として認識された語を常に右側の表記に置き換えます。",
+    "ko": "쉼표나 줄바꿈으로 구분합니다(이름, 제품, 프로젝트 등). 이를 지원하는 음성 인식 모델에는 철자 힌트로 전달되고, 다듬기 단계에서도 이 표기로 인식 오류를 고칩니다. “TypeList → Typeless”처럼 쓰면 왼쪽처럼 인식된 말을 항상 오른쪽 표기로 바꿉니다.",
+    "es": "Separados por comas o líneas: nombres, productos, proyectos. Los modelos de voz a texto que lo admiten los reciben como pistas de ortografía, y la limpieza usa estas grafías para corregir errores de reconocimiento. Escribe «TypeList → Typeless» para reemplazar siempre lo que se oyó por tu grafía.",
+    "pt": "Separados por vírgula ou linha: nomes, produtos, projetos. Os modelos de voz para texto que aceitam recebem esses termos como dicas de grafia, e a limpeza usa essas grafias para corrigir erros de reconhecimento. Escreva “TypeList → Typeless” para sempre substituir o que foi ouvido pela sua grafia.",
+    "ru": "Через запятую или с новой строки: имена, продукты, проекты. Модели распознавания речи, которые это поддерживают, получают их как подсказки написания, а очистка использует это написание, чтобы исправлять ошибки распознавания. Напишите «TypeList → Typeless», чтобы услышанное всегда заменялось вашим написанием.",
+    "fr": "Séparés par des virgules ou des retours à la ligne : noms, produits, projets. Les modèles de transcription qui l’acceptent les reçoivent comme indications d’orthographe, et le nettoyage utilise ces graphies pour corriger les erreurs de reconnaissance. Écrivez « TypeList → Typeless » pour toujours remplacer ce qui a été entendu par votre graphie.",
+    "de": "Durch Kommas oder Zeilenumbrüche getrennt: Namen, Produkte, Projekte. Spracherkennungsmodelle, die das unterstützen, bekommen sie als Schreibhinweise, und die Bereinigung korrigiert mit diesen Schreibweisen Erkennungsfehler. Schreib „TypeList → Typeless“, damit das Gehörte immer durch deine Schreibweise ersetzt wird."
   },
   "Your vocabulary is sent to this model as spelling hints": {
     "ja": "語彙を綴りのヒントとしてこのモデルに渡します",
@@ -5998,6 +5998,33 @@ extension Translations {
     "ru": "Добавить термин",
     "fr": "Ajouter un terme",
     "de": "Begriff hinzufügen"
+  },
+  "Add a term, or heard → written": {
+    "ja": "語句を追加、または 聞き取り → 正しい表記",
+    "ko": "단어 추가 또는 인식된 말 → 올바른 표기",
+    "es": "Añade un término, u oído → escrito",
+    "pt": "Adicione um termo, ou ouvido → escrito",
+    "ru": "Добавьте термин или услышанное → верное",
+    "fr": "Ajoutez un terme, ou entendu → écrit",
+    "de": "Begriff hinzufügen oder Gehörtes → Geschriebenes"
+  },
+  "replaces “{0}”": {
+    "ja": "「{0}」を置き換え",
+    "ko": "“{0}”을(를) 바꿈",
+    "es": "reemplaza «{0}»",
+    "pt": "substitui “{0}”",
+    "ru": "заменяет «{0}»",
+    "fr": "remplace « {0} »",
+    "de": "ersetzt „{0}“"
+  },
+  "Always replace “{0}” with {1}": {
+    "ja": "今後「{0}」を常に {1} に置き換える",
+    "ko": "앞으로 “{0}”을(를) 항상 {1}(으)로 바꾸기",
+    "es": "Reemplazar siempre «{0}» por {1}",
+    "pt": "Sempre substituir “{0}” por {1}",
+    "ru": "Всегда заменять «{0}» на {1}",
+    "fr": "Toujours remplacer « {0} » par {1}",
+    "de": "„{0}“ immer durch {1} ersetzen"
   },
   "Remove {0}": {
     "ja": "{0} を削除",

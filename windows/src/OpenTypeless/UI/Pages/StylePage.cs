@@ -22,10 +22,10 @@ public sealed class StylePage : PageBase
     private readonly CardSection _vocabulary = new()
     {
         Title = L("专有名词 / 词汇表", "Vocabulary"),
-        Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
-                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
+        Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
+                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling."),
     };
-    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条", "Add a term") };
+    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条，或 听成的 → 正确写法", "Add a term, or heard → written") };
     /// <summary>
     /// The add field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill,
     /// an accent edge while it has the focus; what couldn't go in under it.
@@ -466,13 +466,20 @@ public sealed class StylePage : PageBase
     /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, faint at rest (it
     /// is the row's only control, round-11a judge) and full while the pointer is over the row or the ✕ has the focus.
     /// </summary>
+    /// <remarks>A correction pair (WO-60) shows its written side, with what it replaces under it.</remarks>
     private CardRow TermRow(string term, int index)
     {
+        var entry = VocabularyEntry.Parse(term);
         var remove = IconButton(Glyphs.Cancel, L($"移除 {term}", $"Remove {term}"));
         ToolTipService.SetToolTip(remove, L($"移除 {term}", $"Remove {term}"));
         remove.Opacity = TermRemoveRestOpacity;
         remove.Click += (_, _) => RemoveTerm(index);
-        var row = new CardRow { Title = term, Trailing = remove };
+        var row = new CardRow
+        {
+            Title = entry.Term,
+            Subtitle = entry.Heard is { } heard ? L($"替换“{heard}”", $"replaces “{heard}”") : null,
+            Trailing = remove,
+        };
         var hovering = false;
         row.PointerEntered += (_, _) =>
         {
@@ -646,12 +653,41 @@ public sealed class StylePage : PageBase
         date.VerticalAlignment = VerticalAlignment.Center;
         var forget = IconButton(Glyphs.Cancel, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         forget.Click += (_, _) => _settings.Forget(learned);
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
+        // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
+        if (Proposal(learned) is { } proposal)
+        {
+            var label = L($"以后总把“{proposal.Heard}”换成 {proposal.Corrected}", $"Always replace “{proposal.Heard}” with {proposal.Corrected}");
+            var replace = IconButton(Glyphs.ArrowRight, label);
+            ToolTipService.SetToolTip(replace, label);
+            replace.Click += (_, _) =>
+            {
+                _settings.AddReplacement(proposal.Heard, proposal.Corrected);
+                replace.Visibility = Visibility.Collapsed;
+            };
+            trailing.Children.Add(replace);
+        }
+        trailing.Children.Add(forget);
         return new CardRow
         {
             Glyph = Glyphs.Dictionary, Title = learned.Term,
             Subtitle = L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date, forget } },
+            Trailing = trailing,
         };
+    }
+
+    /// <summary>
+    /// The newest of a learned term's misheard forms that could always be replaced by it (WO-60), unless the vocabulary
+    /// already has that pair.
+    /// </summary>
+    private Correction? Proposal(LearnedTerm learned)
+    {
+        var pairs = _settings.VocabularyReplacements
+            .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
+            .ToHashSet();
+        return Enumerable.Reverse(learned.HeardAs)
+            .Select(heard => CorrectionLearner.ProposedPair(heard, learned.Term, OpenTypeless.Native.SpellChecker.IsCommonWord))
+            .FirstOrDefault(pair => pair != null && !pairs.Contains((pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant())));
     }
 
     // MARK: Clean-up strength

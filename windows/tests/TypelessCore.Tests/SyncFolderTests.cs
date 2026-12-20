@@ -204,6 +204,122 @@ public class SyncFolderTests
     }
 
     [Fact]
+    public void KeptVersionsMatchSharedCases()
+    {
+        // WO-86: what General › Sync folder lists, newest change first, with the text each value shows.
+        var cases = Cases()["kept"]!.AsArray();
+        Assert.True(cases.Count >= 2);
+        foreach (var item in cases)
+        {
+            var name = item!["name"]!.GetValue<string>();
+            var platform = item["platform"]!.GetValue<string>();
+            var listed = new JsonArray();
+            foreach (var version in SyncFolder.KeptVersions(Entries(item["entries"]!.AsObject()), platform))
+            {
+                listed.Add(new JsonObject
+                {
+                    ["id"] = version.Id,
+                    ["name"] = version.Name,
+                    ["current"] = version.Current is null ? null : SyncFolder.KeptText(version.Collection, version.Current),
+                    ["kept"] = SyncFolder.KeptText(version.Collection, version.Kept),
+                    ["device"] = version.Device,
+                    ["keptAt"] = version.KeptAt,
+                    ["updatedAt"] = version.UpdatedAt,
+                });
+            }
+            Assert.True(JsonNode.DeepEquals(item["expected"], listed), $"{name}: {listed.ToJsonString()}");
+        }
+    }
+
+    [Fact]
+    public void KeptChoicesMatchSharedCases()
+    {
+        // WO-86: Use this → the kept value wins on every computer at the next sync; Dismiss → replaced is gone there, the
+        // value unchanged.
+        static JsonObject LiveJson(SyncFolder.Plan plan)
+        {
+            var live = new JsonObject();
+            foreach (var (collection, items) in plan.Live)
+                live[collection] = new JsonArray(items.Select(i => (JsonNode)i.Value.DeepClone()).ToArray());
+            return live;
+        }
+        var cases = Cases()["keptChoices"]!.AsArray();
+        Assert.True(cases.Count >= 3);
+        foreach (var item in cases)
+        {
+            var name = item!["name"]!.GetValue<string>();
+            var platform = item["platform"]!.GetValue<string>();
+            var device = item["device"]!.GetValue<string>();
+            var now = item["now"]!.GetValue<long>();
+            var snapshot = Snapshot(item["snapshot"]!.AsObject());
+            var state = Entries(item["state"]!.AsObject());
+            var choice = item["choice"]!;
+            var id = choice["id"]!.GetValue<string>();
+            var version = SyncFolder.KeptVersions(state, platform).Single(v => v.Id == id);
+            if (choice["kind"]!.GetValue<string>() == "use")
+                snapshot = SyncFolder.UseKept(version, snapshot, platform);
+            else
+                state = SyncFolder.DismissKept(new Dictionary<string, long> { [id] = choice["updatedAt"]?.GetValue<long>() ?? version.UpdatedAt },
+                                               state, device, now);
+            // The folder holds what this computer last synced.
+            var folder = Entries(item["state"]!.AsObject());
+            var plan = SyncFolder.MakePlan(snapshot, state, [folder], device, platform, now);
+            var expected = item["expected"]!;
+            Assert.True(JsonNode.DeepEquals(expected["live"], LiveJson(plan)), $"{name}: live {LiveJson(plan).ToJsonString()}");
+            var entries = EntriesJson(plan.Entries);
+            Assert.True(JsonNode.DeepEquals(expected["entries"], entries), $"{name}: entries {entries.ToJsonString()}");
+            Assert.True(expected["kept"]!.GetValue<int>() == SyncFolder.KeptVersions(plan.State, platform).Count, $"{name}: kept here");
+            // Another computer's next sync.
+            var other = item["other"]!;
+            var otherPlatform = other["platform"]!.GetValue<string>();
+            var otherPlan = SyncFolder.MakePlan(Snapshot(other["snapshot"]!.AsObject()), Entries(other["state"]!.AsObject()), [plan.Entries],
+                                                other["device"]!.GetValue<string>(), otherPlatform, other["now"]!.GetValue<long>());
+            Assert.True(JsonNode.DeepEquals(other["expected"]!["live"], LiveJson(otherPlan)), $"{name}: other's live {LiveJson(otherPlan).ToJsonString()}");
+            Assert.True(other["expected"]!["kept"]!.GetValue<int>() == SyncFolder.KeptVersions(otherPlan.State, otherPlatform).Count, $"{name}: kept there");
+            // The value the chosen version settled on is the same in both files.
+            Assert.True(JsonNode.DeepEquals(SyncFolder.Json(plan.Entries[version.Collection][version.Key])["value"],
+                                            SyncFolder.Json(otherPlan.Entries[version.Collection][version.Key])["value"]), $"{name}: same value");
+        }
+    }
+
+    [Fact]
+    public void AtMostFiftyKeptVersionsAreListedTheRestCounted()
+    {
+        var snippets = new Dictionary<string, SyncFolder.Entry>();
+        for (var i = 0; i < 62; i++)
+        {
+            var trigger = $"s{i:D2}";
+            snippets[trigger] = new SyncFolder.Entry(SyncFolder.SnippetValue(trigger, "new"), 1000 + i, "mac", 0,
+                                                     new JsonObject { ["device"] = "win", ["updatedAt"] = 500, ["value"] = SyncFolder.SnippetValue(trigger, "old") });
+        }
+        var versions = SyncFolder.KeptVersions(new Dictionary<string, Dictionary<string, SyncFolder.Entry>> { ["snippets"] = snippets }, "Windows");
+        Assert.Equal(62, versions.Count);
+        var (listed, more) = SyncFolder.ListedKept(versions);
+        Assert.Equal(SyncFolder.KeptListLimit, listed.Count);
+        Assert.Equal(12, more);
+        // Newest first.
+        Assert.Equal("s61", listed[0].Key);
+        Assert.Equal("s12", listed[^1].Key);
+    }
+
+    [Fact]
+    public void DeviceNamesAreKeptInTheFileAndReadBack()
+    {
+        var extra = new JsonObject { ["future"] = 1 };
+        var named = SyncFolder.NamingDevice(extra, "win-1", "  Office-PC \n");
+        named = SyncFolder.NamingDevice(named, "mac-1", "Ada’s MacBook Pro");
+        named = SyncFolder.NamingDevice(named, "mac-1", "Ada’s MacBook Air");
+        named = SyncFolder.NamingDevice(named, "pc-2", "   ");
+        Assert.Equal(1, named["future"]!.GetValue<int>());
+        Assert.Null(extra[SyncFolder.DevicesField]);
+        var text = SyncFolder.Encode(new SyncFolder.SyncFile([], named));
+        var names = SyncFolder.DeviceNames(SyncFolder.Read(text).File!.Extra);
+        Assert.Equal(new Dictionary<string, string> { ["win-1"] = "Office-PC", ["mac-1"] = "Ada’s MacBook Air" }, names);
+        Assert.Equal(SyncFolder.DeviceNameLimit, SyncFolder.DeviceNames(SyncFolder.NamingDevice([], "x", new string('a', 100)))["x"].Length);
+        Assert.Empty(SyncFolder.DeviceNames(new JsonObject { ["devices"] = "nope" }));
+    }
+
+    [Fact]
     public void CanonicalTextIsTheSameOnBothPlatforms()
     {
         var value = new JsonObject { ["b"] = new JsonArray(1, true, null), ["a"] = "x\"y\\z\u0001é" };

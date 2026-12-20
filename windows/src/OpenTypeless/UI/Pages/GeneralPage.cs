@@ -49,12 +49,12 @@ public sealed class GeneralPage : PageBase
     private readonly FolderSync _sync = FolderSync.Shared;
     private readonly CardRow _syncRow = new()
     {
-        Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"),
+        Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"), DetailBelow = true,
         Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
                  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it."),
     };
-    /// <summary>Whether the sync row's buttons are the ones for a folder picked (null before they're made).</summary>
-    private bool? _syncButtonsForFolder;
+    /// <summary>Whether the sync row's buttons are the ones for a folder picked, and with Review… (null before they're made).</summary>
+    private (bool Folder, bool Review)? _syncButtonsFor;
 
     public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
     {
@@ -318,7 +318,10 @@ public sealed class GeneralPage : PageBase
         _sync.StatusChanged -= RefreshSync;
     }
 
-    /// <summary>The sync row: Choose Folder…, or Stop Syncing and Change Folder…; the folder and the last sync under the title.</summary>
+    /// <summary>
+    /// The sync row: Choose Folder…, or (Review…,) Stop Syncing and Change Folder…; the folder and the last sync under the
+    /// title and the buttons, across the row (WO-89).
+    /// </summary>
     private void RefreshSync()
     {
         if (_closed) return;
@@ -326,12 +329,24 @@ public sealed class GeneralPage : PageBase
         var sample = UISnapshots.SyncSample;
         var shownFolder = sample?.Folder ?? _sync.Folder;
         var hasFolder = shownFolder is not null;
-        if (_syncButtonsForFolder != hasFolder)
+        // "… · 1 older version kept", with Review… among the buttons, while the last sync went well and kept any (WO-86, WO-89).
+        var keptSample = UISnapshots.SyncKeptSample;
+        var kept = keptSample?.Versions ?? _sync.Kept;
+        var synced = sample is not null || _sync.Kind == FolderSync.StatusKind.Synced;
+        var keptShown = hasFolder && synced && kept.Count > 0;
+        if (_syncButtonsFor != (hasFolder, keptShown))
         {
-            _syncButtonsForFolder = hasFolder;
+            _syncButtonsFor = (hasFolder, keptShown);
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap };
             if (hasFolder)
             {
+                if (keptShown)
+                {
+                    var review = new Button { Content = L("查看…", "Review…") };
+                    review.Click += (_, _) => { _ = ShowKept(); };
+                    ToolTipService.SetToolTip(review, L("保留的旧版本", "Older versions kept"));
+                    buttons.Children.Add(review);
+                }
                 var stop = new Button { Content = L("停止同步", "Stop Syncing") };
                 stop.Click += (_, _) => _sync.StopSyncing();
                 var change = new Button { Content = L("更换文件夹…", "Change Folder…") };
@@ -351,20 +366,15 @@ public sealed class GeneralPage : PageBase
         var status = sample is { } canned
             ? SyncStatusLine(FolderSync.StatusKind.Synced, canned.At, canned.Changes, null, now)
             : SyncStatusLine(_sync.Kind, _sync.SyncedAt, _sync.RecentChanges, _sync.Failure, now);
-        // "… · 1 older version kept", then the row's "Show" link, while the last sync went well and kept any (WO-86).
-        var keptSample = UISnapshots.SyncKeptSample;
-        var kept = keptSample?.Versions ?? _sync.Kept;
-        var synced = sample is not null || _sync.Kind == FolderSync.StatusKind.Synced;
-        var keptShown = hasFolder && synced && kept.Count > 0;
+        var rest = (status is { } line ? " · " + line : "") + (keptShown ? " · " + KeptLine(kept.Count) : "");
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
-            ? SyncFolderLabel(folder) + (status is { } line ? " · " + line : "") + (keptShown ? " · " + KeptLine(kept.Count) : "")
+            ? SyncFolderLabel(folder) + rest
             : L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
                 "Shares vocabulary, snippets and app settings with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
-        (string Label, Action Action)? showLink = null;
-        if (keptShown) showLink = (L("查看", "Show"), () => { _ = ShowKept(); });
-        _syncRow.SubtitleLink = showLink;
+        // The full path in the tooltip and the accessible name (WO-89).
+        _syncRow.DetailTip = shownFolder is { } fullFolder ? fullFolder + rest : null;
     }
 
     /// <summary>"1 older version kept", "3 older versions kept".</summary>
@@ -399,17 +409,48 @@ public sealed class GeneralPage : PageBase
         }
     }
 
-    /// <summary>The folder as it's shown: under OneDrive as "OneDrive\Notes", else its path.</summary>
+    /// <summary>
+    /// The folder as the row shows it (WO-89), short, as on macOS: under a known cloud folder by that folder's name
+    /// ("OneDrive › OpenTypeless", "Dropbox › OpenTypeless", "OneDrive › … › OpenTypeless" deeper down), otherwise its last
+    /// two parts ("Sync › OpenTypeless"). The full path is the row's tooltip and accessible name.
+    /// </summary>
     private static string SyncFolderLabel(string folder)
     {
+        var trimmed = folder.TrimEnd('\\', '/');
         foreach (var variable in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
         {
             if (Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } root) continue;
-            var trimmed = root.TrimEnd('\\');
-            if (string.Equals(folder, trimmed, StringComparison.OrdinalIgnoreCase)) return "OneDrive";
-            if (folder.StartsWith(trimmed + "\\", StringComparison.OrdinalIgnoreCase)) return "OneDrive\\" + folder[(trimmed.Length + 1)..];
+            var cloud = root.TrimEnd('\\', '/');
+            if (cloud.Length == 0) continue;
+            if (string.Equals(trimmed, cloud, StringComparison.OrdinalIgnoreCase)) return "OneDrive";
+            if (trimmed.StartsWith(cloud + "\\", StringComparison.OrdinalIgnoreCase))
+                return FolderUnder("OneDrive", trimmed[(cloud.Length + 1)..].Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries));
         }
-        return folder;
+        var parts = trimmed.Split(new[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 0; i < parts.Length; i++)
+        {
+            if (CloudName(parts[i]) is { } name) return FolderUnder(name, parts[(i + 1)..]);
+        }
+        // "C:\Sync" is short already; "C:\Users\Ada\Sync\OpenTypeless" → "Sync › OpenTypeless".
+        return parts.Length <= 2 ? folder : parts[^2] + " › " + parts[^1];
+    }
+
+    /// <summary>"OneDrive", "OneDrive › Notes", "OneDrive › Work › Notes", "OneDrive › … › Notes".</summary>
+    private static string FolderUnder(string cloud, string[] rest) => rest.Length switch
+    {
+        0 => cloud,
+        1 or 2 => cloud + " › " + string.Join(" › ", rest),
+        _ => cloud + " › … › " + rest[^1],
+    };
+
+    /// <summary>The cloud service a folder of this name is the root of ("OneDrive - Contoso" → "OneDrive"), or null.</summary>
+    private static string? CloudName(string part)
+    {
+        if (part.Equals("OneDrive", StringComparison.OrdinalIgnoreCase) || part.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase)) return "OneDrive";
+        if (part.Equals("Dropbox", StringComparison.OrdinalIgnoreCase) || part.StartsWith("Dropbox (", StringComparison.OrdinalIgnoreCase)) return "Dropbox";
+        if (part.Equals("iCloudDrive", StringComparison.OrdinalIgnoreCase) || part.Equals("iCloud Drive", StringComparison.OrdinalIgnoreCase)) return "iCloud Drive";
+        if (part.Equals("Google Drive", StringComparison.OrdinalIgnoreCase) || part.Equals("My Drive", StringComparison.OrdinalIgnoreCase)) return "Google Drive";
+        return null;
     }
 
     /// <summary>How the last sync went: "Synced 2 min ago: 3 added, 1 updated".</summary>

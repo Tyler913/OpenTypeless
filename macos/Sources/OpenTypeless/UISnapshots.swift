@@ -668,7 +668,8 @@ enum UISnapshots {
                  to: dir.appendingPathComponent("general-sync-on-\(language.rawValue).png"))
 
         // WO-86: `general-sync-kept-<lang>.png`, the same row once the last sync kept older versions ("… · 4 older
-        // versions kept · Show"), with the list Show opens over the page, as a sheet. Made-up versions, never synced.
+        // versions kept", and Review… among the buttons, WO-89), with the list Review… opens over the page, as a sheet.
+        // Made-up versions, never synced.
         syncKeptSample = keptSample()
         defer { syncKeptSample = nil }
         let keptPage = SettingsNavigation()

@@ -662,7 +662,8 @@ public static class UISnapshots
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, generalName));
 
             // WO-86: general-sync-kept-<lang>.png, the same row once the last sync kept older versions ("… · 4 older
-            // versions kept · Show"), with the list Show opens over the page. Made-up versions, never synced.
+            // versions kept", and Review… among the buttons, WO-89), with the list Review… opens over the page. Made-up
+            // versions, never synced.
             SyncKeptSample = KeptSample();
             window.Navigate(SettingsPage.Home);
             await Task.Delay(300);

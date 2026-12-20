@@ -8834,14 +8834,14 @@ extension Translations {
     "fr": "Anciennes versions conservées",
     "de": "Aufbewahrte ältere Versionen"
   },
-  "Show": {
-    "ja": "表示",
-    "ko": "보기",
-    "es": "Mostrar",
-    "pt": "Mostrar",
-    "ru": "Показать",
-    "fr": "Afficher",
-    "de": "Anzeigen"
+  "Review…": {
+    "ja": "確認…",
+    "ko": "검토…",
+    "es": "Revisar…",
+    "pt": "Revisar…",
+    "ru": "Просмотреть…",
+    "fr": "Anciennes versions…",
+    "de": "Ältere Versionen…"
   },
   "Snippet “{0}”": {
     "ja": "スニペット「{0}」",

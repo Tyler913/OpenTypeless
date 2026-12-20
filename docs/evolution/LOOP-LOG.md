@@ -33,3 +33,14 @@ Orders:
   HUD 8.0/8.0, Performance 7.5/7.5, Accuracy 7.0/7.0, Features 7.5/7.5. Review: `reviews/round-13a-judge.md`.
 - Next orders: `work-orders/round-13.md`, WO-52..58 (fixes, pictures, performance, eval, locale), WO-59..62 (no-sound
   warning, correction pairs, media pause, import from other apps).
+
+### Judge 13b (PR 100: WO-50..56, WO-58)
+
+- Scores (macOS / Windows, Δ vs 13a): Home 8.25/7.5 (+0.25/0), General 8.75/8.25 (+0.25/+0.25), Shortcut 8.5/7.0
+  (+0.5/−0.5), Vocabulary & Style 8.25/7.75 (+0.75/+0.75), Apps 8.25/7.75 (+0.25/+0.25), Providers 8.25/7.75
+  (+0.75/+0.75), Models 8.5/7.75 (0/−0.25), History 8.0/7.75 (+1.0/+0.75), Scratchpad/panel 7.75/7.75 (+0.25/+0.25),
+  Onboarding 8.25/8.0 (+0.25/+0.5), HUD 8.0/8.0, Performance 8.0/8.0 (+0.5/+0.5), Accuracy 7.0/7.0, Features 7.5/7.5.
+  Averages 8.09 / 7.70. Review: `reviews/round-13b-judge.md`.
+- Every order's claim holds; no regression from 3.0.1. WO-55's new default-size and Windows two-column pictures expose
+  shipped bugs: row titles broken per letter beside segmented controls (Windows Send key / Clean up with AI, mac fr),
+  Home mode titles cut at 1180. Must-fix: those two, Windows fr narrow spend caption, version bump to 3.1.0.

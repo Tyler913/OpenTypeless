@@ -4217,6 +4217,15 @@ extension Translations {
     "fr": "Dictée supprimée",
     "de": "Diktat gelöscht"
   },
+  "{0} dictations deleted": {
+    "ja": "{0} 件の音声入力を削除しました",
+    "ko": "받아쓰기 {0}개를 삭제했습니다",
+    "es": "{0} dictados eliminados",
+    "pt": "{0} ditados excluídos",
+    "ru": "Удалено диктовок: {0}",
+    "fr": "{0} dictées supprimées",
+    "de": "{0} Diktate gelöscht"
+  },
   "A modifier on its own can't be used here — add a key to it.": {
     "ja": "修飾キー単独はここでは使えません。ほかのキーと組み合わせてください。",
     "ko": "보조 키 하나만으로는 여기서 쓸 수 없습니다. 다른 키와 함께 누르세요.",

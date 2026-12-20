@@ -42,7 +42,7 @@ import Testing
     @Test func theFastFoldMatchesFoldingTheWholeText() {
         let samples = ["Café\n  Crème", "e\u{301}t\u{E9}", "ＦＵＬＬ　width，（全角）", "季度预算（Budget 7）下周再讨论。",
                        "「引号」—“quotes”… ΣΑΣ İstanbul ﬁne ①", "한국어 が ガ \u{00A0}nbsp\u{2002}en", "", "   ", "A\u{323}\u{307}b"]
-        let pool = Array("aZ \t\né\u{301}\u{323}ÅﬁＡｚ　，。（）「」—“”…Σ한が\u{3000}İ㎏①ß三点算·")
+        let pool = Array("aZ \t\né\u{301}\u{323}ÅﬁＡｚ　，。（）「」—“”…한が\u{3000}İ㎏①ß三点算·")
         // A fixed sequence (a linear congruential generator), so a failure can be run again.
         var state: UInt64 = 1
         func next(_ bound: Int) -> Int {

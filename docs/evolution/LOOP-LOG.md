@@ -104,3 +104,15 @@ Version: **3.3.0** (a new feature, UI touch-ups).
 - WO-65's SF-3 fix missed the Home tile caption: Windows fr narrow still breaks "$U / S".
 - Orders: `work-orders/round-14.md`, WO-67…72 (fixes, can run in parallel), WO-73 (eval, was WO-57), WO-74 (early
   clean-up for long dictations), WO-75 (ask by voice), WO-76 (sync folder), WO-77 (code-aware names, behind an eval).
+
+### What landed (3.4.0, PR 103)
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-67 | Amounts never break inside ("0,14 $US"); macOS Models price on two lines; "30%" without a space in en/zh/ja/ko (linted); Windows row titles no longer leave one word alone because of the hidden "?"; 8 px warning dot; AltGr notes only when an installed layout has AltGr | fix |
+| WO-68 | Undo for removing vocabulary terms, learned terms, snippets and app profiles (8 s foot, ⌘Z / Ctrl+Z); one ✕ style; shared `UndoableRemoval` + `UndoFoot` | UI |
+| WO-69 | History from the keyboard (↑/↓, Home/End, ⌘C/Ctrl+C, ⌫/Delete, Space plays); Delete moves the dictation to a trash with "Dictation deleted · Undo" instead of a dialog; files go for good after 8 s, the next delete or quit | UI |
+| WO-70 | "No sound from Realtek Audio" (device names stripped of "Microphone (…)", ®, ™ before any cut); panel Translate tile shows its keys; Scratchpad note titles on two lines | fix |
+| WO-71 | Providers › Remove has a 10 s Undo, the key is deleted only after it; API Key and Base URL aligned; "Paste your API key" placeholder; a saved key shown as "•••• 3f9a ✓ Saved" | fix |
+
+Version: **3.4.0** (Undo across the app, keyboard History, fixes).

@@ -130,3 +130,13 @@ Judge 14b scored 3.4.0 at macOS 8.50 / Windows 8.29 (`reviews/round-14b-judge.md
 | WO-79 | History deletes stack: a second delete no longer makes the first permanent, each has its own 8 s, Undo restores newest first; Windows ignores Delete auto-repeat (holding Delete wiped several); a dictation being recorded or processed can't be deleted; ⌘Z by character, not key position (⌘W on AZERTY/QWERTZ was swallowed); ⌘Z after adding a term undoes the removal; History and Providers take ⌘Z / Ctrl+Z page-wide; picking a provider whose removal is pending cancels it; Windows Providers swaps one row instead of redrawing; Windows Undo glyph drawn | fix |
 
 Version: **3.4.1**.
+
+3.4.1 merged as PR 104 (Dec 20).
+
+## 3.5.0 (PR 105): one Undo
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-78 | One Undo on Vocabulary & Style, Apps, History and Providers: 10 s everywhere, one `UndoNote` look (arrow, message, ·, accent Undo), verb-first wording ("Removed “Neovim”", "Deleted 3 dictations"), ⌘Z / Ctrl+Z page-wide through one `PageUndoKeys`, a stack per page; an Undo lasts its 10 s across page switches and window close, ends only by time or quit (DESIGN.md); `providers-removed-en.png` | UI |
+
+Version: **3.5.0** (UI change across four pages).

@@ -258,7 +258,7 @@ extension PipelineTests {
                                              onSpeculation: { announcements.add($0) })
         pipeline.append(LatencyAudio.tone(2) + LatencyAudio.silence(0.5))
         // As long as `speakingAgainDropsTheSpeculation` gives its speculation to come back.
-        try await Task.sleep(nanoseconds: 700_000_000)
+        try await Task.sleep(nanoseconds: 1_500_000_000)
         #expect(sent.all.isEmpty)
         pipeline.append(LatencyAudio.tone(1))
         let text = try await pipeline.finish()
@@ -278,8 +278,9 @@ extension PipelineTests {
         let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"),
                                              onSpeculation: { announcements.add($0) })
         LatencyAudio.feed(pipeline, LatencyAudio.tone(2) + LatencyAudio.silence(0.5))
-        // Long enough for the speculation to come back and be announced.
-        try await Task.sleep(nanoseconds: 700_000_000)
+        // Long enough for the speculation (answered in 0.2 s) to come back and be announced, with room for a busy runner:
+        // CI's Intel machines ran it late once the early clean-up's tests ran beside it.
+        try await Task.sleep(nanoseconds: 1_500_000_000)
         LatencyAudio.feed(pipeline, LatencyAudio.tone(1))
         let text = try await pipeline.finish()
 

@@ -103,12 +103,13 @@ final class MockChatServer: URLProtocol {
     }
 
     @Test func slowPrimaryIsOvertakenByBackup() async throws {
-        MockChatServer.reset(["primary": .init(delay: 2, text: "A"), "backup": .init(text: "B")])
+        // The primary's delay leaves the backup room on a busy runner (CI's Intel machines): it still answers well before.
+        MockChatServer.reset(["primary": .init(delay: 4, text: "A"), "backup": .init(text: "B")])
         let outcome = try await HedgedPolish.run(transcript: "x", primary: MockChatServer.route("primary"),
                                                  backup: MockChatServer.route("backup"), hedgeDelay: 0.2)
         #expect(outcome.result.text == "B")
         #expect(outcome.usedBackup && outcome.model == "backup")
-        #expect(outcome.totalSeconds < 1.5)
+        #expect(outcome.totalSeconds < 3)
         // The primary's request was sent, then cancelled: what it read is estimated and billed with the answer.
         #expect(outcome.cancelled.map(\.model) == ["primary"])
         #expect(outcome.cancelled.first?.usage.estimated == true)

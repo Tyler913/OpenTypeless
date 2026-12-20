@@ -576,7 +576,7 @@ public sealed class PopoverWindow : Window
     /// A mode tile: its 16 px glyph in its page's hue (filled while on; the lifted hue in Dark, <see cref="Hue.Glyph"/>),
     /// the title in Body on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in Caption on
     /// one; at least 52 tall, the row growing with a title of two lines. On, it stands on its page's hue at 13 % with a
-    /// filled check in that hue at its end (round 9b judge: the soft selection alone barely told it from the others); off,
+    /// filled check in that hue in its top corner (round 9b judge: the soft selection alone barely told it from the others); off,
     /// on the panel's module fill. No ring: a 2 px ink ring read as the keyboard focus (round 13b SF-12, WO-64), except
     /// in high contrast, where the theme's strong stroke says it. Narrator reads the title, then On or Off (or Clean-up's
     /// strength) and the caption.
@@ -603,11 +603,15 @@ public sealed class PopoverWindow : Window
         content.Children.Add(text);
         if (isOn)
         {
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            // The check sits in the tile's corner, over the padding, so it takes no width from the title (the same as
+            // macOS, round 13c MF-1, where beside the title it broke German "Bereinigung" as "Bereinigun / g").
             var check = Ui.Icon(Glyphs.Completed, IconSize.Small, hue, filled: true);
-            check.VerticalAlignment = VerticalAlignment.Center;
+            check.HorizontalAlignment = HorizontalAlignment.Right;
+            check.VerticalAlignment = VerticalAlignment.Top;
+            check.Margin = new Thickness(0, -(Space.S - Space.XS), -(Space.M - Space.XS), 0);
+            check.IsHitTestVisible = false;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            Grid.SetColumn(check, 2);
+            Grid.SetColumnSpan(check, 2);
             content.Children.Add(check);
         }
         Brush HueFill(double alpha) => hueColor is { } tint
@@ -623,7 +627,8 @@ public sealed class PopoverWindow : Window
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Center,
+            // Stretched, so the check's corner is the tile's even when the row grows; the glyph and text center themselves.
+            VerticalContentAlignment = VerticalAlignment.Stretch,
             MinHeight = ModeTileHeight,
             Padding = new Thickness(Space.M + 1 - edge, Space.S + 1 - edge, Space.M + 1 - edge, Space.S + 1 - edge),
             CornerRadius = new CornerRadius(Radius.Overlay),

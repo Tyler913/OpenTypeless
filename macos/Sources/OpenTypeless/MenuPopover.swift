@@ -471,7 +471,7 @@ private struct PanelModeTile: View {
 /// What a mode tile shows: its glyph 16 in its page's hue (filled while on; the lifted hue in Dark, `HueGlyph`), the title
 /// in `body` on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in `caption` on one; at
 /// least 52 tall, growing with a title of two lines. On, it stands on its page's hue at 13 % with a filled check in that
-/// hue at its end (round 9b judge: the soft selection alone was 1.05:1 off the others in Light); off, on the panel's
+/// hue in its top corner (round 9b judge: the soft selection alone was 1.05:1 off the others in Light); off, on the panel's
 /// module fill. No ring: a 1.5-pt ink ring read as the keyboard focus (round 13b SF-12, WO-64). With Increase Contrast
 /// on, the ring comes back, since the fill may not show.
 private struct PanelModeTileFace: View {
@@ -502,16 +502,22 @@ private struct PanelModeTileFace: View {
                 Text(caption).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if isOn {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .foregroundStyle(hue)
-                    .accessibilityHidden(true)
-            }
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, minHeight: PanelMetrics.modeTile, maxHeight: .infinity, alignment: .leading)
+        // The check sits in the tile's corner, over the padding, so it takes no width from the title (round 13c MF-1:
+        // beside the title it broke German "Bereinigung" as "Bereinigun / g").
+        .overlay(alignment: .topTrailing) {
+            if isOn {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.icon(IconSize.small, weight: .semibold))
+                    .foregroundStyle(hue)
+                    .padding(Space.xs)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
         .background(shape.fill(isOn ? hue.opacity(hovering ? 0.18 : 0.13) : Color.primary.opacity(hovering ? 0.08 : 0.05)))
         .overlay {
             if isOn, contrast == .increased {

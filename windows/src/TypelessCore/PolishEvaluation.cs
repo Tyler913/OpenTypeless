@@ -105,7 +105,9 @@ public sealed record EvaluationPlan(
     [property: JsonPropertyName("inputTokenBound")] int InputTokenBound,
     [property: JsonPropertyName("outputTokenBound")] int OutputTokenBound,
     /// <summary>The request carries text around the cursor, so its output is cleaned of that as the app's is.</summary>
-    [property: JsonPropertyName("sentContext")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SentContext = false);
+    [property: JsonPropertyName("sentContext")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool SentContext = false,
+    /// <summary>The request asks a question (see <see cref="AskCommand"/>), so its output is cleaned up as an answer.</summary>
+    [property: JsonPropertyName("ask")][property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Ask = false);
 
 public sealed partial class ApiClient
 {
@@ -137,7 +139,7 @@ public sealed partial class ApiClient
         var outputBound = (int)body["max_tokens"]!;
         var upper = (inputBound * promptPrice + outputBound * completionPrice) * 1.2;
         var json = JsonSerializer.Serialize(SortKeys(body), BodyJson);
-        return new EvaluationPlan(options.Model, json, upper, inputBound, outputBound, Prompts.ContextBlock(options.Context) != null);
+        return new EvaluationPlan(options.Model, json, upper, inputBound, outputBound, Prompts.ContextBlock(options.Context) != null, options.Ask);
     }
 
     private static JsonNode? SortKeys(JsonNode? node) => node switch
@@ -184,7 +186,9 @@ public sealed partial class ApiClient
             }
             if (!result.ReceivedDone && result.Error == null) result.Error = "stream ended without DONE";
             if (result.FinishReason == null && result.Error == null) result.Error = "missing finish_reason";
-            result.Output = Prompts.SanitizePolishOutput(result.RawOutput, sentContext: plan.SentContext);
+            result.Output = plan.Ask
+                ? Prompts.SanitizeAskOutput(result.RawOutput)
+                : Prompts.SanitizePolishOutput(result.RawOutput, sentContext: plan.SentContext);
             if (result.Output.Length == 0 && result.Error == null) result.Error = "empty output";
         }
         catch (Exception error)
@@ -561,6 +565,15 @@ public sealed class PolishCase
     /// mends.
     /// </summary>
     [JsonPropertyName("length")] public List<double>? Length { get; set; }
+    /// <summary>A question's (<c>--ask</c>): the text selected when it was asked, which it's about.</summary>
+    [JsonPropertyName("selection")] public string? Selection { get; set; }
+    /// <summary>
+    /// A question's: the longest its answer may be, in words (see <see cref="AskChecks.Words"/>);
+    /// <see cref="AskChecks.DefaultMaxWords"/> when absent.
+    /// </summary>
+    [JsonPropertyName("maxWords")] public int? MaxWords { get; set; }
+    /// <summary>A question's: the language its answer must be in ("en", "zh", "de", "fr"…), where that can be told.</summary>
+    [JsonPropertyName("answerLanguage")] public string? AnswerLanguage { get; set; }
 
     [JsonIgnore] public TextLayout TextLayout => TextLayouts.From(Layout) ?? TextLayout.Natural;
 
@@ -591,6 +604,13 @@ public sealed class PolishCase
         foreach (var phrase in PolishChecks.AddedStockPhrases(Input, output)) failures.Add($"stock phrase “{phrase}”");
         return failures;
     }
+
+    /// <summary>
+    /// What's wrong with <paramref name="output"/> as this case's answer to a question (see <see cref="AskChecks"/>): the
+    /// case's own checks, and an answer's. <paramref name="raw"/>: the answer as it came, before the card's clean-up.
+    /// </summary>
+    public List<string> AskFailures(string output, string raw) =>
+        Failures(output).Concat(AskChecks.Failures(output, raw, MaxWords, AnswerLanguage)).ToList();
 }
 
 /// <summary>How a text is laid out: its paragraphs (blocks between blank lines with any text that isn't a list item) and list items.</summary>

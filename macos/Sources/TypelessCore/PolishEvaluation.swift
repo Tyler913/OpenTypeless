@@ -69,6 +69,9 @@ public struct EvaluationPlan: Codable, Sendable {
     /// The request carries text around the cursor, so its output is cleaned of that as the app's is. Optional, so a plan
     /// saved before it existed still reads.
     public var sentContext: Bool?
+    /// The request asks a question (see `AskCommand`), so its output is cleaned up as an answer. Optional, like
+    /// `sentContext`.
+    public var ask: Bool?
 }
 
 extension APIClient {
@@ -100,7 +103,7 @@ extension APIClient {
         let data = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
         return EvaluationPlan(model: options.model, bodyJSON: String(decoding: data, as: UTF8.self),
                               upperBoundUSD: upper, inputTokenBound: inputBound, outputTokenBound: outputBound,
-                              sentContext: Prompts.contextBlock(options.context) != nil)
+                              sentContext: Prompts.contextBlock(options.context) != nil, ask: options.ask ? true : nil)
     }
 
     /// One attempt only: failures and missing billing remain visible, with no hidden retries.
@@ -129,7 +132,8 @@ extension APIClient {
             }
             if !result.receivedDone && result.error == nil { result.error = "stream ended without DONE" }
             if result.finishReason == nil && result.error == nil { result.error = "missing finish_reason" }
-            result.output = Prompts.sanitizePolishOutput(result.rawOutput, sentContext: plan.sentContext == true)
+            result.output = plan.ask == true ? Prompts.sanitizeAskOutput(result.rawOutput)
+                : Prompts.sanitizePolishOutput(result.rawOutput, sentContext: plan.sentContext == true)
             if result.output.isEmpty && result.error == nil { result.error = "empty output" }
         } catch { result.error = error.localizedDescription }
         result.seconds = ProcessInfo.processInfo.systemUptime - start
@@ -397,6 +401,13 @@ public struct PolishCase: Codable, Sendable {
     /// The output's length as a share of the input's, [least, most], once the input's fillers and the strings the output
     /// must not contain are left out (see `PolishChecks.lengthRatio`): [0.8, 1.2] for a clean-up that only mends.
     public var length: [Double]?
+    /// A question's (`--ask`): the text selected when it was asked, which it's about.
+    public var selection: String?
+    /// A question's: the longest its answer may be, in words (see `AskChecks.words`); `AskChecks.defaultMaxWords` when
+    /// absent.
+    public var maxWords: Int?
+    /// A question's: the language its answer must be in ("en", "zh", "de", "fr"…), where that can be told.
+    public var answerLanguage: String?
 
     public var textLayout: TextLayout { layout.flatMap(TextLayout.init(rawValue:)) ?? .natural }
 
@@ -423,6 +434,12 @@ public struct PolishCase: Codable, Sendable {
         }
         for phrase in PolishChecks.addedStockPhrases(input: input, output: output) { failures.append("stock phrase “\(phrase)”") }
         return failures
+    }
+
+    /// What's wrong with `output` as this case's answer to a question (see `AskChecks`): the case's own checks, and an
+    /// answer's. `raw`: the answer as it came, before the card's clean-up.
+    public func askFailures(_ output: String, raw: String) -> [String] {
+        failures(output) + AskChecks.failures(output: output, raw: raw, maxWords: maxWords, language: answerLanguage)
     }
 }
 

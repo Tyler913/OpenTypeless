@@ -60,7 +60,12 @@ public sealed record PolishOptions(
     /// How heavily a clean-up cleans up (see <see cref="PolishStrength"/>): its prompt's section, its reminder and the guards
     /// its answer gets. A clean-up's only; never <c>Off</c>, which sends no request.
     /// </summary>
-    PolishStrength Strength = PolishStrength.Standard);
+    PolishStrength Strength = PolishStrength.Standard,
+    /// <summary>
+    /// Answer the transcript, a question asked by voice, instead of cleaning it up (see <see cref="Prompts.AskSystemPrompt"/>);
+    /// about <see cref="Selection"/> when there is one, which an edit would rewrite instead.
+    /// </summary>
+    bool Ask = false);
 
 public static class ReasoningConfig
 {
@@ -219,6 +224,14 @@ public sealed partial class ApiClient
         {
             return [Prompts.RelayoutSystemPrompt(options.Layout), Prompts.RelayoutUserMessage(transcript)];
         }
+        if (options.Ask)
+        {
+            return
+            [
+                options.SystemPromptOverride ?? Prompts.AskSystemPrompt(options.Vocabulary ?? [], options.ExtraInstructions, options.Misheard),
+                Prompts.AskUserMessage(transcript, options.Selection),
+            ];
+        }
         if (options.Selection is { } selection)
         {
             return
@@ -293,6 +306,8 @@ public sealed partial class ApiClient
     /// </summary>
     internal static int MaxTokens(string transcript, PolishOptions options)
     {
+        // An answer is short unless asked for more ("write an email"), but never in proportion to the question.
+        if (options.Ask) return AskCommand.MaxTokens;
         if (options.Selection is not { } selection) return Math.Max(1024, TextMetrics.CharacterCount(transcript) * 3);
         return Math.Min(16_384, Math.Max(1024, (TextMetrics.CharacterCount(selection) + TextMetrics.CharacterCount(transcript)) * 3));
     }
@@ -358,11 +373,12 @@ public sealed partial class ApiClient
         request.Headers.TryAddWithoutValidation("Accept", "text/event-stream");
         // Told as the request goes out (not when it's built, nor for one cancelled first), so History says so only when the
         // text around the cursor really went to the provider.
-        var sentContext = !options.Relayout && options.Translation is null && options.Selection is null && Prompts.ContextBlock(options.Context) != null;
+        var sentContext = !options.Relayout && options.Translation is null && options.Selection is null && !options.Ask
+                          && Prompts.ContextBlock(options.Context) != null;
         if (sentContext && !cancellationToken.IsCancellationRequested) options.OnContextSent?.Invoke();
 
         // One line in the log per request (NetLog): a translation or an edit is a chat request too.
-        var kind = options.Selection is not null ? "edit" : options.Translation is not null ? "translate" : "chat";
+        var kind = options.Ask ? "ask" : options.Selection is not null ? "edit" : options.Translation is not null ? "translate" : "chat";
         return await NetLog.Timed(kind, Endpoint.Id.RawValue(), options.Model, () => Timeouts.WithTimeout(limits.Total, async ct =>
         {
             using var firstToken = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -422,8 +438,10 @@ public sealed partial class ApiClient
                         }
                         if (receivedDone) break;
                     }
-                    // An edit's answer is cleaned up as an edit's.
-                    var cleaned = options.Selection is { } selection
+                    // An edit's answer is cleaned up as an edit's, and a question's as an answer.
+                    var cleaned = options.Ask
+                        ? Prompts.SanitizeAskOutput(text.ToString(), options.Selection)
+                        : options.Selection is { } selection
                         ? Prompts.SanitizeCommandOutput(text.ToString(), selection, transcript)
                         : Prompts.SanitizePolishOutput(text.ToString(), options.Relayout ? Prompts.RelayoutReminder : Prompts.Reminder(options.Translation, options.Strength),
                                                        sentContext);

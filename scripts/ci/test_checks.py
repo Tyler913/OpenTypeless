@@ -1179,6 +1179,35 @@ class SnapshotProcessChecks(unittest.TestCase):
                 else:
                     self.assertIn(f"**en-light**: no `{run_snapshots.WORD_BREAKS}`", summary)
 
+    def test_macos_trimmed_and_broken_texts_are_reported_only(self):
+        # WO-66: the macOS app writes trimmed.txt and wordbreaks.txt from its probed texts (FitProbe.swift); the summary
+        # lists them under macOS headings, and neither an entry nor a missing file fails the run.
+        for written in (True, False):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    folder = Path(command[2])
+                    if written:
+                        cut = ["popover-de.png\tWährend du sprichst"] if folder.name == "de-light" else []
+                        (folder / run_snapshots.TRIMMED).write_text("\n".join(cut), encoding="utf-8")
+                        broken = ["popover-de.png\tBereinigung\tBereinigung"] if folder.name == "de-dark" else []
+                        (folder / run_snapshots.WORD_BREAKS).write_text("\n".join(broken), encoding="utf-8")
+                    return self.render(command, **kwargs)
+
+                executable = Path(directory) / "app" / "OpenTypeless"
+                self.assertEqual(self.run_main(out, run, executable=executable), 0, written)
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertNotIn("(Windows, report only)", summary)
+                self.assertEqual("Trimmed text (macOS, report only)" in summary, written)
+                self.assertEqual("Broken inside a word (macOS, report only)" in summary, written)
+                if written:
+                    self.assertIn("**de-light**: 1 trimmed", summary)
+                    self.assertIn("`popover-de.png`: Während du sprichst", summary)
+                    self.assertIn("**de-dark**: 1 broken", summary)
+                    self.assertIn("`popover-de.png`: Bereinigung (“Bereinigung”)", summary)
+                    self.assertIn("**en-light**: 0 trimmed", summary)
+
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"

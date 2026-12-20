@@ -29,6 +29,13 @@ enum UISnapshots {
         if live { prepareLiveApp() }
         let dir = URL(fileURLWithPath: outputDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // WO-66: the off-screen pictures' texts that are cut off or broken inside a word, in trimmed.txt and
+        // wordbreaks.txt (report only, as on Windows). Before any view exists, so every probed text records itself.
+        if !live && !CommandLine.arguments.contains("--flicker") {
+            FitProbe.recording = true
+            FitProbe.directory = dir
+            FitProbe.write()
+        }
         let controller = SessionController()
         let original = UserDefaults.standard.string(forKey: AppLanguage.defaultsKey)
         defer { UserDefaults.standard.set(original, forKey: AppLanguage.defaultsKey) }
@@ -354,6 +361,7 @@ enum UISnapshots {
         navigation.land(on: landedAnchor)
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
+        FitProbe.reset()
         let view = NSHostingView(rootView: settingsView(navigation, controller: controller))
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10000, y: -10000), size: settingsDefault),
                               styleMask: [.borderless], backing: .buffered, defer: false)
@@ -681,6 +689,8 @@ enum UISnapshots {
     private static func save(_ view: NSView, sizes: [(size: NSSize, url: URL?)], titled: Bool = false,
                              scrolledToEnd: (size: NSSize, url: URL)? = nil) throws {
         guard let size = sizes.first?.size else { return }
+        // What the views laid out before this one placed isn't in its pictures.
+        FitProbe.reset()
         let origin = live
             ? NSPoint(x: (NSScreen.main?.frame.midX ?? 800) - size.width / 2, y: (NSScreen.main?.frame.midY ?? 500) - size.height / 2)
             : NSPoint(x: -10000, y: -10000)
@@ -743,6 +753,7 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
+        FitProbe.audit(picture: url.lastPathComponent)
     }
 
     /// The Settings page's scroll view in a snapshot of the sidebar beside the page: of the scroll views right of

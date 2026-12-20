@@ -18,6 +18,10 @@ as `<picture>\t<text>`, and `window-sizes.txt`, the sizes the settings window re
 It writes `wordbreaks.txt` too (WO-63): every wrapped text a line broke inside a word ("Sen / d / key"), as
 `<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)": report only.
 
+The macOS app writes both files in its off-screen scenarios too (WO-66, `FitProbe.swift`), for the texts that carry
+its probe (settings rows, the panel's and Home's mode tiles, the Apps rows), measured by SwiftUI's own layout. They are
+listed under "Trimmed text (macOS)" and "Broken inside a word (macOS)": report only, and a missing file fails nothing.
+
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
@@ -376,12 +380,17 @@ def read_word_breaks(directory):
     return entries
 
 
-def word_breaks_report(results):
-    """The summary's section on titles and lines broken inside a word (WO-63), from [(scenario, entries or None)]."""
-    lines = ["#### Broken inside a word (Windows, report only)", "",
-             "Every wrapped `TextBlock` with a word wider than the block itself, so a line broke inside the word "
-             "(\"Sen / d / key\"), measured in the block's font, from the app's "
-             f"`{WORD_BREAKS}` (at most {TRIMMED_SHOWN} are shown here per scenario).", ""]
+def word_breaks_report(results, platform="Windows"):
+    """The summary's section on titles and lines broken inside a word (WO-63; macOS WO-66), from
+    [(scenario, entries or None)]."""
+    if platform == "macOS":
+        what = ("Every probed `Text` (`FitProbe.swift`) whose widest word is wider than its frame, so a line broke "
+                "inside the word, measured by SwiftUI in the text's style")
+    else:
+        what = ("Every wrapped `TextBlock` with a word wider than the block itself, so a line broke inside the word "
+                "(\"Sen / d / key\"), measured in the block's font")
+    lines = [f"#### Broken inside a word ({platform}, report only)", "",
+             f"{what}, from the app's `{WORD_BREAKS}` (at most {TRIMMED_SHOWN} are shown here per scenario).", ""]
     for scenario, entries in results:
         if entries is None:
             lines.append(f"- **{scenario}**: no `{WORD_BREAKS}`")
@@ -403,12 +412,20 @@ def wide_size(directory):
                  if line.startswith("wide-")), None)
 
 
-def trimmed_report(results):
-    """The summary's section on cut-off text (WO-55), from [(scenario, entries or None, wide window line or None)]."""
-    lines = ["#### Trimmed text (Windows, report only)", "",
-             "Every `TextBlock` whose text is cut off with \"…\" (`IsTextTrimmed`) in each picture, from the app's "
-             f"`{TRIMMED}` (the whole list is in each scenario's folder of the snapshots artifact; at most "
-             f"{TRIMMED_SHOWN} are shown here per scenario). The wide window's real size is from `{WINDOW_SIZES}`.", ""]
+def trimmed_report(results, platform="Windows"):
+    """The summary's section on cut-off text (WO-55; macOS WO-66), from
+    [(scenario, entries or None, wide window line or None)]."""
+    if platform == "macOS":
+        what = ("Every probed `Text` (`FitProbe.swift`: settings rows, the panel's and Home's mode tiles, the Apps "
+                "rows) that needs more height than its frame at its width, so it is cut off, in each off-screen "
+                "picture")
+        sizes = ""
+    else:
+        what = "Every `TextBlock` whose text is cut off with \"…\" (`IsTextTrimmed`) in each picture"
+        sizes = f" The wide window's real size is from `{WINDOW_SIZES}`."
+    lines = [f"#### Trimmed text ({platform}, report only)", "",
+             f"{what}, from the app's `{TRIMMED}` (the whole list is in each scenario's folder of the snapshots "
+             f"artifact; at most {TRIMMED_SHOWN} are shown here per scenario).{sizes}", ""]
     for scenario, entries, wide in results:
         size = f" — {wide}" if wide else ""
         if entries is None:
@@ -530,6 +547,8 @@ def main():
     windows = is_windows(executable)
     trimmed = []  # (scenario, entries or None, wide window line or None), Windows only (WO-55)
     word_breaks = []  # (scenario, entries or None), Windows only (WO-63)
+    mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
+    mac_word_breaks = []
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -598,6 +617,10 @@ def main():
             word_breaks.append((scenario, read_word_breaks(directory)))
             if entries is None and not process_errors:
                 found.append(f"{scenario}: missing {TRIMMED} (the Windows app writes it, empty when nothing is cut off)")
+        elif not live:
+            # WO-66: the macOS off-screen scenarios' probed texts. Report only: an app from before WO-66 writes none.
+            mac_trimmed.append((scenario, read_trimmed(directory), None))
+            mac_word_breaks.append((scenario, read_word_breaks(directory)))
         # Outside the scenario's folder, so the inventory check never sees it.
         try:
             write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png", used)
@@ -607,6 +630,9 @@ def main():
     if windows:
         text += "\n\n" + trimmed_report(trimmed)
         text += "\n\n" + word_breaks_report(word_breaks)
+    elif any(entries is not None for _, entries, _ in mac_trimmed):
+        text += "\n\n" + trimmed_report(mac_trimmed, platform="macOS")
+        text += "\n\n" + word_breaks_report(mac_word_breaks, platform="macOS")
     if args.flicker:
         try:
             text += "\n\n" + run_flicker(executable, output)

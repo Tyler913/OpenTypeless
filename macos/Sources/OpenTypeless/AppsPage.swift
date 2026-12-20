@@ -146,6 +146,7 @@ private struct AddAppRow: View {
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(L("让某个应用用自己的设置，比如在 Slack 里说完直接发送", "Give an app its own settings, like sending right away in Slack"), .detail)
                 }
                 Spacer(minLength: Space.l)
             }
@@ -194,6 +195,7 @@ private struct AppProfileRow: View {
                         .lineLimit(2)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(AppProfileFold.summary(profile), .detail)
                 }
                 Spacer(minLength: Space.l)
                 Image(systemName: "chevron.right")

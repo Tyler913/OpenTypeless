@@ -890,6 +890,7 @@ struct CardRow<Trailing: View>: View {
                         .textStyle(.rowTitle)
                         .foregroundStyle(Sheet.primary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(title, .rowTitle)
                     if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                 }
                 if let subtitle {
@@ -899,6 +900,7 @@ struct CardRow<Trailing: View>: View {
                         .lineLimit(2)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(subtitle, .detail)
                         .help(subtitle)
                 }
             }
@@ -921,7 +923,7 @@ struct CardRow<Trailing: View>: View {
                 RowLayout.wordProbe(title, style: .body)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
-                        Text(title).textStyle(.body)
+                        Text(title).textStyle(.body).fitProbe(title, .body)
                         if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                     }
                     if let subtitle {
@@ -929,6 +931,7 @@ struct CardRow<Trailing: View>: View {
                             .textStyle(.caption)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .fitProbe(subtitle, .caption)
                     }
                 }
                 HStack(spacing: 0) { trailing }

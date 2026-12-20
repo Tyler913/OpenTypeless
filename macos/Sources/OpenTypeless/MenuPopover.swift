@@ -499,12 +499,14 @@ private struct PanelModeTileFace: View {
                     .foregroundStyle(.primary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(title, .body)
                 // A second line when the caption needs one (round 13c SF-10: "Pendant que vo…"), the row growing with it.
                 Text(caption)
                     .textStyle(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(caption, .caption)
             }
             Spacer(minLength: 0)
         }

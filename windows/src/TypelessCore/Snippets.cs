@@ -73,11 +73,20 @@ public static class SnippetExpander
     public static string Expand(string text, IReadOnlyList<Snippet> snippets) => Substitute(text, snippets, asWords: false).Text;
 
     /// <summary>
+    /// WO-94: as <see cref="Expand(string, IReadOnlyList{Snippet})"/>, with the variables of the expansions that go in put
+    /// in (see <see cref="SnippetVariables"/>); only those, so the clipboard is read only when one of them asks for it.
+    /// <c>CaretFromEnd</c>: how many characters of the text follow the first <c>{cursor}</c> that went in, 0 without one.
+    /// </summary>
+    public static (string Text, int CaretFromEnd) Expand(string text, IReadOnlyList<Snippet> snippets, SnippetVariables.Context variables) =>
+        SnippetVariables.Locate(Substitute(text, snippets, asWords: false, e => SnippetVariables.Resolve(e, variables)).Text);
+
+    /// <summary>
     /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see <see cref="VocabularyEntry.Replace"/>):
     /// <paramref name="asWords"/> leaves the punctuation around a match alone, where a snippet takes the full stop after a
     /// trigger said alone or after an expansion that ends a sentence. <c>Count</c>: the matches whose text changed.
     /// </summary>
-    internal static (string Text, int Count) Substitute(string text, IReadOnlyList<Snippet> snippets, bool asWords)
+    internal static (string Text, int Count) Substitute(string text, IReadOnlyList<Snippet> snippets, bool asWords,
+        Func<string, string>? resolve = null)
     {
         var patterns = new List<Pattern>();
         for (var index = 0; index < snippets.Count; index++)
@@ -85,7 +94,7 @@ public static class SnippetExpander
             var snippet = snippets[index];
             var keys = KeysOf(snippet.Trigger);
             if (keys.Length == 0 || snippet.Expansion.Trim().Length == 0) continue;
-            patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index, asWords ? KeysOf(snippet.Expansion) : Array.Empty<string>()));
+            patterns.Add(new Pattern(keys, snippet.Expansion, resolve, index, asWords ? KeysOf(snippet.Expansion) : Array.Empty<string>()));
         }
         if (patterns.Count == 0 || text.Length == 0) return (text, 0);
         var clusters = Clusters(text);
@@ -225,10 +234,15 @@ public static class SnippetExpander
     /// </summary>
     private sealed class Pattern
     {
-        public Pattern(string[] keys, Piece expansion, int order, string[] written)
+        private readonly string _expansion;
+        private readonly Func<string, string>? _resolve;
+        private Piece? _piece;
+
+        public Pattern(string[] keys, string expansion, Func<string, string>? resolve, int order, string[] written)
         {
             Keys = keys;
-            Expansion = expansion;
+            _expansion = expansion;
+            _resolve = resolve;
             Order = order;
             Written = written;
             var offsets = new List<int>();
@@ -243,7 +257,8 @@ public static class SnippetExpander
         }
 
         public string[] Keys { get; }
-        public Piece Expansion { get; }
+        /// <summary>The expansion, its variables put in (WO-94) the first time it's asked for: when its trigger is found.</summary>
+        public Piece Expansion => _piece ??= new Piece(_resolve is { } resolve ? resolve(_expansion) : _expansion);
         public int Order { get; }
         public string[] Written { get; }
         public int[] Offsets { get; }
@@ -266,7 +281,8 @@ public static class SnippetExpander
     {
         public Piece(string text)
         {
-            var clusters = Clusters(text);
+            // What it starts and ends with is read without the {cursor} marker (WO-94), which isn't text.
+            var clusters = Clusters(text.IndexOf(SnippetVariables.Marker) < 0 ? text : text.Replace(SnippetVariables.Marker.ToString(), ""));
             Text = text;
             First = clusters.Count > 0 ? clusters[0].Base : 0x20;
             Last = clusters.Count > 0 ? clusters[^1].Base : 0x20;

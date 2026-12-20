@@ -1,0 +1,574 @@
+{
+  "_comment": "WO-94 snippet variables, shared by macos/Tests/TypelessCoreTests/SnippetVariableTests.swift and windows/tests/TypelessCore.Tests/SnippetVariableTests.cs. 'now' is the wall-clock time where the text goes in; 'language' is the app's language (AppLanguage's raw value). 'cases': SnippetVariables.expand(expansion, now, language, clipboard) -> (expected, caretFromEnd: characters after the first {cursor}). 'texts': SnippetExpander.expand(text, snippets, variables), and whether the clipboard was read. 'caret': SnippetVariables.caretInInserted(inserted, expanded, caretFromEnd) (null: the caret is left where it is). 'segments': what a preview shows, a variable as a token.",
+  "cases": [
+    {
+      "id": "date-en",
+      "expansion": "Today is {date}.",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Today is Dec 20, 2026.",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "time-en-afternoon",
+      "expansion": "{time}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "3:07 PM",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "time-en-midnight",
+      "expansion": "{time}",
+      "language": "en",
+      "now": "2026-01-01T00:05",
+      "expected": "12:05 AM",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "time-en-noon",
+      "expansion": "{time}",
+      "language": "en",
+      "now": "2026-03-05T12:00",
+      "expected": "12:00 PM",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "weekday-en",
+      "expansion": "Happy {weekday}!",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Happy Sunday!",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "weekday-leap-day",
+      "expansion": "{weekday}",
+      "language": "en",
+      "now": "2024-02-29T09:04",
+      "expected": "Thursday",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-de",
+      "expansion": "Stand: {date}, {time} Uhr ({weekday})",
+      "language": "de",
+      "now": "2026-03-05T09:04",
+      "expected": "Stand: 05.03.2026, 09:04 Uhr (Donnerstag)",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-fr",
+      "expansion": "Le {weekday} {date} à {time}",
+      "language": "fr",
+      "now": "2026-12-20T15:07",
+      "expected": "Le dimanche 20 déc. 2026 à 15:07",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-es",
+      "expansion": "{date} {time}",
+      "language": "es",
+      "now": "2026-03-05T09:04",
+      "expected": "5 mar 2026 9:04",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-pt",
+      "expansion": "{date}, {weekday}",
+      "language": "pt",
+      "now": "2026-12-20T15:07",
+      "expected": "20 de dez. de 2026, domingo",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-ru",
+      "expansion": "{date}, {weekday}",
+      "language": "ru",
+      "now": "2026-12-20T15:07",
+      "expected": "20 дек. 2026 г., воскресенье",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-zh",
+      "expansion": "今天是{date}{weekday}，{time}",
+      "language": "zh",
+      "now": "2026-12-20T15:07",
+      "expected": "今天是2026年12月20日星期日，15:07",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-ja",
+      "expansion": "{date}（{weekday}）{time}",
+      "language": "ja",
+      "now": "2026-03-05T09:04",
+      "expected": "2026/03/05（木曜日）9:04",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "date-ko",
+      "expansion": "{date} {weekday} {time}",
+      "language": "ko",
+      "now": "2026-12-20T15:07",
+      "expected": "2026. 12. 20. 일요일 오후 3:07",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "time-ko-morning",
+      "expansion": "{time}",
+      "language": "ko",
+      "now": "2026-03-05T09:04",
+      "expected": "오전 9:04",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "unknown-language-is-english",
+      "expansion": "{date}",
+      "language": "xx",
+      "now": "2026-12-20T15:07",
+      "expected": "Dec 20, 2026",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "pattern-iso",
+      "expansion": "## {date:yyyy-MM-dd}",
+      "language": "de",
+      "now": "2026-03-05T09:04",
+      "expected": "## 2026-03-05",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "pattern-time",
+      "expansion": "{date:dd.MM.yyyy HH:mm}",
+      "language": "en",
+      "now": "2026-03-05T09:04",
+      "expected": "05.03.2026 09:04",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "pattern-other-letters-as-written",
+      "expansion": "{date:yyyyMMdd-T-HHmm M d}",
+      "language": "en",
+      "now": "2026-03-05T09:04",
+      "expected": "20260305-T-0904 M d",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "pattern-empty-stays",
+      "expansion": "{date:}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{date:}",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "names-in-any-case",
+      "expansion": "{Date} {TIME}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Dec 20, 2026 3:07 PM",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "escaped-brace",
+      "expansion": "{{date} is {date}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{date} is Dec 20, 2026",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "double-escape",
+      "expansion": "{{{{",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{{",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "escape-before-variable",
+      "expansion": "{{{date}}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{Dec 20, 2026}",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "closing-braces-stay",
+      "expansion": "}} {date}}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "}} Dec 20, 2026}",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "unknown-name-stays",
+      "expansion": "Hi {name}, {date}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Hi {name}, Dec 20, 2026",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "unclosed-brace-stays",
+      "expansion": "a {date",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "a {date",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "brace-inside-unknown",
+      "expansion": "{x{date}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{xDec 20, 2026",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "spaces-inside-stay",
+      "expansion": "{ date }",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "{ date }",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "clipboard",
+      "expansion": "Meeting with {clipboard}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "clipboard": "Ana Lima",
+      "expected": "Meeting with Ana Lima",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "clipboard-braces-are-text",
+      "expansion": "> {clipboard}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "clipboard": "{date} and {{x}} {cursor}",
+      "expected": "> {date} and {{x}} {cursor}",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "clipboard-empty",
+      "expansion": "[{clipboard}]",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "[]",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "clipboard-cut-at-2000",
+      "expansion": "{clipboard}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "clipboard": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+      "expected": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "clipboard-cut-by-character",
+      "expansion": "{clipboard}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "clipboard": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé👍🏽x",
+      "expected": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé👍🏽",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "cursor-at-end",
+      "expansion": "Today is {date}. {cursor}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Today is Dec 20, 2026. ",
+      "caretFromEnd": 0
+    },
+    {
+      "id": "cursor-at-start",
+      "expansion": "{cursor}Best,\nTyler",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Best,\nTyler",
+      "caretFromEnd": 11
+    },
+    {
+      "id": "cursor-in-middle",
+      "expansion": "Hi ,{cursor} thanks",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "Hi , thanks",
+      "caretFromEnd": 7
+    },
+    {
+      "id": "cursor-before-variable",
+      "expansion": "({cursor}) {date}",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "() Dec 20, 2026",
+      "caretFromEnd": 14
+    },
+    {
+      "id": "cursor-second-dropped",
+      "expansion": "a{cursor}b{cursor}c",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "abc",
+      "caretFromEnd": 2
+    },
+    {
+      "id": "cursor-counts-characters",
+      "expansion": "{cursor}日本語👍🏽é",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "日本語👍🏽é",
+      "caretFromEnd": 5
+    },
+    {
+      "id": "cursor-cjk",
+      "expansion": "收到，{cursor}我稍后回复你。",
+      "language": "zh",
+      "now": "2026-12-20T15:07",
+      "expected": "收到，我稍后回复你。",
+      "caretFromEnd": 7
+    },
+    {
+      "id": "cursor-after-clipboard",
+      "expansion": "{clipboard}{cursor}!",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "clipboard": "x{cursor}y",
+      "expected": "x{cursor}y!",
+      "caretFromEnd": 1
+    },
+    {
+      "id": "no-variables",
+      "expansion": "tyler@example.com",
+      "language": "en",
+      "now": "2026-12-20T15:07",
+      "expected": "tyler@example.com",
+      "caretFromEnd": 0
+    }
+  ],
+  "texts": [
+    {
+      "id": "sentence-around-a-variable-snippet",
+      "text": "Send it with a date stamp, please.",
+      "snippets": [
+        {
+          "trigger": "date stamp",
+          "expansion": "{date}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "expected": "Send it with a Dec 20, 2026, please.",
+      "caretFromEnd": 0,
+      "readsClipboard": false
+    },
+    {
+      "id": "trigger-alone-with-cursor",
+      "text": "Today line.",
+      "snippets": [
+        {
+          "trigger": "today line",
+          "expansion": "Today is {date}. {cursor}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "expected": "Today is Dec 20, 2026. ",
+      "caretFromEnd": 0,
+      "readsClipboard": false
+    },
+    {
+      "id": "cursor-ending-sentence-takes-the-full-stop",
+      "text": "Reply: sign off.",
+      "snippets": [
+        {
+          "trigger": "sign off",
+          "expansion": "Best,\nTyler{cursor}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "expected": "Reply: Best,\nTyler",
+      "caretFromEnd": 0,
+      "readsClipboard": false
+    },
+    {
+      "id": "cursor-inside-mid-sentence",
+      "text": "Hey quote this now",
+      "snippets": [
+        {
+          "trigger": "quote this",
+          "expansion": "“{cursor}”"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "expected": "Hey “” now",
+      "caretFromEnd": 5,
+      "readsClipboard": false
+    },
+    {
+      "id": "clipboard-read-only-when-its-snippet-goes-in",
+      "text": "Nothing to expand here.",
+      "snippets": [
+        {
+          "trigger": "paste it",
+          "expansion": "{clipboard}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "clipboard": "secret",
+      "expected": "Nothing to expand here.",
+      "caretFromEnd": 0,
+      "readsClipboard": false
+    },
+    {
+      "id": "clipboard-in-chinese",
+      "text": "和剪贴板开会",
+      "snippets": [
+        {
+          "trigger": "剪贴板",
+          "expansion": "{clipboard}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "zh",
+      "clipboard": "Ana",
+      "expected": "和 Ana 开会",
+      "caretFromEnd": 0,
+      "readsClipboard": true
+    },
+    {
+      "id": "first-cursor-of-the-text-wins",
+      "text": "one and two",
+      "snippets": [
+        {
+          "trigger": "one",
+          "expansion": "1{cursor}"
+        },
+        {
+          "trigger": "two",
+          "expansion": "2{cursor}"
+        }
+      ],
+      "now": "2026-12-20T15:07",
+      "language": "en",
+      "expected": "1 and 2",
+      "caretFromEnd": 6,
+      "readsClipboard": false
+    }
+  ],
+  "caret": [
+    {
+      "id": "as-expanded",
+      "inserted": "Hi , thanks",
+      "expanded": "Hi , thanks",
+      "caretFromEnd": 7,
+      "expected": 7
+    },
+    {
+      "id": "a-space-added-after",
+      "inserted": "Hi , thanks ",
+      "expanded": "Hi , thanks",
+      "caretFromEnd": 7,
+      "expected": 8
+    },
+    {
+      "id": "line-breaks-around",
+      "inserted": "\nHi , thanks\n",
+      "expanded": "Hi , thanks",
+      "caretFromEnd": 7,
+      "expected": 8
+    },
+    {
+      "id": "capitalised-at-start",
+      "inserted": "hi , thanks",
+      "expanded": "Hi , thanks",
+      "caretFromEnd": 7,
+      "expected": 7
+    },
+    {
+      "id": "tail-changed-is-dropped",
+      "inserted": "Hi , thanks.",
+      "expanded": "Hi , thanks",
+      "caretFromEnd": 7,
+      "expected": null
+    },
+    {
+      "id": "no-cursor",
+      "inserted": "abc",
+      "expanded": "abc",
+      "caretFromEnd": 0,
+      "expected": null
+    },
+    {
+      "id": "too-far",
+      "inserted": "abc",
+      "expanded": "abc",
+      "caretFromEnd": 4,
+      "expected": null
+    },
+    {
+      "id": "whole-text",
+      "inserted": "abc",
+      "expanded": "abc",
+      "caretFromEnd": 3,
+      "expected": 3
+    }
+  ],
+  "segments": [
+    {
+      "expansion": "Today is {date}. {cursor}",
+      "segments": [
+        [
+          "Today is ",
+          false
+        ],
+        [
+          "{date}",
+          true
+        ],
+        [
+          ". ",
+          false
+        ],
+        [
+          "{cursor}",
+          true
+        ]
+      ]
+    },
+    {
+      "expansion": "{{date} {Date:yyyy-MM-dd}{x}",
+      "segments": [
+        [
+          "{date} ",
+          false
+        ],
+        [
+          "{Date:yyyy-MM-dd}",
+          true
+        ],
+        [
+          "{x}",
+          false
+        ]
+      ]
+    },
+    {
+      "expansion": "plain",
+      "segments": [
+        [
+          "plain",
+          false
+        ]
+      ]
+    }
+  ]
+}

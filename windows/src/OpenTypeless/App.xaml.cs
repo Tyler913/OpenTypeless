@@ -138,7 +138,12 @@ public partial class App : Application
         _ = UsageStore.Shared; // counts the dictations History already has, the first time
         // History's records and the usage ledger still waiting to be written when the process ends some other way than
         // Quit (Quit and Windows ending the session flush them first).
-        AppDomain.CurrentDomain.ProcessExit += (_, _) => AppDataWrites.Queue.Flush();
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            AppDataWrites.Queue.Flush();
+            // A delete in History whose Undo hadn't expired yet is final now (WO-69).
+            DeletedDictations.Trash.Empty();
+        };
         _controller.UpdateWarmMicrophone();
         // Read now, off the UI thread, so the General page has its microphone list the first time it opens.
         _ = MicrophoneList.ReadAsync();
@@ -237,6 +242,8 @@ public partial class App : Application
         _settings.Flush();
         // History's records (the one StopForQuit just saved included) and the usage ledger still waiting to be written.
         AppDataWrites.Queue.Flush();
+        // A delete in History whose Undo hadn't expired yet is final now (WO-69).
+        DeletedDictations.Trash.Empty();
         // Last: a quit that gets this far was a normal one.
         AppLog.Quit("quit");
         Exit();

@@ -1,12 +1,14 @@
 namespace TypelessCore;
 
 /// <summary>
-/// How long a removal can be undone (WO-68): the Undo line in a list's foot (<c>UndoFoot</c>) lasts this long, or until
-/// the next edit. The same on macOS (<c>UndoableRemovals.lifetime</c>).
+/// How long anything removed or deleted can be undone, on every page (WO-78): a list's Undo foot (Vocabulary &amp; Style,
+/// Apps), History's deletes (<c>HistoryStore.UndoTime</c>) and Providers' removals (<see cref="PendingRemovals.UndoWindow"/>)
+/// all last this long. The same on macOS (<c>UndoableRemovals.lifetime</c>).
 /// </summary>
 public static class UndoableRemovals
 {
-    public static readonly TimeSpan Lifetime = TimeSpan.FromSeconds(8);
+    /// <summary>A property, not a field, so no type initializer's order can ever read it as zero.</summary>
+    public static TimeSpan Lifetime => TimeSpan.FromSeconds(10);
 }
 
 /// <summary>

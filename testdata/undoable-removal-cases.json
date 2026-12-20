@@ -1,6 +1,6 @@
 {
-  "comment": "WO-68: Undo for a removal puts the item back at its old index (the end when the list has shrunk since), for 8 s, and not when the item is back already. Each case removes `remove` from `list`; `removed` is the item it took (null: nothing there, the list unchanged). `after` is the list when Undo is pressed (when absent, the list right after the removal), `elapsed` the seconds since; `restored` is the list after Undo, or null when Undo refuses (the list unchanged), and `index` where the item went. Shared by macos/Tests/TypelessCoreTests/UndoableRemovalTests.swift and windows/tests/TypelessCore.Tests/UndoableRemovalTests.cs.",
-  "lifetime": 8,
+  "comment": "WO-68: Undo for a removal puts the item back at its old index (the end when the list has shrunk since), for 10 s (the one Undo lifetime, WO-78), and not when the item is back already. Each case removes `remove` from `list`; `removed` is the item it took (null: nothing there, the list unchanged). `after` is the list when Undo is pressed (when absent, the list right after the removal), `elapsed` the seconds since; `restored` is the list after Undo, or null when Undo refuses (the list unchanged), and `index` where the item went. Shared by macos/Tests/TypelessCoreTests/UndoableRemovalTests.swift and windows/tests/TypelessCore.Tests/UndoableRemovalTests.cs.",
+  "lifetime": 10,
   "cases": [
     {"name": "a term from the middle goes back where it was", "list": ["Figma", "Neovim", "JetBrains", "Slack"], "remove": 1, "removed": "Neovim", "elapsed": 2, "restored": ["Figma", "Neovim", "JetBrains", "Slack"], "index": 1},
     {"name": "the first", "list": ["a", "b", "c"], "remove": 0, "removed": "a", "elapsed": 0, "restored": ["a", "b", "c"], "index": 0},
@@ -8,8 +8,9 @@
     {"name": "the only one", "list": ["a"], "remove": 0, "removed": "a", "elapsed": 3, "restored": ["a"], "index": 0},
     {"name": "the list shrank since: at the end", "list": ["a", "b", "c", "d"], "remove": 3, "removed": "d", "after": ["a"], "elapsed": 1, "restored": ["a", "d"], "index": 1},
     {"name": "another item added since: still at its old index", "list": ["a", "b", "c"], "remove": 1, "removed": "b", "after": ["a", "c", "new"], "elapsed": 1, "restored": ["a", "b", "c", "new"], "index": 1},
-    {"name": "just before 8 s", "list": ["a", "b"], "remove": 0, "removed": "a", "elapsed": 7.9, "restored": ["a", "b"], "index": 0},
-    {"name": "at 8 s Undo has run out", "list": ["a", "b"], "remove": 0, "removed": "a", "elapsed": 8, "restored": null},
+    {"name": "just before 10 s", "list": ["a", "b"], "remove": 0, "removed": "a", "elapsed": 9.9, "restored": ["a", "b"], "index": 0},
+    {"name": "at 10 s Undo has run out", "list": ["a", "b"], "remove": 0, "removed": "a", "elapsed": 10, "restored": null},
+    {"name": "8 s, the old lifetime: still undoable", "list": ["a", "b"], "remove": 0, "removed": "a", "elapsed": 8, "restored": ["a", "b"], "index": 0},
     {"name": "long after", "list": ["a", "b"], "remove": 1, "removed": "b", "elapsed": 60, "restored": null},
     {"name": "the clock set back: still undoable", "list": ["a", "b"], "remove": 1, "removed": "b", "elapsed": -30, "restored": ["a", "b"], "index": 1},
     {"name": "re-added by hand since: not twice", "list": ["a", "b", "c"], "remove": 1, "removed": "b", "after": ["a", "c", "b"], "elapsed": 1, "restored": null},

@@ -1,6 +1,7 @@
 import Foundation
 
-/// History's deletes that can still be undone (WO-79): a stack, newest last, each with its own deadline. Undo brings
+/// What a page can still undo (WO-79, WO-78): History's deletes, and the removals of a page's Undo foot (Vocabulary &
+/// Style, Apps). A stack, newest last, each with its own deadline. Undo brings
 /// back the newest first; each delete is made final at its own deadline (`expire`), never because another delete came,
 /// so two quick deletes can both be undone. At quit, and at launch for what a crash left, the caller makes all of them
 /// final. Pure: the caller keeps the files (see `HistoryTrash`). The same on Windows (`PendingDeletes<T>`); both test
@@ -40,6 +41,13 @@ public struct PendingDeletes<Item> {
     /// Undo: takes the newest delete off the stack; nil when there's none.
     public mutating func popNewest() -> Entry? {
         entries.popLast()
+    }
+
+    /// Undo for one part of a page (WO-78: the Undo foot of one list): takes the newest entry whose item `matches` off
+    /// the stack; nil when none does. The others keep their places and deadlines.
+    public mutating func popNewest(where matches: (Item) -> Bool) -> Entry? {
+        guard let index = entries.lastIndex(where: { matches($0.item) }) else { return nil }
+        return entries.remove(at: index)
     }
 
     /// Takes the deletes whose Undo has run out at `now` off the stack, oldest first: the caller purges their files.

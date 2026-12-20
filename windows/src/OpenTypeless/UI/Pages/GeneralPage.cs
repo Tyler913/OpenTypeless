@@ -351,12 +351,31 @@ public sealed class GeneralPage : PageBase
         var status = sample is { } canned
             ? SyncStatusLine(FolderSync.StatusKind.Synced, canned.At, canned.Changes, null, now)
             : SyncStatusLine(_sync.Kind, _sync.SyncedAt, _sync.RecentChanges, _sync.Failure, now);
+        // "… · 1 older version kept", then the row's "Show" link, while the last sync went well and kept any (WO-86).
+        var keptSample = UISnapshots.SyncKeptSample;
+        var kept = keptSample?.Versions ?? _sync.Kept;
+        var synced = sample is not null || _sync.Kind == FolderSync.StatusKind.Synced;
+        var keptShown = hasFolder && synced && kept.Count > 0;
         // Off, what it shares (WO-84).
         var subtitle = shownFolder is { } folder
-            ? SyncFolderLabel(folder) + (status is { } line ? " · " + line : "")
+            ? SyncFolderLabel(folder) + (status is { } line ? " · " + line : "") + (keptShown ? " · " + KeptLine(kept.Count) : "")
             : L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
                 "Shares vocabulary, snippets and app settings with your other computers. No keys.");
         if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
+        (string Label, Action Action)? showLink = null;
+        if (keptShown) showLink = (L("查看", "Show"), () => { _ = ShowKept(); });
+        _syncRow.SubtitleLink = showLink;
+    }
+
+    /// <summary>"1 older version kept", "3 older versions kept".</summary>
+    private static string KeptLine(int count) =>
+        count == 1 ? L("保留了 1 个旧版本", "1 older version kept") : L($"保留了 {count} 个旧版本", $"{count} older versions kept");
+
+    /// <summary>The list of kept versions, with Use this and Dismiss (WO-86).</summary>
+    private async Task ShowKept()
+    {
+        if (XamlRoot is not { } root) return;
+        await new KeptVersionsDialog(root).ShowAsync();
     }
 
     private async Task ChooseSyncFolder()

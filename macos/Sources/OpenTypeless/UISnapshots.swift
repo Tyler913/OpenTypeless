@@ -666,6 +666,60 @@ enum UISnapshots {
         general.page = .general
         try save(NSHostingView(rootView: settingsView(general, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("general-sync-on-\(language.rawValue).png"))
+
+        // WO-86: `general-sync-kept-<lang>.png`, the same row once the last sync kept older versions ("… · 4 older
+        // versions kept · Show"), with the list Show opens over the page, as a sheet. Made-up versions, never synced.
+        syncKeptSample = keptSample()
+        defer { syncKeptSample = nil }
+        let keptPage = SettingsNavigation()
+        keptPage.page = .general
+        let withSheet = ZStack(alignment: .top) {
+            settingsView(keptPage, controller: controller)
+            Color.black.opacity(0.12)
+            KeptVersionsSheet {}
+                .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: Radius.card))
+                .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+                .padding(.top, Space.xxxl)
+        }
+        try save(NSHostingView(rootView: activeLook(withSheet)), size: settingsWide,
+                 to: dir.appendingPathComponent("general-sync-kept-\(language.rawValue).png"))
+    }
+
+    /// The kept versions, device names and this Mac's ID in `general-sync-kept-<lang>.png` (WO-86), in place of
+    /// `FolderSync`'s; nil otherwise.
+    struct KeptSample {
+        var versions: [SyncFolder.KeptVersion]
+        var names: [String: String]
+        var device: String
+    }
+
+    nonisolated(unsafe) static var syncKeptSample: KeptSample?
+
+    /// Four made-up kept versions, newest first: a snippet and an app setting from a PC, a style note from another Mac,
+    /// and a learned term removed here that the PC still had.
+    private static func keptSample() -> KeptSample {
+        let now = Int64((Date().timeIntervalSince1970 * 1000).rounded())
+        let minute: Int64 = 60_000
+        func version(_ collection: String, _ key: String, current: SyncJSON?, kept: SyncJSON, from device: String,
+                     ago: Int64) -> SyncFolder.KeptVersion {
+            SyncFolder.KeptVersion(collection: collection, key: key,
+                                   name: SyncFolder.keptName(collection, current ?? kept, key: key), current: current,
+                                   kept: kept, device: device, keptAt: now - (ago + 30) * minute, updatedAt: now - ago * minute)
+        }
+        let profile: (String) -> SyncJSON = { instructions in
+            .object(["name": .string("Slack"), "macApp": .string("com.tinyspeck.slackmacgap"), "instructions": .string(instructions)])
+        }
+        let versions = [
+            version("snippets", "addr", current: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak St"),
+                    kept: SyncFolder.snippetValue(trigger: "addr", expansion: "12 Oak Street"), from: "sample-pc", ago: 2),
+            version("profiles", "slack", current: profile("Casual, short replies."), kept: profile("Casual. No emoji."),
+                    from: "sample-pc", ago: 40),
+            version("settings", "styleNote", current: SyncFolder.settingValue(name: "styleNote", value: "Short sentences. Plain words."),
+                    kept: SyncFolder.settingValue(name: "styleNote", value: "Short sentences."), from: "sample-imac", ago: 180),
+            version("learned", "lovelace", current: nil,
+                    kept: SyncFolder.learnedValue(term: "Lovelace", heardAs: ["love lace"], learnedAt: Date()), from: "sample-pc", ago: 600),
+        ]
+        return KeptSample(versions: versions, names: ["sample-pc": "Office-PC", "sample-imac": "Studio iMac"], device: "sample-mac")
     }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;

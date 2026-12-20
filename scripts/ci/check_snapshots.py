@@ -147,6 +147,9 @@ HISTORY_DELETED_PICTURE = "history-deleted"
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
 # live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
 SWITCHED_ON_PICTURES = {"shortcut": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
+# Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
+SYNC_KEPT_PAGE = "general"
+SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
@@ -209,6 +212,8 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
+    if not live and page == SYNC_KEPT_PAGE:
+        names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")

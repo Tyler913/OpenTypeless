@@ -660,11 +660,71 @@ public static class UISnapshots
             var generalName = $"general-sync-on-{language.RawValue()}.png";
             log.Add($"{generalName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, generalName));
+
+            // WO-86: general-sync-kept-<lang>.png, the same row once the last sync kept older versions ("… · 4 older
+            // versions kept · Show"), with the list Show opens over the page. Made-up versions, never synced.
+            SyncKeptSample = KeptSample();
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.General);
+            await Task.Delay(900);
+            if (window.Content is FrameworkElement { XamlRoot: { } keptRoot } keptContent)
+            {
+                var keptDialog = new KeptVersionsDialog(keptRoot, SyncKeptSample);
+                keptDialog.ShowForSnapshot();
+                try
+                {
+                    await Task.Delay(900);
+                    var keptName = $"general-sync-kept-{language.RawValue()}.png";
+                    log.Add($"{keptName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+                    await Capture(keptContent, Path.Combine(directory, keptName), popups: true);
+                }
+                finally
+                {
+                    keptDialog.Hide();
+                    await Task.Delay(300);
+                }
+            }
         }
         finally
         {
             SyncSample = null;
+            SyncKeptSample = null;
         }
+    }
+
+    /// <summary>
+    /// The kept versions, device names and this PC's ID in <c>general-sync-kept-&lt;lang&gt;.png</c> (WO-86), in place of
+    /// <see cref="FolderSync"/>'s; null otherwise. Set and read on the UI thread.
+    /// </summary>
+    public static KeptVersionsDialog.Sample? SyncKeptSample { get; private set; }
+
+    /// <summary>
+    /// Four made-up kept versions, newest first: a snippet and an app setting from a Mac, a style note from another PC, and a
+    /// learned term removed here that the Mac still had. The same as macOS' with the computers swapped.
+    /// </summary>
+    private static KeptVersionsDialog.Sample KeptSample()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        const long Minute = 60_000;
+        SyncFolder.KeptVersion MakeVersion(string collection, string key, System.Text.Json.Nodes.JsonObject? current,
+                                       System.Text.Json.Nodes.JsonObject keptValue, string from, long ago) =>
+            new(collection, key, SyncFolder.KeptName(collection, current ?? keptValue, key), current, keptValue, from,
+                now - (ago + 30) * Minute, now - ago * Minute);
+        System.Text.Json.Nodes.JsonObject MakeProfile(string instructions) => new()
+        {
+            ["name"] = "Slack", ["windowsApp"] = "slack.exe", ["instructions"] = instructions,
+        };
+        var versions = new List<SyncFolder.KeptVersion>
+        {
+            MakeVersion("snippets", "addr", SyncFolder.SnippetValue("addr", "12 Oak St"), SyncFolder.SnippetValue("addr", "12 Oak Street"), "sample-mac", 2),
+            MakeVersion("profiles", "slack", MakeProfile("Casual, short replies."), MakeProfile("Casual. No emoji."), "sample-mac", 40),
+            MakeVersion("settings", "styleNote", SyncFolder.SettingValue("styleNote", "Short sentences. Plain words."),
+                    SyncFolder.SettingValue("styleNote", "Short sentences."), "sample-laptop", 180),
+            MakeVersion("learned", "lovelace", null, SyncFolder.LearnedValue("Lovelace", ["love lace"], DateTimeOffset.Now), "sample-mac", 600),
+        };
+        return new KeptVersionsDialog.Sample(versions,
+            new Dictionary<string, string> { ["sample-mac"] = "Ada's MacBook Pro", ["sample-laptop"] = "Travel-Laptop" }, "sample-pc");
     }
 
     /// <summary>

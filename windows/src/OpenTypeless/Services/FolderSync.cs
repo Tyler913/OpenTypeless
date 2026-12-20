@@ -426,9 +426,9 @@ public sealed class FolderSync
         // This PC's name beside its ID (WO-86), written once, or when it's renamed.
         var known = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
         var extra = SyncFolder.NamingDevice(known, device, ComputerName());
-        var names = SyncFolder.DeviceNames(extra);
+        var deviceNames = SyncFolder.DeviceNames(extra);
         var knownNames = SyncFolder.DeviceNames(known);
-        var renamed = names.Count != knownNames.Count || names.Any(n => !knownNames.TryGetValue(n.Key, out var was) || was != n.Value);
+        var renamed = deviceNames.Count != knownNames.Count || deviceNames.Any(n => !knownNames.TryGetValue(n.Key, out var was) || was != n.Value);
         var needsWrite = main is null || !SyncFolder.SameEntries(main.Entries, plan.Entries) || renamed;
         if (needsWrite)
         {
@@ -455,7 +455,7 @@ public sealed class FolderSync
                 AppLog.Debug("sync", "can't remove a conflicted copy: " + e.Message);
             }
         }
-        return new Outcome(plan, StatusKind.Synced, null, since, names);
+        return new Outcome(plan, StatusKind.Synced, null, since, deviceNames);
     }
 
     private static (SyncFolder.SyncFile? File, SyncFolder.ReadError? Error) Read(string path)

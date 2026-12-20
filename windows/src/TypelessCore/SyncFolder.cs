@@ -133,20 +133,33 @@ public static class SyncFolder
     /// </summary>
     public static List<Item> Items(string collection, IEnumerable<JsonObject> values)
     {
+        var list = values.ToList();
+        return list.Zip(Keys(collection, list)).Where(p => p.Second is not null).Select(p => new Item(p.Second!, p.First)).ToList();
+    }
+
+    /// <summary>The key of each value, in order, as <see cref="Items"/> gives them; null for one it leaves out.</summary>
+    public static List<string?> Keys(string collection, IEnumerable<JsonObject> values)
+    {
         var seen = new HashSet<string>();
-        var result = new List<Item>();
+        var result = new List<string?>();
         foreach (var value in values)
         {
-            if (Key(collection, value) is not { } key) continue;
-            if (seen.Contains(key))
+            var key = Key(collection, value);
+            if (key is not null && seen.Contains(key))
             {
-                if (collection != "profiles") continue;
-                var number = 2;
-                while (seen.Contains($"{key}#{number}")) number++;
-                key = $"{key}#{number}";
+                if (collection != "profiles")
+                {
+                    key = null;
+                }
+                else
+                {
+                    var number = 2;
+                    while (seen.Contains($"{key}#{number}")) number++;
+                    key = $"{key}#{number}";
+                }
             }
-            seen.Add(key);
-            result.Add(new Item(key, value));
+            if (key is not null) seen.Add(key);
+            result.Add(key);
         }
         return result;
     }
@@ -638,15 +651,15 @@ public static class SyncFolder
     }
 
     /// <summary>Whether two snapshots hold the same items in the same order.</summary>
-    public static bool SameSnapshot(IReadOnlyDictionary<string, List<Item>> a, IReadOnlyDictionary<string, List<Item>> b)
+    public static bool SameSnapshot(IReadOnlyDictionary<string, List<Item>> a, IReadOnlyDictionary<string, List<Item>> b) =>
+        a.Count == b.Count && a.All(c => b.TryGetValue(c.Key, out var others) && SameItems(c.Value, others));
+
+    /// <summary>Whether two lists hold the same items in the same order.</summary>
+    public static bool SameItems(IReadOnlyList<Item> a, IReadOnlyList<Item> b)
     {
         if (a.Count != b.Count) return false;
-        foreach (var (collection, items) in a)
-        {
-            if (!b.TryGetValue(collection, out var others) || items.Count != others.Count) return false;
-            for (var i = 0; i < items.Count; i++)
-                if (items[i].Key != others[i].Key || !JsonNode.DeepEquals(items[i].Value, others[i].Value)) return false;
-        }
+        for (var i = 0; i < a.Count; i++)
+            if (a[i].Key != b[i].Key || !JsonNode.DeepEquals(a[i].Value, b[i].Value)) return false;
         return true;
     }
 
@@ -689,11 +702,12 @@ public static class SyncFolder
 
     // MARK: JSON helpers
 
-    internal static string? StringOf(JsonNode? node) =>
+    /// <summary>The text a JSON string holds; null for anything else.</summary>
+    public static string? StringOf(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
 
     /// <summary>A whole number, written as one (<c>1</c>) or not (<c>1.0</c>).</summary>
-    internal static long? LongOf(JsonNode? node)
+    public static long? LongOf(JsonNode? node)
     {
         if (node is not JsonValue value || value.GetValueKind() != JsonValueKind.Number) return null;
         if (value.TryGetValue<long>(out var whole)) return whole;

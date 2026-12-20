@@ -1391,6 +1391,123 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         if (changed.Count > 0) Raise("");
     }
 
+    // MARK: Sync folder (WO-76)
+
+    /// <summary>The platform's name in the sync file.</summary>
+    public const string SyncPlatform = "Windows";
+
+    /// <summary>
+    /// The folder vocabulary, snippets, learned terms, app settings and clean-up preferences are synced through (see
+    /// <see cref="FolderSync"/>); "" while sync is off, the default. Never exported in a settings file.
+    /// </summary>
+    public string SyncFolderPath
+    {
+        get => GetString("syncFolder", "");
+        set => SetValue("syncFolder", value);
+    }
+
+    /// <summary>This PC's name in the sync file, made once. Never synced or exported.</summary>
+    public string SyncDevice
+    {
+        get
+        {
+            var saved = GetString("syncDevice", "");
+            if (saved.Length > 0) return saved;
+            var made = Guid.NewGuid().ToString().ToUpperInvariant();
+            SetValue("syncDevice", made);
+            return made;
+        }
+    }
+
+    /// <summary>
+    /// What the sync folder shares (see <see cref="TypelessCore.SyncFolder"/>): the vocabulary with its pairs, learned and
+    /// forgotten terms, snippets, app settings and the clean-up preferences. Never an API key.
+    /// </summary>
+    public Dictionary<string, List<SyncFolder.Item>> SyncSnapshot() => new()
+    {
+        ["vocabulary"] = SyncFolder.Items("vocabulary", VocabularyList.Select(SyncFolder.VocabularyValue)),
+        ["learned"] = SyncFolder.Items("learned", LearnedTerms.Select(t => SyncFolder.LearnedValue(t.Term, t.HeardAs, t.Date))),
+        ["forgotten"] = SyncFolder.Items("forgotten", ForgottenTerms.Distinct().Order(StringComparer.Ordinal).Select(SyncFolder.ForgottenValue)),
+        ["snippets"] = SyncFolder.Items("snippets", Snippets.Select(s => SyncFolder.SnippetValue(s.Trigger, s.Expansion))),
+        ["profiles"] = SyncFolder.Items("profiles", AppProfiles.Select(p => SyncFolder.ProfileValue(p, SyncPlatform))),
+        ["settings"] = SyncFolder.Items("settings", [
+            SyncFolder.SettingValue("extraInstructions", ExtraInstructions),
+            SyncFolder.SettingValue("styleNote", StyleNote),
+        ]),
+    };
+
+    /// <summary>
+    /// Puts what a sync brought in place of what <paramref name="snapshot"/> held. A collection that didn't change is left
+    /// as it is; a snippet or app setting that can't be synced (no trigger, no name or app) stays.
+    /// </summary>
+    public void ApplySynced(IReadOnlyDictionary<string, List<SyncFolder.Item>> live, IReadOnlyDictionary<string, List<SyncFolder.Item>> snapshot)
+    {
+        List<SyncFolder.Item>? Changed(string collection) =>
+            live.TryGetValue(collection, out var after)
+            && !(snapshot.TryGetValue(collection, out var before) && SyncFolder.SameItems(after, before)) ? after : null;
+
+        if (Changed("vocabulary") is { } vocabularyItems)
+            Vocabulary = string.Join(", ", vocabularyItems.Select(i => SyncFolder.StringOf(i.Value["text"])).OfType<string>());
+        if (Changed("learned") is { } learnedItems)
+        {
+            var terms = new List<LearnedTerm>();
+            foreach (var item in learnedItems)
+            {
+                if (SyncFolder.StringOf(item.Value["term"]) is not { } term) continue;
+                var heardAs = item.Value["heardAs"] is JsonArray heard
+                    ? heard.Select(SyncFolder.StringOf).OfType<string>().ToList()
+                    : [];
+                var at = Math.Clamp(SyncFolder.LongOf(item.Value["learnedAt"]) ?? 0, 0, 253_402_300_799_000);
+                terms.Add(new LearnedTerm { Term = term, HeardAs = heardAs, Date = DateTimeOffset.FromUnixTimeMilliseconds(at) });
+            }
+            LearnedTerms = terms;
+        }
+        if (Changed("forgotten") is { } forgottenItems)
+            ForgottenTerms = forgottenItems.Select(i => SyncFolder.StringOf(i.Value["term"])?.ToLowerInvariant()).OfType<string>().Distinct().ToList();
+        if (Changed("snippets") is { } snippetItems)
+        {
+            var current = Snippets;
+            var ids = new Dictionary<string, string>();
+            var unsynced = new List<Snippet>();
+            foreach (var (snippet, key) in current.Zip(SyncFolder.Keys("snippets", current.Select(s => SyncFolder.SnippetValue(s.Trigger, s.Expansion)))))
+            {
+                if (key is null) unsynced.Add(snippet);
+                else ids.TryAdd(key, snippet.Id);
+            }
+            var synced = new List<Snippet>();
+            foreach (var item in snippetItems)
+            {
+                if (SyncFolder.StringOf(item.Value["trigger"]) is not { } trigger || SyncFolder.StringOf(item.Value["expansion"]) is not { } expansion) continue;
+                synced.Add(new Snippet { Id = ids.TryGetValue(item.Key, out var id) ? id : Guid.NewGuid().ToString(), Trigger = trigger, Expansion = expansion });
+            }
+            Snippets = [.. synced, .. unsynced];
+        }
+        if (Changed("profiles") is { } profileItems && _sampleProfiles is null)
+        {
+            var current = AppProfiles;
+            var ids = new Dictionary<string, string>();
+            var unsynced = new List<AppProfile>();
+            foreach (var (profile, key) in current.Zip(SyncFolder.Keys("profiles", current.Select(p => SyncFolder.ProfileValue(p, SyncPlatform)))))
+            {
+                if (key is null) unsynced.Add(profile);
+                else ids.TryAdd(key, profile.Id);
+            }
+            var synced = profileItems
+                .Select(i => SyncFolder.Profile(i.Value, SyncPlatform, ids.TryGetValue(i.Key, out var id) ? id : Guid.NewGuid().ToString().ToUpperInvariant()))
+                .OfType<AppProfile>();
+            AppProfiles = AppProfile.WithUniqueIds([.. synced, .. unsynced]);
+        }
+        if (Changed("settings") is { } settingItems)
+        {
+            foreach (var item in settingItems)
+            {
+                if (SyncFolder.StringOf(item.Value["value"]) is not { } value) continue;
+                if (item.Key == "extraInstructions" && ExtraInstructions != value) ExtraInstructions = value;
+                else if (item.Key == "styleNote" && StyleNote != value) StyleNote = value;
+            }
+        }
+    }
+
     // MARK: Storage
 
     private string GetString(string key, string fallback)

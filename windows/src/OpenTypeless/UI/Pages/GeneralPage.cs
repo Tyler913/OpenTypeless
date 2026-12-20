@@ -46,6 +46,15 @@ public sealed class GeneralPage : PageBase
 
     private readonly SettingsWindow _window;
     private readonly CardSection _settingsFile = new() { Title = L("设置文件", "Settings file") };
+    private readonly FolderSync _sync = FolderSync.Shared;
+    private readonly CardRow _syncRow = new()
+    {
+        Glyph = Glyphs.Sync, Title = L("同步文件夹", "Sync folder"),
+        Help = L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
+                 "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it."),
+    };
+    /// <summary>Whether the sync row's buttons are the ones for a folder picked (null before they're made).</summary>
+    private bool? _syncButtonsForFolder;
 
     public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
     {
@@ -270,6 +279,10 @@ public sealed class GeneralPage : PageBase
 
         // Settings file
         _settingsFile.Body.Add(SettingsFileRow());
+        // The sync folder (WO-76): what's picked and how the last sync went, under the title.
+        _settingsFile.Body.Add(_syncRow);
+        _sync.StatusChanged += RefreshSync;
+        RefreshSync();
         // The app itself closes the page (WO-54): under whichever column ends higher, last in one column.
         columns.Last.Add(_settingsFile);
 
@@ -289,6 +302,8 @@ public sealed class GeneralPage : PageBase
             RefreshPermissions();
             RefreshLaunchState();
             _ = ReadMicrophones();
+            // "Synced 2 min ago" stays true.
+            RefreshSync();
         };
         _timer.Start();
     }
@@ -300,6 +315,106 @@ public sealed class GeneralPage : PageBase
         _tester.Stop();
         _timer.Stop();
         _updater.Changed -= RefreshUpdates;
+        _sync.StatusChanged -= RefreshSync;
+    }
+
+    /// <summary>The sync row: Choose Folder…, or Stop Syncing and Change Folder…; the folder and the last sync under the title.</summary>
+    private void RefreshSync()
+    {
+        if (_closed) return;
+        var hasFolder = _sync.Folder is not null;
+        if (_syncButtonsForFolder != hasFolder)
+        {
+            _syncButtonsForFolder = hasFolder;
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap };
+            if (hasFolder)
+            {
+                var stop = new Button { Content = L("停止同步", "Stop Syncing") };
+                stop.Click += (_, _) => _sync.StopSyncing();
+                var change = new Button { Content = L("更换文件夹…", "Change Folder…") };
+                change.Click += async (_, _) => await ChooseSyncFolder();
+                buttons.Children.Add(stop);
+                buttons.Children.Add(change);
+            }
+            else
+            {
+                var choose = new Button { Content = L("选择文件夹…", "Choose Folder…") };
+                choose.Click += async (_, _) => await ChooseSyncFolder();
+                buttons.Children.Add(choose);
+            }
+            _syncRow.Trailing = buttons;
+        }
+        var subtitle = _sync.Folder is { } folder
+            ? SyncFolderLabel(folder) + (SyncStatusLine(DateTimeOffset.Now) is { } line ? " · " + line : "")
+            : null;
+        if (_syncRow.Subtitle != subtitle) _syncRow.Subtitle = subtitle;
+    }
+
+    private async Task ChooseSyncFolder()
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FolderPicker
+            {
+                SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.DocumentsLibrary,
+                CommitButtonText = L("同步到这里", "Sync Here"),
+            };
+            picker.FileTypeFilter.Add("*");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, _window.Hwnd);
+            var picked = await picker.PickSingleFolderAsync();
+            if (picked is null || string.IsNullOrEmpty(picked.Path)) return;
+            _sync.Choose(picked.Path);
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            AppLog.Debug("sync", "can't show the folder dialog: " + e.Message);
+        }
+    }
+
+    /// <summary>The folder as it's shown: under OneDrive as "OneDrive\Notes", else its path.</summary>
+    private static string SyncFolderLabel(string folder)
+    {
+        foreach (var variable in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+        {
+            if (Environment.GetEnvironmentVariable(variable) is not { Length: > 0 } root) continue;
+            var trimmed = root.TrimEnd('\\');
+            if (string.Equals(folder, trimmed, StringComparison.OrdinalIgnoreCase)) return "OneDrive";
+            if (folder.StartsWith(trimmed + "\\", StringComparison.OrdinalIgnoreCase)) return "OneDrive\\" + folder[(trimmed.Length + 1)..];
+        }
+        return folder;
+    }
+
+    /// <summary>How the last sync went: "Synced 2 min ago: 3 added, 1 updated".</summary>
+    private string? SyncStatusLine(DateTimeOffset now)
+    {
+        switch (_sync.Kind)
+        {
+            case FolderSync.StatusKind.Off:
+                return null;
+            case FolderSync.StatusKind.Syncing:
+                return L("正在同步…", "Syncing…");
+            case FolderSync.StatusKind.Unreadable:
+                return L("同步文件暂时读不了（可能还没下载完），稍后再试。", "Can't read the sync file yet (it may still be downloading); trying again.");
+            case FolderSync.StatusKind.Newer:
+                return L("同步文件来自更新版本的 OpenTypeless。更新这个 App 才能继续同步。",
+                         "The sync file is from a newer version of OpenTypeless. Update this app to keep syncing.");
+            case FolderSync.StatusKind.Failed:
+                var reason = _sync.Failure ?? "";
+                return L($"未能同步：{reason}", $"Couldn't sync: {reason}");
+        }
+        var at = _sync.SyncedAt ?? now;
+        var minutes = (int)Math.Max(0, (now - at).TotalMinutes);
+        var time = at.ToString("t", Formatting.DateCulture);
+        var when = minutes < 1 ? L("刚刚已同步", "Synced just now")
+            : minutes < 60 ? L($"{minutes} 分钟前已同步", $"Synced {minutes} min ago")
+            : L($"已于 {time} 同步", $"Synced at {time}");
+        if (_sync.RecentChanges is not { IsEmpty: false } changes) return when;
+        var parts = new List<string>();
+        if (changes.Added > 0) parts.Add(L($"新增 {changes.Added} 项", $"{changes.Added} added"));
+        if (changes.Updated > 0) parts.Add(L($"更新 {changes.Updated} 项", $"{changes.Updated} updated"));
+        if (changes.Removed > 0) parts.Add(L($"移除 {changes.Removed} 项", $"{changes.Removed} removed"));
+        var list = string.Join(L("、", ", "), parts);
+        return L($"{when}：{list}", $"{when}: {list}");
     }
 
     /// <summary>

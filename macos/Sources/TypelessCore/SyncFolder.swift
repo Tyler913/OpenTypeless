@@ -227,20 +227,23 @@ public enum SyncFolder {
     /// The items for a collection's values, in order. A value with no key is left out; a second profile with a name
     /// already taken gets its own key ("slack#2"), and a second of anything else is the same entry, so it's left out.
     public static func items(_ collection: String, _ values: [SyncJSON]) -> [Item] {
+        zip(values, keys(collection, values)).compactMap { value, key in key.map { Item(key: $0, value: value) } }
+    }
+
+    /// The key of each value, in order, as `items` gives them; nil for one it leaves out.
+    public static func keys(_ collection: String, _ values: [SyncJSON]) -> [String?] {
         var seen = Set<String>()
-        var result: [Item] = []
-        for value in values {
-            guard var key = self.key(collection, value) else { continue }
+        return values.map { value -> String? in
+            guard var key = self.key(collection, value) else { return nil }
             if seen.contains(key) {
-                guard collection == "profiles" else { continue }
+                guard collection == "profiles" else { return nil }
                 var number = 2
                 while seen.contains("\(key)#\(number)") { number += 1 }
                 key = "\(key)#\(number)"
             }
             seen.insert(key)
-            result.append(Item(key: key, value: value))
+            return key
         }
-        return result
     }
 
     public static func vocabularyValue(_ entry: String) -> SyncJSON {

@@ -1,5 +1,5 @@
 {
-  "_comment": "Long dictations in History's \"What clean-up changed\" (WO-85, CleanupDiff.blocks / CleanupDiff.Blocks): the segments of a comparison (as cleanup-diff-cases.json has them) cut into paragraphs at whitespace with a line break in an unchanged segment, then into blocks: changed (a changed paragraph, or the part of one round its changes, with firstChange numbering its first change from 0 in the whole dictation and changes counting runs of removed and added segments), context (the first sentence of the unchanged paragraph after a change) and collapsed (count paragraphs, or sentences inside a changed paragraph, with the texts it opens to). A run of unchanged sentences in a changed paragraph keeps the one after a change and collapses when at least 2 remain. long: more than 3 paragraphs or 400 words, when History shows the blocks rather than the segments whole. 'repeat' [i, n] repeats segment i's text n times first; 'kinds' lists the blocks' kinds where the blocks are too long to write out. Read by windows/tests/TypelessCore.Tests/DiffBlocksTests.cs and macos/Tests/TypelessCoreTests/DiffBlocksTests.swift; strings compared scalar by scalar.",
+  "_comment": "Long dictations in History's \"What clean-up changed\" (WO-85, CleanupDiff.blocks / CleanupDiff.Blocks): the segments of a comparison (as cleanup-diff-cases.json has them) cut into paragraphs at whitespace with a line break in an unchanged segment, then into blocks: changed (a changed paragraph, or the part of one round its changes, with firstChange numbering its first change from 0 in the whole dictation and changes counting runs of removed and added segments), context (the first sentence of the unchanged paragraph after a change) and collapsed (count paragraphs, or sentences inside a changed paragraph, with the texts it opens to). In a changed paragraph of more than 8 sentences, a run of unchanged sentences keeps the one after a change and collapses when at least 2 remain; a shorter changed paragraph shows whole. long: more than 3 paragraphs or 400 words, when History shows the blocks rather than the segments whole. 'repeat' [i, n] repeats segment i's text n times first; 'kinds' lists the blocks' kinds where the blocks are too long to write out. Read by windows/tests/TypelessCore.Tests/DiffBlocksTests.cs and macos/Tests/TypelessCoreTests/DiffBlocksTests.swift; strings compared scalar by scalar.",
   "cases": [
     {
       "name": "a short dictation is one changed block",
@@ -111,11 +111,11 @@
       "paragraphs": 5
     },
     {
-      "name": "unchanged sentences round a change collapse, but the one after it",
+      "name": "unchanged sentences round a change collapse in a paragraph of more than 8, but the one after it",
       "segments": [
         ["same", "S1 a. S2 b. S3 c. "],
         ["removed", "um "],
-        ["same", "s4 d. S5 e. S6 f. S7 g. S8 h."]
+        ["same", "s4 d. S5 e. S6 f. S7 g. S8 h. S9 i."]
       ],
       "long": false,
       "blocks": [
@@ -136,9 +136,33 @@
         },
         {
           "kind": "collapsed",
-          "count": 3,
+          "count": 4,
           "unit": "sentences",
-          "texts": ["S6 f. S7 g. S8 h."]
+          "texts": ["S6 f. S7 g. S8 h. S9 i."]
+        }
+      ],
+      "changes": 1,
+      "changedParagraphs": 1,
+      "paragraphs": 1
+    },
+    {
+      "name": "a changed paragraph of 8 sentences shows whole",
+      "segments": [
+        ["same", "S1 a. S2 b. S3 c. "],
+        ["removed", "um "],
+        ["same", "s4 d. S5 e. S6 f. S7 g. S8 h."]
+      ],
+      "long": false,
+      "blocks": [
+        {
+          "kind": "changed",
+          "segments": [
+            ["same", "S1 a. S2 b. S3 c. "],
+            ["removed", "um "],
+            ["same", "s4 d. S5 e. S6 f. S7 g. S8 h."]
+          ],
+          "firstChange": 0,
+          "changes": 1
         }
       ],
       "changes": 1,
@@ -152,7 +176,7 @@
         ["removed", "uh "],
         ["same", "two b. Three c. "],
         ["added", "Really, "],
-        ["same", "four d."]
+        ["same", "four d. Five e. Six f. Seven g. Eight h. Nine i."]
       ],
       "long": false,
       "blocks": [
@@ -163,10 +187,16 @@
             ["removed", "uh "],
             ["same", "two b. Three c. "],
             ["added", "Really, "],
-            ["same", "four d."]
+            ["same", "four d. Five e. "]
           ],
           "firstChange": 0,
           "changes": 2
+        },
+        {
+          "kind": "collapsed",
+          "count": 4,
+          "unit": "sentences",
+          "texts": ["Six f. Seven g. Eight h. Nine i."]
         }
       ],
       "changes": 2,
@@ -178,7 +208,7 @@
       "segments": [
         ["same", "第一句。第二句。第三句。"],
         ["removed", "嗯，"],
-        ["same", "第四句。第五句。第六句。第七句。"]
+        ["same", "第四句。第五句。第六句。第七句。第八句。第九句。"]
       ],
       "long": false,
       "blocks": [
@@ -199,9 +229,9 @@
         },
         {
           "kind": "collapsed",
-          "count": 2,
+          "count": 4,
           "unit": "sentences",
-          "texts": ["第六句。第七句。"]
+          "texts": ["第六句。第七句。第八句。第九句。"]
         }
       ],
       "changes": 1,
@@ -315,7 +345,7 @@
       "segments": [
         ["same", "He said \"go.\" Then we went. And came. "],
         ["removed", "um "],
-        ["same", "back."]
+        ["same", "back. One. Two. Three. Four. Five."]
       ],
       "long": false,
       "blocks": [
@@ -329,10 +359,16 @@
           "kind": "changed",
           "segments": [
             ["removed", "um "],
-            ["same", "back."]
+            ["same", "back. One. "]
           ],
           "firstChange": 0,
           "changes": 1
+        },
+        {
+          "kind": "collapsed",
+          "count": 4,
+          "unit": "sentences",
+          "texts": ["Two. Three. Four. Five."]
         }
       ],
       "changes": 1,
@@ -344,7 +380,7 @@
       "segments": [
         ["same", "Version 3.5 shipped. It works...mostly. Fine. "],
         ["added", "Yes "],
-        ["same", "done."]
+        ["same", "done. One. Two. Three. Four. Five."]
       ],
       "long": false,
       "blocks": [
@@ -358,10 +394,16 @@
           "kind": "changed",
           "segments": [
             ["added", "Yes "],
-            ["same", "done."]
+            ["same", "done. One. "]
           ],
           "firstChange": 0,
           "changes": 1
+        },
+        {
+          "kind": "collapsed",
+          "count": 4,
+          "unit": "sentences",
+          "texts": ["Two. Three. Four. Five."]
         }
       ],
       "changes": 1,

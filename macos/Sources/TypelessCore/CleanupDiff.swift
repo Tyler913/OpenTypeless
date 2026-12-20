@@ -441,7 +441,11 @@ extension CleanupDiff {
     /// A dictation of more words than this (as `WordCount` counts them) shows only what changed.
     public static let longWords = 400
 
-    /// Inside a changed paragraph, a run of unchanged sentences collapses when it holds at least this many, after the
+    /// A changed paragraph of more sentences than this shows only the sentences round its changes; a shorter one shows
+    /// whole, as a paragraph reads best.
+    public static let longSentences = 8
+
+    /// Inside a long changed paragraph (`longSentences`), a run of unchanged sentences collapses when it holds at least this many, after the
     /// one that follows a change (kept as context). A single sentence stays: its line would be as long as it.
     public static let collapsedSentences = 2
 
@@ -481,9 +485,9 @@ extension CleanupDiff {
     /// The segments as blocks (WO-85). Paragraphs are parted by whitespace with a line break in it, in the unchanged
     /// text (the cleaned-up text's breaks; a break clean-up took out joins two). An unchanged paragraph run collapses
     /// into one block; after a change, the first sentence of the run's first paragraph goes before it as context (and
-    /// is the whole run when that paragraph is that one sentence). A changed paragraph is shown but for its runs of
-    /// unchanged sentences: each keeps the sentence after a change, and the rest collapse when they are at least
-    /// `collapsedSentences`. Linear in the segments' length. The same on Windows; both run
+    /// is the whole run when that paragraph is that one sentence). A changed paragraph shows whole; one of more than
+    /// `longSentences` sentences is shown but for its runs of unchanged sentences: each keeps the sentence after a
+    /// change, and the rest collapse when they are at least `collapsedSentences`. Linear in the segments' length. The same on Windows; both run
     /// testdata/diff-blocks-cases.json.
     public static func blocks(_ segments: [Segment]) -> BlockList {
         let parts = paragraphs(segments)
@@ -520,7 +524,8 @@ extension CleanupDiff {
             let changed = sentences.map { changeCount($0) > 0 }
             // Shown: a changed sentence, the one after it, and a run of unchanged ones too short to collapse.
             var shown = [Bool](repeating: false, count: sentences.count)
-            for i in sentences.indices { shown[i] = changed[i] || (i > 0 && changed[i - 1]) }
+            let whole = sentences.count <= longSentences
+            for i in sentences.indices { shown[i] = whole || changed[i] || (i > 0 && changed[i - 1]) }
             var piece: [Segment] = []
             var index = 0
             while index < sentences.count {

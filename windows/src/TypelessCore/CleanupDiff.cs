@@ -474,7 +474,13 @@ public static class CleanupDiff
     public const int LongWords = 400;
 
     /// <summary>
-    /// Inside a changed paragraph, a run of unchanged sentences collapses when it holds at least this many, after the
+    /// A changed paragraph of more sentences than this shows only the sentences round its changes; a shorter one shows
+    /// whole, as a paragraph reads best.
+    /// </summary>
+    public const int LongSentences = 8;
+
+    /// <summary>
+    /// Inside a long changed paragraph (<see cref="LongSentences"/>), a run of unchanged sentences collapses when it holds at least this many, after the
     /// one that follows a change (kept as context). A single sentence stays: its line would be as long as it.
     /// </summary>
     public const int CollapsedSentences = 2;
@@ -508,9 +514,9 @@ public static class CleanupDiff
     /// The segments as blocks (WO-85). Paragraphs are parted by whitespace with a line break in it, in the unchanged
     /// text (the cleaned-up text's breaks; a break clean-up took out joins two). An unchanged paragraph run collapses
     /// into one block; after a change, the first sentence of the run's first paragraph goes before it as context (and
-    /// is the whole run when that paragraph is that one sentence). A changed paragraph is shown but for its runs of
-    /// unchanged sentences: each keeps the sentence after a change, and the rest collapse when they are at least
-    /// <see cref="CollapsedSentences"/>. Linear in the segments' length. The same on macOS; both run
+    /// is the whole run when that paragraph is that one sentence). A changed paragraph shows whole; one of more than
+    /// <see cref="LongSentences"/> sentences is shown but for its runs of unchanged sentences: each keeps the sentence
+    /// after a change, and the rest collapse when they are at least <see cref="CollapsedSentences"/>. Linear in the segments' length. The same on macOS; both run
     /// testdata/diff-blocks-cases.json.
     /// </summary>
     public static BlockList Blocks(IReadOnlyList<Segment> segments)
@@ -552,7 +558,8 @@ public static class CleanupDiff
             var changed = sentences.Select(sentence => ChangeCount(sentence) > 0).ToArray();
             // Shown: a changed sentence, the one after it, and a run of unchanged ones too short to collapse.
             var shown = new bool[sentences.Count];
-            for (var i = 0; i < sentences.Count; i++) shown[i] = changed[i] || (i > 0 && changed[i - 1]);
+            var whole = sentences.Count <= LongSentences;
+            for (var i = 0; i < sentences.Count; i++) shown[i] = whole || changed[i] || (i > 0 && changed[i - 1]);
             var piece = new List<Segment>();
             var index = 0;
             while (index < sentences.Count)

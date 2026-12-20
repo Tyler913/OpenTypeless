@@ -555,8 +555,8 @@ enum UISnapshots {
 
     /// `--history-long` (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about 3,000
     /// characters that clean-up rewrote): History is also captured wide on that dictation, as `history-long-<lang>.png`,
-    /// and with its detail scrolled to the end, where the comparison is, as `history-long-end-<lang>.png`. Not in a
-    /// `--live` run.
+    /// with its detail scrolled to the end, where the comparison is, as `history-long-end-<lang>.png`, and after Next
+    /// (WO-85) as `history-long-next-<lang>.png`. Not in a `--live` run.
     static var historyLong: Bool { CommandLine.arguments.contains("--history-long") && !live }
 
     /// The dictation History shows in a snapshot in place of the newest (`--history-long`); nil otherwise.
@@ -584,7 +584,19 @@ enum UISnapshots {
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
                  sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
+        // WO-85: "What clean-up changed" after Next, scrolled to the change it lights. Laid out once to let the
+        // comparison appear and go to the change (0.15 s after), then captured.
+        historyNext = true
+        defer { historyNext = false }
+        let next = SettingsNavigation()
+        next.page = .history
+        try save(NSHostingView(rootView: settingsView(next, controller: controller)),
+                 sizes: [(settingsWide, nil), (settingsWide, dir.appendingPathComponent("history-long-next-\(language.rawValue).png"))])
     }
+
+    /// A long comparison goes to its second change as if Next had been pressed twice, and holds the light
+    /// (`history-long-next-<lang>.png`, WO-85).
+    nonisolated(unsafe) static var historyNext = false
 
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
     /// WO-69); nothing is deleted.

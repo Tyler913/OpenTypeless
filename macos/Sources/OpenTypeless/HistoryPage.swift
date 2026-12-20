@@ -187,8 +187,9 @@ struct HistoryPage: View {
         count == 1 ? L("1 条听写", "1 dictation") : L("\(UsageFormat.count(count)) 条听写", "\(UsageFormat.count(count)) dictations")
     }
 
-    /// What History takes on disk, in the app's language ("90 KB", "90 Ko").
-    private var sizeText: String { storageBytes.map { LocalNumbers.current.bytes($0) } ?? "…" }
+    /// What History takes on disk, in the app's language ("90 KB", "90 Ko"); nil while it's being worked out, when the
+    /// foot shows the count alone ("7 dictations", not "7 dictations · …", WO-85).
+    private var sizeText: String? { storageBytes.map { LocalNumbers.current.bytes($0) } }
 
     /// Transcribe File…: the head's action, and the empty page's.
     private var transcribeButton: some View {
@@ -255,11 +256,13 @@ struct HistoryPage: View {
             HStack(spacing: Space.xs) {
                 Text(Self.countLine(history.records.count))
                     .textStyle(.detail, numeric: true)
-                Text(verbatim: "·").textStyle(.detail)
-                Text(sizeText)
-                    .textStyle(.detail, numeric: true)
-                    .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
-                            "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
+                if let sizeText {
+                    Text(verbatim: "·").textStyle(.detail)
+                    Text(sizeText)
+                        .textStyle(.detail, numeric: true)
+                        .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
+                                "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
+                }
             }
             .foregroundStyle(Sheet.secondary)
             .lineLimit(1)
@@ -844,96 +847,99 @@ private struct HistoryDetail: View {
 
             CardDivider(inset: 0)
 
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    if record.status == .cancelled {
-                        Banner(symbol: "xmark.circle.fill", color: .gray,
-                               text: L("已取消，没有插入。这条会保留到 \(CancelPolicy.expiry(of: record.date).shortStamp)，之前可以复制或重新转写。",
-                                       "Cancelled, so nothing was inserted. It's kept until \(CancelPolicy.expiry(of: record.date).shortStamp) to copy or re-transcribe.")) { EmptyView() }
-                    }
-                    if let name = record.sourceName, record.isFile {
-                        Label(name, systemImage: "doc")
-                            .textStyle(.detail)
-                            .foregroundStyle(Sheet.secondary)
-                            .textSelection(.enabled)
-                    }
-                    if let error = record.error {
-                        Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: error) { EmptyView() }
-                    }
-                    if let progress = files.progress[record.id] {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(progress.label).foregroundStyle(.secondary).monospacedDigit()
-                            FileProgressBar(progress: progress)
+            // The reader lets a long comparison's Previous / Next scroll the detail to a change (WO-85).
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.l) {
+                        if record.status == .cancelled {
+                            Banner(symbol: "xmark.circle.fill", color: .gray,
+                                   text: L("已取消，没有插入。这条会保留到 \(CancelPolicy.expiry(of: record.date).shortStamp)，之前可以复制或重新转写。",
+                                           "Cancelled, so nothing was inserted. It's kept until \(CancelPolicy.expiry(of: record.date).shortStamp) to copy or re-transcribe.")) { EmptyView() }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                    } else if record.outputText.isEmpty && (record.status == .recording || record.status == .processing) {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
-                                .foregroundStyle(.secondary)
+                        if let name = record.sourceName, record.isFile {
+                            Label(name, systemImage: "doc")
+                                .textStyle(.detail)
+                                .foregroundStyle(Sheet.secondary)
+                                .textSelection(.enabled)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 120)
-                    } else {
-                        Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
-                            .textStyle(.reading)
-                            .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        // A question's answer, as its card showed it (WO-75).
-                        if record.isAsk, let answer = record.answer {
-                            VStack(alignment: .leading, spacing: Space.xs) {
-                                Text(L("答案", "Answer"))
-                                    .textStyle(.headline)
-                                    .foregroundStyle(Sheet.secondary)
-                                    .accessibilityAddTraits(.isHeader)
-                                Text(answer)
-                                    .textStyle(.reading)
-                                    .textSelection(.enabled)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                        if let error = record.error {
+                            Banner(symbol: "exclamationmark.triangle.fill", color: .orange, text: error) { EmptyView() }
+                        }
+                        if let progress = files.progress[record.id] {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text(progress.label).foregroundStyle(.secondary).monospacedDigit()
+                                FileProgressBar(progress: progress)
                             }
+                            .frame(maxWidth: .infinity, minHeight: 120)
+                        } else if record.outputText.isEmpty && (record.status == .recording || record.status == .processing) {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small)
+                                Text(record.status == .recording ? L("正在录音…", "Recording…") : L("正在处理…", "Processing…"))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 120)
+                        } else {
+                            Text(record.outputText.isEmpty ? L("（没有文字）", "(no text)") : record.outputText)
+                                .textStyle(.reading)
+                                .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            // A question's answer, as its card showed it (WO-75).
+                            if record.isAsk, let answer = record.answer {
+                                VStack(alignment: .leading, spacing: Space.xs) {
+                                    Text(L("答案", "Answer"))
+                                        .textStyle(.headline)
+                                        .foregroundStyle(Sheet.secondary)
+                                        .accessibilityAddTraits(.isHeader)
+                                    Text(answer)
+                                        .textStyle(.reading)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
+                            // What was said, before snippets replaced their triggers.
+                            if record.insertedText != nil {
+                                disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
+                            }
+                            if CleanupComparisons.applies(to: record) {
+                                disclosure(L("整理改了什么", "What clean-up changed"), isExpanded: $showChanges) { cleanupChanges(proxy) }
+                            } else if record.polishedText != nil, !record.rawText.isEmpty {
+                                disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
+                            }
+                            // Where the text went and where the wait after letting go of the key went (round 9b).
+                            let details = HistoryDetails.rows(record.timing)
+                            if !details.isEmpty { detailsList(details) }
                         }
-                        // What was said, before snippets replaced their triggers.
-                        if record.insertedText != nil {
-                            disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
-                        }
-                        if CleanupComparisons.applies(to: record) {
-                            disclosure(L("整理改了什么", "What clean-up changed"), isExpanded: $showChanges) { cleanupChanges }
-                        } else if record.polishedText != nil, !record.rawText.isEmpty {
-                            disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
-                        }
-                        // Where the text went and where the wait after letting go of the key went (round 9b).
-                        let details = HistoryDetails.rows(record.timing)
-                        if !details.isEmpty { detailsList(details) }
+                    }
+                    .padding(Space.l)
+                    // The text scrolls under the bar; its last line clears it.
+                    .padding(.bottom, Self.barClearance)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // Lines fade out over the card's last 24 pt rather than meet the bar's edge (round 9b judge).
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Self.fade)
+                        Color.clear.frame(height: Self.barBand)
                     }
                 }
-                .padding(Space.l)
-                // The text scrolls under the bar; its last line clears it.
-                .padding(.bottom, Self.barClearance)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            // Lines fade out over the card's last 24 pt rather than meet the bar's edge (round 9b judge).
-            .mask {
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Self.fade)
-                    Color.clear.frame(height: Self.barBand)
-                }
-            }
-            // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
-            // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
-            // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
-            .overlay(alignment: .bottom) {
-                FloatingActionBar {
-                    ViewThatFits(in: .horizontal) {
-                        actions(labelled: true)
-                        actions(labelled: false)
+                // The actions float over the text's bottom edge (round 9), centred, 16 above the card's: Copy, Re-transcribe
+                // (or Cancel), More (⋯: clean up again, translate, the recording), then Delete after a divider. Copy and
+                // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
+                .overlay(alignment: .bottom) {
+                    FloatingActionBar {
+                        ViewThatFits(in: .horizontal) {
+                            actions(labelled: true)
+                            actions(labelled: false)
+                        }
+                        Divider().frame(height: Space.l)
+                        deleteButton
                     }
-                    Divider().frame(height: Space.l)
-                    deleteButton
+                    .padding(.horizontal, Space.l)
+                    .padding(.bottom, Space.l)
                 }
-                .padding(.horizontal, Space.l)
-                .padding(.bottom, Space.l)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -1144,8 +1150,10 @@ private struct HistoryDetail: View {
     }
 
     /// What clean-up changed, or the raw transcript: removed words struck through in grey, added or changed ones underlined
-    /// on a light amber tint, everything else as it went in, and how many words changed under it.
-    @ViewBuilder private var cleanupChanges: some View {
+    /// on a light amber tint, everything else as it went in, and how many words changed under it. A long dictation
+    /// (`CleanupDiff.BlockList.isLong`) shows only its changed paragraphs (`LongCleanupChanges`, WO-85); a shorter one
+    /// shows whole, as before. `proxy` scrolls the detail to a change.
+    @ViewBuilder private func cleanupChanges(_ proxy: ScrollViewProxy) -> some View {
         let outcome = comparisons.outcome(for: record)
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
@@ -1164,16 +1172,22 @@ private struct HistoryDetail: View {
             }
             if tooLong || cleanupView == .raw {
                 earlierText(record.rawText)
-            } else if case let .compared(segments)? = outcome {
-                Text(CleanupComparisons.attributed(segments))
-                    .textStyle(.reading)
-                    .foregroundStyle(.primary)
-                    .textSelection(.enabled)
-                    .padding(Space.m)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
-                    // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
-                    .accessibilityLabel(CleanupComparisons.spoken(segments))
+            } else if case let .compared(segments, blocks)? = outcome {
+                if blocks.isLong, blocks.changes > 0 {
+                    LongCleanupChanges(blocks: blocks, proxy: proxy)
+                        // Its place in the changes, its opened lines and how many it shows are this dictation's.
+                        .id(record.id)
+                } else {
+                    Text(CleanupComparisons.attributed(segments))
+                        .textStyle(.reading)
+                        .foregroundStyle(.primary)
+                        .textSelection(.enabled)
+                        .padding(Space.m)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+                        // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
+                        .accessibilityLabel(CleanupComparisons.spoken(segments))
+                }
                 if let caption = CleanupComparisons.caption(segments) {
                     Text(caption)
                         .textStyle(.detail)
@@ -1217,6 +1231,294 @@ private struct HistoryDetail: View {
         // Recognised on this Mac while the network was down: Re-transcribe asks the provider again.
         if record.onDeviceChunks?.isEmpty == false { chips.append((L("设备端识别（离线）", "On-device (offline)"), "wifi.slash")) }
         return chips
+    }
+}
+
+/// "What clean-up changed" in a long dictation (WO-85): a line with how many changes there are, in how many of the
+/// paragraphs, and Previous · Next; then, in the comparison's light box, the changed paragraphs (or the parts round their
+/// changes) with what clean-up did marked as in a short one, the first sentence of the unchanged paragraph after each as
+/// context in the secondary colour, and each run of unchanged paragraphs or sentences as one quiet line ("4 paragraphs
+/// unchanged") that opens in place. At most `CleanupDiff.changedBlocksShown` changed blocks show at first, and "Show 12
+/// more changes" adds as many again, so a dictation that changed throughout doesn't make the page as long as it.
+/// Previous and Next (and `[` / `]` anywhere in the window) scroll the detail to the changed block before or after the
+/// last one gone to, and light it for `Motion.feedback`. As Windows.
+private struct LongCleanupChanges: View {
+    let blocks: CleanupDiff.BlockList
+    let proxy: ScrollViewProxy
+    /// The changed block Previous / Next went to last; nil before either.
+    @State private var current: Int?
+    /// The block lit after Previous / Next, until it fades.
+    @State private var lit: Int?
+    /// Counts the goes, so an older one's fade doesn't put out a newer one's light.
+    @State private var serial = 0
+    /// The collapsed blocks opened in place.
+    @State private var opened: Set<Int> = []
+    /// How many changed blocks show (`CleanupDiff.shownCount`).
+    @State private var changedShown = CleanupDiff.changedBlocksShown
+    @StateObject private var keys = ChangeKeys()
+
+    var body: some View {
+        let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
+        VStack(alignment: .leading, spacing: Space.s) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) {
+                    summary
+                    Text(verbatim: "·").textStyle(.detail).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
+                    navigation
+                }
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    summary
+                    navigation
+                }
+            }
+            VStack(alignment: .leading, spacing: Space.m) {
+                ForEach(0..<shown, id: \.self) { index in
+                    block(index).id(Self.scrollID(index))
+                }
+                if shown < blocks.items.count { more(from: shown) }
+            }
+            .padding(Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+        }
+        .background(ChangeKeysWindow(keys: keys))
+        .onAppear {
+            self.keys.step = { delta in self.step(delta) }
+            self.keys.start()
+            // `history-long-next-<lang>.png`: as if Next had been pressed twice, the second change lit and held.
+            if UISnapshots.historyNext {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    let changed = self.changedIndices
+                    if !changed.isEmpty { self.go(to: changed[min(1, changed.count - 1)]) }
+                }
+            }
+        }
+        .onDisappear { self.keys.stop() }
+    }
+
+    private static func scrollID(_ index: Int) -> String { "cleanup-block-\(index)" }
+
+    /// "12 changes in 9 of 14 paragraphs".
+    private var summary: some View {
+        Text(Self.summaryLine(blocks))
+            .textStyle(.detail, numeric: true)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// Previous · Next, as quiet text buttons; each is off at its end.
+    private var navigation: some View {
+        let changed = changedIndices
+        let position = current.flatMap { changed.firstIndex(of: $0) }
+        return HStack(spacing: Space.s) {
+            Button(L("上一处", "Previous")) { self.step(-1) }
+                .disabled(position == 0)
+                .help(L("上一处改动（[）", "Previous change ([)"))
+            Text(verbatim: "·").textStyle(.detail).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
+            Button(L("下一处", "Next")) { self.step(1) }
+                .disabled(position == changed.count - 1)
+                .help(L("下一处改动（]）", "Next change (])"))
+        }
+        .buttonStyle(.plain)
+        .textStyle(.detail)
+        .foregroundStyle(Sheet.primary)
+        .fixedSize()
+    }
+
+    @ViewBuilder private func block(_ index: Int) -> some View {
+        let item = blocks.items[index]
+        switch item.kind {
+        case .changed:
+            Text(CleanupComparisons.attributed(item.segments))
+                .textStyle(.reading)
+                .foregroundStyle(.primary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    // Lit after Previous / Next, as a landing lights its row.
+                    RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                        .fill(Brand.selection)
+                        .padding(-Space.xs)
+                        .opacity(lit == index ? 1 : 0)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
+                .accessibilityLabel(CleanupComparisons.spoken(item.segments))
+        case .context:
+            Text(item.segments.map(\.text).joined())
+                .textStyle(.reading)
+                .foregroundStyle(Sheet.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        case .collapsed:
+            if opened.contains(index) {
+                VStack(alignment: .leading, spacing: Space.m) {
+                    ForEach(Array(item.texts.enumerated()), id: \.offset) { _, text in
+                        Text(text)
+                            .textStyle(.reading)
+                            .foregroundStyle(Sheet.secondary)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            } else {
+                Button {
+                    withAnimation(Motion.reduced ? nil : Motion.standard) { _ = self.opened.insert(index) }
+                } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small))
+                            .accessibilityHidden(true)
+                        Text(Self.collapsedLine(item))
+                            .textStyle(.detail, numeric: true)
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(Sheet.secondary)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(L("显示未改动的文字", "Show the unchanged text"))
+            }
+        }
+    }
+
+    /// "Show 12 more changes": as many changed blocks again.
+    private func more(from shown: Int) -> some View {
+        let left = blocks.changes - blocks.items[shown].firstChange
+        return Button {
+            self.changedShown += CleanupDiff.changedBlocksShown
+        } label: {
+            Text(left == 1 ? L("再显示 1 处改动", "Show 1 more change")
+                           : L("再显示 \(UsageFormat.count(left)) 处改动", "Show \(UsageFormat.count(left)) more changes"))
+                .textStyle(.detail, numeric: true)
+                .foregroundStyle(Sheet.primary)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The changed blocks' indices, in order.
+    private var changedIndices: [Int] {
+        blocks.items.indices.filter { blocks.items[$0].kind == .changed }
+    }
+
+    /// Goes to the changed block `delta` after the last one gone to (the first for Next, the last for Previous, before
+    /// either), held at both ends.
+    private func step(_ delta: Int) {
+        let changed = changedIndices
+        guard !changed.isEmpty else { return }
+        let position: Int
+        if let current, let at = changed.firstIndex(of: current) {
+            position = min(max(at + delta, 0), changed.count - 1)
+        } else {
+            position = delta > 0 ? 0 : changed.count - 1
+        }
+        go(to: changed[position])
+    }
+
+    /// Shows the block (with more changed blocks, if it's past them), scrolls the detail to it once it's laid out, and
+    /// lights it; the light fades after `Motion.feedback`, except in the snapshots, which hold it.
+    private func go(to index: Int) {
+        changedShown = max(changedShown, CleanupDiff.changedBlocks(blocks.items, through: index))
+        current = index
+        lit = index
+        serial += 1
+        let goes = serial
+        let proxy = self.proxy
+        DispatchQueue.main.async {
+            withAnimation(Motion.reduced || UISnapshots.active ? nil : Motion.standard) {
+                proxy.scrollTo(Self.scrollID(index), anchor: .center)
+            }
+        }
+        guard !UISnapshots.active else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.feedback) {
+            guard self.serial == goes else { return }
+            withAnimation(Motion.reduced ? nil : Motion.quick) { self.lit = nil }
+        }
+    }
+
+    /// "12 changes in 9 of 14 paragraphs"; "3 changes" in a dictation of one long paragraph.
+    static func summaryLine(_ blocks: CleanupDiff.BlockList) -> String {
+        let n = UsageFormat.count(blocks.changes), p = UsageFormat.count(blocks.paragraphs)
+        let c = UsageFormat.count(blocks.changedParagraphs)
+        if blocks.paragraphs <= 1 {
+            return blocks.changes == 1 ? L("1 处改动", "1 change") : L("\(n) 处改动", "\(n) changes")
+        }
+        if blocks.changes == 1 { return L("\(p) 段中有 1 段改动，共 1 处", "1 change in 1 of \(p) paragraphs") }
+        if blocks.changedParagraphs == 1 {
+            return L("\(p) 段中有 1 段改动，共 \(n) 处", "\(n) changes in 1 of \(p) paragraphs")
+        }
+        return L("\(p) 段中有 \(c) 段改动，共 \(n) 处", "\(n) changes in \(c) of \(p) paragraphs")
+    }
+
+    /// "4 paragraphs unchanged", "3 sentences unchanged".
+    static func collapsedLine(_ block: CleanupDiff.Block) -> String {
+        let n = UsageFormat.count(block.count)
+        if block.sentences {
+            return block.count == 1 ? L("1 句未改动", "1 sentence unchanged") : L("\(n) 句未改动", "\(n) sentences unchanged")
+        }
+        return block.count == 1 ? L("1 段未改动", "1 paragraph unchanged") : L("\(n) 段未改动", "\(n) paragraphs unchanged")
+    }
+}
+
+/// `[` and `]` for Previous and Next change (WO-85) anywhere in History's window while a long comparison shows: a local
+/// monitor, as the page's ⌘Z (`PageUndoKeys`). By the character typed, so a layout that types `[` with ⌥ works too;
+/// not with ⌘ or ⌃. A text being edited (the search field) keeps them.
+final class ChangeKeys: ObservableObject {
+    /// The comparison's window (set by `ChangeKeysWindow`).
+    fileprivate weak var window: NSWindow?
+    /// Goes to the change before (-1) or after (1).
+    var step: ((Int) -> Void)?
+    private var monitor: Any?
+
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handle(event)
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        guard let window, event.window === window,
+              event.modifierFlags.intersection([.command, .control]).isEmpty,
+              let key = event.characters, key == "[" || key == "]" else { return event }
+        if let text = window.firstResponder as? NSTextView, text.isEditable { return event }
+        guard let step else { return event }
+        step(key == "]" ? 1 : -1)
+        return nil
+    }
+}
+
+/// Finds the window the comparison is in, for its `[` / `]`.
+private struct ChangeKeysWindow: NSViewRepresentable {
+    let keys: ChangeKeys
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.keys = keys
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        probe.keys = keys
+        if let window = probe.window { keys.window = window }
+    }
+
+    final class Probe: NSView {
+        weak var keys: ChangeKeys?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { keys?.window = window }
+        }
     }
 }
 
@@ -1296,7 +1598,8 @@ private enum CleanupView: Hashable {
 /// it's shown and kept, by record, while the page is open.
 @MainActor private final class CleanupComparisons: ObservableObject {
     enum Outcome: Sendable {
-        case compared([CleanupDiff.Segment])
+        /// The segments, and their blocks for a long dictation (WO-85), both worked out off the main thread.
+        case compared([CleanupDiff.Segment], CleanupDiff.BlockList)
         /// Different over too long a stretch to compare (past `CleanupDiff.maxCells`: two texts of some 20,000 characters
         /// that differ throughout, rare).
         case tooLong
@@ -1341,7 +1644,7 @@ private enum CleanupView: Hashable {
 
     nonisolated static func compare(_ raw: String, _ cleaned: String) -> Outcome {
         guard let segments = CleanupDiff.diff(raw: raw, cleaned: cleaned) else { return .tooLong }
-        return .compared(segments)
+        return .compared(segments, CleanupDiff.blocks(segments))
     }
 
     /// The cleaned-up text with what clean-up removed struck through in grey and what it added underlined on a light amber

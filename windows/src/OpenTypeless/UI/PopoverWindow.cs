@@ -518,9 +518,11 @@ public sealed class PopoverWindow : Window
 
         var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
             ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
-        // The language named in the app's language ("→ Englisch", "→ 英语"; round 9b judge).
+        // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
+        // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge); the keys alone when no language is set.
+        var translationKeys = _settings.Hotkey.DisplayName + " + " + _settings.TranslationChord.KeyCap();
         var translationCaption = TypelessCore.TranslationTarget.From(languageId) is { } target
-            ? "→ " + LanguageName(target) : TypelessCore.PolishStrength.Off.DisplayName();
+            ? translationKeys + " → " + LanguageName(target) : translationKeys;
         var translate = ModeTile(HomeMode.Translate.Title(), translationCaption, HomeMode.Translate.Glyph(),
                                  HomeMode.Translate.Page(), _settings.TranslationEnabled);
         translate.Click += (_, _) =>
@@ -652,6 +654,8 @@ public sealed class PopoverWindow : Window
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, title);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, toggles ? (isOn ? L("开", "On") : L("关", "Off")) : caption);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, caption);
+        // The whole caption, should its second line still cut it.
+        if (caption.Length > 0) ToolTipService.SetToolTip(button, caption);
         return button;
     }
 

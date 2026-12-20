@@ -21,9 +21,10 @@ public readonly record struct MouseButton(int Message, int X, int Y, uint Time);
 
 /// <summary>
 /// What the Ask card's dismissal is told of (WO-80): a key-down let through to the focused app, by its virtual key, or a
-/// mouse button going down (<paramref name="IsMouse"/>) at <paramref name="X"/>, <paramref name="Y"/> in physical pixels.
+/// mouse button going down (<paramref name="IsMouse"/>) at <paramref name="X"/>, <paramref name="Y"/> in physical pixels,
+/// or a wheel turned there (<paramref name="IsWheel"/>, with <paramref name="IsMouse"/> false; WO-90).
 /// </summary>
-public readonly record struct CardInput(int VirtualKey, bool IsMouse, int X, int Y);
+public readonly record struct CardInput(int VirtualKey, bool IsMouse, int X, int Y, bool IsWheel = false);
 
 /// <summary>
 /// Listens globally for the configured hotkey via a low-level keyboard hook (<c>WH_KEYBOARD_LL</c>), the
@@ -354,6 +355,13 @@ public sealed class HotkeyMonitor
             var point = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam).pt;
             var click = new CardInput(0, true, point.X, point.Y);
             _dispatcher?.TryEnqueue(() => card(click));
+        }
+        // A wheel or a trackpad scroll (WO-90): over the card, it counts as reading it. Only observed, as the clicks are.
+        if (nCode >= 0 && (int)wParam is Win32.WM_MOUSEWHEEL or Win32.WM_MOUSEHWHEEL && _cardWatcher is { } reader)
+        {
+            var point = Marshal.PtrToStructure<Win32.MSLLHOOKSTRUCT>(lParam).pt;
+            var wheel = new CardInput(0, false, point.X, point.Y, IsWheel: true);
+            _dispatcher?.TryEnqueue(() => reader(wheel));
         }
         return Win32.CallNextHookEx(_mouseHook, nCode, wParam, lParam);
     }

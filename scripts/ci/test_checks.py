@@ -103,11 +103,12 @@ class SnapshotChecks(unittest.TestCase):
     def as_live(self):
         """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
         `bottom-*` or `warning-*`, every page at the size the window opens at (`opening-*`), and the HUD's glass over
-        its backdrop (`hud-glass.png`, WO-66). The real panel is left to each test."""
+        its backdrop (`hud-glass.png`, WO-66), and the Ask card's real panel (`hud-answer-live.png`, WO-90). The real menu-bar
+        panel is left to each test."""
         for name in expected_files("en") - expected_files("en", live=True):
             (self.directory / name).unlink()
         for name in expected_files("en", live=True) - expected_files("en"):
-            if name.startswith("opening-") or name == "hud-glass.png":
+            if name.startswith("opening-") or name in ("hud-glass.png", "hud-answer-live.png"):
                 picture(name).save(self.directory / name)
 
     def test_complete_render_passes(self):
@@ -199,9 +200,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
                          expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
-                         | {"popover-live.png", "hud-glass.png"})
+                         | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 43)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 44)  # no name twice (44 with `hud-answer-live.png`, WO-90)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -235,7 +236,8 @@ class SnapshotChecks(unittest.TestCase):
             # pictures at the other sizes, which a live run doesn't take, and the live-only `opening-*`).
             self.assertEqual([error for error in check(self.directory, "en")
                               if not error.startswith(("missing ", "unexpected opening-"))],
-                             ["unexpected hud-glass.png; update the snapshot inventory if intentional",
+                             ["unexpected hud-answer-live.png; update the snapshot inventory if intentional",
+                              "unexpected hud-glass.png; update the snapshot inventory if intentional",
                               "unexpected popover-live.png; update the snapshot inventory if intentional"])
         # The key window's red (#FF5F57), at 1x and in a 2x capture.
         key_window(Image.new("RGB", (960, 660), (30, 30, 30))).save(home)
@@ -925,7 +927,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 43)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 44)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

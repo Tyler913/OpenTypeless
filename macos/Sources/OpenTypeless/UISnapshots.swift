@@ -226,6 +226,14 @@ enum UISnapshots {
             model.growsDown = growsDown
             try saveHUD(name)
         }
+        // WO-66 (13b SF-10): in a live run, the capsule's real Liquid Glass over a fixed busy backdrop, which the other
+        // live hud-* pictures (over the bare desktop) and the off-screen ones (no glass at all) can't show.
+        if live {
+            model.phase = .recording
+            model.preview = words
+            model.growsDown = false
+            captureLiveGlass(model: model, to: dir.appendingPathComponent("hud-glass.png"))
+        }
         // A recording that hears nothing: "No sound from … · Change" in the live preview's place (WO-59). Taller, as the
         // panel is (`HUDController.size`): the line has the notices' padding.
         model.phase = .recording
@@ -540,10 +548,21 @@ enum UISnapshots {
         return unsafeBitCast(symbol, to: WindowImageFn.self)
     }()
 
-    private static func capture(_ window: NSWindow, to url: URL) throws {
-        // kCGWindowListOptionIncludingWindow = 1 << 3, kCGWindowImageBoundsIgnoreFraming = 1 << 0
+    /// The window alone; with `below`, the window and everything on screen under it, cropped to the window's frame
+    /// (`captureLiveGlass`: the glass with what it is drawn over).
+    private static func capture(_ window: NSWindow, to url: URL, below: Bool = false) throws {
+        // kCGWindowListOptionIncludingWindow = 1 << 3, kCGWindowListOptionOnScreenBelowWindow = 1 << 2,
+        // kCGWindowImageBoundsIgnoreFraming = 1 << 0
+        var bounds = CGRect.null
+        if below {
+            // Global display coordinates have their origin at the top left of the first screen, AppKit's at its bottom left.
+            let top = NSScreen.screens.first?.frame.maxY ?? window.frame.maxY
+            let frame = window.frame
+            bounds = CGRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height)
+        }
+        let options: UInt32 = below ? (1 << 3) | (1 << 2) : 1 << 3
         guard let fn = windowImage,
-              let image = fn(.null, 1 << 3, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue() else {
+              let image = fn(bounds, options, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue() else {
             throw failure("Capture failed for \(url.lastPathComponent)")
         }
         let rep = NSBitmapImageRep(cgImage: image)
@@ -635,6 +654,55 @@ enum UISnapshots {
         pumpEvents(for: 0.9)
         do {
             try capture(window, to: url)
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); left out")
+        }
+    }
+
+    /// The HUD in a real borderless window over a window of the off-screen HUD pictures' gradient, with lines of text
+    /// across it, both at the screen's centre, captured with what is under it (WO-66). The window server draws the
+    /// glass, so it blurs and tints what is really behind it. Best effort: a picture that can't be taken is left out and
+    /// reported missing.
+    private static func captureLiveGlass(model: HUDModel, to url: URL) {
+        let size = NSSize(width: 420, height: 110)
+        guard let screen = NSScreen.main else {
+            print("\(url.lastPathComponent): no screen; left out")
+            return
+        }
+        let frame = NSRect(x: screen.frame.midX - size.width / 2, y: screen.frame.midY - size.height / 2,
+                           width: size.width, height: size.height)
+        let busy = ZStack {
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing)
+            VStack(spacing: Space.xs) {
+                ForEach(0..<6) { index in
+                    Text("Weekly sync notes: the onboarding flow is done, the billing migration is on track.")
+                        .textStyle(index.isMultiple(of: 2) ? .headline : .body)
+                        .foregroundStyle(index.isMultiple(of: 2) ? Color.black : Color.white)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+            }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        let backdrop = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        backdrop.contentView = NSHostingView(rootView: busy)
+        backdrop.level = .floating
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.level = .floating
+        window.contentView = NSHostingView(rootView: HUDView(model: model))
+        backdrop.orderFrontRegardless()
+        window.orderFrontRegardless()
+        defer {
+            window.orderOut(nil)
+            backdrop.orderOut(nil)
+        }
+        pumpEvents(for: 0.9)
+        do {
+            try capture(window, to: url, below: true)
         } catch {
             print("\(url.lastPathComponent): \(error.localizedDescription); left out")
         }

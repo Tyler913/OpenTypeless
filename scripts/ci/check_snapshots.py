@@ -39,6 +39,10 @@ its `settings-*` picture, not in a live run; WO-55): the two columns the owner s
 `narrow-*`'s is. On Windows the wide pictures must now be really wide (at least 1400 px at 1x): CI raises the runner's
 display and the snapshot run lets the window grow past the screen (WO-55), so Windows' two columns are pictured too. The
 Windows run also writes `trimmed.txt`, every text cut off with "…" in each picture (see run_snapshots.py).
+
+The seeded light scenario (en-light-used) also has a dictation of about 3,000 characters that clean-up rewrote, and
+captures History wide on it (`history-long-en`) and its detail scrolled to the comparison (`history-long-end-en`;
+WO-64): both the size of `wide-en-history`, the end different from the first screen.
 """
 import argparse
 from pathlib import Path
@@ -109,6 +113,13 @@ LINKS_LANGUAGES = ("de", "fr")
 CROWDED_PAGES = ("providers", "style", "apps")
 CROWDED_LANGUAGES = ("en",)
 
+# History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
+# (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
+# right after History's `wide-*` picture. Only in en-light-used (`used`), whose data has that dictation; not live. Both
+# must be the size of `wide-*-history`, and the end must differ from the first screen as `bottom-*` does.
+HISTORY_LONG_LANGUAGES = ("en",)
+HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
+
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
 OPENING_PREFIX = "default"
 
@@ -128,12 +139,17 @@ def has_crowded(language, live=False):
     return not live and language in CROWDED_LANGUAGES
 
 
+def has_history_long(language, live=False, used=False):
+    """Whether a scenario captures History on the long dictation (`history-long-*`, WO-64): en-light-used only."""
+    return used and not live and language in HISTORY_LONG_LANGUAGES
+
+
 def has_links(language, live=False):
     """Whether a scenario of `language` captures the Shortcut page's links at the minimum size (`links-*`)."""
     return not live and language in LINKS_LANGUAGES
 
 
-def settings_pictures(language, page, live=False):
+def settings_pictures(language, page, live=False, used=False):
     """A page's Settings pictures, in reading order: the size the app opens at (`default-*`, off screen), the
     one-column size, scrolled to its end (the long pages, in English
     and German), then the minimum (and for the Shortcut page in German and French, its links there), then wide (Home,
@@ -155,6 +171,8 @@ def settings_pictures(language, page, live=False):
         names.append(f"wide-{language}-{page}.png")
     if has_crowded(language, live) and page in CROWDED_PAGES:
         names.append(f"crowded-{language}-{page}.png")
+    if has_history_long(language, live, used) and page == "history":
+        names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")
@@ -169,15 +187,15 @@ def find_pictures(language, live=False):
     return [f"{name}-{language}.png" for name in FIND_PICTURES]
 
 
-def inventory(language, live=False):
+def inventory(language, live=False, used=False):
     """Every image a scenario writes, in the order a reviewer reads them (the contact sheets use it). The same on both
     platforms.
 
     `live`: the macOS `--live` run, which keeps the off-screen run's set without the `narrow-*` pictures but Home's and
     History's and without `warning-*` (a real window at the default size and at the size it opens at, `opening-*`, Home
     and History also at the minimum and wide; its `search-*` and `landed-*` too, WO-26) and also opens the real menu-bar panel from a status item
-    (`popover-live.png`)."""
-    return ([name for page in PAGES for name in settings_pictures(language, page, live)]
+    (`popover-live.png`). `used`: en-light-used, which also has History on a long dictation (`history-long-*`)."""
+    return ([name for page in PAGES for name in settings_pictures(language, page, live, used)]
             + find_pictures(language, live)
             + [f"onboarding-{language}-{step}.png" for step in range(1, 5)]
             + [f"popover-{language}.png", f"popover-{language}-recording.png", f"popover-{language}-processing.png"]
@@ -186,8 +204,8 @@ def inventory(language, live=False):
             + (["popover-live.png"] if live else []))
 
 
-def expected_files(language, live=False):
-    return set(inventory(language, live))
+def expected_files(language, live=False, used=False):
+    return set(inventory(language, live, used))
 
 
 def is_red(rgb):
@@ -433,13 +451,38 @@ def crowded_errors(sizes, language, live=False):
     return errors
 
 
-def check(directory, language, live=False, platform=None):
+def history_long_errors(directory, language, live=False, used=False):
+    """`history-long-*` (WO-64) not History wide on the long dictation: another size than `wide-*-history`, or the end
+    differing from the first screen by less than BOTTOM_DIFFERENCE (a detail that wasn't scrolled to its comparison).
+    A picture that is missing or can't be read is left to `check`."""
+    if not has_history_long(language, live, used):
+        return []
+    wide = f"wide-{language}-history.png"
+    first, end = (f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES)
+    try:
+        page, top, last = grey(directory / wide), grey(directory / first), grey(directory / end)
+    except (OSError, ValueError, SyntaxError):
+        return []
+    errors = [f"{name}: {image.size[0]}×{image.size[1]}, not the size of {wide} ({page.size[0]}×{page.size[1]}): "
+              "it isn't History's wide window"
+              for name, image in ((first, top), (end, last))
+              if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(page.size, image.size))]
+    if errors or top.size != last.size:
+        return errors
+    difference = ImageStat.Stat(ImageChops.difference(top, last)).mean[0]
+    if difference < BOTTOM_DIFFERENCE:
+        errors.append(f"{end}: differs from {first} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                      "the detail wasn't scrolled to the comparison before the capture")
+    return errors
+
+
+def check(directory, language, live=False, platform=None, used=False):
     """Every problem with a scenario's pictures. `platform`: "macos" or "windows" (which `wide-*` rule applies); by
-    default the one this runs on."""
+    default the one this runs on. `used`: the scenario is en-light-used (History on a long dictation too)."""
     platform = platform or current_platform()
     errors = []
     sizes = {}
-    expected = expected_files(language, live)
+    expected = expected_files(language, live, used)
     actual = {p.name for p in directory.glob("*.png")}
     for name in sorted(expected - actual):
         errors.append(f"missing {name}")
@@ -471,7 +514,7 @@ def check(directory, language, live=False, platform=None):
     return (errors + size_errors(widths, language, platform) + height_errors(sizes, language, platform)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
-            + crowded_errors(sizes, language, live))
+            + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used))
 
 
 def main():
@@ -480,11 +523,12 @@ def main():
     parser.add_argument("--lang", required=True)
     parser.add_argument("--live", action="store_true", help="a macOS --live run: also popover-live.png")
     parser.add_argument("--platform", choices=("macos", "windows"), help="the app's platform (default: this one)")
+    parser.add_argument("--used", action="store_true", help="en-light-used: also History on a long dictation")
     args = parser.parse_args()
-    errors = check(args.directory, args.lang, args.live, args.platform)
+    errors = check(args.directory, args.lang, args.live, args.platform, args.used)
     if errors:
         parser.exit(1, "UI smoke test failed:\n" + "\n".join(errors) + "\n")
-    print(f"Validated all {len(expected_files(args.lang, args.live))} UI images in {args.directory}")
+    print(f"Validated all {len(expected_files(args.lang, args.live, args.used))} UI images in {args.directory}")
 
 
 if __name__ == "__main__":

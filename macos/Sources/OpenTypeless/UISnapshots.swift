@@ -123,6 +123,7 @@ enum UISnapshots {
                 }
             }
             if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
+            if historyLong { try captureHistoryLong(language: language, controller: controller, dir: dir) }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
                 // missing, and the rest of the live run goes on.
@@ -461,6 +462,39 @@ enum UISnapshots {
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                      to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
         }
+    }
+
+    /// `--history-long` (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about 3,000
+    /// characters that clean-up rewrote): History is also captured wide on that dictation, as `history-long-<lang>.png`,
+    /// and with its detail scrolled to the end, where the comparison is, as `history-long-end-<lang>.png`. Not in a
+    /// `--live` run.
+    static var historyLong: Bool { CommandLine.arguments.contains("--history-long") && !live }
+
+    /// The dictation History shows in a snapshot in place of the newest (`--history-long`); nil otherwise.
+    nonisolated(unsafe) static var historySelection: String?
+
+    /// `history-long-<lang>.png` and `history-long-end-<lang>.png` (WO-64): History wide on the longest dictation that
+    /// clean-up changed, its first screen, then its detail (the largest scroll view with more to show) at its end, where
+    /// "What clean-up changed" is open (as every snapshot opens it) and compared at once.
+    private static func captureHistoryLong(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let long = HistoryStore.shared.records
+            .filter { record in
+                guard let cleaned = record.polishedText else { return false }
+                return record.rawText.count >= 2000 && cleaned != record.rawText
+            }
+            .max { $0.rawText.count < $1.rawText.count }
+        guard let long else {
+            // check_snapshots.py reports the pictures missing.
+            print("history-long: no dictation of 2,000 characters or more that clean-up changed")
+            return
+        }
+        historySelection = long.id
+        defer { historySelection = nil }
+        let navigation = SettingsNavigation()
+        navigation.page = .history
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)),
+                 sizes: [(settingsWide, dir.appendingPathComponent("history-long-\(language.rawValue).png"))],
+                 scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
     }
 
     /// The pages a `--live` run also captures wide and at the minimum, resizing the real window (round 9, WO-42;

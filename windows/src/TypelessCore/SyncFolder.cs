@@ -1,0 +1,707 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace TypelessCore;
+
+/// <summary>
+/// Sync through a folder (WO-76): the vocabulary (with its "heard → written" pairs), snippets, learned and forgotten
+/// terms, app settings and the clean-up preferences, kept the same on every PC and Mac that points at one folder the user
+/// picks (OneDrive, iCloud Drive, Dropbox, Syncthing). Never an API key: only what the snapshot is given goes in.
+///
+/// The folder holds one file, <c>OpenTypeless-sync.json</c>: for each kind of thing ("collection"), its entries by key,
+/// each with its value, when it last changed (<c>updatedAt</c>, milliseconds since 1970), which device changed it, and a
+/// tombstone (<c>deleted</c>) once it's removed, so a removal reaches the other computers instead of the entry coming
+/// back. Merging is entry by entry, the newest change winning; a change made without having seen another (<c>base</c>
+/// older than it) keeps the value it beat in <c>replaced</c>, so a conflict never drops an edit silently. Each device also
+/// keeps the merged entries as its own state: what changed since the last sync is what differs from it. A change is
+/// stamped later than the version it replaces, even when that one's clock was ahead (clock skew). Copies a cloud service
+/// makes in a conflict ("OpenTypeless-sync-DESKTOP.json", "OpenTypeless-sync (1).json") are merged in too. Fields and
+/// collections this version doesn't know are kept as they are. The same on macOS (<c>SyncFolder</c>);
+/// <c>testdata/sync-cases.json</c> keeps the two the same.
+/// </summary>
+public static class SyncFolder
+{
+    public const string FileName = "OpenTypeless-sync.json";
+    public const string Format = "OpenTypeless sync";
+    public const long Version = 1;
+    /// <summary>What is synced, in the order the file lists it.</summary>
+    public static readonly string[] Collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"];
+    /// <summary>The clean-up preferences that are synced.</summary>
+    public static readonly string[] SettingNames = ["extraInstructions", "styleNote"];
+    /// <summary>How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.</summary>
+    public const long TombstoneLifetime = 180L * 24 * 3_600_000;
+    /// <summary>A change is synced this long after the last one.</summary>
+    public static readonly TimeSpan Debounce = TimeSpan.FromSeconds(2);
+    /// <summary>How often the folder is read even when nothing says it changed.</summary>
+    public static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+    /// <summary>
+    /// How long a sync file that can't be read is left alone (it may still be downloading) before it's moved aside and
+    /// written again.
+    /// </summary>
+    public static readonly TimeSpan UnreadableGrace = TimeSpan.FromMinutes(10);
+    /// <summary>Time stamps are held to this (the year 33658), so one from a broken clock can't overflow.</summary>
+    internal const long MaxStamp = 1_000_000_000_000_000;
+
+    private static readonly string[] AppFields = ["macApp", "windowsApp"];
+
+    // MARK: Entries
+
+    /// <param name="Value">The entry's value; null once it's removed (a tombstone).</param>
+    /// <param name="UpdatedAt">When it last changed, in milliseconds since 1970.</param>
+    /// <param name="Device">The device that changed it.</param>
+    /// <param name="Base"><c>UpdatedAt</c> of the version this change replaced; 0 for a new entry.</param>
+    /// <param name="Replaced">The value a conflicting change had, kept when this one won.</param>
+    /// <param name="Extra">Fields this version doesn't know.</param>
+    public sealed record Entry(JsonObject? Value, long UpdatedAt, string Device, long Base = 0, JsonNode? Replaced = null,
+                               JsonObject? Extra = null)
+    {
+        public bool IsDeleted => Value is null;
+        public JsonObject ExtraFields => Extra ?? new JsonObject();
+    }
+
+    /// <summary>One thing the app holds, in the form the file keeps it.</summary>
+    public sealed record Item(string Key, JsonObject Value);
+
+    // MARK: Values
+
+    /// <summary>The field of a profile that names its app on <paramref name="platform"/>: a bundle ID on macOS, an executable on Windows.</summary>
+    public static string AppField(string platform) => platform == "Windows" ? "windowsApp" : "macApp";
+
+    /// <summary>
+    /// The fields of a collection's values this app writes; any other field (a newer version's, or the other platform's
+    /// app) is kept as it is when the entry changes here.
+    /// </summary>
+    internal static HashSet<string> KnownFields(string collection, string platform) => collection switch
+    {
+        "vocabulary" => ["text"],
+        "learned" => ["term", "heardAs", "learnedAt"],
+        "forgotten" => ["term"],
+        "snippets" => ["trigger", "expansion"],
+        "profiles" => ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", AppField(platform)],
+        "settings" => ["name", "value"],
+        _ => [],
+    };
+
+    /// <summary>
+    /// The key a value is found by in its collection: the same thing on every computer, whatever its ID there. Null for a
+    /// value that can't be synced (no text).
+    /// </summary>
+    public static string? Key(string collection, JsonObject value)
+    {
+        string? Text(string field)
+        {
+            var trimmed = StringOf(value[field])?.Trim() ?? "";
+            return trimmed.Length == 0 ? null : trimmed;
+        }
+        switch (collection)
+        {
+            case "vocabulary":
+            {
+                if (Text("text") is not { } entry) return null;
+                var normalized = VocabularyEntry.Normalized(entry);
+                return normalized.Length == 0 ? null : normalized.ToLowerInvariant();
+            }
+            case "learned":
+            case "forgotten":
+                return Text("term")?.ToLowerInvariant();
+            case "snippets":
+            {
+                if (Text("trigger") is not { } trigger) return null;
+                var key = SnippetExpander.Key(trigger);
+                return key.Length == 0 ? null : key;
+            }
+            case "profiles":
+            {
+                if (Text("name") is { } name) return name.ToLowerInvariant();
+                foreach (var field in AppFields)
+                    if (Text(field) is { } app) return AppProfile.MatchKey(app);
+                return null;
+            }
+            case "settings":
+                return Text("name") is { } setting && SettingNames.Contains(setting) ? setting : null;
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// The items for a collection's values, in order. A value with no key is left out; a second profile with a name
+    /// already taken gets its own key ("slack#2"), and a second of anything else is the same entry, so it's left out.
+    /// </summary>
+    public static List<Item> Items(string collection, IEnumerable<JsonObject> values)
+    {
+        var seen = new HashSet<string>();
+        var result = new List<Item>();
+        foreach (var value in values)
+        {
+            if (Key(collection, value) is not { } key) continue;
+            if (seen.Contains(key))
+            {
+                if (collection != "profiles") continue;
+                var number = 2;
+                while (seen.Contains($"{key}#{number}")) number++;
+                key = $"{key}#{number}";
+            }
+            seen.Add(key);
+            result.Add(new Item(key, value));
+        }
+        return result;
+    }
+
+    public static JsonObject VocabularyValue(string entry) => new() { ["text"] = VocabularyEntry.Normalized(entry) };
+
+    public static JsonObject LearnedValue(string term, IEnumerable<string> heardAs, DateTimeOffset learnedAt) => new()
+    {
+        ["term"] = term,
+        ["heardAs"] = new JsonArray(heardAs.Select(h => (JsonNode)JsonValue.Create(h)).ToArray()),
+        ["learnedAt"] = Math.Clamp(learnedAt.ToUnixTimeMilliseconds(), 0, MaxStamp),
+    };
+
+    public static JsonObject ForgottenValue(string term) => new() { ["term"] = term };
+
+    public static JsonObject SnippetValue(string trigger, string expansion) => new() { ["trigger"] = trigger, ["expansion"] = expansion };
+
+    public static JsonObject SettingValue(string name, string value) => new() { ["name"] = name, ["value"] = value };
+
+    /// <summary>A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.</summary>
+    public static JsonObject ProfileValue(AppProfile profile, string platform)
+    {
+        var json = profile.ToJson();
+        json.Remove("id");
+        json.Remove("app");
+        json[AppField(platform)] = profile.App;
+        if (json["instructions"] is null) json["instructions"] = "";
+        return json;
+    }
+
+    /// <summary>The profile a value is on <paramref name="platform"/>, with <paramref name="id"/>; null when it has no app here.</summary>
+    public static AppProfile? Profile(JsonObject value, string platform, string id)
+    {
+        if (StringOf(value[AppField(platform)]) is not { } app || app.Trim().Length == 0) return null;
+        var json = (JsonObject)value.DeepClone();
+        foreach (var field in AppFields) json.Remove(field);
+        json["id"] = id;
+        json["app"] = app;
+        return AppProfile.FromJson(json);
+    }
+
+    /// <summary>
+    /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for an
+    /// app this one hasn't seen stays in the file, untouched).
+    /// </summary>
+    internal static bool AppliesHere(string collection, JsonObject? value, string platform) =>
+        collection != "profiles" || (StringOf(value?[AppField(platform)])?.Trim() ?? "").Length > 0;
+
+    /// <summary>The value as this app holds it: its own fields only.</summary>
+    internal static JsonObject LocalPart(JsonObject value, HashSet<string> known)
+    {
+        var result = new JsonObject();
+        foreach (var (field, node) in value)
+            if (known.Contains(field)) result[field] = node?.DeepClone();
+        return result;
+    }
+
+    /// <summary><paramref name="local"/> over the fields of <paramref name="previous"/> this app doesn't write.</summary>
+    internal static JsonObject Overlay(JsonObject local, JsonObject? previous, HashSet<string> known)
+    {
+        var result = (JsonObject)local.DeepClone();
+        if (previous is null) return result;
+        foreach (var (field, node) in previous)
+            if (!known.Contains(field) && !result.ContainsKey(field)) result[field] = node?.DeepClone();
+        return result;
+    }
+
+    /// <summary>
+    /// A value that is only the default (an empty clean-up preference): seen for the first time, it's stamped as old as can
+    /// be, so a computer that joins doesn't blank what the others have.
+    /// </summary>
+    internal static bool IsDefault(string collection, JsonObject value) =>
+        collection == "settings" && (StringOf(value["value"]) ?? "").Trim().Length == 0;
+
+    // MARK: Stamping and merging
+
+    /// <summary>
+    /// The state with this computer's changes since: an entry new or changed here is stamped <paramref name="now"/> (or
+    /// just after the version it replaces, if that one is later), and one gone from here becomes a tombstone. An entry seen
+    /// here for the first time that the folder already holds ("collection/key" in <paramref name="yielding"/>: a computer
+    /// joining) is stamped as old as can be, so what the folder has wins, and <see cref="MakePlan"/> keeps this one's value
+    /// beside it.
+    /// </summary>
+    public static Dictionary<string, Dictionary<string, Entry>> Stamp(IReadOnlyDictionary<string, List<Item>> snapshot,
+                                                                      IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
+                                                                      string device, string platform, long now,
+                                                                      IReadOnlySet<string>? yielding = null)
+    {
+        var result = state.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
+        foreach (var collection in Collections)
+        {
+            if (!snapshot.TryGetValue(collection, out var items)) continue;
+            var known = KnownFields(collection, platform);
+            var entries = result.TryGetValue(collection, out var existing) ? existing : [];
+            var present = new HashSet<string>();
+            foreach (var item in items)
+            {
+                present.Add(item.Key);
+                entries.TryGetValue(item.Key, out var previous);
+                var value = Overlay(item.Value, previous?.Value, known);
+                if (previous is not null && previous.Value is not null && JsonNode.DeepEquals(previous.Value, value)) continue;
+                var at = Math.Max(now, (previous?.UpdatedAt ?? -1) + 1);
+                if (previous is null && (IsDefault(collection, value) || yielding?.Contains($"{collection}/{item.Key}") == true)) at = 0;
+                entries[item.Key] = new Entry(value, at, device, previous?.UpdatedAt ?? 0, null, previous?.Extra);
+            }
+            foreach (var (key, entry) in entries.ToList())
+            {
+                if (present.Contains(key) || entry.IsDeleted || !AppliesHere(collection, entry.Value, platform)) continue;
+                entries[key] = new Entry(null, Math.Max(now, entry.UpdatedAt + 1), device, entry.UpdatedAt, null, entry.Extra);
+            }
+            result[collection] = entries;
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Which of two versions of an entry wins: the later; at the same time, the device that sorts first, then a removal.
+    /// At the same time and device (two copies of one change, one filled in by a merge), the value that sorts last, as
+    /// <see cref="Canonical"/> text, so every computer picks the same one.
+    /// </summary>
+    internal static bool IsNewer(Entry a, Entry b)
+    {
+        if (a.UpdatedAt != b.UpdatedAt) return a.UpdatedAt > b.UpdatedAt;
+        if (a.Device != b.Device) return Precedes(a.Device, b.Device);
+        if (a.IsDeleted != b.IsDeleted) return a.IsDeleted;
+        if (a.Value is null || b.Value is null) return false;
+        return Precedes(Canonical(b.Value), Canonical(a.Value));
+    }
+
+    /// <summary>Ordinal order of the UTF-8 bytes, the same as macOS's for these strings.</summary>
+    internal static bool Precedes(string a, string b)
+    {
+        var left = Encoding.UTF8.GetBytes(a);
+        var right = Encoding.UTF8.GetBytes(b);
+        return left.AsSpan().SequenceCompareTo(right) < 0;
+    }
+
+    private static int Order(Entry a, Entry b) => IsNewer(a, b) ? -1 : IsNewer(b, a) ? 1 : 0;
+
+    /// <summary>Compact JSON with sorted keys, written the same way on both platforms, to compare values by.</summary>
+    internal static string Canonical(JsonNode? node)
+    {
+        switch (node)
+        {
+            case null:
+                return "null";
+            case JsonObject obj:
+            {
+                var keys = obj.Select(p => p.Key).ToList();
+                keys.Sort((x, y) => Precedes(x, y) ? -1 : Precedes(y, x) ? 1 : 0);
+                return "{" + string.Join(",", keys.Select(k => Quoted(k) + ":" + Canonical(obj[k]))) + "}";
+            }
+            case JsonArray array:
+                return "[" + string.Join(",", array.Select(Canonical)) + "]";
+            default:
+            {
+                var value = (JsonValue)node;
+                switch (value.GetValueKind())
+                {
+                    case JsonValueKind.True: return "true";
+                    case JsonValueKind.False: return "false";
+                    case JsonValueKind.String: return Quoted(value.GetValue<string>());
+                    case JsonValueKind.Number:
+                        if (LongOf(value) is { } whole) return whole.ToString(CultureInfo.InvariantCulture);
+                        return double.TryParse(value.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d)
+                            ? d.ToString("R", CultureInfo.InvariantCulture) : "null";
+                    default: return "null";
+                }
+            }
+        }
+    }
+
+    private static string Quoted(string text)
+    {
+        var result = new StringBuilder("\"");
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (rune.Value == '"') result.Append("\\\"");
+            else if (rune.Value == '\\') result.Append("\\\\");
+            else if (rune.Value < 0x20) result.Append("\\u").Append(rune.Value.ToString("x4", CultureInfo.InvariantCulture));
+            else result.Append(rune.ToString());
+        }
+        return result.Append('"').ToString();
+    }
+
+    /// <summary>
+    /// Every version of every entry merged: the newest of each wins. A version that lost without the winner having seen it
+    /// (it's later than the winner's <c>Base</c>) is kept in <c>Replaced</c>. A profile keeps the other platform's app from
+    /// any version. Tombstones older than <see cref="TombstoneLifetime"/> are dropped.
+    /// </summary>
+    public static Dictionary<string, Dictionary<string, Entry>> Merge(IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> sources, long now)
+    {
+        var versions = new Dictionary<string, Dictionary<string, List<Entry>>>();
+        foreach (var source in sources)
+            foreach (var (collection, entries) in source)
+            {
+                if (!versions.TryGetValue(collection, out var keys)) versions[collection] = keys = [];
+                foreach (var (key, entry) in entries)
+                {
+                    if (!keys.TryGetValue(key, out var list)) keys[key] = list = [];
+                    list.Add(entry);
+                }
+            }
+        var result = new Dictionary<string, Dictionary<string, Entry>>();
+        foreach (var (collection, keys) in versions)
+        {
+            var merged = new Dictionary<string, Entry>();
+            foreach (var (key, candidates) in keys)
+            {
+                var ordered = candidates.ToList();
+                ordered.Sort(Order);
+                var winner = ordered[0];
+                if (winner.IsDeleted && winner.UpdatedAt < now - TombstoneLifetime) continue;
+                var replaced = winner.Replaced?.DeepClone();
+                var extra = (JsonObject)winner.ExtraFields.DeepClone();
+                // Other copies of the same change: what a merge kept on one of them is kept.
+                foreach (var copy in ordered.Skip(1).Where(c => c.UpdatedAt == winner.UpdatedAt && c.Device == winner.Device))
+                {
+                    replaced ??= copy.Replaced?.DeepClone();
+                    foreach (var (field, node) in copy.ExtraFields)
+                        if (!extra.ContainsKey(field)) extra[field] = node?.DeepClone();
+                }
+                var loser = ordered.Skip(1).FirstOrDefault(c =>
+                    !c.IsDeleted && c.UpdatedAt > winner.Base && !JsonNode.DeepEquals(c.Value, winner.Value)
+                    && !(c.UpdatedAt == winner.UpdatedAt && c.Device == winner.Device));
+                if (loser is not null)
+                {
+                    replaced = new JsonObject
+                    {
+                        ["device"] = loser.Device,
+                        ["updatedAt"] = loser.UpdatedAt,
+                        ["value"] = loser.Value!.DeepClone(),
+                    };
+                }
+                var value = (JsonObject?)winner.Value?.DeepClone();
+                if (collection == "profiles" && value is not null)
+                {
+                    foreach (var field in AppFields)
+                    {
+                        if ((StringOf(value[field]) ?? "").Length > 0) continue;
+                        var app = ordered.Select(c => c.Value?[field]).FirstOrDefault(n => (StringOf(n) ?? "").Length > 0);
+                        if (app is not null) value[field] = app.DeepClone();
+                    }
+                }
+                merged[key] = new Entry(value, winner.UpdatedAt, winner.Device, winner.Base, replaced, extra.Count > 0 ? extra : null);
+            }
+            result[collection] = merged;
+        }
+        return result;
+    }
+
+    /// <summary>What a sync does here.</summary>
+    public sealed record Changes(int Added = 0, int Updated = 0, int Removed = 0)
+    {
+        public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0;
+    }
+
+    /// <param name="Entries">The merged entries: the new state, and what the file holds.</param>
+    /// <param name="Live">
+    /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones, then
+    /// the new ones, oldest first.
+    /// </param>
+    public sealed record Plan(Dictionary<string, Dictionary<string, Entry>> Entries, Dictionary<string, List<Item>> Live, Changes Changes);
+
+    /// <summary>
+    /// One sync: this computer's changes since <paramref name="state"/>, merged with what the folder holds
+    /// (<paramref name="remotes"/>, the file and any conflicted copies).
+    /// </summary>
+    public static Plan MakePlan(IReadOnlyDictionary<string, List<Item>> snapshot, IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
+                                IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> remotes, string device, string platform, long now)
+    {
+        var remoteList = remotes.ToList();
+        var held = new HashSet<string>();
+        foreach (var remote in remoteList)
+            foreach (var (collection, entries) in remote)
+                foreach (var (key, entry) in entries)
+                    if (!entry.IsDeleted && !(state.TryGetValue(collection, out var stateKeys) && stateKeys.ContainsKey(key))) held.Add($"{collection}/{key}");
+        var local = Stamp(snapshot, state, device, platform, now, held);
+        var merged = Merge(new[] { (IReadOnlyDictionary<string, Dictionary<string, Entry>>)local }.Concat(remoteList), now);
+        // What a joining computer had under a key the folder already holds is kept beside the folder's value.
+        foreach (var name in held)
+        {
+            var slash = name.IndexOf('/');
+            string collection = name[..slash], key = name[(slash + 1)..];
+            if (!local.TryGetValue(collection, out var mineByKey) || !mineByKey.TryGetValue(key, out var yielded)
+                || (state.TryGetValue(collection, out var before) && before.ContainsKey(key))
+                || yielded.UpdatedAt != 0 || yielded.Value is null || IsDefault(collection, yielded.Value)
+                || !merged.TryGetValue(collection, out var mergedByKey) || !mergedByKey.TryGetValue(key, out var winner)
+                || JsonNode.DeepEquals(winner.Value, yielded.Value) || winner.Replaced is not null) continue;
+            mergedByKey[key] = winner with
+            {
+                Replaced = new JsonObject { ["device"] = yielded.Device, ["updatedAt"] = 0L, ["value"] = yielded.Value.DeepClone() },
+            };
+        }
+        var live = new Dictionary<string, List<Item>>();
+        int added = 0, updated = 0, removed = 0;
+        foreach (var collection in Collections)
+        {
+            if (!snapshot.TryGetValue(collection, out var items)) continue;
+            var known = KnownFields(collection, platform);
+            var entries = merged.TryGetValue(collection, out var found) ? found : [];
+            var result = new List<Item>();
+            var seen = new HashSet<string>();
+            foreach (var item in items)
+            {
+                seen.Add(item.Key);
+                if (!entries.TryGetValue(item.Key, out var entry) || entry.Value is null)
+                {
+                    removed++;
+                    continue;
+                }
+                var mine = LocalPart(entry.Value, known);
+                if (!JsonNode.DeepEquals(mine, item.Value)) updated++;
+                result.Add(new Item(item.Key, mine));
+            }
+            var newOnes = entries
+                .Where(e => !seen.Contains(e.Key) && !e.Value.IsDeleted && AppliesHere(collection, e.Value.Value, platform))
+                .OrderBy(e => e.Value.UpdatedAt)
+                .ThenBy(e => e.Key, Comparer<string>.Create((x, y) => Precedes(x, y) ? -1 : Precedes(y, x) ? 1 : 0));
+            foreach (var (key, entry) in newOnes)
+            {
+                result.Add(new Item(key, LocalPart(entry.Value!, known)));
+                added++;
+            }
+            live[collection] = result;
+        }
+        return new Plan(merged, live, new Changes(added, updated, removed));
+    }
+
+    /// <summary>
+    /// The entries the user removed here since the last sync, as "collection/key": the sync waits until their Undo has run
+    /// out (<see cref="DeletionHold"/>), so a removal that's undone never reaches the other computers.
+    /// </summary>
+    public static List<string> LocalDeletions(IReadOnlyDictionary<string, List<Item>> snapshot,
+                                              IReadOnlyDictionary<string, Dictionary<string, Entry>> state, string platform)
+    {
+        var deletions = new List<string>();
+        foreach (var collection in Collections)
+        {
+            if (!snapshot.TryGetValue(collection, out var items)) continue;
+            var present = items.Select(i => i.Key).ToHashSet();
+            if (!state.TryGetValue(collection, out var entries)) continue;
+            foreach (var (key, entry) in entries)
+                if (!present.Contains(key) && !entry.IsDeleted && AppliesHere(collection, entry.Value, platform))
+                    deletions.Add($"{collection}/{key}");
+        }
+        deletions.Sort(StringComparer.Ordinal);
+        return deletions;
+    }
+
+    /// <summary>Holds a sync back while a removal can still be undone (WO-78).</summary>
+    public sealed class DeletionHold
+    {
+        /// <summary>When each pending removal was first seen, in seconds.</summary>
+        public Dictionary<string, double> FirstSeen { get; private set; } = [];
+
+        /// <summary>
+        /// Notes the removals pending at <paramref name="now"/>. Returns when the sync may run (the youngest removal's Undo
+        /// running out), or null when it may run now. One undone since is forgotten; a clock set back counts from now.
+        /// </summary>
+        public double? Update(IEnumerable<string> deletions, double now, double lifetime)
+        {
+            var current = deletions.ToHashSet();
+            FirstSeen = FirstSeen.Where(p => current.Contains(p.Key)).ToDictionary(p => p.Key, p => Math.Min(p.Value, now));
+            foreach (var deletion in current) FirstSeen.TryAdd(deletion, now);
+            if (FirstSeen.Count == 0) return null;
+            var youngest = FirstSeen.Values.Max();
+            return now - youngest < lifetime ? youngest + lifetime : null;
+        }
+    }
+
+    // MARK: The file
+
+    /// <param name="Extra">Top-level fields this version doesn't know (a newer version's collections).</param>
+    public sealed record SyncFile(Dictionary<string, Dictionary<string, Entry>> Entries, JsonObject Extra);
+
+    /// <summary>Why a file can't be merged.</summary>
+    public enum ReadError
+    {
+        /// <summary>Not a sync file, half written, or damaged.</summary>
+        Unreadable,
+        /// <summary>Written by a newer version, in a form this one may not merge correctly: it's left alone.</summary>
+        Newer,
+    }
+
+    /// <summary>
+    /// The file <paramref name="text"/>, or why it can't be merged. An entry that isn't one (no time stamp, a value that
+    /// isn't an object) is left out; anything else wrong makes the whole file unreadable, so it's never written over with
+    /// less than it had.
+    /// </summary>
+    public static (SyncFile? File, ReadError? Error) Read(string text)
+    {
+        JsonObject top;
+        try
+        {
+            if (JsonNode.Parse(text) is not JsonObject parsed) return (null, ReadError.Unreadable);
+            top = parsed;
+        }
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return (null, ReadError.Unreadable);
+        }
+        if (StringOf(top["format"]) != Format || LongOf(top["version"]) is not { } fileVersion || fileVersion < 1)
+            return (null, ReadError.Unreadable);
+        if (fileVersion > Version) return (null, ReadError.Newer);
+        var extra = new JsonObject();
+        foreach (var (field, node) in top)
+            if (field is not ("format" or "version") && !Collections.Contains(field)) extra[field] = node?.DeepClone();
+        var all = new Dictionary<string, Dictionary<string, Entry>>();
+        foreach (var collection in Collections)
+        {
+            if (!top.ContainsKey(collection)) continue;
+            if (top[collection] is not JsonObject obj) return (null, ReadError.Unreadable);
+            var entries = new Dictionary<string, Entry>();
+            foreach (var (key, raw) in obj)
+                if (EntryFrom(raw) is { } entry) entries[key] = entry;
+            all[collection] = entries;
+        }
+        return (new SyncFile(all, extra), null);
+    }
+
+    internal static Entry? EntryFrom(JsonNode? raw)
+    {
+        if (raw is not JsonObject obj || LongOf(obj["updatedAt"]) is not { } stamp) return null;
+        var deleted = obj["deleted"] is JsonValue flag && flag.GetValueKind() == JsonValueKind.True;
+        var value = obj["value"] as JsonObject;
+        if (!deleted && value is null) return null;
+        var extra = new JsonObject();
+        foreach (var (field, node) in obj)
+            if (field is not ("value" or "deleted" or "updatedAt" or "device" or "base" or "replaced")) extra[field] = node?.DeepClone();
+        return new Entry(deleted ? null : (JsonObject)value!.DeepClone(), Math.Clamp(stamp, 0, MaxStamp), StringOf(obj["device"]) ?? "",
+                         Math.Clamp(LongOf(obj["base"]) ?? 0, 0, MaxStamp), obj["replaced"]?.DeepClone(), extra.Count > 0 ? extra : null);
+    }
+
+    internal static JsonObject Json(Entry entry)
+    {
+        var obj = (JsonObject)entry.ExtraFields.DeepClone();
+        obj["updatedAt"] = entry.UpdatedAt;
+        obj["device"] = entry.Device;
+        if (entry.Value is { } value) obj["value"] = value.DeepClone();
+        else obj["deleted"] = true;
+        if (entry.Base > 0) obj["base"] = entry.Base;
+        if (entry.Replaced is { } replaced) obj["replaced"] = replaced.DeepClone();
+        return obj;
+    }
+
+    private static readonly JsonSerializerOptions FileJson = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>The file's JSON, keys sorted.</summary>
+    public static string Encode(SyncFile file)
+    {
+        var top = (JsonObject)file.Extra.DeepClone();
+        top["format"] = Format;
+        top["version"] = Version;
+        foreach (var collection in Collections)
+        {
+            var obj = new JsonObject();
+            if (file.Entries.TryGetValue(collection, out var entries))
+                foreach (var (key, entry) in entries) obj[key] = Json(entry);
+            top[collection] = obj;
+        }
+        return Sorted(top)!.ToJsonString(FileJson);
+    }
+
+    private static JsonNode? Sorted(JsonNode? node) => node switch
+    {
+        JsonObject obj => new JsonObject(obj.OrderBy(p => p.Key, StringComparer.Ordinal)
+                                            .Select(p => KeyValuePair.Create(p.Key, Sorted(p.Value)))),
+        JsonArray array => new JsonArray(array.Select(Sorted).ToArray()),
+        _ => node?.DeepClone(),
+    };
+
+    /// <summary>Whether two sets of entries hold the same, so a file that already does isn't written again.</summary>
+    public static bool SameEntries(IReadOnlyDictionary<string, Dictionary<string, Entry>> a, IReadOnlyDictionary<string, Dictionary<string, Entry>> b)
+    {
+        foreach (var collection in a.Keys.Union(b.Keys))
+        {
+            var left = a.TryGetValue(collection, out var l) ? l : [];
+            var right = b.TryGetValue(collection, out var r) ? r : [];
+            if (left.Count != right.Count) return false;
+            foreach (var (key, entry) in left)
+                if (!right.TryGetValue(key, out var other) || !JsonNode.DeepEquals(Json(entry), Json(other))) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Whether two snapshots hold the same items in the same order.</summary>
+    public static bool SameSnapshot(IReadOnlyDictionary<string, List<Item>> a, IReadOnlyDictionary<string, List<Item>> b)
+    {
+        if (a.Count != b.Count) return false;
+        foreach (var (collection, items) in a)
+        {
+            if (!b.TryGetValue(collection, out var others) || items.Count != others.Count) return false;
+            for (var i = 0; i < items.Count; i++)
+                if (items[i].Key != others[i].Key || !JsonNode.DeepEquals(items[i].Value, others[i].Value)) return false;
+        }
+        return true;
+    }
+
+    // MARK: Names in the folder
+
+    public enum NameKind
+    {
+        /// <summary><c>OpenTypeless-sync.json</c>.</summary>
+        Main,
+        /// <summary>
+        /// A copy a cloud service made in a conflict: "OpenTypeless-sync-DESKTOP.json", "OpenTypeless-sync (1).json",
+        /// "OpenTypeless-sync 2.json", "OpenTypeless-sync.sync-conflict-20261220-101500-ABC.json".
+        /// </summary>
+        Conflict,
+        /// <summary>iCloud Drive's stand-in for a file it hasn't downloaded: ".OpenTypeless-sync.json.icloud".</summary>
+        Placeholder,
+        Other,
+    }
+
+    public static NameKind KindOfFileNamed(string name)
+    {
+        var lower = name.ToLowerInvariant();
+        var main = FileName.ToLowerInvariant();
+        if (lower == main) return NameKind.Main;
+        if (lower.StartsWith('.') && lower.EndsWith(".icloud", StringComparison.Ordinal))
+        {
+            var inner = lower[1..^".icloud".Length];
+            return inner == main || IsCopy(inner) ? NameKind.Placeholder : NameKind.Other;
+        }
+        return IsCopy(lower) ? NameKind.Conflict : NameKind.Other;
+    }
+
+    private static bool IsCopy(string lower)
+    {
+        const string stem = "opentypeless-sync";
+        if (!lower.StartsWith(stem, StringComparison.Ordinal) || !lower.EndsWith(".json", StringComparison.Ordinal)
+            || lower.Length <= stem.Length + ".json".Length || lower.EndsWith(".tmp.json", StringComparison.Ordinal)) return false;
+        return " (-_.".Contains(lower[stem.Length]);
+    }
+
+    // MARK: JSON helpers
+
+    internal static string? StringOf(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == JsonValueKind.String ? value.GetValue<string>() : null;
+
+    /// <summary>A whole number, written as one (<c>1</c>) or not (<c>1.0</c>).</summary>
+    internal static long? LongOf(JsonNode? node)
+    {
+        if (node is not JsonValue value || value.GetValueKind() != JsonValueKind.Number) return null;
+        if (value.TryGetValue<long>(out var whole)) return whole;
+        // A value made from an int (or a decimal) says it's a number but won't be read as a long.
+        var text = value.ToJsonString();
+        if (long.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out whole)) return whole;
+        if (double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d)
+            && d == Math.Round(d) && Math.Abs(d) < 9e15) return (long)d;
+        return null;
+    }
+}

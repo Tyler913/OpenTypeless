@@ -72,6 +72,11 @@ final class FolderSync: ObservableObject {
     /// Use this (WO-86): the kept value takes the place of the one here, as a change made here, so it wins on every computer
     /// at the next sync. One this Mac can't hold (its list isn't synced) is dismissed instead.
     func use(_ version: SyncFolder.KeptVersion) {
+        // The snapshot's sample list (WO-92: its buttons are drawn enabled) is never acted on.
+        if UISnapshots.syncKeptSample != nil {
+            AppLog.info("sync", "Use this on the snapshot's sample: nothing done")
+            return
+        }
         guard folder != nil else { return }
         let snapshot = settings.syncSnapshot()
         let live = SyncFolder.useKept(version, in: snapshot, platform: AppSettings.syncPlatform)
@@ -87,6 +92,10 @@ final class FolderSync: ObservableObject {
 
     /// Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.
     func dismiss(_ version: SyncFolder.KeptVersion) {
+        if UISnapshots.syncKeptSample != nil {
+            AppLog.info("sync", "Dismiss on the snapshot's sample: nothing done")
+            return
+        }
         guard folder != nil else { return }
         chosen[version.id] = (version.updatedAt, true)
         kept.removeAll { $0.id == version.id }
@@ -206,16 +215,12 @@ final class FolderSync: ObservableObject {
             return
         }
         let snapshot = settings.syncSnapshot()
-        var state = loadedState()
+        let state = loadedState()
         let now = Date()
-        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86). Stamped until the
-        // version it was made on is gone, so a run already under way when it was made can't lose it.
+        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86), by the plan, and only if
+        // the folder's entry is still the version listed (WO-92), so it never undoes a newer edit from another computer.
+        // Passed to every run until that version is gone, so a run already under way when it was made can't lose it.
         let dismissals = chosen.filter { $0.value.dismiss }.mapValues { $0.updatedAt }
-        if !dismissals.isEmpty {
-            state = SyncFolder.dismissKept(dismissals, in: state, device: settings.syncDevice,
-                                           now: Int64((now.timeIntervalSince1970 * 1000).rounded()))
-            self.state = state
-        }
         // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this Mac.
         let deletions = SyncFolder.localDeletions(snapshot, state: state, platform: AppSettings.syncPlatform)
         if let until = hold.update(deletions, now: now.timeIntervalSince1970, lifetime: UndoableRemovals.lifetime) {
@@ -227,7 +232,7 @@ final class FolderSync: ObservableObject {
         let unreadableSince = self.unreadableSince
         let ticket = runs.begin(folder.path)
         queue.async { [weak self] in
-            let outcome = Self.run(folder: folder, snapshot: snapshot, state: state, device: device,
+            let outcome = Self.run(folder: folder, snapshot: snapshot, state: state, device: device, dismissals: dismissals,
                                    unreadableSince: unreadableSince, now: Date())
             DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot, ticket: ticket) }
         }
@@ -296,7 +301,7 @@ final class FolderSync: ObservableObject {
     private static let computerName: String = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? ""
 
     private static func run(folder: URL, snapshot: SyncFolder.Snapshot, state: SyncFolder.Entries, device: String,
-                            unreadableSince: Date?, now: Date) -> Outcome {
+                            dismissals: [String: Int64], unreadableSince: Date?, now: Date) -> Outcome {
         let manager = FileManager.default
         var isFolder: ObjCBool = false
         guard manager.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
@@ -365,7 +370,7 @@ final class FolderSync: ObservableObject {
         let remotes = (main.map { [$0.entries] } ?? []) + copies.map { $0.file.entries } + versionEntries
         let milliseconds = Int64((now.timeIntervalSince1970 * 1000).rounded())
         let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: remotes, device: device,
-                                   platform: AppSettings.syncPlatform, now: milliseconds)
+                                   platform: AppSettings.syncPlatform, now: milliseconds, dismissals: dismissals)
         // This Mac's name beside its ID (WO-86), written once, or when it's renamed.
         let extra = SyncFolder.namingDevice(main?.extra ?? [:], device: device, name: computerName)
         let deviceNames = SyncFolder.deviceNames(extra)

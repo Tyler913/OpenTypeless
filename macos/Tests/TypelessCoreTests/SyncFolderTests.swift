@@ -225,25 +225,26 @@ import Testing
             .object(plan.live.mapValues { items in SyncJSON.array(items.map(\.value)) })
         }
         let cases = try #require(try Self.cases()["keptChoices"]?.array)
-        #expect(cases.count >= 3)
+        #expect(cases.count >= 6)
         for item in cases {
             let name = item["name"]?.string ?? ""
             let platform = item["platform"]?.string ?? ""
             let device = item["device"]?.string ?? ""
             let now = item["now"]?.int ?? 0
             var snapshot = Self.snapshot(item["snapshot"] ?? .object([:]))
-            var state = try Self.entries(item["state"] ?? .object([:]))
+            let state = try Self.entries(item["state"] ?? .object([:]))
             let id = item["choice"]?["id"]?.string ?? ""
             let version = try #require(SyncFolder.keptVersions(state, platform: platform).first(where: { $0.id == id }), "\(name)")
+            var dismissals: [String: Int64] = [:]
             if item["choice"]?["kind"]?.string == "use" {
                 snapshot = SyncFolder.useKept(version, in: snapshot, platform: platform)
             } else {
-                state = SyncFolder.dismissKept([id: item["choice"]?["updatedAt"]?.int ?? version.updatedAt], in: state,
-                                               device: device, now: now)
+                dismissals[id] = item["choice"]?["updatedAt"]?.int ?? version.updatedAt
             }
-            // The folder holds what this computer last synced.
-            let folder = try Self.entries(item["state"] ?? .object([:]))
-            let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: [folder], device: device, platform: platform, now: now)
+            // The folder holds what this computer last synced, or (WO-92) what another computer has written since.
+            let folder = try Self.entries(item["folder"] ?? item["state"] ?? .object([:]))
+            let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: [folder], device: device, platform: platform, now: now,
+                                       dismissals: dismissals)
             let expected = try #require(item["expected"])
             #expect(liveJSON(plan) == expected["live"], "\(name): live")
             #expect(Self.entriesJSON(plan.entries) == expected["entries"], "\(name): entries")

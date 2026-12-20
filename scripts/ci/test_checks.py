@@ -136,13 +136,13 @@ class SnapshotChecks(unittest.TestCase):
         wide = names.index("wide-en-history.png")
         self.assertEqual(names[wide + 1:wide + 3], ["history-long-en.png", "history-long-end-en.png"])
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
-                         {"history-long-en.png", "history-long-end-en.png"})
+                         {"history-long-en.png", "history-long-end-en.png", "history-deleted-en.png"})
         for language in ("zh", "de"):
             self.assertEqual(expected_files(language, used=True), expected_files(language))
         self.assertEqual(expected_files("en", live=True, used=True), expected_files("en", live=True))
         # Without them an en-light-used folder fails; with them it passes.
         self.assertTrue(check(self.directory, "en", used=True))
-        for name in ("history-long-en.png", "history-long-end-en.png"):
+        for name in ("history-long-en.png", "history-long-end-en.png", "history-deleted-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # Unexpected in any other scenario.

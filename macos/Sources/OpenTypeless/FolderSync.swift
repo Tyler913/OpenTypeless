@@ -368,8 +368,8 @@ final class FolderSync: ObservableObject {
                                    platform: AppSettings.syncPlatform, now: milliseconds)
         // This Mac's name beside its ID (WO-86), written once, or when it's renamed.
         let extra = SyncFolder.namingDevice(main?.extra ?? [:], device: device, name: computerName)
-        let names = SyncFolder.deviceNames(extra)
-        let renamed = names != SyncFolder.deviceNames(main?.extra ?? [:])
+        let deviceNames = SyncFolder.deviceNames(extra)
+        let renamed = deviceNames != SyncFolder.deviceNames(main?.extra ?? [:])
         let needsWrite = (main.map { !SyncFolder.sameEntries($0.entries, plan.entries) } ?? true) || renamed
         if needsWrite || !copies.isEmpty || !versions.isEmpty {
             let data = SyncFolder.encode(SyncFolder.File(entries: plan.entries, extra: extra))
@@ -385,7 +385,7 @@ final class FolderSync: ObservableObject {
             for version in versions { version.isResolved = true }
             if !versions.isEmpty { try? NSFileVersion.removeOtherVersionsOfItem(at: mainURL) }
         }
-        return Outcome(plan: plan, status: .syncing, unreadableSince: since, deviceNames: names)
+        return Outcome(plan: plan, status: .syncing, unreadableSince: since, deviceNames: deviceNames)
     }
 
     private static func read(_ url: URL) -> Result<SyncFolder.File, SyncFolder.ReadError> {

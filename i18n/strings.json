@@ -8179,5 +8179,185 @@
     "ru": "Это можно отменить в течение 10 секунд",
     "fr": "Vous pouvez annuler pendant 10 secondes",
     "de": "Du kannst das 10 Sekunden lang widerrufen"
+  },
+  "Sync folder": {
+    "ja": "同期フォルダ",
+    "ko": "동기화 폴더",
+    "es": "Carpeta de sincronización",
+    "pt": "Pasta de sincronização",
+    "ru": "Папка синхронизации",
+    "fr": "Dossier de synchronisation",
+    "de": "Sync-Ordner"
+  },
+  "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.": {
+    "ja": "各 Mac と PC で同じフォルダ（iCloud Drive、OneDrive、Dropbox など）を選ぶと、語彙（修正ペアを含む）、スニペット、学習した語、アプリ設定、整形の好みがすべてで同じに保たれ、項目ごとにマージされます。API キーが書き込まれることはありません。",
+    "ko": "각 Mac과 PC에서 같은 폴더(iCloud Drive, OneDrive, Dropbox…)를 고르면 어휘(교정 쌍 포함), 스니펫, 학습한 단어, 앱 설정, 정리 선호가 모두에서 같게 유지되고 항목별로 병합됩니다. API 키는 절대 기록되지 않습니다.",
+    "es": "Elige la misma carpeta (iCloud Drive, OneDrive, Dropbox…) en cada Mac y PC para mantener igual en todos tu vocabulario (con sus correcciones), fragmentos, términos aprendidos, ajustes de apps y preferencias de limpieza, combinados entrada por entrada. Las claves de API nunca se escriben en ella.",
+    "pt": "Escolha a mesma pasta (iCloud Drive, OneDrive, Dropbox…) em cada Mac e PC para manter iguais em todos o seu vocabulário (com as correções), snippets, termos aprendidos, ajustes de apps e preferências de limpeza, mesclados item por item. As chaves de API nunca são gravadas nela.",
+    "ru": "Выберите одну и ту же папку (iCloud Drive, OneDrive, Dropbox…) на каждом Mac и ПК, чтобы словарь (с исправлениями), фрагменты, выученные слова, настройки приложений и предпочтения очистки были везде одинаковыми; они объединяются запись за записью. Ключи API туда никогда не записываются.",
+    "fr": "Choisissez le même dossier (iCloud Drive, OneDrive, Dropbox…) sur chaque Mac et PC pour garder identiques partout votre vocabulaire (avec ses corrections), vos extraits, les termes appris, les réglages des apps et vos préférences de nettoyage, fusionnés entrée par entrée. Les clés d’API n’y sont jamais écrites.",
+    "de": "Wähle auf jedem Mac und PC denselben Ordner (iCloud Drive, OneDrive, Dropbox…), damit dein Vokabular (mit seinen Korrekturen), deine Textbausteine, gelernten Begriffe, App-Einstellungen und Bereinigungsvorlieben überall gleich bleiben, Eintrag für Eintrag zusammengeführt. API-Schlüssel werden nie hineingeschrieben."
+  },
+  "Stop Syncing": {
+    "ja": "同期を停止",
+    "ko": "동기화 중지",
+    "es": "Dejar de sincronizar",
+    "pt": "Parar de sincronizar",
+    "ru": "Остановить синхронизацию",
+    "fr": "Arrêter la synchronisation",
+    "de": "Synchronisierung beenden"
+  },
+  "Change Folder…": {
+    "ja": "フォルダを変更…",
+    "ko": "폴더 변경…",
+    "es": "Cambiar carpeta…",
+    "pt": "Alterar pasta…",
+    "ru": "Сменить папку…",
+    "fr": "Changer de dossier…",
+    "de": "Ordner ändern…"
+  },
+  "Choose Folder…": {
+    "ja": "フォルダを選択…",
+    "ko": "폴더 선택…",
+    "es": "Elegir carpeta…",
+    "pt": "Escolher pasta…",
+    "ru": "Выбрать папку…",
+    "fr": "Choisir un dossier…",
+    "de": "Ordner wählen…"
+  },
+  "Sync Here": {
+    "ja": "ここに同期",
+    "ko": "여기에 동기화",
+    "es": "Sincronizar aquí",
+    "pt": "Sincronizar aqui",
+    "ru": "Синхронизировать здесь",
+    "fr": "Synchroniser ici",
+    "de": "Hier synchronisieren"
+  },
+  "Pick the same folder on each of your computers, such as one in iCloud Drive.": {
+    "ja": "お使いの各コンピュータで同じフォルダを選んでください。たとえば iCloud Drive 内のフォルダです。",
+    "ko": "모든 컴퓨터에서 같은 폴더를 고르세요. 예를 들어 iCloud Drive 안의 폴더.",
+    "es": "Elige la misma carpeta en cada uno de tus ordenadores, por ejemplo una de iCloud Drive.",
+    "pt": "Escolha a mesma pasta em cada um dos seus computadores, por exemplo uma no iCloud Drive.",
+    "ru": "Выберите одну и ту же папку на каждом из ваших компьютеров, например в iCloud Drive.",
+    "fr": "Choisissez le même dossier sur chacun de vos ordinateurs, par exemple un dossier d’iCloud Drive.",
+    "de": "Wähle auf jedem deiner Computer denselben Ordner, zum Beispiel einen in iCloud Drive."
+  },
+  "Syncing…": {
+    "ja": "同期中…",
+    "ko": "동기화 중…",
+    "es": "Sincronizando…",
+    "pt": "Sincronizando…",
+    "ru": "Синхронизация…",
+    "fr": "Synchronisation…",
+    "de": "Wird synchronisiert …"
+  },
+  "Waiting for iCloud Drive to download the sync file…": {
+    "ja": "iCloud Drive が同期ファイルをダウンロードするのを待っています…",
+    "ko": "iCloud Drive가 동기화 파일을 내려받기를 기다리는 중…",
+    "es": "Esperando a que iCloud Drive descargue el archivo de sincronización…",
+    "pt": "Aguardando o iCloud Drive baixar o arquivo de sincronização…",
+    "ru": "Ожидание загрузки файла синхронизации из iCloud Drive…",
+    "fr": "En attente du téléchargement du fichier de synchronisation par iCloud Drive…",
+    "de": "Warte, bis iCloud Drive die Sync-Datei geladen hat …"
+  },
+  "Can't read the sync file yet (it may still be downloading); trying again.": {
+    "ja": "同期ファイルをまだ読めません（ダウンロード中かもしれません）。もう一度試します。",
+    "ko": "아직 동기화 파일을 읽을 수 없습니다(아직 내려받는 중일 수 있음). 다시 시도합니다.",
+    "es": "Aún no se puede leer el archivo de sincronización (puede que se esté descargando); se volverá a intentar.",
+    "pt": "Ainda não é possível ler o arquivo de sincronização (talvez ainda esteja baixando); tentando de novo.",
+    "ru": "Файл синхронизации пока не читается (возможно, он ещё загружается); повторная попытка позже.",
+    "fr": "Le fichier de synchronisation n’est pas encore lisible (il est peut-être en cours de téléchargement) ; nouvel essai bientôt.",
+    "de": "Die Sync-Datei ist noch nicht lesbar (vielleicht wird sie noch geladen); neuer Versuch folgt."
+  },
+  "The sync file is from a newer version of OpenTypeless. Update this app to keep syncing.": {
+    "ja": "同期ファイルは新しいバージョンの OpenTypeless で作られています。同期を続けるにはこの App をアップデートしてください。",
+    "ko": "동기화 파일이 더 새로운 버전의 OpenTypeless에서 만들어졌습니다. 계속 동기화하려면 이 앱을 업데이트하세요.",
+    "es": "El archivo de sincronización es de una versión más reciente de OpenTypeless. Actualiza esta app para seguir sincronizando.",
+    "pt": "O arquivo de sincronização é de uma versão mais nova do OpenTypeless. Atualize este app para continuar sincronizando.",
+    "ru": "Файл синхронизации создан более новой версией OpenTypeless. Обновите это приложение, чтобы продолжить синхронизацию.",
+    "fr": "Le fichier de synchronisation vient d’une version plus récente d’OpenTypeless. Mettez cette app à jour pour continuer à synchroniser.",
+    "de": "Die Sync-Datei stammt von einer neueren Version von OpenTypeless. Aktualisiere diese App, um weiter zu synchronisieren."
+  },
+  "Couldn't sync: {0}": {
+    "ja": "同期できませんでした：{0}",
+    "ko": "동기화하지 못했습니다: {0}",
+    "es": "No se pudo sincronizar: {0}",
+    "pt": "Não foi possível sincronizar: {0}",
+    "ru": "Не удалось синхронизировать: {0}",
+    "fr": "Synchronisation impossible : {0}",
+    "de": "Synchronisierung fehlgeschlagen: {0}"
+  },
+  "The folder isn't there.": {
+    "ja": "フォルダが見つかりません。",
+    "ko": "폴더가 없습니다.",
+    "es": "La carpeta no está.",
+    "pt": "A pasta não está lá.",
+    "ru": "Папка не найдена.",
+    "fr": "Le dossier est introuvable.",
+    "de": "Der Ordner ist nicht da."
+  },
+  "Synced just now": {
+    "ja": "たった今同期しました",
+    "ko": "방금 동기화됨",
+    "es": "Sincronizado ahora mismo",
+    "pt": "Sincronizado agora mesmo",
+    "ru": "Синхронизировано только что",
+    "fr": "Synchronisé à l’instant",
+    "de": "Gerade synchronisiert"
+  },
+  "Synced {0} min ago": {
+    "ja": "{0} 分前に同期",
+    "ko": "{0}분 전에 동기화됨",
+    "es": "Sincronizado hace {0} min",
+    "pt": "Sincronizado há {0} min",
+    "ru": "Синхронизировано {0} мин назад",
+    "fr": "Synchronisé il y a {0} min",
+    "de": "Vor {0} Min. synchronisiert"
+  },
+  "Synced at {0}": {
+    "ja": "{0} に同期",
+    "ko": "{0}에 동기화됨",
+    "es": "Sincronizado a las {0}",
+    "pt": "Sincronizado às {0}",
+    "ru": "Синхронизировано в {0}",
+    "fr": "Synchronisé à {0}",
+    "de": "Um {0} synchronisiert"
+  },
+  "{0} added": {
+    "ja": "{0} 件追加",
+    "ko": "{0}개 추가",
+    "es": "{0} añadidos",
+    "pt": "{0} adicionados",
+    "ru": "добавлено: {0}",
+    "fr": "{0} ajoutés",
+    "de": "{0} hinzugefügt"
+  },
+  "{0} updated": {
+    "ja": "{0} 件更新",
+    "ko": "{0}개 업데이트",
+    "es": "{0} actualizados",
+    "pt": "{0} atualizados",
+    "ru": "обновлено: {0}",
+    "fr": "{0} mis à jour",
+    "de": "{0} aktualisiert"
+  },
+  "{0} removed": {
+    "ja": "{0} 件削除",
+    "ko": "{0}개 제거",
+    "es": "{0} eliminados",
+    "pt": "{0} removidos",
+    "ru": "удалено: {0}",
+    "fr": "{0} supprimés",
+    "de": "{0} entfernt"
+  },
+  "{0}: {1}": {
+    "ja": "{0}：{1}",
+    "ko": "{0}: {1}",
+    "es": "{0}: {1}",
+    "pt": "{0}: {1}",
+    "ru": "{0}: {1}",
+    "fr": "{0} : {1}",
+    "de": "{0}: {1}"
   }
 }

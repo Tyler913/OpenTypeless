@@ -122,6 +122,8 @@ public partial class App : Application
         };
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         _dispatcher = dispatcher;
+        // The sync folder, if one is picked (WO-76): synced now, then on every change.
+        FolderSync.Shared.Start(dispatcher);
         // Launching the app again (Start menu, Explorer) shows Home, like reopening it on macOS.
         Program.ActivationRequested += () => dispatcher.TryEnqueue(() =>
         {

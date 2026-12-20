@@ -116,6 +116,7 @@ public static class SettingsIndex
         Row("general", ("偏好", "Preferences"), ("你的打字速度", "Your typing speed"), "wpm, typing, time saved, 打字速度", Platform.Both),
         Section("general", ("设置文件", "Settings file"), "export, import, backup, 导出, 导入", Platform.Both),
         Row("general", ("设置文件", "Settings file"), ("导出或导入设置", "Export or import settings"), "export, import, backup, transfer, 备份", Platform.Both),
+        Row("general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", Platform.Both),
         Section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", Platform.Both),
         Row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", Platform.Both),
         Row("general", ("更新", "Updates"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", Platform.Both),

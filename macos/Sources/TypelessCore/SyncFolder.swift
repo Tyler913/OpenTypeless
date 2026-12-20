@@ -1,0 +1,671 @@
+import Foundation
+
+/// A JSON value, kept exactly as it was read so a field this version doesn't know goes back into the sync file as it
+/// came (see `SyncFolder`). Whole numbers stay whole (`int`), so a time stamp in milliseconds round-trips exactly.
+public enum SyncJSON: Codable, Equatable, Sendable {
+    case null
+    case bool(Bool)
+    case int(Int64)
+    case double(Double)
+    case string(String)
+    case array([SyncJSON])
+    case object([String: SyncJSON])
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Int64.self) {
+            self = .int(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .double(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([SyncJSON].self) {
+            self = .array(value)
+        } else {
+            self = .object(try container.decode([String: SyncJSON].self))
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .null: try container.encodeNil()
+        case let .bool(value): try container.encode(value)
+        case let .int(value): try container.encode(value)
+        case let .double(value): try container.encode(value)
+        case let .string(value): try container.encode(value)
+        case let .array(value): try container.encode(value)
+        case let .object(value): try container.encode(value)
+        }
+    }
+
+    public subscript(key: String) -> SyncJSON? {
+        if case let .object(object) = self { return object[key] }
+        return nil
+    }
+
+    public var string: String? {
+        if case let .string(value) = self { return value }
+        return nil
+    }
+
+    public var bool: Bool? {
+        if case let .bool(value) = self { return value }
+        return nil
+    }
+
+    /// A whole number, written as one (`1`) or not (`1.0`).
+    public var int: Int64? {
+        switch self {
+        case let .int(value): return value
+        case let .double(value) where value.isFinite && value == value.rounded() && abs(value) < 9e15: return Int64(value)
+        default: return nil
+        }
+    }
+
+    public var array: [SyncJSON]? {
+        if case let .array(value) = self { return value }
+        return nil
+    }
+
+    public var object: [String: SyncJSON]? {
+        if case let .object(value) = self { return value }
+        return nil
+    }
+
+    /// JSON text, keys sorted.
+    public var data: Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return (try? encoder.encode(self)) ?? Data()
+    }
+
+    /// Parsed JSON text; nil when it isn't JSON.
+    public static func parse(_ data: Data) -> SyncJSON? {
+        try? JSONDecoder().decode(SyncJSON.self, from: data)
+    }
+}
+
+/// Sync through a folder (WO-76): the vocabulary (with its "heard → written" pairs), snippets, learned and forgotten
+/// terms, app settings and the clean-up preferences, kept the same on every Mac and PC that points at one folder the
+/// user picks (iCloud Drive, OneDrive, Dropbox, Syncthing). Never an API key: only what `snapshot` is given goes in.
+///
+/// The folder holds one file, `OpenTypeless-sync.json`: for each kind of thing ("collection"), its entries by key, each
+/// with its value, when it last changed (`updatedAt`, milliseconds since 1970), which device changed it, and a tombstone
+/// (`deleted`) once it's removed, so a removal reaches the other computers instead of the entry coming back. Merging is
+/// entry by entry, the newest change winning; a change made without having seen another (`base` older than it) keeps
+/// the value it beat in `replaced`, so a conflict never drops an edit silently. Each device also keeps the merged
+/// entries as its own state: what changed since the last sync is what differs from it. A change is stamped later than
+/// the version it replaces, even when that one's clock was ahead (clock skew). Copies a cloud service makes in a
+/// conflict ("OpenTypeless-sync 2.json", "… (conflicted copy …).json", "….sync-conflict-….json") are merged in too.
+/// Fields and collections this version doesn't know are kept as they are. The same on Windows (`SyncFolder`);
+/// `testdata/sync-cases.json` keeps the two the same.
+public enum SyncFolder {
+    public static let fileName = "OpenTypeless-sync.json"
+    public static let format = "OpenTypeless sync"
+    public static let version: Int64 = 1
+    /// What is synced, in the order the file lists it.
+    public static let collections = ["vocabulary", "learned", "forgotten", "snippets", "profiles", "settings"]
+    /// The clean-up preferences that are synced.
+    public static let settingNames = ["extraInstructions", "styleNote"]
+    /// How long a tombstone is kept: a computer that hasn't synced for longer may bring a removed entry back.
+    public static let tombstoneLifetime: Int64 = 180 * 24 * 3_600_000
+    /// A change is synced this long after the last one.
+    public static let debounce: TimeInterval = 2
+    /// How often the folder is read even when nothing says it changed.
+    public static let pollInterval: TimeInterval = 300
+    /// How long a sync file that can't be read is left alone (it may still be downloading) before it's moved aside and
+    /// written again.
+    public static let unreadableGrace: TimeInterval = 600
+    /// Time stamps are held to this (the year 33658), so one from a broken clock can't overflow.
+    static let maxStamp: Int64 = 1_000_000_000_000_000
+
+    // MARK: Entries
+
+    public struct Entry: Equatable, Sendable {
+        /// The entry's value; nil once it's removed (a tombstone).
+        public var value: SyncJSON?
+        /// When it last changed, in milliseconds since 1970.
+        public var updatedAt: Int64
+        /// The device that changed it.
+        public var device: String
+        /// `updatedAt` of the version this change replaced; 0 for a new entry.
+        public var base: Int64
+        /// The value a conflicting change had, kept when this one won.
+        public var replaced: SyncJSON?
+        /// Fields this version doesn't know.
+        public var extra: [String: SyncJSON]
+
+        public init(value: SyncJSON?, updatedAt: Int64, device: String, base: Int64 = 0, replaced: SyncJSON? = nil,
+                    extra: [String: SyncJSON] = [:]) {
+            self.value = value
+            self.updatedAt = updatedAt
+            self.device = device
+            self.base = base
+            self.replaced = replaced
+            self.extra = extra
+        }
+
+        public var isDeleted: Bool { value == nil }
+    }
+
+    /// Entries by collection, then by key.
+    public typealias Entries = [String: [String: Entry]]
+
+    /// One thing the app holds, in the form the file keeps it.
+    public struct Item: Equatable, Sendable {
+        public var key: String
+        public var value: SyncJSON
+
+        public init(key: String, value: SyncJSON) {
+            self.key = key
+            self.value = value
+        }
+    }
+
+    /// What the app holds, by collection, in its order. A collection that's missing isn't synced this time.
+    public typealias Snapshot = [String: [Item]]
+
+    // MARK: Values
+
+    /// The field of a profile that names its app on `platform`: a bundle ID on macOS, an executable on Windows.
+    public static func appField(_ platform: String) -> String {
+        platform == "Windows" ? "windowsApp" : "macApp"
+    }
+
+    private static let appFields = ["macApp", "windowsApp"]
+
+    /// The fields of a collection's values this app writes; any other field (a newer version's, or the other platform's
+    /// app) is kept as it is when the entry changes here.
+    static func knownFields(_ collection: String, platform: String) -> Set<String> {
+        switch collection {
+        case "vocabulary": return ["text"]
+        case "learned": return ["term", "heardAs", "learnedAt"]
+        case "forgotten": return ["term"]
+        case "snippets": return ["trigger", "expansion"]
+        case "profiles":
+            return ["name", "instructions", "polish", "strength", "pressEnter", "language", "layout", appField(platform)]
+        case "settings": return ["name", "value"]
+        default: return []
+        }
+    }
+
+    /// The key a value is found by in its collection: the same thing on every computer, whatever its ID there. Nil for a
+    /// value that can't be synced (no text).
+    public static func key(_ collection: String, _ value: SyncJSON) -> String? {
+        func text(_ field: String) -> String? {
+            let trimmed = value[field]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        switch collection {
+        case "vocabulary":
+            guard let entry = text("text") else { return nil }
+            let normalized = VocabularyEntry.normalized(entry)
+            return normalized.isEmpty ? nil : normalized.lowercased()
+        case "learned", "forgotten":
+            return text("term")?.lowercased()
+        case "snippets":
+            guard let trigger = text("trigger") else { return nil }
+            let key = SnippetExpander.key(trigger)
+            return key.isEmpty ? nil : key
+        case "profiles":
+            if let name = text("name") { return name.lowercased() }
+            for field in appFields { if let app = text(field) { return AppProfile.matchKey(app) } }
+            return nil
+        case "settings":
+            guard let name = text("name"), settingNames.contains(name) else { return nil }
+            return name
+        default:
+            return nil
+        }
+    }
+
+    /// The items for a collection's values, in order. A value with no key is left out; a second profile with a name
+    /// already taken gets its own key ("slack#2"), and a second of anything else is the same entry, so it's left out.
+    public static func items(_ collection: String, _ values: [SyncJSON]) -> [Item] {
+        zip(values, keys(collection, values)).compactMap { value, key in key.map { Item(key: $0, value: value) } }
+    }
+
+    /// The key of each value, in order, as `items` gives them; nil for one it leaves out.
+    public static func keys(_ collection: String, _ values: [SyncJSON]) -> [String?] {
+        var seen = Set<String>()
+        return values.map { value -> String? in
+            guard var key = self.key(collection, value) else { return nil }
+            if seen.contains(key) {
+                guard collection == "profiles" else { return nil }
+                var number = 2
+                while seen.contains("\(key)#\(number)") { number += 1 }
+                key = "\(key)#\(number)"
+            }
+            seen.insert(key)
+            return key
+        }
+    }
+
+    public static func vocabularyValue(_ entry: String) -> SyncJSON {
+        .object(["text": .string(VocabularyEntry.normalized(entry))])
+    }
+
+    public static func learnedValue(term: String, heardAs: [String], learnedAt: Date) -> SyncJSON {
+        let milliseconds = (learnedAt.timeIntervalSince1970 * 1000).rounded()
+        let stamp = milliseconds.isFinite ? Int64(max(0, min(milliseconds, Double(maxStamp)))) : 0
+        return .object(["term": .string(term), "heardAs": .array(heardAs.map { .string($0) }), "learnedAt": .int(stamp)])
+    }
+
+    public static func forgottenValue(_ term: String) -> SyncJSON {
+        .object(["term": .string(term)])
+    }
+
+    public static func snippetValue(trigger: String, expansion: String) -> SyncJSON {
+        .object(["trigger": .string(trigger), "expansion": .string(expansion)])
+    }
+
+    public static func settingValue(name: String, value: String) -> SyncJSON {
+        .object(["name": .string(name), "value": .string(value)])
+    }
+
+    /// A profile as the file keeps it: by name, with this platform's app, and its overrides as the profile saves them.
+    public static func profileValue(_ profile: AppProfile, platform: String) -> SyncJSON {
+        var object = (try? JSONEncoder().encode(profile)).flatMap(SyncJSON.parse)?.object ?? [:]
+        object["id"] = nil
+        object["app"] = nil
+        object[appField(platform)] = .string(profile.app)
+        if object["instructions"] == nil { object["instructions"] = .string("") }
+        return .object(object)
+    }
+
+    /// The profile a value is on `platform`, with `id`; nil when it has no app here.
+    public static func profile(from value: SyncJSON, platform: String, id: String) -> AppProfile? {
+        guard var object = value.object, let app = object[appField(platform)]?.string,
+              !app.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        for field in appFields { object[field] = nil }
+        object["id"] = .string(id)
+        object["app"] = .string(app)
+        return try? JSONDecoder().decode(AppProfile.self, from: SyncJSON.object(object).data)
+    }
+
+    /// Whether an entry is one this platform holds: a profile only with an app here (one made on the other platform for
+    /// an app this one hasn't seen stays in the file, untouched).
+    static func appliesHere(_ collection: String, _ value: SyncJSON?, platform: String) -> Bool {
+        guard collection == "profiles" else { return true }
+        let app = value?[appField(platform)]?.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return !app.isEmpty
+    }
+
+    /// The value as this app holds it: its own fields only.
+    static func localPart(_ value: SyncJSON, _ known: Set<String>) -> SyncJSON {
+        guard let object = value.object else { return value }
+        return .object(object.filter { known.contains($0.key) })
+    }
+
+    /// `local` over the fields of `previous` this app doesn't write.
+    static func overlay(_ local: SyncJSON, on previous: SyncJSON?, known: Set<String>) -> SyncJSON {
+        guard let previous = previous?.object, var result = local.object else { return local }
+        for (field, value) in previous where !known.contains(field) && result[field] == nil { result[field] = value }
+        return .object(result)
+    }
+
+    /// A value that is only the default (an empty clean-up preference): seen for the first time, it's stamped as old as
+    /// can be, so a computer that joins doesn't blank what the others have.
+    static func isDefault(_ collection: String, _ value: SyncJSON) -> Bool {
+        collection == "settings" && (value["value"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    // MARK: Stamping and merging
+
+    /// The state with this computer's changes since: an entry new or changed here is stamped `now` (or just after the
+    /// version it replaces, if that one is later), and one gone from here becomes a tombstone. An entry seen here for the
+    /// first time that the folder already holds ("collection/key" in `yielding`: a computer joining) is stamped as old
+    /// as can be, so what the folder has wins, and `plan` keeps this one's value beside it.
+    public static func stamp(_ snapshot: Snapshot, state: Entries, device: String, platform: String, now: Int64,
+                             yielding: Set<String> = []) -> Entries {
+        var result = state
+        for collection in collections {
+            guard let items = snapshot[collection] else { continue }
+            let known = knownFields(collection, platform: platform)
+            var entries = state[collection] ?? [:]
+            var present = Set<String>()
+            for item in items {
+                present.insert(item.key)
+                let previous = entries[item.key]
+                let value = overlay(item.value, on: previous?.value, known: known)
+                if let previous, previous.value == value { continue }
+                var at = max(now, (previous?.updatedAt ?? -1) + 1)
+                if previous == nil, isDefault(collection, value) || yielding.contains("\(collection)/\(item.key)") { at = 0 }
+                entries[item.key] = Entry(value: value, updatedAt: at, device: device, base: previous?.updatedAt ?? 0,
+                                          extra: previous?.extra ?? [:])
+            }
+            for (key, entry) in entries where !present.contains(key) && !entry.isDeleted
+                && appliesHere(collection, entry.value, platform: platform) {
+                entries[key] = Entry(value: nil, updatedAt: max(now, entry.updatedAt + 1), device: device, base: entry.updatedAt,
+                                     extra: entry.extra)
+            }
+            result[collection] = entries
+        }
+        return result
+    }
+
+    /// Which of two versions of an entry wins: the later; at the same time, the device that sorts first, then a removal.
+    /// At the same time and device (two copies of one change, one filled in by a merge), the value that sorts last, as
+    /// `canonical` text, so every computer picks the same one.
+    static func isNewer(_ a: Entry, than b: Entry) -> Bool {
+        if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+        if a.device != b.device { return precedes(a.device, b.device) }
+        if a.isDeleted != b.isDeleted { return a.isDeleted }
+        guard let left = a.value, let right = b.value else { return false }
+        return precedes(canonical(right), canonical(left))
+    }
+
+    /// Ordinal order of the UTF-8 bytes, the same as Windows' `string.CompareOrdinal` for these strings.
+    static func precedes(_ a: String, _ b: String) -> Bool {
+        Array(a.utf8).lexicographicallyPrecedes(Array(b.utf8))
+    }
+
+    /// Compact JSON with sorted keys, written the same way on both platforms, to compare values by.
+    static func canonical(_ value: SyncJSON) -> String {
+        switch value {
+        case .null: return "null"
+        case let .bool(flag): return flag ? "true" : "false"
+        case let .int(number): return String(number)
+        case let .double(number):
+            if let whole = SyncJSON.double(number).int { return String(whole) }
+            return number.isFinite ? String(number) : "null"
+        case let .string(text): return quoted(text)
+        case let .array(items): return "[" + items.map(canonical).joined(separator: ",") + "]"
+        case let .object(object):
+            let keys = object.keys.sorted(by: precedes)
+            return "{" + keys.map { quoted($0) + ":" + canonical(object[$0] ?? .null) }.joined(separator: ",") + "}"
+        }
+    }
+
+    private static func quoted(_ text: String) -> String {
+        var result = "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            default:
+                if scalar.value < 0x20 {
+                    result += String(format: "\\u%04x", scalar.value)
+                } else {
+                    result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "\""
+    }
+
+    /// Every version of every entry merged: the newest of each wins. A version that lost without the winner having seen
+    /// it (it's later than the winner's `base`) is kept in `replaced`. A profile keeps the other platform's app from any
+    /// version. Tombstones older than `tombstoneLifetime` are dropped.
+    public static func merge(_ sources: [Entries], now: Int64) -> Entries {
+        var versions: [String: [String: [Entry]]] = [:]
+        for source in sources {
+            for (collection, entries) in source {
+                for (key, entry) in entries { versions[collection, default: [:]][key, default: []].append(entry) }
+            }
+        }
+        var result: Entries = [:]
+        for (collection, keys) in versions {
+            var merged: [String: Entry] = [:]
+            for (key, candidates) in keys {
+                let ordered = candidates.sorted { isNewer($0, than: $1) }
+                var winner = ordered[0]
+                if winner.isDeleted, winner.updatedAt < now - tombstoneLifetime { continue }
+                // Other copies of the same change: what a merge kept on one of them is kept.
+                let copies = ordered.dropFirst().filter { $0.updatedAt == winner.updatedAt && $0.device == winner.device }
+                for copy in copies {
+                    if winner.replaced == nil { winner.replaced = copy.replaced }
+                    for (field, value) in copy.extra where winner.extra[field] == nil { winner.extra[field] = value }
+                }
+                if let loser = ordered.dropFirst().first(where: {
+                    !$0.isDeleted && $0.updatedAt > winner.base && $0.value != winner.value
+                        && !($0.updatedAt == winner.updatedAt && $0.device == winner.device)
+                }) {
+                    var replaced: [String: SyncJSON] = ["updatedAt": .int(loser.updatedAt), "device": .string(loser.device)]
+                    replaced["value"] = loser.value
+                    winner.replaced = .object(replaced)
+                }
+                if collection == "profiles", var object = winner.value?.object {
+                    for field in appFields where (object[field]?.string ?? "").isEmpty {
+                        if let app = ordered.lazy.compactMap({ $0.value?[field] }).first(where: { !($0.string ?? "").isEmpty }) {
+                            object[field] = app
+                        }
+                    }
+                    winner.value = .object(object)
+                }
+                merged[key] = winner
+            }
+            result[collection] = merged
+        }
+        return result
+    }
+
+    /// What a sync does here.
+    public struct Changes: Equatable, Sendable {
+        public var added = 0
+        public var updated = 0
+        public var removed = 0
+
+        public init(added: Int = 0, updated: Int = 0, removed: Int = 0) {
+            self.added = added
+            self.updated = updated
+            self.removed = removed
+        }
+
+        public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 }
+    }
+
+    public struct Plan: Equatable, Sendable {
+        /// The merged entries: the new state, and what the file holds.
+        public var entries: Entries
+        /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones,
+        /// then the new ones, oldest first.
+        public var live: Snapshot
+        public var changes: Changes
+    }
+
+    /// One sync: this computer's changes since `state`, merged with what the folder holds (`remotes`, the file and any
+    /// conflicted copies).
+    public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
+                            now: Int64) -> Plan {
+        var held = Set<String>()
+        for remote in remotes {
+            for (collection, entries) in remote {
+                for (key, entry) in entries where !entry.isDeleted && state[collection]?[key] == nil { held.insert("\(collection)/\(key)") }
+            }
+        }
+        let local = stamp(snapshot, state: state, device: device, platform: platform, now: now, yielding: held)
+        var merged = merge([local] + remotes, now: now)
+        // What a joining computer had under a key the folder already holds is kept beside the folder's value.
+        for name in held {
+            let parts = name.split(separator: "/", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let mine = local[parts[0]]?[parts[1]], state[parts[0]]?[parts[1]] == nil,
+                  mine.updatedAt == 0, let value = mine.value, !isDefault(parts[0], value),
+                  var winner = merged[parts[0]]?[parts[1]], winner.value != value, winner.replaced == nil else { continue }
+            winner.replaced = .object(["device": .string(mine.device), "updatedAt": .int(0), "value": value])
+            merged[parts[0]]?[parts[1]] = winner
+        }
+        var live: Snapshot = [:]
+        var changes = Changes()
+        for collection in collections {
+            guard let items = snapshot[collection] else { continue }
+            let known = knownFields(collection, platform: platform)
+            let entries = merged[collection] ?? [:]
+            var result: [Item] = []
+            var seen = Set<String>()
+            for item in items {
+                seen.insert(item.key)
+                guard let value = entries[item.key]?.value else {
+                    changes.removed += 1
+                    continue
+                }
+                let mine = localPart(value, known)
+                if mine != item.value { changes.updated += 1 }
+                result.append(Item(key: item.key, value: mine))
+            }
+            let added = entries
+                .filter { !seen.contains($0.key) && !$0.value.isDeleted && appliesHere(collection, $0.value.value, platform: platform) }
+                .sorted { $0.value.updatedAt != $1.value.updatedAt ? $0.value.updatedAt < $1.value.updatedAt : precedes($0.key, $1.key) }
+            for (key, entry) in added {
+                guard let value = entry.value else { continue }
+                result.append(Item(key: key, value: localPart(value, known)))
+                changes.added += 1
+            }
+            live[collection] = result
+        }
+        return Plan(entries: merged, live: live, changes: changes)
+    }
+
+    /// The entries the user removed here since the last sync, as "collection/key": the sync waits until their Undo has
+    /// run out (`DeletionHold`), so a removal that's undone never reaches the other computers.
+    public static func localDeletions(_ snapshot: Snapshot, state: Entries, platform: String) -> [String] {
+        var deletions: [String] = []
+        for collection in collections {
+            guard let items = snapshot[collection] else { continue }
+            let present = Set(items.map(\.key))
+            for (key, entry) in state[collection] ?? [:] where !present.contains(key) && !entry.isDeleted
+                && appliesHere(collection, entry.value, platform: platform) {
+                deletions.append("\(collection)/\(key)")
+            }
+        }
+        return deletions.sorted()
+    }
+
+    /// Holds a sync back while a removal can still be undone (WO-78).
+    public struct DeletionHold: Equatable, Sendable {
+        /// When each pending removal was first seen, in seconds.
+        public var firstSeen: [String: Double] = [:]
+
+        public init() {}
+
+        /// Notes the removals pending at `now`. Returns when the sync may run (the youngest removal's Undo running out),
+        /// or nil when it may run now. One undone since is forgotten; a clock set back counts from `now`.
+        public mutating func update(_ deletions: [String], now: Double, lifetime: Double) -> Double? {
+            let current = Set(deletions)
+            firstSeen = firstSeen.filter { current.contains($0.key) }.mapValues { min($0, now) }
+            for deletion in current where firstSeen[deletion] == nil { firstSeen[deletion] = now }
+            guard let youngest = firstSeen.values.max(), now - youngest < lifetime else { return nil }
+            return youngest + lifetime
+        }
+    }
+
+    // MARK: The file
+
+    public struct File: Equatable, Sendable {
+        public var entries: Entries
+        /// Top-level fields this version doesn't know (a newer version's collections).
+        public var extra: [String: SyncJSON]
+
+        public init(entries: Entries = [:], extra: [String: SyncJSON] = [:]) {
+            self.entries = entries
+            self.extra = extra
+        }
+    }
+
+    public enum ReadError: Error, Equatable {
+        /// Not a sync file, half written, or damaged.
+        case unreadable
+        /// Written by a newer version, in a form this one may not merge correctly: it's left alone.
+        case newer
+    }
+
+    /// The file `data`. An entry that isn't one (no time stamp, a value that isn't an object) is left out; anything
+    /// else wrong makes the whole file unreadable, so it's never written over with less than it had.
+    public static func read(_ data: Data) -> Result<File, ReadError> {
+        guard let top = SyncJSON.parse(data)?.object, top["format"]?.string == format,
+              let fileVersion = top["version"]?.int, fileVersion >= 1 else { return .failure(.unreadable) }
+        guard fileVersion <= version else { return .failure(.newer) }
+        var file = File()
+        for (field, value) in top where field != "format" && field != "version" && !collections.contains(field) {
+            file.extra[field] = value
+        }
+        for collection in collections {
+            guard let value = top[collection] else { continue }
+            guard let object = value.object else { return .failure(.unreadable) }
+            var entries: [String: Entry] = [:]
+            for (key, raw) in object {
+                if let entry = entry(from: raw) { entries[key] = entry }
+            }
+            file.entries[collection] = entries
+        }
+        return .success(file)
+    }
+
+    static func entry(from raw: SyncJSON) -> Entry? {
+        guard var object = raw.object, let stamp = object["updatedAt"]?.int else { return nil }
+        let deleted = object["deleted"]?.bool == true
+        let value = object["value"]
+        guard deleted || value?.object != nil else { return nil }
+        let entry = Entry(value: deleted ? nil : value, updatedAt: min(max(stamp, 0), maxStamp),
+                          device: object["device"]?.string ?? "", base: min(max(object["base"]?.int ?? 0, 0), maxStamp),
+                          replaced: object["replaced"])
+        for field in ["value", "deleted", "updatedAt", "device", "base", "replaced"] { object[field] = nil }
+        var result = entry
+        result.extra = object
+        return result
+    }
+
+    static func json(_ entry: Entry) -> SyncJSON {
+        var object = entry.extra
+        object["updatedAt"] = .int(entry.updatedAt)
+        object["device"] = .string(entry.device)
+        if let value = entry.value { object["value"] = value } else { object["deleted"] = .bool(true) }
+        if entry.base > 0 { object["base"] = .int(entry.base) }
+        if let replaced = entry.replaced { object["replaced"] = replaced }
+        return .object(object)
+    }
+
+    /// The file's JSON, keys sorted.
+    public static func encode(_ file: File) -> Data {
+        var top = file.extra
+        top["format"] = .string(format)
+        top["version"] = .int(version)
+        for collection in collections {
+            top[collection] = .object((file.entries[collection] ?? [:]).mapValues(json))
+        }
+        return SyncJSON.object(top).data
+    }
+
+    /// Whether two sets of entries hold the same (a collection that's missing holds nothing), so a file that already
+    /// does isn't written again.
+    public static func sameEntries(_ a: Entries, _ b: Entries) -> Bool {
+        Set(a.keys).union(b.keys).allSatisfy { (a[$0] ?? [:]) == (b[$0] ?? [:]) }
+    }
+
+    // MARK: Names in the folder
+
+    public enum NameKind: String, Sendable {
+        /// `OpenTypeless-sync.json`.
+        case main
+        /// A copy a cloud service made in a conflict: "OpenTypeless-sync 2.json", "OpenTypeless-sync (1).json",
+        /// "OpenTypeless-sync-DESKTOP.json", "OpenTypeless-sync.sync-conflict-20261220-101500-ABC.json".
+        case conflict
+        /// iCloud Drive's stand-in for a file it hasn't downloaded: ".OpenTypeless-sync.json.icloud".
+        case placeholder
+        case other
+    }
+
+    public static func kind(ofFileNamed name: String) -> NameKind {
+        let lower = name.lowercased()
+        let main = fileName.lowercased()
+        if lower == main { return .main }
+        if lower.hasPrefix("."), lower.hasSuffix(".icloud") {
+            let inner = String(lower.dropFirst().dropLast(".icloud".count))
+            return inner == main || isCopy(inner) ? .placeholder : .other
+        }
+        return isCopy(lower) ? .conflict : .other
+    }
+
+    private static func isCopy(_ lower: String) -> Bool {
+        let stem = "opentypeless-sync"
+        guard lower.hasPrefix(stem), lower.hasSuffix(".json"), lower.count > stem.count + ".json".count,
+              !lower.hasSuffix(".tmp.json") else { return false }
+        let next = lower[lower.index(lower.startIndex, offsetBy: stem.count)]
+        return " (-_.".contains(next)
+    }
+}

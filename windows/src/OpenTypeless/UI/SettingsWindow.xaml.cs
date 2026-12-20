@@ -124,7 +124,10 @@ public sealed partial class SettingsWindow : Window
         }
     }
 
-    public bool IsVisible => AppWindow.IsVisible;
+    /// <summary>Closed for good (<see cref="CloseForExit"/>): its AppWindow is gone, so nothing in it is visible.</summary>
+    private bool _exited;
+
+    public bool IsVisible => !_exited && AppWindow is { IsVisible: true };
 
     /// <summary>
     /// Shows the window, on <paramref name="page"/> if one is given (else the page it showed last). On a page that fixes a
@@ -171,7 +174,7 @@ public sealed partial class SettingsWindow : Window
         _refresh.Stop();
         AppWindow.Hide();
         _pageRequest++; // a page a click asked for just before isn't built for a hidden window
-        PageHost.Content = null; // lets pages stop timers and recorders, like SwiftUI's onDisappear
+        SetPage(null); // lets pages stop timers and recorders, like SwiftUI's onDisappear
         ClearSearch();
     }
 
@@ -182,6 +185,8 @@ public sealed partial class SettingsWindow : Window
         _allowClose = true;
         _settings.PropertyChanged -= OnSettingsChanged;
         _controller.StateChanged -= OnStateChanged;
+        SetPage(null);
+        _exited = true;
         Close();
     }
 
@@ -396,7 +401,7 @@ public sealed partial class SettingsWindow : Window
     private void ShowPage(SettingsPage page)
     {
         _pageRequest++;
-        PageHost.Content = page switch
+        SetPage(page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
             SettingsPage.General => new GeneralPage(this),
@@ -406,7 +411,17 @@ public sealed partial class SettingsWindow : Window
             SettingsPage.Style => new StylePage(this),
             SettingsPage.Apps => new AppsPage(this),
             _ => new HistoryPage(this, _controller),
-        };
+        });
+    }
+
+    /// <summary>
+    /// Puts <paramref name="page"/> in, the page shown before closed first (<see cref="PageBase.Close"/>): one replaced
+    /// before it was loaded gets no Unloaded of its own.
+    /// </summary>
+    private void SetPage(PageBase? page)
+    {
+        (PageHost.Content as PageBase)?.Close();
+        PageHost.Content = page;
     }
 
     private void BuildNavigation()
@@ -649,7 +664,7 @@ public sealed partial class SettingsWindow : Window
                 _language = Localization.Resolved;
                 var page = _page;
                 BuildNavigation();
-                PageHost.Content = null;
+                SetPage(null);
                 Navigate(page);
             }
             UpdateSetupBadges();

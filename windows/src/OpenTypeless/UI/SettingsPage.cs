@@ -189,7 +189,21 @@ public abstract class PageBase : UserControl
             grid.Children.Add(Fill);
             Content = grid;
         }
-        Unloaded += (_, _) => OnClosed();
+        Unloaded += (_, _) => Close();
+    }
+
+    private bool _closed;
+
+    /// <summary>
+    /// The page leaves the window: <see cref="OnClosed"/>, once. The window calls it as it puts another page in, since a
+    /// page replaced before it was loaded gets no Unloaded and would go on listening to the settings, and to its timers,
+    /// in a window that may be closed by then (0xC000027B in the snapshots, a Home timer after the window closed).
+    /// </summary>
+    internal void Close()
+    {
+        if (_closed) return;
+        _closed = true;
+        OnClosed();
     }
 
     /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>

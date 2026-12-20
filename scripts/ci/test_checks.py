@@ -196,11 +196,11 @@ class SnapshotChecks(unittest.TestCase):
         # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
         # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75), 64 with a long
         # answer scrolled to its end (`hud-answer-long.png`, WO-81), 68 with Ask and sync switched on (WO-84: Shortcut,
-        # History, General and the panel), 69 with the sync row's kept versions (`general-sync-kept-en.png`, WO-86), off
-        # screen only.
-        self.assertEqual(len(expected_files("en")), 69)
+        # History, General and the panel), 69 with the sync row's kept versions (`general-sync-kept-en.png`, WO-86), 70
+        # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only.
+        self.assertEqual(len(expected_files("en")), 70)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
-                       "general-sync-kept-en.png"}
+                       "general-sync-kept-en.png", "style-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}

@@ -487,7 +487,8 @@ public sealed class ScratchpadWindow : Window
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { stamp } };
         if (Preview(note.Text) is { } preview)
         {
-            var words = Ui.Text(preview, TextRole.Caption, Ui.Secondary);
+            // The note's next line, at most 80 characters: meant to be cut (WO-72: trimmed.txt lists it apart).
+            var words = TrimAudit.Expected(Ui.Text(preview, TextRole.Caption, Ui.Secondary));
             words.TextTrimming = TextTrimming.CharacterEllipsis;
             words.MaxLines = 1;
             line.Children.Add(words);

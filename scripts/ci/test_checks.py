@@ -428,6 +428,41 @@ class SnapshotChecks(unittest.TestCase):
         picture("narrow", 1720, 540).save(self.directory / "narrow-en-general.png")
         self.assertEqual(len(check(self.directory, "en", platform="macos")), 1)
 
+    def test_a_live_wide_window_is_held_to_the_size_it_was_asked_for(self):
+        # WO-72: the CI screen is shorter than 1000 pt, so a live run fits its wide windows to the screen's visible
+        # frame and logs what it asked for in window-sizes.txt; the picture is checked against that, and a short one
+        # is called shorter, not "pushed taller".
+        path = self.directory / "wide-en-home.png"
+        picture("wide", height=677).save(path)
+        errors = check(self.directory, "en", platform="macos")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("wide-en-home.png: 677 px tall, not 1000 "), errors)
+        self.assertIn("shorter than it was sized", errors[0])
+        self.assertNotIn("taller", errors[0])
+        sizes = self.directory / "window-sizes.txt"
+        sizes.write_text("wide-en-home.png: asked 1600 × 677 pt (1600 × 1000 fitted to the screen's visible frame "
+                         "1600 × 677 pt); content 1600 × 677 pt\n"
+                         "narrow-en-home.png: asked 860 × 540 pt; content 860 × 540 pt\n", encoding="utf-8")
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        # Taller than asked: a view pushed it.
+        picture("wide", height=700).save(path)
+        errors = check(self.directory, "en", platform="macos")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("wide-en-home.png: 700 px tall, not 677 "), errors)
+        self.assertIn("pushed the window taller", errors[0])
+        # A narrower screen: the width asked for is the least too.
+        sizes.write_text("wide-en-home.png: asked 1440 × 677 pt; content 1440 × 677 pt\n", encoding="utf-8")
+        picture("wide", width=1440, height=677).save(path)
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        picture("wide", width=1300, height=677).save(path)
+        self.assertEqual(len(check(self.directory, "en", platform="macos")), 1)
+        # The Windows run's lines (DIP) change nothing there, and Windows ignores the file.
+        sizes.write_text("wide-en-home: asked 1600 × 1000 DIP; window 1600 × 1000 px, client 1584 × 992 px\n",
+                         encoding="utf-8")
+        picture("wide").save(path)
+        self.assertEqual(check(self.directory, "en", platform="macos"), [])
+        self.assertEqual(check(self.directory, "en", platform="windows"), [])
+
     def test_a_page_not_scrolled_to_its_end_fails(self):
         # The long pages, scrolled to their end at the default size, in English and German off screen only.
         self.assertEqual(BOTTOM_LANGUAGES, ("en", "de"))
@@ -1158,13 +1193,43 @@ class SnapshotProcessChecks(unittest.TestCase):
                 summary = (out / "summary.md").read_text(encoding="utf-8")
                 self.assertEqual("Trimmed text (Windows" in summary, windows)
                 if windows and written:
-                    self.assertIn(f"**en-light**: {len(many)} trimmed — wide-en-home: asked 1600 × 1000 DIP", summary)
+                    self.assertIn(f"**en-light**: {len(many)} trimmed, 0 expected — wide-en-home: asked 1600 × 1000 DIP",
+                                  summary)
                     self.assertIn("`wide-en-home.png`: Caption 0 that is cut off", summary)
                     self.assertNotIn(f"Caption {run_snapshots.TRIMMED_SHOWN} that", summary)
                     self.assertIn(f"… and 3 more in `en-light/{run_snapshots.TRIMMED}`", summary)
-                    self.assertIn("**en-dark**: 0 trimmed", summary)
+                    self.assertIn("**en-dark**: 0 trimmed, 0 expected", summary)
                 if windows and not written:
                     self.assertIn(f"en-light: missing {run_snapshots.TRIMMED}", summary)
+
+    def test_expected_trims_are_listed_apart(self):
+        # WO-72: a trimmed.txt line tagged `expected` (a dictation's preview, meant to be cut) is counted and listed
+        # under its own heading, after the trims nobody meant, so dozens of previews don't hide one real trim.
+        previews = [f"wide-en-history.png\tDictation {index} that goes on\texpected" for index in range(30)]
+        for windows in (True, False):
+            with tempfile.TemporaryDirectory() as directory:
+                out = Path(directory) / "snapshots"
+
+                def run(command, **kwargs):
+                    folder = Path(command[2])
+                    lines = ["default-de-models.png\tIn $0.825 · Out $4.13 / 1M tokens", *previews] \
+                        if folder.name == "en-dark" else []
+                    (folder / run_snapshots.TRIMMED).write_text("\n".join(lines), encoding="utf-8")
+                    return self.render(command, **kwargs)
+
+                executable = Path(directory) / "app" / ("OpenTypeless.exe" if windows else "OpenTypeless")
+                self.assertEqual(self.run_main(out, run, executable=executable), 0, windows)
+                summary = (out / "summary.md").read_text(encoding="utf-8")
+                self.assertIn("**en-dark**: 1 trimmed, 30 expected", summary)
+                self.assertIn("  - Trimmed (unexpected): 1\n    - `default-de-models.png`: In $0.825 · Out $4.13 / 1M "
+                              "tokens\n  - Trimmed (expected: dictation previews): 30\n", summary)
+                self.assertIn("`wide-en-history.png`: Dictation 0 that goes on", summary)
+                self.assertNotIn(f"Dictation {run_snapshots.EXPECTED_SHOWN} that", summary)
+                self.assertIn(f"… and {30 - run_snapshots.EXPECTED_SHOWN} more in `en-dark/{run_snapshots.TRIMMED}`",
+                              summary)
+                self.assertNotIn("\texpected", summary)
+                self.assertIn("**en-light**: 0 trimmed, 0 expected", summary)
+                self.assertIn("  - Trimmed (unexpected): 0\n  - Trimmed (expected: dictation previews): 0", summary)
 
     def test_windows_word_breaks_are_reported_only(self):
         # WO-63: the Windows app writes wordbreaks.txt (every wrapped text broken inside a word); the summary lists it,
@@ -1215,7 +1280,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual("Trimmed text (macOS, report only)" in summary, written)
                 self.assertEqual("Broken inside a word (macOS, report only)" in summary, written)
                 if written:
-                    self.assertIn("**de-light**: 1 trimmed", summary)
+                    self.assertIn("**de-light**: 1 trimmed, 0 expected", summary)
                     self.assertIn("`popover-de.png`: Während du sprichst", summary)
                     self.assertIn("**de-dark**: 1 broken", summary)
                     self.assertIn("`popover-de.png`: Bereinigung (“Bereinigung”)", summary)

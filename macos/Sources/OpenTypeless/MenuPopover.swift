@@ -658,6 +658,8 @@ private struct RecentRow: View {
                 .textStyle(.body)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                // A dictation's start: meant to be cut (WO-72).
+                .fitProbe(record.outputText.asListLine, .body, expected: true)
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ZStack(alignment: .trailing) {

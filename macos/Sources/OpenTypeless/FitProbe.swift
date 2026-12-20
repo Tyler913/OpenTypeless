@@ -13,8 +13,13 @@ import TypelessCore
 /// than its limit, or a frame squeezed shorter than its lines). It is **broken** inside a word when its widest word is
 /// wider than its frame (`RowFit.breaksWord`, the same rule as Windows).
 ///
-/// Only texts that carry the probe are checked: settings rows' titles and descriptions, the panel's mode tiles, Home's
-/// mode tiles and the Apps rows. Outside an off-screen snapshot run (`recording` is false), the modifier returns the
+/// Only texts that carry the probe are checked: settings rows' titles and descriptions, the panel's mode tiles and Recent
+/// rows, Home's mode tiles and Recent rows, the Apps rows, the Models step details, History's list rows, the Scratchpad's
+/// note titles and the HUD's notices (WO-72).
+///
+/// Some texts are meant to be cut: a dictation's preview in a list (Home's and the panel's Recent rows, History's rows,
+/// the HUD's live preview) shows the start of something far longer. Those carry `expected: true` and are written with a
+/// third column, `expected`, so run_snapshots.py lists them apart from the trims nobody meant (WO-72). Outside an off-screen snapshot run (`recording` is false), the modifier returns the
 /// text untouched, so the app itself never lays out the extra copies.
 enum FitProbe {
     /// Set by `UISnapshots.run` before any view exists, for off-screen runs only. Live captures don't go through
@@ -27,6 +32,8 @@ enum FitProbe {
     struct Entry {
         let text: String
         let word: String
+        /// A text that is meant to be cut (a dictation's preview), listed apart.
+        var expected = false
         var width: CGFloat
         var height: CGFloat
         /// The height the whole text needs at `width` with no line limit.
@@ -85,8 +92,10 @@ enum FitProbe {
             let text = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { continue }
             if isTrimmed(entry) {
-                if seenTrimmed.insert(text).inserted { trimmed.append("\(picture)\t\(text)") }
-            } else if isBroken(entry) {
+                if seenTrimmed.insert(text).inserted {
+                    trimmed.append("\(picture)\t\(text)" + (entry.expected ? "\texpected" : ""))
+                }
+            } else if !entry.expected, isBroken(entry) {
                 if seenBroken.insert(text).inserted { broken.append("\(picture)\t\(text)\t\(entry.word)") }
             }
         }
@@ -112,6 +121,7 @@ struct FitProbeLayout: Layout {
     let token: FitProbe.Token
     let text: String
     let word: String
+    let expected: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         subviews[0].sizeThatFits(proposal)
@@ -126,8 +136,9 @@ struct FitProbeLayout: Layout {
         subviews[2].place(at: bounds.origin, proposal: .unspecified)
         let whole = subviews[1].sizeThatFits(atWidth).height
         let wordWidth = subviews[2].sizeThatFits(.unspecified).width
-        FitProbe.note(self.token, FitProbe.Entry(text: self.text, word: self.word, width: bounds.width,
-                                                 height: bounds.height, whole: whole, wordWidth: wordWidth))
+        FitProbe.note(self.token, FitProbe.Entry(text: self.text, word: self.word, expected: self.expected,
+                                                 width: bounds.width, height: bounds.height, whole: whole,
+                                                 wordWidth: wordWidth))
     }
 
     func spacing(subviews: Subviews, cache: inout ()) -> ViewSpacing {
@@ -147,17 +158,27 @@ struct FitProbeLayout: Layout {
 
 private struct FitProbeModifier: ViewModifier {
     let text: String
-    let style: TextStyle
+    /// nil: the font the text inherits (the HUD's notices take theirs from the capsule).
+    let style: TextStyle?
+    let expected: Bool
     @State private var token = FitProbe.Token()
 
     func body(content: Content) -> some View {
         let word = RowFit.widestWord(self.text)
-        return FitProbeLayout(token: self.token, text: self.text, word: word) {
+        return FitProbeLayout(token: self.token, text: self.text, word: word, expected: self.expected) {
             content
-            Text(self.text).textStyle(self.style).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+            self.styled(Text(self.text)).lineLimit(nil).fixedSize(horizontal: false, vertical: true)
                 .hidden().accessibilityHidden(true)
-            Text(word).textStyle(self.style).lineLimit(1).fixedSize()
+            self.styled(Text(word)).lineLimit(1).fixedSize()
                 .hidden().accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private func styled(_ text: Text) -> some View {
+        if let style = self.style {
+            text.textStyle(style)
+        } else {
+            text
         }
     }
 }
@@ -165,10 +186,11 @@ private struct FitProbeModifier: ViewModifier {
 extension View {
     /// Records whether this text, `text` in `style`, is cut off or broken inside a word in a snapshot (`FitProbe`).
     /// Put it after the text's own line limit and `fixedSize`, and before any `layoutPriority`. Outside a snapshot run it
-    /// changes nothing.
-    @ViewBuilder func fitProbe(_ text: String, _ style: TextStyle) -> some View {
+    /// changes nothing. `style` nil: the font the text inherits. `expected`: the text is meant to be cut (a dictation's
+    /// preview), so a trim is listed apart and a word break isn't reported.
+    @ViewBuilder func fitProbe(_ text: String, _ style: TextStyle?, expected: Bool = false) -> some View {
         if FitProbe.recording {
-            modifier(FitProbeModifier(text: text, style: style))
+            modifier(FitProbeModifier(text: text, style: style, expected: expected))
         } else {
             self
         }

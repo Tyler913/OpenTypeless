@@ -1367,7 +1367,7 @@ public sealed class HomePage : PageBase
     private Button RecentRow(DictationRecord record)
     {
         // The text leads; when it was said and how long it took follow at the end, where they line up down the card.
-        var text = Ui.Text(ListLine.Of(record.OutputText), TextRole.Body);
+        var text = TrimAudit.Expected(Ui.Text(ListLine.Of(record.OutputText), TextRole.Body)); // a dictation's start (WO-72)
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.TextWrapping = TextWrapping.NoWrap;
         text.MaxLines = 1;

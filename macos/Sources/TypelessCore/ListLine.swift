@@ -22,13 +22,36 @@ public enum ListLine {
             .joined(separator: separator)
     }
 
-    /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps only after a separator, never
-    /// inside an item, so a caption with too little room breaks into "Speech $0.19 ·" and "Clean-up $0.10" rather than
-    /// "Clean-" and "up $0.10" or an ellipsis (WO-52). Spaces in an item become no-break spaces, a hyphen is followed by
-    /// a word joiner, and the "·" stays at the end of the line before it.
+    /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps after a separator or between an
+    /// item's label and its amount, never inside a label or inside an amount, so a caption with too little room breaks
+    /// into "Speech $0.19 ·" and "Clean-up $0.10" (WO-52), or "Nettoyage" and "0,14 $US" in a narrow column, rather than
+    /// "Clean-" and "up", "$U" and "S" or an ellipsis (WO-67). The words of an item are runs of amount words (with a
+    /// digit or a currency sign: "0,14", "$US", "<$0.01") and runs of label words: a space inside a run becomes a
+    /// no-break space, the one space between a label and an amount stays ordinary. A hyphen is followed by a word joiner,
+    /// and the "·" stays at the end of the line before it.
     public static func wrappingBetweenItems(_ caption: String) -> String {
         caption.components(separatedBy: separator)
-            .map { $0.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "-\u{2060}") }
+            .map { item -> String in
+                var result = ""
+                var previous: Bool?
+                for word in item.components(separatedBy: " ") {
+                    let amount = isAmount(word)
+                    if let previous {
+                        result += previous == amount ? "\u{00A0}" : " "
+                    }
+                    result += word.replacingOccurrences(of: "-", with: "-\u{2060}")
+                    previous = amount
+                }
+                return result
+            }
             .joined(separator: "\u{00A0}· ")
+    }
+
+    /// Whether a word is (part of) an amount: it has a decimal digit or a currency sign.
+    static func isAmount(_ word: String) -> Bool {
+        word.unicodeScalars.contains { scalar in
+            let category = scalar.properties.generalCategory
+            return category == .decimalNumber || category == .currencySymbol
+        }
     }
 }

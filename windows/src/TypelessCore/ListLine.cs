@@ -30,12 +30,38 @@ public static class ListLine
     }
 
     /// <summary>
-    /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps only after a separator, never
-    /// inside an item, so a caption with too little room breaks into "Speech $0.19 ·" and "Clean-up $0.10" rather than
-    /// "Clean-" and "up $0.10" or an ellipsis (WO-52). Spaces in an item become no-break spaces, a hyphen is followed by
-    /// a word joiner, and the "·" stays at the end of the line before it.
+    /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps after a separator or between an
+    /// item's label and its amount, never inside a label or inside an amount, so a caption with too little room breaks
+    /// into "Speech $0.19 ·" and "Clean-up $0.10" (WO-52), or "Nettoyage" and "0,14 $US" in a narrow column, rather than
+    /// "Clean-" and "up", "$U" and "S" or an ellipsis (WO-67). The words of an item are runs of amount words (with a
+    /// digit or a currency sign: "0,14", "$US", "&lt;$0.01") and runs of label words: a space inside a run becomes a
+    /// no-break space, the one space between a label and an amount stays ordinary. A hyphen is followed by a word joiner,
+    /// and the "·" stays at the end of the line before it.
     /// </summary>
     public static string WrappingBetweenItems(string caption) =>
-        string.Join("\u00A0· ", caption.Split(Separator)
-            .Select(item => item.Replace(" ", "\u00A0", StringComparison.Ordinal).Replace("-", "-\u2060", StringComparison.Ordinal)));
+        string.Join("\u00A0· ", caption.Split(Separator).Select(WrappingItem));
+
+    private static string WrappingItem(string item)
+    {
+        var result = new System.Text.StringBuilder();
+        bool? previous = null;
+        foreach (var word in item.Split(' '))
+        {
+            var amount = IsAmount(word);
+            if (previous is { } before) result.Append(before == amount ? '\u00A0' : ' ');
+            result.Append(word.Replace("-", "-\u2060", StringComparison.Ordinal));
+            previous = amount;
+        }
+        return result.ToString();
+    }
+
+    /// <summary>Whether a word is (part of) an amount: it has a decimal digit or a currency sign.</summary>
+    internal static bool IsAmount(string word)
+    {
+        foreach (var c in word)
+        {
+            if (char.IsDigit(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.CurrencySymbol) return true;
+        }
+        return false;
+    }
 }

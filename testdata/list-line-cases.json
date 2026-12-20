@@ -9,8 +9,20 @@
     { "text": "", "line": "" }
   ],
   "captions": [
-    { "text": "Speech $0.19 · Clean-up $0.10", "caption": "Speech\u00a0$0.19\u00a0· Clean-\u2060up\u00a0$0.10" },
-    { "text": "Rede 0,19 $ · Bereinigung 0,10 $", "caption": "Rede\u00a00,19\u00a0$\u00a0· Bereinigung\u00a00,10\u00a0$" },
-    { "text": "转写 $0.19 · 整理 $0.10", "caption": "转写\u00a0$0.19\u00a0· 整理\u00a0$0.10" }
+    { "text": "Speech $0.19 · Clean-up $0.10", "caption": "Speech $0.19\u00a0· Clean-\u2060up $0.10" },
+    { "text": "Rede 0,19 $ · Bereinigung 0,10 $", "caption": "Rede 0,19\u00a0$\u00a0· Bereinigung 0,10\u00a0$" },
+    { "text": "转写 $0.19 · 整理 $0.10", "caption": "转写 $0.19\u00a0· 整理 $0.10" },
+    { "text": "Transcription 0,19\u00a0$US · Nettoyage 0,14\u00a0$US", "caption": "Transcription 0,19\u00a0$US\u00a0· Nettoyage 0,14\u00a0$US" },
+    { "text": "Nettoyage du texte 0,14 $US", "caption": "Nettoyage\u00a0du\u00a0texte 0,14\u00a0$US" },
+    { "text": "Speech <$0.01 · Clean-up $0", "caption": "Speech <$0.01\u00a0· Clean-\u2060up $0" },
+    { "text": "No amount here", "caption": "No\u00a0amount\u00a0here" }
+  ],
+  "_breaks": "WO-67: the pieces a caption may break into. The caption is split at its ordinary spaces (U+0020), the only places a line may break; each piece is shown with its no-break spaces (U+00A0, U+202F) as spaces and its word joiners (U+2060) left out. An amount is never split, and neither is a label.",
+  "breaks": [
+    { "text": "Transcription 0,19\u00a0$US · Nettoyage 0,14\u00a0$US", "pieces": ["Transcription", "0,19 $US ·", "Nettoyage", "0,14 $US"] },
+    { "text": "Speech $0.19 · Clean-up $0.10", "pieces": ["Speech", "$0.19 ·", "Clean-up", "$0.10"] },
+    { "text": "Rede 0,19 $ · Bereinigung 0,10 $", "pieces": ["Rede", "0,19 $ ·", "Bereinigung", "0,10 $"] },
+    { "text": "Nettoyage du texte 0,14 $US", "pieces": ["Nettoyage du texte", "0,14 $US"] },
+    { "text": "转写 $0.19 · 整理 $0.10", "pieces": ["转写", "$0.19 ·", "整理", "$0.10"] }
   ]
 }

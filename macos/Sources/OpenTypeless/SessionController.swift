@@ -203,6 +203,7 @@ final class SessionController: ObservableObject {
         // The capsule's buttons: ✕ (and ■ while processing) is Esc, ↑ is letting go of the key.
         hud.model.onCancel = { [weak self] in self?.escapePressed() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
+        hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
         recorder.onFailure = { [weak self] error in
             Task { @MainActor in
                 self?.abort(message: L("录音中断：", "Recording interrupted: ") + error.localizedDescription)
@@ -484,6 +485,24 @@ final class SessionController: ObservableObject {
         carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
     }
 
+    /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
+    /// opens on General › Microphone.
+    private func changeMicrophone() {
+        AppLog.info("hud", "no-sound notice: Change")
+        escapePressed()
+        NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
+            "page": "general", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
+        ])
+    }
+
+    /// The name of the input this recording runs on, from the list read off the main thread (`SystemStatus`): the
+    /// chosen one when it was opened, else the system default; "" when it isn't known.
+    private func recordingMicrophoneName() -> String {
+        let snapshot = SystemStatus.shared.snapshot
+        let opened = recorder.openedDeviceUID.flatMap { uid in snapshot.microphones.first { $0.uid == uid } }
+        return (opened ?? snapshot.defaultMicrophone)?.name ?? ""
+    }
+
     /// Esc on a long recording: stop and insert nothing, but keep it. The rest is transcribed in the background
     /// (no clean-up), so the text is in History for a day, where it can also be re-transcribed.
     private func keepCancelledRecording() {
@@ -648,6 +667,7 @@ final class SessionController: ObservableObject {
         hud.model.resetLevels()
         hud.model.badge = nil
         hud.show(.recording)
+        hud.model.watchSound { [weak self] in self?.recordingMicrophoneName() ?? "" }
         playSound("Tink")
         if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.

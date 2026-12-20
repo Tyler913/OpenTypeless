@@ -8080,5 +8080,32 @@
     "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
     "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
     "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
+  },
+  "No sound from {0}": {
+    "ja": "{0} から音が届いていません",
+    "ko": "{0}에서 소리가 들어오지 않습니다",
+    "es": "No llega sonido de {0}",
+    "pt": "Nenhum som de {0}",
+    "ru": "Нет звука: {0}",
+    "fr": "Aucun son de {0}",
+    "de": "Kein Ton von {0}"
+  },
+  "No sound from the microphone": {
+    "ja": "マイクから音が届いていません",
+    "ko": "마이크에서 소리가 들어오지 않습니다",
+    "es": "No llega sonido del micrófono",
+    "pt": "Nenhum som do microfone",
+    "ru": "Нет звука с микрофона",
+    "fr": "Aucun son du micro",
+    "de": "Kein Ton vom Mikrofon"
+  },
+  "Choose another microphone": {
+    "ja": "別のマイクを選ぶ",
+    "ko": "다른 마이크 선택",
+    "es": "Elige otro micrófono",
+    "pt": "Escolha outro microfone",
+    "ru": "Выберите другой микрофон",
+    "fr": "Choisissez un autre micro",
+    "de": "Wähle ein anderes Mikrofon"
   }
 }

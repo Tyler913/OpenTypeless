@@ -205,17 +205,27 @@ enum UISnapshots {
             ("hud-preview", .recording, words, false),
             ("hud-top", .recording, words, true),
         ]
-        for (name, phase, preview, growsDown) in phases {
-            model.phase = phase
-            model.preview = preview
-            model.growsDown = growsDown
+        func saveHUD(_ name: String, height: CGFloat = 110) throws {
             // A busy backdrop, to judge the glass against real content.
             let hud = HUDView(model: model)
             let view = live ? AnyView(hud) : AnyView(hud.background(
                 LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
                 .environment(\.controlActiveState, .key))
-            try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: 110), to: dir.appendingPathComponent("\(name).png"))
+            try save(NSHostingView(rootView: view), size: NSSize(width: 420, height: height), to: dir.appendingPathComponent("\(name).png"))
         }
+        for (name, phase, preview, growsDown) in phases {
+            model.phase = phase
+            model.preview = preview
+            model.growsDown = growsDown
+            try saveHUD(name)
+        }
+        // A recording that hears nothing: "No sound from … · Change" in the live preview's place (WO-59). Taller, as the
+        // panel is (`HUDController.size`): the line has the notices' padding.
+        model.phase = .recording
+        model.preview = ""
+        model.growsDown = false
+        model.showSilentDevice("MacBook Pro Microphone")
+        try saveHUD("hud-nosound", height: 124)
         if live { try checkPopover(controller: controller, dir: dir) }
         print("✓ snapshots in \(dir.path)")
     }

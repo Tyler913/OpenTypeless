@@ -91,7 +91,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
             let page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:))
-            Task { @MainActor in self?.settingsWindow.show(page: page, from: .link) }
+            // With a section (the capsule's "No sound · Change"), it lands there instead of on the page's setup issue.
+            let section = note.userInfo?["section"] as? String
+            let row = note.userInfo?["row"] as? String
+            Task { @MainActor in
+                guard let self else { return }
+                self.settingsWindow.show(page: page, landsOnIssue: section == nil, from: .link)
+                if let page, let section {
+                    self.settingsWindow.navigation.land(on: SettingsAnchor(page: page, section: section, row: row))
+                }
+            }
         }
 
         controller.refreshModelInfo()

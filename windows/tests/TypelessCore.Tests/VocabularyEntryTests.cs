@@ -7,7 +7,7 @@ namespace TypelessCore.Tests;
 /// <summary>WO-60: vocabulary entries and their "heard → written" pairs, on testdata/vocabulary-entry-cases.json (shared with macOS).</summary>
 public class VocabularyEntryTests
 {
-    private static JsonObject Fixture([CallerFilePath] string source = "") =>
+    internal static JsonObject Fixture([CallerFilePath] string source = "") =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "vocabulary-entry-cases.json")))!
             .AsObject();
 
@@ -60,5 +60,24 @@ public class VocabularyEntryTests
     {
         Assert.Equal("Typeless", SnippetExpander.Expand("TypeList.", [new Snippet { Trigger = "TypeList", Expansion = "Typeless" }]));
         Assert.Equal("Typeless.", VocabularyEntry.Replace("TypeList.", [new Correction("TypeList", "Typeless")]).Text);
+    }
+}
+
+/// <summary>WO-60: which learned misheard forms Vocabulary offers to turn into a pair (shared cases).</summary>
+public class PairProposalTests
+{
+    [Fact]
+    public void ProposesSharedCases()
+    {
+        var proposals = VocabularyEntryTests.Fixture()["proposals"]!;
+        var common = proposals["commonWords"]!.AsArray().Select(w => (string)w!).ToHashSet();
+        foreach (var node in proposals["cases"]!.AsArray())
+        {
+            var heard = (string)node!["heard"]!;
+            var term = (string)node["term"]!;
+            var pair = CorrectionLearner.ProposedPair(heard, term, common.Contains);
+            Assert.True((bool)node["pair"]! == (pair != null), $"{heard} → {term}");
+            if (pair != null) Assert.Equal(new Correction(heard.Trim(), term.Trim()), pair);
+        }
     }
 }

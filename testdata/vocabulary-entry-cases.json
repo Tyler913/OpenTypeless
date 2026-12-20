@@ -245,5 +245,77 @@
       "expected": "",
       "count": 0
     }
-  ]
+  ],
+  "proposals": {
+    "_comment": "CorrectionLearner.proposedPair: which learned misheard forms are offered as a pair. `commonWords` stands in for the system's dictionary.",
+    "commonWords": [
+      "type",
+      "less",
+      "logic",
+      "the",
+      "git"
+    ],
+    "cases": [
+      {
+        "heard": "TypeList",
+        "term": "Typeless",
+        "pair": true
+      },
+      {
+        "heard": "type less",
+        "term": "Typeless",
+        "pair": false
+      },
+      {
+        "heard": "type lest",
+        "term": "Typeless",
+        "pair": true
+      },
+      {
+        "heard": "克劳德",
+        "term": "Claude",
+        "pair": true
+      },
+      {
+        "heard": "逻辑",
+        "term": "罗技",
+        "pair": false
+      },
+      {
+        "heard": "黎明",
+        "term": "李明",
+        "pair": false
+      },
+      {
+        "heard": "经解散了",
+        "term": "JetBrains",
+        "pair": true
+      },
+      {
+        "heard": "github",
+        "term": "GitHub",
+        "pair": true
+      },
+      {
+        "heard": "git",
+        "term": "Git",
+        "pair": false
+      },
+      {
+        "heard": "Ab",
+        "term": "AB",
+        "pair": false
+      },
+      {
+        "heard": " Typeless ",
+        "term": "Typeless",
+        "pair": false
+      },
+      {
+        "heard": "",
+        "term": "Typeless",
+        "pair": false
+      }
+    ]
+  }
 }

@@ -25,10 +25,22 @@ import Testing
         let count: Int
     }
 
+    private struct ProposalCase: Decodable {
+        let heard: String
+        let term: String
+        let pair: Bool
+    }
+
+    private struct Proposals: Decodable {
+        let commonWords: [String]
+        let cases: [ProposalCase]
+    }
+
     private struct CaseFile: Decodable {
         let pairs: [Pair]
         let parse: [ParseCase]
         let replace: [ReplaceCase]
+        let proposals: Proposals
     }
 
     private static func fixture() throws -> CaseFile {
@@ -76,5 +88,19 @@ import Testing
     @Test func snippetsKeepTheirOwnPunctuationRules() {
         #expect(SnippetExpander.expand("TypeList.", with: [Snippet(trigger: "TypeList", expansion: "Typeless")]) == "Typeless")
         #expect(VocabularyEntry.replace("TypeList.", pairs: [Correction(heard: "TypeList", corrected: "Typeless")]).text == "Typeless.")
+    }
+
+    /// Which learned misheard forms Vocabulary offers to turn into a pair.
+    @Test func proposesSharedCases() throws {
+        let proposals = try Self.fixture().proposals
+        let common = Set(proposals.commonWords)
+        for c in proposals.cases {
+            let pair = CorrectionLearner.proposedPair(heard: c.heard, term: c.term, isCommonWord: { common.contains($0) })
+            #expect((pair != nil) == c.pair, "\(c.heard) → \(c.term)")
+            if let pair {
+                #expect(pair == Correction(heard: c.heard.trimmingCharacters(in: .whitespacesAndNewlines),
+                                           corrected: c.term.trimmingCharacters(in: .whitespacesAndNewlines)))
+            }
+        }
     }
 }

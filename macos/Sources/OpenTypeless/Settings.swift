@@ -120,6 +120,9 @@ final class AppSettings: ObservableObject {
     /// Send the text around the cursor with the transcript, for the clean-up to spell names by (see CursorContextReader).
     /// Off by default: it goes to the clean-up provider.
     @AppStorage("useCursorContext") var useCursorContext: Bool = false
+    /// The folder vocabulary, snippets, learned terms, app settings and clean-up preferences are synced through (WO-76,
+    /// see `FolderSync`); "" while sync is off, the default. Never exported in a settings file.
+    @AppStorage("syncFolder") var syncFolder: String = ""
     /// Learned terms the user removed; never learned again (lowercased).
     private var forgottenTerms: Set<String>
     /// Spoken shortcuts: a trigger said in a dictation is replaced by its expansion (see SnippetExpander). None at first.
@@ -812,6 +815,124 @@ final class AppSettings: ObservableObject {
 
     private func saveSnippets() {
         UserDefaults.standard.set(try? JSONEncoder().encode(snippets), forKey: "snippets")
+    }
+
+    // MARK: Sync folder (WO-76; see the extension below)
+
+    /// The forgotten terms, in order, for the sync folder.
+    var syncedForgottenTerms: [String] { forgottenTerms.sorted() }
+
+    /// What the sync folder brought, saved. Not while the UI snapshots show samples.
+    func replaceLearnedTerms(_ terms: [LearnedTerm]) {
+        learnedTerms = terms
+        saveLearnedTerms()
+    }
+
+    func replaceForgottenTerms(_ terms: Set<String>) {
+        forgottenTerms = terms
+        UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
+    }
+
+    func replaceSnippets(_ list: [Snippet]) {
+        snippets = list
+        saveSnippets()
+    }
+
+    func replaceAppProfiles(_ profiles: [AppProfile]) {
+        guard !appProfilesAreSamples else { return }
+        appProfiles = profiles
+        saveAppProfiles()
+    }
+}
+
+// MARK: - Sync folder (WO-76)
+
+extension AppSettings {
+    /// The platform's name in the sync file.
+    static let syncPlatform = "macOS"
+
+    /// This Mac's name in the sync file, made once. Never synced or exported.
+    var syncDevice: String {
+        if let saved = UserDefaults.standard.string(forKey: "syncDevice"), !saved.isEmpty { return saved }
+        let made = UUID().uuidString
+        UserDefaults.standard.set(made, forKey: "syncDevice")
+        return made
+    }
+
+    /// What the sync folder shares (see `SyncFolder`): the vocabulary with its pairs, learned and forgotten terms,
+    /// snippets, app settings and the clean-up preferences. Never an API key.
+    func syncSnapshot() -> SyncFolder.Snapshot {
+        [
+            "vocabulary": SyncFolder.items("vocabulary", vocabularyList.map { SyncFolder.vocabularyValue($0) }),
+            "learned": SyncFolder.items("learned", learnedTerms.map {
+                SyncFolder.learnedValue(term: $0.term, heardAs: $0.heardAs, learnedAt: $0.date)
+            }),
+            "forgotten": SyncFolder.items("forgotten", syncedForgottenTerms.map { SyncFolder.forgottenValue($0) }),
+            "snippets": SyncFolder.items("snippets", snippets.map { SyncFolder.snippetValue(trigger: $0.trigger, expansion: $0.expansion) }),
+            "profiles": SyncFolder.items("profiles", appProfiles.map { SyncFolder.profileValue($0, platform: Self.syncPlatform) }),
+            "settings": SyncFolder.items("settings", [
+                SyncFolder.settingValue(name: "extraInstructions", value: extraInstructions),
+                SyncFolder.settingValue(name: "styleNote", value: styleNote),
+            ]),
+        ]
+    }
+
+    /// Puts what a sync brought in place of what `snapshot` held. A collection that didn't change is left as it is; a
+    /// snippet or app setting that can't be synced (no trigger, no name or app) stays.
+    func applySynced(_ live: SyncFolder.Snapshot, over snapshot: SyncFolder.Snapshot) {
+        func changed(_ collection: String) -> [SyncFolder.Item]? {
+            guard let items = live[collection], items != snapshot[collection] else { return nil }
+            return items
+        }
+        if let items = changed("vocabulary") {
+            vocabulary = items.compactMap { $0.value["text"]?.string }.joined(separator: ", ")
+        }
+        if let items = changed("learned") {
+            replaceLearnedTerms(items.compactMap { item in
+                guard let term = item.value["term"]?.string else { return nil }
+                let heardAs = (item.value["heardAs"]?.array ?? []).compactMap { $0.string }
+                let at = Double(item.value["learnedAt"]?.int ?? 0) / 1000
+                return LearnedTerm(term: term, heardAs: heardAs, date: Date(timeIntervalSince1970: at))
+            })
+        }
+        if let items = changed("forgotten") {
+            replaceForgottenTerms(Set(items.compactMap { $0.value["term"]?.string?.lowercased() }))
+        }
+        if let items = changed("snippets") {
+            let values = snippets.map { SyncFolder.snippetValue(trigger: $0.trigger, expansion: $0.expansion) }
+            var ids: [String: String] = [:]
+            var unsynced: [Snippet] = []
+            for (snippet, key) in zip(snippets, SyncFolder.keys("snippets", values)) {
+                if let key { ids[key] = snippet.id } else { unsynced.append(snippet) }
+            }
+            let synced = items.compactMap { item -> Snippet? in
+                guard let trigger = item.value["trigger"]?.string, let expansion = item.value["expansion"]?.string else { return nil }
+                return Snippet(id: ids[item.key] ?? UUID().uuidString, trigger: trigger, expansion: expansion)
+            }
+            replaceSnippets(synced + unsynced)
+        }
+        if let items = changed("profiles") {
+            let values = appProfiles.map { SyncFolder.profileValue($0, platform: Self.syncPlatform) }
+            var ids: [String: String] = [:]
+            var unsynced: [AppProfile] = []
+            for (profile, key) in zip(appProfiles, SyncFolder.keys("profiles", values)) {
+                if let key { ids[key] = profile.id } else { unsynced.append(profile) }
+            }
+            let synced = items.compactMap { item in
+                SyncFolder.profile(from: item.value, platform: Self.syncPlatform, id: ids[item.key] ?? UUID().uuidString)
+            }
+            replaceAppProfiles(AppProfile.withUniqueIDs(synced + unsynced))
+        }
+        if let items = changed("settings") {
+            for item in items {
+                guard let value = item.value["value"]?.string else { continue }
+                switch item.key {
+                case "extraInstructions": if extraInstructions != value { extraInstructions = value }
+                case "styleNote": if styleNote != value { styleNote = value }
+                default: break
+                }
+            }
+        }
     }
 }
 

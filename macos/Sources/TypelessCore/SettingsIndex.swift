@@ -139,6 +139,7 @@ public enum SettingsIndex {
         row("general", ("偏好", "Preferences"), ("你的打字速度", "Your typing speed"), "wpm, typing, time saved, 打字速度", .both),
         section("general", ("设置文件", "Settings file"), "export, import, backup, 导出, 导入", .both),
         row("general", ("设置文件", "Settings file"), ("导出或导入设置", "Export or import settings"), "export, import, backup, transfer, 备份", .both),
+        row("general", ("设置文件", "Settings file"), ("同步文件夹", "Sync folder"), "sync, icloud, onedrive, dropbox, other computer, 同步, 云盘", .both),
         section("general", ("更新", "Updates"), "update, version, upgrade, 版本, 升级", .both),
         row("general", ("更新", "Updates"), ("自动检查更新", "Check automatically"), "auto update, updates, 更新", .both),
         row("general", ("更新", "Updates"), ("诊断信息", "Diagnostics"), "log, bug report, debug, 日志, 诊断", .both),

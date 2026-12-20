@@ -128,6 +128,8 @@ struct SettingsFileSection: View {
                 .rowButton()
                 .fixedSize()
             }
+            CardDivider()
+            SyncFolderRow()
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: .json,
                       defaultFilename: "OpenTypeless settings") { result in
@@ -190,5 +192,100 @@ struct SettingsFileSection: View {
             ? L("已导入 \(plan.values.count) 项设置。", "Imported \(plan.values.count) settings.")
             : L("已导入 \(plan.values.count - refused.count) 项设置，\(skipped) 项读不懂，保持不变。",
                 "Imported \(plan.values.count - refused.count) settings; \(skipped) couldn't be read and stay as they are.")
+    }
+}
+
+/// General › Settings file › Sync folder (WO-76): the folder picked, and how the last sync went, under the title.
+struct SyncFolderRow: View {
+    @ObservedObject private var sync = FolderSync.shared
+    @ObservedObject private var settings = AppSettings.shared
+
+    var body: some View {
+        // Redrawn every 30 s, so "Synced 2 min ago" stays true.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
+                    subtitle: subtitle(at: context.date),
+                    help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
+                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.")) {
+                HStack(spacing: Sheet.controlGap) {
+                    if sync.folder != nil {
+                        Button(L("停止同步", "Stop Syncing")) { sync.stopSyncing() }
+                        Button(L("更换文件夹…", "Change Folder…")) { choose() }
+                    } else {
+                        Button(L("选择文件夹…", "Choose Folder…")) { choose() }
+                    }
+                }
+                .rowButton()
+                .fixedSize()
+            }
+        }
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.prompt = L("同步到这里", "Sync Here")
+        panel.message = L("在你的每台电脑上选同一个文件夹，比如 iCloud 云盘里的一个文件夹。",
+                          "Pick the same folder on each of your computers, such as one in iCloud Drive.")
+        let iCloud = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
+        if let current = sync.folder {
+            panel.directoryURL = current
+        } else if FileManager.default.fileExists(atPath: iCloud.path) {
+            panel.directoryURL = iCloud
+        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        sync.choose(url)
+    }
+
+    /// The folder, then how the last sync went: "iCloud Drive/OpenTypeless · Synced 2 min ago: 3 added, 1 updated".
+    private func subtitle(at now: Date) -> String? {
+        guard let folder = sync.folder else { return nil }
+        let place = Self.displayPath(folder)
+        guard let line = Self.statusLine(sync.status, now: now) else { return place }
+        return place + " · " + line
+    }
+
+    static func displayPath(_ folder: URL) -> String {
+        let iCloud = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs").path
+        let path = folder.path
+        if path == iCloud { return "iCloud Drive" }
+        if path.hasPrefix(iCloud + "/") { return "iCloud Drive/" + path.dropFirst(iCloud.count + 1) }
+        return (path as NSString).abbreviatingWithTildeInPath
+    }
+
+    static func statusLine(_ status: FolderSync.Status, now: Date) -> String? {
+        switch status {
+        case .off:
+            return nil
+        case .syncing:
+            return L("正在同步…", "Syncing…")
+        case .waitingForDownload:
+            return L("正在等 iCloud 云盘下载同步文件…", "Waiting for iCloud Drive to download the sync file…")
+        case .unreadable:
+            return L("同步文件暂时读不了（可能还没下载完），稍后再试。", "Can't read the sync file yet (it may still be downloading); trying again.")
+        case .newer:
+            return L("同步文件来自更新版本的 OpenTypeless。更新这个 App 才能继续同步。",
+                     "The sync file is from a newer version of OpenTypeless. Update this app to keep syncing.")
+        case let .failed(reason):
+            return L("未能同步：\(reason)", "Couldn't sync: \(reason)")
+        case let .synced(at, changes):
+            let minutes = Int(max(0, now.timeIntervalSince(at)) / 60)
+            let time = at.formatted(date: .omitted, time: .shortened)
+            let when = minutes < 1 ? L("刚刚已同步", "Synced just now")
+                : minutes < 60 ? L("\(minutes) 分钟前已同步", "Synced \(minutes) min ago")
+                : L("已于 \(time) 同步", "Synced at \(time)")
+            guard let changes, !changes.isEmpty else { return when }
+            var parts: [String] = []
+            if changes.added > 0 { parts.append(L("新增 \(changes.added) 项", "\(changes.added) added")) }
+            if changes.updated > 0 { parts.append(L("更新 \(changes.updated) 项", "\(changes.updated) updated")) }
+            if changes.removed > 0 { parts.append(L("移除 \(changes.removed) 项", "\(changes.removed) removed")) }
+            let list = parts.joined(separator: L("、", ", "))
+            return L("\(when)：\(list)", "\(when): \(list)")
+        }
     }
 }

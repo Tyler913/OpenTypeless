@@ -184,7 +184,7 @@ class SnapshotChecks(unittest.TestCase):
                          expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 39)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 40)  # no name twice
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)

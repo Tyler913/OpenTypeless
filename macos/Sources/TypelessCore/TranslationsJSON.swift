@@ -8113,6 +8113,51 @@ extension Translations {
     "ru": "Выберите другой микрофон",
     "fr": "Choisissez un autre micro",
     "de": "Wähle ein anderes Mikrofon"
+  },
+  "Removed “{0}”": {
+    "ja": "「{0}」を削除しました",
+    "ko": "‘{0}’ 삭제됨",
+    "es": "Se quitó «{0}»",
+    "pt": "“{0}” removido",
+    "ru": "«{0}» удалено",
+    "fr": "« {0} » retiré",
+    "de": "„{0}“ entfernt"
+  },
+  "Press ⌘Z to undo": {
+    "ja": "⌘Z で取り消せます",
+    "ko": "⌘Z를 눌러 실행 취소",
+    "es": "Pulsa ⌘Z para deshacer",
+    "pt": "Pressione ⌘Z para desfazer",
+    "ru": "Нажмите ⌘Z, чтобы отменить",
+    "fr": "Appuyez sur ⌘Z pour annuler",
+    "de": "Drücke ⌘Z zum Widerrufen"
+  },
+  "Press Ctrl+Z to undo": {
+    "ja": "Ctrl+Z で取り消せます",
+    "ko": "Ctrl+Z를 눌러 실행 취소",
+    "es": "Pulsa Ctrl+Z para deshacer",
+    "pt": "Pressione Ctrl+Z para desfazer",
+    "ru": "Нажмите Ctrl+Z, чтобы отменить",
+    "fr": "Appuyez sur Ctrl+Z pour annuler",
+    "de": "Drücke Strg+Z zum Widerrufen"
+  },
+  "Undo (⌘Z)": {
+    "ja": "取り消す（⌘Z）",
+    "ko": "실행 취소(⌘Z)",
+    "es": "Deshacer (⌘Z)",
+    "pt": "Desfazer (⌘Z)",
+    "ru": "Отменить (⌘Z)",
+    "fr": "Annuler (⌘Z)",
+    "de": "Widerrufen (⌘Z)"
+  },
+  "Undo (Ctrl+Z)": {
+    "ja": "取り消す（Ctrl+Z）",
+    "ko": "실행 취소(Ctrl+Z)",
+    "es": "Deshacer (Ctrl+Z)",
+    "pt": "Desfazer (Ctrl+Z)",
+    "ru": "Отменить (Ctrl+Z)",
+    "fr": "Annuler (Ctrl+Z)",
+    "de": "Widerrufen (Strg+Z)"
   }
 }
 

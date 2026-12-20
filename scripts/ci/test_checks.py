@@ -174,10 +174,11 @@ class SnapshotChecks(unittest.TestCase):
             self.assertNotEqual(max(r["date"] for r in records), long[0]["date"])
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 60)
+        # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68).
+        self.assertEqual(len(expected_files("en")), 61)
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-"))}
-        self.assertEqual(len(resized), 32)
+        self.assertEqual(len(resized), 33)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -269,6 +270,9 @@ class SnapshotChecks(unittest.TestCase):
         for page in CROWDED_PAGES:
             self.assertEqual(names.index(f"crowded-en-{page}.png"), names.index(f"wide-en-{page}.png") + 1)
             self.assertNotIn(f"crowded-en-{page}.png", expected_files("en", live=True))
+        # WO-68: Vocabulary & Style after one removal, with its Undo foot, right after its crowded picture.
+        self.assertEqual(names.index("crowded-en-style-undo.png"), names.index("crowded-en-style.png") + 1)
+        self.assertNotIn("crowded-en-style-undo.png", expected_files("en", live=True))
         for language in ("zh", "de", "fr"):
             self.assertFalse([n for n in inventory(language) if n.startswith("crowded-")], language)
         crowded = self.directory / "crowded-en-apps.png"

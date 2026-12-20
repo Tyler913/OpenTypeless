@@ -14,6 +14,15 @@ struct StylePage: View {
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
     @State private var exported = false
+    /// The page's one Undo for a removal (WO-68), in the foot of the list the term, learned term or snippet left.
+    @StateObject private var undo: UndoFootModel
+
+    init(settings: AppSettings) {
+        self.settings = settings
+        // The `crowded-<lang>-style-undo.png` snapshot shows the foot after one removal.
+        _undo = StateObject(wrappedValue: UISnapshots.undoSample.map { UndoFootModel(sample: UndoFootModel.removed($0.name), in: $0.list) }
+            ?? UndoFootModel())
+    }
 
     private struct VocabularyImport {
         let terms: [String]
@@ -38,13 +47,13 @@ struct StylePage: View {
                 CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                     "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
-                    VocabularyList(settings: settings, transfer: transferButtons)
+                    VocabularyList(settings: settings, undo: undo, transfer: transferButtons)
                 }
                 spellingSection
                 CardSection(title: L("快捷短语", "Snippets"),
                             help: L("说出触发词，插入时会换成你写好的内容，一字不改，句子中间说也行。触发词会作为词汇提示交给语音识别和整理，让它原样保留。最好选一个平时不会说的说法，免得误替换。",
                                     "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident.")) {
-                    SnippetList(settings: settings)
+                    SnippetList(settings: settings, undo: undo)
                 }
             } right: {
                 StrengthSection(settings: settings)
@@ -63,10 +72,12 @@ struct StylePage: View {
                 TranslationSection(settings: settings)
             }
         }
+        .undoFootKeys(undo)
         .alert(pendingImport?.title ?? "",
                isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
                presenting: pendingImport) { pending in
             Button(L("导入", "Import")) {
+                undo.edited()
                 if !pending.terms.isEmpty { settings.importVocabulary(pending.terms) }
                 if !pending.snippets.isEmpty { settings.importSnippets(pending.snippets) }
             }
@@ -92,10 +103,17 @@ struct StylePage: View {
             // with a search field over it once there are enough.
             BoundedList(items: Array(settings.learnedTerms.reversed()), searchPrompt: L("搜索学到的词", "Search learned terms"),
                         searchKey: { "\($0.term) \($0.heardAs.joined(separator: " "))" }, divided: true) { term in
-                LearnedTermRow(learned: term, proposal: proposal(for: term)) { settings.forget(term) } onReplace: { pair in
+                LearnedTermRow(learned: term, proposal: proposal(for: term)) {
+                    // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
+                    let store = self.settings
+                    let forgotten = store.forget(term)
+                    self.undo.offer(UndoFootModel.removed(term.term), in: UndoLists.learned) { _ = store.restoreForgotten(forgotten) }
+                } onReplace: { pair in
+                    undo.edited()
                     settings.addReplacement(heard: pair.heard, term: pair.corrected)
                 }
             }
+            UndoFoot(model: undo, list: UndoLists.learned)
         }
     }
 
@@ -668,6 +686,8 @@ private struct OverlayScrollers: NSViewRepresentable {
 /// `importVocabulary`, so duplicates and over-long terms are left out as an import leaves them out.
 private struct VocabularyList<Transfer: View>: View {
     @ObservedObject var settings: AppSettings
+    /// The page's Undo foot (WO-68).
+    @ObservedObject var undo: UndoFootModel
     /// Import and Export, at the end of the last row.
     let transfer: Transfer
     @State private var entry = ""
@@ -700,6 +720,7 @@ private struct VocabularyList<Transfer: View>: View {
                     query: entry, divided: true) { item in
             VocabularyRow(entry: VocabularyEntry(item.term)) { remove(at: item.index) }
         }
+        UndoFoot(model: undo, list: UndoLists.vocabulary)
         CardDivider()
         CardRow(icon: "character.book.closed", title: StylePage.termCount(terms.count)) { transfer }
     }
@@ -747,6 +768,7 @@ private struct VocabularyList<Transfer: View>: View {
     private func add() {
         let terms = Self.terms(in: entry)
         guard !terms.isEmpty else { entry = ""; return }
+        undo.edited()
         let plan = settings.importVocabulary(terms)
         // What couldn't go in is said under the field; the field keeps nothing either way.
         var leftOut = plan
@@ -756,12 +778,19 @@ private struct VocabularyList<Transfer: View>: View {
         entry = ""
     }
 
+    /// Removes the term, with Undo in the list's foot (WO-68), which puts it back at its place.
     private func remove(at index: Int) {
         var list = settings.vocabularyList
-        guard list.indices.contains(index) else { return }
-        list.remove(at: index)
+        guard let removal = UndoableRemoval<String>.remove(at: index, from: &list) else { return }
         settings.vocabulary = list.joined(separator: ", ")
         message = nil
+        let settings = self.settings
+        undo.offer(UndoFootModel.removed(VocabularyEntry(removal.item).term), in: UndoLists.vocabulary) {
+            var current = settings.vocabularyList
+            if removal.restore(into: &current, isSame: { $0.lowercased() == $1.lowercased() }) != nil {
+                settings.vocabulary = current.joined(separator: ", ")
+            }
+        }
     }
 }
 
@@ -776,37 +805,54 @@ private struct RemoveGlyph: View {
     }
 }
 
-/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, faint at rest (it is the row's only control,
-/// round-11a judge) and full while the pointer is over the row.
-/// A correction pair (WO-60) shows its written side, with what it replaces under it.
+/// The page's one ✕ button (WO-68): the same on every list, in the secondary glyph colour at rest (4.5:1 on the sheet;
+/// the vocabulary's was faded to 45 % while the learned terms' was full) and the primary one while the pointer is over
+/// it. As Windows' RemoveButton.
+private struct RemoveButton: View {
+    let label: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) { RemoveGlyph() }
+            .buttonStyle(.plain)
+            .foregroundStyle(hovering ? Sheet.primary : Sheet.secondary)
+            .onHover { hovering = $0 }
+            .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
+            .help(label)
+            .accessibilityLabel(label)
+    }
+}
+
+/// The lists of the page that offer Undo, by the name their foot is given (WO-68).
+private enum UndoLists {
+    static let vocabulary = "vocabulary"
+    static let learned = "learned"
+    static let snippets = "snippets"
+}
+
+/// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, the page's one RemoveButton (WO-68: it was
+/// faded at rest, while the learned terms' was full). A correction pair (WO-60) shows its written side, with what it
+/// replaces under it.
 private struct VocabularyRow: View {
     let entry: VocabularyEntry
     let onRemove: () -> Void
-    @State private var hovering = false
 
     private var term: String { entry.text }
 
     var body: some View {
         CardRow(title: entry.term, subtitle: entry.heard.map { L("替换“\($0)”", "replaces “\($0)”") }) {
-            Button(action: onRemove) { RemoveGlyph() }
-            .buttonStyle(.plain)
-            .foregroundStyle(Sheet.secondary)
-            .opacity(hovering ? 1 : VocabularyRow.restOpacity)
-            .help(L("移除 \(term)", "Remove \(term)"))
-            .accessibilityLabel(L("移除 \(term)", "Remove \(term)"))
+            RemoveButton(label: L("移除 \(term)", "Remove \(term)"), action: onRemove)
         }
-        .onHover { hovering = $0 }
-        .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
     }
-
-    /// The ✕ at rest, as Windows' TermRow.
-    static let restOpacity = 0.45
 }
 
 /// The snippets: a first row with how many there are and Add Snippet, then a row for each, opening into an editor in
 /// place, and a new one's editor at the end (WO-34). The rows are a bounded list (WO-51).
 private struct SnippetList: View {
     @ObservedObject var settings: AppSettings
+    /// The page's Undo foot (WO-68).
+    @ObservedObject var undo: UndoFootModel
     /// The snippet open in the editor; a new one isn't in the list until it's saved.
     @State private var editing: Snippet?
 
@@ -820,7 +866,10 @@ private struct SnippetList: View {
         CardRow(icon: "text.insert", title: Self.count(settings.snippets.count),
                 subtitle: settings.snippets.isEmpty
                     ? L("例如：说「我的邮箱」，插入 name@example.com", "For example, say “my email” to insert name@example.com") : nil) {
-            Button(L("添加快捷短语", "Add snippet")) { editing = Snippet(trigger: "", expansion: "") }
+            Button(L("添加快捷短语", "Add snippet")) {
+                undo.edited()
+                editing = Snippet(trigger: "", expansion: "")
+            }
                 .rowButton()
                 .disabled(addingNew)
         }
@@ -831,18 +880,22 @@ private struct SnippetList: View {
                     divided: true, reveal: editing?.id) { snippet in
             if editing?.id == snippet.id {
                 // An editor is a panel of its own, not a row, under the same hairline.
-                SnippetEditor(settings: settings, snippet: snippet) { editing = nil }
+                SnippetEditor(settings: settings, snippet: snippet, undo: undo) { editing = nil }
             } else {
                 // A snippet's row leads with its trigger as a chip.
                 SnippetRow(snippet: snippet, onEdit: { editing = snippet }, onDelete: {
                     if editing?.id == snippet.id { editing = nil }
-                    settings.deleteSnippet(snippet)
+                    // WO-68: back with Undo, at its place.
+                    guard let removal = settings.deleteSnippet(snippet) else { return }
+                    let store = self.settings
+                    self.undo.offer(UndoFootModel.removed(snippet.trigger), in: UndoLists.snippets) { _ = store.restoreSnippet(removal) }
                 })
             }
         }
+        UndoFoot(model: undo, list: UndoLists.snippets)
         if let editing, addingNew {
             CardDivider()
-            SnippetEditor(settings: settings, snippet: editing) { self.editing = nil }
+            SnippetEditor(settings: settings, snippet: editing, undo: undo) { self.editing = nil }
         }
     }
 
@@ -888,10 +941,7 @@ private struct SnippetRow: View {
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                     .help(L("编辑快捷短语", "Edit snippet"))
                     .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
-                Button(action: onDelete) { RemoveGlyph() }
-                    .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
-                    .help(L("删除", "Delete"))
-                    .accessibilityLabel(L("删除", "Delete"))
+                RemoveButton(label: L("删除", "Delete"), action: onDelete)
             }
         }
         // A sheet's row (round 11): on the column's edges, the sheet's padding and height.
@@ -914,13 +964,16 @@ private struct SnippetRow: View {
 private struct SnippetEditor: View {
     @ObservedObject var settings: AppSettings
     let original: Snippet
+    /// The page's Undo foot (WO-68): a save is an edit, after which a removal can't be undone.
+    let undo: UndoFootModel
     let onDone: () -> Void
     @State private var trigger: String
     @State private var expansion: String
 
-    init(settings: AppSettings, snippet: Snippet, onDone: @escaping () -> Void) {
+    init(settings: AppSettings, snippet: Snippet, undo: UndoFootModel, onDone: @escaping () -> Void) {
         self.settings = settings
         original = snippet
+        self.undo = undo
         self.onDone = onDone
         _trigger = State(initialValue: snippet.trigger)
         _expansion = State(initialValue: snippet.expansion)
@@ -960,6 +1013,7 @@ private struct SnippetEditor: View {
                 Spacer()
                 Button(L("取消", "Cancel"), action: onDone)
                 Button(L("保存", "Save")) {
+                    undo.edited()
                     // The expansion exactly as written, indentation and final line break included.
                     settings.saveSnippet(Snippet(id: original.id, trigger: trigger.trimmingCharacters(in: .whitespacesAndNewlines),
                                                  expansion: expansion))
@@ -996,10 +1050,8 @@ private struct LearnedTermRow: View {
                         .help(label)
                         .accessibilityLabel(label)
                 }
-                Button(action: onForget) { RemoveGlyph() }
-                    .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
-                    .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
-                    .accessibilityLabel(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
+                RemoveButton(label: L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"),
+                             action: onForget)
             }
         }
     }

@@ -68,4 +68,11 @@ private final class FakeKeychain: ProviderForgetting {
         #expect(KeyMask.masked("test-key-not-real-3f9a") == "•••• 3f9a")
         #expect(KeyMask.masked("  test-key-not-real-3f9a\n") == "•••• 3f9a")
     }
+
+    @Test func anEmptyKeyFieldNeverShowsKeyLikeText() {
+        for id in ProviderID.allCases {
+            let prompt = id.keyPlaceholder
+            #expect(!prompt.contains("…") && !prompt.hasPrefix("sk") && !prompt.contains("_"), "\(id): \(prompt)")
+        }
+    }
 }

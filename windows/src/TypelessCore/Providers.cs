@@ -205,17 +205,11 @@ public static class ProviderIdExtensions
         _ => "",
     };
 
+    /// <summary>An empty key field's prompt: never key-like text ("sk-or-v1-…" read as a saved, masked key; WO-71).</summary>
     public static string KeyPlaceholder(this ProviderId id) => id switch
     {
-        ProviderId.OpenRouter => "sk-or-v1-…",
-        ProviderId.OpenAI or ProviderId.SiliconFlow or ProviderId.DeepSeek or ProviderId.DashScope or ProviderId.Moonshot => "sk-…",
-        ProviderId.Groq => "gsk_…",
-        ProviderId.Gemini => "AIza…",
-        ProviderId.Anthropic => "sk-ant-…",
-        ProviderId.XAI => "xai-…",
-        ProviderId.ElevenLabs => "sk_…",
-        ProviderId.Mistral or ProviderId.Zhipu or ProviderId.Volcengine or ProviderId.Deepgram => L("粘贴 API Key", "Paste your API key"),
-        _ => L("可留空", "optional"),
+        ProviderId.Ollama or ProviderId.LMStudio or ProviderId.Custom => L("可留空", "optional"),
+        _ => L("粘贴 API Key", "Paste your API key"),
     };
 
     /// <summary>Where to create an API key.</summary>

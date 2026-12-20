@@ -70,4 +70,14 @@ public class ProviderRemovalsTests
         Assert.Equal("•••• 3f9a", KeyMask.Masked("test-key-not-real-3f9a"));
         Assert.Equal("•••• 3f9a", KeyMask.Masked("  test-key-not-real-3f9a\n"));
     }
+
+    [Fact]
+    public void AnEmptyKeyFieldNeverShowsKeyLikeText()
+    {
+        foreach (var id in ProviderIdExtensions.All)
+        {
+            var prompt = id.KeyPlaceholder();
+            Assert.False(prompt.Contains('…') || prompt.StartsWith("sk", StringComparison.Ordinal) || prompt.Contains('_'), $"{id}: {prompt}");
+        }
+    }
 }

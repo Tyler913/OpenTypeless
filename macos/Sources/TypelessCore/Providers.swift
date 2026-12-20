@@ -174,17 +174,11 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// An empty key field's prompt: never key-like text ("sk-or-v1-…" read as a saved, masked key; WO-71).
     public var keyPlaceholder: String {
         switch self {
-        case .openrouter: return "sk-or-v1-…"
-        case .openai, .siliconflow, .deepseek, .dashscope, .moonshot: return "sk-…"
-        case .groq: return "gsk_…"
-        case .gemini: return "AIza…"
-        case .anthropic: return "sk-ant-…"
-        case .xai: return "xai-…"
-        case .elevenlabs: return "sk_…"
-        case .mistral, .zhipu, .volcengine, .deepgram: return L("粘贴 API Key", "Paste your API key")
         case .ollama, .lmstudio, .custom: return L("可留空", "optional")
+        default: return L("粘贴 API Key", "Paste your API key")
         }
     }
 

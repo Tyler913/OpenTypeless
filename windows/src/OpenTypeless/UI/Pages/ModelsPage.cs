@@ -262,12 +262,13 @@ public sealed class ModelsPage : PageBase
             Body.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, MissingKeysLine(missing), add));
         }
 
-        // 3.0: two columns on a wide window, speech to text and the spending limit on the left, clean-up on the right;
-        // one column, clean-up second, on a narrow one (as macOS).
+        // 3.0: two columns on a wide window, speech to text on the left, clean-up and the spending limit under it on the
+        // right; one column, in that order, on a narrow one (as macOS). Spending is pinned under Clean-up, its natural
+        // home (WO-63: balanced by measured height it closed under Speech to text here and under Clean-up on macOS).
         var columns = new SheetColumns();
         columns.Left.Add(SpeechSection());
         columns.Right.Add(CleanUpSection());
-        columns.Last.Add(SpendLimitSection());
+        columns.Right.Add(SpendLimitSection());
         UseColumns(columns);
 
         ShowPrices();

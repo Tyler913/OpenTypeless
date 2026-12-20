@@ -53,11 +53,12 @@ struct ModelsPage: View {
                     }
                 }
             }
+            // Spending under Clean-up, its natural home, on both apps (WO-63: balanced by measured height it closed
+            // under Clean-up here and under Speech to text on Windows).
             SheetColumns {
                 speechSection
             } right: {
                 cleanUpSection
-            } last: {
                 SpendLimitSection(settings: settings)
             }
         }

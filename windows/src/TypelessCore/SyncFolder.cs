@@ -438,10 +438,17 @@ public static class SyncFolder
     /// (<paramref name="remotes"/>, the file and any conflicted copies). The vocabulary takes new terms only up to
     /// <paramref name="vocabularyLimit"/>, the newest first; the rest stay in the file, neither added here nor removed there
     /// (<see cref="Changes.OverLimit"/>).
+    /// <para>
+    /// <paramref name="dismissals"/> are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the
+    /// <c>UpdatedAt</c> of the version listed. Each is stamped again as a change made here, with the same value and nothing
+    /// kept beside it, only when the merged entry is still that version. When another computer has changed the entry since
+    /// (its change is in the folder) or it was changed here, the dismissal is dropped: the newer change wins as it would
+    /// have, and what it keeps, if anything, is listed again.
+    /// </para>
     /// </summary>
     public static Plan MakePlan(IReadOnlyDictionary<string, List<Item>> snapshot, IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
                                 IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> remotes, string device, string platform, long now,
-                                int vocabularyLimit = VocabularyTransfer.MaxTerms)
+                                int vocabularyLimit = VocabularyTransfer.MaxTerms, IReadOnlyDictionary<string, long>? dismissals = null)
     {
         var remoteList = remotes.ToList();
         var held = new HashSet<string>();
@@ -465,6 +472,17 @@ public static class SyncFolder
             {
                 Replaced = new JsonObject { ["device"] = yielded.Device, ["updatedAt"] = 0L, ["value"] = yielded.Value.DeepClone() },
             };
+        }
+        // A Dismiss re-stamps only the version it was made on (WO-92): the newest of all, so no other one is kept beside it.
+        foreach (var (dismissedId, dismissedAt) in dismissals ?? new Dictionary<string, long>())
+        {
+            var dismissedSlash = dismissedId.IndexOf('/');
+            if (dismissedSlash < 0) continue;
+            string dismissedCollection = dismissedId[..dismissedSlash], dismissedKey = dismissedId[(dismissedSlash + 1)..];
+            if (!merged.TryGetValue(dismissedCollection, out var dismissedEntries) || !dismissedEntries.TryGetValue(dismissedKey, out var dismissedEntry)
+                || dismissedEntry.UpdatedAt != dismissedAt || dismissedEntry.Replaced is null) continue;
+            dismissedEntries[dismissedKey] = new Entry((JsonObject?)dismissedEntry.Value?.DeepClone(), Math.Max(now, dismissedEntry.UpdatedAt + 1),
+                                                       device, dismissedEntry.UpdatedAt, null, dismissedEntry.Extra);
         }
         var live = new Dictionary<string, List<Item>>();
         int added = 0, updated = 0, removed = 0, overLimit = 0;
@@ -729,30 +747,6 @@ public static class SyncFolder
         var index = items.FindIndex(i => i.Key == version.Key);
         if (index >= 0) items[index] = item;
         else items.Add(item);
-        return result;
-    }
-
-    /// <summary>
-    /// Dismiss: the state with each entry named ("collection/key", by the <c>UpdatedAt</c> of the version listed) stamped again
-    /// as a change made here, with the same value and nothing kept beside it. Being newer, it wins on every computer at the next
-    /// sync, and the kept value goes with the older version. An entry that changed since it was listed, or keeps nothing, is
-    /// left as it is.
-    /// </summary>
-    public static Dictionary<string, Dictionary<string, Entry>> DismissKept(IReadOnlyDictionary<string, long> dismissals,
-                                                                            IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
-                                                                            string device, long now)
-    {
-        var result = state.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
-        foreach (var (id, at) in dismissals)
-        {
-            var slash = id.IndexOf('/');
-            if (slash < 0) continue;
-            string collection = id[..slash], key = id[(slash + 1)..];
-            if (!result.TryGetValue(collection, out var entries) || !entries.TryGetValue(key, out var entry)
-                || entry.UpdatedAt != at || entry.Replaced is null) continue;
-            entries[key] = new Entry((JsonObject?)entry.Value?.DeepClone(), Math.Max(now, entry.UpdatedAt + 1), device, entry.UpdatedAt, null,
-                                     entry.Extra);
-        }
         return result;
     }
 

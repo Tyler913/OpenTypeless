@@ -8,16 +8,18 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// General › Sync folder › Show (WO-86): the versions a conflict kept beside the value that won, newest first. Each says
+/// General › Sync folder › Review… (WO-86, WO-89): the versions a conflict kept beside the value that won, newest first. Each says
 /// what it is, what this PC has and what was kept from where, with Use this (the kept value becomes a change made here, so
 /// it wins on every computer at the next sync) and Dismiss (the kept value goes everywhere; the value stays). At most
-/// <see cref="SyncFolder.KeptListLimit"/> are listed, then "and 12 more". The list scrolls inside a fixed height, so the
-/// dialog stays the same size however many there are. The same on macOS (<c>KeptVersionsSheet</c>).
+/// <see cref="SyncFolder.KeptListLimit"/> are listed, then "and 12 more". The list is as tall as it needs, up to
+/// <see cref="ListMaxHeight"/> (four versions whole, WO-92), then it scrolls. It's drawn again only when what it lists
+/// changed, and after Use this or Dismiss the focus goes to the next version's Use this, or to Done once none is left. The
+/// same on macOS (<c>KeptVersionsSheet</c>).
 /// </summary>
 public sealed class KeptVersionsDialog
 {
-    /// <summary>The list's height: about four versions, then it scrolls.</summary>
-    public const double ListHeight = 280;
+    /// <summary>The list's height at most: four versions whole (WO-92), then it scrolls.</summary>
+    public const double ListMaxHeight = 360;
     /// <summary>The dialog's width at most (ContentDialog's own is 548).</summary>
     public const double MaxWidth = 640;
 
@@ -28,6 +30,12 @@ public sealed class KeptVersionsDialog
     private readonly Sample? _sample;
     private readonly StackPanel _list = new() { Spacing = 0 };
     private readonly ContentDialog _dialog;
+    /// <summary>What the list shows now (<see cref="Signature"/>), so a status change that doesn't change it keeps the rows and the focus.</summary>
+    private string? _shown;
+    /// <summary>Each listed version's Use this, top to bottom, as drawn now.</summary>
+    private readonly List<Control> _useButtons = [];
+    /// <summary>Set while Use this or Dismiss runs: where the pressed row was, and how its button had the focus (WO-92).</summary>
+    private (int Index, FocusState How)? _refocus;
 
     public KeptVersionsDialog(XamlRoot root, Sample? sample = null)
     {
@@ -37,7 +45,7 @@ public sealed class KeptVersionsDialog
                                   TextRole.Caption, foreground: Sheet.SecondaryBrush, wrap: true);
         var scroller = new ScrollViewer
         {
-            Height = ListHeight,
+            MaxHeight = ListMaxHeight,
             Content = _list,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -91,15 +99,22 @@ public sealed class KeptVersionsDialog
 
     public void Hide() => _dialog.Hide();
 
-    /// <summary>The list, again: at most the limit, newest first, then "and 12 more".</summary>
+    /// <summary>
+    /// The list, again, when what it shows changed: at most the limit, newest first, then "and 12 more". Then, after Use this
+    /// or Dismiss, the focus (<see cref="UndoFoot.RefocusAfterRemoval"/>).
+    /// </summary>
     private void Fill()
     {
-        _list.Children.Clear();
         var (listed, more) = SyncFolder.ListedKept(Versions);
-        foreach (var version in listed)
+        var signature = Signature(listed, more);
+        if (signature == _shown) return;
+        _shown = signature;
+        _list.Children.Clear();
+        _useButtons.Clear();
+        for (var index = 0; index < listed.Count; index++)
         {
             if (_list.Children.Count > 0) _list.Children.Add(Divider());
-            _list.Children.Add(Row(version));
+            _list.Children.Add(Row(listed[index], index));
         }
         if (more > 0)
         {
@@ -107,6 +122,50 @@ public sealed class KeptVersionsDialog
             _list.Children.Add(Note(L($"还有 {more} 个", $"and {more} more")));
         }
         if (listed.Count == 0) _list.Children.Add(Note(L("没有保留的旧版本了。", "No older versions are kept now.")));
+        if (_refocus is { } request)
+        {
+            _refocus = null;
+            UndoFoot.RefocusAfterRemoval(_useButtons, request.Index, DoneButton(), request.How);
+        }
+    }
+
+    /// <summary>The rows' texts and the count after them: the same signature, the same list.</summary>
+    private string Signature(IReadOnlyList<SyncFolder.KeptVersion> listed, int more)
+    {
+        var names = Names;
+        var device = Device;
+        return string.Join("\n", listed.Select(v => $"{v.Id}@{v.UpdatedAt}\t{Title(v)}\t{HereLine(v)}\t{KeptLine(v, names, device)}"))
+            + "\n" + more;
+    }
+
+    /// <summary>Use this or Dismiss on the row at <paramref name="index"/>: the list drawn again (if it changed) puts the focus back.</summary>
+    private void Choose(Control pressed, int index, Action choice)
+    {
+        _refocus = (index, UndoFoot.HowFocused(pressed, pressed.XamlRoot));
+        try
+        {
+            choice();
+        }
+        finally
+        {
+            // Nothing changed (the snapshot's sample, or no folder): the focus stays where it is.
+            _refocus = null;
+        }
+    }
+
+    /// <summary>The dialog's Done (its close button, a part of ContentDialog's template), or null before it's drawn.</summary>
+    private Control? DoneButton() => FindNamed(_dialog, "CloseButton") as Control;
+
+    private static DependencyObject? FindNamed(DependencyObject root, string name)
+    {
+        var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is FrameworkElement { Name: var childName } && childName == name) return child;
+            if (FindNamed(child, name) is { } found) return found;
+        }
+        return null;
     }
 
     private static Border Divider() => new() { Height = 1, Background = Sheet.HairlineBrush, Margin = new Thickness(Space.M, 0, Space.M, 0) };
@@ -118,7 +177,7 @@ public sealed class KeptVersionsDialog
         return note;
     }
 
-    private Grid Row(SyncFolder.KeptVersion version)
+    private Grid Row(SyncFolder.KeptVersion version, int index)
     {
         var title = Ui.Text(Title(version), TextRole.Headline);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -129,10 +188,13 @@ public sealed class KeptVersionsDialog
         kept.MaxLines = 2;
         var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Children = { title, here, kept } };
 
-        var use = new Button { Content = L("用这个", "Use this"), IsEnabled = _sample is null };
-        use.Click += (_, _) => _sync.Use(version);
-        var dismiss = new Button { Content = L("忽略", "Dismiss"), IsEnabled = _sample is null };
-        dismiss.Click += (_, _) => _sync.Dismiss(version);
+        // Enabled in the snapshot's sample too, so the picture looks as the dialog does (WO-92); FolderSync.Use and
+        // Dismiss do nothing while the sample is set.
+        var use = new Button { Content = L("用这个", "Use this") };
+        use.Click += (_, _) => Choose(use, index, () => _sync.Use(version));
+        var dismiss = new Button { Content = L("忽略", "Dismiss") };
+        dismiss.Click += (_, _) => Choose(dismiss, index, () => _sync.Dismiss(version));
+        _useButtons.Add(use);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(use, L("用这个", "Use this") + ": " + Title(version));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(dismiss, L("忽略", "Dismiss") + ": " + Title(version));
         var buttons = new StackPanel

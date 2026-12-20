@@ -3,7 +3,7 @@
 import SwiftUI
 import TypelessCore
 
-/// General › Sync folder › Show (WO-86): the versions a conflict kept beside the value that won, newest first. Each says
+/// General › Sync folder › Review… (WO-86, WO-89): the versions a conflict kept beside the value that won, newest first. Each says
 /// what it is, what this Mac has and what was kept from where, with Use this (the kept value becomes a change made here,
 /// so it wins on every computer at the next sync) and Dismiss (the kept value goes everywhere; the value stays). At most
 /// `SyncFolder.keptListLimit` are listed, then "and 12 more". The list scrolls inside a fixed height, so the sheet stays
@@ -85,10 +85,10 @@ struct KeptVersionsSheet: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Enabled in the snapshot's sample too, so the picture looks as the sheet does (WO-92); `FolderSync.use` and
+            // `dismiss` do nothing while the sample is set.
             Button(L("用这个", "Use this")) { self.sync.use(version) }
-                .disabled(UISnapshots.syncKeptSample != nil)
             Button(L("忽略", "Dismiss")) { self.sync.dismiss(version) }
-                .disabled(UISnapshots.syncKeptSample != nil)
         }
         .padding(.horizontal, Space.m)
         .padding(.vertical, Space.s)

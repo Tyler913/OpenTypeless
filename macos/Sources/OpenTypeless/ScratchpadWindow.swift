@@ -338,9 +338,11 @@ struct ScratchpadSidebar: View {
                     .textStyle(.headline)
                     .foregroundStyle(titleStyle)
                     // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
+                    // It's the note's whole first line, which can be a paragraph, so past two lines it's meant to be
+                    // cut: a preview, listed apart in trimmed.txt (WO-91), as on Windows.
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, .headline)
+                    .fitProbe(note.isBlank ? L("新笔记", "New note") : note.title, .headline, expected: true)
                 HStack(spacing: Space.s) {
                     Text(note.modified.shortStamp)
                         .textStyle(.caption)

@@ -887,13 +887,22 @@ private struct HistoryDetail: View {
                             // A question's answer, as its card showed it (WO-75).
                             if record.isAsk, let answer = record.answer {
                                 VStack(alignment: .leading, spacing: Space.xs) {
-                                    Text(L("答案", "Answer"))
-                                        .textStyle(.headline)
-                                        .foregroundStyle(Sheet.secondary)
-                                        .accessibilityAddTraits(.isHeader)
-                                    Text(answer)
+                                    // The heading, and a Copy that copies the answer as it came (WO-90).
+                                    HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                                        Text(L("答案", "Answer"))
+                                            .textStyle(.headline)
+                                            .foregroundStyle(Sheet.secondary)
+                                            .accessibilityAddTraits(.isHeader)
+                                        Spacer(minLength: Space.s)
+                                        Button(L("复制", "Copy")) { TextInserter.copyToClipboard(answer) }
+                                            .buttonStyle(SheetLinkButtonStyle())
+                                            .accessibilityLabel(L("复制答案", "Copy answer"))
+                                    }
+                                    // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced.
+                                    // Not selectable, as on the card: what's drawn carries word joiners, and a selection
+                                    // would copy them into a terminal; Copy gives the answer as it came.
+                                    Text(AskCardView.styled(answer, style: .reading))
                                         .textStyle(.reading)
-                                        .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }

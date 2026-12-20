@@ -244,7 +244,7 @@ public class SyncFolderTests
             return live;
         }
         var cases = Cases()["keptChoices"]!.AsArray();
-        Assert.True(cases.Count >= 3);
+        Assert.True(cases.Count >= 6);
         foreach (var item in cases)
         {
             var name = item!["name"]!.GetValue<string>();
@@ -256,14 +256,14 @@ public class SyncFolderTests
             var choice = item["choice"]!;
             var id = choice["id"]!.GetValue<string>();
             var version = SyncFolder.KeptVersions(state, platform).Single(v => v.Id == id);
+            var dismissals = new Dictionary<string, long>();
             if (choice["kind"]!.GetValue<string>() == "use")
                 snapshot = SyncFolder.UseKept(version, snapshot, platform);
             else
-                state = SyncFolder.DismissKept(new Dictionary<string, long> { [id] = choice["updatedAt"]?.GetValue<long>() ?? version.UpdatedAt },
-                                               state, device, now);
-            // The folder holds what this computer last synced.
-            var folder = Entries(item["state"]!.AsObject());
-            var plan = SyncFolder.MakePlan(snapshot, state, [folder], device, platform, now);
+                dismissals[id] = choice["updatedAt"]?.GetValue<long>() ?? version.UpdatedAt;
+            // The folder holds what this computer last synced, or (WO-92) what another computer has written since.
+            var folder = Entries((item["folder"] ?? item["state"])!.AsObject());
+            var plan = SyncFolder.MakePlan(snapshot, state, [folder], device, platform, now, dismissals: dismissals);
             var expected = item["expected"]!;
             Assert.True(JsonNode.DeepEquals(expected["live"], LiveJson(plan)), $"{name}: live {LiveJson(plan).ToJsonString()}");
             var entries = EntriesJson(plan.Entries);

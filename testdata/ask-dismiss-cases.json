@@ -1,5 +1,5 @@
 {
-  "comment": "WO-80: when the Ask card goes on its own (AskCardDismissal). Each case runs `steps` in order on a new machine. A step is {\"at\": seconds, \"event\": one of begin (the card shows for a question), answer (the whole answer is in), key (a key went down in another app; \"escape\": true for Esc, \"ask\": true for one of the Ask shortcut's own keys), mouse (a mouse button went down; \"inside\": inside the card), tick (the timer), closed (a button, the close button, the next dictation)}. `close` and `swallowed`: what a key, mouse or tick step did (the card goes; the input is kept from the app), false when missing. Checked when present: `swallowsEscape` (whether an Esc would now be kept from the app, after the step) and `deadline` (when a tick would close it, after the step). Shared by macos/Tests/TypelessCoreTests/AskCardDismissalTests.swift and windows/tests/TypelessCore.Tests/AskCardDismissalTests.cs.",
+  "comment": "WO-80: when the Ask card goes on its own (AskCardDismissal). Each case runs `steps` in order on a new machine. A step is {\"at\": seconds, \"event\": one of begin (the card shows for a question), answer (the whole answer is in), key (a key went down in another app; \"escape\": true for Esc, \"ask\": true for one of the Ask shortcut's own keys), mouse (a mouse button went down; \"inside\": inside the card), tick (the timer), scroll (WO-90: a scroll over the card, which counts as reading: the idle clock starts again), closed (a button, the close button, the next dictation)}. `close` and `swallowed`: what a key, mouse or tick step did (the card goes; the input is kept from the app), false when missing. Checked when present: `swallowsEscape` (whether an Esc would now be kept from the app, after the step) and `deadline` (when a tick would close it, after the step). Shared by macos/Tests/TypelessCoreTests/AskCardDismissalTests.swift and windows/tests/TypelessCore.Tests/AskCardDismissalTests.cs.",
   "grace": 1,
   "idleLifetime": 120,
   "cases": [
@@ -54,6 +54,24 @@
       {"at": 100, "event": "mouse", "inside": true, "close": false, "deadline": 220},
       {"at": 121, "event": "tick", "close": false},
       {"at": 220, "event": "tick", "close": true}
+    ]},
+    {"name": "scrolling over the card while reading starts the 120 s again", "steps": [
+      {"at": 0, "event": "begin"},
+      {"at": 2, "event": "answer", "deadline": 122},
+      {"at": 90, "event": "scroll", "deadline": 210, "swallowsEscape": true},
+      {"at": 122, "event": "tick", "close": false},
+      {"at": 200, "event": "scroll", "deadline": 320},
+      {"at": 319, "event": "tick", "close": false},
+      {"at": 320, "event": "tick", "close": true, "swallowed": false, "swallowsEscape": false}
+    ]},
+    {"name": "a scroll while the answer streams, or with no card, does nothing", "steps": [
+      {"at": 0, "event": "scroll", "swallowsEscape": false},
+      {"at": 1, "event": "begin"},
+      {"at": 3, "event": "scroll", "swallowsEscape": true},
+      {"at": 5, "event": "answer", "deadline": 125},
+      {"at": 125, "event": "tick", "close": true},
+      {"at": 126, "event": "scroll", "swallowsEscape": false},
+      {"at": 400, "event": "tick", "close": false}
     ]},
     {"name": "while the answer is on its way only Esc does anything, and it cancels the question", "steps": [
       {"at": 0, "event": "begin", "swallowsEscape": true},

@@ -851,29 +851,25 @@ struct CardSection<Content: View>: View {
     }
 }
 
-/// A link at the end of a row's line under its title: "… · 1 older version kept · Show" (WO-86).
-struct RowLink {
-    let label: String
-    let action: () -> Void
-
-    /// What the link opens: nothing outside the app, the row's own handler takes it.
-    static let url = URL(string: "opentypeless-row:link")!
-}
-
 /// A settings row (WO-32): an optional icon on its tile (`RowIcon`), the title in `body`, an optional line under it in
 /// `caption` (only for what the title can't say; the rest goes behind the row's "?"), and the control at the end,
 /// centred. At least 44 pt tall, 52 with a line under the title.
+///
+/// With `detailBelow` (WO-89: the sync row's folder, status and kept versions), the title and the control share the first
+/// line, and the line runs under both, across the whole row, wrapping freely up to `detailBelowLines` lines.
 struct CardRow<Trailing: View>: View {
     /// An SF Symbol, drawn on a neutral tile before the title.
     var icon: String? = nil
     let title: String
     var subtitle: String? = nil
-    /// A link after the line under the title, " · " apart (WO-86); nil for none.
-    var subtitleLink: RowLink? = nil
     var help: String? = nil
     /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
     /// rather than its ideal width.
     var growsTrailing = false
+    /// The line under the title goes under the title and the control both, across the row (WO-89).
+    var detailBelow = false
+    /// The line's tooltip, when it isn't the line itself (the sync row's full folder path, WO-89).
+    var detailHelp: String? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -883,30 +879,8 @@ struct CardRow<Trailing: View>: View {
     /// A landing on this row: its section's title and its own, as the page shows them.
     private var landsHere: Bool { landing?.anchor.row == title && landing?.anchor.section == section }
 
-    /// The line under the title, with `subtitleLink` after it (in the accent colour) when there's one.
-    private func subtitleText(_ subtitle: String) -> Text {
-        guard let subtitleLink else { return Text(subtitle) }
-        var line = AttributedString(subtitle + " · ")
-        var link = AttributedString(subtitleLink.label)
-        link.link = RowLink.url
-        line.append(link)
-        return Text(line)
-    }
-
-    /// The line's whole text, link and all (what the trim audit measures).
-    private func subtitleWithLink(_ subtitle: String) -> String {
-        subtitleLink.map { subtitle + " · " + $0.label } ?? subtitle
-    }
-
-    /// The link runs the row's action; any other URL opens as usual.
-    private var linkAction: OpenURLAction {
-        let action = subtitleLink?.action
-        return OpenURLAction { url in
-            guard url == RowLink.url, let action else { return .systemAction }
-            action()
-            return .handled
-        }
-    }
+    /// How many lines a line under the title and the control may take (WO-89).
+    static var detailBelowLines: Int { 3 }
 
     var body: some View {
         if onSheet { sheetRow } else { cardRow }
@@ -916,33 +890,52 @@ struct CardRow<Trailing: View>: View {
     /// in `body`, an optional short description of up to two lines in `detail` (whole in a tooltip), the "?" with the full
     /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
     /// `CardDivider`'s. At least 36 tall.
-    private var sheetRow: some View {
+    private var sheetTitle: some View {
+        HStack(spacing: 5) {
+            Text(title)
+                .textStyle(.rowTitle)
+                .foregroundStyle(Sheet.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .fitProbe(title, .rowTitle)
+            if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+        }
+    }
+
+    private func sheetDetail(_ subtitle: String) -> some View {
+        Text(subtitle)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .lineLimit(detailBelow ? Self.detailBelowLines : 2)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .fitProbe(subtitle, .detail)
+            .help(detailHelp ?? subtitle)
+    }
+
+    /// The title (with its line, unless it goes below) and the control.
+    private var sheetLine: some View {
         RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
             RowLayout.titleProbe(title, style: .rowTitle)
             RowLayout.wordProbe(title, style: .rowTitle)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 5) {
-                    Text(title)
-                        .textStyle(.rowTitle)
-                        .foregroundStyle(Sheet.primary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(title, .rowTitle)
-                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
-                }
-                if let subtitle {
-                    subtitleText(subtitle)
-                        .textStyle(.detail)
-                        .foregroundStyle(Sheet.secondary)
-                        // A line that ends in a link gets a third line, so the link isn't cut off.
-                        .lineLimit(subtitleLink == nil ? 2 : 3)
-                        .truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(subtitleWithLink(subtitle), .detail)
-                        .help(subtitle)
-                        .environment(\.openURL, linkAction)
-                }
+                sheetTitle
+                if !detailBelow, let subtitle { sheetDetail(subtitle) }
             }
             HStack(spacing: 0) { trailing }
+        }
+    }
+
+    private var sheetRow: some View {
+        Group {
+            if detailBelow, let subtitle {
+                // Under the title and the control both, across the row (WO-89).
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    sheetLine
+                    sheetDetail(subtitle).frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
+                sheetLine
+            }
         }
         .padding(.vertical, RowMetrics.sheetVerticalPadding)
         .frame(minHeight: RowMetrics.sheetMinHeight)
@@ -951,29 +944,53 @@ struct CardRow<Trailing: View>: View {
         .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 
+    /// The title (with its line, unless it goes below) and the control.
+    private var cardLine: some View {
+        RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
+            RowLayout.titleProbe(title, style: .body)
+            RowLayout.wordProbe(title, style: .body)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(title).textStyle(.body).fitProbe(title, .body)
+                    if let help { HelpTip(text: help, topic: title, revealed: hovering) }
+                }
+                if !detailBelow, let subtitle {
+                    Text(subtitle)
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(subtitle, .caption)
+                }
+            }
+            HStack(spacing: 0) { trailing }
+        }
+    }
+
+    /// The line under the title and the control (`detailBelow`).
+    private func cardDetail(_ subtitle: String) -> some View {
+        Text(subtitle)
+            .textStyle(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(Self.detailBelowLines)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .fitProbe(subtitle, .caption)
+            .help(detailHelp ?? subtitle)
+    }
+
     private var cardRow: some View {
         HStack(spacing: 0) {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
             }
-            RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
-                RowLayout.titleProbe(title, style: .body)
-                RowLayout.wordProbe(title, style: .body)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 5) {
-                        Text(title).textStyle(.body).fitProbe(title, .body)
-                        if let help { HelpTip(text: help, topic: title, revealed: hovering) }
-                    }
-                    if let subtitle {
-                        subtitleText(subtitle)
-                            .textStyle(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .fitProbe(subtitleWithLink(subtitle), .caption)
-                            .environment(\.openURL, linkAction)
-                    }
+            if detailBelow, let subtitle {
+                // Under the title and the control both, across the row (WO-89).
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    cardLine
+                    cardDetail(subtitle).frame(maxWidth: .infinity, alignment: .leading)
                 }
-                HStack(spacing: 0) { trailing }
+            } else {
+                cardLine
             }
         }
         .padding(.horizontal, RowMetrics.inset)

@@ -104,6 +104,12 @@ public sealed class FolderSync
     /// </summary>
     public void Use(SyncFolder.KeptVersion version)
     {
+        // The snapshot's sample list (WO-92: its buttons are drawn enabled) is never acted on.
+        if (global::OpenTypeless.UI.UISnapshots.SyncKeptSample is not null)
+        {
+            AppLog.Info("sync", "Use this on the snapshot's sample: nothing done");
+            return;
+        }
         if (Folder is null) return;
         var snapshot = _settings.SyncSnapshot();
         var live = SyncFolder.UseKept(version, snapshot, AppSettings.SyncPlatform);
@@ -122,6 +128,11 @@ public sealed class FolderSync
     /// <summary>Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.</summary>
     public void Dismiss(SyncFolder.KeptVersion version)
     {
+        if (global::OpenTypeless.UI.UISnapshots.SyncKeptSample is not null)
+        {
+            AppLog.Info("sync", "Dismiss on the snapshot's sample: nothing done");
+            return;
+        }
         if (Folder is null) return;
         _chosen[version.Id] = (version.UpdatedAt, true);
         Kept = Kept.Where(k => k.Id != version.Id).ToList();
@@ -246,14 +257,10 @@ public sealed class FolderSync
         var snapshot = _settings.SyncSnapshot();
         var state = LoadedState();
         var now = DateTimeOffset.UtcNow;
-        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86). Stamped until the version
-        // it was made on is gone, so a run already under way when it was made can't lose it.
+        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86), by the plan, and only if the
+        // folder's entry is still the version listed (WO-92), so it never undoes a newer edit from another computer. Passed
+        // to every run until that version is gone, so a run already under way when it was made can't lose it.
         var dismissals = _chosen.Where(c => c.Value.Dismiss).ToDictionary(c => c.Key, c => c.Value.UpdatedAt);
-        if (dismissals.Count > 0)
-        {
-            state = SyncFolder.DismissKept(dismissals, state, _settings.SyncDevice, now.ToUnixTimeMilliseconds());
-            _state = state;
-        }
         // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this PC.
         var seconds = now.ToUnixTimeMilliseconds() / 1000.0;
         var deletions = SyncFolder.LocalDeletions(snapshot, state, AppSettings.SyncPlatform);
@@ -271,7 +278,7 @@ public sealed class FolderSync
             Outcome outcome;
             try
             {
-                outcome = Run(folder, snapshot, state, device, unreadableSince, DateTimeOffset.UtcNow);
+                outcome = Run(folder, snapshot, state, device, dismissals, unreadableSince, DateTimeOffset.UtcNow);
             }
             catch (Exception e)
             {
@@ -368,6 +375,7 @@ public sealed class FolderSync
 
     private static Outcome Run(string folder, Dictionary<string, List<SyncFolder.Item>> snapshot,
                                Dictionary<string, Dictionary<string, SyncFolder.Entry>> state, string device,
+                               IReadOnlyDictionary<string, long> dismissals,
                                DateTimeOffset? unreadableSince, DateTimeOffset now)
     {
         if (!Directory.Exists(folder))
@@ -422,7 +430,8 @@ public sealed class FolderSync
         var remotes = new List<IReadOnlyDictionary<string, Dictionary<string, SyncFolder.Entry>>>();
         if (main is not null) remotes.Add(main.Entries);
         remotes.AddRange(copies.Select(c => c.File.Entries));
-        var plan = SyncFolder.MakePlan(snapshot, state, remotes, device, AppSettings.SyncPlatform, now.ToUnixTimeMilliseconds());
+        var plan = SyncFolder.MakePlan(snapshot, state, remotes, device, AppSettings.SyncPlatform, now.ToUnixTimeMilliseconds(),
+                                       dismissals: dismissals);
         // This PC's name beside its ID (WO-86), written once, or when it's renamed.
         var known = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
         var extra = SyncFolder.NamingDevice(known, device, ComputerName());

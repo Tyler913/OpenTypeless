@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state) and one on another computer; expected.kept is how many are still listed.",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) suites, so both apps merge the sync folder's file the same way (WO-76, SyncFolder). cases: one sync each. snapshot is what the app holds (values; the key is SyncFolder.key's), state the entries kept since the last sync, remotes the files in the folder (an object is a file's collections; a string is the file's text as it is, perhaps half written). expected: live, what the app holds afterwards, in order; changes, what changed here; entries, the merged entries (the new state and the file); unreadable, how many remotes couldn't be read; state, when given, this computer's new state where it isn't entries (vocabulary terms left out for the limit). vocabularyLimit, when given, stands for VocabularyTransfer.maxTerms (1000). changes.overLimit is 0 when not given. names: how a file in the folder is taken. reads: whole files. holds: DeletionHold, step by step (lifetime 10 s). kept (WO-86): the versions a file's entries keep in replaced, as SyncFolder.keptVersions lists them (newest change first, with the text each shows). keptChoices (WO-86): Use this or Dismiss on one of them, then a sync here (the folder holding the state, or folder when given: what another computer wrote since, WO-92; a Dismiss goes into the plan as one of its dismissals) and one on another computer; expected.kept is how many are still listed.",
   "cases": [
     {
       "name": "the first sync writes everything, an empty clean-up preference as old as can be",
@@ -2933,6 +2933,369 @@
                 "name": "Slack",
                 "windowsApp": "slack.exe",
                 "instructions": "Formal."
+              }
+            ]
+          },
+          "kept": 0
+        }
+      }
+    },
+    {
+      "name": "Dismiss while the other computer's newer edit is in the folder: the newer edit wins, and nothing is re-stamped",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "snippets": [
+          {
+            "trigger": "addr",
+            "expansion": "12 Oak Street"
+          }
+        ]
+      },
+      "state": {
+        "snippets": {
+          "addr": {
+            "updatedAt": 3000,
+            "device": "win",
+            "base": 1000,
+            "value": {
+              "trigger": "addr",
+              "expansion": "12 Oak Street"
+            },
+            "replaced": {
+              "device": "mac",
+              "updatedAt": 2000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak St"
+              }
+            }
+          }
+        }
+      },
+      "folder": {
+        "snippets": {
+          "addr": {
+            "updatedAt": 4000,
+            "device": "win",
+            "base": 3000,
+            "value": {
+              "trigger": "addr",
+              "expansion": "12 Oak Road"
+            }
+          }
+        }
+      },
+      "choice": {
+        "kind": "dismiss",
+        "id": "snippets/addr"
+      },
+      "expected": {
+        "live": {
+          "snippets": [
+            {
+              "trigger": "addr",
+              "expansion": "12 Oak Road"
+            }
+          ]
+        },
+        "kept": 0,
+        "entries": {
+          "snippets": {
+            "addr": {
+              "updatedAt": 4000,
+              "device": "win",
+              "base": 3000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak Road"
+              }
+            }
+          }
+        }
+      },
+      "other": {
+        "platform": "Windows",
+        "device": "win",
+        "now": 6000,
+        "snapshot": {
+          "snippets": [
+            {
+              "trigger": "addr",
+              "expansion": "12 Oak Road"
+            }
+          ]
+        },
+        "state": {
+          "snippets": {
+            "addr": {
+              "updatedAt": 4000,
+              "device": "win",
+              "base": 3000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak Road"
+              }
+            }
+          }
+        },
+        "expected": {
+          "live": {
+            "snippets": [
+              {
+                "trigger": "addr",
+                "expansion": "12 Oak Road"
+              }
+            ]
+          },
+          "kept": 0
+        }
+      }
+    },
+    {
+      "name": "Dismiss while a newer edit that didn't see the listed version is in the folder: the dismissal is dropped and the new kept version is listed",
+      "platform": "macOS",
+      "device": "mac",
+      "now": 5000,
+      "snapshot": {
+        "snippets": [
+          {
+            "trigger": "addr",
+            "expansion": "12 Oak Street"
+          }
+        ]
+      },
+      "state": {
+        "snippets": {
+          "addr": {
+            "updatedAt": 3000,
+            "device": "win",
+            "base": 1000,
+            "value": {
+              "trigger": "addr",
+              "expansion": "12 Oak Street"
+            },
+            "replaced": {
+              "device": "mac",
+              "updatedAt": 2000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak St"
+              }
+            }
+          }
+        }
+      },
+      "folder": {
+        "snippets": {
+          "addr": {
+            "updatedAt": 4000,
+            "device": "imac",
+            "base": 1000,
+            "value": {
+              "trigger": "addr",
+              "expansion": "12 Oak Road"
+            }
+          }
+        }
+      },
+      "choice": {
+        "kind": "dismiss",
+        "id": "snippets/addr"
+      },
+      "expected": {
+        "live": {
+          "snippets": [
+            {
+              "trigger": "addr",
+              "expansion": "12 Oak Road"
+            }
+          ]
+        },
+        "kept": 1,
+        "entries": {
+          "snippets": {
+            "addr": {
+              "updatedAt": 4000,
+              "device": "imac",
+              "base": 1000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak Road"
+              },
+              "replaced": {
+                "device": "win",
+                "updatedAt": 3000,
+                "value": {
+                  "trigger": "addr",
+                  "expansion": "12 Oak Street"
+                }
+              }
+            }
+          }
+        }
+      },
+      "other": {
+        "platform": "Windows",
+        "device": "win",
+        "now": 6000,
+        "snapshot": {
+          "snippets": [
+            {
+              "trigger": "addr",
+              "expansion": "12 Oak Street"
+            }
+          ]
+        },
+        "state": {
+          "snippets": {
+            "addr": {
+              "updatedAt": 3000,
+              "device": "win",
+              "base": 1000,
+              "value": {
+                "trigger": "addr",
+                "expansion": "12 Oak Street"
+              }
+            }
+          }
+        },
+        "expected": {
+          "live": {
+            "snippets": [
+              {
+                "trigger": "addr",
+                "expansion": "12 Oak Road"
+              }
+            ]
+          },
+          "kept": 1
+        }
+      }
+    },
+    {
+      "name": "Dismiss with no change elsewhere: replaced is gone, the value is the same",
+      "platform": "Windows",
+      "device": "win",
+      "now": 9000,
+      "snapshot": {
+        "settings": [
+          {
+            "name": "styleNote",
+            "value": "Short sentences. Plain words."
+          }
+        ]
+      },
+      "state": {
+        "settings": {
+          "styleNote": {
+            "updatedAt": 7000,
+            "device": "mac",
+            "base": 5000,
+            "value": {
+              "name": "styleNote",
+              "value": "Short sentences. Plain words."
+            },
+            "replaced": {
+              "device": "win",
+              "updatedAt": 6000,
+              "value": {
+                "name": "styleNote",
+                "value": "Short sentences."
+              }
+            }
+          }
+        }
+      },
+      "folder": {
+        "settings": {
+          "styleNote": {
+            "updatedAt": 7000,
+            "device": "mac",
+            "base": 5000,
+            "value": {
+              "name": "styleNote",
+              "value": "Short sentences. Plain words."
+            },
+            "replaced": {
+              "device": "win",
+              "updatedAt": 6000,
+              "value": {
+                "name": "styleNote",
+                "value": "Short sentences."
+              }
+            }
+          }
+        }
+      },
+      "choice": {
+        "kind": "dismiss",
+        "id": "settings/styleNote"
+      },
+      "expected": {
+        "live": {
+          "settings": [
+            {
+              "name": "styleNote",
+              "value": "Short sentences. Plain words."
+            }
+          ]
+        },
+        "kept": 0,
+        "entries": {
+          "settings": {
+            "styleNote": {
+              "updatedAt": 9000,
+              "device": "win",
+              "base": 7000,
+              "value": {
+                "name": "styleNote",
+                "value": "Short sentences. Plain words."
+              }
+            }
+          }
+        }
+      },
+      "other": {
+        "platform": "macOS",
+        "device": "mac",
+        "now": 9500,
+        "snapshot": {
+          "settings": [
+            {
+              "name": "styleNote",
+              "value": "Short sentences. Plain words."
+            }
+          ]
+        },
+        "state": {
+          "settings": {
+            "styleNote": {
+              "updatedAt": 7000,
+              "device": "mac",
+              "base": 5000,
+              "value": {
+                "name": "styleNote",
+                "value": "Short sentences. Plain words."
+              },
+              "replaced": {
+                "device": "win",
+                "updatedAt": 6000,
+                "value": {
+                  "name": "styleNote",
+                  "value": "Short sentences."
+                }
+              }
+            }
+          }
+        },
+        "expected": {
+          "live": {
+            "settings": [
+              {
+                "name": "styleNote",
+                "value": "Short sentences. Plain words."
               }
             ]
           },

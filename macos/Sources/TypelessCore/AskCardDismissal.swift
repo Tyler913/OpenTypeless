@@ -7,7 +7,7 @@ import Foundation
 /// answer landed doesn't count). That key or click goes where it was going; nothing but Esc is ever swallowed. With no
 /// input at all, the card goes `idleLifetime` after the answer (or after the last click inside it). A click inside the
 /// card keeps it. The answer stays in History either way. The app feeds it a listen-only monitor's keys and clicks and
-/// a timer's ticks, and closes the card quietly when an input says `close`. Times are seconds on any one clock. The same
+/// a timer's ticks (and scrolls over the card, as `activity`), and closes the card quietly when an input says `close`. Times are seconds on any one clock. The same
 /// as the Windows app's, with shared cases in `testdata/ask-dismiss-cases.json`.
 public struct AskCardDismissal: Equatable, Sendable {
     /// After the answer is complete, how long keys and clicks elsewhere are let be before they close the card.
@@ -90,6 +90,13 @@ public struct AskCardDismissal: Equatable, Sendable {
         guard time >= answeredAt + Self.grace else { return .stays }
         phase = .hidden
         return Outcome(close: true, swallowed: false)
+    }
+
+    /// Something at `time` shows the user is still reading the card, such as a scroll over it (WO-90): the idle clock
+    /// starts again, as with a click inside. It never closes the card.
+    public mutating func activity(at time: TimeInterval) {
+        guard phase == .answered else { return }
+        activeAt = max(activeAt, time)
     }
 
     /// The time is `time`: closes the card once it has had no input for `idleLifetime`.

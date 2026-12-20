@@ -504,9 +504,11 @@ public sealed class ScratchpadWindow : Window
     /// </summary>
     private static StackPanel Row(ScratchpadNote note)
     {
-        // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by.
-        var title = Ui.Text(note.IsBlank ? L("新笔记", "New note") : note.Title, TextRole.Headline,
-                            note.IsBlank ? Ui.Secondary : null, wrap: true);
+        // Up to two lines, the row growing with them (WO-70): a note's title is all there is to find it by. It's the
+        // note's whole first line, which can be a paragraph, so past two lines it's meant to be cut: a preview, listed
+        // apart in trimmed.txt (WO-91), as on macOS.
+        var title = TrimAudit.Expected(Ui.Text(note.IsBlank ? L("新笔记", "New note") : note.Title, TextRole.Headline,
+                                               note.IsBlank ? Ui.Secondary : null, wrap: true));
         title.TextTrimming = TextTrimming.CharacterEllipsis;
         title.MaxLines = 2;
         var stamp = Ui.Text(Formatting.ShortStamp(note.Modified), TextRole.Caption, Ui.Secondary);

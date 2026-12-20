@@ -195,7 +195,8 @@ struct SettingsFileSection: View {
     }
 }
 
-/// General › Settings file › Sync folder (WO-76): the folder picked, and how the last sync went, under the title.
+/// General › Settings file › Sync folder (WO-76): the folder picked, and how the last sync went, under the title and the
+/// buttons, across the row (WO-89), with Review… among the buttons while older versions are kept.
 struct SyncFolderRow: View {
     @ObservedObject private var sync = FolderSync.shared
     @ObservedObject private var settings = AppSettings.shared
@@ -207,11 +208,17 @@ struct SyncFolderRow: View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("同步文件夹", "Sync folder"),
                     subtitle: subtitle(at: context.date),
-                    subtitleLink: keptLink,
                     help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
-                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.")) {
+                            "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it."),
+                    detailBelow: true,
+                    detailHelp: detailHelp(at: context.date)) {
                 HStack(spacing: Sheet.controlGap) {
                     if folder != nil {
+                        // The list of kept versions (WO-86), while there are any (WO-89: a button, not a link in the line).
+                        if keptShown {
+                            Button(L("查看…", "Review…")) { self.showingKept = true }
+                                .help(Self.keptLine(kept.count))
+                        }
                         Button(L("停止同步", "Stop Syncing")) { sync.stopSyncing() }
                         Button(L("更换文件夹…", "Change Folder…")) { choose() }
                     } else {
@@ -230,12 +237,7 @@ struct SyncFolderRow: View {
     /// The versions the last sync kept (WO-86), or the snapshot's sample.
     private var kept: [SyncFolder.KeptVersion] { UISnapshots.syncKeptSample?.versions ?? sync.kept }
 
-    /// "Show", after "1 older version kept", while the last sync went well and kept any (WO-86).
-    private var keptLink: RowLink? {
-        guard keptShown else { return nil }
-        return RowLink(label: L("查看", "Show")) { self.showingKept = true }
-    }
-
+    /// Whether the last sync went well and kept any older versions (WO-86): Review… shows, and the line counts them.
     private var keptShown: Bool {
         guard folder != nil, !kept.isEmpty, case .synced = UISnapshots.syncSample?.status ?? sync.status else { return false }
         return true
@@ -278,8 +280,16 @@ struct SyncFolderRow: View {
         }
         let place = Self.displayPath(folder)
         guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }
-        // "… · 1 older version kept", then the row's "Show" link (WO-86).
+        // "… · 1 older version kept" (WO-86), which Review… opens.
         return place + " · " + line + (keptShown ? " · " + Self.keptLine(kept.count) : "")
+    }
+
+    /// The line's tooltip: the same with the folder's full path (WO-89).
+    private func detailHelp(at now: Date) -> String? {
+        guard let folder, let line = subtitle(at: now) else { return nil }
+        let place = Self.displayPath(folder)
+        guard line.hasPrefix(place) else { return line }
+        return folder.path + line.dropFirst(place.count)
     }
 
     static func displayPath(_ folder: URL) -> String {

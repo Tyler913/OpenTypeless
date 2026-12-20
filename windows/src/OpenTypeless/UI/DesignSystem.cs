@@ -1772,6 +1772,8 @@ internal static class TextFit
 /// macOS' <c>CardRow(icon:)</c>. Every control ends on the same trailing edge, a switch included (WO-37: a
 /// <see cref="ToggleSwitch"/>'s template keeps room for its On/Off text after the track, which left switches 12 px short
 /// of the buttons and lists; <see cref="AlignSwitchEdge"/> takes that room back).
+/// With <see cref="DetailBelow"/> (WO-89: the sync row's folder, status and kept versions), the title and the control share
+/// the first line, and the line runs under both, across the row, wrapping freely up to <see cref="DetailBelowLines"/> lines.
 /// </summary>
 [ContentProperty(Name = nameof(Trailing))]
 public sealed class CardRow : UserControl
@@ -1842,17 +1844,19 @@ public sealed class CardRow : UserControl
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = GridLength.Auto },
             },
-            // The second row holds the control only when it's put under the title (WO-63, see MeasureOverride).
+            // The second row holds the control only when it's put under the title (WO-63, see MeasureOverride); the third,
+            // the line under the title and the control (DetailBelow, WO-89).
             RowDefinitions =
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Star) },
+                new RowDefinition { Height = GridLength.Auto },
                 new RowDefinition { Height = GridLength.Auto },
             },
         };
         Grid.SetColumn(text, 1);
         Grid.SetColumn(_trailing, 2);
         Grid.SetColumnSpan(_highlight.Fill, 3);
-        Grid.SetRowSpan(_highlight.Fill, 2);
+        Grid.SetRowSpan(_highlight.Fill, 3);
         _grid.Children.Add(_highlight.Fill);
         _grid.Children.Add(_tile);
         _grid.Children.Add(text);
@@ -1981,48 +1985,55 @@ public sealed class CardRow : UserControl
     }
 
     private string _subtitleText = "";
-    private (string Label, Action Action)? _subtitleLink;
+
+    /// <summary>The line under the title.</summary>
+    private void ShowSubtitle() => _subtitle.Text = _subtitleText;
+
+    /// <summary>How many lines the line under the title and the control may take (<see cref="DetailBelow"/>, WO-89).</summary>
+    public const int DetailBelowLines = 3;
+
+    private bool _detailBelow;
 
     /// <summary>
-    /// A link after the line under the title, " · " apart: "… · 1 older version kept · Show" (WO-86). Null for none. It
-    /// shows only with a line under the title.
+    /// The line under the title goes under the title and the control both, across the row (WO-89), wrapping between words,
+    /// up to <see cref="DetailBelowLines"/> lines. Set once, when the row is made.
     /// </summary>
-    public (string Label, Action Action)? SubtitleLink
+    public bool DetailBelow
     {
-        get => _subtitleLink;
+        get => _detailBelow;
         set
         {
-            if (_subtitleLink is { } was && value is { } now && was.Label == now.Label)
-            {
-                // The same link: only what it does is new, so the line isn't rebuilt (and a focused link keeps the focus).
-                _subtitleLink = value;
-                return;
-            }
-            if (_subtitleLink is null && value is null) return;
-            _subtitleLink = value;
-            ShowSubtitle();
+            if (!value || _detailBelow) return;
+            _detailBelow = true;
+            _textStack.Children.Remove(_subtitle);
+            _subtitle.TextWrapping = TextWrapping.WrapWholeWords;
+            _subtitle.MaxLines = DetailBelowLines;
+            _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
+            _subtitle.Margin = new Thickness(0, Space.XS, 0, 0);
+            Grid.SetRow(_subtitle, 2);
+            Grid.SetColumn(_subtitle, 1);
+            Grid.SetColumnSpan(_subtitle, 2);
+            _grid.Children.Add(_subtitle);
         }
     }
 
-    /// <summary>The line under the title, as text, or as the text with the link after it.</summary>
-    private void ShowSubtitle()
+    /// <summary>
+    /// The line's tooltip and accessible name, when they aren't the line itself (the sync row's full folder path, WO-89);
+    /// null for none.
+    /// </summary>
+    public string? DetailTip
     {
-        if (_subtitleLink is not { } link || _subtitleText.Length == 0)
+        get => _detailTip;
+        set
         {
-            _subtitle.Text = _subtitleText;
-            return;
+            if (_detailTip == value) return;
+            _detailTip = value;
+            ToolTipService.SetToolTip(_subtitle, string.IsNullOrEmpty(value) ? null : value);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_subtitle, value ?? "");
         }
-        _subtitle.Inlines.Clear();
-        _subtitle.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = _subtitleText + " · " });
-        var hyperlink = new Microsoft.UI.Xaml.Documents.Hyperlink { UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
-        hyperlink.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = link.Label });
-        // The action as it is when clicked (SubtitleLink may give a new one for the same label).
-        hyperlink.Click += (_, _) =>
-        {
-            if (_subtitleLink is { } current) current.Action();
-        };
-        _subtitle.Inlines.Add(hyperlink);
     }
+
+    private string? _detailTip;
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }

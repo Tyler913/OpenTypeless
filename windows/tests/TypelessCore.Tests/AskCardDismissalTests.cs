@@ -49,6 +49,9 @@ public class AskCardDismissalTests
                     case "closed":
                         machine.Closed();
                         break;
+                    case "scroll":
+                        machine.Activity(at);
+                        break;
                     case "key":
                         outcome = machine.KeyElsewhere(at, Flag(step, "escape"), Flag(step, "ask"));
                         break;

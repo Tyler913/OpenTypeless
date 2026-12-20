@@ -479,8 +479,15 @@ public enum SyncFolder {
     /// One sync: this computer's changes since `state`, merged with what the folder holds (`remotes`, the file and any
     /// conflicted copies). The vocabulary takes new terms only up to `vocabularyLimit`, the newest first; the rest stay in
     /// the file, neither added here nor removed there (`Changes.overLimit`).
+    ///
+    /// `dismissals` are the kept versions dismissed here (WO-86, WO-92): "collection/key" with the `updatedAt` of the version
+    /// listed. Each is stamped again as a change made here, with the same value and nothing kept beside it, only when the
+    /// merged entry is still that version. When another computer has changed the entry since (its change is in the folder)
+    /// or it was changed here, the dismissal is dropped: the newer change wins as it would have, and what it keeps, if
+    /// anything, is listed again.
     public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
-                            now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms) -> Plan {
+                            now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms,
+                            dismissals: [String: Int64] = [:]) -> Plan {
         var held = Set<String>()
         for remote in remotes {
             for (collection, entries) in remote {
@@ -497,6 +504,15 @@ public enum SyncFolder {
                   var winner = merged[parts[0]]?[parts[1]], winner.value != value, winner.replaced == nil else { continue }
             winner.replaced = .object(["device": .string(mine.device), "updatedAt": .int(0), "value": value])
             merged[parts[0]]?[parts[1]] = winner
+        }
+        // A Dismiss re-stamps only the version it was made on (WO-92): the newest of all, so no other one is kept beside it.
+        for (id, at) in dismissals {
+            guard let slash = id.firstIndex(of: "/") else { continue }
+            let collection = String(id[..<slash])
+            let key = String(id[id.index(after: slash)...])
+            guard let entry = merged[collection]?[key], entry.updatedAt == at, entry.replaced != nil else { continue }
+            merged[collection]?[key] = Entry(value: entry.value, updatedAt: max(now, entry.updatedAt + 1), device: device,
+                                             base: entry.updatedAt, extra: entry.extra)
         }
         var live: Snapshot = [:]
         var changes = Changes()
@@ -759,23 +775,6 @@ public enum SyncFolder {
             items.append(item)
         }
         result[version.collection] = items
-        return result
-    }
-
-    /// Dismiss: the state with each entry named ("collection/key", by the `updatedAt` of the version listed) stamped again
-    /// as a change made here, with the same value and nothing kept beside it. Being newer, it wins on every computer at the
-    /// next sync, and the kept value goes with the older version. An entry that changed since it was listed, or keeps
-    /// nothing, is left as it is.
-    public static func dismissKept(_ dismissals: [String: Int64], in state: Entries, device: String, now: Int64) -> Entries {
-        var result = state
-        for (id, at) in dismissals {
-            guard let slash = id.firstIndex(of: "/") else { continue }
-            let collection = String(id[..<slash])
-            let key = String(id[id.index(after: slash)...])
-            guard let entry = result[collection]?[key], entry.updatedAt == at, entry.replaced != nil else { continue }
-            result[collection]?[key] = Entry(value: entry.value, updatedAt: max(now, entry.updatedAt + 1), device: device,
-                                             base: entry.updatedAt, extra: entry.extra)
-        }
         return result
     }
 

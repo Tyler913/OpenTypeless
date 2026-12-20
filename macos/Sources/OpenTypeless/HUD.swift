@@ -112,12 +112,11 @@ final class HUDModel: ObservableObject {
     func stopWatchingSound() {
         soundCheck?.cancel()
         soundCheck = nil
-        guard watchedDevice != nil else { return }
+        let watched = watchedDevice != nil
         watchedDevice = nil
-        if silentDevice != nil {
-            silentDevice = nil
-            AppLog.info("hud", "no-sound notice cleared: recording ended")
-        }
+        guard silentDevice != nil else { return }
+        silentDevice = nil
+        if watched { AppLog.info("hud", "no-sound notice cleared: recording ended") }
     }
 
     private func checkSound(level: Float?) {
@@ -140,7 +139,9 @@ final class HUDModel: ObservableObject {
 
     /// "No sound from {device}" ("" for an input without a name).
     static func noSound(from device: String) -> String {
-        device.isEmpty ? L("麦克风没有声音", "No sound from the microphone") : L("\(device) 没有声音", "No sound from \(device)")
+        guard !device.isEmpty else { return L("麦克风没有声音", "No sound from the microphone") }
+        let name = NoSoundWatch.displayName(device)
+        return L("\(name) 没有声音", "No sound from \(name)")
     }
 
     /// For the UI snapshots: the "No sound" line as it shows.
@@ -891,7 +892,6 @@ private struct NoSoundNotice: View {
             Image(systemName: "mic.slash.fill").foregroundStyle(.orange)
             Text(HUDModel.noSound(from: device))
                 .lineLimit(1)
-                .truncationMode(.middle)
             Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
             Button(L("更换", "Change")) { change() }
                 .buttonStyle(.plain)

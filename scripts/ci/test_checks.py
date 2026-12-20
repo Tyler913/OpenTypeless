@@ -173,7 +173,7 @@ class SnapshotChecks(unittest.TestCase):
             self.assertNotEqual(max(r["date"] for r in records), long[0]["date"])
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        self.assertEqual(len(expected_files("en")), 59)
+        self.assertEqual(len(expected_files("en")), 60)
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-"))}
         self.assertEqual(len(resized), 32)
@@ -620,6 +620,17 @@ class SnapshotChecks(unittest.TestCase):
         self.assertGreaterEqual(at, len(rows) // 2, "the row is on General's first screen or near it")
         self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
 
+    def test_no_sound_capsule_is_pictured_by_both_apps(self):
+        # WO-59: the capsule's "No sound from … · Change" line, after the other capsule pictures, in every language.
+        for language in ("en", "zh", "de"):
+            names = inventory(language)
+            self.assertIn("hud-nosound.png", names)
+            self.assertEqual(names.index("hud-nosound.png"), names.index("hud-top.png") + 1)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            self.assertIn('"hud-nosound"', text, path)
+            self.assertGreater(text.index('"hud-nosound"'), text.index('"hud-top"'), path)
+
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
         cs = (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text()
@@ -844,7 +855,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 39)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 40)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

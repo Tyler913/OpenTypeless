@@ -152,6 +152,15 @@ public class LatencyTests
     }
 
     [Fact]
+    public void NoSoundShortensALongDeviceNameInTheMiddle()
+    {
+        Assert.Equal("MacBook Pro Microphone", NoSoundWatch.DisplayName("MacBook Pro Microphone"));
+        Assert.Equal("Microphone A…tion Audio)", NoSoundWatch.DisplayName("Microphone Array (Realtek(R) High Definition Audio)"));
+        Assert.Equal(24, NoSoundWatch.DisplayName("Microphone Array (Realtek(R) High Definition Audio)").Length);
+        Assert.Equal("", NoSoundWatch.DisplayName(""));
+    }
+
+    [Fact]
     public void NoSoundShowsByTheClockWhenNothingArrives()
     {
         var watch = new NoSoundWatch();

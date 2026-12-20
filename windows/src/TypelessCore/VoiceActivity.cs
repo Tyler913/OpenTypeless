@@ -186,6 +186,21 @@ public sealed class NoSoundWatch
     private bool _heard;
 
     /// <summary>
+    /// The input's name as the one-line notice shows it: up to <paramref name="limit"/> characters, a longer one shortened
+    /// in the middle ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay. Counts
+    /// text elements, as Swift counts characters.
+    /// </summary>
+    public static string DisplayName(string device, int limit = 24)
+    {
+        var info = new System.Globalization.StringInfo(device);
+        var count = info.LengthInTextElements;
+        if (count <= limit || limit <= 2) return device;
+        var head = limit / 2;
+        var tail = limit - head - 1;
+        return info.SubstringByTextElements(0, head) + "…" + info.SubstringByTextElements(count - tail, tail);
+    }
+
+    /// <summary>
     /// Takes the level of a block of audio delivered <paramref name="time"/> seconds in, or only the time
     /// (<paramref name="level"/> null: a check by the clock, for a microphone that delivers nothing at all). Says when the
     /// notice should show or go.

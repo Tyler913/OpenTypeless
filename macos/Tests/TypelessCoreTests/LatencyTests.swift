@@ -93,6 +93,13 @@ import Testing
         }
     }
 
+    @Test func noSoundShortensALongDeviceNameInTheMiddle() {
+        #expect(NoSoundWatch.displayName("MacBook Pro Microphone") == "MacBook Pro Microphone")
+        #expect(NoSoundWatch.displayName("Microphone Array (Realtek(R) High Definition Audio)") == "Microphone A…tion Audio)")
+        #expect(NoSoundWatch.displayName("Microphone Array (Realtek(R) High Definition Audio)").count == 24)
+        #expect(NoSoundWatch.displayName("") == "")
+    }
+
     @Test func noSoundShowsByTheClockWhenNothingArrives() {
         var watch = NoSoundWatch()
         #expect(watch.update(level: nil, at: 2.9) == nil)

@@ -139,6 +139,14 @@ public struct NoSoundWatch: Equatable {
 
     public init() {}
 
+    /// The input's name as the one-line notice shows it: up to `limit` characters, a longer one shortened in the middle
+    /// ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay.
+    public static func displayName(_ device: String, limit: Int = 24) -> String {
+        guard device.count > limit, limit > 2 else { return device }
+        let head = limit / 2
+        return String(device.prefix(head)) + "…" + String(device.suffix(limit - head - 1))
+    }
+
     /// Takes the level of a block of audio delivered `time` seconds in, or only the time (`level` nil: a check by the
     /// clock, for a microphone that delivers nothing at all). Says when the notice should show or go.
     public mutating func update(level: Float?, at time: Double) -> Change? {

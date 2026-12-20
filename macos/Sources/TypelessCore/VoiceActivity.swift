@@ -139,12 +139,39 @@ public struct NoSoundWatch: Equatable {
 
     public init() {}
 
-    /// The input's name as the one-line notice shows it: up to `limit` characters, a longer one shortened in the middle
-    /// ("Microphone A…tion Audio)"), so the start and the end that tell devices apart both stay.
-    public static func displayName(_ device: String, limit: Int = 24) -> String {
-        guard device.count > limit, limit > 2 else { return device }
+    /// The input's name as the one-line notice shows it (WO-70): first simplified, then up to `limit` characters, a longer
+    /// one shortened in the middle, so the start and the end that tell devices apart both stay. Simplified means the
+    /// generic words of a Windows endpoint go ("Microphone (Realtek(R) Audio)" is "Realtek Audio"; also "Microphone
+    /// Array (…)", "Headset Microphone (…)", "Mikrofon (…)"), and so do "(R)", "(TM)", "®" and "™". The same as the
+    /// Windows `NoSoundWatch.DisplayName`; checked against testdata/voice-activity-cases.json ("displayName").
+    public static func displayName(_ device: String, limit: Int = 32) -> String {
+        let simplified = simplifiedName(device)
+        let name = simplified.isEmpty ? device : simplified
+        guard name.count > limit, limit > 2 else { return name }
         let head = limit / 2
-        return String(device.prefix(head)) + "…" + String(device.suffix(limit - head - 1))
+        return String(name.prefix(head)) + "…" + String(name.suffix(limit - head - 1))
+    }
+
+    /// The generic words a device's name is wrapped in, longest first, so "Microphone Array (X)" isn't read as
+    /// "Microphone" followed by "Array (X)".
+    static let genericNames = ["Headset Microphone", "Headsetmikrofon", "Microphone Array", "Mikrofonarray", "Microphone",
+                               "Mikrofon"]
+
+    static func simplifiedName(_ device: String) -> String {
+        var name = device.trimmingCharacters(in: .whitespaces)
+        for generic in genericNames {
+            guard let range = name.range(of: generic, options: [.anchored, .caseInsensitive]) else { continue }
+            let rest = name[range.upperBound...].trimmingCharacters(in: .whitespaces)
+            if rest.count > 2, rest.hasPrefix("("), rest.hasSuffix(")") {
+                let inner = String(rest.dropFirst().dropLast()).trimmingCharacters(in: .whitespaces)
+                if !inner.isEmpty { name = inner }
+            }
+            break
+        }
+        for mark in ["(R)", "(TM)", "®", "™"] {
+            name = name.replacingOccurrences(of: mark, with: "", options: .caseInsensitive)
+        }
+        return name.split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
     }
 
     /// Takes the level of a block of audio delivered `time` seconds in, or only the time (`level` nil: a check by the

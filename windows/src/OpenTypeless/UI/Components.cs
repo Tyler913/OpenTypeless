@@ -656,7 +656,7 @@ public static class SetupSteps
 /// <summary>
 /// Home's first-run checklist (round 9): "Get started" with "1 of 4" and a 20 px progress ring, then a row of 32 per
 /// step: a 16 px mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the
-/// title, and its button. The items are the existing setup issues plus the try step; Home builds them.
+/// title (on up to two lines), and its button. The items are the existing setup issues plus the try step; Home builds them.
 /// </summary>
 public sealed class SetupChecklist : UserControl
 {
@@ -714,8 +714,11 @@ public sealed class SetupChecklist : UserControl
     {
         var mark = Mark(item.State);
         var title = Ui.Text(item.Title, TextRole.Body, item.State == StepState.Done ? Ui.Secondary : Ui.Primary);
-        title.MaxLines = 1;
+        // Two lines (WO-63): "Aucune clé API pour OpenRouter" was cut at every size.
+        title.MaxLines = 2;
+        title.TextWrapping = TextWrapping.WrapWholeWords;
         title.TextTrimming = TextTrimming.CharacterEllipsis;
+        title.Margin = new Thickness(0, Space.XS, 0, Space.XS);
         title.VerticalAlignment = VerticalAlignment.Center;
         var row = new Grid
         {

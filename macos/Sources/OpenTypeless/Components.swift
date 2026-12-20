@@ -622,8 +622,8 @@ enum SetupStep: CaseIterable {
 }
 
 /// Home's first-run checklist (round 9): "Get started" with a progress ring and "1 of 4", then a row of 32 per step: a
-/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title, and
-/// its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
+/// 16 pt mark (an ink check when done, a warning dot when it blocks dictation, an empty ring otherwise), the title (on
+/// up to two lines), and its small button. The items are the existing `SetupIssue`s plus the try step; Home builds them.
 struct SetupChecklist: View {
     enum StepState { case done, blocking, todo }
 
@@ -656,7 +656,10 @@ struct SetupChecklist: View {
                     Text(item.title)
                         .textStyle(.body)
                         .foregroundStyle(item.state == .done ? HierarchicalShapeStyle.secondary : HierarchicalShapeStyle.primary)
-                        .lineLimit(1)
+                        // Two lines (WO-63): "Kein API-Schlüssel für OpenRouter" was cut at every size.
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.vertical, Space.xs)
                     Spacer(minLength: Space.s)
                     if item.state != .done, let title = item.actionTitle, let action = item.action {
                         Button(title, action: action).controlSize(.small)

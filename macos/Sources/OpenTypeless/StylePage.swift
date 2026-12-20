@@ -668,6 +668,17 @@ private struct VocabularyList<Transfer: View>: View {
     }
 }
 
+/// The one delete glyph of the page (WO-63: learned terms and snippets had a filled ⊗ beside the vocabulary's ✕): a
+/// small semibold ✕ in a 16 pt square, hit anywhere in it.
+private struct RemoveGlyph: View {
+    var body: some View {
+        Image(systemName: "xmark")
+            .font(.icon(IconSize.small, weight: .semibold))
+            .frame(width: IconSize.medium, height: IconSize.medium)
+            .contentShape(Rectangle())
+    }
+}
+
 /// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, faint at rest (it is the row's only control,
 /// round-11a judge) and full while the pointer is over the row.
 private struct VocabularyRow: View {
@@ -677,12 +688,7 @@ private struct VocabularyRow: View {
 
     var body: some View {
         CardRow(title: term) {
-            Button(action: onRemove) {
-                Image(systemName: "xmark")
-                    .font(.icon(IconSize.small, weight: .semibold))
-                    .frame(width: IconSize.medium, height: IconSize.medium)
-                    .contentShape(Rectangle())
-            }
+            Button(action: onRemove) { RemoveGlyph() }
             .buttonStyle(.plain)
             .foregroundStyle(Sheet.secondary)
             .opacity(hovering ? 1 : VocabularyRow.restOpacity)
@@ -782,8 +788,8 @@ private struct SnippetRow: View {
                     .buttonStyle(.borderless).foregroundStyle(.secondary)
                     .help(L("编辑快捷短语", "Edit snippet"))
                     .accessibilityLabel(L("编辑快捷短语", "Edit snippet"))
-                Button(action: onDelete) { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                Button(action: onDelete) { RemoveGlyph() }
+                    .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
                     .help(L("删除", "Delete"))
                     .accessibilityLabel(L("删除", "Delete"))
             }
@@ -880,8 +886,8 @@ private struct LearnedTermRow: View {
                 subtitle: L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", "))) {
             HStack(spacing: Space.s) {
                 Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
-                Button(action: onForget) { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless).foregroundStyle(.secondary)
+                Button(action: onForget) { RemoveGlyph() }
+                    .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
                     .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
                     .accessibilityLabel(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))
             }

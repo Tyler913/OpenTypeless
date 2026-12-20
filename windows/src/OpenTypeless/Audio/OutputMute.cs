@@ -122,14 +122,29 @@ public sealed class OutputMute
         return paused;
     }
 
-    /// <summary>Resumes what <paramref name="pausing"/> paused, once it's done, unless the speaker played or stopped it meanwhile.</summary>
+    /// <summary>How long a paused app may take to say it's paused before it's left alone (round 13c SF-2).</summary>
+    private static readonly TimeSpan PauseSettle = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Resumes what <paramref name="pausing"/> paused, once it's done, unless the speaker played or stopped it meanwhile.
+    /// An app that agreed to pause may not have switched yet when a short recording ends (still Playing or Changing):
+    /// it's given up to <see cref="PauseSettle"/> in all, asked every 100 ms, and resumed only once it reads Paused.
+    /// </summary>
     private static async Task Resume(Task<List<GlobalSystemMediaTransportControlsSession>> pausing)
     {
+        var settle = System.Diagnostics.Stopwatch.StartNew();
         foreach (var session in await pausing)
         {
             try
             {
                 var playback = session.GetPlaybackInfo();
+                while (playback.PlaybackStatus is GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing
+                           or GlobalSystemMediaTransportControlsSessionPlaybackStatus.Changing
+                       && settle.Elapsed < PauseSettle)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100));
+                    playback = session.GetPlaybackInfo();
+                }
                 if (playback.PlaybackStatus != GlobalSystemMediaTransportControlsSessionPlaybackStatus.Paused
                     || !playback.Controls.IsPlayEnabled) continue;
                 await session.TryPlayAsync();

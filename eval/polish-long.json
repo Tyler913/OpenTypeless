@@ -1,0 +1,490 @@
+[
+  {
+    "id": "long-zh-weekly",
+    "input": "嗯，那我先说一下这周的情况啊。就是那个，登录模块我们这周基本上是重写完了，原来那个用的是老的 session 方案，然后现在换成了 token 的方式，嗯，测试那边小王已经跑过一轮了，主要的问题就是那个刷新 token 的时候会偶尔掉线，这个我们还在查。然后第二个事情是支付这块，支付这块其实比较麻烦，因为那个第三方的接口文档写得不太清楚，我们跟他们的技术对接了两次，嗯，第一次是上周二，第二次是这周一，那个他们那边的人说下个月会出新版的文档，但是我们这边等不了那么久，所以我的想法是先按现在的文档做，然后留一个适配层，等他们新版出来了再改。嗯，然后第三个是关于发版的时间。我们原来定的是下周三发版，然后那个测试那边说时间有点紧，所以我跟产品那边商量了一下，呃，大家应该都知道产品那边一直比较着急，因为那个市场部那边已经在准备宣传了，他们希望越早越好，但是我觉得质量还是要放在第一位，所以就是说我们还是要给测试留够时间，这个我觉得大家应该没有意见。然后就是那个具体的日期，不对，我刚才说错了，我们原来定的不是下周三，是下周二，然后现在改成下周五发版，就是往后推了三天。这个产品那边已经同意了。嗯，然后第四个事情是人员的问题，就是那个小李下个月要休产假，她手上的那个报表模块需要有人接，我想的是让小张来接，因为小张之前也做过类似的东西，比较熟悉，然后小李走之前会花一周的时间跟小张交接，交接的文档会放在那个共享盘里面。然后还有就是那个服务器的费用，嗯，这个月的账单出来了，比上个月多了大概百分之三十，主要是因为那个日志存得太多了，我们之前没有设置自动清理，所以就是一直在累积，然后我已经让运维那边加了一个规则，就是日志只保留三十天，超过三十天的就自动删掉，这样下个月应该就能降下来。嗯，最后一个事情就是年底的团建，那个行政那边问我们想去哪里，然后有几个选项，一个是去郊区的温泉，一个是去市里吃顿饭然后唱歌，还有一个是去爬山，我个人是比较倾向于温泉的，但是大家可以投个票，那个投票的链接我会发到群里面，嗯，大家这周五之前投一下就行。嗯，然后，那个，差不多就这些吧，大家还有什么问题的话可以现在提，没有的话我们今天就先到这里。",
+    "mustContain": [
+      "小张",
+      "温泉"
+    ],
+    "anyOf": [
+      [
+        "下周五",
+        "下星期五"
+      ],
+      [
+        "三十天",
+        "30天",
+        "30 天"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯",
+      "下周三发版"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-zh-trip",
+    "input": "那个我跟你说一下下个月去深圳出差的安排啊。嗯，我们是十二号出发，坐早上八点的高铁，从广州南站走，大概半个小时就到深圳北了，然后到了之后先去酒店放东西，酒店订的是福田那边的，离客户的公司比较近，走路大概十分钟。然后十二号下午两点是第一个会，是跟客户的技术团队开的，主要是讲一下我们的方案，那个方案的PPT我这周会做完，然后发给你看一下，你帮我看看有没有什么问题。嗯，这个会大概开两个小时，开完之后我们可以在附近吃个饭，然后晚上回酒店再准备一下第二天的东西。十三号上午是跟他们的采购开会，这个会比较重要，因为要谈价格，嗯，我们的底线是不能低于报价的百分之八十五，这个你心里要有数，然后如果他们压得太狠的话，我们可以考虑在服务期上让一点，比如说把免费维护从一年延长到两年，但是价格上尽量不要再降了。然后十三号下午是空的，我本来想的是去拜访一下另外一个潜在的客户，就是那个做无人机的公司，但是他们那边还没有回复我，所以不一定能去成，如果去不成的话，我们下午就可以早点回来。哦对了，回程的票，嗯，我订的是十四号下午四点的，呃，不是，是十三号晚上七点的，因为十四号我这边还有别的事情，所以就提前一天回来了，这个你也注意一下，不要订成十四号的了。然后费用的话，那个交通和住宿公司都可以报销，吃饭的话每天有一百五的标准，超过的部分要自己出，然后发票一定要记得开，开公司的抬头，抬头和税号我会发到你微信上面。嗯，还有就是那个，深圳那几天好像会下雨，你记得带把伞，然后客户那边比较正式，最好穿得正式一点，衬衫什么的，不用打领带，但是不要穿T恤和短裤。嗯，差不多就这些，有什么问题你随时问我。",
+    "anyOf": [
+      [
+        "十三号晚上七点",
+        "13号晚上7点",
+        "13 号晚上 7 点",
+        "13号晚上七点",
+        "十三号晚上7点"
+      ],
+      [
+        "百分之八十五",
+        "85%"
+      ],
+      [
+        "一百五",
+        "150"
+      ]
+    ],
+    "mustNotContain": [
+      "十四号下午四点",
+      "呃，",
+      "14号下午4点",
+      "14 号下午 4 点"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-zh-list",
+    "input": "帮我记一下这次装修要买的东西啊，嗯，分几类吧。第一类是厨房的，厨房要买的有抽油烟机，然后燃气灶，然后那个洗碗机，洗碗机要买嵌入式的，宽度是六十厘米的，然后还有水槽和水龙头，水槽要买单槽的，大一点的那种。第二类是卫生间的，卫生间要买马桶，马桶要买那种带冲洗功能的智能马桶，嗯，然后是淋浴的花洒，还有浴室柜，浴室柜要八十厘米的，然后还有镜子，镜子最好是带灯的，还有那个，就是浴霸，浴霸要买风暖的，不要那种灯暖的，灯暖的太刺眼了。嗯，第三类是客厅的，客厅主要是沙发和电视柜，沙发的话要三人位的，颜色要浅灰色的，嗯，然后电视柜要两米长的，然后电视是之前就有的，不用买，然后那个窗帘，窗帘客厅要买遮光的，啊不对，窗帘不算客厅的，窗帘是每个房间都要的，单独列一类吧。那第四类就是窗帘，客厅、主卧、次卧都要，客厅和主卧要遮光的，次卧的话普通的就行，因为次卧是书房，白天用得多。然后第五类是卧室的，主卧要一张一米八的床，然后床垫要买偏硬一点的，然后衣柜是定制的，已经跟木工师傅说好了，不用另外买，次卧的话就是一张书桌和一把椅子，椅子要买人体工学的，嗯，因为我要在那里工作，坐得比较久。嗯，最后就是灯，灯的话全屋都用无主灯的设计，就是筒灯和射灯，然后那个色温统一用四千K的，不要太黄也不要太白。差不多就这些，你帮我整理成一个清单吧。",
+    "layout": "structured",
+    "mustContain": [
+      "洗碗机",
+      "风暖",
+      "遮光",
+      "人体工学"
+    ],
+    "anyOf": [
+      [
+        "四千K",
+        "4000K",
+        "4000 K",
+        "4,000K"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯"
+    ],
+    "listItems": [
+      5,
+      60
+    ]
+  },
+  {
+    "id": "long-zh-story",
+    "input": "嗯，我想写一下我们家那只猫的故事，就是那个，它是三年前我们在小区楼下捡到的，当时它特别小，大概也就两个月大，然后下着雨，它就缩在那个垃圾桶旁边，叫得特别可怜。我女儿看到了就非要带回家，我本来是不太同意的，因为我们家之前没养过宠物，我也不太懂怎么照顾，但是看她哭得那么厉害，就心软了。然后带回家之后，第一件事就是带它去宠物医院检查，医生说它有点营养不良，然后耳朵里面有螨虫，开了一些药，嗯，我们就每天给它滴耳朵，喂它吃羊奶粉，大概过了一个月它就胖起来了，然后毛也变得特别亮。我们给它取名叫豆豆，因为它身上是黑白的，就像那个，嗯，就像黑豆和白豆混在一起一样，然后我女儿说叫豆豆，大家都觉得挺好的，就叫豆豆了。豆豆特别黏人，每天早上六点就来叫我起床，呃，不是六点，是五点半，比闹钟还准，就在我脸上踩来踩去，然后我起来给它倒了猫粮它才消停。然后晚上我下班回家的时候，它会在门口等着，听到钥匙的声音就跑过来，那个样子特别像小狗。嗯，去年的时候豆豆生过一次病，就是突然不吃东西了，然后一直趴着不动，我们吓坏了，赶紧带它去医院，医生说是肠胃炎，住了三天院，花了大概两千多块钱，那几天我女儿每天放学都要去医院看它，回来就哭，说怕豆豆死掉。还好后来治好了，现在又活蹦乱跳的。现在豆豆已经三岁了，体重有六公斤，医生说有点胖了，要控制饮食，所以我们现在每天只给它喂两次，然后零食也减少了，嗯，它好像不太高兴，每天都在厨房门口转来转去，但是为了它的健康也没办法。我觉得养了豆豆之后我们家变得更热闹了，然后我女儿也变得更有责任心了，每天都会主动给它换水、铲屎，嗯，这个是我没想到的。",
+    "mustContain": [
+      "豆豆"
+    ],
+    "anyOf": [
+      [
+        "五点半",
+        "5点半",
+        "5:30",
+        "5 点半"
+      ],
+      [
+        "两千",
+        "2000",
+        "2,000"
+      ],
+      [
+        "六公斤",
+        "6公斤",
+        "6 公斤"
+      ]
+    ],
+    "mustNotContain": [
+      "六点就来",
+      "呃",
+      "6点就来"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ],
+    "paragraphs": [
+      2,
+      12
+    ]
+  },
+  {
+    "id": "long-zh-email",
+    "input": "帮我写一封邮件给陈经理，嗯，就是关于那个合同续签的事情。陈经理您好，嗯，我们的合同是明年一月三十一号到期，然后我们这边是希望继续合作的，所以想跟您这边沟通一下续签的事情。嗯，首先是价格方面，今年因为那个原材料涨价，我们的成本上涨了大概百分之十二，所以明年的单价我们想上调百分之八，这个已经是我们尽量控制之后的结果了，希望您能理解。然后如果您那边的采购量能够达到每个月五千件以上的话，我们可以给到百分之三的折扣，这样实际上涨幅度就只有百分之五左右。然后第二个是交货期，嗯，今年有几批货因为物流的问题延误了，这个我们非常抱歉，然后明年我们会换一家物流公司，同时在您那边的城市设立一个中转仓库，这样交货期可以从现在的十五天缩短到七天，呃，七天是我们的目标，合同上我们可以写十天，这样比较稳妥，然后实际上我们会尽量在七天之内送到。嗯，第三个是付款方式，现在是货到之后六十天付款，我们希望能改成四十五天，因为我们这边的资金压力也比较大，嗯，如果您那边觉得四十五天有困难的话，我们也可以商量。最后就是合同期限，我们建议这次签两年，嗯，这样双方都比较稳定，然后价格的话第二年可以根据原材料的情况再调整一次，调整的幅度不超过百分之五。嗯，另外还有一个事情想跟您沟通一下，就是包装的问题。今年有客户反映我们的包装箱在运输过程中容易破损，嗯，所以明年我们会把包装箱从三层瓦楞纸换成五层的，然后每箱的数量从五十件减少到四十件，这样箱子不会太重，搬运的时候也不容易摔。这个改动会让包装成本增加一点，但是这部分我们自己承担，不会加到单价里面。然后就是质量检验，嗯，我们明年会在出厂前增加一道抽检，抽检的比例是百分之五，然后每批货都会附上检验报告，您那边收货的时候可以对照着看，如果发现有问题的话，我们会在三个工作日之内给您换货或者退款。嗯，以上是我们的一些想法，您看什么时候方便，我们可以约个时间当面聊一下，下周二或者下周四下午都可以，嗯，期待您的回复，谢谢。落款写我的名字就行。",
+    "layout": "email",
+    "mustContain": [
+      "陈经理"
+    ],
+    "anyOf": [
+      [
+        "百分之八",
+        "8%"
+      ],
+      [
+        "五千件",
+        "5000件",
+        "5,000件",
+        "5000 件",
+        "5,000 件"
+      ],
+      [
+        "十天",
+        "10天",
+        "10 天"
+      ],
+      [
+        "四十五天",
+        "45天",
+        "45 天"
+      ],
+      [
+        "两年",
+        "2年",
+        "2 年"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯"
+    ],
+    "length": [
+      0.6,
+      1.15
+    ]
+  },
+  {
+    "id": "long-zh-lecture",
+    "input": "好，那我们今天来讲一下傅里叶变换。嗯，首先我们要知道傅里叶变换是干什么的，简单来说就是把一个信号从时域转换到频域，就是说原来我们看的是信号随时间怎么变化，然后变换之后我们看的是这个信号里面包含了哪些频率的成分，每个频率的成分有多大。那为什么要这么做呢，嗯，因为很多时候在时域里面看不出来的东西，在频域里面一下就看出来了。比如说一段音乐，你在时域里面看就是一堆波形，上上下下的，什么也看不出来，但是你做一个傅里叶变换，就能看到这段音乐里面有哪些音，比如说有四百四十赫兹的A音，然后有它的倍频，八百八十赫兹，一千三百二十赫兹这些。嗯，然后傅里叶变换的公式，就是那个，X of f 等于从负无穷到正无穷积分，x of t 乘以 e 的负 j 二 pi f t 次方，d t。这个公式大家要记住，期末考试肯定会考。然后离散傅里叶变换，也就是DFT，就是把这个积分换成求和，因为我们在计算机里面处理的都是离散的采样点，嗯，DFT的计算复杂度是 N 的平方，不对，我说一下，DFT直接算的话复杂度是 N 的平方，然后快速傅里叶变换，FFT，可以把复杂度降到 N log N，这个是一个非常大的提升，比如说 N 等于一百万的时候，N 的平方是一万亿，N log N 大概是两千万，差了五万倍。嗯，FFT的基本思想就是分治，就是把一个长度为N的DFT拆成两个长度为N除以二的DFT，一个是偶数下标的，一个是奇数下标的，然后再把它们合起来，这样递归下去，就能得到N log N的复杂度。这个就是著名的Cooley-Tukey算法，是一九六五年提出来的。嗯，然后下节课我们会讲窗函数，就是为什么要加窗，加什么窗，汉宁窗、汉明窗这些，大家回去可以先预习一下课本的第五章。嗯，那个作业的话，这周的作业是课本第四章的习题三、五、八，下周一之前交，然后交到那个课程网站上面就行，好，今天就到这里。",
+    "mustContain": [
+      "N log N",
+      "Cooley-Tukey"
+    ],
+    "anyOf": [
+      [
+        "四百四十赫兹",
+        "440赫兹",
+        "440 赫兹",
+        "440Hz",
+        "440 Hz"
+      ],
+      [
+        "一九六五",
+        "1965"
+      ],
+      [
+        "第五章",
+        "第5章",
+        "第 5 章"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯"
+    ],
+    "length": [
+      0.65,
+      1.1
+    ]
+  },
+  {
+    "id": "long-zh-plan",
+    "input": "我想规划一下明年的学习计划，嗯，你帮我整理一下。首先是专业课方面，明年上半年我要上的课有数字信号处理、计算机体系结构，还有那个操作系统，然后下半年是嵌入式系统和VLSI设计。嗯，这几门课里面我觉得最难的应该是体系结构和VLSI，所以这两门课我要提前预习，寒假的时候先把体系结构那本书的前五章看完，就是那个Hennessy和Patterson写的那本。然后第二个是实习，嗯，明年夏天我想找一个FPGA相关的实习，所以从现在开始就要准备了，首先是简历要更新，把今年做的那个ASIC的项目加上去，然后要刷一些面试题，主要是数字电路和Verilog的，嗯，我计划每周刷十道题，然后每个月做一次模拟面试，模拟面试可以找学长帮忙，呃，每周十道太多了，我上学期的时候课也很多，还是每周五道吧，然后寒假的时候可以多刷一点，每天两道。然后第三个是英语，嗯，我想明年考一下GRE，虽然不一定读研，但是先考了放着，GRE的话我打算暑假实习结束之后开始准备，准备三个月，然后十二月份考。嗯，第四个是运动，今年运动太少了，体重涨了五斤，明年要坚持每周跑步三次，每次五公里，然后周末的时候去游泳。最后就是那个个人项目，嗯，我想做一个自己的小芯片，就是从RTL写到版图，走一遍完整的流程，用开源的工具，比如说OpenLane这些，这个可以作为一个长期的项目，每个月推进一点。嗯，就这些吧，你帮我整理成一个清单，按照优先级排一下。",
+    "layout": "structured",
+    "mustContain": [
+      "GRE",
+      "OpenLane"
+    ],
+    "anyOf": [
+      [
+        "五道",
+        "5 道",
+        "5道"
+      ],
+      [
+        "五公里",
+        "5公里",
+        "5 公里"
+      ]
+    ],
+    "mustNotContain": [
+      "每周十道",
+      "嗯",
+      "每周10道",
+      "每周 10 道"
+    ],
+    "listItems": [
+      4,
+      40
+    ]
+  },
+  {
+    "id": "long-en-standup",
+    "input": "Okay so um quick update from my side for the week. So the main thing I worked on was the export feature, the one where users can download their history as a CSV file. Um, that is basically done, I opened the pull request on Tuesday and Priya reviewed it on Wednesday, and she had a couple of comments, mostly about how we handle really large files, like if someone has more than fifty thousand entries the browser kind of freezes, so I changed it to stream the file in chunks instead of building the whole thing in memory first. That seems to work much better now, I tested it with about two hundred thousand rows and it took maybe eight seconds which I think is fine. Uh, the second thing is the bug with the date picker on Safari. So what happens is when you pick a date in a different time zone it shifts by one day, and that is because we were converting to UTC too early. I have a fix for that but I have not pushed it yet because I want to write a few more tests first, especially around daylight saving time, because that is where these things usually break. Um, I should have that up by Monday. Then the third thing, and this one I need some help with, is the onboarding emails. So marketing wants us to send three emails over the first week, one on day one, one on day three and one on day seven, and they want to be able to change the text without asking us every time. So I was thinking we could store the templates in the database and build a small admin page for it, but that is probably two weeks of work, actually no, scratch that, I talked to Marcus yesterday and he said we already have a template system from the old newsletter feature, so we can just reuse that, which brings it down to maybe three or four days. So I will start on that next week once the date picker fix is merged. Um, one more thing on the export feature actually. A few people asked whether we could also support Excel files, not just CSV, and I looked into it a bit. There is a library we could use, but it adds about four hundred kilobytes to the bundle, which is a lot for something most people will not use. So my suggestion is that we keep CSV as the only format for now, and if more people ask for it we can revisit it next quarter. Excel opens CSV files anyway, so it is not like people are completely stuck. Oh, and also, the performance numbers from last week. So after the caching change we shipped, the average page load went from about two point four seconds to one point six seconds, which is great, but the ninety fifth percentile barely moved, it is still around five seconds. I think that is mostly people on slow connections loading the dashboard for the first time, when nothing is cached yet. I want to look into that after the onboarding emails, maybe by lazy loading the charts at the bottom of the dashboard, since most people never scroll down to them anyway. Um, let me think, what else. Oh right, I will be out on Friday the nineteenth, I have a dentist appointment in the morning and then I am just taking the rest of the day off, so if anything urgent comes up please ping Priya instead of me. And the last thing is the on call rotation, I am on call starting the twenty second for one week, so I will not be able to take on any big new tasks that week, mostly just bug fixes and small stuff. Um, yeah, I think that is it from me. Any questions? No? Okay cool, thanks everyone.",
+    "mustContain": [
+      "CSV",
+      "Safari",
+      "Marcus",
+      "Priya"
+    ],
+    "anyOf": [
+      [
+        "nineteenth",
+        "19th"
+      ],
+      [
+        "twenty second",
+        "twenty-second",
+        "22nd"
+      ]
+    ],
+    "mustNotContain": [
+      "two weeks of work",
+      " um ",
+      "Um,"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-en-letter",
+    "input": "Write this as an email to my landlord, his name is Mr. Thompson. Um, hi Mr. Thompson, I hope you are doing well. I am writing about a few things in the apartment that need some attention, and also about the lease renewal. So first, the kitchen faucet has been leaking for about two weeks now. It started as a slow drip but now it is pretty constant, and I put a bowl under the sink because water was getting into the cabinet. I think the cabinet floor might already be a bit damaged, so it would be great if someone could take a look soon, ideally this week if possible. Second, the heating in the bedroom is not working properly. The radiator gets warm but never really hot, and at night the room goes down to about sixteen degrees, which is quite cold. The living room radiator is fine though, so it might just be air in the system or something like that, I am not sure. Um, third, and this is less urgent, one of the windows in the living room does not close all the way, there is a small gap at the top and you can feel the draft. I tried pushing it closed harder and also checked if anything was stuck in the track, but I could not see anything, so I think the frame itself might be a little warped. It is not a big problem right now, but in January and February it will probably make the living room colder, and it might make the heating bill higher too. Also, while I am writing, the smoke detector in the hallway has started beeping every few minutes, which usually means the battery is low. I can replace the battery myself if that is easier for you, I just wanted to check first whether it is a battery model or a wired one, because I do not want to take it apart if it is connected to the building system. Uh, so for access, I am usually home after six on weekdays and anytime on the weekend, and if you need to come in while I am at work that is fine too, just let me know the day before so I can move some things out of the way. Now about the lease. My current lease ends on March thirty first and I would like to renew for another year. I saw in your last email that the rent would go up to two thousand one hundred, um, sorry, it was two thousand and fifty, not two thousand one hundred, and I wanted to ask if there is any flexibility on that, since I have been here for three years now and have always paid on time. If the increase has to stay, I understand, but I would really appreciate it if we could keep it at two thousand. Either way, I am happy to sign the renewal by the end of February. Thank you so much for your help, and please let me know when someone can come by for the repairs. Best regards, and just sign it with my name.",
+    "layout": "email",
+    "mustContain": [
+      "Thompson",
+      "faucet",
+      "March"
+    ],
+    "anyOf": [
+      [
+        "two thousand",
+        "2,000",
+        "$2,000",
+        "2000"
+      ],
+      [
+        "sixteen",
+        "16"
+      ],
+      [
+        "two thousand and fifty",
+        "2,050",
+        "2050"
+      ]
+    ],
+    "mustNotContain": [
+      "two thousand one hundred",
+      "Um,",
+      "Uh,",
+      "2,100",
+      "2100"
+    ],
+    "length": [
+      0.6,
+      1.15
+    ]
+  },
+  {
+    "id": "long-mixed-review",
+    "input": "嗯，我来过一下这个 PR 的 review 意见啊。首先是那个 auth middleware，就是你把那个 token 的校验放到了 controller 里面，这个我觉得不太好，因为每个 controller 都要写一遍，嗯，建议还是放到 middleware 里面统一处理，然后 controller 里面只拿 user 的信息就行了。然后第二个是那个 database 的 query，你在 for loop 里面每次都去查一次数据库，这个就是典型的 N plus one 问题，嗯，数据量小的时候看不出来，但是一旦用户多了就会特别慢，建议你改成一次性用 IN 查出来，或者用 join。第三个是 error handling，嗯，你有好几个地方是直接 catch 了 exception 然后什么都不做，这个很危险，出了问题我们完全不知道，至少要打个 log，然后最好是往上抛，让上层去处理。嗯，然后第四个是 unit test，你这个 PR 加了大概五百行代码，但是测试只有两个，覆盖率太低了，我们的要求是新代码至少要百分之八十的覆盖率，呃，不是百分之八十，我记错了，我们的要求是百分之七十，但是你现在估计连百分之三十都不到，所以还是要补一些测试，特别是那个边界情况，比如说 token 过期了，或者 user 不存在的情况。嗯，第五个是一些小问题，就是 naming 的问题，有几个变量名叫 data、temp、result 这种，太笼统了，建议改成更有意义的名字，比如说 userList、expiredTokens 这种。然后还有就是那个 magic number，你写了一个 3600，我猜是一个小时的秒数，建议定义成一个常量，叫 TOKEN_TTL_SECONDS 之类的。然后整体来说思路是对的，就是一些细节需要改一下，嗯，你改完之后再 request 我 review 一下就行，不着急，这周五之前改完就可以，因为我们下周一要 merge 到 main 上面。",
+    "mustContain": [
+      "middleware",
+      "TOKEN_TTL_SECONDS",
+      "3600"
+    ],
+    "anyOf": [
+      [
+        "N plus one",
+        "N+1",
+        "N + 1"
+      ],
+      [
+        "百分之七十",
+        "70%"
+      ]
+    ],
+    "mustNotContain": [
+      "百分之八十的覆盖率",
+      "嗯",
+      "80%的覆盖率",
+      "80% 的覆盖率"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-mixed-research",
+    "input": "嗯，我总结一下我这周看的几篇 paper。第一篇是那个 FlashAttention，嗯，它的核心想法就是减少 GPU 的 HBM 和 SRAM 之间的数据搬运，因为 attention 计算的瓶颈其实不是计算量，而是 memory bandwidth，所以它用了 tiling 的方法，把 Q K V 切成小块，在 SRAM 里面算完再写回去，这样就不用把那个 N 乘 N 的 attention matrix 写到 HBM 里面了。然后效果的话，嗯，在 GPT-2 上面训练速度快了大概三倍，然后 memory 从 N 的平方降到了线性。第二篇是那个 vLLM 的 PagedAttention，它解决的是 inference 时候 KV cache 的内存浪费问题，嗯，传统的方法是给每个 request 预留一大块连续的内存，但是实际上用不了那么多，所以浪费很严重，然后 PagedAttention 借鉴了操作系统里面虚拟内存分页的思想，把 KV cache 切成固定大小的 block，按需分配，这样内存利用率可以到百分之九十六以上，呃，等一下，我看错了，论文里说的是浪费率降到百分之四以下，就是利用率大概是百分之九十六，嗯，这两个说法其实是一样的，但是原文是用浪费率来说的，你记的时候按原文的说法记。然后 throughput 比 HuggingFace 的 baseline 提高了十四到二十四倍。第三篇是 speculative decoding，嗯，就是用一个小模型先猜几个 token，然后大模型一次性验证，如果猜对了就直接接受，猜错了就从错的地方重新开始，这样可以在不改变输出分布的情况下加速，论文里说能快两到三倍。嗯，这三篇我觉得对我们的项目最有用的是第二篇，因为我们现在的瓶颈就是 inference 的时候内存不够，batch size 开不大，所以下周我想试一下把 vLLM 集成进来，看看效果怎么样。然后第一篇和第三篇可以先放一放，等我们后面做训练优化的时候再看。",
+    "mustContain": [
+      "FlashAttention",
+      "PagedAttention",
+      "vLLM"
+    ],
+    "anyOf": [
+      [
+        "百分之四",
+        "4%"
+      ],
+      [
+        "十四到二十四倍",
+        "14到24倍",
+        "14 到 24 倍",
+        "14-24倍",
+        "14–24 倍",
+        "14～24倍"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯",
+      "呃"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-mixed-chat",
+    "input": "嗯，你帮我回一下这个消息啊，就是跟小刘说一下周末聚会的事。那个，小刘，周末聚会我这边确定了啊，时间是周六晚上六点半，地点是我们上次去的那家烤肉店，就是那个在 Lululemon 旁边的那家，嗯，名字我忘了，反正你知道的。然后人数的话，目前确定的有八个人，就是我、你、阿杰、Amy、小美、老王、还有阿杰的女朋友和 Amy 的男朋友，嗯，然后 Kevin 说他可能来，但是要看他那天加不加班，所以先按八个人订，如果 Kevin 来的话再加一个位子。然后费用的话就 AA 吧，大概每个人一百五左右，嗯，我先付，然后吃完之后大家转给我就行，我会在群里发一个收款码。然后还有一个事情，就是那天是老王的生日，嗯，我们想给他一个惊喜，所以我订了一个蛋糕，呃，蛋糕不是我订的，是小美订的，她说她认识一家很好吃的店，然后蛋糕的钱也算在 AA 里面，到时候一起算。嗯，然后蛋糕会在七点半左右送到，到时候我们关灯唱歌，你千万别提前告诉老王啊，他要是问你周末干嘛，你就说就是普通的吃个饭。嗯，然后吃完饭之后，有人想去唱 K，有人想去酒吧，这个到时候再说吧，看大家的意思。然后那个，阿杰说他女朋友不吃辣，然后 Amy 最近在减肥，所以点菜的时候注意一下，嗯，多点一些不辣的，然后蔬菜多点一点，那家店的牛舌和五花肉都挺好吃的，可以多点几份，然后饮料的话就点那个大桶的柠檬茶，比单点便宜。嗯，还有就是礼物，我们几个商量了一下，想一起给老王买个礼物，他之前说想要一个机械键盘，所以我们打算买那个，大概六百块钱，然后也是大家平摊，嗯，礼物我来买，周五之前买好，到时候跟蛋糕一起拿出来。最后就是，那个停车不太方便，嗯，那边的停车场周末经常满，所以建议大家坐地铁或者打车过去，地铁的话是二号线，出来走五分钟就到了。好，就这些，你那边有什么问题跟我说。",
+    "layout": "chat",
+    "mustContain": [
+      "Kevin",
+      "小美订"
+    ],
+    "anyOf": [
+      [
+        "六点半",
+        "6点半",
+        "6:30",
+        "6 点半",
+        "18:30"
+      ],
+      [
+        "八个人",
+        "8个人",
+        "8 个人"
+      ],
+      [
+        "七点半",
+        "7点半",
+        "7:30",
+        "7 点半",
+        "19:30"
+      ],
+      [
+        "二号线",
+        "2号线",
+        "2 号线"
+      ]
+    ],
+    "mustNotContain": [
+      "我订了一个蛋糕",
+      "嗯"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  },
+  {
+    "id": "long-zh-two-lists",
+    "input": "帮我记一下这次装修要买的东西啊，嗯，分几类吧。第一类是厨房的，厨房要买的有抽油烟机，然后燃气灶，然后那个洗碗机，洗碗机要买嵌入式的，宽度是六十厘米的，然后还有水槽和水龙头，水槽要买单槽的，大一点的那种。第二类是卫生间的，卫生间要买马桶，马桶要买那种带冲洗功能的智能马桶，嗯，然后是淋浴的花洒，还有浴室柜，浴室柜要八十厘米的，然后还有镜子，镜子最好是带灯的，还有那个，就是浴霸，浴霸要买风暖的，不要那种灯暖的，灯暖的太刺眼了。嗯，第三类是客厅的，客厅主要是沙发和电视柜，沙发的话要三人位的，颜色要浅灰色的，嗯，然后电视柜要两米长的，然后电视是之前就有的，不用买，然后那个窗帘，窗帘客厅要买遮光的，啊不对，窗帘不算客厅的，窗帘是每个房间都要的，单独列一类吧。那第四类就是窗帘，客厅、主卧、次卧都要，客厅和主卧要遮光的，次卧的话普通的就行，因为次卧是书房，白天用得多。然后第五类是卧室的，主卧要一张一米八的床，然后床垫要买偏硬一点的，然后衣柜是定制的，已经跟木工师傅说好了，不用另外买，次卧的话就是一张书桌和一把椅子，椅子要买人体工学的，嗯，因为我要在那里工作，坐得比较久。嗯，最后就是灯，灯的话全屋都用无主灯的设计，就是筒灯和射灯，然后那个色温统一用四千K的，不要太黄也不要太白。差不多就这些，你帮我整理成一个清单吧。嗯，然后装修的先这样，另外再帮我记一个，我想规划一下明年的学习计划，嗯，你帮我整理一下。首先是专业课方面，明年上半年我要上的课有数字信号处理、计算机体系结构，还有那个操作系统，然后下半年是嵌入式系统和VLSI设计。嗯，这几门课里面我觉得最难的应该是体系结构和VLSI，所以这两门课我要提前预习，寒假的时候先把体系结构那本书的前五章看完，就是那个Hennessy和Patterson写的那本。然后第二个是实习，嗯，明年夏天我想找一个FPGA相关的实习，所以从现在开始就要准备了，首先是简历要更新，把今年做的那个ASIC的项目加上去，然后要刷一些面试题，主要是数字电路和Verilog的，嗯，我计划每周刷十道题，然后每个月做一次模拟面试，模拟面试可以找学长帮忙，呃，每周十道太多了，我上学期的时候课也很多，还是每周五道吧，然后寒假的时候可以多刷一点，每天两道。然后第三个是英语，嗯，我想明年考一下GRE，虽然不一定读研，但是先考了放着，GRE的话我打算暑假实习结束之后开始准备，准备三个月，然后十二月份考。嗯，第四个是运动，今年运动太少了，体重涨了五斤，明年要坚持每周跑步三次，每次五公里，然后周末的时候去游泳。最后就是那个个人项目，嗯，我想做一个自己的小芯片，就是从RTL写到版图，走一遍完整的流程，用开源的工具，比如说OpenLane这些，这个可以作为一个长期的项目，每个月推进一点。嗯，就这些吧，你帮我整理成一个清单，按照优先级排一下。",
+    "layout": "structured",
+    "mustContain": [
+      "洗碗机",
+      "风暖",
+      "遮光",
+      "人体工学",
+      "GRE",
+      "OpenLane"
+    ],
+    "anyOf": [
+      [
+        "四千K",
+        "4000K",
+        "4000 K",
+        "4,000K"
+      ],
+      [
+        "五道",
+        "5 道",
+        "5道"
+      ],
+      [
+        "五公里",
+        "5公里",
+        "5 公里"
+      ]
+    ],
+    "mustNotContain": [
+      "嗯",
+      "每周十道",
+      "每周10道",
+      "每周 10 道"
+    ],
+    "listItems": [
+      9,
+      90
+    ]
+  },
+  {
+    "id": "long-mixed-two-topics",
+    "input": "嗯，我来过一下这个 PR 的 review 意见啊。首先是那个 auth middleware，就是你把那个 token 的校验放到了 controller 里面，这个我觉得不太好，因为每个 controller 都要写一遍，嗯，建议还是放到 middleware 里面统一处理，然后 controller 里面只拿 user 的信息就行了。然后第二个是那个 database 的 query，你在 for loop 里面每次都去查一次数据库，这个就是典型的 N plus one 问题，嗯，数据量小的时候看不出来，但是一旦用户多了就会特别慢，建议你改成一次性用 IN 查出来，或者用 join。第三个是 error handling，嗯，你有好几个地方是直接 catch 了 exception 然后什么都不做，这个很危险，出了问题我们完全不知道，至少要打个 log，然后最好是往上抛，让上层去处理。嗯，然后第四个是 unit test，你这个 PR 加了大概五百行代码，但是测试只有两个，覆盖率太低了，我们的要求是新代码至少要百分之八十的覆盖率，呃，不是百分之八十，我记错了，我们的要求是百分之七十，但是你现在估计连百分之三十都不到，所以还是要补一些测试，特别是那个边界情况，比如说 token 过期了，或者 user 不存在的情况。嗯，第五个是一些小问题，就是 naming 的问题，有几个变量名叫 data、temp、result 这种，太笼统了，建议改成更有意义的名字，比如说 userList、expiredTokens 这种。然后还有就是那个 magic number，你写了一个 3600，我猜是一个小时的秒数，建议定义成一个常量，叫 TOKEN_TTL_SECONDS 之类的。然后整体来说思路是对的，就是一些细节需要改一下，嗯，你改完之后再 request 我 review 一下就行，不着急，这周五之前改完就可以，因为我们下周一要 merge 到 main 上面。嗯，review 就这些。然后另外，嗯，我总结一下我这周看的几篇 paper。第一篇是那个 FlashAttention，嗯，它的核心想法就是减少 GPU 的 HBM 和 SRAM 之间的数据搬运，因为 attention 计算的瓶颈其实不是计算量，而是 memory bandwidth，所以它用了 tiling 的方法，把 Q K V 切成小块，在 SRAM 里面算完再写回去，这样就不用把那个 N 乘 N 的 attention matrix 写到 HBM 里面了。然后效果的话，嗯，在 GPT-2 上面训练速度快了大概三倍，然后 memory 从 N 的平方降到了线性。第二篇是那个 vLLM 的 PagedAttention，它解决的是 inference 时候 KV cache 的内存浪费问题，嗯，传统的方法是给每个 request 预留一大块连续的内存，但是实际上用不了那么多，所以浪费很严重，然后 PagedAttention 借鉴了操作系统里面虚拟内存分页的思想，把 KV cache 切成固定大小的 block，按需分配，这样内存利用率可以到百分之九十六以上，呃，等一下，我看错了，论文里说的是浪费率降到百分之四以下，就是利用率大概是百分之九十六，嗯，这两个说法其实是一样的，但是原文是用浪费率来说的，你记的时候按原文的说法记。然后 throughput 比 HuggingFace 的 baseline 提高了十四到二十四倍。第三篇是 speculative decoding，嗯，就是用一个小模型先猜几个 token，然后大模型一次性验证，如果猜对了就直接接受，猜错了就从错的地方重新开始，这样可以在不改变输出分布的情况下加速，论文里说能快两到三倍。嗯，这三篇我觉得对我们的项目最有用的是第二篇，因为我们现在的瓶颈就是 inference 的时候内存不够，batch size 开不大，所以下周我想试一下把 vLLM 集成进来，看看效果怎么样。然后第一篇和第三篇可以先放一放，等我们后面做训练优化的时候再看。",
+    "mustContain": [
+      "middleware",
+      "TOKEN_TTL_SECONDS",
+      "3600",
+      "FlashAttention",
+      "PagedAttention",
+      "vLLM"
+    ],
+    "anyOf": [
+      [
+        "N plus one",
+        "N+1",
+        "N + 1"
+      ],
+      [
+        "百分之七十",
+        "70%"
+      ],
+      [
+        "百分之四",
+        "4%"
+      ],
+      [
+        "十四到二十四倍",
+        "14到24倍",
+        "14 到 24 倍",
+        "14-24倍",
+        "14–24 倍",
+        "14～24倍"
+      ]
+    ],
+    "mustNotContain": [
+      "百分之八十的覆盖率",
+      "嗯",
+      "呃",
+      "80%的覆盖率",
+      "80% 的覆盖率"
+    ],
+    "length": [
+      0.6,
+      1.1
+    ]
+  }
+]

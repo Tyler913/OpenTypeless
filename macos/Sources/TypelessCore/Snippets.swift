@@ -77,14 +77,23 @@ public enum SnippetExpander {
         substitute(text, snippets, asWords: false).text
     }
 
+    /// WO-94: as `expand(_:with:)`, with the variables of the expansions that go in put in (see `SnippetVariables`); only
+    /// those, so the clipboard is read only when one of them asks for it. `caretFromEnd`: how many characters of the text
+    /// follow the first `{cursor}` that went in, 0 without one.
+    public static func expand(_ text: String, with snippets: [Snippet],
+                              variables: SnippetVariables.Context) -> (text: String, caretFromEnd: Int) {
+        SnippetVariables.locate(substitute(text, snippets, asWords: false, resolve: { SnippetVariables.resolve($0, variables) }).text)
+    }
+
     /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see `VocabularyEntry.replace`):
     /// `asWords` leaves the punctuation around a match alone, where a snippet takes the full stop after a trigger said
     /// alone or after an expansion that ends a sentence. `count`: the matches whose text changed.
-    static func substitute(_ text: String, _ snippets: [Snippet], asWords: Bool) -> (text: String, count: Int) {
+    static func substitute(_ text: String, _ snippets: [Snippet], asWords: Bool,
+                           resolve: ((String) -> String)? = nil) -> (text: String, count: Int) {
         let patterns = snippets.enumerated().compactMap { index, snippet -> Pattern? in
             let keys = keys(of: snippet.trigger)
             guard !keys.isEmpty, !snippet.expansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return Pattern(keys: keys, expansion: Piece(snippet.expansion), order: index, written: asWords ? Self.keys(of: snippet.expansion) : [])
+            return Pattern(keys: keys, expansion: snippet.expansion, order: index, written: asWords ? Self.keys(of: snippet.expansion) : [])
         }
         guard !patterns.isEmpty, !text.isEmpty else { return (text, 0) }
         let characters = Array(text)
@@ -97,6 +106,14 @@ public enum SnippetExpander {
         // Longest first: a longer trigger is the more specific one ("my address in English" over "my address").
         var claimed = [Bool](repeating: false, count: units.count)
         var matches: [Match] = []
+        // Each expansion, its variables put in (WO-94) the first time its trigger is found.
+        var pieces: [Int: Piece] = [:]
+        func piece(_ pattern: Pattern) -> Piece {
+            if let known = pieces[pattern.order] { return known }
+            let made = Piece(resolve.map { $0(pattern.expansion) } ?? pattern.expansion)
+            pieces[pattern.order] = made
+            return made
+        }
         for pattern in patterns.sorted(by: { ($0.keys.count, -$0.order) > ($1.keys.count, -$1.order) }) {
             let n = pattern.keys.count
             var next = 0
@@ -110,7 +127,7 @@ public enum SnippetExpander {
                     continue
                 }
                 for k in i..<i + n { claimed[k] = true }
-                matches.append(Match(start: units[i].start, end: units[i + n - 1].end, expansion: pattern.expansion))
+                matches.append(Match(start: units[i].start, end: units[i + n - 1].end, expansion: piece(pattern)))
                 next = i + n
             }
         }
@@ -187,7 +204,8 @@ public enum SnippetExpander {
 
     private struct Pattern {
         let keys: [String]
-        let expansion: Piece
+        /// As written: its variables are put in only once its trigger is found.
+        let expansion: String
         let order: Int
         /// The written side as compared, for pairs (`asWords`); empty for snippets.
         let written: [String]
@@ -195,7 +213,7 @@ public enum SnippetExpander {
         /// smith", "code" at 7 in "claude code"). Empty when it doesn't, or the two are as long (a case-only fix).
         let offsets: [Int]
 
-        init(keys: [String], expansion: Piece, order: Int, written: [String]) {
+        init(keys: [String], expansion: String, order: Int, written: [String]) {
             self.keys = keys
             self.expansion = expansion
             self.order = order
@@ -253,7 +271,11 @@ public enum SnippetExpander {
         let endsBlock: Bool
 
         init(_ text: String) {
-            let clusters = text.map(Cluster.init)
+            // What it starts and ends with is read without the {cursor} marker (WO-94), which isn't text.
+            let marker = SnippetVariables.marker
+            let shown = text.unicodeScalars.contains(marker)
+                ? String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 != marker })) : text
+            let clusters = shown.map(Cluster.init)
             self.text = text
             first = clusters.first?.base ?? 0x20
             last = clusters.last?.base ?? 0x20

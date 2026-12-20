@@ -203,3 +203,22 @@ Judge 15a scored 3.9.0 at macOS 8.64 / Windows 8.52 (`reviews/round-15a-judge.md
 | WO-92 | Dismiss on a kept version never overrides a newer edit from the other computer; enabled buttons in pictures; Windows kept list shows 4 and keeps focus | fix |
 
 Version: **3.10.0** (UI fixes).
+
+## 3.11.0: the three held branches, then the project stops
+
+Tyler (Dec 20): finish the branches that were left unmerged and ship them as 3.11.0, no new features, no new scoring.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-93 | History's long comparison: "‹ 2 of 5 ›" on the floating bar, so the navigation stays on screen while scrolling; the summary wraps | UI |
+| WO-94 | Snippet variables ({date}, {time}, {weekday}, {clipboard}, {cursor}) filled in at insert time; the caret goes back to {cursor} after the paste | feature (built in round 16) |
+| WO-74 | A long dictation's settled parts are cleaned up while still recording (from 60 s, not near the spend limit, at most 1 + 25 % stale requests); the split keeps parts of about 300 words from the start so early answers match the release split | perf |
+
+WO-74 changes how transcripts of three or more parts (over ~600 words) are split, so the long-dictation eval (WO-73)
+was built for this release (`eval/polish-long.json`, `--segmented` on both command lines) and Tyler ran it on his Mac on
+Dec 20 with `google/gemini-3.1-flash-lite` ($0.05): 4 of 14 pass once four over-narrow checks are fixed, 0.99 s median.
+In 10 of 14 one part went in as spoken (its fillers kept) because the per-part guards rejected its answer: "copied" 7,
+"unrelated" 3, "answered" 1. That happens in the two-part cases too, whose split WO-74 leaves exactly as it was, so it
+comes from the reference text around each part and its guards (on main before WO-74), not from the new split; WO-74
+merged. Open for later: a part whose answer uses the start of the next part (a correction across the seam) is taken
+for copying. Version: **3.11.0**.

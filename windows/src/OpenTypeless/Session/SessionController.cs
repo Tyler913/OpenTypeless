@@ -169,6 +169,8 @@ public sealed partial class SessionController
     private readonly OutputMute _outputMute = new();
     /// <summary>A clean-up started before the key was released, on the transcript a speculative tail gave.</summary>
     private SpeculativePolish? _speculativePolish;
+    /// <summary>A long dictation's settled parts, cleaned up while the speaker is still talking (see <see cref="EarlyPolish"/>).</summary>
+    private EarlyPolish? _earlyPolish;
     /// <summary>Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.</summary>
     private readonly List<SegmentedPolishResult> _discardedPolishes = new();
     /// <summary>
@@ -720,6 +722,10 @@ public sealed partial class SessionController
         {
             if (_pipeline == pipeline) SpeculationChanged(raw);
         }));
+        pipeline.OnSettled = settled => _dispatcher.TryEnqueue(() =>
+        {
+            if (_pipeline == pipeline) SettledChanged(settled);
+        });
         // Safe to drop: a run that ended with Esc counted them first (see Cancel).
         _discardedPolishes.Clear();
         var counter = new SampleCounter();
@@ -1231,7 +1237,8 @@ public sealed partial class SessionController
             else
             {
                 DropSpeculativePolish();
-                polishing = Polish(body, dictation, translation, context, sent, OnPolishPartial(body), token, dictatedLineBreaks: layout.DictatedBreaks);
+                polishing = Polish(body, dictation, translation, context, sent, OnPolishPartial(body), token, dictatedLineBreaks: layout.DictatedBreaks,
+                                   early: _earlyPolish);
             }
             // Saved while the clean-up runs, so the transcript survives a crash.
             _history.Update(record);
@@ -1291,6 +1298,12 @@ public sealed partial class SessionController
                     ledger.Add(outcome);
                     polished = outcome;
                     NoteTiming(outcome, ahead, record, "polish");
+                    if (outcome.EarlyParts > 0 && record.Timing is { } early)
+                    {
+                        early.PolishPartsEarly = outcome.EarlyParts;
+                        early.PolishParts = outcome.Parts.Count;
+                        Note($"clean-up: {outcome.EarlyParts} of {outcome.Parts.Count} parts sent while recording");
+                    }
                     var fallbacks = outcome.Fallbacks;
                     if (fallbacks.Count == outcome.Parts.Count)
                     {
@@ -1352,7 +1365,9 @@ public sealed partial class SessionController
         }
         // Snippets go in here, in code, never through the clean-up: a model would paraphrase or translate a long expansion,
         // and its guards would take one for an answer. History keeps what was said (word counts go by it) and what went in.
-        var expanded = SnippetExpander.Expand(text, _settings.Snippets);
+        // WO-94: their variables are put in now, the clipboard read only if one that goes in asks for it.
+        var snippetResult = SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow());
+        var expanded = snippetResult.Text;
         // Kept with the line breaks said around it, as it goes in.
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         text = expanded;
@@ -1364,7 +1379,8 @@ public sealed partial class SessionController
         {
             Hud.Model.Progress.Reach(new ProcessingProgress.Milestone.Delivered());
             if (record.Timing is { } timing) timing.Delivered = (timing.Transcription ?? 0) + begun.Elapsed.TotalSeconds;
-            var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated);
+            var delivery = await Deliver(layout.Around(text), notice, generation, dictation, token, watchEdits: !translated,
+                                         caret: snippetResult.CaretFromEnd > 0 ? (expanded, snippetResult.CaretFromEnd) : default((string, int)?));
             if (record.Timing != null) record.Timing.Delivery = delivery;
         }
         // Esc came before the text was in place (or while it went in): Cancel has kept the record as cancelled, and so
@@ -1856,12 +1872,39 @@ public sealed partial class SessionController
     }
 
     /// <summary>
+    /// The chunks that are final so far say <paramref name="settled"/>: sends a long dictation's parts that are settled
+    /// by now with the very request the clean-up will send for them once the key is released (see <see cref="EarlyPolish"/>).
+    /// Only a clean-up (not a translation or an edit), once the recording is a minute long, with the text around the
+    /// cursor in (its request carries it), and not while this month's spend is near the limit.
+    /// </summary>
+    private void SettledChanged(string settled)
+    {
+        if (State != SessionPhase.Recording || Mode != RecordingMode.Dictation || _record?.Translation != null
+            || _dictationSettings is not { PolishEnabled: true } dictation || _cursorRead != null
+            || !EarlyPolish.Allowed(RecordedSeconds, UsageStore.Shared.MonthlySpend)
+            || _settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider)) return;
+        // As the clean-up would be given it once the key is released (see Process).
+        var layout = LaidOutTranscript(settled);
+        var (primary, backup) = PolishRoutes(dictation, null, _cursorContext, _contextSent, false, layout.DictatedBreaks);
+        (_earlyPolish ??= new EarlyPolish(log: Note)).Update(layout.Body, primary, backup);
+    }
+
+    /// <summary>Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see <see cref="EarlyPolish.Drop"/>).</summary>
+    private void DropEarlyPolish()
+    {
+        if (_earlyPolish is not { } early) return;
+        _earlyPolish = null;
+        if (early.Drop() is { } thrownAway) _discardedPolishes.Add(thrownAway);
+    }
+
+    /// <summary>
     /// The clean-ups done ahead of time that this dictation won't use, for its costs: the one still held is dropped first,
     /// so it isn't left for <see cref="Reset"/> to drop after the costs were written (and then lost).
     /// </summary>
     private List<SegmentedPolishResult> TakeDiscardedPolishes()
     {
         DropSpeculativePolish();
+        DropEarlyPolish();
         var discarded = _discardedPolishes.ToList();
         _discardedPolishes.Clear();
         return discarded;
@@ -1903,8 +1946,13 @@ public sealed partial class SessionController
     /// while the dictation is still current, and a cancelled one leaves the session and the HUD to what replaced it.
     /// </summary>
     /// <param name="watchEdits">False for a translation, whose edits say nothing about what speech recognition misheard.</param>
+    /// <param name="caret">
+    /// A snippet's <c>{cursor}</c> (WO-94), as the expanded text and how many of its characters follow it. After a paste
+    /// that isn't sent, the caret is moved back to it with ← (as the user would), when it can still be found at the end of
+    /// what went in; anywhere else (copied, the Scratchpad, sent) it's dropped.
+    /// </param>
     private async Task<string> Deliver(string text, string? notice, int generation, DictationSettings dictation, CancellationToken token,
-                                       bool watchEdits = true)
+                                       bool watchEdits = true, (string Expanded, int FromEnd)? caret = null)
     {
         // The Scratchpad's own editor, with the cursor in it: typed in directly, without the clipboard or a paste. No Enter,
         // no send key, no watching for edits.
@@ -1986,6 +2034,16 @@ public sealed partial class SessionController
                     sent = await TextInserter.PressEnter(() => IsCurrent(generation, token) && _session.DeliversByPaste && !FocusMoved && Suits(dictation));
                     if (!IsCurrent(generation, token)) return "pasted";
                 }
+                // A snippet's {cursor}: back over what follows it, unless the text was sent.
+                var caretMoved = false;
+                if (!sent && caret is { } snippetCaret
+                    && SnippetVariables.CaretInInserted(inserted, snippetCaret.Expanded, snippetCaret.FromEnd) is { } back)
+                {
+                    caretMoved = await TextInserter.MoveCaretLeft(back,
+                        () => IsCurrent(generation, token) && _session.DeliversByPaste && !FocusMoved && Suits(dictation));
+                    Note($"snippet cursor → {(caretMoved ? $"moved back {back}" : "left at the end")}");
+                    if (!IsCurrent(generation, token)) return "pasted";
+                }
                 if (notice is { } message)
                 {
                     Finish(new HudPhase.Error(message), 3);
@@ -1995,7 +2053,8 @@ public sealed partial class SessionController
                     Reset();
                     Hud.FinishWorking();
                 }
-                if ((_settings.LearnFromEdits || _settings.LearnStyle) && watchEdits && !sent) _editWatcher.Watch(inserted);
+                // The edit watcher follows keys from the end of what went in: with the caret moved, it would follow the wrong place.
+                if ((_settings.LearnFromEdits || _settings.LearnStyle) && watchEdits && !sent && !caretMoved) _editWatcher.Watch(inserted);
                 // Sent, it's no longer in the field to take back.
                 if (sent) ForgetInsertion(); else NoteInsertion(inserted);
                 return "pasted";
@@ -2012,6 +2071,13 @@ public sealed partial class SessionController
                 return "failed";
         }
     }
+
+    /// <summary>
+    /// What a snippet's variables write now (WO-94): the time here, the app's language, and the clipboard's text, read only
+    /// if a snippet that goes in holds <c>{clipboard}</c>. Nothing of it is logged; History keeps only what was inserted.
+    /// </summary>
+    internal static SnippetVariables.Context SnippetVariablesNow() =>
+        new(SnippetVariables.Moment.Now, Localization.Resolved.RawValue(), ClipboardSnapshot.ReadText);
 
     /// <summary>
     /// "Save to Scratchpad when there's nowhere to type": a dictation that went to the clipboard for want of a place to go
@@ -2083,7 +2149,16 @@ public sealed partial class SessionController
     private async Task<SegmentedPolishResult> Polish(string raw, DictationSettings? dictation, TranslationTarget? translation,
                                                      string? context, ContextSent? sent, Action<string>? onPartial,
                                                      CancellationToken token, bool forFile = false, Func<bool>? holdWhile = null,
-                                                     bool dictatedLineBreaks = false)
+                                                     bool dictatedLineBreaks = false, EarlyPolish? early = null)
+    {
+        var (primary, backup) = PolishRoutes(dictation, translation, context, sent, forFile, dictatedLineBreaks);
+        return await SegmentedPolish.Run(raw, primary, backup, onPartial, token,
+                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile, early);
+    }
+
+    /// <summary>The routes <see cref="Polish(string, DictationSettings?, TranslationTarget?, string?, ContextSent?, Action{string}?, CancellationToken, bool, Func{bool}?, bool, EarlyPolish?)"/> sends its requests on.</summary>
+    private (PolishRoute Primary, PolishRoute? Backup) PolishRoutes(DictationSettings? dictation, TranslationTarget? translation, string? context,
+                                                                    ContextSent? sent, bool forFile, bool dictatedLineBreaks)
     {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
         {
@@ -2099,8 +2174,7 @@ public sealed partial class SessionController
                     dictatedLineBreaks: dictatedLineBreaks, layout: settings.Layout, spokenLanguage: settings.Language,
                     strength: settings.Strength)
             : null;
-        return await SegmentedPolish.Run(raw, primary, backup, onPartial, token,
-                                         forFile ? FileTranscription.CleanUpConcurrency : null, holdWhile);
+        return (primary, backup);
     }
 
     /// <summary>A file's requests go on connections of their own, so a dictation's never wait behind them.</summary>
@@ -2574,6 +2648,7 @@ public sealed partial class SessionController
     private void Reset()
     {
         DropSpeculativePolish();
+        DropEarlyPolish();
         _session.Ended();
         _preRollSeconds = 0;
         _pipeline = null;

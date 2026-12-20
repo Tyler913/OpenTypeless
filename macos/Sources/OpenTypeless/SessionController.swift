@@ -159,6 +159,8 @@ final class SessionController: ObservableObject {
     private let outputMute = OutputMute()
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
+    /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
+    private var earlyPolish: EarlyPolish?
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
     private var discardedPolishes: [SegmentedPolishResult] = []
     /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see `PolishLedger`), so
@@ -651,6 +653,14 @@ final class SessionController: ObservableObject {
                 }
             }
         })
+        pipeline.onSettled { [weak self] settled in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.record?.id == recordID else { return }
+                    self.settledChanged(settled)
+                }
+            }
+        }
         // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
         let counter = SampleCounter()
@@ -1102,9 +1112,10 @@ final class SessionController: ObservableObject {
                 dropSpeculativePolish()
                 let body = layout.body, dictated = layout.dictatedBreaks
                 let onPartial = onPolishPartial(expected: body)
+                let early = earlyPolish
                 polishing = Task {
                     try await self.polish(body, with: dictation, translation: translation, context: context, sent: sent,
-                                          dictatedLineBreaks: dictated, onPartial: onPartial)
+                                          dictatedLineBreaks: dictated, onPartial: onPartial, early: early)
                 }
             }
             // Saved while the clean-up runs, so the transcript survives a crash.
@@ -1166,6 +1177,11 @@ final class SessionController: ObservableObject {
                     ledger.add(outcome)
                     polished = outcome
                     noteTiming(of: outcome, ahead: ahead, in: &record, what: "polish")
+                    if outcome.earlyParts > 0 {
+                        record.timing?.polishPartsEarly = outcome.earlyParts
+                        record.timing?.polishParts = outcome.parts.count
+                        note("clean-up: \(outcome.earlyParts) of \(outcome.parts.count) parts sent while recording")
+                    }
                     let fallbacks = outcome.fallbacks
                     if fallbacks.count == outcome.parts.count {
                         // Cut off, an answer, a summary or a translation rather than the speaker's text, part after part.
@@ -1214,7 +1230,9 @@ final class SessionController: ObservableObject {
         }
         // Snippets go in here, in code, never through the clean-up: a model would paraphrase or translate a long expansion,
         // and its guards would take one for an answer. History keeps what was said (word counts go by it) and what went in.
-        let expanded = SnippetExpander.expand(text, with: settings.snippets)
+        // WO-94: their variables are put in now, the clipboard read only if one that goes in asks for it.
+        let snippetResult = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables())
+        let expanded = snippetResult.text
         // Scalar by scalar: an expansion that is the trigger in another composition is still a change (as on Windows).
         // Kept with the line breaks said around it, as it goes in.
         let shown = record.polishedText == nil ? written : text
@@ -1228,7 +1246,8 @@ final class SessionController: ObservableObject {
             let transcription = record.timing?.transcription ?? 0
             record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
-                                                    dictation: dictation, watchEdits: !translated)
+                                                    dictation: dictation, watchEdits: !translated,
+                                                    caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
         // so it stays, now with its clean-up.
@@ -1696,10 +1715,36 @@ final class SessionController: ObservableObject {
         if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
     }
 
+    /// The chunks that are final so far say `settled`: sends a long dictation's parts that are settled by now with the
+    /// very request the clean-up will send for them once the key is released (see EarlyPolish). Only a clean-up (not a
+    /// translation or an edit), once the recording is a minute long, with the text around the cursor in (its request
+    /// carries it), and not while this month's spend is near the limit.
+    private func settledChanged(_ settled: String) {
+        guard state == .recording, mode == .dictation, record?.translation == nil, let dictation = dictationSettings,
+              dictation.polishEnabled, cursorRead == nil,
+              EarlyPolish.allowed(recordedSeconds: recordedSeconds, spend: UsageStore.shared.monthlySpend),
+              let routes = polishRoutes(dictation: dictation, translation: nil, context: cursorContext, sent: contextSent,
+                                        dictatedLineBreaks: laidOutTranscript(settled).dictatedBreaks, forFile: false)
+        else { return }
+        // As the clean-up would be given it once the key is released (see `process`).
+        let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
+        earlyPolish = early
+        early.update(settled: laidOutTranscript(settled).body, primary: routes.primary, backup: routes.backup)
+    }
+
+    /// Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see
+    /// `EarlyPolish.drop`).
+    private func dropEarlyPolish() {
+        guard let early = earlyPolish else { return }
+        earlyPolish = nil
+        if let thrownAway = early.drop() { discardedPolishes.append(thrownAway) }
+    }
+
     /// The clean-ups done ahead of time that this dictation won't use, for its costs: the one still held is dropped
     /// first, so it isn't left for `reset` to drop after the costs were written (and then lost).
     private func takeDiscardedPolishes() -> [SegmentedPolishResult] {
         dropSpeculativePolish()
+        dropEarlyPolish()
         defer { discardedPolishes = [] }
         return discardedPolishes
     }
@@ -1733,9 +1778,13 @@ final class SessionController: ObservableObject {
     /// while the dictation is still current, and a cancelled one leaves the session and the HUD to what replaced it.
     ///
     /// `watchEdits`: false for a translation, whose edits say nothing about what speech recognition misheard.
+    ///
+    /// `caret`: a snippet's `{cursor}` (WO-94), as the expanded text and how many of its characters follow it. After a
+    /// paste that isn't sent, the caret is moved back to it with ← (as the user would), when it can still be found at the
+    /// end of what went in; anywhere else (copied, the Scratchpad, sent) it's dropped.
     @discardableResult
     private func deliver(_ text: String, notice: String?, generation: Int, dictation: DictationSettings,
-                         watchEdits: Bool = true) async -> String {
+                         watchEdits: Bool = true, caret: (expanded: String, fromEnd: Int)? = nil) async -> String {
         // The Scratchpad's own editor, with the cursor in it: typed in directly, before Accessibility is asked about this
         // app's own window (which would wait on the main thread, this one). No Return, no send key, no watching for edits.
         if deliverByPaste, !focusMoved, suits(dictation),
@@ -1804,13 +1853,24 @@ final class SessionController: ObservableObject {
                 }
                 guard isCurrent(generation) else { return "pasted" }
             }
+            // A snippet's {cursor}: back over what follows it, unless the text was sent.
+            var caretMoved = false
+            if !sent, let caret,
+               let back = SnippetVariables.caretInInserted(inserted, expanded: caret.expanded, caretFromEnd: caret.fromEnd) {
+                caretMoved = await TextInserter.moveCaretLeft(by: back) {
+                    self.isCurrent(generation) && self.deliverByPaste && !self.focusMoved && self.suits(dictation)
+                }
+                note("snippet cursor → \(caretMoved ? "moved back \(back)" : "left at the end")")
+            }
+            guard isCurrent(generation) else { return "pasted" }
             if let notice {
                 finish(showing: .error(notice), hideAfter: 3)
             } else {
                 reset()
                 hud.finishWorking()
             }
-            if settings.learnFromEdits || settings.learnStyle, watchEdits, !sent { editWatcher.watch(inserted: inserted) }
+            // The edit watcher follows keys from the end of what went in: with the caret moved, it would follow the wrong place.
+            if settings.learnFromEdits || settings.learnStyle, watchEdits, !sent, !caretMoved { editWatcher.watch(inserted: inserted) }
             // Sent with Return or the send key, it's a message on its way: Undo would only take back what follows it.
             if sent { forgetInsertion() } else { noteInsertion(inserted) }
             return "pasted"
@@ -1829,6 +1889,14 @@ final class SessionController: ObservableObject {
             finish(showing: .error(L("没有辅助功能权限，文字已复制到剪贴板",
                                      "No Accessibility permission — text copied to the clipboard")), hideAfter: 3)
             return "failed"
+        }
+    }
+
+    /// What a snippet's variables write now (WO-94): the time here, the app's language, and the clipboard's text, read only
+    /// if a snippet that goes in holds `{clipboard}`. Nothing of it is logged; History keeps only what was inserted.
+    private func snippetVariables() -> SnippetVariables.Context {
+        SnippetVariables.Context(now: .now, language: AppLanguage.resolved.rawValue) {
+            NSPasteboard.general.string(forType: .string)
         }
     }
 
@@ -1886,10 +1954,21 @@ final class SessionController: ObservableObject {
     func polish(_ raw: String, with dictation: DictationSettings? = nil, translation: TranslationTarget? = nil,
                 context: String? = nil, sent: ContextSent? = nil, dictatedLineBreaks: Bool = false, forFile: Bool = false,
                 holdWhile: (@Sendable () -> Bool)? = nil,
-                onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
-        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
+                onPartial: (@Sendable (String) -> Void)? = nil,
+                early: EarlyPolish? = nil) async throws -> SegmentedPolishResult {
+        guard let routes = polishRoutes(dictation: dictation, translation: translation, context: context, sent: sent,
+                                        dictatedLineBreaks: dictatedLineBreaks, forFile: forFile) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
+        return try await SegmentedPolish.run(transcript: raw, primary: routes.primary, backup: routes.backup,
+                                             concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
+                                             holdWhile: holdWhile, onPartial: onPartial, early: early)
+    }
+
+    /// The routes `polish` sends its requests on; nil when the clean-up provider isn't set up.
+    private func polishRoutes(dictation: DictationSettings?, translation: TranslationTarget?, context: String?, sent: ContextSent?,
+                              dictatedLineBreaks: Bool, forFile: Bool) -> (primary: PolishRoute, backup: PolishRoute?)? {
+        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else { return nil }
         let dictation = dictation ?? settings.globalDictationSettings
         let instructions = dictation.extraInstructions
         let primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: translation,
@@ -1900,9 +1979,7 @@ final class SessionController: ObservableObject {
                   context: context, sent: sent, dictatedLineBreaks: dictatedLineBreaks, forFile: forFile,
                   layout: dictation.layout, spokenLanguage: dictation.language, strength: dictation.strength)
         }
-        return try await SegmentedPolish.run(transcript: raw, primary: primary, backup: backup,
-                                             concurrency: forFile ? FileTranscription.cleanUpConcurrency : nil,
-                                             holdWhile: holdWhile, onPartial: onPartial)
+        return (primary, backup)
     }
 
     private func route(_ endpoint: ProviderEndpoint, model: String, instructions: String, translation: TranslationTarget?,
@@ -2300,7 +2377,8 @@ final class SessionController: ObservableObject {
         record.translation = choice.translationTarget
         record.status = .done
         record.error = nil
-        let expanded = SnippetExpander.expand(text, with: settings.snippets)
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
+        let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
         history.update(record)
@@ -2582,6 +2660,7 @@ final class SessionController: ObservableObject {
 
     private func reset() {
         dropSpeculativePolish()
+        dropEarlyPolish()
         session.ended()
         preRollSeconds = 0
         pipeline = nil

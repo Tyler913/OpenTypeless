@@ -302,6 +302,18 @@ def run_app(command, env, directory, log_name, stop=None, timeout=TIMEOUT):
                     f"(last written: {done[-1].name if done else 'none'})"], True
 
 
+def print_crash_tail(scenario, *logs, lines=40):
+    """Prints the last `lines` lines of each log (a path, or a list of paths read as one) that exists."""
+    for log in logs:
+        paths = log if isinstance(log, list) else [log]
+        text = "".join(path.read_text(encoding="utf-8", errors="replace") for path in paths if path.is_file())
+        if text:
+            name = paths[-1].name if paths else "log"
+            print(f"{scenario}: the last lines of {name}:", flush=True)
+            for line in text.splitlines()[-lines:]:
+                print(f"    {line}", flush=True)
+
+
 def app_not_key(directory, *logs):
     """The lines of the app's output (in the given logs) that say a live window didn't become key."""
     lines = []
@@ -494,7 +506,7 @@ def report(errors, live_errors, live, not_key=()):
              "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
              f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
              "clean-up rewrote, its first screen, its comparison at the end and the comparison after Next "
-             "(`history-long-*`). "
+             "(`history-long-*`), and in German at the minimum, its summary at the top (`narrow-de-history-long`). "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
@@ -667,6 +679,13 @@ def main():
             else:
                 hung = True
         found.extend(f"{scenario}: {error}" for error in process_errors + check_errors)
+        if process_errors and not timed_out:
+            # The app ended on its own (a crash such as 0xC000027B leaves no dump on the runner): the end of what it
+            # wrote, here in the job's log, says where. The full logs are in the snapshots artifact.
+            print_crash_tail(scenario, directory / "process.log", sorted((data / "logs").glob("app-*.log")))
+            # Windows: every exception thrown, caught or not, with its stack (OPENTYPELESS_DEBUG), the last of them the
+            # one a DispatcherQueue callback let through.
+            print_crash_tail(scenario, data / "debug.log", lines=150)
         if not live and args.baseline:
             # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]

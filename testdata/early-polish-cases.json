@@ -1,0 +1,38 @@
+{
+  "comment": "WO-74: cleaning up a long dictation's parts while the speaker is still talking (EarlyPolish, SegmentedPolish.SettledParts), shared by both apps' tests. 'allowed': whether a recording may send parts early (seconds recorded, the month's spend and limit; no limit: null). 'allowance': how many requests sent early may be thrown away, for a dictation with this many settled parts at the most. 'settled': a transcript made of `count` sentences from `template` ({i} is the sentence's number, from 1), joined by `joiner`; what has been said so far is the first `settled` sentences and the first `cut` characters of the next one. `parts` is how many settled parts that gives; the test also checks that each is the part release makes of the whole transcript at the same place, with the same parts around it. 'reuse': an answer sent early is used at release only when nothing its request carries changed; `change` names what changed between the two (see the tests), `reused` whether the part's answer is used.",
+  "allowed": [
+    { "id": "short recording", "seconds": 59.9, "spent": 0, "limit": null, "expect": false },
+    { "id": "a minute, no limit", "seconds": 60, "spent": 5, "limit": null, "expect": true },
+    { "id": "well under the limit", "seconds": 300, "spent": 7.99, "limit": 10, "expect": true },
+    { "id": "near the limit", "seconds": 300, "spent": 8, "limit": 10, "expect": false },
+    { "id": "past the limit", "seconds": 300, "spent": 12, "limit": 10, "expect": false },
+    { "id": "limit off (zero)", "seconds": 300, "spent": 12, "limit": 0, "expect": true }
+  ],
+  "allowance": [
+    { "parts": 0, "expect": 1 },
+    { "parts": 3, "expect": 1 },
+    { "parts": 4, "expect": 2 },
+    { "parts": 9, "expect": 3 },
+    { "parts": 40, "expect": 11 }
+  ],
+  "settled": [
+    { "id": "zh: too little said yet", "template": "我们今天讨论了第{i}个问题，主要是关于缓存和数据库的性能。", "joiner": "", "count": 110, "settled": 20, "cut": 0, "parts": 0 },
+    { "id": "zh: full stops, cut mid-sentence", "template": "我们今天讨论了第{i}个问题，主要是关于缓存和数据库的性能。", "joiner": "", "count": 110, "settled": 90, "cut": 5, "parts": 6 },
+    { "id": "zh: ends right after a full stop", "template": "我们今天讨论了第{i}个问题，主要是关于缓存和数据库的性能。", "joiner": "", "count": 110, "settled": 60, "cut": 0, "parts": 3 },
+    { "id": "zh: exclamation, question, ellipsis, quotes, 3.5", "template": "第{i}点我想说的是“缓存要分层”！对吧？还有版本3.5的问题…", "joiner": "", "count": 120, "settled": 70, "cut": 0, "parts": 4 },
+    { "id": "zh: a quote closes after the full stop", "template": "他说：“第{i}个方案还是不行，我们得换一个思路。”", "joiner": "", "count": 140, "settled": 100, "cut": 0, "parts": 5 },
+    { "id": "zh: unpunctuated run-on", "template": "我们测试一下这个功能", "joiner": "", "count": 200, "settled": 150, "cut": 3, "parts": 4 },
+    { "id": "en: sentences with numbers", "template": "This is sentence number {i}, and it covers version 3.5 for 1,000 users.", "joiner": " ", "count": 120, "settled": 100, "cut": 12, "parts": 3 }
+  ],
+  "reuse": [
+    { "id": "nothing changed", "change": "none", "reused": true },
+    { "id": "the vocabulary changed", "change": "vocabulary", "reused": false },
+    { "id": "the text around the cursor came in", "change": "context", "reused": false },
+    { "id": "another model", "change": "model", "reused": false },
+    { "id": "another strength", "change": "strength", "reused": false },
+    { "id": "the part's own text", "change": "part", "reused": false },
+    { "id": "the start of the part after it", "change": "neighbour", "reused": false },
+    { "id": "the part after it, past what goes with this one", "change": "far", "reused": true },
+    { "id": "a backup route added", "change": "backup", "reused": false }
+  ]
+}

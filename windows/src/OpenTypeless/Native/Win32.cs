@@ -134,6 +134,7 @@ public static partial class Win32
     public const ushort VK_V = 0x56;
     public const ushort VK_Z = 0x5A;
     public const ushort VK_C = 0x43;
+    public const ushort VK_LEFT = 0x25;
 
     [StructLayout(LayoutKind.Sequential)]
     public struct INPUT

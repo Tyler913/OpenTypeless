@@ -8,6 +8,9 @@ enum PolishEval {
         let id: String
         let round: Int
         let plan: EvaluationPlan
+        /// What the job may cost at most: the plan's bound, or with `--segmented` one such bound for each part and two more
+        /// (a part's request is never larger than the whole transcript's, nor is the layout's).
+        let upperBoundUSD: Double
     }
     struct Result: Codable {
         let id: String
@@ -57,6 +60,10 @@ enum PolishEval {
             // Every case is a question asked by voice (see `AskCommand`), about its `selection` when it has one, and its
             // answer is checked as one (`PolishCase.askFailures`): eval/ask-cases.json.
             let asks = args.contains("--ask")
+            // Every case goes through the app's own long-dictation path (`SegmentedPolish.run`: parts, the text around each,
+            // per-part guards, layout again) instead of one request: eval/polish-long.json.
+            let segmented = args.contains("--segmented")
+            guard !(segmented && asks) else { throw APIError.badResponse("--segmented and --ask don't go together") }
             // Opt-in: `--key-from-keychain` (name kept from when keys lived there) uses the key saved by the app.
             let key = args.contains("--key-from-keychain")
                 ? (Credentials.load()["openrouter"] ?? "")
@@ -119,6 +126,7 @@ enum PolishEval {
                 tierThresholds[model] = (pricing["overrides"] as? [[String: Any]])?.compactMap { $0["min_prompt_tokens"] as? Int }.min()
             }
             var jobs: [Job] = []
+            var caseOptionsByJob: [PolishOptions] = []
             // Latin-style rotation per case AND round, all requests sequential on a reused session.
             for round in 1...rounds {
                 for (index, c) in cases.enumerated() {
@@ -142,14 +150,17 @@ enum PolishEval {
                         if let threshold = tierThresholds[model], plan.inputTokenBound >= threshold {
                             throw APIError.badResponse("input crosses unbudgeted price tier")
                         }
-                        jobs.append(Job(id: c.id, round: round, plan: plan))
+                        let bound = segmented ? plan.upperBoundUSD * Double(SegmentedPolish.parts(of: c.input).count + 2)
+                                              : plan.upperBoundUSD
+                        jobs.append(Job(id: c.id, round: round, plan: plan, upperBoundUSD: bound))
+                        caseOptionsByJob.append(caseOptions)
                     }
                 }
             }
             if dryRun {
                 try save(jobs, at: outPath)
                 CLI.log(String(format: "dry-run: %d requests, conservative upper $%.6f", jobs.count,
-                               jobs.map { $0.plan.upperBoundUSD }.reduce(0, +)))
+                               jobs.map(\.upperBoundUSD).reduce(0, +)))
                 return 0
             }
             guard let ledgerPath = value("--budget-ledger"),
@@ -161,13 +172,17 @@ enum PolishEval {
                 throw APIError.badResponse("output exists; use a new stage filename to avoid losing evidence")
             }
             let budget = try EvaluationBudget(url: URL(fileURLWithPath: ledgerPath), limit: budgetLimit)
-            try budget.check(next: jobs.map { $0.plan.upperBoundUSD }.reduce(0, +), future: future)
+            try budget.check(next: jobs.map(\.upperBoundUSD).reduce(0, +), future: future)
             var results: [Result] = []
             try save(results, at: outPath)
-            for job in jobs {
+            for (jobIndex, job) in jobs.enumerated() {
                 let c = cases.first { $0.id == job.id }!
-                let reservation = try budget.reserve(job.plan.upperBoundUSD, future: future)
-                let attempt = await client.evaluatePolish(plan: job.plan)
+                let reservation = try budget.reserve(job.upperBoundUSD, future: future)
+                var partFailures: [String] = []
+                let attempt = segmented
+                    ? await segmentedAttempt(c.input, route: PolishRoute(client: client, options: caseOptionsByJob[jobIndex]),
+                                             failures: &partFailures)
+                    : await client.evaluatePolish(plan: job.plan)
                 // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say; for a
                 // question, an answer's too (plain, brief, no preamble or refusal, in the asked language).
                 var failures = asks ? c.askFailures(attempt.output, raw: attempt.rawOutput) : c.failures(attempt.output)
@@ -178,11 +193,14 @@ enum PolishEval {
                     AskCommand.fallback(output: attempt.output)
                 } else if let translation {
                     Prompts.translationFallback(input: c.input, output: attempt.output, truncated: false, target: translation)
+                } else if segmented {
+                    PolishFallback?.none // judged part by part, as the app does (`partFailures`)
                 } else {
                     Prompts.fallback(input: c.input, output: attempt.output, truncated: false, context: c.context,
                                      strength: strength)
                 }
                 if !attempt.output.isEmpty, let fallback { failures.append("the app would reject it: \(fallback.rawValue)") }
+                failures += partFailures
                 if attempt.truncated { failures.append("truncated") }
                 if attempt.error != nil { failures.append("request error; see private attempt") }
                 // English kept and similarity measure a clean-up against its transcript, which a translation isn't.
@@ -204,6 +222,36 @@ enum PolishEval {
             CLI.log("evaluation stopped: \(error.localizedDescription)")
             return 1
         }
+    }
+
+    /// One case through the app's long-dictation path: the joined text as the output, the parts' answers' cost (nil when
+    /// any was only estimated, so the budget keeps its bound), and in `failures` every part that would go in as spoken.
+    static func segmentedAttempt(_ transcript: String, route: PolishRoute, failures: inout [String]) async -> EvaluationAttempt {
+        var attempt = EvaluationAttempt()
+        do {
+            let result = try await SegmentedPolish.run(transcript: transcript, primary: route, backup: nil)
+            attempt.output = result.text
+            attempt.rawOutput = result.text
+            attempt.seconds = result.totalSeconds
+            attempt.firstTokenSeconds = result.firstTokenSeconds
+            attempt.provider = "\(result.parts.count) parts" + (result.relaid ? ", laid out again" : "")
+            let usages = result.answers.map(\.result.usage)
+            let costs = usages.map { $0.flatMap { $0.estimated ? nil : $0.cost } }
+            attempt.usage = EvaluationUsage(prompt_tokens: usages.compactMap { $0?.inputTokens }.reduce(0, +),
+                                            completion_tokens: usages.compactMap { $0?.outputTokens }.reduce(0, +),
+                                            cost: costs.contains(nil) ? nil : costs.compactMap { $0 }.reduce(0, +))
+            attempt.finishReason = result.parts.contains { $0.answer?.result.truncated == true } ? "length" : "stop"
+            for (index, part) in result.parts.enumerated() {
+                if let fallback = part.fallback {
+                    failures.append("part \(index + 1) of \(result.parts.count) would go in as spoken: \(fallback.rawValue)")
+                } else if part.answer == nil {
+                    failures.append("part \(index + 1) of \(result.parts.count) got no answer")
+                }
+            }
+        } catch {
+            attempt.error = error.localizedDescription
+        }
+        return attempt
     }
 
     /// Per-model totals: checks passed, how much of the speaker's English and wording survived, and

@@ -8654,6 +8654,33 @@ extension Translations {
     "fr": "Modification suivante (])",
     "de": "Nächste Änderung (])"
   },
+  "Changed paragraph {0} of {1}": {
+    "ja": "変更された段落 {0}/{1}",
+    "ko": "변경된 문단 {0}/{1}",
+    "es": "Párrafo cambiado {0} de {1}",
+    "pt": "Parágrafo alterado {0} de {1}",
+    "ru": "Изменённый абзац {0} из {1}",
+    "fr": "Paragraphe modifié {0} sur {1}",
+    "de": "Geänderter Absatz {0} von {1}"
+  },
+  "1 changed paragraph": {
+    "ja": "変更された段落 1 つ",
+    "ko": "변경된 문단 1개",
+    "es": "1 párrafo cambiado",
+    "pt": "1 parágrafo alterado",
+    "ru": "1 изменённый абзац",
+    "fr": "1 paragraphe modifié",
+    "de": "1 geänderter Absatz"
+  },
+  "{0} changed paragraphs": {
+    "ja": "変更された段落 {0} つ",
+    "ko": "변경된 문단 {0}개",
+    "es": "{0} párrafos cambiados",
+    "pt": "{0} parágrafos alterados",
+    "ru": "Изменённых абзацев: {0}",
+    "fr": "{0} paragraphes modifiés",
+    "de": "{0} geänderte Absätze"
+  },
   "1 paragraph unchanged": {
     "ja": "変更のない段落 1 つ",
     "ko": "변경 없는 문단 1개",
@@ -8950,6 +8977,24 @@ extension Translations {
     "ru": "«{0}»",
     "fr": "« {0} »",
     "de": "„{0}“"
+  },
+  " · {0} of {1} parts started early": {
+    "ja": " · {1} 区間中 {0} 区間は早めに整理開始",
+    "ko": " · {1}개 구간 중 {0}개 미리 정리 시작",
+    "es": " · {0} de {1} partes empezadas antes",
+    "pt": " · {0} de {1} partes iniciadas antes",
+    "ru": " · {0} из {1} частей начаты заранее",
+    "fr": " · {0} parties sur {1} commencées en avance",
+    "de": " · {0} von {1} Teilen vorab begonnen"
+  },
+  "{0} of {1} parts started early": {
+    "ja": "{1} 区間中 {0} 区間は早めに開始",
+    "ko": "{1}개 구간 중 {0}개 미리 시작",
+    "es": "{0} de {1} partes empezadas antes",
+    "pt": "{0} de {1} partes iniciadas antes",
+    "ru": "{0} из {1} частей начаты заранее",
+    "fr": "{0} parties sur {1} commencées en avance",
+    "de": "{0} von {1} Teilen vorab begonnen"
   }
 }
 

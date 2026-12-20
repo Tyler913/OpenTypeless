@@ -28,6 +28,8 @@ public struct SegmentedPolishResult: Sendable {
     public internal(set) var relayout: HedgedPolishResult? = nil
     /// Whether `text` is the whole laid out again, rather than the parts as they were joined.
     public internal(set) var relaid = false
+    /// How many of `parts` got the answer to a request sent while the speaker was still talking (see EarlyPolish).
+    public internal(set) var earlyParts = 0
 
     /// Every answer that came back, used or not, for pricing.
     public var answers: [HedgedPolishResult] { parts.compactMap(\.answer) + (relayout.map { [$0] } ?? []) }
@@ -136,41 +138,18 @@ public enum SegmentedPolish {
     }
 
     /// `parts(of:)`, each with the number of line breaks that follow it in the transcript (none after the last).
+    ///
+    /// Each part but the last two is filled up to about `partSize` from the start; only the last two are made about the
+    /// same size, as the whole used to be. So a part never depends on what is said after the part that follows it, and
+    /// while the speaker is still talking the parts said a while ago are already what this split will make of them once
+    /// they stop (see EarlyPolish).
     static func partsAndBreaks(of transcript: String) -> [(text: String, breaksAfter: Int)] {
         guard needsParts(transcript) else { return [(transcript, 0)] }
-        let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        let total = WordCount.count(text)
-        let count = (total + partSize - 1) / partSize
-        let target = Double(total) / Double(count)
-        let limit = partSize / 2
-        let pieces = split(text, at: isSentenceEnd).flatMap { sentence -> [String] in
-            guard WordCount.count(sentence) > limit else { return [sentence] }
-            return split(sentence, at: isClauseEnd).flatMap { clause -> [String] in
-                WordCount.count(clause) > limit ? split(clause, at: isWordEnd) : [clause]
-            }
-        }
-        var parts: [(text: String, words: Int)] = []
-        var current = ""
-        var words = 0
-        for piece in pieces {
-            let size = WordCount.count(piece)
-            // Ends the part here when that leaves it closer to the target than taking this piece as well.
-            if words > 0, Double(words) + Double(size) / 2 > target {
-                parts.append((current, words))
-                current = ""
-                words = 0
-            }
-            current += piece
-            words += size
-        }
-        if !current.isEmpty { parts.append((current, words)) }
-        // A short leftover goes with the part before it, as long as that doesn't make it too long.
-        if parts.count > 1, let last = parts.last, last.words < partSize / 3,
-           parts[parts.count - 2].words + last.words <= singleRequestLimit {
-            parts.removeLast()
-            parts[parts.count - 1].text += last.text
-            parts[parts.count - 1].words += last.words
-        }
+        let filled = fill(pieces(of: transcript.trimmingCharacters(in: .whitespacesAndNewlines)), target: Double(partSize))
+        // The last two parts are balanced against each other.
+        let head = filled.count > 2 ? Array(filled.dropLast(2)) : []
+        let tail = Array(filled.dropFirst(head.count).joined())
+        let parts = head.map { merged($0) } + balanced(tail)
         return parts.compactMap { part in
             let trimmed = part.text.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { return nil }
@@ -178,6 +157,74 @@ public enum SegmentedPolish {
             // parts are at the end of the first.
             return (trimmed, part.text.reversed().prefix(while: \.isWhitespace).filter(\.isNewline).count)
         }
+    }
+
+    typealias Piece = (text: String, words: Int)
+
+    /// `text` cut at sentence ends, each with its size in words; a sentence too long to fit is cut at commas, and only a
+    /// run-on without either (speech recognition sometimes leaves Chinese unpunctuated) between words or characters.
+    static func pieces(of text: String) -> [Piece] {
+        let limit = partSize / 2
+        return split(text, at: isSentenceEnd).flatMap { sentence -> [String] in
+            guard WordCount.count(sentence) > limit else { return [sentence] }
+            return split(sentence, at: isClauseEnd).flatMap { clause -> [String] in
+                WordCount.count(clause) > limit ? split(clause, at: isWordEnd) : [clause]
+            }
+        }.map { (text: $0, words: WordCount.count($0)) }
+    }
+
+    /// `pieces` in parts of about `target` words: a part ends where that leaves it closer to the target than taking the
+    /// next piece as well. Where a part ends depends only on the pieces up to the next one.
+    static func fill<S: Sequence>(_ pieces: S, target: Double) -> [[Piece]] where S.Element == Piece {
+        var parts: [[Piece]] = []
+        var current: [Piece] = []
+        var words = 0
+        for piece in pieces {
+            if words > 0, Double(words) + Double(piece.words) / 2 > target {
+                parts.append(current)
+                current = []
+                words = 0
+            }
+            current.append(piece)
+            words += piece.words
+        }
+        if !current.isEmpty { parts.append(current) }
+        return parts
+    }
+
+    private static func merged(_ pieces: [Piece]) -> Piece {
+        (text: pieces.map(\.text).joined(), words: pieces.reduce(0) { $0 + $1.words })
+    }
+
+    /// `pieces` in parts of about the same size, none much over `partSize`.
+    private static func balanced(_ pieces: [Piece]) -> [Piece] {
+        let total = pieces.reduce(0) { $0 + $1.words }
+        guard total > 0 else { return pieces.isEmpty ? [] : [merged(pieces)] }
+        let count = (total + partSize - 1) / partSize
+        var parts = fill(pieces, target: Double(total) / Double(count)).map { merged($0) }
+        // A short leftover goes with the part before it, as long as that doesn't make it too long.
+        if parts.count > 1, let last = parts.last, last.words < partSize / 3,
+           parts[parts.count - 2].words + last.words <= singleRequestLimit {
+            parts.removeLast()
+            parts[parts.count - 1].text += last.text
+            parts[parts.count - 1].words += last.words
+        }
+        return parts
+    }
+
+    /// The parts of a transcript that begins with `settled` that are certain whatever is said after it, with the text of
+    /// the parts around them as their requests send it (see `surrounding`): what `partsAndBreaks(of:)` makes of the longer
+    /// transcript starts with these. Its last piece may still go on in what follows, the part it is in may still grow, and
+    /// the part before that may be among the last two, which are balanced once the speaker stops: none of those is here.
+    public static func settledParts(_ settled: String) -> [(text: String, surrounding: SurroundingParts?)] {
+        let text = String(settled.drop { $0.isWhitespace })
+        let all = pieces(of: text)
+        guard all.count > 1 else { return [] }
+        let filled = fill(all.dropLast(), target: Double(partSize))
+        // The open part, and the one before it.
+        guard filled.count > 2 else { return [] }
+        let texts = filled.dropLast().map { merged($0).text.trimmingCharacters(in: .whitespacesAndNewlines) }
+        return (0..<(texts.count - 1)).map { (text: texts[$0], surrounding: surrounding(texts, $0)) }
     }
 
     /// Joins the parts' clean-ups the way transcripts are joined (see TranscriptJoiner), except that where either side
@@ -216,25 +263,36 @@ public enum SegmentedPolish {
         backup: PolishRoute?,
         concurrency: Int? = nil,
         holdWhile: (@Sendable () -> Bool)? = nil,
-        onPartial: (@Sendable (String) -> Void)? = nil
+        onPartial: (@Sendable (String) -> Void)? = nil,
+        early: EarlyPolish? = nil
     ) async throws -> SegmentedPolishResult {
-        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false,
-                                 stopsEarly: { $0.networkFailure == .noConnection })
         let options = primary.options
         let dictation = concurrency == nil
-        let result = try await runParts(transcript: transcript, translation: options.translation,
+        let reused = ReusedCount()
+        var result = try await runParts(transcript: transcript, translation: options.translation,
                                         vocabulary: options.vocabulary, context: options.context, strength: options.strength,
                                         concurrency: concurrency, holdWhile: holdWhile, polish: { part, surrounding, partial in
-            var first = primary
-            first.options.surrounding = surrounding
-            var second = backup
-            second?.options.surrounding = surrounding
-            let routes = (first, second)
-            return try await policy.run { _ in
-                try await HedgedPolish.run(transcript: part, primary: routes.0, backup: routes.1, onPartial: partial)
+            let request = PartRequest.of(part, surrounding: surrounding, primary: primary, backup: backup)
+            // The same request, sent while the speaker was still talking (see EarlyPolish).
+            if let ahead = early?.take(request.key) {
+                do {
+                    let answer = try await withTaskCancellationHandler {
+                        try await ahead.value
+                    } onCancel: {
+                        ahead.cancel()
+                    }
+                    reused.add()
+                    partial?(answer.result.text)
+                    return answer
+                } catch {
+                    // It failed: this part gets a request of its own, as it would have.
+                    if Task.isCancelled { throw APIError.cancelled }
+                }
             }
+            return try await request.send(onPartial: partial)
         }, onPartial: onPartial, keepsLineBreaks: options.dictatedLineBreaks,
            sendsSurrounding: dictation && options.translation == nil)
+        result.earlyParts = reused.value
         guard dictation, result.parts.count > 1, Prompts.relayouts(options.layout), !options.dictatedLineBreaks,
               WordCount.count(result.text) <= relayoutLimit else { return result }
         return try await relaid(result, route: primary)
@@ -414,6 +472,15 @@ public enum SegmentedPolish {
         if character.isWhitespace { return true }
         return character.unicodeScalars.first.map { WordCount.isCJKWordCharacter($0.value) } ?? false
     }
+}
+
+/// How many parts got an answer sent early, counted as the parts come in together.
+private final class ReusedCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    func add() { lock.withLock { count += 1 } }
+    var value: Int { lock.withLock { count } }
 }
 
 /// Each part's text so far, passed on joined, so the progress bar moves with all of them together.

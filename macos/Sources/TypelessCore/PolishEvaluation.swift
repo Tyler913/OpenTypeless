@@ -7,6 +7,13 @@ public struct EvaluationUsage: Codable, Sendable, Equatable {
     public var completion_tokens: Int?
     public var total_tokens: Int?
     public var cost: Double?
+
+    public init(prompt_tokens: Int? = nil, completion_tokens: Int? = nil, total_tokens: Int? = nil, cost: Double? = nil) {
+        self.prompt_tokens = prompt_tokens
+        self.completion_tokens = completion_tokens
+        self.total_tokens = total_tokens
+        self.cost = cost
+    }
 }
 
 public struct EvaluationAttempt: Codable, Sendable {

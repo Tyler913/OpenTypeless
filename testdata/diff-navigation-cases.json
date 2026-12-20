@@ -1,0 +1,73 @@
+{
+  "_comment": "History's long comparison navigation (WO-93: the floating bar's ‹ 2 of 5 ›, Previous / Next, [ / ]): CleanupDiff.stepTarget / StepTarget, changedShown / ChangedShown, changedPosition / ChangedPosition and nearestChanged / NearestChanged over blocks of these kinds ('kinds', repeated 'repeat' times when given). steps: from 'current' (null: nothing gone to or scrolled to yet; -1 on Windows) with 'shown' blocks on screen, 'delta' -1 (Previous, [) or 1 (Next, ]) goes to 'target' (null: nothing changed). shownAfter: going to 'target' while 'from' changed blocks may show lets 'result' show (more in steps of 40, as Show more does). positions: the block at 'index' is changed block 'result' (from 0; null: not a changed block). nearest: 'frames' are [index, top, bottom] in points from the top of the detail's scroll view, 'viewport' its height, 'atEnd' whether it's scrolled to its end; 'result' is the block that becomes current (null: none on screen, keep the one there was). Read by windows/tests/TypelessCore.Tests/DiffNavigationTests.cs and macos/Tests/TypelessCoreTests/DiffNavigationTests.swift.",
+  "cases": [
+    {
+      "name": "three changed blocks",
+      "kinds": ["changed", "context", "collapsed", "changed", "context", "collapsed", "changed"],
+      "steps": [
+        { "note": "Next with nothing chosen goes to the first", "current": null, "delta": 1, "shown": 7, "target": 0 },
+        { "note": "[ with nothing chosen goes to the last shown", "current": null, "delta": -1, "shown": 7, "target": 6 },
+        { "note": "[ never goes past the shown blocks", "current": null, "delta": -1, "shown": 4, "target": 3 },
+        { "note": "[ with nothing shown goes to the first", "current": null, "delta": -1, "shown": 0, "target": 0 },
+        { "note": "Next", "current": 0, "delta": 1, "shown": 7, "target": 3 },
+        { "note": "Next held at the end", "current": 6, "delta": 1, "shown": 7, "target": 6 },
+        { "note": "Previous held at the start", "current": 0, "delta": -1, "shown": 7, "target": 0 },
+        { "note": "Previous", "current": 6, "delta": -1, "shown": 7, "target": 3 },
+        { "note": "a current that isn't a changed block counts as none", "current": 1, "delta": 1, "shown": 7, "target": 0 },
+        { "note": "Next goes past the shown ones", "current": 3, "delta": 1, "shown": 4, "target": 6 }
+      ],
+      "shownAfter": [
+        { "target": 6, "from": 40, "result": 40 },
+        { "target": 6, "from": 2, "result": 42 }
+      ],
+      "positions": [
+        { "index": 0, "result": 0 },
+        { "index": 3, "result": 1 },
+        { "index": 6, "result": 2 },
+        { "index": 1, "result": null },
+        { "index": 99, "result": null },
+        { "index": null, "result": null }
+      ],
+      "nearest": [
+        { "note": "the one nearest the middle", "frames": [[0, -300, -10], [3, 100, 250], [6, 500, 700]], "viewport": 600, "atEnd": false, "result": 3 },
+        { "note": "one across the middle", "frames": [[3, 200, 400], [6, 420, 500]], "viewport": 600, "atEnd": false, "result": 3 },
+        { "note": "a tie goes to the earlier", "frames": [[0, 250, 290], [3, 310, 350]], "viewport": 600, "atEnd": false, "result": 0 },
+        { "note": "at the end, the last on screen", "frames": [[3, 200, 400], [6, 500, 580]], "viewport": 600, "atEnd": true, "result": 6 },
+        { "note": "at the end, in any order", "frames": [[6, 300, 400], [3, 0, 100]], "viewport": 600, "atEnd": true, "result": 6 },
+        { "note": "none on screen", "frames": [[0, -200, -1], [6, 600, 700]], "viewport": 600, "atEnd": false, "result": null },
+        { "note": "none on screen at the end", "frames": [[0, -200, -1]], "viewport": 600, "atEnd": true, "result": null },
+        { "note": "only changed blocks count", "frames": [[1, 280, 320], [6, 500, 590]], "viewport": 600, "atEnd": false, "result": 6 },
+        { "note": "nothing laid out", "frames": [], "viewport": 600, "atEnd": false, "result": null }
+      ]
+    },
+    {
+      "name": "nothing changed",
+      "kinds": ["collapsed"],
+      "steps": [
+        { "current": null, "delta": 1, "shown": 1, "target": null },
+        { "current": null, "delta": -1, "shown": 1, "target": null }
+      ],
+      "shownAfter": [],
+      "positions": [{ "index": 0, "result": null }],
+      "nearest": [{ "frames": [[0, 0, 100]], "viewport": 600, "atEnd": false, "result": null }]
+    },
+    {
+      "name": "a dictation that changed throughout: 100 changed blocks, 40 shown",
+      "kinds": ["changed", "context"],
+      "repeat": 100,
+      "steps": [
+        { "note": "[ with nothing chosen: the 40th, not the 100th", "current": null, "delta": -1, "shown": 80, "target": 78 },
+        { "note": "] past the shown ones", "current": 78, "delta": 1, "shown": 80, "target": 80 },
+        { "note": "Next with nothing chosen", "current": null, "delta": 1, "shown": 80, "target": 0 }
+      ],
+      "shownAfter": [
+        { "note": "the 41st opens the next 40, as Show more does", "target": 80, "from": 40, "result": 80 },
+        { "target": 198, "from": 40, "result": 120 },
+        { "target": 10, "from": 40, "result": 40 },
+        { "target": 78, "from": 40, "result": 40 }
+      ],
+      "positions": [{ "index": 198, "result": 99 }, { "index": 199, "result": null }],
+      "nearest": []
+    }
+  ]
+}

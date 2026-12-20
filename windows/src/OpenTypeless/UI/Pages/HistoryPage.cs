@@ -152,7 +152,7 @@ public sealed class HistoryPage : PageBase
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
     private bool _syncing;
     /// <summary>
-    /// "Dictation deleted · Undo" just above the detail's floating bar while the last delete can be undone (WO-69), in
+    /// "Deleted dictation · Undo" just above the detail's floating bar while the last delete can be undone (WO-69), in
     /// the bar's acrylic; the empty state builds its own (<see cref="UndoBar"/>).
     /// </summary>
     private readonly Border _undoBar;
@@ -930,7 +930,7 @@ public sealed class HistoryPage : PageBase
         }
     }
 
-    /// <summary>"Dictation deleted · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
+    /// <summary>"Deleted dictation · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
     private Border UndoBar(out TextBlock message)
     {
         var text = Ui.Text(UndoMessage, TextRole.Body, Sheet.SecondaryBrush);
@@ -1841,7 +1841,7 @@ public sealed class HistoryPage : PageBase
         FloatingActionBar.Quiet(delete);
         delete.Padding = RowAction.ButtonPadding;
         Ui.Label(delete, L("删除", "Delete"));
-        // At once, recording too, with "Dictation deleted · Undo" over the bar instead of a confirmation (WO-69).
+        // At once, recording too, with "Deleted dictation · Undo" over the bar instead of a confirmation (WO-69).
         delete.Click += (_, _) => DeleteWithUndo(record);
         var separator = new Rectangle
         {

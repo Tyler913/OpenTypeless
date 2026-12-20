@@ -451,6 +451,10 @@ enum UISnapshots {
     /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
     nonisolated(unsafe) static var crowdedProviders: Set<ProviderID> = []
 
+    /// The provider a snapshot's Providers page shows as just removed, "Removed “OpenAI” · Undo" in its row's place
+    /// (`providers-removed-<lang>.png`, WO-78). Nothing is removed: no pending removal, no key touched. Nil otherwise.
+    nonisolated(unsafe) static var removedProvider: ProviderID?
+
     /// The Undo foot a snapshot's Vocabulary & Style page shows (WO-68's `crowded-<lang>-style-undo.png`): the list whose
     /// foot it's in, and the name of what was removed from it. Nil otherwise.
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
@@ -495,6 +499,7 @@ enum UISnapshots {
             navigation.page = page
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                      to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
+            if page == .providers { try captureProviderRemoved(language: language, controller: controller, dir: dir) }
         }
         settings.vocabulary = terms.filter { $0 != "Neovim" }.joined(separator: ", ")
         undoSample = (list: "vocabulary", name: "Neovim")
@@ -503,6 +508,18 @@ enum UISnapshots {
         navigation.page = .style
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("crowded-\(language.rawValue)-style-undo.png"))
+    }
+
+    /// `providers-removed-<lang>.png` (WO-78, after `crowded-<lang>-providers.png`): the crowded Providers page with
+    /// OpenAI shown as just removed, the app's one Undo look in its row's place. Only the snapshot's flag says so: no
+    /// removal is pending and no key is read or deleted. As Windows.
+    private static func captureProviderRemoved(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        removedProvider = .openai
+        defer { removedProvider = nil }
+        let navigation = SettingsNavigation()
+        navigation.page = .providers
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("providers-removed-\(language.rawValue).png"))
     }
 
     /// `--history-long` (WO-64; run_snapshots.py passes it in en-light-used, whose data has a dictation of about 3,000
@@ -538,7 +555,7 @@ enum UISnapshots {
                  scrolledToEnd: (settingsWide, dir.appendingPathComponent("history-long-end-\(language.rawValue).png")))
     }
 
-    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
+    /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
     /// WO-69); nothing is deleted.
     nonisolated(unsafe) static var historyDeleted = false
 

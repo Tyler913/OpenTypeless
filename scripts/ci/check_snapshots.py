@@ -123,7 +123,7 @@ CROWDED_UNDO_PAGE = "style"
 # must be the size of `wide-*-history`, and the end must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
 HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
-# Then History wide with "Dictation deleted · Undo" over the detail's bar (WO-69), in the same scenario.
+# Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.

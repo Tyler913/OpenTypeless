@@ -537,7 +537,7 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted
+    /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted
     /// (<c>history-deleted-&lt;lang&gt;</c>, WO-69); nothing is deleted. Set and read on the UI thread only.
     /// </summary>
     public static bool HistoryDeleted { get; private set; }

@@ -73,7 +73,7 @@ struct HistoryPage: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .animation(Motion.reduced ? nil : Motion.standard, value: selected)
-                        // "Dictation deleted · Undo" just above the detail's floating bar (its 40 and the 16 under it),
+                        // "Deleted dictation · Undo" just above the detail's floating bar (its 40 and the 16 under it),
                         // while the delete can be undone (WO-69).
                         .overlay(alignment: .bottom) {
                             undoNote
@@ -541,7 +541,7 @@ struct HistoryPage: View {
         RecordingPlayer.shared.toggle(record)
     }
 
-    /// Delete (the bar's button, ⌫ or ⌘⌫ on the list): the dictation goes at once, with "Dictation deleted · Undo"
+    /// Delete (the bar's button, ⌫ or ⌘⌫ on the list): the dictation goes at once, with "Deleted dictation · Undo"
     /// for `HistoryStore.undoSeconds`, and the one below it (or above, at the end) is selected. A file still being
     /// transcribed is cancelled first, from its own Cancel.
     private func deleteWithUndo(_ record: DictationRecord, in records: [DictationRecord]) {
@@ -553,6 +553,7 @@ struct HistoryPage: View {
         }
         history.deleteWithUndo(record)
         selection = next
+        UndoNotes.announce(undoMessage)
     }
 
     /// Undo: the dictation deleted last comes back, record and recording, and is selected again. With several deletes
@@ -561,25 +562,18 @@ struct HistoryPage: View {
         if let record = history.undoDelete() { selection = record.id }
     }
 
-    /// "Dictation deleted · Undo" while a delete can be undone, in the floating bar's glass; "3 dictations deleted ·
-    /// Undo" while several can (WO-79).
+    /// "Deleted dictation" while a delete can be undone; "Deleted 3 dictations" while several can (WO-79, WO-78).
     private var undoMessage: String {
-        let count = history.undoableCount
-        guard count > 1 else { return L("听写已删除", "Dictation deleted") }
-        let n = UsageFormat.count(count)
-        return L("已删除 \(n) 条听写", "\(n) dictations deleted")
+        UndoNotes.deletedDictations(history.undoableCount)
     }
 
+    /// The app's one Undo look (`UndoNote`, WO-78), "Deleted dictation · Undo", in the floating bar's glass.
     @ViewBuilder private var undoNote: some View {
         if history.undoable != nil || UISnapshots.historyDeleted {
             FloatingActionBar {
-                Text(undoMessage)
-                    .textStyle(.body)
-                    .foregroundStyle(Sheet.secondary)
-                    .lineLimit(1)
-                    .padding(.leading, Space.s)
-                Button(L("撤销", "Undo")) { undoDelete() }
-                    .fixedSize()
+                UndoNote(message: undoMessage) { self.undoDelete() }
+                    .padding(.horizontal, Space.s)
+                    .frame(minHeight: FloatingActionBarMetrics.item)
             }
             .transition(.opacity)
         }
@@ -1017,7 +1011,7 @@ private struct HistoryDetail: View {
         .fixedSize()
     }
 
-    /// At the row's end in every tier. The dictation goes at once, recording too, with "Dictation deleted · Undo" over
+    /// At the row's end in every tier. The dictation goes at once, recording too, with "Deleted dictation · Undo" over
     /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
     /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
     /// the bar's other actions when it's off.

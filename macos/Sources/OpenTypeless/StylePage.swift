@@ -14,14 +14,14 @@ struct StylePage: View {
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
     @State private var exported = false
-    /// The page's one Undo for a removal (WO-68), in the foot of the list the term, learned term or snippet left.
-    @StateObject private var undo: UndoFootModel
+    /// The page's Undo for its removals (WO-68, WO-78), in the foot of the list the term, learned term or snippet left.
+    /// It outlives the page: leaving it doesn't end an Undo, only its time does (`UndoFootModel`).
+    @ObservedObject private var undo: UndoFootModel
 
     init(settings: AppSettings) {
         self.settings = settings
         // The `crowded-<lang>-style-undo.png` snapshot shows the foot after one removal.
-        _undo = StateObject(wrappedValue: UISnapshots.undoSample.map { UndoFootModel(sample: UndoFootModel.removed($0.name), in: $0.list) }
-            ?? UndoFootModel())
+        undo = UISnapshots.undoSample.map { UndoFootModel(sample: UndoNotes.removed($0.name), in: $0.list) } ?? .style
     }
 
     private struct VocabularyImport {
@@ -107,7 +107,7 @@ struct StylePage: View {
                     // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
                     let store = self.settings
                     let forgotten = store.forget(term)
-                    self.undo.offer(UndoFootModel.removed(term.term), in: UndoLists.learned) { _ = store.restoreForgotten(forgotten) }
+                    self.undo.offer(UndoNotes.removed(term.term), in: UndoLists.learned) { _ = store.restoreForgotten(forgotten) }
                 } onReplace: { pair in
                     undo.edited()
                     settings.addReplacement(heard: pair.heard, term: pair.corrected)
@@ -785,7 +785,7 @@ private struct VocabularyList<Transfer: View>: View {
         settings.vocabulary = list.joined(separator: ", ")
         message = nil
         let settings = self.settings
-        undo.offer(UndoFootModel.removed(VocabularyEntry(removal.item).term), in: UndoLists.vocabulary) {
+        undo.offer(UndoNotes.removed(VocabularyEntry(removal.item).term), in: UndoLists.vocabulary) {
             var current = settings.vocabularyList
             if removal.restore(into: &current, isSame: { $0.lowercased() == $1.lowercased() }) != nil {
                 settings.vocabulary = current.joined(separator: ", ")
@@ -888,7 +888,7 @@ private struct SnippetList: View {
                     // WO-68: back with Undo, at its place.
                     guard let removal = settings.deleteSnippet(snippet) else { return }
                     let store = self.settings
-                    self.undo.offer(UndoFootModel.removed(snippet.trigger), in: UndoLists.snippets) { _ = store.restoreSnippet(removal) }
+                    self.undo.offer(UndoNotes.removed(snippet.trigger), in: UndoLists.snippets) { _ = store.restoreSnippet(removal) }
                 })
             }
         }

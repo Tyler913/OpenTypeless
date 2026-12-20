@@ -180,6 +180,7 @@ import Testing
         #expect(result.items.count == 36)
         #expect(elapsed < 0.5, "\(elapsed) s")
     }
+
     /// A comparison that changed in many places shows its first changed blocks and grows only on request, and a change
     /// is found by its number (Previous / Next). As Windows.
     @Test func shownBlocksAreBoundedAndChangesAreFound() throws {

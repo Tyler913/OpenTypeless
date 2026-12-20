@@ -167,6 +167,7 @@ public class DiffBlocksTests
         Assert.Equal(36, result.Items.Count);
         Assert.True(clock.ElapsedMilliseconds < 200, $"{clock.ElapsedMilliseconds} ms");
     }
+
     /// <summary>
     /// A comparison that changed in many places shows its first changed blocks and grows only on request, and a change is
     /// found by its number (Previous / Next).

@@ -45,13 +45,13 @@ def key_window(image, colour=(255, 95, 87), scale=1):
 
 
 WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded",
-                   "opening", "history-long", "history-long-end")
+                   "opening", "history-long", "history-long-end", "providers-removed")
 WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
                  "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180, "history-long": 1600,
-                 "history-long-end": 1600}
+                 "history-long-end": 1600, "providers-removed": 1600}
 WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
                   "landed": 660, "warning": 660, "crowded": 1000, "opening": 760, "history-long": 1000,
-                  "history-long-end": 1000}
+                  "history-long-end": 1000, "providers-removed": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
@@ -69,6 +69,8 @@ def picture(name, width=None, height=None, scale=1):
     kind = name.split("-")[0]
     if name.startswith("history-long-"):
         kind = "history-long-end" if name.startswith("history-long-end-") else "history-long"
+    if name.startswith("providers-removed-"):
+        kind = "providers-removed"
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
     if height is None:
@@ -174,11 +176,12 @@ class SnapshotChecks(unittest.TestCase):
             self.assertNotEqual(max(r["date"] for r in records), long[0]["date"])
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
-        # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68).
-        self.assertEqual(len(expected_files("en")), 61)
+        # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
+        # (`providers-removed-en.png`, WO-78).
+        self.assertEqual(len(expected_files("en")), 62)
         resized = {name for name in expected_files("en")
-                   if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-"))}
-        self.assertEqual(len(resized), 33)
+                   if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
+        self.assertEqual(len(resized), 34)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -273,6 +276,9 @@ class SnapshotChecks(unittest.TestCase):
         # WO-68: Vocabulary & Style after one removal, with its Undo foot, right after its crowded picture.
         self.assertEqual(names.index("crowded-en-style-undo.png"), names.index("crowded-en-style.png") + 1)
         self.assertNotIn("crowded-en-style-undo.png", expected_files("en", live=True))
+        # WO-78: Providers with one provider shown as just removed, right after its crowded picture.
+        self.assertEqual(names.index("providers-removed-en.png"), names.index("crowded-en-providers.png") + 1)
+        self.assertNotIn("providers-removed-en.png", expected_files("en", live=True))
         for language in ("zh", "de", "fr"):
             self.assertFalse([n for n in inventory(language) if n.startswith("crowded-")], language)
         crowded = self.directory / "crowded-en-apps.png"
@@ -352,7 +358,8 @@ class SnapshotChecks(unittest.TestCase):
         # of the sizes it got, which the check leaves alone.
         for name in expected_files("en"):
             if (width := {"default": 1164, "settings": 944, "bottom": 944, "narrow": 844, "wide": 1584, "search": 944, "landed": 944,
-                          "warning": 944, "crowded": 1584}.get(name.split("-")[0])):
+                          "warning": 944, "crowded": 1584, "providers-removed": 1584}
+                          .get("providers-removed" if name.startswith("providers-removed-") else name.split("-")[0])):
                 picture(name, width).save(self.directory / name)
         (self.directory / "window-sizes.txt").write_text("work area 1024 x 728\n")
         self.assertEqual(check(self.directory, "en", platform="windows"), [])

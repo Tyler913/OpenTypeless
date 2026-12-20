@@ -4202,19 +4202,19 @@
     "fr": "Note supprimée",
     "de": "Notiz gelöscht"
   },
-  "Dictation deleted": {
+  "Deleted dictation": {
     "ja": "音声入力を削除しました",
-    "ko": "받아쓰기를 삭제했습니다",
-    "es": "Dictado eliminado",
+    "ko": "받아쓰기 삭제됨",
+    "es": "Se eliminó el dictado",
     "pt": "Ditado excluído",
     "ru": "Диктовка удалена",
     "fr": "Dictée supprimée",
     "de": "Diktat gelöscht"
   },
-  "{0} dictations deleted": {
+  "Deleted {0} dictations": {
     "ja": "{0} 件の音声入力を削除しました",
-    "ko": "받아쓰기 {0}개를 삭제했습니다",
-    "es": "{0} dictados eliminados",
+    "ko": "받아쓰기 {0}개 삭제됨",
+    "es": "Se eliminaron {0} dictados",
     "pt": "{0} ditados excluídos",
     "ru": "Удалено диктовок: {0}",
     "fr": "{0} dictées supprimées",
@@ -8153,14 +8153,14 @@
     "fr": "Cliquez pour changer la clé",
     "de": "Klicke, um den Schlüssel zu ändern"
   },
-  "Removed {0}": {
-    "ja": "{0} を削除しました",
-    "ko": "{0} 제거됨",
-    "es": "{0} quitado",
-    "pt": "{0} removido",
-    "ru": "{0} удалён",
-    "fr": "{0} retiré",
-    "de": "{0} entfernt"
+  "{0} and {1} more": {
+    "ja": "{0}（ほか {1} 件）",
+    "ko": "{0} 외 {1}개",
+    "es": "{0} y {1} más",
+    "pt": "{0} e mais {1}",
+    "ru": "{0} и ещё {1}",
+    "fr": "{0} et {1} de plus",
+    "de": "{0} und {1} weitere"
   },
   "Saved": {
     "ja": "保存済み",

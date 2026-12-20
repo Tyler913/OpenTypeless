@@ -31,8 +31,13 @@ public sealed class AppsPage : PageBase
     private string? _expanded;
     /// <summary>The running apps are being listed for the Add menu.</summary>
     private bool _listing;
-    /// <summary>Undo for a removed profile (WO-68), in the foot of the list.</summary>
-    private readonly UndoFootModel _undo = new();
+    /// <summary>Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (<see cref="UndoFootModel"/>).</summary>
+    private readonly UndoFootModel _undo = UndoFootModel.Apps;
+    /// <summary>
+    /// The profile an Undo just brought back, to open on the page that draws it (WO-78: the Undo may run on this page
+    /// opened again later). Read and written on the UI thread only.
+    /// </summary>
+    private static string? s_reopen;
     private readonly UndoFoot _foot;
     /// <summary>The name of the profiles' list for its Undo foot.</summary>
     private const string UndoList = "apps";
@@ -46,6 +51,7 @@ public sealed class AppsPage : PageBase
         _window = window;
         _foot = new UndoFoot(_undo, UndoList);
         _undo.AttachKeys(this);
+        _undo.Undone += OnUndone;
         // The snapshots show the first sample profile opened. Nothing about running apps is read until Add is clicked.
         if (UISnapshots.Active && _settings.AppProfiles.FirstOrDefault() is { } first) _expanded = first.Id;
         Render();
@@ -106,15 +112,24 @@ public sealed class AppsPage : PageBase
         _expanded = null;
         Render();
         if (removal is not { } taken) return;
-        _undo.Offer(UndoFootModel.Removed(profile.Name), UndoList, () =>
+        // Only the data: the page that's open when Undo runs draws it, opened (OnUndone).
+        var settings = _settings;
+        _undo.Offer(UndoNotes.Removed(profile.Name), UndoList, () =>
         {
-            if (!_settings.RestoreAppProfile(taken)) return;
-            _expanded = taken.Item.Id;
-            Render();
+            if (settings.RestoreAppProfile(taken)) s_reopen = taken.Item.Id;
         });
     }
 
-    protected override void OnClosed() => _undo.Dismiss();
+    /// <summary>An Undo of the page's ran (WO-78): the profile it brought back is drawn again, opened.</summary>
+    private void OnUndone(string list)
+    {
+        if (list != UndoList) return;
+        if (s_reopen is { } id) _expanded = id;
+        s_reopen = null;
+        Render();
+    }
+
+    protected override void OnClosed() => _undo.Undone -= OnUndone;
 
     /// <summary>
     /// A row of the list as a button (round 11): no fill until the pointer is over it, then the control's hover fill

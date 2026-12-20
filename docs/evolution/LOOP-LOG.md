@@ -188,3 +188,18 @@ Version: **3.8.0** (UI fixes).
 | WO-86 | Sync row: "N older versions kept · Show" opens a bounded list (50 newest, fixed-height scroll) with Use this / Dismiss, choices sync; the computer's name is written to the sync file so a version says where it came from; `general-sync-kept-<lang>.png` | feature |
 
 Version: **3.9.0** (new features).
+
+3.9.0 merged as PR 109 (Dec 20), after two CI build fixes (a merged-in local named `names` clashed with the folder listing on both apps).
+
+## 3.10.0: Judge 15a fixes
+
+Judge 15a scored 3.9.0 at macOS 8.64 / Windows 8.52 (`reviews/round-15a-judge.md`, orders in `work-orders/round-16.md`).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-89 | Sync row: the status line runs under the title and buttons (up to 3 lines, whole words), a Review… button opens kept versions, Windows shows a short folder path ("OneDrive › OpenTypeless") with the full path in the tooltip | UI fix |
+| WO-90 | Ask card: the question wraps to 2 lines, an esc keycap replaces "Esc to close", scrolling keeps the card open, the answer follows its end while streaming; History's Answer shows commands monospaced with a Copy link; macOS Insert uses the ink fill; `hud-answer-live.png` | UI fix |
+| WO-91 | Shorter German/French (and es/pt/ru) subtitles; Scratchpad long titles counted as expected; CI now fails a picture run on any new unexpected cut or broken word against the base branch's pictures (`trim_baseline.py`, `trim-allow.txt`) | fix/CI |
+| WO-92 | Dismiss on a kept version never overrides a newer edit from the other computer; enabled buttons in pictures; Windows kept list shows 4 and keeps focus | fix |
+
+Version: **3.10.0** (UI fixes).

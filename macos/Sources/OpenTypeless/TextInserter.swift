@@ -159,6 +159,21 @@ enum TextInserter {
         return true
     }
 
+    /// A snippet's `{cursor}` (WO-94): presses ← `count` times in the frontmost app once the paste is in, unless
+    /// `shouldMove` says it's no longer wanted by then. With no modifier, explicitly (a hotkey's ⌘ still held would make
+    /// it ⌘←). Past `maxCaretMoves` the caret is left at the end, rather than send a stream of keys. Returns whether it moved.
+    @MainActor
+    static func moveCaretLeft(by count: Int, if shouldMove: () -> Bool = { true }) async -> Bool {
+        guard count > 0, count <= maxCaretMoves else { return false }
+        await pause(.milliseconds(80))
+        guard shouldMove() else { return false }
+        for _ in 0..<count { postKey(CGKeyCode(kVK_LeftArrow), flags: []) }
+        AppLog.info("insert", "caret moved back for a snippet's cursor")
+        return true
+    }
+
+    static let maxCaretMoves = 1000
+
     /// Presses ⌘Z in the frontmost app: its own Undo, which takes back a paste as one step (see `InsertionUndo`).
     static func pressUndo() {
         AppLog.info("insert", "undo pressed")

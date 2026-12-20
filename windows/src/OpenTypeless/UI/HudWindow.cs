@@ -292,6 +292,8 @@ public sealed class HudWindow : Window
     public HudWindow(HudModel model)
     {
         _model = model;
+        // What's being said so far, its start giving way: meant to be cut (WO-72: trimmed.txt lists it apart).
+        TrimAudit.Expected(_preview);
         Title = "OpenTypeless HUD";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         WindowHelpers.MakeFloating(this);

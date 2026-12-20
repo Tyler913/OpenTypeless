@@ -506,18 +506,29 @@ public sealed class StylePage : PageBase
 
     private StackPanel TransferButtons()
     {
-        var import = new Button
+        // A menu, as Export's: a word list, or what another dictation app exported (WO-62).
+        var import = new DropDownButton
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
                 // A tray-in arrow, as macOS' square.and.arrow.down (round-9b judge: Glyphs.Import read as a Tab key).
-                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入", "Import"), TextRole.Body) },
             },
         };
-        ToolTipService.SetToolTip(import, L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
-                                            "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported."));
-        import.Click += async (_, _) => await ImportVocabulary();
+        ToolTipService.SetToolTip(import, L("从词表文件，或 Wispr Flow、VoiceInk、Aqua Voice 导出的文件添加词汇和快捷短语。保存前会先列出哪些是新的、哪些已经有了、哪些没有导入。Typeless 没有导出功能：为它准备的词表 CSV 可以当作词表文件导入。",
+                                            "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list."));
+        var wordList = new MenuFlyoutItem { Text = L("词表（CSV 或文本）…", "Word list (CSV or text)…") };
+        wordList.Click += async (_, _) => await ImportVocabulary();
+        var importMenu = new MenuFlyout { Items = { wordList, new MenuFlyoutSeparator() } };
+        foreach (var source in Enum.GetValues<AppImport.Source>())
+        {
+            var name = AppImport.Name(source);
+            var fromApp = new MenuFlyoutItem { Text = L($"从 {name} 导入…", $"From {name}…") };
+            fromApp.Click += async (_, _) => await ImportFromApp(source);
+            importMenu.Items.Add(fromApp);
+        }
+        import.Flyout = importMenu;
 
         var asCsv = new MenuFlyoutItem { Text = L("CSV（含学到的误听写法）…", "CSV (with how learned terms were misheard)…") };
         asCsv.Click += async (_, _) => await ExportVocabulary(csv: true);
@@ -563,6 +574,86 @@ public sealed class StylePage : PageBase
         var count = plan.Added.Count;
         var title = count == 1 ? L("导入 1 个新词？", "Import 1 new term?") : L($"导入 {count} 个新词？", $"Import {count} new terms?");
         if (await Exports.ShowDialog(XamlRoot, title, ImportSummary(plan), primary: L("导入", "Import"))) _settings.ImportVocabulary(terms);
+    }
+
+    /// <summary>
+    /// Reads another app's export (WO-62), then shows what it adds to the vocabulary and the snippets, what's already
+    /// there and what's left out, and saves only when the user says Import. The same as macOS' importFromApp.
+    /// </summary>
+    private async Task ImportFromApp(AppImport.Source source)
+    {
+        var path = await Exports.ChooseFile(this, _window.Hwnd, AppImport.Extensions(source));
+        if (path == null) return;
+        var (file, failure) = await Exports.ReadAppImport(path, source);
+        if (file == null)
+        {
+            await Exports.ShowDialog(XamlRoot, L("无法导入", "Couldn't import"), failure ?? "");
+            return;
+        }
+        if (file.IsEmpty)
+        {
+            await Exports.ShowDialog(XamlRoot, L("文件里没有可导入的内容", "Nothing to import in this file"), Exports.AppImportHint(source));
+            return;
+        }
+        var terms = VocabularyTransfer.Plan(file.Entries, _settings.VocabularyList);
+        var snippets = AppImport.PlanSnippets(file.Snippets, _settings.Snippets);
+        var summary = AppImportSummary(file, terms, snippets);
+        if (terms.Added.Count == 0 && snippets.Added.Count == 0)
+        {
+            // Nothing to add, but importing still means the user wants these terms (see AppSettings.ImportVocabulary).
+            if (file.Entries.Count > 0) _settings.ImportVocabulary(file.Entries);
+            await Exports.ShowDialog(XamlRoot, L("没有新词可导入", "Nothing new to import"), summary);
+            return;
+        }
+        var name = AppImport.Name(source);
+        if (!await Exports.ShowDialog(XamlRoot, L($"从 {name} 导入？", $"Import from {name}?"), summary, primary: L("导入", "Import"))) return;
+        if (file.Entries.Count > 0) _settings.ImportVocabulary(file.Entries);
+        if (file.Snippets.Count > 0)
+        {
+            _settings.ImportSnippets(file.Snippets);
+            RenderSnippets();
+        }
+    }
+
+    /// <summary>
+    /// The preview of another app's export: the new terms (the first few) and what's left out of the vocabulary, the new
+    /// snippets and what's left out of them, and the entries the file held that couldn't be taken. As macOS' appImportSummary.
+    /// </summary>
+    private static string AppImportSummary(AppImport.File file, VocabularyTransfer.ImportPlan terms, AppImport.SnippetPlan snippets)
+    {
+        var parts = new List<string>();
+        if (file.Entries.Count > 0)
+        {
+            parts.Add(L($"词汇表：{terms.Added.Count} 个新词条", $"Vocabulary: {terms.Added.Count} new"));
+            if (ImportSummary(terms) is { Length: > 0 } vocabulary) parts.Add(vocabulary);
+        }
+        if (file.Snippets.Count > 0)
+        {
+            parts.Add(L($"快捷短语：{snippets.Added.Count} 个新的", $"Snippets: {snippets.Added.Count} new"));
+            if (snippets.Added.Count > 0)
+            {
+                parts.Add(string.Join(L("、", ", "), snippets.Added.Take(10).Select(s => "“" + s.Trigger + "”")) + (snippets.Added.Count > 10 ? "…" : ""));
+            }
+            if (snippets.Known > 0) parts.Add(L($"已经有的快捷短语：{snippets.Known}", $"Already in your snippets: {snippets.Known}"));
+            if (snippets.Conflicting > 0)
+            {
+                parts.Add(L($"触发词和你已有的快捷短语相同，保留你的，没有导入：{snippets.Conflicting}",
+                            $"Left out, a snippet of yours has the same trigger (yours is kept): {snippets.Conflicting}"));
+            }
+            if (snippets.TooLong > 0)
+            {
+                const int trigger = SnippetExpander.MaxTriggerLength, text = SnippetExpander.MaxExpansionLength;
+                parts.Add(L($"触发词超过 {trigger} 个字符或内容超过 {text} 个字符，没有导入：{snippets.TooLong}",
+                            $"Left out, a trigger over {trigger} or a text over {text} characters: {snippets.TooLong}"));
+            }
+        }
+        if (file.Unusable > 0)
+        {
+            parts.Add(L($"含逗号或换行，词汇表放不下，没有导入：{file.Unusable}",
+                        $"Left out, holding a comma or line break, which the vocabulary can't keep: {file.Unusable}"));
+        }
+        if (file.Unreadable > 0) parts.Add(L($"无法读取，没有导入：{file.Unreadable}", $"Left out, couldn't be read: {file.Unreadable}"));
+        return string.Join("\n\n", parts);
     }
 
     /// <summary>The first few new terms, what's left out and why, and how many of the file's terms are already in the vocabulary.</summary>

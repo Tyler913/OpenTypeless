@@ -143,6 +143,48 @@ public static class Exports
         }
     }
 
+    /// <summary>
+    /// What another app's export holds (WO-62), read off the UI thread: null with what to tell the user when it can't be
+    /// read, including a file that isn't in a format <paramref name="source"/> writes.
+    /// </summary>
+    public static Task<(AppImport.File? File, string? Failure)> ReadAppImport(string path, AppImport.Source source) =>
+        Task.Run(() => ReadAppImportFile(path, source));
+
+    private static (AppImport.File? File, string? Failure) ReadAppImportFile(string path, AppImport.Source source)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > 10_000_000) return (null, L("这个文件太大了，不像是词汇表。", "That file is too big to be a vocabulary list."));
+            var text = VocabularyTransfer.Decode(File.ReadAllBytes(path));
+            if (text == null)
+            {
+                return (null, L("这个文件不是 UTF-8 文本。请另存为 UTF-8 格式（Excel 里选择“CSV UTF-8”）后再导入。",
+                                "This file isn't UTF-8 text. Save it as UTF-8 (in Excel, choose “CSV UTF-8”) and import it again."));
+            }
+            var file = AppImport.Read(text, Path.GetExtension(path).TrimStart('.'), source);
+            if (file != null) return (file, null);
+            var name = AppImport.Name(source);
+            return (null, L($"这个文件不是 {name} 导出的格式。", $"This file isn't in a format {name} exports.") + "\n\n" + AppImportHint(source));
+        }
+        catch (Exception e)
+        {
+            // Any failure, not only a file error: one that reached the button's async click handler would close the app.
+            AppLog.Debug("export", $"can't read {path}: {e.GetType().Name}: {e.Message}");
+            return (null, IsFileError(e) ? Message(e) : e.Message);
+        }
+    }
+
+    /// <summary>Which of an app's files the import reads, as macOS' Exports.appImportHint.</summary>
+    public static string AppImportHint(AppImport.Source source) => source switch
+    {
+        AppImport.Source.WisprFlow => L("可以导入 Wispr Flow 的词典 CSV（每行一个词，或「误写,正确写法」）和快捷短语 JSON。",
+                                        "From Wispr Flow: a dictionary CSV (a word, or “misspelling,correction”, per row) or a snippets JSON file."),
+        AppImport.Source.VoiceInk => L("可以导入 VoiceInk 用 Dictionary › Dictionary Data › Export 保存的 JSON 文件。",
+                                       "From VoiceInk: the JSON file saved with Dictionary › Dictionary Data › Export."),
+        _ => L("可以导入 Aqua Voice 的 .txt、.csv、.tsv 或 .json 文件，比如用 aqua dict export --format csv 或 aqua replacements export --format csv 导出的文件。",
+               "From Aqua Voice: a .txt, .csv, .tsv or .json file, such as one saved with aqua dict export --format csv or aqua replacements export --format csv."),
+    };
+
     private static bool IsFileError(Exception e) =>
         e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or SecurityException;
 

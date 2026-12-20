@@ -1176,6 +1176,15 @@ public sealed class AppSettings : INotifyPropertyChanged
 
     public void DeleteSnippet(Snippet snippet) => Snippets = Snippets.Where(s => s.Id != snippet.Id).ToList();
 
+    /// <summary>Adds an imported file's new snippets (WO-62), leaving out ones whose trigger is already taken. Returns what it did.</summary>
+    public AppImport.SnippetPlan ImportSnippets(IReadOnlyCollection<Snippet> imported)
+    {
+        var snippets = Snippets;
+        var plan = AppImport.PlanSnippets(imported, snippets);
+        if (plan.Added.Count > 0) Snippets = [.. snippets, .. plan.Added];
+        return plan;
+    }
+
     // MARK: Settings file
 
     /// <summary>A copy of every saved setting, by name, for a settings file (see <see cref="SettingsTransfer"/>). API keys aren't in here.</summary>

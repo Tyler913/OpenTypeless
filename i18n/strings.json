@@ -3752,15 +3752,6 @@
     "fr": "Importer…",
     "de": "Importieren…"
   },
-  "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported.": {
-    "ja": "CSV（1 列目）またはテキストファイルから語彙を追加します。すでにある語は重複して追加されません。書き出した CSV の聞き間違いの形は参考用で、読み込まれません。",
-    "ko": "CSV(첫 번째 열) 또는 텍스트 파일에서 어휘를 추가합니다. 이미 있는 단어는 중복으로 추가되지 않습니다. 내보낸 CSV의 잘못 인식된 형태는 참고용이며 가져오지 않습니다.",
-    "es": "Añade términos desde un archivo CSV (su primera columna) o de texto; los que ya tienes no se repiten. Las formas mal oídas de un CSV exportado son solo de referencia y no se importan.",
-    "pt": "Adiciona termos de um arquivo CSV (a primeira coluna) ou de texto; os que você já tem não são repetidos. As formas mal ouvidas de um CSV exportado são só para referência e não são importadas.",
-    "ru": "Добавить слова из файла CSV (первый столбец) или текстового файла; уже имеющиеся не повторяются. Варианты неверного распознавания в экспортированном CSV даны для справки и не импортируются.",
-    "fr": "Ajoute des termes depuis un fichier CSV (sa première colonne) ou texte ; ceux que vous avez déjà ne sont pas ajoutés deux fois. Les formes mal entendues d’un CSV exporté sont données à titre indicatif et ne sont pas importées.",
-    "de": "Begriffe aus einer CSV-Datei (ihrer ersten Spalte) oder Textdatei hinzufügen; vorhandene werden nicht doppelt hinzugefügt. Die falsch erkannten Formen in einer exportierten CSV dienen nur zur Information und werden nicht importiert."
-  },
   "1 entry longer than {0} characters is left out.": {
     "ja": "{0} 文字を超える 1 件は読み込まれません。",
     "ko": "{0}자를 넘는 항목 1개는 가져오지 않습니다.",
@@ -7918,5 +7909,149 @@
     "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 %, динамики выключаются или играющие приложения ставятся на паузу (музыка, видео и подкасты, которые видны в медиаэлементах управления Windows). Когда вы закончите, всё вернётся: снова заиграют только поставленные на паузу приложения, а громкость, которую вы изменили за это время, останется.",
     "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 %, les haut-parleurs sont coupés ou les apps en cours de lecture sont mises en pause (musique, vidéos et podcasts visibles dans les contrôles multimédias de Windows). Tout est rétabli à la fin : seules les apps mises en pause reprennent, et un volume que vous avez changé entre-temps reste tel quel.",
     "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken, die Lautsprecher stummschalten oder die Apps pausieren, die gerade spielen (Musik, Videos und Podcasts, die in den Mediensteuerelementen von Windows erscheinen). Danach wird alles zurückgestellt: Nur die pausierten Apps spielen weiter, und eine Lautstärke, die du inzwischen geändert hast, bleibt."
+  },
+  "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list.": {
+    "ja": "単語リスト、または Wispr Flow・VoiceInk・Aqua Voice が書き出したファイルから、語彙とスニペットを追加します。保存する前に、新しいもの、すでにあるもの、取り込まないものを確認できます。Typeless には書き出し機能がないため、Typeless 用に作った単語リストの CSV は単語リストとして読み込めます。",
+    "ko": "단어 목록이나 Wispr Flow, VoiceInk, Aqua Voice에서 내보낸 파일에서 어휘와 스니펫을 추가합니다. 저장하기 전에 새 항목, 이미 있는 항목, 제외되는 항목을 확인할 수 있습니다. Typeless에는 내보내기 기능이 없으므로, Typeless용으로 만든 단어 목록 CSV는 단어 목록으로 가져오면 됩니다.",
+    "es": "Añade términos y fragmentos desde una lista de palabras o desde lo que exportan Wispr Flow, VoiceInk o Aqua Voice. Antes de guardar nada, ves qué es nuevo, qué ya tienes y qué se queda fuera. Typeless no tiene exportación: un CSV de palabras preparado para él se importa como lista de palabras.",
+    "pt": "Adicione termos e trechos de uma lista de palavras ou do que o Wispr Flow, o VoiceInk ou o Aqua Voice exportam. Antes de salvar, você vê o que é novo, o que já tem e o que fica de fora. O Typeless não exporta: um CSV de palavras feito para ele é importado como lista de palavras.",
+    "ru": "Добавьте термины и сниппеты из списка слов или из файлов, экспортированных Wispr Flow, VoiceInk или Aqua Voice. Перед сохранением вы увидите, что новое, что уже есть и что не будет добавлено. В Typeless нет экспорта: CSV со списком слов, подготовленный для него, импортируется как список слов.",
+    "fr": "Ajoutez des termes et des extraits depuis une liste de mots, ou depuis ce qu’exportent Wispr Flow, VoiceInk ou Aqua Voice. Avant tout enregistrement, vous voyez ce qui est nouveau, ce que vous avez déjà et ce qui est laissé de côté. Typeless n’a pas d’export : un CSV de mots préparé pour lui s’importe comme liste de mots.",
+    "de": "Füge Begriffe und Textbausteine aus einer Wortliste hinzu oder aus dem, was Wispr Flow, VoiceInk oder Aqua Voice exportieren. Bevor etwas gespeichert wird, siehst du, was neu ist, was du schon hast und was weggelassen wird. Typeless hat keinen Export: Eine dafür angelegte Wortliste als CSV importierst du als Wortliste."
+  },
+  "Already in your snippets: {0}": {
+    "ja": "すでにあるスニペット：{0}",
+    "ko": "이미 있는 스니펫: {0}",
+    "es": "Ya en tus fragmentos: {0}",
+    "pt": "Já nos seus trechos: {0}",
+    "ru": "Уже есть в ваших сниппетах: {0}",
+    "fr": "Déjà dans vos extraits : {0}",
+    "de": "Schon in deinen Textbausteinen: {0}"
+  },
+  "From Aqua Voice: a .txt, .csv, .tsv or .json file, such as one saved with aqua dict export --format csv or aqua replacements export --format csv.": {
+    "ja": "Aqua Voice からは .txt、.csv、.tsv、.json ファイルを読み込めます。たとえば aqua dict export --format csv や aqua replacements export --format csv で保存したファイルです。",
+    "ko": "Aqua Voice에서는 .txt, .csv, .tsv, .json 파일을 가져올 수 있습니다. 예: aqua dict export --format csv 또는 aqua replacements export --format csv로 저장한 파일.",
+    "es": "Desde Aqua Voice: un archivo .txt, .csv, .tsv o .json, como uno guardado con aqua dict export --format csv o aqua replacements export --format csv.",
+    "pt": "Do Aqua Voice: um arquivo .txt, .csv, .tsv ou .json, como um salvo com aqua dict export --format csv ou aqua replacements export --format csv.",
+    "ru": "Из Aqua Voice: файл .txt, .csv, .tsv или .json, например сохранённый командой aqua dict export --format csv или aqua replacements export --format csv.",
+    "fr": "Depuis Aqua Voice : un fichier .txt, .csv, .tsv ou .json, par exemple enregistré avec aqua dict export --format csv ou aqua replacements export --format csv.",
+    "de": "Aus Aqua Voice: eine .txt-, .csv-, .tsv- oder .json-Datei, etwa eine mit aqua dict export --format csv oder aqua replacements export --format csv gespeicherte."
+  },
+  "From VoiceInk: the JSON file saved with Dictionary › Dictionary Data › Export.": {
+    "ja": "VoiceInk からは、Dictionary › Dictionary Data › Export で保存した JSON ファイルを読み込めます。",
+    "ko": "VoiceInk에서는 Dictionary › Dictionary Data › Export로 저장한 JSON 파일을 가져올 수 있습니다.",
+    "es": "Desde VoiceInk: el archivo JSON guardado con Dictionary › Dictionary Data › Export.",
+    "pt": "Do VoiceInk: o arquivo JSON salvo com Dictionary › Dictionary Data › Export.",
+    "ru": "Из VoiceInk: JSON-файл, сохранённый через Dictionary › Dictionary Data › Export.",
+    "fr": "Depuis VoiceInk : le fichier JSON enregistré avec Dictionary › Dictionary Data › Export.",
+    "de": "Aus VoiceInk: die JSON-Datei, gespeichert mit Dictionary › Dictionary Data › Export."
+  },
+  "From Wispr Flow: a dictionary CSV (a word, or “misspelling,correction”, per row) or a snippets JSON file.": {
+    "ja": "Wispr Flow からは、辞書の CSV（1 行に 1 語、または「誤記,正しい表記」）か、スニペットの JSON ファイルを読み込めます。",
+    "ko": "Wispr Flow에서는 사전 CSV(한 줄에 단어 하나, 또는 “잘못된 표기,올바른 표기”)나 스니펫 JSON 파일을 가져올 수 있습니다.",
+    "es": "Desde Wispr Flow: un CSV del diccionario (una palabra, o “error,corrección”, por fila) o un archivo JSON de fragmentos.",
+    "pt": "Do Wispr Flow: um CSV do dicionário (uma palavra, ou “erro,correção”, por linha) ou um arquivo JSON de trechos.",
+    "ru": "Из Wispr Flow: CSV словаря (слово или «ошибка,исправление» в каждой строке) или JSON-файл сниппетов.",
+    "fr": "Depuis Wispr Flow : un CSV du dictionnaire (un mot, ou « faute,correction », par ligne) ou un fichier JSON d’extraits.",
+    "de": "Aus Wispr Flow: eine Wörterbuch-CSV (pro Zeile ein Wort oder „Verschreibung,Korrektur“) oder eine JSON-Datei mit Textbausteinen."
+  },
+  "From {0}…": {
+    "ja": "{0} から…",
+    "ko": "{0}에서…",
+    "es": "Desde {0}…",
+    "pt": "Do {0}…",
+    "ru": "Из {0}…",
+    "fr": "Depuis {0}…",
+    "de": "Aus {0}…"
+  },
+  "Import from {0}?": {
+    "ja": "{0} から読み込みますか？",
+    "ko": "{0}에서 가져올까요?",
+    "es": "¿Importar desde {0}?",
+    "pt": "Importar do {0}?",
+    "ru": "Импортировать из {0}?",
+    "fr": "Importer depuis {0} ?",
+    "de": "Aus {0} importieren?"
+  },
+  "Left out, a snippet of yours has the same trigger (yours is kept): {0}": {
+    "ja": "同じトリガーのスニペットがすでにあるため取り込まない（既存のものを残します）：{0}",
+    "ko": "같은 트리거의 스니펫이 이미 있어 제외(기존 것을 유지): {0}",
+    "es": "Fuera, uno de tus fragmentos tiene el mismo activador (se mantiene el tuyo): {0}",
+    "pt": "De fora, um trecho seu tem o mesmo gatilho (o seu é mantido): {0}",
+    "ru": "Не добавлено, у вашего сниппета тот же триггер (ваш сохраняется): {0}",
+    "fr": "Laissés de côté, un de vos extraits a le même déclencheur (le vôtre est conservé) : {0}",
+    "de": "Weggelassen, einer deiner Textbausteine hat denselben Auslöser (deiner bleibt): {0}"
+  },
+  "Left out, a trigger over {0} or a text over {1} characters: {2}": {
+    "ja": "トリガーが {0} 文字、または本文が {1} 文字を超えるため取り込まない：{2}",
+    "ko": "트리거가 {0}자 또는 내용이 {1}자를 넘어 제외: {2}",
+    "es": "Fuera, un activador de más de {0} o un texto de más de {1} caracteres: {2}",
+    "pt": "De fora, um gatilho com mais de {0} ou um texto com mais de {1} caracteres: {2}",
+    "ru": "Не добавлено, триггер длиннее {0} или текст длиннее {1} символов: {2}",
+    "fr": "Laissés de côté, un déclencheur de plus de {0} ou un texte de plus de {1} caractères : {2}",
+    "de": "Weggelassen, ein Auslöser über {0} oder ein Text über {1} Zeichen: {2}"
+  },
+  "Left out, couldn't be read: {0}": {
+    "ja": "読み取れないため取り込まない：{0}",
+    "ko": "읽을 수 없어 제외: {0}",
+    "es": "Fuera, no se pudieron leer: {0}",
+    "pt": "De fora, não puderam ser lidos: {0}",
+    "ru": "Не добавлено, не удалось прочитать: {0}",
+    "fr": "Laissés de côté, illisibles : {0}",
+    "de": "Weggelassen, nicht lesbar: {0}"
+  },
+  "Left out, holding a comma or line break, which the vocabulary can't keep: {0}": {
+    "ja": "語彙に入れられないカンマや改行を含むため取り込まない：{0}",
+    "ko": "어휘에 넣을 수 없는 쉼표나 줄바꿈이 있어 제외: {0}",
+    "es": "Fuera, contienen una coma o un salto de línea, que el vocabulario no puede guardar: {0}",
+    "pt": "De fora, contêm uma vírgula ou quebra de linha, que o vocabulário não guarda: {0}",
+    "ru": "Не добавлено, содержат запятую или перевод строки, которые словарь не хранит: {0}",
+    "fr": "Laissés de côté, contenant une virgule ou un saut de ligne, que le vocabulaire ne peut pas garder : {0}",
+    "de": "Weggelassen, mit Komma oder Zeilenumbruch, die das Vokabular nicht speichern kann: {0}"
+  },
+  "Nothing to import in this file": {
+    "ja": "このファイルには読み込めるものがありません",
+    "ko": "이 파일에는 가져올 항목이 없습니다",
+    "es": "No hay nada que importar en este archivo",
+    "pt": "Não há nada para importar neste arquivo",
+    "ru": "В этом файле нечего импортировать",
+    "fr": "Rien à importer dans ce fichier",
+    "de": "In dieser Datei gibt es nichts zu importieren"
+  },
+  "Snippets: {0} new": {
+    "ja": "スニペット：新規 {0}",
+    "ko": "스니펫: 새 항목 {0}",
+    "es": "Fragmentos: {0} nuevos",
+    "pt": "Trechos: {0} novos",
+    "ru": "Сниппеты: новых {0}",
+    "fr": "Extraits : {0} nouveaux",
+    "de": "Textbausteine: {0} neu"
+  },
+  "This file isn't in a format {0} exports.": {
+    "ja": "このファイルは {0} が書き出す形式ではありません。",
+    "ko": "이 파일은 {0}에서 내보내는 형식이 아닙니다.",
+    "es": "Este archivo no tiene un formato que exporte {0}.",
+    "pt": "Este arquivo não está em um formato que o {0} exporta.",
+    "ru": "Этот файл не в формате, который экспортирует {0}.",
+    "fr": "Ce fichier n’est pas dans un format qu’exporte {0}.",
+    "de": "Diese Datei hat kein Format, das {0} exportiert."
+  },
+  "Vocabulary: {0} new": {
+    "ja": "語彙：新規 {0}",
+    "ko": "어휘: 새 항목 {0}",
+    "es": "Vocabulario: {0} nuevos",
+    "pt": "Vocabulário: {0} novos",
+    "ru": "Словарь: новых {0}",
+    "fr": "Vocabulaire : {0} nouveaux",
+    "de": "Vokabular: {0} neu"
+  },
+  "Word list (CSV or text)…": {
+    "ja": "単語リスト（CSV またはテキスト）…",
+    "ko": "단어 목록(CSV 또는 텍스트)…",
+    "es": "Lista de palabras (CSV o texto)…",
+    "pt": "Lista de palavras (CSV ou texto)…",
+    "ru": "Список слов (CSV или текст)…",
+    "fr": "Liste de mots (CSV ou texte)…",
+    "de": "Wortliste (CSV oder Text)…"
   }
 }

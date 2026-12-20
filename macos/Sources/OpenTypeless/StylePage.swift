@@ -10,14 +10,17 @@ import UniformTypeIdentifiers
 
 struct StylePage: View {
     @ObservedObject var settings: AppSettings
-    /// An imported file's terms, waiting for the user to confirm what it adds.
+    /// An imported file's terms (and, from another app, snippets), waiting for the user to confirm what it adds.
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
     @State private var exported = false
 
     private struct VocabularyImport {
         let terms: [String]
-        let plan: VocabularyTransfer.ImportPlan
+        var snippets: [Snippet] = []
+        /// The confirmation's title and its preview: what's new, what's already there, what's left out.
+        let title: String
+        let message: String
     }
 
     private struct Notice {
@@ -60,13 +63,16 @@ struct StylePage: View {
                 TranslationSection(settings: settings)
             }
         }
-        .alert(pendingImport.map { Self.importTitle($0.plan.added.count) } ?? "",
+        .alert(pendingImport?.title ?? "",
                isPresented: Binding(get: { pendingImport != nil }, set: { if !$0 { pendingImport = nil } }),
                presenting: pendingImport) { pending in
-            Button(L("导入", "Import")) { settings.importVocabulary(pending.terms) }
+            Button(L("导入", "Import")) {
+                if !pending.terms.isEmpty { settings.importVocabulary(pending.terms) }
+                if !pending.snippets.isEmpty { settings.importSnippets(pending.snippets) }
+            }
             Button(L("取消", "Cancel"), role: .cancel) {}
         } message: { pending in
-            Text(Self.importSummary(pending.plan))
+            Text(pending.message)
         }
     }
 
@@ -109,14 +115,26 @@ struct StylePage: View {
         HStack(spacing: Space.s) {
             // The icon and the word the same 4 apart in both (round-9b judge: a Button's Label and a Menu's were spaced
             // differently).
-            Button { importVocabulary() } label: {
+            // A menu, as Export's: a word list, or what another dictation app exported (WO-62).
+            Menu {
+                Button(L("词表（CSV 或文本）…", "Word list (CSV or text)…")) { importVocabulary() }
+                Divider()
+                ForEach(AppImport.Source.allCases, id: \.self) { source in
+                    let name = source.name
+                    Button(L("从 \(name) 导入…", "From \(name)…")) { self.importFromApp(source) }
+                }
+            } label: {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "square.and.arrow.down")
-                    Text(L("导入…", "Import…"))
+                    Text(L("导入", "Import"))
                 }
             }
-            .help(L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
-                    "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported."))
+            .menuStyle(.button)
+            .buttonStyle(SheetButtonStyle(popUp: true))
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .help(L("从词表文件，或 Wispr Flow、VoiceInk、Aqua Voice 导出的文件添加词汇和快捷短语。保存前会先列出哪些是新的、哪些已经有了、哪些没有导入。Typeless 没有导出功能：为它准备的词表 CSV 可以当作词表文件导入。",
+                    "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list."))
             Menu {
                 Button(L("CSV（含学到的误听写法）…", "CSV (with how learned terms were misheard)…")) { exportVocabulary(csv: true) }
                 Button(L("纯文本（每行一个词）…", "Plain text (one term per line)…")) { exportVocabulary(csv: false) }
@@ -178,11 +196,75 @@ struct StylePage: View {
                         }
                         notice = Notice(title: L("没有新词可导入", "Nothing new to import"), message: message)
                     } else {
-                        pendingImport = VocabularyImport(terms: terms, plan: plan)
+                        pendingImport = VocabularyImport(terms: terms, title: Self.importTitle(plan.added.count), message: Self.importSummary(plan))
                     }
                 }
             }
         }
+    }
+
+    /// Reads another app's export (WO-62), then shows what it adds to the vocabulary and the snippets, what's already
+    /// there and what's left out, and saves only when the user says Import. The same as Windows' ImportFromApp.
+    private func importFromApp(_ source: AppImport.Source) {
+        Exports.chooseFile(types: source.extensions.compactMap { UTType(filenameExtension: $0) }) { url in
+            Task {
+                switch await Exports.readAppImport(url, source: source) {
+                case let .failure(error):
+                    self.notice = Notice(title: L("无法导入", "Couldn't import"), message: error.message)
+                case let .success(file):
+                    if file.isEmpty {
+                        self.notice = Notice(title: L("文件里没有可导入的内容", "Nothing to import in this file"), message: Exports.appImportHint(source))
+                        return
+                    }
+                    let terms = VocabularyTransfer.plan(file.entries, existing: self.settings.vocabularyList)
+                    let snippets = AppImport.plan(snippets: file.snippets, existing: self.settings.snippets)
+                    let summary = Self.appImportSummary(file, terms: terms, snippets: snippets)
+                    if terms.added.isEmpty && snippets.added.isEmpty {
+                        // Nothing to add, but importing still means the user wants these terms (see importVocabulary).
+                        if !file.entries.isEmpty { self.settings.importVocabulary(file.entries) }
+                        self.notice = Notice(title: L("没有新词可导入", "Nothing new to import"), message: summary)
+                    } else {
+                        let name = source.name
+                        self.pendingImport = VocabularyImport(terms: file.entries, snippets: file.snippets,
+                                                              title: L("从 \(name) 导入？", "Import from \(name)?"), message: summary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The preview of another app's export: the new terms (the first few) and what's left out of the vocabulary, the new
+    /// snippets and what's left out of them, and the entries the file held that couldn't be taken. As Windows'
+    /// AppImportSummary.
+    static func appImportSummary(_ file: AppImport.File, terms: VocabularyTransfer.ImportPlan, snippets: AppImport.SnippetPlan) -> String {
+        var parts: [String] = []
+        if !file.entries.isEmpty {
+            parts.append(L("词汇表：\(terms.added.count) 个新词条", "Vocabulary: \(terms.added.count) new"))
+            let vocabulary = importSummary(terms)
+            if !vocabulary.isEmpty { parts.append(vocabulary) }
+        }
+        if !file.snippets.isEmpty {
+            parts.append(L("快捷短语：\(snippets.added.count) 个新的", "Snippets: \(snippets.added.count) new"))
+            if !snippets.added.isEmpty {
+                parts.append(snippets.added.prefix(10).map { "“\($0.trigger)”" }.joined(separator: L("、", ", ")) + (snippets.added.count > 10 ? "…" : ""))
+            }
+            if snippets.known > 0 { parts.append(L("已经有的快捷短语：\(snippets.known)", "Already in your snippets: \(snippets.known)")) }
+            if snippets.conflicting > 0 {
+                parts.append(L("触发词和你已有的快捷短语相同，保留你的，没有导入：\(snippets.conflicting)",
+                               "Left out, a snippet of yours has the same trigger (yours is kept): \(snippets.conflicting)"))
+            }
+            if snippets.tooLong > 0 {
+                let trigger = SnippetExpander.maxTriggerLength, text = SnippetExpander.maxExpansionLength
+                parts.append(L("触发词超过 \(trigger) 个字符或内容超过 \(text) 个字符，没有导入：\(snippets.tooLong)",
+                               "Left out, a trigger over \(trigger) or a text over \(text) characters: \(snippets.tooLong)"))
+            }
+        }
+        if file.unusable > 0 {
+            parts.append(L("含逗号或换行，词汇表放不下，没有导入：\(file.unusable)",
+                           "Left out, holding a comma or line break, which the vocabulary can't keep: \(file.unusable)"))
+        }
+        if file.unreadable > 0 { parts.append(L("无法读取，没有导入：\(file.unreadable)", "Left out, couldn't be read: \(file.unreadable)")) }
+        return parts.joined(separator: "\n\n")
     }
 
     private func exportVocabulary(csv: Bool) {

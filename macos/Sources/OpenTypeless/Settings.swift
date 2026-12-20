@@ -651,6 +651,16 @@ final class AppSettings: ObservableObject {
         saveSnippets()
     }
 
+    /// Adds an imported file's new snippets (WO-62), leaving out ones whose trigger is already taken. Returns what it did.
+    @discardableResult
+    func importSnippets(_ imported: [Snippet]) -> AppImport.SnippetPlan {
+        let plan = AppImport.plan(snippets: imported, existing: snippets)
+        guard !plan.added.isEmpty else { return plan }
+        snippets.append(contentsOf: plan.added)
+        saveSnippets()
+        return plan
+    }
+
     private func saveSnippets() {
         UserDefaults.standard.set(try? JSONEncoder().encode(snippets), forKey: "snippets")
     }

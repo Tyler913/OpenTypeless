@@ -19,9 +19,14 @@ import Testing
     private struct ReadCase: Decodable {
         let source: String
         let file: String?
-        let `extension`: String?
+        let fileExtension: String?
         let input: String?
         let expected: Expected?
+
+        private enum CodingKeys: String, CodingKey {
+            case source, file, input, expected
+            case fileExtension = "extension"
+        }
     }
 
     private struct PlanCase: Decodable {
@@ -64,7 +69,7 @@ import Testing
                 fileExtension = url.pathExtension
             } else {
                 text = item.input ?? ""
-                fileExtension = item.extension ?? ""
+                fileExtension = item.fileExtension ?? ""
             }
             let source = try #require(AppImport.Source(rawValue: item.source))
             let read = AppImport.read(text, fileExtension: fileExtension, source: source)

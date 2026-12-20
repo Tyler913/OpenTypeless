@@ -83,6 +83,9 @@ public static class PolishEval
                 throw ApiException.BadResponse("duplicate/empty models");
             }
             var dryRun = args.Contains("--dry-run");
+            // Every case is a question asked by voice (see AskCommand), about its `selection` when it has one, and its
+            // answer is checked as one (PolishCase.AskFailures): eval/ask-cases.json.
+            var asks = args.Contains("--ask");
             // Opt-in: `--key-from-credential-store` uses the key saved by the app instead of the environment.
             var key = args.Contains("--key-from-credential-store") || args.Contains("--key-from-keychain")
                 ? Credentials.Load().GetValueOrDefault("openrouter", "")
@@ -171,11 +174,13 @@ public static class PolishEval
                     {
                         var model = models[(i + offset) % models.Count];
                         var price = prices[model];
-                        var caseOptions = options[model] with
-                        {
-                            Translation = TranslationTarget.From(c.TranslateTo), Context = c.Context, Layout = c.TextLayout,
-                            SpokenLanguage = c.Language ?? "", Strength = strength,
-                        };
+                        var caseOptions = asks
+                            ? options[model] with { Ask = true, Selection = c.Selection }
+                            : options[model] with
+                            {
+                                Translation = TranslationTarget.From(c.TranslateTo), Context = c.Context, Layout = c.TextLayout,
+                                SpokenLanguage = c.Language ?? "", Strength = strength,
+                            };
                         var plan = client.EvaluationPlan(c.Input, caseOptions, price.Prompt, price.Completion, providerTag, providerRouting);
                         if (tierThresholds.TryGetValue(model, out var threshold) && plan.InputTokenBound >= threshold)
                         {
@@ -208,12 +213,15 @@ public static class PolishEval
                 var c = cases.First(x => x.Id == job.Id);
                 var reservation = budget.Reserve(job.Plan.UpperBoundUsd, future);
                 var attempt = await client.EvaluatePolish(job.Plan);
-                // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say.
-                var failures = c.Failures(attempt.Output);
+                // The case's own checks (strings, layout, length) and stock phrases the speaker didn't say; for a
+                // question, an answer's too (plain, brief, no preamble or refusal, in the asked language).
+                var failures = asks ? c.AskFailures(attempt.Output, attempt.RawOutput) : c.Failures(attempt.Output);
                 // The app's own checks: it would insert the transcript as spoken (or, for a translation, its clean-up)
-                // instead of this output.
-                var translation = TranslationTarget.From(c.TranslateTo);
-                var rejected = translation is null
+                // instead of this output; a question's card would show nothing.
+                var translation = asks ? null : TranslationTarget.From(c.TranslateTo);
+                var rejected = asks
+                    ? AskCommand.Fallback(attempt.Output)
+                    : translation is null
                     ? Prompts.Fallback(c.Input, attempt.Output, truncated: false, c.Context, strength)
                     : Prompts.TranslationFallback(c.Input, attempt.Output, truncated: false, translation);
                 if (attempt.Output.Length > 0 && rejected is { } fallback)
@@ -223,7 +231,7 @@ public static class PolishEval
                 if (attempt.Truncated) failures.Add("truncated");
                 if (attempt.Error != null) failures.Add("request error; see private attempt");
                 // English kept and similarity measure a clean-up against its transcript, which a translation isn't.
-                var ok = attempt.Error == null && attempt.Output.Length > 0 && translation is null;
+                var ok = attempt.Error == null && attempt.Output.Length > 0 && translation is null && !asks;
                 results.Add(new Result(c.Id, job.Round, job.Plan.Model, reservation, job.Plan, attempt, failures,
                                        ok ? PolishMetrics.LatinRetention(c.Input, attempt.Output, c.MustNotContain) : null,
                                        ok ? PolishMetrics.Similarity(c.Input, attempt.Output) : null));

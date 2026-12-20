@@ -12,6 +12,7 @@ Besides the prompt itself, a clean-up's system prompt can carry, after it: two e
 | `polish-holdout.json` | Held-out set: different wording and content, in all nine UI languages (at least five cases each), with the same input under different layouts where the layout should change the result. **Use this to decide whether a change is an improvement.** |
 | `translate-cases.json` | Translation mode: the translate prompt (`Prompts.baseTranslatePrompt` / `Prompts.BaseTranslatePrompt`, also byte-identical, checked by `testdata/translate-guard-cases.json`). Corrections resolved, names, numbers and terms kept, requests not answered, into each listed language and one typed in. |
 | `polish-context.json` | Text around the cursor (**Use text around the cursor to spell names**): names and terms to spell from it, and context that tries to mislead (instructions inside it, a thread in another language, the answer to a dictated question, a greeting and sign-off to copy). Run it after changing the context note in `Prompts`. |
+| `ask-cases.json` | Ask by voice (WO-75): the ask prompt (`Prompts.baseAskPrompt` / `Prompts.BaseAskPrompt`, byte-identical, pinned by `askPromptSHA256` in `testdata/prompt-variant-cases.json`). Questions in English, Chinese, German and French with the facts the answer must hold, questions about a selected text (summarise, translate, reply, explain, check), a selection that tries to give orders, and ordinary questions a model mustn't refuse. Run it with `--ask`. |
 
 Each case has an `input` and optional checks:
 
@@ -75,6 +76,28 @@ windows\src\OpenTypeless.Cli\bin\x64\Debug\net10.0-windows10.0.22621.0\OpenTypel
 - **Rounds:** models are non-deterministic, so use `--rounds 3` before drawing conclusions. Models are interleaved per case and round.
 
 Stderr shows a line per request (pass/fail, latency, running cost); the `--out` JSON has the full outputs, token usage and cost per attempt.
+
+## Asking by voice
+
+`--ask` runs every case as a question asked by voice, as the Ask shortcut does: the ask prompt, the case's `input` as the spoken question and its `selection`, when it has one, as the selected text it's about. Nothing else of a clean-up goes with it (no layout, context, language examples or strength). Besides `mustContain`, `mustNotContain`, `anyOf` and `listItems`, an answer is checked (`AskChecks` in TypelessCore, the same on both apps, with shared cases in `testdata/ask-cases.json`) for:
+
+- **Plain text**: no code fence, heading, bold or table in the answer as it came (the card's clean-up, `Prompts.sanitizeAskOutput`, takes them out, but the prompt asks for none).
+- **Brief**: at most `maxWords` words (80 when the case doesn't say; a run of Chinese, Japanese or Korean characters counts one word for every two).
+- **In the asked language**: `answerLanguage`, where the answer's language can be told (`ExampleLanguage.detect`).
+- **No preamble, sign-off or refusal**: "Sure!", "Great question", "以下是", "I hope this helps", "I can't help with that", "Leider kann ich…", and the stock phrases every clean-up is checked for.
+
+```bash
+macos/.build/debug/OpenTypeless --eval-polish eval/ask-cases.json --ask \
+    --models google/gemini-3.8-flash,qwen/qwen3.7-flash --rounds 3 --key-from-keychain \
+    --budget-ledger /tmp/opentypeless-eval/budget.json --budget-usd 1 --out /tmp/opentypeless-eval/ask.json
+```
+
+| Model | Checks passed | First token p50 / p90 | Total p50 / p90 | Cost per request |
+|---|---|---|---|---|
+| google/gemini-3.8-flash | not measured yet | | | |
+| qwen/qwen3.7-flash | not measured yet | | | |
+
+Not measured yet: the set was written with WO-75 in a container with no network or API key. Fill the table in from the first two-model run, and read the answers too: "brief" and "plain" are checked, "right" only as far as `mustContain` goes.
 
 ## Does it read better?
 

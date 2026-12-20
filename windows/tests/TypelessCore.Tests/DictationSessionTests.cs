@@ -11,19 +11,25 @@ public class DictationSessionTests
     private static JsonObject Cases([CallerFilePath] string source = "") =>
         JsonNode.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata", "session-cases.json")))!.AsObject();
 
-    /// <summary>One effect of every kind, by the name the cases know it by.</summary>
+    /// <summary>
+    /// One effect of every kind, by the name the cases know it by. Nothing switches a recording to a question, and Ask
+    /// isn't carried out as an action (see <see cref="DictationSession.AskDown"/>).
+    /// </summary>
     private static List<string> EveryEffect()
     {
         var effects = new List<SessionEffect> { new SessionEffect.StartRecording(), new SessionEffect.FinishRecording() };
         foreach (var mode in RecordingModes.All)
         {
-            if (mode != RecordingMode.Dictation) effects.Add(new SessionEffect.SwitchMode(mode));
+            if (mode != RecordingMode.Dictation && mode != RecordingMode.Ask) effects.Add(new SessionEffect.SwitchMode(mode));
         }
         effects.Add(new SessionEffect.Cancel(false));
         effects.Add(new SessionEffect.Cancel(true));
         effects.Add(new SessionEffect.KeepCancelled());
         effects.Add(new SessionEffect.PasteLastDropped());
-        foreach (var action in ShortcutActions.All) effects.Add(new SessionEffect.Perform(action));
+        foreach (var action in ShortcutActions.All)
+        {
+            if (action != ShortcutAction.Ask) effects.Add(new SessionEffect.Perform(action));
+        }
         return effects.Select(e => e.Name).ToList();
     }
 
@@ -55,6 +61,10 @@ public class DictationSessionTests
             case "locked": effects = session.Locked(Seconds()); break;
             case "action": effects = session.ActionPressed(ShortcutActions.All.Single(a => a.RawValue() == (string)step["action"]!)); break;
             case "selectionRefused": effects = session.SelectionRefused((int)step["generation"]!); break;
+            case "askDown": effects = session.AskDown(); break;
+            case "askUp": effects = session.AskUp(Time()); break;
+            case "askRequested": effects = session.AskRequested(); break;
+            case "startRequested": effects = session.StartRequested(); break;
             case "unlocked":
                 answers = true;
                 returned = session.Unlocked();

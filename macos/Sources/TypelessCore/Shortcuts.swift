@@ -10,6 +10,10 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
     case openScratchpad
     /// Takes back the newest text put at a cursor, with the app's own Undo (see `InsertionUndo`).
     case undoLastInsertion
+    /// Held like the hotkey to ask a question by voice, answered in a card above the capsule (see `AskCommand`). Unlike
+    /// the others it isn't carried out as its keys go down: the session starts a recording (`DictationSession.askDown`)
+    /// and ends it as they're let go of (`DictationSession.askUp`).
+    case ask
 }
 
 /// A key and the modifiers held with it, in the platform's own codes (macOS: a virtual key code and `CGEventFlags` bits;

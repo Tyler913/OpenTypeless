@@ -35,8 +35,8 @@ public static class Program
                   Downloads the on-device speech model (as Settings → Models does) and checks it.
               OpenTypeless.Cli --polish-text <file>
                   Only the clean-up, as the app does it, on a transcript saved as text.
-              OpenTypeless.Cli --eval-polish <cases.json> --models <ids> --out <path> [...]
-                  Evaluates clean-up prompts and models (see eval/README.md).
+              OpenTypeless.Cli --eval-polish <cases.json> --models <ids> --out <path> [--ask] [...]
+                  Evaluates clean-up prompts and models (see eval/README.md); --ask the answers to questions asked by voice.
 
             Uses the providers, models and API keys configured in the app (OPENROUTER_API_KEY overrides the OpenRouter key),
             or the on-device model when the app is set to recognise speech on this PC.

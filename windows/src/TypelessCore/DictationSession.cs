@@ -3,9 +3,11 @@ namespace TypelessCore;
 /// <summary>
 /// What a recording is for: plain dictation, a translation (see <see cref="TranslationTarget"/>), or an edit of the text
 /// selected in the app in front (see <see cref="SelectionCommand"/>), which the translation and command chords (see
-/// <see cref="ModeChords{TMode}"/>) switch it to while recording.
+/// <see cref="ModeChords{TMode}"/>) switch it to while recording; or a question asked by voice (see
+/// <see cref="AskCommand"/>), which only the Ask shortcut starts (see <see cref="DictationSession.AskDown"/>), and nothing
+/// switches a recording to or from.
 /// </summary>
-public enum RecordingMode { Dictation, Translate, Command }
+public enum RecordingMode { Dictation, Translate, Command, Ask }
 
 public static class RecordingModes
 {
@@ -16,6 +18,7 @@ public static class RecordingModes
     {
         RecordingMode.Translate => "translate",
         RecordingMode.Command => "command",
+        RecordingMode.Ask => "ask",
         _ => "dictation",
     };
 }
@@ -114,6 +117,8 @@ public sealed class DictationSession
     public bool HandsFree { get; private set; }
     /// <summary>The next recording starts hands-free: a link asked for it (see <see cref="StartRequested"/>), and no key will be let go of.</summary>
     private bool _startsHandsFree;
+    /// <summary>The next recording is a question (see <see cref="AskDown"/>, <see cref="AskRequested"/>).</summary>
+    private bool _startsAsk;
     /// <summary>What the running recording is for; plain dictation at every start.</summary>
     public RecordingMode Mode { get; private set; } = RecordingMode.Dictation;
     /// <summary>
@@ -157,6 +162,7 @@ public sealed class DictationSession
             case SessionPhase.Idle:
                 IsLocked = false;
                 _startsHandsFree = false;
+                _startsAsk = false;
                 var effects = new List<SessionEffect>(DropPasteLast());
                 effects.Add(new SessionEffect.StartRecording());
                 return effects;
@@ -167,10 +173,13 @@ public sealed class DictationSession
         }
     }
 
-    /// <summary>The dictation hotkey was let go of at <paramref name="at"/>: a tap makes the recording hands-free, a hold ends it.</summary>
+    /// <summary>
+    /// The dictation hotkey was let go of at <paramref name="at"/>: a tap makes the recording hands-free, a hold ends it.
+    /// A question's recording goes by the Ask shortcut's keys instead (see <see cref="AskUp"/>).
+    /// </summary>
     public IReadOnlyList<SessionEffect> HotkeyUp(double at)
     {
-        if (Phase != SessionPhase.Recording || HandsFree || PressedAt is not { } pressedAt) return Nothing;
+        if (Phase != SessionPhase.Recording || Mode == RecordingMode.Ask || HandsFree || PressedAt is not { } pressedAt) return Nothing;
         if (HotkeyPress.IsTap(pressedAt, at))
         {
             HandsFree = true;
@@ -186,7 +195,8 @@ public sealed class DictationSession
     /// </summary>
     public IReadOnlyList<SessionEffect> OtherKey(int keyCode, double at)
     {
-        if (Phase != SessionPhase.Recording || PressedAt is not { } pressedAt) return Nothing;
+        // A question is asked on its own shortcut, not with the hotkey held: there's no chord, nor a combination with it.
+        if (Phase != SessionPhase.Recording || Mode == RecordingMode.Ask || PressedAt is not { } pressedAt) return Nothing;
         switch (Chords.OtherKey(keyCode, pressedAt, at, HandsFree))
         {
             case OtherKeyOutcome<RecordingMode>.SwitchMode chord when chord.Mode != Mode:
@@ -206,9 +216,62 @@ public sealed class DictationSession
     {
         if (Phase != SessionPhase.Idle || IsLocked) return Nothing;
         _startsHandsFree = true;
+        _startsAsk = false;
         var effects = new List<SessionEffect>(DropPasteLast());
         effects.Add(new SessionEffect.StartRecording());
         return effects;
+    }
+
+    // MARK: - Asking by voice
+
+    /// <summary>
+    /// The Ask shortcut went down (see <see cref="AskCommand"/>): it works as the hotkey does, for a question. Between
+    /// dictations it starts one, which is a question once it records (see <see cref="Began"/>); in a question being
+    /// recorded hands-free it ends it. Otherwise nothing: not while a dictation is recorded or processed, whose recording
+    /// it can't turn into a question.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> AskDown()
+    {
+        switch (Phase)
+        {
+            case SessionPhase.Idle:
+                IsLocked = false;
+                _startsHandsFree = false;
+                _startsAsk = true;
+                var started = new List<SessionEffect>(DropPasteLast());
+                started.Add(new SessionEffect.StartRecording());
+                return started;
+            case SessionPhase.Recording when HandsFree && Mode == RecordingMode.Ask:
+                return Only(new SessionEffect.FinishRecording());
+            default:
+                return Nothing;
+        }
+    }
+
+    /// <summary>The Ask shortcut was let go of at <paramref name="at"/>: a tap makes the question's recording hands-free, a hold ends it.</summary>
+    public IReadOnlyList<SessionEffect> AskUp(double at)
+    {
+        if (Phase != SessionPhase.Recording || Mode != RecordingMode.Ask || HandsFree || PressedAt is not { } pressedAt) return Nothing;
+        if (HotkeyPress.IsTap(pressedAt, at))
+        {
+            HandsFree = true;
+            return Nothing;
+        }
+        return Only(new SessionEffect.FinishRecording());
+    }
+
+    /// <summary>
+    /// A question was asked for with no key to let go of (the tray panel's Ask tile): between dictations one starts,
+    /// hands-free. Not while the session is locked, nor while one is under way.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> AskRequested()
+    {
+        if (Phase != SessionPhase.Idle || IsLocked) return Nothing;
+        _startsHandsFree = true;
+        _startsAsk = true;
+        var requested = new List<SessionEffect>(DropPasteLast());
+        requested.Add(new SessionEffect.StartRecording());
+        return requested;
     }
 
     /// <summary>
@@ -273,9 +336,12 @@ public sealed class DictationSession
         return true;
     }
 
-    /// <summary>An action's shortcut was pressed: only between dictations.</summary>
+    /// <summary>
+    /// An action's shortcut was pressed: only between dictations. Ask is held like the hotkey, not carried out on its own
+    /// (see <see cref="AskDown"/>): nothing here.
+    /// </summary>
     public IReadOnlyList<SessionEffect> ActionPressed(ShortcutAction action) =>
-        Phase == SessionPhase.Idle ? Only(new SessionEffect.Perform(action)) : Nothing;
+        Phase == SessionPhase.Idle && action != ShortcutAction.Ask ? Only(new SessionEffect.Perform(action)) : Nothing;
 
     /// <summary>
     /// Command mode found the selection can't be edited, for the dictation that was <paramref name="generation"/>: while
@@ -295,7 +361,8 @@ public sealed class DictationSession
         HandsFree = _startsHandsFree;
         _startsHandsFree = false;
         SendKey = SendKey.Off;
-        Mode = RecordingMode.Dictation;
+        Mode = _startsAsk ? RecordingMode.Ask : RecordingMode.Dictation;
+        _startsAsk = false;
         DeliversByPaste = true;
         Enter(SessionPhase.Recording);
     }
@@ -330,6 +397,7 @@ public sealed class DictationSession
         PressedAt = null;
         HandsFree = false;
         _startsHandsFree = false;
+        _startsAsk = false;
         SendKey = SendKey.Off;
         Mode = RecordingMode.Dictation;
         Enter(SessionPhase.Idle);

@@ -354,6 +354,7 @@ struct ShortcutPage: View {
         case .pasteLastDictation: return "doc.on.clipboard"
         case .openScratchpad: return "note.text"
         case .undoLastInsertion: return "arrow.uturn.backward"
+        case .ask: return "questionmark.bubble"
         }
     }
 

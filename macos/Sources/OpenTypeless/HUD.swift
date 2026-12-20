@@ -353,6 +353,13 @@ final class HUDController {
             || (0xFFE0...0xFFE6).contains(scalar)
     }
 
+    /// Where the capsule's panel is while it shows, and whether the capsule hangs from its top: a question's card goes
+    /// over it, or under it (see `AskCardController`). nil while it's hidden.
+    var cardAnchor: (frame: NSRect, growsDown: Bool)? {
+        guard let panel, panel.isVisible else { return nil }
+        return (panel.frame, model.growsDown)
+    }
+
     /// Transcribing and cleaning up, with the ring starting from empty.
     func showWorking(polishes: Bool) {
         model.bar.start(polishes: polishes)

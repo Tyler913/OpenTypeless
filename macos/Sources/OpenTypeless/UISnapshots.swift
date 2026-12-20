@@ -248,6 +248,18 @@ enum UISnapshots {
         model.growsDown = false
         model.showSilentDevice("MacBook Pro Microphone")
         try saveHUD("hud-nosound", height: 124)
+        // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
+        let ask = AskCardModel()
+        ask.question = "What's the git command to undo the last commit?"
+        ask.answer = "git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too."
+        ask.stage = .answered
+        let card = AskCardView(model: ask).padding(Space.l)
+        let cardView = live ? AnyView(card) : AnyView(card.background(
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            .environment(\.controlActiveState, .key))
+        let cardHost = NSHostingView(rootView: cardView)
+        try save(cardHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: cardHost.fittingSize.height),
+                 to: dir.appendingPathComponent("\("hud-answer").png"))
         if live { try checkPopover(controller: controller, dir: dir) }
         print("✓ snapshots in \(dir.path)")
     }

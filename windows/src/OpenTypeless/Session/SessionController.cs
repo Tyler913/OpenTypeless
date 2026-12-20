@@ -104,6 +104,8 @@ public sealed partial class SessionController
     public string? LastError { get; private set; }
 
     public HudController Hud { get; } = new();
+    /// <summary>The card above the capsule that a question's answer streams into (WO-75, see <see cref="AskCommand"/>).</summary>
+    public AskCardController AskCard { get; } = new();
     private readonly EditWatcher _editWatcher = new();
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -352,6 +354,28 @@ public sealed partial class SessionController
         CarryOut(effects);
     }
 
+    /// <summary>
+    /// The Ask shortcut went down (see <see cref="AskCommand"/>): held, it records a question until it's let go of; tapped,
+    /// hands-free until it's pressed again.
+    /// </summary>
+    /// <param name="at">When the key went down (the event's own time).</param>
+    public void AskPressed(double at)
+    {
+        if (State == SessionPhase.Idle) Note("start a question");
+        else if (State == SessionPhase.Recording && _session.HandsFree && Mode == RecordingMode.Ask) Note("stop the question (hands-free)");
+        else Note("ask ignored — a dictation is under way");
+        CarryOut(_session.AskDown(), at, "a question started");
+    }
+
+    public void AskReleased(double at)
+    {
+        if (State != SessionPhase.Recording || Mode != RecordingMode.Ask || _session.HandsFree) return;
+        CarryOut(_session.AskUp(at));
+    }
+
+    /// <summary>The tray panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.</summary>
+    public void AskRequested() => CarryOut(_session.AskRequested(), reason: "a question started");
+
     /// <summary>The capsule's ↑ was clicked: the recording ends as letting go of the key (or the second tap, hands-free) would.</summary>
     public void FinishPressed()
     {
@@ -390,6 +414,8 @@ public sealed partial class SessionController
     /// </summary>
     private void SwitchMode(RecordingMode mode)
     {
+        // A question is asked on its own shortcut: nothing switches a recording to it (see DictationSession).
+        if (mode == RecordingMode.Ask) return;
         var translation = mode == RecordingMode.Translate ? _settings.TranslationTarget : null;
         // Translation or command mode turned off a moment ago: its chord is on its way out.
         if (mode == RecordingMode.Translate && translation is null) return;
@@ -537,7 +563,17 @@ public sealed partial class SessionController
         UpdateWarmMicrophone();
     }
 
-    public void EscapePressed() => CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
+    public void EscapePressed()
+    {
+        // Between dictations, Esc closes a question's card (see AskCardController).
+        if (State == SessionPhase.Idle && AskCard.IsShown)
+        {
+            Note("ask card closed (Esc)");
+            AskCard.Close();
+            return;
+        }
+        CarryOut(_session.Escape(RecordedSeconds), reason: "Esc");
+    }
 
     /// <summary>
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
@@ -652,6 +688,8 @@ public sealed partial class SessionController
             return;
         }
 
+        // A question's card from before goes: its Insert would now race the new dictation.
+        AskCard.Close();
         // Whatever the user did to the previous dictation is final now.
         _editWatcher.Finish(quiet: true, "next dictation");
 
@@ -734,14 +772,24 @@ public sealed partial class SessionController
         if (dictation.ProfileName is { } profileName) Note($"app profile: {profileName}");
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
+        var asks = Mode == RecordingMode.Ask;
+        if (asks)
+        {
+            // Kept in History as a question, with its answer (see AskCommand.RecordMode).
+            record.Mode = AskCommand.RecordMode;
+            _history.Update(record);
+        }
         LastError = null;
         Hud.Model.ResetLevels();
-        Hud.Model.Badge = null;
+        Hud.Model.Badge = asks ? L("? 提问", "? Ask") : null;
         Hud.Show(new HudPhase.Recording());
         Hud.Model.WatchSound(RecordingMicrophoneName);
         PlaySound(Sounds.Kind.Start);
-        // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.
-        if (dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();
+        // The selection the question may be about, read while the app it's in is in front (see ReadAskSelection).
+        if (asks) ReadAskSelection();
+        // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
+        // request never carries it.
+        else if (dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();
         // After the start sound, which lowering or muting would cut off.
         _outputMute.Start(_settings.OtherAudio, TimeSpan.FromMilliseconds(_settings.PlaySounds ? 300 : 0));
 
@@ -950,7 +998,7 @@ public sealed partial class SessionController
             Note("released in an app with other settings than the one the recording started in → clipboard");
             _session.DeliverToClipboard(ScratchpadCapture.Outcome.MovedAway);
         }
-        Hud.ShowWorking(dictation.PolishEnabled || record.Translation != null || record.IsCommand);
+        Hud.ShowWorking(dictation.PolishEnabled || record.Translation != null || record.IsRequest);
 
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
@@ -1081,6 +1129,7 @@ public sealed partial class SessionController
                 return;
             }
             if (record.IsCommand) await EditSelection(record, pipeline, generation, dictation, token);
+            else if (record.IsAsk) await AnswerQuestion(record, pipeline, generation, dictation, token);
             else await PolishAndDeliver(record, layout, pipeline, generation, dictation, token, sent);
         }
         catch (PipelineFailure failure)
@@ -1097,7 +1146,9 @@ public sealed partial class SessionController
             LastError = failure.Message;
             // An edit can't be retried: its selection isn't kept. A language the on-device model doesn't know is said as
             // such: retrying in it would fail again (the dictation is kept, to retry once the language is changed).
-            Finish(new HudPhase.Error(record.IsCommand
+            Finish(new HudPhase.Error(record.IsAsk
+                                          ? L("转写失败，问题没有发出", "Transcription failed — the question wasn't sent")
+                                          : record.IsCommand
                                           ? L("转写失败，选中的文字没有改动", "Transcription failed — your text is unchanged")
                                           : failure.Underlying == ApiException.UnsupportedLanguage().Message
                                               ? failure.Underlying
@@ -1431,6 +1482,205 @@ public sealed partial class SessionController
         _history.Update(record);
     }
 
+    // MARK: - Asking by voice
+
+    /// <summary>
+    /// A question's recording: reads the selection in the window in front, which the question is then about (see
+    /// <see cref="AskCommand"/>). Unlike an edit's, none is fine: the question is asked on its own. Read by Ctrl+C, it's
+    /// only known once the Ask shortcut is let go of.
+    /// </summary>
+    private void ReadAskSelection()
+    {
+        var cancel = new CancellationTokenSource();
+        _selectionCancel = cancel;
+        // The keys to wait for before Ctrl+C: the Ask shortcut's, or the hotkey's from the panel's tile (none held then).
+        var keys = _settings.Shortcut(ShortcutAction.Ask) ?? _settings.Hotkey;
+        var timeout = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes)) + TimeSpan.FromSeconds(10);
+        _selection = Run();
+
+        async Task<(SelectedText.Place? Place, SelectionRead Read, long Mark)> Run()
+        {
+            var place = await SelectedText.Place.Front();
+            SelectionRead found = place == null
+                ? new SelectionRead.Refused(new SelectionRefusal.NoSelection())
+                : await SelectedText.Read(place, keys, Array.Empty<int>(), timeout, cancel.Token);
+            return (place, found, HotkeyMonitor.Shared.InputCount);
+        }
+    }
+
+    /// <summary>
+    /// Once the question is transcribed: its answer streams into the card above the capsule (see
+    /// <see cref="AskCardController"/>), with Insert, Copy and Open in Scratchpad. Nothing goes in on its own. About the
+    /// selection read as it started, if there was one; a selection too long to send stops it, and says so. History keeps
+    /// it as a question, the answer in its details.
+    /// </summary>
+    private async Task AnswerQuestion(DictationRecord record, TranscriptionPipeline pipeline, int generation, DictationSettings dictation,
+                                      CancellationToken token)
+    {
+        var begun = Stopwatch.StartNew();
+        var ledger = new PolishLedger();
+        _polishLedger = ledger;
+        SelectionRead read = new SelectionRead.Refused(new SelectionRefusal.NoSelection());
+        if (_selection is { } reading) (_, read, _) = await reading;
+        if (!IsCurrent(generation, token)) return;
+        if (read is SelectionRead.Refused { Reason: SelectionRefusal.TooLong tooLong })
+        {
+            Note($"ask: selection too long ({tooLong.Count} characters)");
+            record.Status = DictationStatus.PolishFailed;
+            record.Error = tooLong.Message();
+            Account(record, pipeline, null, TakeDiscardedPolishes());
+            _history.Update(record);
+            Finish(new HudPhase.Error(tooLong.Message()), 3);
+            return;
+        }
+        var selection = read is SelectionRead.Selection selected ? selected.Text : null;
+        record.SelectionLength = selection is null ? null : TextMetrics.CharacterCount(selection);
+        _history.Update(record);
+        // Its length only: the selection stays out of the log.
+        Note(selection is null ? "ask: no selection" : $"ask: about a selection of {record.SelectionLength} characters");
+
+        AskCard.Begin(record.RawText, record.SelectionLength, Hud.CardAnchor);
+        var progress = Hud.Model.Progress;
+        var card = AskCard;
+        Action<string> partial = text =>
+        {
+            var shown = Prompts.SanitizeAskOutput(text, selection);
+            var received = text.Length;
+            _dispatcher.TryEnqueue(() =>
+            {
+                progress.Reach(new ProcessingProgress.Milestone.Polishing(received, 400));
+                card.Stream(shown);
+            });
+        };
+        SegmentedPolishResult polished;
+        try
+        {
+            polished = await Ask(record.RawText, selection, dictation.ExtraInstructions, partial, token);
+            ledger.Add(polished);
+        }
+        catch (Exception error)
+        {
+            AskCard.Close();
+            if (ApiException.From(error).IsCancelled || !IsCurrent(generation, token)) return;
+            record.Status = DictationStatus.PolishFailed;
+            record.Error = L("未能回答：", "Couldn't answer: ") + error.Message;
+            Account(record, pipeline, null, TakeDiscardedPolishes());
+            _history.Update(record);
+            Finish(new HudPhase.Error(L("未能回答：", "Couldn't answer: ") + error.Message), 5);
+            return;
+        }
+        NoteTiming(polished, 0, record, "answer to a question");
+        if (IsCurrent(generation, token))
+        {
+            if (record.Timing is { } timing) timing.Delivered = (timing.Transcription ?? 0) + begun.Elapsed.TotalSeconds;
+            if (polished.Text.Length == 0)
+            {
+                AskCard.Close();
+                record.Status = DictationStatus.PolishFailed;
+                record.Error = L("模型没有给出答案", "The model gave no answer");
+                Finish(new HudPhase.Error(L("模型没有给出答案", "The model gave no answer")), 3);
+            }
+            else
+            {
+                record.Status = DictationStatus.Done;
+                record.Answer = polished.Text;
+                // Nothing went in: the card's buttons say what happens to it (see ShowAnswer).
+                if (record.Timing != null) record.Timing.Delivery = "answered";
+                ShowAnswer(polished.Text, record.Id);
+                Reset();
+                Hud.FinishWorking();
+            }
+        }
+        else
+        {
+            AskCard.Close();
+        }
+        if (token.IsCancellationRequested) record.Status = DictationStatus.Cancelled;
+        Account(record, pipeline, polished, TakeDiscardedPolishes());
+        _history.Update(record);
+    }
+
+    /// <summary>
+    /// The whole answer in the card, with what its buttons do: Insert pastes it at the cursor of the window in front (the
+    /// card never takes focus), Copy puts it on the clipboard, Open in Scratchpad keeps it in a new note. Each closes it.
+    /// </summary>
+    private void ShowAnswer(string answer, string recordId)
+    {
+        AskCard.OnInsert = () =>
+        {
+            AskCard.Close();
+            _ = InsertAnswer(answer, recordId);
+        };
+        AskCard.OnCopy = () =>
+        {
+            AskCard.Close();
+            TextInserter.CopyToClipboard(answer);
+            NoteAnswerDelivery("copied", recordId);
+            Hud.Show(new HudPhase.Copied(), 1.6);
+        };
+        AskCard.OnScratchpad = () =>
+        {
+            AskCard.Close();
+            ScratchpadWindow.OpenWithNote(answer);
+            NoteAnswerDelivery("scratchpad", recordId);
+        };
+        AskCard.Finish(answer);
+    }
+
+    /// <summary>
+    /// Insert: the answer goes in at the cursor as a dictation's text would, pasted with the clipboard put back; where it
+    /// can't be, it stays on the clipboard and the capsule says so. Only between dictations.
+    /// </summary>
+    private async Task InsertAnswer(string answer, string recordId)
+    {
+        if (State != SessionPhase.Idle) return;
+        await TextInserter.LeaveMenuMode();
+        var outcome = await TextInserter.Insert(answer, _settings.RestoreClipboard,
+                                                () => State == SessionPhase.Idle && !_session.IsLocked);
+        Note($"answer → {outcome}");
+        switch (outcome)
+        {
+            case TextInserter.Outcome.Pasted:
+                NoteAnswerDelivery("pasted", recordId);
+                break;
+            case TextInserter.Outcome.NotPasted:
+            case TextInserter.Outcome.Skipped:
+                TextInserter.CopyToClipboard(answer);
+                NoteAnswerDelivery("copied", recordId);
+                Hud.Show(new HudPhase.Copied(), 1.6);
+                break;
+            default:
+                Hud.Show(new HudPhase.Copied(), 1.6);
+                break;
+        }
+    }
+
+    /// <summary>Where the answer of question <paramref name="recordId"/> went, for History's details.</summary>
+    private void NoteAnswerDelivery(string delivery, string recordId)
+    {
+        if (_history.Records.FirstOrDefault(r => r.Id == recordId) is not { } stored) return;
+        if (stored.Timing != null) stored.Timing.Delivery = delivery;
+        _history.Update(stored);
+    }
+
+    /// <summary>
+    /// The answer to <paramref name="question"/> (about <paramref name="selection"/>, if any), with the clean-up's provider,
+    /// models and routes, and the speaker's clean-up preferences <paramref name="instructions"/>.
+    /// </summary>
+    private async Task<SegmentedPolishResult> Ask(string question, string? selection, string instructions, Action<string>? onPartial,
+                                                  CancellationToken token)
+    {
+        if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
+        {
+            throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
+        }
+        var primary = Route(endpoint, _settings.PolishModel, instructions, null, selection: selection, ask: true);
+        var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
+            ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection, ask: true)
+            : null;
+        return await AskCommand.Run(question, primary, backup, onPartial, token);
+    }
+
     /// <summary>
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can go
     /// over that very selection (see <see cref="SelectionCommand.DeliveryOf"/>: the same window, tab and element in front,
@@ -1572,7 +1822,7 @@ public sealed partial class SessionController
     /// </summary>
     private void SpeculationChanged(string? transcript)
     {
-        if (State != SessionPhase.Recording || Mode == RecordingMode.Command || _dictationSettings is not { } dictation
+        if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask || _dictationSettings is not { } dictation
             || !(dictation.PolishEnabled || Mode == RecordingMode.Translate)) return;
         // As the clean-up would be given it once the key is released (see Process).
         var upcoming = transcript is null ? null : LaidOutTranscript(transcript);
@@ -1856,7 +2106,7 @@ public sealed partial class SessionController
     private PolishRoute Route(ProviderEndpoint endpoint, string model, string instructions, TranslationTarget? translation,
                               string? context = null, ContextSent? sent = null, bool forFile = false, string? selection = null,
                               bool dictatedLineBreaks = false, TextLayout layout = TextLayout.Natural, string spokenLanguage = "",
-                              PolishStrength strength = PolishStrength.Standard)
+                              PolishStrength strength = PolishStrength.Standard, bool ask = false)
     {
         model = model.Trim();
         return new PolishRoute(Client(endpoint, forFile), new PolishOptions(
@@ -1873,7 +2123,8 @@ public sealed partial class SessionController
             DictatedLineBreaks: dictatedLineBreaks,
             Layout: layout,
             SpokenLanguage: spokenLanguage,
-            Strength: strength));
+            Strength: strength,
+            Ask: ask));
     }
 
     /// <summary>
@@ -1979,6 +2230,9 @@ public sealed partial class SessionController
             case ShortcutAction.UndoLastInsertion:
                 UndoLastInsertion(shortcut);
                 break;
+            // Held like the hotkey (see AskPressed), never carried out here.
+            case ShortcutAction.Ask:
+                break;
         }
     }
 
@@ -2035,7 +2289,8 @@ public sealed partial class SessionController
             r.OutputText.Trim().Length > 0,
             // Only a failed one is ever re-sent, so only its recording is looked for on disk.
             r.Status == DictationStatus.Failed && r.HasAudio,
-            r.IsCommand,
+            // A question's answer went in only if the user chose Insert: it's never pasted again.
+            r.IsRequest,
             IsFile: r.IsFile)).ToList();
         switch (LastDictation.Choose(entries))
         {
@@ -2115,6 +2370,12 @@ public sealed partial class SessionController
         if (saved.IsCommand)
         {
             Hud.Show(new HudPhase.Error(L("编辑选中文字的记录不能重试", "An edit of a selection can't be retried")), 3);
+            return;
+        }
+        // Nor a question: its answer is in History, and the selection it may have been about isn't kept.
+        if (saved.IsAsk)
+        {
+            Hud.Show(new HudPhase.Error(L("提问的记录不能重试", "A question can't be retried")), 3);
             return;
         }
         if (SpeechModel.SetupIssue(_settings) is { } issue)
@@ -2218,6 +2479,8 @@ public sealed partial class SessionController
     public void Cancel(bool silently)
     {
         var wasRecording = State == SessionPhase.Recording;
+        // A question's card waiting for its answer goes with it.
+        AskCard.Close();
         AppLog.Info("session", $"cancel {_record?.Id ?? "-"} while {(wasRecording ? "recording" : "processing")}");
         _processing?.Cancel();
         _pipeline?.Cancel();

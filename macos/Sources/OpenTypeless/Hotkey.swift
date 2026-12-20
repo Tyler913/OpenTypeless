@@ -123,6 +123,7 @@ extension ShortcutAction {
         case .pasteLastDictation: return L("粘贴上一次听写", "Paste last dictation")
         case .openScratchpad: return L("打开草稿本", "Open Scratchpad")
         case .undoLastInsertion: return L("撤销上一次插入", "Undo last insertion")
+        case .ask: return L("提问", "Ask")
         }
     }
 
@@ -137,6 +138,9 @@ extension ShortcutAction {
         case .undoLastInsertion:
             return L("用这个 App 自己的撤销，删掉刚插入的那段文字；五分钟内、在同一个 App 里、文字没被改过时才会撤销",
                      "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged")
+        case .ask:
+            return L("按住说出问题，答案显示在胶囊上方，可插入、复制或存进草稿本；选中文字时问的是这段文字。不会自动插入",
+                     "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own")
         }
     }
 
@@ -145,6 +149,7 @@ extension ShortcutAction {
         case .pasteLastDictation: return "doc.on.clipboard"
         case .openScratchpad: return "square.and.pencil"
         case .undoLastInsertion: return "arrow.uturn.backward"
+        case .ask: return "questionmark.bubble"
         }
     }
 }
@@ -224,8 +229,11 @@ final class HotkeyMonitor {
     /// a mode chord.
     var onOtherKey: ((Int64, TimeInterval) -> Void)?
     var onEscape: (() -> Void)?
-    /// An action's shortcut went down (see `shortcuts`).
+    /// An action's shortcut went down (see `shortcuts`); not Ask's, which is held like the hotkey (see `onAskPress`).
     var onAction: ((ShortcutAction) -> Void)?
+    /// The Ask shortcut went down, and was let go of (see `ShortcutAction.ask`), by the key event's own time.
+    var onAskPress: ((TimeInterval) -> Void)?
+    var onAskRelease: ((TimeInterval) -> Void)?
     /// The send key went down while recording (see `recordingSendKey`).
     var onSendKey: (() -> Void)?
 
@@ -273,6 +281,8 @@ final class HotkeyMonitor {
     private var escapeSwallowed = false
     /// Keys whose key-down was swallowed as an action's shortcut or a mode chord: their auto-repeats and key-up go too.
     private var swallowedKeys: Set<Int64> = []
+    /// The key of the Ask shortcut while it's held: its release ends the question's recording (see `onAskRelease`).
+    private var askHeldKey: Int64?
     /// Modifiers whose press was swallowed as a mode chord: their release goes too, and until then they're taken out of
     /// the flags of every event let through, mouse events included (see `SuppressedModifiers`).
     private var suppressedModifiers = SuppressedModifiers()
@@ -399,6 +409,14 @@ final class HotkeyMonitor {
         // to the same keys, and leave the bookkeeping of the user's own keys alone.
         if event.getIntegerValueField(.eventSourceUserData) == TextInserter.eventSignature { return false }
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+        // The Ask shortcut let go of: told whatever else happened meanwhile (its key-up is swallowed below as the rest of
+        // its press).
+        if type == .keyUp, let held = askHeldKey, held == keyCode {
+            askHeldKey = nil
+            HotkeyLog.debug("ask shortcut up")
+            AppLog.info("hotkey", "ask release")
+            fire(onAskRelease, at: Self.time(of: event), step: "shortcut.ask.release")
+        }
         // First of all: whatever changed since a press was swallowed (a shortcut being recorded, the hotkey or the mode
         // chords changed in Settings), the rest of it is swallowed too, or the focused app gets half a key press.
         if let swallowed = restOfSwallowedPress(type: type, keyCode: keyCode, event: event) { return swallowed }
@@ -497,7 +515,13 @@ final class HotkeyMonitor {
                 if !repeated {
                     HotkeyLog.debug("\(action.rawValue) shortcut · \(HotkeyLog.describe(event))")
                     AppLog.info("hotkey", "shortcut \(action.rawValue)")
-                    fire(onAction, action)
+                    if action == .ask {
+                        // Held like the hotkey: its release is followed too.
+                        askHeldKey = keyCode
+                        fire(onAskPress, at: Self.time(of: event), step: "shortcut.ask.press")
+                    } else {
+                        fire(onAction, action)
+                    }
                 }
                 swallowedKeys.insert(keyCode)
                 return true
@@ -582,6 +606,11 @@ final class HotkeyMonitor {
         updateMouseTap()
         swallowedKeys = swallowedKeys.filter { CGEventSource.keyState(.hidSystemState, key: CGKeyCode($0)) }
         if escapeSwallowed, !CGEventSource.keyState(.hidSystemState, key: 53) { escapeSwallowed = false }
+        if let held = askHeldKey, !CGEventSource.keyState(.hidSystemState, key: CGKeyCode(held)) {
+            askHeldKey = nil
+            AppLog.info("hotkey", "ask release missed while the tap was off, released now")
+            fire(onAskRelease, at: ProcessInfo.processInfo.systemUptime, step: "shortcut.ask.release")
+        }
         guard isDown, !isSuspended else { return }
         let held = hotkey.isModifierOnly
             ? hotkey.isHeld(in: CGEventSource.flagsState(.hidSystemState))

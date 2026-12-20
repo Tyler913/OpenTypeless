@@ -12,11 +12,12 @@ import Testing
         return try JSONSerialization.jsonObject(with: data) as! [String: Any]
     }
 
-    /// One effect of every kind, by the name the cases know it by.
+    /// One effect of every kind, by the name the cases know it by. Nothing switches a recording to a question, and Ask
+    /// isn't carried out as an action (see `DictationSession.askDown`).
     private static let everyEffect: [SessionEffect] = [.startRecording, .finishRecording]
-        + RecordingMode.allCases.filter { $0 != .dictation }.map(SessionEffect.switchMode)
+        + RecordingMode.allCases.filter { $0 != .dictation && $0 != .ask }.map(SessionEffect.switchMode)
         + [.cancel(silently: false), .cancel(silently: true), .keepCancelled, .pasteLastDropped]
-        + ShortcutAction.allCases.map(SessionEffect.perform)
+        + ShortcutAction.allCases.filter { $0 != .ask }.map(SessionEffect.perform)
 
     /// Runs one step, and returns what was wrong with it (nothing, when it went as the case says).
     private func run(_ step: [String: Any], on session: inout DictationSession) throws -> [String] {
@@ -37,6 +38,10 @@ import Testing
         case "escape": effects = session.escape(recordedSeconds: seconds())
         case "locked": effects = session.locked(recordedSeconds: seconds())
         case "action": effects = session.actionPressed(try #require(ShortcutAction(rawValue: step["action"] as! String)))
+        case "askDown": effects = session.askDown()
+        case "askUp": effects = session.askUp(at: time())
+        case "askRequested": effects = session.askRequested()
+        case "startRequested": effects = session.startRequested()
         case "selectionRefused": effects = session.selectionRefused(generation: step["generation"] as! Int)
         case "unlocked": returned = session.unlocked()
         case "beginPasteLast": returned = session.beginPasteLast() as Any? ?? NSNull()

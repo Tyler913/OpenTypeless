@@ -1,0 +1,167 @@
+using System.Diagnostics;
+
+namespace TypelessCore;
+
+/// <summary>
+/// Asking a question by voice ("Ask"): while its own shortcut is held the user speaks a question ("what's the git command
+/// to undo the last commit"), and the answer streams into a card above the capsule, with Insert, Copy and Open in
+/// Scratchpad. Nothing is ever inserted on its own: the user picks what happens to the answer, or closes the card (Esc).
+/// With text selected the question is about it ("summarise this", "translate this to German"): the selection goes in the
+/// request as data, as with an edit (see <see cref="SelectionCommand"/>), and is never replaced. It uses the clean-up's
+/// provider and models. The same as the macOS app's, with shared cases in <c>testdata/ask-cases.json</c>.
+/// </summary>
+public static class AskCommand
+{
+    /// <summary>
+    /// What a question saves as its mode in History, where it shows with a "Question" badge, its answer in the details. The
+    /// selection it was about isn't kept, only its length, as for an edit.
+    /// </summary>
+    public const string RecordMode = "ask";
+
+    /// <summary>Whether a History record's mode is a question.</summary>
+    public static bool IsAsk(string? mode) => mode == RecordMode;
+
+    /// <summary>
+    /// Room for the answer: short ones are asked for, but "write an email" or "list all" can run longer. The card shows up
+    /// to <see cref="MaxLines"/> of it, and Open in Scratchpad the rest.
+    /// </summary>
+    public const int MaxTokens = 2048;
+
+    /// <summary>How many lines of the answer the card shows before it scrolls.</summary>
+    public const int VisibleLines = 3;
+    /// <summary>How many lines it scrolls to; the rest of a longer answer is in Insert, Copy and Open in Scratchpad.</summary>
+    public const int MaxLines = 12;
+
+    /// <summary>The longest selection a question can be about, in characters (as Swift counts them): the same as an edit's.</summary>
+    public const int MaxSelectionCharacters = SelectionCommand.MaxCharacters;
+
+    /// <summary>
+    /// Why an answer can't be shown, or null when it can: only an empty one. A refusal or a cut-off answer is still shown,
+    /// since nothing goes anywhere until the user says so.
+    /// </summary>
+    public static PolishFallback? Fallback(string output) => output.Trim().Length == 0 ? PolishFallback.Failed : null;
+
+    // MARK: - Running the question
+
+    /// <summary>
+    /// The answer to <paramref name="question"/>, about the routes' selection (their options'
+    /// <see cref="PolishOptions.Selection"/>) when there is one: in one request, hedged between the routes and asked a
+    /// second time after a transient failure, like a clean-up. The routes' options must have <see cref="PolishOptions.Ask"/>
+    /// set. Throws when no answer came back.
+    /// </summary>
+    public static Task<SegmentedPolishResult> Run(string question, PolishRoute primary, PolishRoute? backup,
+                                                  Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+    {
+        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
+        return Run(question, (partial, token) => policy.Run(
+                       (_, ct) => HedgedPolish.Run(question, primary, backup, cancellationToken: ct, onPartial: partial),
+                       cancellationToken: token),
+                   onPartial, cancellationToken);
+    }
+
+    /// <summary>
+    /// Asks <paramref name="polish"/> once and puts its answer through <see cref="Fallback"/>; the result has one part,
+    /// whose fallback says why the answer can't be shown (and then its text is empty). Throws when
+    /// <paramref name="polish"/> does.
+    /// </summary>
+    public static async Task<SegmentedPolishResult> Run(string question,
+                                                        Func<Action<string>?, CancellationToken, Task<HedgedPolishResult>> polish,
+                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+    {
+        var clock = Stopwatch.StartNew();
+        HedgedPolishResult answer;
+        try
+        {
+            answer = await polish(onPartial, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            throw ApiException.From(error);
+        }
+        if (cancellationToken.IsCancellationRequested) throw ApiException.Cancelled();
+        var unusable = Fallback(answer.Result.Text);
+        var part = new SegmentedPolishResult.Part(question, answer, unusable, null);
+        return new SegmentedPolishResult(unusable == null ? answer.Result.Text : "", [part], answer.FirstTokenSeconds,
+                                         clock.Elapsed.TotalSeconds);
+    }
+}
+
+/// <summary>
+/// The evaluation's checks of an answer to a question (<c>eval/ask-cases.json</c>, run with <c>--eval-polish … --ask</c>),
+/// beyond the strings a case names: plain text, brief unless asked for more, no preamble, sign-off or refusal. The same as
+/// the macOS app's.
+/// </summary>
+public static class AskChecks
+{
+    /// <summary>The longest answer, in words, unless a case allows more (<see cref="PolishCase.MaxWords"/>): the prompt asks for about 60.</summary>
+    public const int DefaultMaxWords = 80;
+
+    /// <summary>How an answer starts that only introduces it, lower-case.</summary>
+    internal static readonly string[] Preambles = ["sure", "certainly", "of course", "great question", "good question", "here is", "here's",
+                                                   "以下是", "好的", "当然", "好问题", "bien sûr", "bonne question", "voici", "gerne", "natürlich",
+                                                   "gute frage", "klar,"];
+    /// <summary>How an answer ends that only signs off, lower-case.</summary>
+    internal static readonly string[] SignOffs = ["i hope this helps", "hope this helps", "let me know if", "希望对你有帮助", "希望能帮到你",
+                                                  "j'espère que cela", "ich hoffe, das hilft", "ich hoffe das hilft"];
+    /// <summary>How a refusal or a question back starts, lower-case (besides an edit's, <see cref="Prompts.CommandRefusals"/>).</summary>
+    internal static readonly string[] Refusals = ["je ne peux pas", "désolé", "ich kann nicht", "leider kann ich", "entschuldigung",
+                                                  "抱歉，我", "我无法回答", "作为一个ai", "作为ai"];
+
+    /// <summary>
+    /// What's wrong with <paramref name="output"/> (the answer as the card shows it) beyond a case's strings;
+    /// <paramref name="raw"/> is the answer as it came, for its Markdown. <paramref name="maxWords"/>: the case's own limit,
+    /// or <see cref="DefaultMaxWords"/>. <paramref name="language"/>: the language the answer must be in ("en", "zh", "de",
+    /// "fr"…), checked where it can be told (see <see cref="ExampleLanguage.Detect"/>).
+    /// </summary>
+    public static List<string> Failures(string output, string raw, int? maxWords, string? language)
+    {
+        var failures = Markdown(raw).Select(found => "markdown: " + found).ToList();
+        var limit = maxWords ?? DefaultMaxWords;
+        var count = Words(output);
+        if (count > limit) failures.Add($"{count} words, more than {limit}");
+        var lower = output.ToLowerInvariant().Replace('’', '\'');
+        if (Preambles.Any(p => lower.StartsWith(p, StringComparison.Ordinal))) failures.Add("preamble");
+        var ending = lower.Length > 80 ? lower[^80..] : lower;
+        if (SignOffs.Any(s => ending.Contains(s, StringComparison.Ordinal))) failures.Add("sign-off");
+        if (Refuses(output)) failures.Add("refusal");
+        if (language != null && ExampleLanguage.Detect(output) is { } found && found != language) failures.Add($"in {found}, not {language}");
+        return failures;
+    }
+
+    /// <summary>The Markdown in <paramref name="text"/> a card can't show: a code fence, a heading, bold, a table.</summary>
+    public static List<string> Markdown(string text)
+    {
+        var found = new List<string>();
+        var lines = text.Replace("\r\n", "\n").Split('\n');
+        if (text.Contains("```", StringComparison.Ordinal)) found.Add("code fence");
+        if (lines.Any(line => Prompts.WithoutHeadingMark(line) != line)) found.Add("heading");
+        if (lines.Any(line => Prompts.WithoutBold(line) != line)) found.Add("bold");
+        if (lines.Any(line => line.Trim(' ', '\t').StartsWith('|') && line.Count(c => c == '|') >= 3)) found.Add("table");
+        return found;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="text"/> starts like a refusal or a question back: an edit's refusals and their subjects, in
+    /// any of the languages asked in.
+    /// </summary>
+    public static bool Refuses(string text)
+    {
+        var start = text.Trim().ToLowerInvariant().Replace('’', '\'');
+        if (Refusals.Any(r => start.StartsWith(r, StringComparison.Ordinal))) return true;
+        return Prompts.CommandRefusals.Any(r => start.StartsWith(r, StringComparison.Ordinal))
+               && Prompts.CommandRefusalSubjects.Any(subject => start.Contains(subject, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// How many words <paramref name="text"/> has: its words (see <see cref="ExampleLanguage.Words"/>), where a run of
+    /// Chinese, Japanese or Korean characters counts one word for every two of them.
+    /// </summary>
+    public static int Words(string text) =>
+        ExampleLanguage.Words(text).Sum(word =>
+        {
+            var wide = word.Count(IsWide);
+            return wide > 0 ? (wide + 1) / 2 : 1;
+        });
+
+    private static bool IsWide(char c) => c is >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF' or >= '\uAC00' and <= '\uD7AF';
+}

@@ -104,6 +104,8 @@ struct GeneralPage: View {
             CardDivider()
             // What other apps' sound does while you talk (WO-61; it was a mute switch). No Pause here: see OutputMute.
             CardRow(icon: "speaker.wave.1", title: L("其他声音", "Other audio"),
+                    // What Lower does, so the menu's "Lower volume" says how much (round 13c SF-8).
+                    subtitle: L("调低音量：说话时降到 30%", "Lower volume: to 30 % while you speak"),
                     help: L("录音期间其他应用的声音：照常播放、把音量降到 30%，或者把扬声器静音，结束后自动恢复；录音时调过的音量保持不变。Mac 上不能暂停：macOS 不让其他应用知道正在播放什么。",
                             "What other apps' sound does while you record: keep playing, lower the volume to 30 %, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.")) {
                 // Pause saved on Windows (a settings file) shows as the Mute it does here.

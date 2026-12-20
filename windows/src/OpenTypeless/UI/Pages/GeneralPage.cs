@@ -129,6 +129,8 @@ public sealed class GeneralPage : PageBase
         recording.Body.Add(new CardRow
         {
             Glyph = Glyphs.Mute, Title = L("其他声音", "Other audio"),
+            // What Lower and Pause do, so the menu's choices say how much and what (round 13c SF-8).
+            Subtitle = L("调低音量：降到 30% · 暂停：音量弹出框里的应用", "Lower volume: to 30 % · Pause: apps in the volume flyout"),
             Help = L("录音期间其他应用的声音：照常播放、把音量降到 30%、把扬声器静音，或者暂停正在播放的应用（出现在 Windows 媒体控制里的音乐、视频和播客），结束后自动恢复。只恢复它暂停的应用；录音时调过的音量保持不变。",
                      "What other apps' sound does while you record: keep playing, lower the volume to 30 %, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays."),
             Trailing = otherAudio,

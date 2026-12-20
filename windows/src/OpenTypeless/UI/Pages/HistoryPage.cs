@@ -1536,6 +1536,15 @@ public sealed class HistoryPage : PageBase
             navigation.Begin(items, registered, ShownChanged);
             // history-long-next-<lang>.png: as if Next had been pressed twice, the second change lit and held.
             if (UISnapshots.HistoryNext && changedIndices.Count > 0) Go(changedIndices[Math.Min(1, changedIndices.Count - 1)]);
+            // narrow-de-history-long.png (WO-93): the summary line at the top of the detail, to show it wrap.
+            if (UISnapshots.HistorySummary)
+            {
+                summary.DispatcherQueue.TryEnqueue(() => summary.StartBringIntoView(new BringIntoViewOptions
+                {
+                    VerticalAlignmentRatio = 0,
+                    AnimationDesired = false,
+                }));
+            }
         };
         view.Unloaded += (_, _) =>
         {

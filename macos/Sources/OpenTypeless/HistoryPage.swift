@@ -1284,7 +1284,7 @@ private struct LongCleanupChanges: View {
     var body: some View {
         let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
         VStack(alignment: .leading, spacing: Space.s) {
-            summary
+            summary.id(Self.summaryID)
             VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(0..<shown, id: \.self) { index in
                     block(index).id(Self.scrollID(index))
@@ -1307,6 +1307,13 @@ private struct LongCleanupChanges: View {
                     if !changed.isEmpty { self.go(to: changed[min(1, changed.count - 1)]) }
                 }
             }
+            // `narrow-de-history-long.png` (WO-93): the summary line at the top of the detail, to show it wrap.
+            if UISnapshots.historySummary {
+                let proxy = self.proxy
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    proxy.scrollTo(Self.summaryID, anchor: .top)
+                }
+            }
         }
         .onDisappear {
             self.keys.stop()
@@ -1315,6 +1322,7 @@ private struct LongCleanupChanges: View {
     }
 
     private static func scrollID(_ index: Int) -> String { "cleanup-block-\(index)" }
+    private static let summaryID = "cleanup-summary"
 
     /// "12 changes in 9 of 14 paragraphs", wrapping where it doesn't fit; Previous and Next are on the floating bar
     /// (WO-93).

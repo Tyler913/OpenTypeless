@@ -28,7 +28,7 @@ final class UsageStore: ObservableObject {
                 var record = saved
                 if countIfFinished(&record) { history.update(record) }
             }
-            AppLog.during("usage.save") { ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
+            AppLog.during("usage.save") { self.ledger.save(to: Self.fileURL, through: AppDataWrites.queue) }
         }
     }
 

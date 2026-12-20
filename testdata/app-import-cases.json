@@ -1,0 +1,103 @@
+{
+  "_comment": "WO-62: other dictation apps' exports (testdata/app-import/, read as UTF-8 files) or inline input, as AppImport.read gives them. expected null: not that app's format. Sources: Wispr Flow docs.wisprflow.ai/articles/8955301725; VoiceInk DictionaryArchive.swift (Beingpax/VoiceInk); Aqua Voice aquavoice.com/docs/cli. snippetPlans: AppImport.plan(snippets:existing:).",
+  "reads": [
+    {
+      "source": "wisprFlow", "file": "wispr-flow-dictionary.csv",
+      "expected": {
+        "entries": ["Wispr Flow", "Whisper Flow → Wispr Flow", "kubernetes", "type less → Typeless", "hello → world", "word",
+                    "cloud code → Claude Code", "克劳德 → Claude", "say \"hi\" → Hi"],
+        "snippets": [], "unusable": 1, "unreadable": 1
+      }
+    },
+    {
+      "source": "wisprFlow", "file": "wispr-flow-snippets.json",
+      "expected": {
+        "entries": [],
+        "snippets": [
+          { "trigger": "my email", "expansion": "me@example.com" },
+          { "trigger": "sign off", "expansion": "Best,\nAlex" },
+          { "trigger": "calendar link", "expansion": "https://cal.example.com/me" }
+        ],
+        "unusable": 0, "unreadable": 3
+      }
+    },
+    {
+      "source": "wisprFlow", "extension": "csv", "input": "a;b,c\nx\ty\n",
+      "expected": { "entries": ["a;b → c", "x\ty"], "snippets": [], "unusable": 0, "unreadable": 0 }
+    },
+    { "source": "wisprFlow", "extension": "txt", "input": "Typeless\n", "expected": null },
+    { "source": "wisprFlow", "extension": "json", "input": "{\"name\": \"x\", \"text\": \"y\"}", "expected": null },
+    { "source": "wisprFlow", "extension": "json", "input": "not json", "expected": null },
+    {
+      "source": "wisprFlow", "extension": "JSON", "input": "[]",
+      "expected": { "entries": [], "snippets": [], "unusable": 0, "unreadable": 0 }
+    },
+    {
+      "source": "voiceInk", "file": "voiceink-dictionary.json",
+      "expected": {
+        "entries": ["OpenRouter", "SwiftUI", "TypeList → Typeless", "type less → Typeless", "克劳德 → Claude", "git hub → GitHub"],
+        "snippets": [], "unusable": 0, "unreadable": 3
+      }
+    },
+    {
+      "source": "voiceInk", "extension": "json",
+      "input": "{\"format\": \"voiceink.dictionary\", \"schemaVersion\": 2, \"vocabulary\": [{\"term\": \"x\"}], \"replacements\": []}",
+      "expected": null
+    },
+    {
+      "source": "voiceInk", "extension": "json",
+      "input": "{\"format\": \"other.dictionary\", \"schemaVersion\": 1, \"vocabulary\": [{\"term\": \"x\"}], \"replacements\": []}",
+      "expected": null
+    },
+    {
+      "source": "voiceInk", "extension": "json",
+      "input": "{\"format\": \"voiceink.dictionary\", \"schemaVersion\": \"1\", \"vocabulary\": [], \"replacements\": []}",
+      "expected": null
+    },
+    {
+      "source": "voiceInk", "extension": "json",
+      "input": "{\"format\": \"voiceink.dictionary\", \"schemaVersion\": 1, \"vocabulary\": [{\"term\": \"Smith, John\"}, 5], \"replacements\": [{\"replacement\": \"Claude\"}]}",
+      "expected": { "entries": [], "snippets": [], "unusable": 1, "unreadable": 2 }
+    },
+    { "source": "voiceInk", "extension": "csv", "input": "Typeless\n", "expected": null },
+    {
+      "source": "aquaVoice", "file": "aqua-voice-dictionary.txt",
+      "expected": {
+        "entries": ["Siobhan", "Kubernetes", "TypeList → Typeless", "type less → Typeless", "C#"],
+        "snippets": [], "unusable": 0, "unreadable": 0
+      }
+    },
+    {
+      "source": "aquaVoice", "file": "aqua-voice-replacements.csv",
+      "expected": { "entries": ["TypeList → Typeless", "git hub → GitHub", "Siobhan"], "snippets": [], "unusable": 0, "unreadable": 0 }
+    },
+    {
+      "source": "aquaVoice", "file": "aqua-voice-replacements.json",
+      "expected": { "entries": ["Siobhan", "Kubernetes", "TypeList → Typeless"], "snippets": [], "unusable": 0, "unreadable": 2 }
+    },
+    {
+      "source": "aquaVoice", "extension": "tsv", "input": "From\tTo\r\nTypeList\tTypeless\r\nwith, comma\tx\r\n",
+      "expected": { "entries": ["TypeList → Typeless"], "snippets": [], "unusable": 1, "unreadable": 0 }
+    },
+    { "source": "aquaVoice", "extension": "json", "input": "{\"words\": [\"x\"]}", "expected": null },
+    { "source": "aquaVoice", "extension": "md", "input": "x", "expected": null }
+  ],
+  "snippetPlans": [
+    {
+      "existing": [
+        { "trigger": "my email", "expansion": "old@example.com" },
+        { "trigger": "Sign off", "expansion": "Best,\nAlex" }
+      ],
+      "imported": [
+        { "trigger": "my email", "expansion": "me@example.com" },
+        { "trigger": "sign off.", "expansion": "Best,\nAlex" },
+        { "trigger": "SIGN OFF", "expansion": "Cheers" },
+        { "trigger": "calendar link", "expansion": "https://cal.example.com/me" },
+        { "trigger": "ｃａｌｅｎｄａｒ link", "expansion": "again" },
+        { "trigger": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expansion": "61 letters" },
+        { "trigger": "   ", "expansion": "blank" }
+      ],
+      "added": ["calendar link"], "known": 1, "conflicting": 1, "tooLong": 1
+    }
+  ]
+}

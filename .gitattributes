@@ -9,3 +9,5 @@
 macos/Sources/TypelessCore/TranslationsJSON.swift linguist-generated
 # Generated with its font by windows/scripts/make-icon-font.py.
 windows/src/OpenTypeless/UI/Glyphs.cs linguist-generated
+# Other apps' exports, byte for byte (CRLF where the app writes it): read as files, never normalised.
+testdata/app-import/* -text

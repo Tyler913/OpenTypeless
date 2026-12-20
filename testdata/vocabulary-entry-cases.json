@@ -1,0 +1,249 @@
+{
+  "_comment": "WO-60: vocabulary entries, a term or a correction pair \"heard → written\", shared by the macOS and Windows tests (VocabularyEntry). `parse`: an entry as typed, and what it is (heard null for a plain term). `replace`: a dictation's text with the pairs put in, compared scalar by scalar, and how many places changed. A case without its own pairs uses the shared list.",
+  "pairs": [
+    {
+      "heard": "TypeList",
+      "written": "Typeless"
+    },
+    {
+      "heard": "type less",
+      "written": "Typeless"
+    },
+    {
+      "heard": "克劳德",
+      "written": "Claude"
+    },
+    {
+      "heard": "逻辑鼠标",
+      "written": "罗技鼠标"
+    },
+    {
+      "heard": "github",
+      "written": "GitHub"
+    },
+    {
+      "heard": "open AI",
+      "written": "OpenAI"
+    }
+  ],
+  "parse": [
+    {
+      "text": "TypeList → Typeless",
+      "heard": "TypeList",
+      "term": "Typeless",
+      "stored": "TypeList → Typeless"
+    },
+    {
+      "text": "TypeList->Typeless",
+      "heard": "TypeList",
+      "term": "Typeless",
+      "stored": "TypeList → Typeless"
+    },
+    {
+      "text": "  type less  =>  Typeless ",
+      "heard": "type less",
+      "term": "Typeless",
+      "stored": "type less → Typeless"
+    },
+    {
+      "text": "克劳德⇒Claude",
+      "heard": "克劳德",
+      "term": "Claude",
+      "stored": "克劳德 → Claude"
+    },
+    {
+      "text": "Typeless",
+      "heard": null,
+      "term": "Typeless",
+      "stored": "Typeless"
+    },
+    {
+      "text": " 张三 ",
+      "heard": null,
+      "term": "张三",
+      "stored": "张三"
+    },
+    {
+      "text": "→ Typeless",
+      "heard": null,
+      "term": "→ Typeless",
+      "stored": "→ Typeless"
+    },
+    {
+      "text": "TypeList ->",
+      "heard": null,
+      "term": "TypeList ->",
+      "stored": "TypeList ->"
+    },
+    {
+      "text": "C->D => E",
+      "heard": "C",
+      "term": "D => E",
+      "stored": "C → D => E"
+    }
+  ],
+  "replace": [
+    {
+      "id": "latin",
+      "text": "I use TypeList every day.",
+      "expected": "I use Typeless every day.",
+      "count": 1
+    },
+    {
+      "id": "any case",
+      "text": "typelist and TYPELIST",
+      "expected": "Typeless and Typeless",
+      "count": 2
+    },
+    {
+      "id": "whole word only",
+      "text": "TypeLists and MyTypeList stay",
+      "expected": "TypeLists and MyTypeList stay",
+      "count": 0
+    },
+    {
+      "id": "apostrophe ends a word",
+      "text": "TypeList's docs",
+      "expected": "Typeless's docs",
+      "count": 1
+    },
+    {
+      "id": "said alone keeps its full stop",
+      "text": "TypeList.",
+      "expected": "Typeless.",
+      "count": 1
+    },
+    {
+      "id": "two words",
+      "text": "Try type less today",
+      "expected": "Try Typeless today",
+      "count": 1
+    },
+    {
+      "id": "two words across a line break",
+      "text": "Try type\nless today",
+      "expected": "Try Typeless today",
+      "count": 1
+    },
+    {
+      "id": "chinese inside a sentence",
+      "text": "我用克劳德写代码。",
+      "expected": "我用 Claude 写代码。",
+      "count": 1
+    },
+    {
+      "id": "chinese with spaces already",
+      "text": "我用 克劳德 写代码",
+      "expected": "我用 Claude 写代码",
+      "count": 1
+    },
+    {
+      "id": "chinese to chinese",
+      "text": "这个逻辑鼠标很好用",
+      "expected": "这个罗技鼠标很好用",
+      "count": 1
+    },
+    {
+      "id": "latin heard inside chinese",
+      "text": "我在用typelist记笔记",
+      "expected": "我在用 Typeless 记笔记",
+      "count": 1
+    },
+    {
+      "id": "full-width letters",
+      "text": "ＴｙｐｅＬｉｓｔ很好",
+      "expected": "Typeless 很好",
+      "count": 1
+    },
+    {
+      "id": "case from the right side",
+      "text": "Push it to github or GITHUB.",
+      "expected": "Push it to GitHub or GitHub.",
+      "count": 2
+    },
+    {
+      "id": "already right",
+      "text": "GitHub is up",
+      "expected": "GitHub is up",
+      "count": 0
+    },
+    {
+      "id": "mixed latin and chinese pair",
+      "text": "我们用open AI的模型",
+      "expected": "我们用 OpenAI 的模型",
+      "count": 1
+    },
+    {
+      "id": "no pairs match",
+      "text": "Nothing to fix here",
+      "expected": "Nothing to fix here",
+      "count": 0
+    },
+    {
+      "id": "longest wins",
+      "text": "type less and type",
+      "expected": "Typeless and tipe",
+      "count": 2,
+      "pairs": [
+        {
+          "heard": "type",
+          "written": "tipe"
+        },
+        {
+          "heard": "type less",
+          "written": "Typeless"
+        }
+      ]
+    },
+    {
+      "id": "searched once, no chains",
+      "text": "alpha beta",
+      "expected": "beta gamma",
+      "count": 2,
+      "pairs": [
+        {
+          "heard": "alpha",
+          "written": "beta"
+        },
+        {
+          "heard": "beta",
+          "written": "gamma"
+        }
+      ]
+    },
+    {
+      "id": "written side holds the heard side",
+      "text": "Type it",
+      "expected": "Typeless it",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "type",
+          "written": "Typeless"
+        }
+      ]
+    },
+    {
+      "id": "first of two pairs for the same words",
+      "text": "ask jim",
+      "expected": "ask Jim Smith",
+      "count": 1,
+      "pairs": [
+        {
+          "heard": "jim",
+          "written": "Jim Smith"
+        },
+        {
+          "heard": "Jim",
+          "written": "James"
+        }
+      ]
+    },
+    {
+      "id": "empty text",
+      "text": "",
+      "expected": "",
+      "count": 0
+    }
+  ]
+}

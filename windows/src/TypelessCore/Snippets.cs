@@ -70,7 +70,14 @@ public static class SnippetExpander
     /// longest wins. A dictation that is nothing but one trigger, with the punctuation the clean-up gave it, becomes exactly
     /// the expansion. Snippets with no trigger or a blank expansion are left out.
     /// </summary>
-    public static string Expand(string text, IReadOnlyList<Snippet> snippets)
+    public static string Expand(string text, IReadOnlyList<Snippet> snippets) => Substitute(text, snippets, asWords: false).Text;
+
+    /// <summary>
+    /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see <see cref="VocabularyEntry.Replace"/>):
+    /// <paramref name="asWords"/> leaves the punctuation around a match alone, where a snippet takes the full stop after a
+    /// trigger said alone or after an expansion that ends a sentence. <c>Count</c>: the matches whose text changed.
+    /// </summary>
+    internal static (string Text, int Count) Substitute(string text, IReadOnlyList<Snippet> snippets, bool asWords)
     {
         var patterns = new List<Pattern>();
         for (var index = 0; index < snippets.Count; index++)
@@ -80,7 +87,7 @@ public static class SnippetExpander
             if (keys.Length == 0 || snippet.Expansion.Trim().Length == 0) continue;
             patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index));
         }
-        if (patterns.Count == 0 || text.Length == 0) return text;
+        if (patterns.Count == 0 || text.Length == 0) return (text, 0);
         var clusters = Clusters(text);
         var units = Normalize(clusters);
 
@@ -107,11 +114,18 @@ public static class SnippetExpander
                 next = i + n;
             }
         }
-        if (matches.Count == 0) return text;
+        if (matches.Count == 0) return (text, 0);
         matches.Sort((a, b) => a.Start.CompareTo(b.Start));
+        var changed = 0;
+        foreach (var hit in matches)
+        {
+            var matchFrom = clusters[hit.Start].Offset;
+            var matchTo = clusters[hit.End - 1].Offset + clusters[hit.End - 1].Length;
+            if (!text.AsSpan(matchFrom, matchTo - matchFrom).SequenceEqual(hit.Expansion.Text.AsSpan())) changed++;
+        }
 
         // The dictation was the trigger alone: the full stop the clean-up gave it isn't part of the snippet.
-        if (matches.Count == 1)
+        if (!asWords && matches.Count == 1)
         {
             var only = matches[0];
             var alone = true;
@@ -119,7 +133,7 @@ public static class SnippetExpander
             {
                 if ((k < only.Start || k >= only.End) && !clusters[k].IsSpace && !IsClausePunctuation(clusters[k].Base)) alone = false;
             }
-            if (alone) return only.Expansion.Text;
+            if (alone) return (only.Expansion.Text, changed);
         }
 
         var output = new StringBuilder(text.Length);
@@ -152,7 +166,7 @@ public static class SnippetExpander
             expanded = true;
             // An expansion that ends a sentence or is a block of lines already ends there: the clean-up's punctuation after
             // the trigger, with any spaces before it ("réponse !"), would double it ("…回复你。。"). Not across a line break.
-            if (expansion.EndsBlock)
+            if (!asWords && expansion.EndsBlock)
             {
                 var limit = index + 1 < matches.Count ? matches[index + 1].Start : clusters.Count;
                 var end = cursor;
@@ -163,7 +177,7 @@ public static class SnippetExpander
             }
         }
         AppendText(cursor, clusters.Count, expanded);
-        return output.ToString();
+        return (output.ToString(), changed);
     }
 
     /// <summary>

@@ -123,6 +123,26 @@ public class ExportTests
         Assert.Equal(Utf8(text), VocabularyTransfer.Data(terms, csv: false));
     }
 
+    /// <summary>WO-60: correction pairs go out as a third column (and as "heard → written" in text) and come back as pairs.</summary>
+    [Fact]
+    public void VocabularyPairsRoundTrip()
+    {
+        var pairs = Cases()["vocabulary"]!["pairTerms"]!;
+        var terms = pairs["terms"]!.AsArray()
+            .Select(item => new VocabularyTransfer.Term((string)item!["term"]!, item["heardAs"]!.AsArray().Select(h => (string)h!).ToList(),
+                                                        (string?)item["replaces"]))
+            .ToList();
+        var csv = (string)pairs["csv"]!;
+        var text = (string)pairs["text"]!;
+        Assert.Equal(csv, VocabularyTransfer.ToCsv(terms));
+        Assert.Equal(text, VocabularyTransfer.ToText(terms));
+        var entries = Strings(pairs["csvTerms"]);
+        Assert.Equal(entries, VocabularyTransfer.TermsFromFile(VocabularyTransfer.Decode(VocabularyTransfer.Data(terms, csv: true))!, "csv"));
+        // The text file's entries are stored the same once imported.
+        var imported = VocabularyTransfer.TermsFromFile(VocabularyTransfer.Decode(VocabularyTransfer.Data(terms, csv: false))!, "txt");
+        Assert.Equal(entries, VocabularyTransfer.Plan(imported, []).Added);
+    }
+
     [Fact]
     public void VocabularyImportsMatchSharedCases()
     {

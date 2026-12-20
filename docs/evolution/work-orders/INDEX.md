@@ -592,3 +592,7 @@ quality is now the main push. Starting point: `main` at 2.14.0. Release target: 
   Models; History if time allows.
 - Rules as before: Windows and macOS together; no feature or setting removed; search and landing find every row; HUD
   frozen; `AudioRecorder*` and `SessionController.swift` 150–900 untouched.
+
+# Round 14 orders (from 3.3.0)
+
+*Judge 14a, 2026-12-20: [round-14.md](round-14.md), WO-67…WO-77, from `../reviews/round-14a-judge.md`.*

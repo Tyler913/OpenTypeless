@@ -91,3 +91,16 @@ Judge 13c (PR 101 before WO-62/65): macOS 8.09 → 8.30, Windows 7.70 → 8.04 (
 | WO-66 | Windows de/fr Apps rows, panel captions and status line wrap instead of trimming; "Check now" a bordered button with the same gap on both; macOS snapshot run writes `trimmed.txt`/`wordbreaks.txt` like Windows (report only); `hud-glass.png` in live runs | UI/CI |
 
 Version: **3.3.0** (a new feature, UI touch-ups).
+
+## Round 16 (plan, from 3.3.0)
+
+### Judge 14a (done)
+
+- Scores 3.3.0 (macOS / Windows, Δ vs 13c): Home 8.5/8.0, General 8.75/8.25, Shortcut 8.5/8.0, Vocabulary & Style
+  8.75/8.5 (+0.25/+0.25), Apps 8.5/8.0 (+0.25/+0.25), Providers 8.5/8.0 (−0.25/−0.25, fresh find: Remove deletes the
+  key with no Undo), Models 8.5/8.25 (−0.25/0), History 8.25/8.25 (−0.25/0, macOS list has no keyboard), Scratchpad/
+  panel 8.0/8.25 (+0.5/+0.25), Onboarding 8.25/8.0, HUD 8.5/8.25 (+0.5/+0.25), Performance 8.75/8.0, Accuracy 7.5/7.5
+  (+0.25), Features 8.25/8.5 (+0.25). Averages **8.39 / 8.13**. Review: `reviews/round-14a-judge.md`.
+- WO-65's SF-3 fix missed the Home tile caption: Windows fr narrow still breaks "$U / S".
+- Orders: `work-orders/round-14.md`, WO-67…72 (fixes, can run in parallel), WO-73 (eval, was WO-57), WO-74 (early
+  clean-up for long dictations), WO-75 (ask by voice), WO-76 (sync folder), WO-77 (code-aware names, behind an eval).

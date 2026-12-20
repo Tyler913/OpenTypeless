@@ -124,7 +124,8 @@ import Testing
             let imported = item["imported"] as! [String], existing = item["existing"] as! [String]
             let plan = VocabularyTransfer.plan(imported, existing: existing, limit: item["limit"] as? Int ?? VocabularyTransfer.maxTerms)
             #expect(plan == VocabularyTransfer.ImportPlan(added: item["added"] as! [String], known: item["known"] as! Int,
-                                                          tooLong: item["tooLong"] as! Int, overLimit: item["overLimit"] as! Int), "\(item)")
+                                                          tooLong: item["tooLong"] as! Int, overLimit: item["overLimit"] as! Int,
+                                                          sameHeard: item["sameHeard"] as? Int ?? 0), "\(item)")
         }
         for item in vocabulary["merged"] as! [[String: Any]] {
             #expect(VocabularyTransfer.merged(item["vocabulary"] as! String, adding: item["adding"] as! [String])

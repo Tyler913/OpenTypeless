@@ -49,12 +49,16 @@ public enum VocabularyTransfer {
         public var tooLong = 0
         /// New terms left out because the vocabulary would hold more than `maxTerms`.
         public var overLimit = 0
+        /// Pairs left out because a pair already there (or earlier in the file) corrects the same heard form: only the
+        /// first is ever applied, so this one would do nothing (round 13c SF-7).
+        public var sameHeard = 0
 
-        public init(added: [String] = [], known: Int = 0, tooLong: Int = 0, overLimit: Int = 0) {
+        public init(added: [String] = [], known: Int = 0, tooLong: Int = 0, overLimit: Int = 0, sameHeard: Int = 0) {
             self.added = added
             self.known = known
             self.tooLong = tooLong
             self.overLimit = overLimit
+            self.sameHeard = sameHeard
         }
     }
 
@@ -115,9 +119,11 @@ public enum VocabularyTransfer {
     /// (`lowercased()` here, `ToLowerInvariant()` on Windows: they differ only for a few letters such as Turkish İ,
     /// the same as everywhere else the vocabulary is compared).
     /// An entry is compared and added as it's stored (`VocabularyEntry.normalized`: "a -> b" is "a → b"), and a pair
-    /// is held to the length on each side.
+    /// is held to the length on each side. A pair whose heard side, as compared (`SnippetExpander.key`), another pair
+    /// already corrects is left out: the first is the one applied.
     public static func plan(_ imported: [String], existing: [String], limit: Int = maxTerms) -> ImportPlan {
         let known = Set(existing.map { VocabularyEntry.normalized($0).lowercased() })
+        var heardKeys = Set(existing.compactMap { Self.heardKey(VocabularyEntry($0)) })
         var seen = Set<String>()
         var plan = ImportPlan()
         for item in imported {
@@ -125,17 +131,28 @@ public enum VocabularyTransfer {
             let term = entry.text
             let key = term.lowercased()
             guard seen.insert(key).inserted else { continue }
+            let pairKey = heardKey(entry)
             if known.contains(key) {
                 plan.known += 1
             } else if entry.longestSide > maxTermLength {
                 plan.tooLong += 1
+            } else if let pairKey, heardKeys.contains(pairKey) {
+                plan.sameHeard += 1
             } else if existing.count + plan.added.count >= limit {
                 plan.overLimit += 1
             } else {
                 plan.added.append(term)
+                if let pairKey { heardKeys.insert(pairKey) }
             }
         }
         return plan
+    }
+
+    /// A pair's heard side as compared, nil for a plain term (or a heard side with nothing to find).
+    private static func heardKey(_ entry: VocabularyEntry) -> String? {
+        guard let heard = entry.heard else { return nil }
+        let key = SnippetExpander.key(heard)
+        return key.isEmpty ? nil : key
     }
 
     /// The vocabulary field's text with `terms` added after what's there, separated by commas.

@@ -187,7 +187,7 @@ struct StylePage: View {
                         // Nothing to add, but importing still means the user wants these terms (see importVocabulary).
                         settings.importVocabulary(terms)
                         let message: String
-                        if plan.tooLong + plan.overLimit > 0 {
+                        if plan.tooLong + plan.overLimit + plan.sameHeard > 0 {
                             message = Self.importSummary(plan)
                         } else if plan.known == 1 {
                             message = L("文件里的词已经在词汇表里了。", "The term in the file is already in your vocabulary.")
@@ -260,8 +260,8 @@ struct StylePage: View {
             }
         }
         if file.unusable > 0 {
-            parts.append(L("含逗号或换行，词汇表放不下，没有导入：\(file.unusable)",
-                           "Left out, holding a comma or line break, which the vocabulary can't keep: \(file.unusable)"))
+            parts.append(L("含逗号、换行或箭头，词汇表放不下，没有导入：\(file.unusable)",
+                           "Left out, holding a comma, line break or arrow, which the vocabulary can't keep: \(file.unusable)"))
         }
         if file.unreadable > 0 { parts.append(L("无法读取，没有导入：\(file.unreadable)", "Left out, couldn't be read: \(file.unreadable)")) }
         return parts.joined(separator: "\n\n")
@@ -303,6 +303,10 @@ struct StylePage: View {
             parts.append(L("词汇表最多 \(limit) 个词，另有 1 个没有导入。", "The vocabulary holds up to \(limit) terms, so 1 more is left out."))
         } else if plan.overLimit > 1 {
             parts.append(L("词汇表最多 \(limit) 个词，另有 \(plan.overLimit) 个没有导入。", "The vocabulary holds up to \(limit) terms, so \(plan.overLimit) more are left out."))
+        }
+        if plan.sameHeard > 0 {
+            parts.append(L("同一个听到的说法已经有纠正，保留你的，没有导入：\(plan.sameHeard)",
+                           "Left out, the same heard form is already corrected (yours is kept): \(plan.sameHeard)"))
         }
         if plan.known == 1 {
             parts.append(L("另有 1 个已经在词汇表里。", "1 more is already in your vocabulary."))
@@ -748,7 +752,7 @@ private struct VocabularyList<Transfer: View>: View {
         var leftOut = plan
         leftOut.added = []
         leftOut.known = 0
-        message = plan.tooLong + plan.overLimit > 0 ? StylePage.importSummary(leftOut) : nil
+        message = plan.tooLong + plan.overLimit + plan.sameHeard > 0 ? StylePage.importSummary(leftOut) : nil
         entry = ""
     }
 

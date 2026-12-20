@@ -8000,15 +8000,6 @@
     "fr": "Laissés de côté, illisibles : {0}",
     "de": "Weggelassen, nicht lesbar: {0}"
   },
-  "Left out, holding a comma or line break, which the vocabulary can't keep: {0}": {
-    "ja": "語彙に入れられないカンマや改行を含むため取り込まない：{0}",
-    "ko": "어휘에 넣을 수 없는 쉼표나 줄바꿈이 있어 제외: {0}",
-    "es": "Fuera, contienen una coma o un salto de línea, que el vocabulario no puede guardar: {0}",
-    "pt": "De fora, contêm uma vírgula ou quebra de linha, que o vocabulário não guarda: {0}",
-    "ru": "Не добавлено, содержат запятую или перевод строки, которые словарь не хранит: {0}",
-    "fr": "Laissés de côté, contenant une virgule ou un saut de ligne, que le vocabulaire ne peut pas garder : {0}",
-    "de": "Weggelassen, mit Komma oder Zeilenumbruch, die das Vokabular nicht speichern kann: {0}"
-  },
   "Nothing to import in this file": {
     "ja": "このファイルには読み込めるものがありません",
     "ko": "이 파일에는 가져올 항목이 없습니다",
@@ -8053,5 +8044,41 @@
     "ru": "Список слов (CSV или текст)…",
     "fr": "Liste de mots (CSV ou texte)…",
     "de": "Wortliste (CSV oder Text)…"
+  },
+  "Left out, holding a comma, line break or arrow, which the vocabulary can't keep: {0}": {
+    "ja": "語彙に入れられないカンマ、改行、矢印を含むため取り込まない：{0}",
+    "ko": "어휘에 넣을 수 없는 쉼표, 줄바꿈, 화살표가 있어 제외: {0}",
+    "es": "Fuera, contienen una coma, un salto de línea o una flecha, que el vocabulario no puede guardar: {0}",
+    "pt": "De fora, contêm uma vírgula, quebra de linha ou seta, que o vocabulário não guarda: {0}",
+    "ru": "Не добавлено, содержат запятую, перевод строки или стрелку, которые словарь не хранит: {0}",
+    "fr": "Laissés de côté, contenant une virgule, un saut de ligne ou une flèche, que le vocabulaire ne peut pas garder : {0}",
+    "de": "Weggelassen, mit Komma, Zeilenumbruch oder Pfeil, die das Vokabular nicht speichern kann: {0}"
+  },
+  "Left out, the same heard form is already corrected (yours is kept): {0}": {
+    "ja": "同じ聞き取り表記はすでに修正されているため取り込まない（今のものを残します）：{0}",
+    "ko": "같은 들린 표현이 이미 교정되어 있어 제외(기존 항목 유지): {0}",
+    "es": "Fuera, esa forma oída ya se corrige (se queda la tuya): {0}",
+    "pt": "De fora, essa forma ouvida já é corrigida (a sua é mantida): {0}",
+    "ru": "Не добавлено, этот услышанный вариант уже исправляется (ваш остаётся): {0}",
+    "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
+    "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
+  },
+  "Lower volume: to 30 % while you speak": {
+    "ja": "音量を下げる：話している間は 30% に",
+    "ko": "볼륨 낮추기: 말하는 동안 30%로",
+    "es": "Bajar el volumen: al 30 % mientras hablas",
+    "pt": "Abaixar o volume: para 30 % enquanto você fala",
+    "ru": "Уменьшить громкость: до 30 %, пока вы говорите",
+    "fr": "Baisser le volume : à 30 % pendant que vous parlez",
+    "de": "Leiser stellen: auf 30 %, während du sprichst"
+  },
+  "Lower volume: to 30 % · Pause: apps in the volume flyout": {
+    "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
+    "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
+    "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
+    "pt": "Abaixar o volume: para 30 % · Pausar: apps no controle de volume",
+    "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
+    "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
+    "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
   }
 }

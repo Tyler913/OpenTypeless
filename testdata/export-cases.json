@@ -782,6 +782,29 @@
         "known": 2,
         "tooLong": 1,
         "overLimit": 0
+      },
+      {
+        "_comment": "WO-65: a pair whose heard side (as compared: any case, full width, spaces) another pair already corrects, in the vocabulary or earlier in the file, is left out as sameHeard",
+        "existing": [
+          "jim → Jim Smith",
+          "Claude"
+        ],
+        "imported": [
+          "jim → James",
+          "Jim → Jim Smith",
+          "Ｊｉｍ → J.",
+          "type less → Typeless",
+          "type  less → Typeless!",
+          "James"
+        ],
+        "added": [
+          "type less → Typeless",
+          "James"
+        ],
+        "known": 1,
+        "tooLong": 0,
+        "overLimit": 0,
+        "sameHeard": 3
       }
     ],
     "merged": [

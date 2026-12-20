@@ -44,7 +44,9 @@ public static class VocabularyTransfer
     /// <param name="Known">Terms already in the vocabulary.</param>
     /// <param name="TooLong">Terms left out for being longer than <see cref="MaxTermLength"/>.</param>
     /// <param name="OverLimit">New terms left out because the vocabulary would hold more than <see cref="MaxTerms"/>.</param>
-    public sealed record ImportPlan(List<string> Added, int Known, int TooLong, int OverLimit);
+    /// <param name="SameHeard">Pairs left out because a pair already there (or earlier in the file) corrects the same
+    /// heard form: only the first is ever applied, so this one would do nothing (round 13c SF-7).</param>
+    public sealed record ImportPlan(List<string> Added, int Known, int TooLong, int OverLimit, int SameHeard = 0);
 
     private static readonly char[] LineBreaks = ['\r', '\n'];
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -129,26 +131,42 @@ public static class VocabularyTransfer
     /// </summary>
     /// <remarks>
     /// An entry is compared and added as it's stored (<see cref="VocabularyEntry.Normalized"/>: "a -> b" is "a → b"), and
-    /// a pair is held to the length on each side.
+    /// a pair is held to the length on each side. A pair whose heard side, as compared (<see cref="SnippetExpander.Key"/>),
+    /// another pair already corrects is left out: the first is the one applied.
     /// </remarks>
     public static ImportPlan Plan(IEnumerable<string> imported, IReadOnlyCollection<string> existing, int limit = MaxTerms)
     {
         var known = existing.Select(item => VocabularyEntry.Normalized(item).ToLowerInvariant()).ToHashSet();
+        var heardKeys = existing.Select(item => HeardKey(VocabularyEntry.Parse(item))).OfType<string>().ToHashSet();
         var seen = new HashSet<string>();
         var added = new List<string>();
-        int knownCount = 0, tooLong = 0, overLimit = 0;
+        int knownCount = 0, tooLong = 0, overLimit = 0, sameHeard = 0;
         foreach (var item in imported)
         {
             var entry = VocabularyEntry.Parse(item);
             var term = entry.Text;
             var key = term.ToLowerInvariant();
             if (!seen.Add(key)) continue;
+            var heardKey = HeardKey(entry);
             if (known.Contains(key)) knownCount++;
             else if (entry.LongestSide > MaxTermLength) tooLong++;
+            else if (heardKey != null && heardKeys.Contains(heardKey)) sameHeard++;
             else if (existing.Count + added.Count >= limit) overLimit++;
-            else added.Add(term);
+            else
+            {
+                added.Add(term);
+                if (heardKey != null) heardKeys.Add(heardKey);
+            }
         }
-        return new ImportPlan(added, knownCount, tooLong, overLimit);
+        return new ImportPlan(added, knownCount, tooLong, overLimit, sameHeard);
+    }
+
+    /// <summary>A pair's heard side as compared, null for a plain term (or a heard side with nothing to find).</summary>
+    private static string? HeardKey(VocabularyEntry entry)
+    {
+        if (entry.Heard is not { } heard) return null;
+        var key = SnippetExpander.Key(heard);
+        return key.Length == 0 ? null : key;
     }
 
     /// <summary>The vocabulary field's text with <paramref name="terms"/> added after what's there, separated by commas.</summary>

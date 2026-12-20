@@ -163,6 +163,7 @@ public class ExportTests
             Assert.Equal((int)item["known"]!, plan.Known);
             Assert.Equal((int)item["tooLong"]!, plan.TooLong);
             Assert.Equal((int)item["overLimit"]!, plan.OverLimit);
+            Assert.Equal(item["sameHeard"] is { } same ? (int)same : 0, plan.SameHeard);
         }
         foreach (var item in vocabulary["merged"]!.AsArray())
         {

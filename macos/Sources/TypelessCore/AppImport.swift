@@ -46,7 +46,8 @@ public enum AppImport {
         public var entries: [String] = []
         /// Snippets in the file's order.
         public var snippets: [Snippet] = []
-        /// Entries that hold a comma or a line break: the vocabulary is a comma-separated list, so it can't keep them.
+        /// Entries that hold a comma or a line break (the vocabulary is a comma-separated list, so it can't keep them), or an
+        /// arrow (it would be read back as another pair).
         public var unusable = 0
         /// Entries that couldn't be read (a correction without what it corrects, a snippet without its name or text).
         public var unreadable = 0
@@ -219,16 +220,18 @@ public enum AppImport {
     // MARK: Helpers
 
     /// A row: a term (`written` empty), or a pair; a blank row is nothing, and a correction without what it corrects
-    /// can't be read. A pair whose sides are the same word, ignoring case, is that word.
+    /// can't be read. A pair whose sides are the same is that word; one that only fixes the case (github → GitHub) stays
+    /// a pair (round 13c SF-6). One holding an arrow would be read back as another pair ("C->D" as C → D), so it's left
+    /// out like one holding a comma (SF-5).
     private static func add(heard rawHeard: String, written rawWritten: String, to file: inout File) {
         let heard = trimmed(rawHeard), written = trimmed(rawWritten)
         if heard.isEmpty {
             if !written.isEmpty { file.unreadable += 1 }
             return
         }
-        if holdsSeparator(heard) || holdsSeparator(written) {
+        if holdsSeparator(heard) || holdsSeparator(written) || holdsArrow(heard) || holdsArrow(written) {
             file.unusable += 1
-        } else if written.isEmpty || heard.lowercased() == written.lowercased() {
+        } else if written.isEmpty || heard.unicodeScalars.elementsEqual(written.unicodeScalars) {
             file.entries.append(written.isEmpty ? heard : written)
         } else {
             file.entries.append(VocabularyEntry(heard: heard, term: written).text)
@@ -238,6 +241,11 @@ public enum AppImport {
     /// Where the vocabulary field splits (see `VocabularyTransfer`).
     private static func holdsSeparator(_ text: String) -> Bool {
         text.unicodeScalars.contains { $0 == "," || $0 == "，" || $0 == "\n" || $0 == "\r" }
+    }
+
+    /// Where a vocabulary entry splits into a pair (`VocabularyEntry.arrows`).
+    private static func holdsArrow(_ text: String) -> Bool {
+        VocabularyEntry.arrows.contains { text.contains($0) }
     }
 
     private static func trimmed(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }

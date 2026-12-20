@@ -1,10 +1,10 @@
 {
-  "_comment": "WO-62: other dictation apps' exports (testdata/app-import/, read as UTF-8 files) or inline input, as AppImport.read gives them. expected null: not that app's format. Sources: Wispr Flow docs.wisprflow.ai/articles/8955301725; VoiceInk DictionaryArchive.swift (Beingpax/VoiceInk); Aqua Voice aquavoice.com/docs/cli. snippetPlans: AppImport.plan(snippets:existing:).",
+  "_comment": "WO-62: other dictation apps' exports (testdata/app-import/, read as UTF-8 files) or inline input, as AppImport.read gives them. expected null: not that app's format. Sources: Wispr Flow docs.wisprflow.ai/articles/8955301725; VoiceInk DictionaryArchive.swift (Beingpax/VoiceInk); Aqua Voice aquavoice.com/docs/cli. snippetPlans: AppImport.plan(snippets:existing:). WO-65: an entry holding an arrow is unusable (it would be read back as another pair); a pair that only fixes the case stays a pair.",
   "reads": [
     {
       "source": "wisprFlow", "file": "wispr-flow-dictionary.csv",
       "expected": {
-        "entries": ["Wispr Flow", "Whisper Flow → Wispr Flow", "kubernetes", "type less → Typeless", "hello → world", "word",
+        "entries": ["Wispr Flow", "Whisper Flow → Wispr Flow", "Kubernetes → kubernetes", "type less → Typeless", "hello → world", "word",
                     "cloud code → Claude Code", "克劳德 → Claude", "say \"hi\" → Hi"],
         "snippets": [], "unusable": 1, "unreadable": 1
       }
@@ -24,6 +24,10 @@
     {
       "source": "wisprFlow", "extension": "csv", "input": "a;b,c\nx\ty\n",
       "expected": { "entries": ["a;b → c", "x\ty"], "snippets": [], "unusable": 0, "unreadable": 0 }
+    },
+    {
+      "source": "wisprFlow", "extension": "csv", "input": "C->D\nx,y=>z\nA → B,b\ngithub,GitHub\nsame,same\n",
+      "expected": { "entries": ["github → GitHub", "same"], "snippets": [], "unusable": 3, "unreadable": 0 }
     },
     { "source": "wisprFlow", "extension": "txt", "input": "Typeless\n", "expected": null },
     { "source": "wisprFlow", "extension": "json", "input": "{\"name\": \"x\", \"text\": \"y\"}", "expected": null },

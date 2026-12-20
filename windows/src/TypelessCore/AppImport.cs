@@ -48,7 +48,7 @@ public static class AppImport
     /// <summary>What a file holds.</summary>
     /// <param name="Entries">Vocabulary entries in the file's order: terms, and pairs as "heard → written".</param>
     /// <param name="Snippets">Snippets in the file's order.</param>
-    /// <param name="Unusable">Entries that hold a comma or a line break: the vocabulary is a comma-separated list, so it can't keep them.</param>
+    /// <param name="Unusable">Entries that hold a comma or a line break (the vocabulary is a comma-separated list, so it can't keep them), or an arrow (it would be read back as another pair).</param>
     /// <param name="Unreadable">Entries that couldn't be read (a correction without what it corrects, a snippet without its name or text).</param>
     public sealed record File(List<string> Entries, List<Snippet> Snippets, int Unusable, int Unreadable)
     {
@@ -148,7 +148,9 @@ public static class AppImport
 
         /// <summary>
         /// A row: a term (<paramref name="rawWritten"/> empty), or a pair; a blank row is nothing, and a correction
-        /// without what it corrects can't be read. A pair whose sides are the same word, ignoring case, is that word.
+        /// without what it corrects can't be read. A pair whose sides are the same is that word; one that only fixes the
+        /// case (github → GitHub) stays a pair (round 13c SF-6). One holding an arrow would be read back as another pair
+        /// ("C->D" as C → D), so it's left out like one holding a comma (SF-5).
         /// </summary>
         public void Add(string rawHeard, string rawWritten)
         {
@@ -159,8 +161,8 @@ public static class AppImport
                 if (written.Length > 0) Unreadable++;
                 return;
             }
-            if (HoldsSeparator(heard) || HoldsSeparator(written)) Unusable++;
-            else if (written.Length == 0 || heard.ToLowerInvariant() == written.ToLowerInvariant()) Entries.Add(written.Length == 0 ? heard : written);
+            if (HoldsSeparator(heard) || HoldsSeparator(written) || HoldsArrow(heard) || HoldsArrow(written)) Unusable++;
+            else if (written.Length == 0 || string.Equals(heard, written, StringComparison.Ordinal)) Entries.Add(written.Length == 0 ? heard : written);
             else Entries.Add(new VocabularyEntry(heard, written).Text);
         }
     }
@@ -280,6 +282,9 @@ public static class AppImport
 
     /// <summary>Where the vocabulary field splits (see <see cref="VocabularyTransfer"/>).</summary>
     private static bool HoldsSeparator(string text) => text.IndexOfAny([',', '，', '\n', '\r']) >= 0;
+
+    /// <summary>Where a vocabulary entry splits into a pair (<see cref="VocabularyEntry.Arrows"/>).</summary>
+    private static bool HoldsArrow(string text) => VocabularyEntry.Arrows.Any(arrow => text.Contains(arrow, StringComparison.Ordinal));
 
     private static string? Text(JsonNode? node) =>
         node is JsonValue value && value.GetValueKind() == JsonValueKind.String && value.TryGetValue<string>(out var text) ? text : null;

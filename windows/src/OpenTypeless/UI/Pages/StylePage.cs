@@ -413,7 +413,7 @@ public sealed class StylePage : PageBase
         var plan = _settings.ImportVocabulary(terms);
         // What couldn't go in is said under the field.
         var leftOut = plan with { Added = [], Known = 0 };
-        _vocabularyMessage.Text = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(leftOut) : "";
+        _vocabularyMessage.Text = plan.TooLong + plan.OverLimit + plan.SameHeard > 0 ? ImportSummary(leftOut) : "";
         _vocabularyMessage.Visibility = _vocabularyMessage.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderTerms();
     }
@@ -565,7 +565,7 @@ public sealed class StylePage : PageBase
         {
             // Nothing to add, but importing still means the user wants these terms (see AppSettings.ImportVocabulary).
             _settings.ImportVocabulary(terms);
-            var message = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(plan)
+            var message = plan.TooLong + plan.OverLimit + plan.SameHeard > 0 ? ImportSummary(plan)
                 : plan.Known == 1 ? L("文件里的词已经在词汇表里了。", "The term in the file is already in your vocabulary.")
                 : L($"文件里的 {plan.Known} 个词都已经在词汇表里了。", $"All {plan.Known} terms in the file are already in your vocabulary.");
             await Exports.ShowDialog(XamlRoot, L("没有新词可导入", "Nothing new to import"), message);
@@ -649,8 +649,8 @@ public sealed class StylePage : PageBase
         }
         if (file.Unusable > 0)
         {
-            parts.Add(L($"含逗号或换行，词汇表放不下，没有导入：{file.Unusable}",
-                        $"Left out, holding a comma or line break, which the vocabulary can't keep: {file.Unusable}"));
+            parts.Add(L($"含逗号、换行或箭头，词汇表放不下，没有导入：{file.Unusable}",
+                        $"Left out, holding a comma, line break or arrow, which the vocabulary can't keep: {file.Unusable}"));
         }
         if (file.Unreadable > 0) parts.Add(L($"无法读取，没有导入：{file.Unreadable}", $"Left out, couldn't be read: {file.Unreadable}"));
         return string.Join("\n\n", parts);
@@ -677,6 +677,11 @@ public sealed class StylePage : PageBase
         else if (plan.OverLimit > 1)
         {
             parts.Add(L($"词汇表最多 {limit} 个词，另有 {plan.OverLimit} 个没有导入。", $"The vocabulary holds up to {limit} terms, so {plan.OverLimit} more are left out."));
+        }
+        if (plan.SameHeard > 0)
+        {
+            parts.Add(L($"同一个听到的说法已经有纠正，保留你的，没有导入：{plan.SameHeard}",
+                        $"Left out, the same heard form is already corrected (yours is kept): {plan.SameHeard}"));
         }
         if (plan.Known == 1)
         {

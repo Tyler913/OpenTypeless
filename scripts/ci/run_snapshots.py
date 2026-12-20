@@ -683,6 +683,9 @@ def main():
             # The app ended on its own (a crash such as 0xC000027B leaves no dump on the runner): the end of what it
             # wrote, here in the job's log, says where. The full logs are in the snapshots artifact.
             print_crash_tail(scenario, directory / "process.log", sorted((data / "logs").glob("app-*.log")))
+            # Windows: every exception thrown, caught or not, with its stack (OPENTYPELESS_DEBUG), the last of them the
+            # one a DispatcherQueue callback let through.
+            print_crash_tail(scenario, data / "debug.log", lines=150)
         if not live and args.baseline:
             # WO-91: a text cut off or broken inside a word that the previous run's pictures didn't have fails.
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]

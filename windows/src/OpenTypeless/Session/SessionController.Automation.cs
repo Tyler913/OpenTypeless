@@ -244,7 +244,8 @@ public sealed partial class SessionController
         record.Translation = choice.TranslatesInto;
         record.Status = DictationStatus.Done;
         record.Error = null;
-        var expanded = SnippetExpander.Expand(text, _settings.Snippets);
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
+        var expanded = SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow()).Text;
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         _history.Update(record);
         TextInserter.CopyToClipboard(expanded);

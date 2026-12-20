@@ -1214,7 +1214,9 @@ final class SessionController: ObservableObject {
         }
         // Snippets go in here, in code, never through the clean-up: a model would paraphrase or translate a long expansion,
         // and its guards would take one for an answer. History keeps what was said (word counts go by it) and what went in.
-        let expanded = SnippetExpander.expand(text, with: settings.snippets)
+        // WO-94: their variables are put in now, the clipboard read only if one that goes in asks for it.
+        let snippetResult = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables())
+        let expanded = snippetResult.text
         // Scalar by scalar: an expansion that is the trigger in another composition is still a change (as on Windows).
         // Kept with the line breaks said around it, as it goes in.
         let shown = record.polishedText == nil ? written : text
@@ -1228,7 +1230,8 @@ final class SessionController: ObservableObject {
             let transcription = record.timing?.transcription ?? 0
             record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
             record.timing?.delivery = await deliver(layout.around(text), notice: notice, generation: generation,
-                                                    dictation: dictation, watchEdits: !translated)
+                                                    dictation: dictation, watchEdits: !translated,
+                                                    caret: snippetResult.caretFromEnd > 0 ? (expanded: expanded, fromEnd: snippetResult.caretFromEnd) : nil)
         }
         // Esc came before the text was in place (or while it went in): `cancel` has kept the record as cancelled, and
         // so it stays, now with its clean-up.
@@ -1733,9 +1736,13 @@ final class SessionController: ObservableObject {
     /// while the dictation is still current, and a cancelled one leaves the session and the HUD to what replaced it.
     ///
     /// `watchEdits`: false for a translation, whose edits say nothing about what speech recognition misheard.
+    ///
+    /// `caret`: a snippet's `{cursor}` (WO-94), as the expanded text and how many of its characters follow it. After a
+    /// paste that isn't sent, the caret is moved back to it with ← (as the user would), when it can still be found at the
+    /// end of what went in; anywhere else (copied, the Scratchpad, sent) it's dropped.
     @discardableResult
     private func deliver(_ text: String, notice: String?, generation: Int, dictation: DictationSettings,
-                         watchEdits: Bool = true) async -> String {
+                         watchEdits: Bool = true, caret: (expanded: String, fromEnd: Int)? = nil) async -> String {
         // The Scratchpad's own editor, with the cursor in it: typed in directly, before Accessibility is asked about this
         // app's own window (which would wait on the main thread, this one). No Return, no send key, no watching for edits.
         if deliverByPaste, !focusMoved, suits(dictation),
@@ -1804,13 +1811,24 @@ final class SessionController: ObservableObject {
                 }
                 guard isCurrent(generation) else { return "pasted" }
             }
+            // A snippet's {cursor}: back over what follows it, unless the text was sent.
+            var caretMoved = false
+            if !sent, let caret,
+               let back = SnippetVariables.caretInInserted(inserted, expanded: caret.expanded, caretFromEnd: caret.fromEnd) {
+                caretMoved = await TextInserter.moveCaretLeft(by: back) {
+                    self.isCurrent(generation) && self.deliverByPaste && !self.focusMoved && self.suits(dictation)
+                }
+                note("snippet cursor → \(caretMoved ? "moved back \(back)" : "left at the end")")
+            }
+            guard isCurrent(generation) else { return "pasted" }
             if let notice {
                 finish(showing: .error(notice), hideAfter: 3)
             } else {
                 reset()
                 hud.finishWorking()
             }
-            if settings.learnFromEdits || settings.learnStyle, watchEdits, !sent { editWatcher.watch(inserted: inserted) }
+            // The edit watcher follows keys from the end of what went in: with the caret moved, it would follow the wrong place.
+            if settings.learnFromEdits || settings.learnStyle, watchEdits, !sent, !caretMoved { editWatcher.watch(inserted: inserted) }
             // Sent with Return or the send key, it's a message on its way: Undo would only take back what follows it.
             if sent { forgetInsertion() } else { noteInsertion(inserted) }
             return "pasted"
@@ -1829,6 +1847,14 @@ final class SessionController: ObservableObject {
             finish(showing: .error(L("没有辅助功能权限，文字已复制到剪贴板",
                                      "No Accessibility permission — text copied to the clipboard")), hideAfter: 3)
             return "failed"
+        }
+    }
+
+    /// What a snippet's variables write now (WO-94): the time here, the app's language, and the clipboard's text, read only
+    /// if a snippet that goes in holds `{clipboard}`. Nothing of it is logged; History keeps only what was inserted.
+    private func snippetVariables() -> SnippetVariables.Context {
+        SnippetVariables.Context(now: .now, language: AppLanguage.resolved.rawValue) {
+            NSPasteboard.general.string(forType: .string)
         }
     }
 
@@ -2300,7 +2326,8 @@ final class SessionController: ObservableObject {
         record.translation = choice.translationTarget
         record.status = .done
         record.error = nil
-        let expanded = SnippetExpander.expand(text, with: settings.snippets)
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
+        let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
         history.update(record)

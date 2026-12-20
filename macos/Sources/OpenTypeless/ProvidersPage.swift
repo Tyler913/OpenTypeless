@@ -308,7 +308,7 @@ private struct ProviderRow: View {
         let address = settings.baseURL(for: id)
         let atRest = !addressFocused && !address.isEmpty
         let font = TextStyle.detail.font().monospaced()
-        return CardRow(title: L("接口地址", "Base URL")) {
+        return CardRow(title: L("接口地址", "Base URL"), growsTrailing: true) {
             HStack(spacing: Sheet.controlGap) {
                 TextField(id == .custom ? "http://localhost:8000/v1" : id.defaultBaseURL, text: Binding(
                     get: { settings.baseURL(for: id) },

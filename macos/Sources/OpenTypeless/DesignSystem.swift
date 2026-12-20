@@ -860,6 +860,9 @@ struct CardRow<Trailing: View>: View {
     let title: String
     var subtitle: String? = nil
     var help: String? = nil
+    /// Whether the control takes the room the title leaves, up to its own maximum width (the Base URL field, WO-63),
+    /// rather than its ideal width.
+    var growsTrailing = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -878,7 +881,7 @@ struct CardRow<Trailing: View>: View {
     /// help beside the title, and the control at the end. No inset and no fill; the hairline above is the section's or a
     /// `CardDivider`'s. At least 36 tall.
     private var sheetRow: some View {
-        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom) {
+        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
             RowLayout.titleProbe(title, style: .rowTitle)
             RowLayout.wordProbe(title, style: .rowTitle)
             VStack(alignment: .leading, spacing: 0) {
@@ -913,7 +916,7 @@ struct CardRow<Trailing: View>: View {
             if let icon {
                 RowIcon(symbol: icon).padding(.trailing, RowMetrics.iconGap)
             }
-            RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom) {
+            RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
                 RowLayout.titleProbe(title, style: .body)
                 RowLayout.wordProbe(title, style: .body)
                 VStack(alignment: .leading, spacing: 2) {
@@ -952,6 +955,8 @@ struct RowLayout: Layout {
     var gap: CGFloat
     /// The room the title's "?" takes beside it (0 with none).
     var helpRoom: CGFloat
+    /// Whether the control is offered what the title leaves (up to its own maximum) rather than its ideal width.
+    var growsTrailing = false
     /// Between the title and the control under it.
     var stackedGap: CGFloat = Space.s
 
@@ -992,11 +997,12 @@ struct RowLayout: Layout {
         return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)))
     }
 
-    /// Side by side: the control's width (as much as it takes of what the title leaves) and the text's.
+    /// Side by side: the control's width (its ideal, or with `growsTrailing` as much as it takes of what the title
+    /// leaves) and the text's.
     private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> (text: CGFloat, trailing: CGFloat) {
         let ideal = subviews[3].sizeThatFits(.unspecified).width
         guard ideal > 0 else { return (width, 0) }
-        let offered = max(ideal, width - gap - need(subviews))
+        let offered = growsTrailing ? max(ideal, width - gap - need(subviews)) : ideal
         let trailing = min(subviews[3].sizeThatFits(ProposedViewSize(width: offered, height: nil)).width, max(0, width - gap))
         return (max(0, width - gap - trailing), trailing)
     }

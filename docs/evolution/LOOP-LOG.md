@@ -64,3 +64,15 @@ Version: **3.1.0** (UI fixes and polish, bounded lists, faster History: a minor 
 
 Next: WO-60 (heard → written pairs, branch `claude/wo-60`, ready) in its own PR; then WO-59 (no-sound warning),
 WO-61 (pause media), WO-57 (long-dictation eval, needs an API key), Judge 13b should-fixes 3, 6, 8, 10–12.
+
+3.1.0 merged as PR 100 (Dec 20). The owner pushes the `3.1.0` tag (pushes of tags are refused from here).
+
+## Round 14 (3.2.0, PR 101)
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-60 | Vocabulary takes "heard → written" pairs (`TypeList → Typeless`, `克劳德 → Claude`), applied after clean-up (or on the raw text with clean-up off), Latin whole-word and CJK substring, case-insensitive; CSV `replaces` column; learned terms offer "Always replace"; written side still sent as a hint | feature |
+| WO-61 | General › While recording › Other audio: Keep playing / Lower / Mute on both, Pause on Windows (system media sessions; resumes only what it paused). macOS has no reliable public way to pause only what's playing, so no Pause there. Migrates the old mute switch | feature |
+| WO-64 | macOS History search 9× faster (SIMD scan instead of memmem, hand-folded ASCII/CJK), 30 ms budget back; bounded lists end mid-row so more rows are visible; Windows Before/After on the baseline; panel "on" tile no longer looks focused; a 2,900-character Chinese dictation pictured with its comparison | fix/perf |
+
+Version: **3.2.0** (two new features).

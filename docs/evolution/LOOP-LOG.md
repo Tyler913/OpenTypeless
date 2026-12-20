@@ -73,6 +73,7 @@ WO-61 (pause media), WO-57 (long-dictation eval, needs an API key), Judge 13b sh
 |---|---|---|
 | WO-60 | Vocabulary takes "heard → written" pairs (`TypeList → Typeless`, `克劳德 → Claude`), applied after clean-up (or on the raw text with clean-up off), Latin whole-word and CJK substring, case-insensitive; CSV `replaces` column; learned terms offer "Always replace"; written side still sent as a hint | feature |
 | WO-61 | General › While recording › Other audio: Keep playing / Lower / Mute on both, Pause on Windows (system media sessions; resumes only what it paused). macOS has no reliable public way to pause only what's playing, so no Pause there. Migrates the old mute switch | feature |
+| WO-62 | Vocabulary › Import from Wispr Flow (dictionary CSV, snippets JSON), VoiceInk (dictionary JSON) and Aqua Voice (txt/csv/tsv/json), each read only from its documented layout; malformed files refused; a preview of what's added, already there and left out before anything is saved | feature |
 | WO-64 | macOS History search 9× faster (SIMD scan instead of memmem, hand-folded ASCII/CJK), 30 ms budget back; bounded lists end mid-row so more rows are visible; Windows Before/After on the baseline; panel "on" tile no longer looks focused; a 2,900-character Chinese dictation pictured with its comparison | fix/perf |
 
-Version: **3.2.0** (two new features).
+Version: **3.2.0** (three new features).

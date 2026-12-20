@@ -323,7 +323,8 @@ struct ShortcutPage: View {
                 })
             }
         }
-        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, help: action.subtitle, actions: actions,
+        return ShortcutRow(icon: Self.symbol(for: action), title: action.title, subtitle: action.rowLine, help: action.subtitle,
+                           actions: actions,
                            revealed: recording) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
                 if recording { actionRecorder.stop() } else { record(action) }
@@ -426,6 +427,7 @@ private struct RowAction: Identifiable {
 private struct ShortcutRow<Chip: View>: View {
     var icon: String? = nil
     let title: String
+    var subtitle: String? = nil
     var help: String? = nil
     let actions: [RowAction]
     var revealed = false
@@ -433,7 +435,7 @@ private struct ShortcutRow<Chip: View>: View {
     @State private var hovering = false
 
     var body: some View {
-        CardRow(icon: icon, title: title, help: help) {
+        CardRow(icon: icon, title: title, subtitle: subtitle, help: help) {
             HStack(spacing: Sheet.controlGap) {
                 ForEach(actions) { action in
                     Button(action.title, action: action.perform)

@@ -1028,7 +1028,8 @@ public sealed class StylePage : PageBase
         };
         var arrow = Ui.Icon(Glyphs.ArrowRight, IconSize.Small, Ui.Tertiary);
         arrow.VerticalAlignment = VerticalAlignment.Center;
-        var expansion = Ui.Text(Preview(snippet.Expansion), TextRole.Body, Ui.Secondary);
+        // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant.
+        var expansion = TrimAudit.Expected(Ui.Text(Preview(snippet.Expansion), TextRole.Body, Ui.Secondary));
         expansion.VerticalAlignment = VerticalAlignment.Center;
         expansion.TextTrimming = TextTrimming.CharacterEllipsis;
         expansion.MaxLines = 1;

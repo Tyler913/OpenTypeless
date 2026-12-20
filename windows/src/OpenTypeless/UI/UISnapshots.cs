@@ -608,8 +608,9 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// Every text cut off with "…" in the pictures so far, as "&lt;picture&gt;\t&lt;text&gt;" (WO-55): written to
-    /// <c>trimmed.txt</c>, which run_snapshots.py lists in the run's summary. Truncation was found by eye before.
+    /// Every text cut off with "…" in the pictures so far, as "&lt;picture&gt;\t&lt;text&gt;" (WO-55), with a third column
+    /// "expected" for a text meant to be cut (<see cref="TrimAudit"/>, WO-72): written to <c>trimmed.txt</c>, which
+    /// run_snapshots.py lists in the run's summary, the expected ones apart. Truncation was found by eye before.
     /// </summary>
     private static readonly List<string> Trimmed = [];
 
@@ -637,7 +638,8 @@ public static class UISnapshots
             if (node is TextBlock { IsTextTrimmed: true } block)
             {
                 var text = TextOf(block).ReplaceLineEndings(" ").Trim();
-                if (text.Length > 0 && seen.Add(text)) Trimmed.Add($"{picture}\t{text}");
+                // A text meant to be cut (a dictation's preview, TrimAudit) gets a third column, so it's listed apart (WO-72).
+                if (text.Length > 0 && seen.Add(text)) Trimmed.Add($"{picture}\t{text}" + (TrimAudit.IsExpected(block) ? "\texpected" : ""));
             }
             if (node is TextBlock { TextWrapping: not TextWrapping.NoWrap, ActualWidth: > 0 } wrapped && BrokenWord(wrapped) is { } word)
             {

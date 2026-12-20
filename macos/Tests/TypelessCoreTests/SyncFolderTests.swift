@@ -1,0 +1,161 @@
+import Foundation
+import Testing
+@testable import TypelessCore
+
+/// The sync folder (WO-76), against the cases the Windows tests read too.
+@Suite struct SyncFolderTests {
+    private static func cases() throws -> SyncJSON {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/sync-cases.json"))
+        return try #require(SyncJSON.parse(data))
+    }
+
+    private static func fileData(_ collections: SyncJSON) -> Data {
+        var top = collections.object ?? [:]
+        top["format"] = .string(SyncFolder.format)
+        top["version"] = .int(SyncFolder.version)
+        return SyncJSON.object(top).data
+    }
+
+    private static func entries(_ collections: SyncJSON) throws -> SyncFolder.Entries {
+        try SyncFolder.read(fileData(collections)).get().entries
+    }
+
+    private static func snapshot(_ value: SyncJSON) -> SyncFolder.Snapshot {
+        var snapshot: SyncFolder.Snapshot = [:]
+        for (collection, values) in value.object ?? [:] {
+            snapshot[collection] = SyncFolder.items(collection, values.array ?? [])
+        }
+        return snapshot
+    }
+
+    private static func entriesJSON(_ entries: SyncFolder.Entries) -> SyncJSON {
+        var result: [String: SyncJSON] = [:]
+        for (collection, keys) in entries where !keys.isEmpty {
+            result[collection] = .object(keys.mapValues(SyncFolder.json))
+        }
+        return .object(result)
+    }
+
+    @Test func mergesMatchSharedCases() throws {
+        let cases = try #require(try Self.cases()["cases"]?.array)
+        #expect(cases.count >= 15)
+        for item in cases {
+            let name = item["name"]?.string ?? ""
+            var remotes: [SyncFolder.Entries] = []
+            var unreadable = 0
+            for remote in item["remotes"]?.array ?? [] {
+                let data = remote.string.map { Data($0.utf8) } ?? Self.fileData(remote)
+                switch SyncFolder.read(data) {
+                case let .success(file): remotes.append(file.entries)
+                case .failure: unreadable += 1
+                }
+            }
+            let expected = try #require(item["expected"])
+            let plan = SyncFolder.plan(snapshot: Self.snapshot(item["snapshot"] ?? .object([:])),
+                                       state: try Self.entries(item["state"] ?? .object([:])), remotes: remotes,
+                                       device: item["device"]?.string ?? "", platform: item["platform"]?.string ?? "",
+                                       now: item["now"]?.int ?? 0)
+            #expect(unreadable == Int(expected["unreadable"]?.int ?? 0), "\(name)")
+            let changes = SyncFolder.Changes(added: Int(expected["changes"]?["added"]?.int ?? -1),
+                                             updated: Int(expected["changes"]?["updated"]?.int ?? -1),
+                                             removed: Int(expected["changes"]?["removed"]?.int ?? -1))
+            #expect(plan.changes == changes, "\(name)")
+            let live = SyncJSON.object(plan.live.mapValues { items in SyncJSON.array(items.map(\.value)) })
+            #expect(live == expected["live"], "\(name): live")
+            #expect(Self.entriesJSON(plan.entries) == expected["entries"], "\(name): entries")
+        }
+    }
+
+    @Test func namesMatchSharedCases() throws {
+        for item in try #require(try Self.cases()["names"]?.array) {
+            let name = item["name"]?.string ?? ""
+            #expect(SyncFolder.kind(ofFileNamed: name).rawValue == item["kind"]?.string, "\(name)")
+        }
+    }
+
+    @Test func readsMatchSharedCases() throws {
+        for item in try #require(try Self.cases()["reads"]?.array) {
+            let name = item["name"]?.string ?? ""
+            let result = SyncFolder.read(Data((item["text"]?.string ?? "").utf8))
+            switch result {
+            case let .success(file):
+                #expect(item["error"] == .null, "\(name)")
+                let entries = file.entries.values.flatMap(\.values)
+                #expect(entries.count == Int(item["entries"]?.int ?? -1), "\(name)")
+                if let max = item["maxUpdatedAt"]?.int { #expect(entries.map(\.updatedAt).max() == max, "\(name)") }
+            case let .failure(error):
+                let expected: SyncFolder.ReadError? = item["error"]?.string == "newer" ? .newer
+                    : item["error"]?.string == "unreadable" ? .unreadable : nil
+                #expect(error == expected, "\(name)")
+            }
+        }
+    }
+
+    @Test func holdsMatchSharedCases() throws {
+        for item in try #require(try Self.cases()["holds"]?.array) {
+            var hold = SyncFolder.DeletionHold()
+            for step in item["steps"]?.array ?? [] {
+                let deletions = (step["deletions"]?.array ?? []).compactMap(\.string)
+                let until = hold.update(deletions, now: Double(step["now"]?.int ?? 0), lifetime: 10)
+                let expected = step["holdUntil"]?.int.map(Double.init)
+                #expect(until == expected, "\(item["name"]?.string ?? "")")
+            }
+        }
+    }
+
+    @Test func aFileWrittenOnOnePlatformReadsTheSameOnTheOther() throws {
+        // macOS writes, Windows reads: the merged result is the union, and the file round-trips with its unknown fields.
+        let macSnapshot: SyncFolder.Snapshot = [
+            "vocabulary": SyncFolder.items("vocabulary", [SyncFolder.vocabularyValue("Claude"), SyncFolder.vocabularyValue("TypeList -> Typeless")]),
+            "snippets": SyncFolder.items("snippets", [SyncFolder.snippetValue(trigger: "sig", expansion: "Best, Ada")]),
+            "profiles": SyncFolder.items("profiles", [SyncFolder.profileValue(AppProfile(app: "com.tinyspeck.slackmacgap", name: "Slack",
+                                                                                         instructions: "Casual."), platform: "macOS")]),
+        ]
+        let mac = SyncFolder.plan(snapshot: macSnapshot, state: [:], remotes: [], device: "mac", platform: "macOS", now: 1000)
+        let extra: [String: SyncJSON] = ["future": .object(["x": .int(1)])]
+        let read = try SyncFolder.read(SyncFolder.encode(SyncFolder.File(entries: mac.entries, extra: extra))).get()
+        #expect(SyncFolder.sameEntries(read.entries, mac.entries))
+        #expect(read.extra == extra)
+
+        let winSnapshot: SyncFolder.Snapshot = [
+            "vocabulary": SyncFolder.items("vocabulary", [SyncFolder.vocabularyValue("GitHub")]),
+            "snippets": [],
+            "profiles": SyncFolder.items("profiles", [SyncFolder.profileValue(AppProfile(app: "slack.exe", name: "Slack"), platform: "Windows")]),
+        ]
+        let win = SyncFolder.plan(snapshot: winSnapshot, state: [:], remotes: [read.entries], device: "win", platform: "Windows", now: 2000)
+        // Its own first, then what's new, oldest first.
+        #expect(win.live["vocabulary"]?.map(\.key) == ["github", "claude", "typelist → typeless"])
+        #expect(win.live["snippets"]?.count == 1)
+        let profile = try #require(win.live["profiles"]?.first.flatMap { SyncFolder.profile(from: $0.value, platform: "Windows", id: "ID") })
+        #expect(profile.app == "slack.exe" && profile.name == "Slack" && profile.id == "ID")
+        // Windows joined: the folder's profile won, Windows' own kept beside it; both apps are in the file.
+        #expect(profile.instructions == "Casual.")
+        let slack = try #require(win.entries["profiles"]?["slack"])
+        #expect(slack.value?["windowsApp"]?.string == "slack.exe")
+        #expect(slack.value?["macApp"]?.string == "com.tinyspeck.slackmacgap")
+        #expect(slack.replaced?["value"]?["windowsApp"]?.string == "slack.exe")
+        // And the Mac reads it back the same: its profile has the Mac's app.
+        let back = SyncFolder.plan(snapshot: macSnapshot, state: mac.entries,
+                                   remotes: [try SyncFolder.read(SyncFolder.encode(SyncFolder.File(entries: win.entries))).get().entries],
+                                   device: "mac", platform: "macOS", now: 3000)
+        #expect(back.changes == SyncFolder.Changes(added: 1, updated: 0, removed: 0))
+        let macProfile = try #require(back.live["profiles"]?.first.flatMap { SyncFolder.profile(from: $0.value, platform: "macOS", id: "M") })
+        #expect(macProfile.app == "com.tinyspeck.slackmacgap")
+        // Nothing left to do: syncing again changes nothing.
+        let again = SyncFolder.plan(snapshot: back.live, state: back.entries, remotes: [back.entries], device: "mac", platform: "macOS", now: 4000)
+        #expect(again.changes.isEmpty)
+        #expect(SyncFolder.sameEntries(again.entries, back.entries))
+    }
+
+    @Test func noSecretGoesIn() {
+        #expect(!SyncFolder.collections.contains("apiKeys"))
+        #expect(SyncFolder.key("settings", SyncFolder.settingValue(name: "apiKeys", value: "sk-123")) == nil)
+    }
+
+    @Test func canonicalTextIsTheSameOnBothPlatforms() {
+        let value = SyncJSON.object(["b": .array([.int(1), .bool(true), .null]), "a": .string("x\"y\\z\u{1}é")])
+        #expect(SyncFolder.canonical(value) == "{\"a\":\"x\\\"y\\\\z\\u0001é\",\"b\":[1,true,null]}")
+    }
+}

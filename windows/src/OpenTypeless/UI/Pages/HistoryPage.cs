@@ -1476,6 +1476,8 @@ public sealed class HistoryPage : PageBase
             var text = Ui.Text(Preview(record), TextRole.RowTitle, record.OutputText.Length == 0 ? Sheet.SecondaryBrush : Sheet.PrimaryBrush, wrap: true);
             text.MaxLines = 2;
             text.TextTrimming = TextTrimming.CharacterEllipsis;
+            // A dictation's start is meant to be cut; an error or a status isn't (WO-72: trimmed.txt lists it apart).
+            if (record.OutputText.Length > 0) TrimAudit.Expected(text);
             row.Children.Add(text);
         }
         row.Children.Add(meta);

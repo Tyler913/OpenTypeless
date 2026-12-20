@@ -697,6 +697,8 @@ private struct HistoryRow: View {
                         .textStyle(.body)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
+                        // A dictation's start is meant to be cut; an error or a status isn't (WO-72).
+                        .fitProbe(preview, .body, expected: !record.outputText.isEmpty)
                         .foregroundStyle(record.outputText.isEmpty ? Sheet.secondary : Sheet.primary)
                 }
                 // Then, quietly: the time and the length, and a status when it isn't simply done.

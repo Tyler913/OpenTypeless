@@ -540,6 +540,8 @@ struct HUDView: View {
                 .font(.system(size: 13))
                 .lineLimit(1)
                 .truncationMode(.head)
+                // What's being said so far, its start giving way: meant to be cut (WO-72).
+                .fitProbe(model.preview, nil, expected: true)
                 .frame(maxWidth: 420)
                 .padding(.horizontal, 14)
                 .frame(height: 30)
@@ -876,6 +878,7 @@ private struct NoticeRow<Tint: ShapeStyle>: View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
             Image(systemName: symbol).foregroundStyle(tint)
             Text(text).lineLimit(3).truncationMode(.tail).fixedSize(horizontal: false, vertical: true)
+                .fitProbe(text, nil)
         }
         .frame(maxWidth: 340)
     }
@@ -892,6 +895,7 @@ private struct NoSoundNotice: View {
             Image(systemName: "mic.slash.fill").foregroundStyle(.orange)
             Text(HUDModel.noSound(from: device))
                 .lineLimit(1)
+                .fitProbe(HUDModel.noSound(from: device), nil)
             Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
             Button(L("更换", "Change")) { change() }
                 .buttonStyle(.plain)

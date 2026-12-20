@@ -46,6 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.controller.perform(action, shortcut: self.settings.shortcut(for: action))
         }
         hotkey.start()
+        // The sync folder, if one is picked (WO-76): synced now, then on every change.
+        FolderSync.shared.start()
 
         settings.objectWillChange
             .receive(on: RunLoop.main)

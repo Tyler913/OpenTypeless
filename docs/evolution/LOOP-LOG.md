@@ -140,3 +140,14 @@ Version: **3.4.1**.
 | WO-78 | One Undo on Vocabulary & Style, Apps, History and Providers: 10 s everywhere, one `UndoNote` look (arrow, message, ·, accent Undo), verb-first wording ("Removed “Neovim”", "Deleted 3 dictations"), ⌘Z / Ctrl+Z page-wide through one `PageUndoKeys`, a stack per page; an Undo lasts its 10 s across page switches and window close, ends only by time or quit (DESIGN.md); `providers-removed-en.png` | UI |
 
 Version: **3.5.0** (UI change across four pages).
+
+3.5.0 merged as PR 105 (Dec 20).
+
+## 3.6.0: sync folder, clearer CI pictures
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-76 | Sync folder (General › Settings file, off by default): vocabulary with heard→written pairs, learned and forgotten terms, snippets, app profiles, extra instructions and style note shared through one `OpenTypeless-sync.json` in iCloud Drive / OneDrive / Dropbox, same format on Mac and Windows; newest change per entry wins, the loser kept in `replaced`; tombstones 180 days; atomic writes; cloud conflict copies merged in; unreadable files kept aside; waits while any Undo is open; never API keys. Shared `testdata/sync-cases.json` | feature |
+| WO-72 | CI: live wide windows sized to the screen with the right-way-round size message; macOS fit probes on Home/History/Scratchpad/HUD rows; expected trims (dictation previews) listed apart from real ones on both apps | CI |
+
+Version: **3.6.0** (new feature).

@@ -13,13 +13,17 @@ window server, a capture that fails, a hang) is reported under "Live (best effor
 runner that can't capture windows mustn't turn CI red.
 
 The Windows app also writes `trimmed.txt` in each scenario (WO-55): every text block whose text is cut off with "…",
-as `<picture>\t<text>`, and `window-sizes.txt`, the sizes the settings window really had. Both are listed under
+as `<picture>\t<text>` (with a third column, `expected`, for a text meant to be cut: a dictation's preview, WO-72;
+the summary lists those apart, under "Trimmed (expected: dictation previews)", after "Trimmed (unexpected)"), and `window-sizes.txt`, the sizes the settings window really had. Both are listed under
 "Trimmed text (Windows)" in the summary: report only, but a Windows scenario that ends without `trimmed.txt` fails.
 It writes `wordbreaks.txt` too (WO-63): every wrapped text a line broke inside a word ("Sen / d / key"), as
 `<picture>\t<text>\t<word>`, listed under "Broken inside a word (Windows)": report only.
 
 The macOS app writes both files in its off-screen scenarios too (WO-66, `FitProbe.swift`), for the texts that carry
-its probe (settings rows, the panel's and Home's mode tiles, the Apps rows), measured by SwiftUI's own layout. They are
+its probe (settings rows, the panel's and Home's mode tiles and Recent rows, the Apps rows, the Models details,
+History's rows, the Scratchpad's notes and the HUD's notices; WO-72 tags the dictation previews `expected` too),
+measured by SwiftUI's own layout. A live macOS run writes `window-sizes.txt`: the size each resized window was asked
+for, fitted to the screen (WO-72), which check_snapshots.py checks the pictures against. They are
 listed under "Trimmed text (macOS)" and "Broken inside a word (macOS)": report only, and a missing file fails nothing.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
@@ -159,6 +163,10 @@ WINDOW_SIZES = "window-sizes.txt"
 WORD_BREAKS = "wordbreaks.txt"
 # How many trimmed texts the summary lists per scenario; the rest are in the artifact's trimmed.txt.
 TRIMMED_SHOWN = 40
+# A trimmed.txt line's third column for a text meant to be cut (WO-72: a dictation's preview), listed apart, and how
+# many of those the summary shows per scenario.
+EXPECTED = "expected"
+EXPECTED_SHOWN = 3
 
 # The contact sheets: every image of a scenario at half size, its name under it, a few to a row, on neutral grey.
 SHEET_COLUMNS = 4
@@ -350,7 +358,8 @@ def is_windows(executable):
 
 
 def read_trimmed(directory):
-    """The texts the Windows app found cut off in a scenario (`trimmed.txt`): (picture, text) pairs, in its order. None
+    """The texts the app found cut off in a scenario (`trimmed.txt`): (picture, text, expected) triples, in its order.
+    `expected` (WO-72): the line's third column says `expected`, a text meant to be cut (a dictation's preview). None
     when the file isn't there."""
     path = directory / TRIMMED
     if not path.is_file():
@@ -359,8 +368,9 @@ def read_trimmed(directory):
     for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
         if not line.strip():
             continue
-        picture, _, text = line.partition("\t")
-        entries.append((picture.strip(), text.strip()))
+        picture, _, rest = line.partition("\t")
+        text, _, kind = rest.partition("\t")
+        entries.append((picture.strip(), text.strip(), kind.strip() == EXPECTED))
     return entries
 
 
@@ -414,28 +424,40 @@ def wide_size(directory):
 
 def trimmed_report(results, platform="Windows"):
     """The summary's section on cut-off text (WO-55; macOS WO-66), from
-    [(scenario, entries or None, wide window line or None)]."""
+    [(scenario, entries or None, wide window line or None)]. Per scenario, the trims nobody meant first, then the
+    expected ones (WO-72: dictation previews, which must be cut), counted with a few shown, so dozens of previews don't
+    hide a real trim."""
     if platform == "macOS":
-        what = ("Every probed `Text` (`FitProbe.swift`: settings rows, the panel's and Home's mode tiles, the Apps "
-                "rows) that needs more height than its frame at its width, so it is cut off, in each off-screen "
-                "picture")
+        what = ("Every probed `Text` (`FitProbe.swift`: settings rows, the panel's and Home's mode tiles and Recent "
+                "rows, the Apps rows, the Models details, History's rows, the Scratchpad's notes, the HUD's notices) "
+                "that needs more height than its frame at its width, so it is cut off, in each off-screen picture")
         sizes = ""
     else:
         what = "Every `TextBlock` whose text is cut off with \"…\" (`IsTextTrimmed`) in each picture"
         sizes = f" The wide window's real size is from `{WINDOW_SIZES}`."
     lines = [f"#### Trimmed text ({platform}, report only)", "",
              f"{what}, from the app's `{TRIMMED}` (the whole list is in each scenario's folder of the snapshots "
-             f"artifact; at most {TRIMMED_SHOWN} are shown here per scenario).{sizes}", ""]
+             f"artifact; at most {TRIMMED_SHOWN} unexpected and {EXPECTED_SHOWN} expected ones are shown here per "
+             f"scenario). Expected: the texts tagged `{EXPECTED}`, dictation previews, which are meant to be cut."
+             f"{sizes}", ""]
     for scenario, entries, wide in results:
         size = f" — {wide}" if wide else ""
         if entries is None:
             lines.append(f"- **{scenario}**: no `{TRIMMED}`{size}")
             continue
-        lines.append(f"- **{scenario}**: {len(entries)} trimmed{size}")
-        for picture, text in entries[:TRIMMED_SHOWN]:
-            lines.append(f"  - `{picture}`: {text}")
-        if len(entries) > TRIMMED_SHOWN:
-            lines.append(f"  - … and {len(entries) - TRIMMED_SHOWN} more in `{scenario}/{TRIMMED}`")
+        unexpected = [(picture, text) for picture, text, expected in entries if not expected]
+        previews = [(picture, text) for picture, text, expected in entries if expected]
+        lines.append(f"- **{scenario}**: {len(unexpected)} trimmed, {len(previews)} expected{size}")
+        lines.append(f"  - Trimmed (unexpected): {len(unexpected)}")
+        for picture, text in unexpected[:TRIMMED_SHOWN]:
+            lines.append(f"    - `{picture}`: {text}")
+        if len(unexpected) > TRIMMED_SHOWN:
+            lines.append(f"    - … and {len(unexpected) - TRIMMED_SHOWN} more in `{scenario}/{TRIMMED}`")
+        lines.append(f"  - Trimmed (expected: dictation previews): {len(previews)}")
+        for picture, text in previews[:EXPECTED_SHOWN]:
+            lines.append(f"    - `{picture}`: {text}")
+        if len(previews) > EXPECTED_SHOWN:
+            lines.append(f"    - … and {len(previews) - EXPECTED_SHOWN} more in `{scenario}/{TRIMMED}`")
     return "\n".join(lines) + "\n"
 
 

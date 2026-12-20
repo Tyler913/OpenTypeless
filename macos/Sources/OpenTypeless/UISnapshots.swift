@@ -77,9 +77,13 @@ enum UISnapshots {
                     if liveResizedPages.contains(page) {
                         let name = "\(language.rawValue)-\(page.rawValue).png"
                         for (size, prefix) in [(settingsWide, "wide-"), (settingsMinimum, "narrow-")] {
+                            // WO-72: no taller or wider than the screen's visible frame lets it be (the CI screen is
+                            // shorter than 1000 pt), and that size logged, which check_snapshots.py checks against.
+                            let fitted = UISnapshots.fittedToScreen(size, window)
                             captureLive(window, to: dir.appendingPathComponent(prefix + name)) {
-                                window.setContentSize(size)
+                                window.setContentSize(fitted)
                                 window.center()
+                                UISnapshots.logLiveSize(prefix + name, asked: fitted, size: size, window: window, dir: dir)
                             }
                         }
                     }
@@ -626,6 +630,8 @@ enum UISnapshots {
     /// in use, but the picture is taken either way. False, with nothing written, when the window server can't capture
     /// it: the caller then draws the two panes off screen, as before.
     private static func captureScratchpadWindow(store: ScratchpadStore, model: ScratchpadModel, to url: URL) -> Bool {
+        // WO-72: its note titles and previews carry the fit probe, audited once the window is captured.
+        FitProbe.reset()
         let window = ScratchpadWindowController.makeWindow(store: store, model: model)
         if let forced = NSApp.appearance { window.appearance = forced }
         window.center()
@@ -637,6 +643,7 @@ enum UISnapshots {
         print("\(url.lastPathComponent): the real window, app active: \(NSApp.isActive), window key: \(window.isKeyWindow)")
         do {
             try capture(window, to: url)
+            FitProbe.audit(picture: url.lastPathComponent)
             return true
         } catch {
             print("\(url.lastPathComponent): \(error.localizedDescription); drawn off screen without the window's chrome")
@@ -704,6 +711,34 @@ enum UISnapshots {
         } catch {
             print("\(url.lastPathComponent): \(error.localizedDescription); left out")
         }
+    }
+
+    /// `size` made to fit the visible frame of the screen `window` is on (WO-72): a live window asked for more than that
+    /// is held to it by AppKit, so the wide pictures came out 677 pt tall where 1000 was asked, and the check said a
+    /// view had pushed the window taller. Width and height in whole points, the window's frame around the content kept.
+    static func fittedToScreen(_ size: NSSize, _ window: NSWindow) -> NSSize {
+        guard let visible = (window.screen ?? NSScreen.main)?.visibleFrame else { return size }
+        let frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        let chrome = NSSize(width: frame.width - size.width, height: frame.height - size.height)
+        return NSSize(width: min(size.width, (visible.width - chrome.width).rounded(.down)),
+                      height: min(size.height, (visible.height - chrome.height).rounded(.down)))
+    }
+
+    /// The live run's resized windows, one line each, in `window-sizes.txt` (as the Windows run writes it):
+    /// "wide-zh-home.png: asked 1600 × 677 pt (1600 × 1000 fitted to the screen's visible frame 1920 × 677 pt); content
+    /// 1600 × 677 pt". check_snapshots.py compares each picture with the size asked.
+    nonisolated(unsafe) private static var liveSizes: [String] = []
+
+    private static func logLiveSize(_ picture: String, asked: NSSize, size: NSSize, window: NSWindow, dir: URL) {
+        func pt(_ value: NSSize) -> String { "\(Int(value.width.rounded())) × \(Int(value.height.rounded())) pt" }
+        var line = "\(picture): asked \(pt(asked))"
+        if asked != size, let visible = (window.screen ?? NSScreen.main)?.visibleFrame {
+            line += " (\(Int(size.width)) × \(Int(size.height)) fitted to the screen's visible frame \(pt(visible.size)))"
+        }
+        line += "; content \(pt(window.contentRect(forFrameRect: window.frame).size))"
+        liveSizes.append(line)
+        try? (liveSizes.joined(separator: "\n") + "\n")
+            .write(to: dir.appendingPathComponent("window-sizes.txt"), atomically: true, encoding: .utf8)
     }
 
     /// The HUD in a real borderless window over a window of the off-screen HUD pictures' gradient, with lines of text

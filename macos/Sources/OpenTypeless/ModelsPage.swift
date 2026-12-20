@@ -482,11 +482,14 @@ private struct StepRow<Mark: View, Trailing: View>: View {
                     if let help { HelpTip(text: help, topic: landingRow ?? name, revealed: hovering) }
                 }
                 if let detail {
+                    // Two lines where one is too narrow, as on Windows (WO-67: "In $0.825 · Out $4.13 / 1M t…").
                     Text(detail)
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(detail, .detail)
                         .help(detail)
                 }
             }

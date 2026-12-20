@@ -158,7 +158,10 @@ jobs:
           # On Apple silicon, also a capture through the window server (real Liquid Glass, key windows). Best effort,
           # except that a titled window captured while not key fails the step (run_snapshots.py). And the sidebar
           # recorded frame by frame as Settings opens from the menu-bar panel (WO-36, report only).
-          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" ${{ matrix.arch == 'arm64' && '--live --flicker' || '' }}
+          # WO-91: the previous run's cut lines (the base branch's folder on ci-screenshots); a text cut off or broken
+          # inside a word that they didn't have fails the step, unless scripts/ci/trim-allow.txt allows it.
+          python ../scripts/ci/trim_baseline.py "$RUNNER_TEMP/trim-baseline" macos
+          python ../scripts/ci/run_snapshots.py "$app/Contents/MacOS/OpenTypeless" "$RUNNER_TEMP/snapshots" --baseline "$RUNNER_TEMP/trim-baseline" ${{ matrix.arch == 'arm64' && '--live --flicker' || '' }}
 
       # A minute of synthetic speech through the packaged app's own pipeline (--transcribe-file --realtime) against a
       # local fake provider (scripts/ci/fake_provider.py): chunking at pauses, a retry after a 503, joining and the

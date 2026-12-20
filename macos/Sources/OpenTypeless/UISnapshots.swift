@@ -275,7 +275,10 @@ enum UISnapshots {
         let longHost = NSHostingView(rootView: longView)
         try save(longHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: longHost.fittingSize.height),
                  to: dir.appendingPathComponent("\("hud-answer-long").png"))
-        if live { try checkPopover(controller: controller, dir: dir) }
+        if live {
+            captureLiveAnswer(question: ask.question, answer: ask.answer, to: dir.appendingPathComponent("hud-answer-live.png"))
+            try checkPopover(controller: controller, dir: dir)
+        }
         print("✓ snapshots in \(dir.path)")
     }
 
@@ -894,6 +897,26 @@ enum UISnapshots {
     /// across it, both at the screen's centre, captured with what is under it (WO-66). The window server draws the
     /// glass, so it blurs and tints what is really behind it. Best effort: a picture that can't be taken is left out and
     /// reported missing.
+    /// WO-90 (15a SF-8): in a live run, the Ask card in its own real panel (`AskCardController`), which never becomes
+    /// key and belongs to an app the user isn't in: what its Insert button looks like then, over the desktop. Best effort,
+    /// as `hud-glass.png`: a picture that can't be taken is left out and reported missing.
+    private static func captureLiveAnswer(question: String, answer: String, to url: URL) {
+        let card = AskCardController()
+        card.begin(question: question, selectionLength: nil, anchor: nil)
+        card.finish(answer)
+        defer { card.close() }
+        pumpEvents(for: 0.9)
+        guard let panel = card.snapshotPanel else {
+            print("\(url.lastPathComponent): the card's panel didn't show; left out")
+            return
+        }
+        do {
+            try capture(panel, to: url, below: true)
+        } catch {
+            print("\(url.lastPathComponent): \(error.localizedDescription); left out")
+        }
+    }
+
     private static func captureLiveGlass(model: HUDModel, to url: URL) {
         let size = NSSize(width: 420, height: 110)
         guard let screen = NSScreen.main else {

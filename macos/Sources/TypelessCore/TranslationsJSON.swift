@@ -8402,6 +8402,15 @@ extension Translations {
     "fr": "Réponse",
     "de": "Antwort"
   },
+  "Copy answer": {
+    "ja": "回答をコピー",
+    "ko": "답변 복사",
+    "es": "Copiar respuesta",
+    "pt": "Copiar resposta",
+    "ru": "Копировать ответ",
+    "fr": "Copier la réponse",
+    "de": "Antwort kopieren"
+  },
   "Answer: ": {
     "ja": "回答：",
     "ko": "답변: ",
@@ -8549,20 +8558,20 @@ extension Translations {
   "Hold and ask a question; the answer shows above the capsule": {
     "ja": "押したまま質問すると、答えがカプセルの上に表示されます",
     "ko": "누른 채로 질문하면 답이 캡슐 위에 표시됩니다",
-    "es": "Mantén pulsado y haz una pregunta; la respuesta aparece sobre la cápsula",
-    "pt": "Mantenha pressionado e faça uma pergunta; a resposta aparece acima da cápsula",
+    "es": "Mantén pulsado y pregunta; la respuesta sale sobre la cápsula",
+    "pt": "Segure e pergunte; a resposta aparece acima da cápsula",
     "ru": "Удерживайте и задайте вопрос — ответ появится над капсулой",
-    "fr": "Maintenez la touche et posez une question ; la réponse s’affiche au-dessus de la capsule",
-    "de": "Halte gedrückt und stell eine Frage; die Antwort erscheint über der Kapsel"
+    "fr": "Maintenez et demandez ; réponse au-dessus de la capsule",
+    "de": "Halten und fragen; die Antwort erscheint über der Kapsel"
   },
   "Shares vocabulary, snippets and app settings with your other computers. No keys.": {
     "ja": "語彙、スニペット、アプリ設定をほかのコンピュータと共有します。キーは含みません。",
     "ko": "어휘, 스니펫, 앱 설정을 다른 컴퓨터와 공유합니다. 키는 포함되지 않습니다.",
-    "es": "Comparte el vocabulario, los fragmentos y los ajustes de apps con tus otros ordenadores. Sin claves.",
-    "pt": "Compartilha o vocabulário, os atalhos de texto e as configurações de apps com seus outros computadores. Sem chaves.",
-    "ru": "Синхронизирует словарь, фрагменты и настройки приложений с другими вашими компьютерами. Без ключей.",
-    "fr": "Partage le vocabulaire, les extraits et les réglages des apps avec vos autres ordinateurs. Sans clés.",
-    "de": "Teilt Vokabular, Textbausteine und App-Einstellungen mit deinen anderen Computern. Ohne Schlüssel."
+    "es": "Comparte el vocabulario, los fragmentos y los ajustes de apps. Sin claves.",
+    "pt": "Compartilha vocabulário, atalhos de texto e ajustes de apps. Sem chaves.",
+    "ru": "Синхронизирует словарь, фрагменты и настройки приложений. Без ключей.",
+    "fr": "Partage le vocabulaire, les extraits et les réglages des apps. Sans clés.",
+    "de": "Teilt Vokabular, Textbausteine und App-Einstellungen. Ohne Schlüssel."
   },
   "{0} changes in {1} of {2} paragraphs": {
     "ja": "{2} 段落中 {1} 段落に {0} か所の変更",

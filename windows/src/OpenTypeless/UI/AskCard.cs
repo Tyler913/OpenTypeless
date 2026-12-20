@@ -122,10 +122,16 @@ public sealed class AskCardController
         HotkeyMonitor.Shared.WatchForCard(null);
     }
 
-    /// <summary>A key or a click, anywhere: the card goes when the user has clearly moved on.</summary>
+    /// <summary>A key or a click, anywhere: the card goes when the user has clearly moved on. A wheel turned over the
+    /// card counts as reading it (WO-90): the idle clock starts again.</summary>
     private void Observe(CardInput input)
     {
         if (!_watching || !IsShown) return;
+        if (input.IsWheel)
+        {
+            if (_window?.Contains(input.X, input.Y) == true) _dismissal.Activity(Now);
+            return;
+        }
         AskCardDismissal.Outcome outcome;
         string reason;
         if (input.IsMouse)
@@ -164,8 +170,8 @@ public sealed class AskCardController
 
 /// <summary>
 /// The card's window: a Mica card that never takes focus (Insert pastes into the app in front), but takes clicks on its
-/// buttons and scrolling over a long answer. Its content is the question on a quiet line with "Esc to close" and ✕ beside
-/// it, the answer under it (at least 3 lines tall, growing to 12, then scrolling through all of it), and the buttons once
+/// buttons and scrolling over a long answer. Its content is the question (up to 2 lines) with a small Esc key ("Esc to
+/// close") and ✕ beside it, the answer under it (at least 3 lines tall, growing to 12, then scrolling through all of it), and the buttons once
 /// it's all in.
 /// </summary>
 public sealed class AskCardWindow : Window
@@ -202,6 +208,14 @@ public sealed class AskCardWindow : Window
     private readonly Grid _buttons = new() { ColumnSpacing = Space.S };
     private (RectInt32 Rect, bool GrowsDown)? _anchor;
     private bool _visible;
+    /// <summary>While the answer streams in, the card keeps its end in view (WO-90), until the user scrolls up; scrolling
+    /// back down to the end follows again. Every question starts following.</summary>
+    private bool _followsEnd = true;
+    /// <summary>Whether some of the answer is already shown: a chunk after that is followed, an answer that arrives whole
+    /// starts at its top.</summary>
+    private bool _hasAnswer;
+    /// <summary>Where the answer's scroll view last was, to tell the user scrolling up from the answer growing.</summary>
+    private double _lastOffset, _lastScrollable;
     private AppLanguage _language;
 
     public nint Hwnd { get; }
@@ -222,15 +236,16 @@ public sealed class AskCardWindow : Window
         Win32.SetWindowSubclass(Hwnd, _subclass, 1, 0);
         SystemBackdrop = _backdrop;
 
+        // The question wraps to 2 lines (WO-90): it's what tells the user which answer this is, so it isn't meant to be
+        // cut, and the snapshot run reports it if it is. Only a question longer than that is cut. The answer never is
+        // (WO-81): it scrolls through all of itself. It isn't selectable either: the window never takes focus, so a
+        // selection couldn't be copied; Copy is the way, and it copies the answer as it came.
         _question.TextTrimming = TextTrimming.CharacterEllipsis;
-        _question.TextWrapping = TextWrapping.NoWrap;
-        _question.MaxLines = 1;
-        // The question is a line to recognise it by, meant to be cut. The answer never is (WO-81): it scrolls through all
-        // of itself. It isn't selectable either: the window never takes focus, so a selection couldn't be copied; Copy
-        // is the way, and it copies the answer as it came.
-        TrimAudit.Expected(_question);
+        _question.TextWrapping = TextWrapping.Wrap;
+        _question.MaxLines = 2;
         _answer.IsTextSelectionEnabled = false;
         _scroll.Content = _answer;
+        _scroll.ViewChanged += (_, e) => { if (!e.IsIntermediate) FollowScrolled(); };
         AutomationProperties.SetName(_card, L("答案", "Answer"));
         _canvas.Children.Add(_card);
         Content = _canvas;
@@ -258,12 +273,14 @@ public sealed class AskCardWindow : Window
         lines.Children.Add(_about);
         Grid.SetColumn(lines, 1);
         header.Children.Add(lines);
-        // "Esc to close" in the header (WO-81), so the foot has room for its three buttons in every language, then ✕: a
-        // subtle 28 × 28 button (no fill until the pointer is over it) with a 12 px glyph in the secondary text colour.
+        // The hint in the header (WO-81), so the foot has room for its three buttons in every language: a small Esc key,
+        // the Shortcut page's keycap (WO-90), so the question keeps the room; "Esc to close" is its tooltip and its
+        // Narrator name. Then ✕: a subtle 28 × 28 button (no fill until the pointer is over it) with a 12 px glyph in the
+        // secondary text colour.
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Top };
-        var hint = Ui.Text(L("Esc 关闭", "Esc to close"), TextRole.Caption, Ui.Secondary);
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.TextWrapping = TextWrapping.NoWrap;
+        var hint = new KeyCaps { Caps = ["Esc"], VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(hint, L("Esc 关闭", "Esc to close"));
+        ToolTipService.SetToolTip(hint, L("Esc 关闭", "Esc to close"));
         trailing.Children.Add(hint);
         var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         var close = new Button
@@ -314,6 +331,7 @@ public sealed class AskCardWindow : Window
             ? L($"关于选中的文字（{length} 字符）", $"About the selected text ({length} characters)")
             : "";
         _about.Visibility = selectionLength is null ? Visibility.Collapsed : Visibility.Visible;
+        _followsEnd = true;
         SetAnswer("", done: false);
         Place();
         if (!_visible)
@@ -330,9 +348,28 @@ public sealed class AskCardWindow : Window
         var waiting = answer.Length == 0 && !done;
         _waiting.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
         _scroll.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
+        var follow = _hasAnswer && _followsEnd;
         ShowAnswer(answer);
+        _hasAnswer = answer.Length > 0;
         _buttons.Visibility = done ? Visibility.Visible : Visibility.Collapsed;
         Place();
+        // A new chunk (or the last one) of an answer that was already streaming: keep its end in view (WO-90).
+        if (follow) ScrollToEnd();
+    }
+
+    /// <summary>
+    /// The answer's scroll view moved: the user scrolled up (the offset went back while the answer stayed as tall), which
+    /// stops following its end, or came back to the end, which starts it again. A chunk only ever makes the answer
+    /// taller, and following only ever moves down, so neither looks like scrolling up.
+    /// </summary>
+    private void FollowScrolled()
+    {
+        var offset = _scroll.VerticalOffset;
+        var scrollable = _scroll.ScrollableHeight;
+        if (offset >= scrollable - 1) _followsEnd = true;
+        else if (offset < _lastOffset - 1 && Math.Abs(scrollable - _lastScrollable) < 1) _followsEnd = false;
+        _lastOffset = offset;
+        _lastScrollable = scrollable;
     }
 
     public void HideCard()
@@ -340,27 +377,31 @@ public sealed class AskCardWindow : Window
         _visible = false;
         Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
         _answer.Inlines.Clear();
+        _hasAnswer = false;
     }
 
+    private void ShowAnswer(string answer) => ShowStyled(_answer, answer);
+
     /// <summary>
-    /// <paramref name="answer"/> as the card draws it (<see cref="AskCommand.DisplayLines"/>): its flags and hyphenated
-    /// words kept whole, each command line in the monospaced face. Only the drawing: Insert, Copy and Open in Scratchpad
-    /// take the answer as it came.
+    /// <paramref name="answer"/> in <paramref name="block"/> as the card draws it (<see cref="AskCommand.DisplayLines"/>):
+    /// its flags and hyphenated words kept whole, each command line in the monospaced face. Only the drawing: Insert,
+    /// Copy and Open in Scratchpad take the answer as it came. History's Answer section draws it the same way (WO-90).
     /// </summary>
-    private void ShowAnswer(string answer)
+    internal static void ShowStyled(TextBlock block, string answer)
     {
-        _answer.Inlines.Clear();
+        block.Inlines.Clear();
         var lines = AskCommand.DisplayLines(answer);
         for (var index = 0; index < lines.Count; index++)
         {
-            if (index > 0) _answer.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            if (index > 0) block.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = lines[index].Text };
             if (lines[index].IsCommand) run.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily(MonospaceFamily);
-            _answer.Inlines.Add(run);
+            block.Inlines.Add(run);
         }
     }
 
-    /// <summary>Scrolls a long answer to its end: for the UI snapshot of one (<c>hud-answer-long.png</c>).</summary>
+    /// <summary>Scrolls a long answer to its end: while it streams (WO-90), and for the UI snapshot of one
+    /// (<c>hud-answer-long.png</c>).</summary>
     internal void ScrollToEnd()
     {
         _scroll.UpdateLayout();

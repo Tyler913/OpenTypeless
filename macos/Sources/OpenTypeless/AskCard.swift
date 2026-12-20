@@ -25,6 +25,9 @@ final class AskCardModel: ObservableObject {
     @Published var growsDown = false
     /// A long answer shows its end rather than its start: for the UI snapshot of one scrolled to the end only.
     var showsEnd = false
+    /// While the answer streams in, the card keeps its end in view (WO-90), until the user scrolls up; scrolling back
+    /// down to the end follows again. Every question starts following.
+    var followsEnd = true
 
     var onInsert: @MainActor () -> Void = {}
     var onCopy: @MainActor () -> Void = {}
@@ -57,12 +60,16 @@ final class AskCardController {
 
     var isShown: Bool { model.stage != .hidden }
 
+    /// The card's own panel while it shows: for the live UI snapshot (`hud-answer-live.png`, WO-90).
+    var snapshotPanel: NSPanel? { isShown ? panel : nil }
+
     /// Shows the card for `question` (about a selection of `selectionLength` characters, if any), waiting for its answer,
     /// over the capsule whose panel is at `anchor`.
     func begin(question: String, selectionLength: Int?, anchor: (frame: NSRect, growsDown: Bool)?) {
         model.question = question
         model.answer = ""
         model.selectionLength = selectionLength
+        model.followsEnd = true
         model.growsDown = anchor?.growsDown ?? false
         self.anchor = anchor
         stopWatching()
@@ -110,7 +117,8 @@ final class AskCardController {
     private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
     /// Watches keys and clicks in other apps (the global monitor) and in this one (the local monitor: a click on the
-    /// card keeps it, one on Settings doesn't), and ticks the idle clock. Listen-only: nothing is kept from anyone.
+    /// card keeps it, one on Settings doesn't), and ticks the idle clock. A scroll over the card (the local monitor
+    /// only: it goes to the card's panel) counts as reading it (WO-90). Listen-only: nothing is kept from anyone.
     private func startWatching() {
         stopWatching()
         let mask: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown]
@@ -119,7 +127,7 @@ final class AskCardController {
         }) {
             monitors.append(global)
         }
-        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask.union(.scrollWheel), handler: { [weak self] event in
             MainActor.assumeIsolated { self?.observe(event) }
             return event
         }) {
@@ -146,6 +154,10 @@ final class AskCardController {
         let outcome: AskCardDismissal.Outcome
         let reason: String
         switch event.type {
+        case .scrollWheel:
+            // Reading a long answer with a trackpad or a wheel: the idle clock starts again. Never closes the card.
+            if panel != nil && event.window === panel { dismissal.activity(at: Self.now) }
+            return
         case .keyDown:
             // Esc never gets here while the card shows (the tap swallows it and calls `escape`), nor do the Ask
             // shortcut's keys; both are told apart anyway.
@@ -220,7 +232,7 @@ private final class AskCardHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The card: the question on a quiet line with "Esc to close" and ✕ beside it, the answer under it (at least 3 lines
+/// The card: the question (up to 2 lines) with a small `esc` key ("Esc to close") and ✕ beside it, the answer under it (at least 3 lines
 /// tall, growing to 12, then scrolling through all of it), and Insert, Copy and Open in Scratchpad once it's all in.
 struct AskCardView: View {
     @ObservedObject var model: AskCardModel
@@ -267,10 +279,14 @@ struct AskCardView: View {
                 .foregroundStyle(Brand.ink)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
+                // Up to 2 lines (WO-90): the question is what tells the user which answer this is. Only a question
+                // longer than that is cut.
                 Text(model.question)
                     .textStyle(.headline)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(model.question, .headline)
                 if let length = model.selectionLength {
                     Text(L("关于选中的文字（\(length) 字符）", "About the selected text (\(length) characters)"))
                         .textStyle(.caption)
@@ -279,12 +295,14 @@ struct AskCardView: View {
                 }
             }
             Spacer(minLength: 8)
-            // In the header (WO-81), so the foot has room for its three buttons in every language.
-            Text(L("Esc 关闭", "Esc to close"))
-                .textStyle(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            // In the header (WO-81), so the foot has room for its three buttons in every language: a small `esc` key,
+            // the Shortcut page's keycap (WO-90), so the question keeps the room. Its words are its tooltip and its
+            // VoiceOver name.
+            KeyCap(text: "esc")
                 .fixedSize()
+                .help(L("Esc 关闭", "Esc to close"))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(L("Esc 关闭", "Esc to close"))
             Button { model.onClose() } label: {
                 Image(systemName: "xmark")
                     .font(.icon(IconSize.small, weight: .bold))
@@ -319,7 +337,35 @@ struct AskCardView: View {
                 ScrollView(.vertical) { answerText }
                     .scrollIndicators(.automatic)
                     .defaultScrollAnchor(model.showsEnd ? .bottom : .top)
+                    .scrollPosition($position)
+                    .onScrollGeometryChange(for: AnswerScroll.self) { geometry in
+                        AnswerScroll(offset: geometry.contentOffset.y, contentHeight: geometry.contentSize.height,
+                                     visibleHeight: geometry.containerSize.height)
+                    } action: { old, new in
+                        followScrolled(from: old, to: new)
+                    }
+                    .onChange(of: model.answer) { old, _ in
+                        // A new chunk (or the last one) of an answer that was already streaming: keep its end in
+                        // view, unless the user scrolled up. An answer that arrives whole starts at its top.
+                        if !old.isEmpty && model.followsEnd { position.scrollTo(edge: .bottom) }
+                    }
             }
+        }
+    }
+
+    /// Where the answer's scroll view is: followed to the end while it streams (WO-90). Nothing set at first, so
+    /// `defaultScrollAnchor` decides where an answer starts.
+    @State private var position = ScrollPosition(idType: Int.self)
+
+    /// The answer's scroll view moved: the user scrolled up (the offset went back, with the content and the box the same height),
+    /// which stops following the end, or came back to the end, which starts it again. A chunk only ever grows the
+    /// content, and following only ever moves down, so neither looks like scrolling up.
+    private func followScrolled(from old: AnswerScroll, to new: AnswerScroll) {
+        if new.atEnd {
+            model.followsEnd = true
+        } else if new.offset < old.offset - 1 && abs(new.contentHeight - old.contentHeight) < 1
+                    && abs(new.visibleHeight - old.visibleHeight) < 1 {
+            model.followsEnd = false
         }
     }
 
@@ -336,13 +382,14 @@ struct AskCardView: View {
             .fitProbe(shown, nil)
     }
 
-    /// `answer`'s lines as the card draws them, each command line in the monospaced body font.
-    static func styled(_ answer: String) -> AttributedString {
+    /// `answer`'s lines as the card draws them, each command line in the monospaced face of `style` (the card's body;
+    /// History's reading text, WO-90).
+    static func styled(_ answer: String, style: TextStyle = .body) -> AttributedString {
         var styled = AttributedString()
         for (index, line) in AskCommand.displayLines(answer).enumerated() {
             if index > 0 { styled.append(AttributedString("\n")) }
             var run = AttributedString(line.text)
-            if line.isCommand { run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced() }
+            if line.isCommand { run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = style.font().monospaced() }
             styled.append(run)
         }
         return styled
@@ -351,8 +398,10 @@ struct AskCardView: View {
     @ViewBuilder private var footer: some View {
         if model.stage == .answered {
             HStack(spacing: 8) {
+                // The app's own ink fill, not `.borderedProminent` (WO-90): the panel is never key, and AppKit drew the
+                // system accent of a window that isn't key as grey, so Insert looked like Copy (`hud-answer` dark, live).
                 Button(L("插入", "Insert")) { model.onInsert() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(InkButtonStyle(prominent: true, large: false))
                     .help(L("把答案插入到光标处", "Puts the answer at the cursor"))
                 Button(L("复制", "Copy")) { model.onCopy() }
                     .buttonStyle(.bordered)
@@ -363,6 +412,16 @@ struct AskCardView: View {
             .controlSize(.small)
         }
     }
+}
+
+/// What the answer's scroll view shows, for following its end while it streams (WO-90).
+private struct AnswerScroll: Equatable {
+    var offset: CGFloat
+    var contentHeight: CGFloat
+    var visibleHeight: CGFloat
+
+    /// Showing the end of the answer, give or take a point (or all of it).
+    var atEnd: Bool { offset + visibleHeight >= contentHeight - 1 }
 }
 
 /// The answer's place in the card: as tall as the whole answer at the width it gets (its first subview, measured and

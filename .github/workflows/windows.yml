@@ -92,7 +92,10 @@ jobs:
           Expand-Archive $zip -DestinationPath $portable
           $exe = Join-Path $portable 'OpenTypeless\OpenTypeless.exe'
           if (-not (Test-Path $exe)) { throw 'Portable ZIP has no OpenTypeless.exe' }
-          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots"
+          # WO-91: the previous run's cut lines (the base branch's folder on ci-screenshots); a text cut off or broken
+          # inside a word that they didn't have fails the step, unless scripts/ci/trim-allow.txt allows it.
+          python ../scripts/ci/trim_baseline.py "$env:RUNNER_TEMP/trim-baseline" windows
+          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline"
           if ($LASTEXITCODE) { throw 'Native UI rendering smoke test failed' }
 
       # A minute of synthetic speech through the portable ZIP's OpenTypeless.Cli.exe (--transcribe-file --realtime)

@@ -1,0 +1,6 @@
+# Cuts the snapshot gate lets through (WO-91, check_snapshots.py `new_cut_errors`): a cut that the previous run's
+# pictures didn't have fails CI, unless a line here allows it. One a line, three columns separated by a tab: the
+# picture, the text (both `fnmatch` patterns: * and ?), and why it may be cut. For example:
+#   general-sync-*-en.png<TAB>iCloud Drive/OpenTypeless · Synced*<TAB>why this cut is meant, or which order removes it
+# Remove a line once its cut is gone. Empty: every cut in the base folder's pictures today (3.9.0) is already there, so
+# none needs allowing.

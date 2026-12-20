@@ -29,6 +29,8 @@ import fake_provider
 import run_dictation
 import run_ondevice
 import run_snapshots
+import check_snapshots
+import trim_baseline
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,11 +105,12 @@ class SnapshotChecks(unittest.TestCase):
     def as_live(self):
         """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
         `bottom-*` or `warning-*`, every page at the size the window opens at (`opening-*`), and the HUD's glass over
-        its backdrop (`hud-glass.png`, WO-66). The real panel is left to each test."""
+        its backdrop (`hud-glass.png`, WO-66), and the Ask card's real panel (`hud-answer-live.png`, WO-90). The real menu-bar
+        panel is left to each test."""
         for name in expected_files("en") - expected_files("en", live=True):
             (self.directory / name).unlink()
         for name in expected_files("en", live=True) - expected_files("en"):
-            if name.startswith("opening-") or name == "hud-glass.png":
+            if name.startswith("opening-") or name in ("hud-glass.png", "hud-answer-live.png"):
                 picture(name).save(self.directory / name)
 
     def test_complete_render_passes(self):
@@ -199,9 +202,9 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
                          expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
-                         | {"popover-live.png", "hud-glass.png"})
+                         | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 43)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 44)  # no name twice (44 with `hud-answer-live.png`, WO-90)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -235,7 +238,8 @@ class SnapshotChecks(unittest.TestCase):
             # pictures at the other sizes, which a live run doesn't take, and the live-only `opening-*`).
             self.assertEqual([error for error in check(self.directory, "en")
                               if not error.startswith(("missing ", "unexpected opening-"))],
-                             ["unexpected hud-glass.png; update the snapshot inventory if intentional",
+                             ["unexpected hud-answer-live.png; update the snapshot inventory if intentional",
+                              "unexpected hud-glass.png; update the snapshot inventory if intentional",
                               "unexpected popover-live.png; update the snapshot inventory if intentional"])
         # The key window's red (#FF5F57), at 1x and in a 2x capture.
         key_window(Image.new("RGB", (960, 660), (30, 30, 30))).save(home)
@@ -806,6 +810,109 @@ class GateChecks(unittest.TestCase):
         self.assertTrue(failures(self.needs))
 
 
+class CutGateChecks(unittest.TestCase):
+    """WO-91: a text cut off, or broken inside a word, that the previous run's pictures didn't have fails CI."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.now = Path(self.temp.name) / "now"
+        self.before = Path(self.temp.name) / "before"
+        self.now.mkdir()
+        self.before.mkdir()
+
+    @staticmethod
+    def write(directory, trimmed=(), breaks=()):
+        (directory / "trimmed.txt").write_text("".join("\t".join(line) + "\n" for line in trimmed), encoding="utf-8")
+        (directory / "wordbreaks.txt").write_text("".join("\t".join(line) + "\n" for line in breaks), encoding="utf-8")
+
+    def test_a_new_trim_fails_naming_the_picture_and_the_text(self):
+        old = ("scratchpad-en.png", "Send the weekly update")
+        self.write(self.before, trimmed=[old, ("wide-en-history.png", "Weekly sync notes.", "expected")])
+        self.write(self.now, trimmed=[old, ("default-de-shortcut.png", "Halte gedrückt und stell eine Frage"),
+                                      ("wide-en-history.png", "A new preview, meant to be cut", "expected")])
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-de-shortcut.png: new text cut off"), errors)
+        self.assertIn("Halte gedrückt und stell eine Frage", errors[0])
+        # The same cut in the baseline passes; one gone since passes too.
+        self.write(self.now, trimmed=[])
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+
+    def test_a_new_word_break_fails(self):
+        self.write(self.before)
+        self.write(self.now, breaks=[("general-sync-on-en.png", "C:\\Users\\Sample\\OneDrive", "C:\\Users")])
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 1, errors)
+        self.assertIn("broken inside a word", errors[0])
+
+    def test_an_allowed_cut_passes_and_every_allowed_cut_needs_a_reason(self):
+        self.write(self.before)
+        self.write(self.now, trimmed=[("general-sync-kept-en.png", "iCloud Drive/OpenTypeless · Synced 2 min ago · Show")])
+        allow = Path(self.temp.name) / "allow.txt"
+        allow.write_text("# a comment\n\ngeneral-sync-*-en.png\tiCloud Drive/OpenTypeless*\tWO-89 moves it\n",
+                         encoding="utf-8")
+        allowed = check_snapshots.read_allow(allow)
+        self.assertEqual(allowed, [("general-sync-*-en.png", "iCloud Drive/OpenTypeless*", "WO-89 moves it")])
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed), [])
+        self.assertTrue(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]))
+        # Another picture isn't allowed by it.
+        self.write(self.now, trimmed=[("general-sync-on-de.png", "iCloud Drive/OpenTypeless · Synchronisiert")])
+        self.assertEqual(len(check_snapshots.new_cut_errors(self.now, self.before, allowed)), 1)
+        for line in ("general-sync-*-en.png\tiCloud*\n", "general-sync-*-en.png\tiCloud*\t\n", "only a picture\n"):
+            allow.write_text(line, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check_snapshots.read_allow(allow)
+
+    def test_the_first_run_passes(self):
+        self.write(self.now, trimmed=[("scratchpad-en.png", "Send the weekly update")],
+                   breaks=[("general-sync-on-en.png", "C:\\Users", "C:\\Users")])
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, None, allowed=[]), [])
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before / "missing", allowed=[]), [])
+        # A baseline from before wordbreaks.txt: only trimmed.txt is compared.
+        (self.before / "trimmed.txt").write_text("scratchpad-en.png\tSend the weekly update\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+
+    def test_the_repositorys_allow_list_parses_and_says_why(self):
+        allowed = check_snapshots.read_allow()
+        self.assertTrue(all(reason for _, _, reason in allowed))
+
+    def test_the_baseline_is_the_base_branchs_folder_then_mains(self):
+        with patch.dict("os.environ", {"GITHUB_BASE_REF": "main", "TRIM_BASELINE_FOLDER": ""}):
+            self.assertEqual(trim_baseline.folders(), ["main"])
+        with patch.dict("os.environ", {"GITHUB_BASE_REF": "release", "TRIM_BASELINE_FOLDER": "pr-109"}):
+            self.assertEqual(trim_baseline.folders(), ["pr-109", "release", "main"])
+        paths = ["main/macos/en-light/trimmed.txt", "main/macos/en-light/wordbreaks.txt", "main/macos/en-light/a.png",
+                 "main/windows/en-light/trimmed.txt", "main/macos/en-light-data/x/trimmed.txt", "pr-1/macos/de/trimmed.txt"]
+        self.assertEqual(trim_baseline.wanted(paths, "main", "macos"),
+                         [("main/macos/en-light/trimmed.txt", "en-light", "trimmed.txt"),
+                          ("main/macos/en-light/wordbreaks.txt", "en-light", "wordbreaks.txt")])
+
+    def test_run_snapshots_fails_a_scenario_with_a_new_cut(self):
+        process = SnapshotProcessChecks()
+        baseline = Path(self.temp.name) / "baseline"
+        for scenario, *_ in run_snapshots.scenarios():
+            (baseline / scenario).mkdir(parents=True)
+            self.write(baseline / scenario, trimmed=[("scratchpad-en.png", "Send the weekly update")])
+
+        def run(command, **kwargs):
+            result = process.render(command, **kwargs)
+            directory = Path(command[2])
+            cut = [("scratchpad-en.png", "Send the weekly update")]
+            if directory.name == "de-light":
+                cut.append(("default-de-shortcut.png", "Halte gedrückt und stell eine Frage"))
+            self.write(directory, trimmed=cut)
+            return result
+
+        out = Path(self.temp.name) / "snapshots"
+        self.assertEqual(process.run_main(out, run, "--baseline", str(baseline)), 1)
+        summary = (out / "summary.md").read_text(encoding="utf-8")
+        self.assertIn("#### New cut lines (WO-91)", summary)
+        self.assertIn("de-light: default-de-shortcut.png: new text cut off", summary)
+        # Without a baseline the files stay report only.
+        self.assertEqual(process.run_main(Path(self.temp.name) / "again", run), 0)
+
+
 class VersionChecks(unittest.TestCase):
     def test_both_apps_have_the_same_version(self):
         macos, windows = check_version.versions()
@@ -925,7 +1032,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 43)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 44)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

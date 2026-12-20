@@ -786,6 +786,8 @@ private struct HistoryDetail: View {
     @State private var savingRecording = false
     @State private var savedRecording = false
     @State private var saveFailure: String?
+    /// A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93). Held, not observed: the bar's own view observes it.
+    @State private var navigation = ChangeNavigation()
 
     /// Room under the text for the floating action bar, so the last line can scroll clear of it.
     private static let barClearance: CGFloat = 80
@@ -925,6 +927,16 @@ private struct HistoryDetail: View {
                     .padding(.bottom, Self.barClearance)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                // Where a long comparison's changed blocks are drawn is measured from here (WO-93).
+                .coordinateSpace(.named(ChangeNavigation.space))
+                // How tall the detail is and whether it's scrolled to its end, for the changed block at hand (WO-93).
+                .onScrollGeometryChange(for: DetailScroll.self) { geometry in
+                    DetailScroll(height: geometry.containerSize.height,
+                                 atEnd: geometry.contentSize.height > geometry.containerSize.height + 1
+                                     && geometry.visibleRect.maxY >= geometry.contentSize.height - 2)
+                } action: { _, scroll in
+                    self.navigation.scrolled(viewport: scroll.height, atEnd: scroll.atEnd)
+                }
                 // Lines fade out over the card's last 24 pt rather than meet the bar's edge (round 9b judge).
                 .mask {
                     VStack(spacing: 0) {
@@ -939,6 +951,8 @@ private struct HistoryDetail: View {
                 // Re-transcribe keep their labels when they fit (round 9b: they do at the default size), else all are icons.
                 .overlay(alignment: .bottom) {
                     FloatingActionBar {
+                        // "‹ 2 of 5 ›" first while a long comparison shows (WO-93), so its navigation stays on screen.
+                        ChangeNavigationItems(navigation: navigation)
                         ViewThatFits(in: .horizontal) {
                             actions(labelled: true)
                             actions(labelled: false)
@@ -1183,7 +1197,7 @@ private struct HistoryDetail: View {
                 earlierText(record.rawText)
             } else if case let .compared(segments, blocks)? = outcome {
                 if blocks.isLong, blocks.changes > 0 {
-                    LongCleanupChanges(blocks: blocks, proxy: proxy)
+                    LongCleanupChanges(blocks: blocks, proxy: proxy, navigation: navigation)
                         // Its place in the changes, its opened lines and how many it shows are this dictation's.
                         .id(record.id)
                 } else {
@@ -1244,18 +1258,19 @@ private struct HistoryDetail: View {
 }
 
 /// "What clean-up changed" in a long dictation (WO-85): a line with how many changes there are, in how many of the
-/// paragraphs, and Previous · Next; then, in the comparison's light box, the changed paragraphs (or the parts round their
+/// paragraphs; then, in the comparison's light box, the changed paragraphs (or the parts round their
 /// changes) with what clean-up did marked as in a short one, the first sentence of the unchanged paragraph after each as
 /// context in the secondary colour, and each run of unchanged paragraphs or sentences as one quiet line ("4 paragraphs
 /// unchanged") that opens in place. At most `CleanupDiff.changedBlocksShown` changed blocks show at first, and "Show 12
 /// more changes" adds as many again, so a dictation that changed throughout doesn't make the page as long as it.
-/// Previous and Next (and `[` / `]` anywhere in the window) scroll the detail to the changed block before or after the
-/// last one gone to, and light it for `Motion.feedback`. As Windows.
+/// The floating bar's ‹ › (WO-93; `ChangeNavigationItems`) and `[` / `]` anywhere in the window scroll the detail to
+/// the changed block before or after the one at hand (`ChangeNavigation.current`: the last gone to, or the one nearest
+/// the middle as the detail scrolls), and light it for `Motion.feedback`. As Windows.
 private struct LongCleanupChanges: View {
     let blocks: CleanupDiff.BlockList
     let proxy: ScrollViewProxy
-    /// The changed block Previous / Next went to last; nil before either.
-    @State private var current: Int?
+    /// Its place (WO-93): read and set here, shown by the bar; not observed, so scrolling doesn't redraw the blocks.
+    let navigation: ChangeNavigation
     /// The block lit after Previous / Next, until it fades.
     @State private var lit: Int?
     /// Counts the goes, so an older one's fade doesn't put out a newer one's light.
@@ -1269,17 +1284,7 @@ private struct LongCleanupChanges: View {
     var body: some View {
         let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
         VStack(alignment: .leading, spacing: Space.s) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.s) {
-                    summary
-                    Text(verbatim: "·").textStyle(.detail).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-                    navigation
-                }
-                VStack(alignment: .leading, spacing: Space.xs) {
-                    summary
-                    navigation
-                }
-            }
+            summary
             VStack(alignment: .leading, spacing: Space.m) {
                 ForEach(0..<shown, id: \.self) { index in
                     block(index).id(Self.scrollID(index))
@@ -1294,6 +1299,7 @@ private struct LongCleanupChanges: View {
         .onAppear {
             self.keys.step = { delta in self.step(delta) }
             self.keys.start()
+            self.navigation.begin(self.blocks.items) { delta in self.step(delta) }
             // `history-long-next-<lang>.png`: as if Next had been pressed twice, the second change lit and held.
             if UISnapshots.historyNext {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -1302,37 +1308,22 @@ private struct LongCleanupChanges: View {
                 }
             }
         }
-        .onDisappear { self.keys.stop() }
+        .onDisappear {
+            self.keys.stop()
+            self.navigation.end()
+        }
     }
 
     private static func scrollID(_ index: Int) -> String { "cleanup-block-\(index)" }
 
-    /// "12 changes in 9 of 14 paragraphs".
+    /// "12 changes in 9 of 14 paragraphs", wrapping where it doesn't fit; Previous and Next are on the floating bar
+    /// (WO-93).
     private var summary: some View {
         Text(Self.summaryLine(blocks))
             .textStyle(.detail, numeric: true)
             .foregroundStyle(Sheet.secondary)
-            .lineLimit(1)
-            .fixedSize()
-    }
-
-    /// Previous · Next, as quiet text buttons; each is off at its end.
-    private var navigation: some View {
-        let changed = changedIndices
-        let position = current.flatMap { changed.firstIndex(of: $0) }
-        return HStack(spacing: Space.s) {
-            Button(L("上一处", "Previous")) { self.step(-1) }
-                .disabled(position == 0)
-                .help(L("上一处改动（[）", "Previous change ([)"))
-            Text(verbatim: "·").textStyle(.detail).foregroundStyle(Sheet.secondary).accessibilityHidden(true)
-            Button(L("下一处", "Next")) { self.step(1) }
-                .disabled(position == changed.count - 1)
-                .help(L("下一处改动（]）", "Next change (])"))
-        }
-        .buttonStyle(.plain)
-        .textStyle(.detail)
-        .foregroundStyle(Sheet.primary)
-        .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private func block(_ index: Int) -> some View {
@@ -1355,6 +1346,12 @@ private struct LongCleanupChanges: View {
                 }
                 // The strike-through and tint are visual only: VoiceOver reads the text and then what changed.
                 .accessibilityLabel(CleanupComparisons.spoken(item.segments))
+                // Where it's drawn in the detail, for the changed block nearest the middle (WO-93).
+                .onGeometryChange(for: CGRect.self) { geometry in
+                    geometry.frame(in: .named(ChangeNavigation.space))
+                } action: { frame in
+                    self.navigation.place(index, frame)
+                }
         case .context:
             Text(item.segments.map(\.text).joined())
                 .textStyle(.reading)
@@ -1413,25 +1410,19 @@ private struct LongCleanupChanges: View {
         blocks.items.indices.filter { blocks.items[$0].kind == .changed }
     }
 
-    /// Goes to the changed block `delta` after the last one gone to (the first for Next, the last for Previous, before
-    /// either), held at both ends.
+    /// Goes to the changed block `delta` after the one at hand, held at both ends (`CleanupDiff.stepTarget`, WO-93):
+    /// with none at hand, Next goes to the first and Previous to the last one shown, never past "Show N more".
     private func step(_ delta: Int) {
-        let changed = changedIndices
-        guard !changed.isEmpty else { return }
-        let position: Int
-        if let current, let at = changed.firstIndex(of: current) {
-            position = min(max(at + delta, 0), changed.count - 1)
-        } else {
-            position = delta > 0 ? 0 : changed.count - 1
-        }
-        go(to: changed[position])
+        let shown = CleanupDiff.shownCount(blocks.items, changedBlocks: changedShown)
+        guard let target = CleanupDiff.stepTarget(blocks.items, current: navigation.current, delta: delta, shown: shown) else { return }
+        go(to: target)
     }
 
-    /// Shows the block (with more changed blocks, if it's past them), scrolls the detail to it once it's laid out, and
-    /// lights it; the light fades after `Motion.feedback`, except in the snapshots, which hold it.
+    /// Shows the block (past the shown ones, as many more as "Show N more" adds), scrolls the detail to it once it's
+    /// laid out, and lights it; the light fades after `Motion.feedback`, except in the snapshots, which hold it.
     private func go(to index: Int) {
-        changedShown = max(changedShown, CleanupDiff.changedBlocks(blocks.items, through: index))
-        current = index
+        changedShown = CleanupDiff.changedShown(blocks.items, goingTo: index, from: changedShown)
+        navigation.went(to: index)
         lit = index
         serial += 1
         let goes = serial
@@ -1527,6 +1518,122 @@ private struct ChangeKeysWindow: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let window { keys?.window = window }
+        }
+    }
+}
+
+/// A long comparison's place (WO-93), shared by `LongCleanupChanges`, which goes to its changes, and the detail's
+/// floating bar, which shows "‹ 2 of 5 ›" (`ChangeNavigationItems`) while one shows. `current` is the changed block
+/// at hand: the one gone to last, or, as the detail scrolls, the one nearest its middle (`CleanupDiff.nearestChanged`).
+/// One per detail, so per dictation. As Windows.
+final class ChangeNavigation: ObservableObject {
+    /// The coordinate space of the detail's scroll view, where the changed blocks are measured.
+    static let space = "history-detail-scroll"
+
+    /// How many changed blocks the comparison has while it shows; 0 when none shows (the bar shows nothing for it).
+    @Published private(set) var count = 0
+    /// The changed block at hand, by its index in the blocks; nil before any is gone to or scrolled to.
+    @Published private(set) var current: Int?
+    /// The comparison's Previous (-1) and Next (1), while it shows.
+    private(set) var step: ((Int) -> Void)?
+    private var items: [CleanupDiff.Block] = []
+    /// Where each changed block shown is drawn, from the top of the detail's scroll view.
+    private var frames: [Int: CGRect] = [:]
+    private var viewport: CGFloat = 0
+    private var atEnd = false
+    /// Scrolling doesn't move `current` until then: a go's own scroll is under way.
+    private var settling = Date.distantPast
+
+    /// The position of `current` among the changed blocks (from 0).
+    var position: Int? { CleanupDiff.changedPosition(items, of: current) }
+
+    /// A long comparison shows, with these blocks.
+    func begin(_ items: [CleanupDiff.Block], step: @escaping (Int) -> Void) {
+        self.items = items
+        self.step = step
+        frames = [:]
+        current = nil
+        count = items.reduce(0) { $0 + ($1.kind == .changed ? 1 : 0) }
+        spot()
+    }
+
+    /// It's gone (closed, the raw transcript chosen, or another dictation).
+    func end() {
+        items = []
+        step = nil
+        frames = [:]
+        current = nil
+        count = 0
+    }
+
+    /// Previous / Next went to the block at `index`; the scroll that follows doesn't move it.
+    func went(to index: Int) {
+        current = index
+        settling = Date().addingTimeInterval(Motion.reduced || UISnapshots.active ? 0.1 : 0.6)
+    }
+
+    /// The changed block at `index` is drawn at `frame`.
+    func place(_ index: Int, _ frame: CGRect) {
+        frames[index] = frame
+        spot()
+    }
+
+    /// The detail is `viewport` tall, and scrolled to its end or not.
+    func scrolled(viewport: CGFloat, atEnd: Bool) {
+        self.viewport = viewport
+        self.atEnd = atEnd
+        spot()
+    }
+
+    /// The changed block nearest the detail's middle (the last on screen at its end) becomes `current`; none on
+    /// screen keeps the one there was.
+    private func spot() {
+        guard count > 0, viewport > 0, Date() >= settling else { return }
+        let placed = frames.map { CleanupDiff.BlockFrame(index: $0.key, top: Double($0.value.minY), bottom: Double($0.value.maxY)) }
+        guard let nearest = CleanupDiff.nearestChanged(items, frames: placed, viewport: Double(viewport), atEnd: atEnd),
+              nearest != current else { return }
+        current = nearest
+    }
+}
+
+/// How tall the detail's scroll view is, and whether it's scrolled to its end (WO-93).
+private struct DetailScroll: Equatable {
+    let height: CGFloat
+    let atEnd: Bool
+}
+
+/// "‹ 2 of 5 ›" on History's floating bar while a long comparison shows (WO-93), before Copy and parted from it by a
+/// divider: Previous, the changed block at hand among the changed blocks ("– of 5" before any), and Next. Each arrow
+/// is off at its end; their tooltips name `[` and `]`. Nothing while no long comparison shows. As Windows.
+private struct ChangeNavigationItems: View {
+    @ObservedObject var navigation: ChangeNavigation
+
+    var body: some View {
+        if navigation.count > 0 {
+            let position = navigation.position
+            let count = navigation.count
+            let at = position.map { UsageFormat.count($0 + 1) } ?? "–"
+            let total = UsageFormat.count(count)
+            Button { self.navigation.step?(-1) } label: {
+                Image(systemName: "chevron.left").accessibilityHidden(true)
+            }
+            .disabled(position == 0)
+            .help(L("上一处改动（[）", "Previous change ([)"))
+            .accessibilityLabel(L("上一处", "Previous"))
+            Text(L("\(at)/\(total)", "\(at) of \(total)"))
+                .textStyle(.body, numeric: true)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel(position == nil
+                    ? (count == 1 ? L("共 1 段改动", "1 changed paragraph") : L("共 \(total) 段改动", "\(total) changed paragraphs"))
+                    : L("第 \(at) 段改动，共 \(total) 段", "Changed paragraph \(at) of \(total)"))
+            Button { self.navigation.step?(1) } label: {
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .disabled(position == count - 1)
+            .help(L("下一处改动（]）", "Next change (])"))
+            .accessibilityLabel(L("下一处", "Next"))
+            Divider().frame(height: Space.l)
         }
     }
 }

@@ -120,12 +120,15 @@ import Testing
         stack.push(a, id: "a", at: Self.start)
         #expect(trash.put(b))
         stack.push(b, id: "b", at: Self.start.addingTimeInterval(0.3))
-        #expect(stack.expire(at: Self.start.addingTimeInterval(0.3)).isEmpty)
+        let early = stack.expire(at: Self.start.addingTimeInterval(0.3))
+        #expect(early.isEmpty)
 
-        let first = try #require(stack.popNewest())
+        let newest = stack.popNewest()
+        let first = try #require(newest)
         #expect(first.id == "b")
         #expect(trash.restore(first.id, to: first.item))
-        let second = try #require(stack.popNewest())
+        let older = stack.popNewest()
+        let second = try #require(older)
         #expect(second.id == "a")
         #expect(trash.restore(second.id, to: second.item))
 
@@ -152,7 +155,8 @@ import Testing
         #expect(!trash.contains("a"))
         #expect(trash.contains("b"))
 
-        let undone = try #require(stack.popNewest())
+        let popped = stack.popNewest()
+        let undone = try #require(popped)
         #expect(undone.id == "b")
         #expect(trash.restore(undone.id, to: undone.item))
         #expect(try Data(contentsOf: b.appendingPathComponent("audio.wav")) == Data([4, 5, 6]))

@@ -674,10 +674,11 @@ public sealed class HomePage : PageBase
     // MARK: Stat tiles
 
     /// <summary>
-    /// Tiles four side by side, or two by two where the page is narrower than <see cref="NarrowWidth"/>, 16 apart, each
-    /// row as tall as its tallest.
+    /// Tiles four side by side, or two by two where the page is narrower than <see cref="NarrowWidth"/> or four across
+    /// would make a tile narrower than <paramref name="minCell"/> (WO-63: a mode title two lines can't hold), 16 apart,
+    /// each row as tall as its tallest.
     /// </summary>
-    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth)
+    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0)
     {
         var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L };
         foreach (var tile in tiles) grid.Children.Add(tile);
@@ -686,6 +687,7 @@ public sealed class HomePage : PageBase
         {
             if (width <= 0) return;
             var columns = width < NarrowWidth ? Math.Min(2, tiles.Count) : Math.Max(1, tiles.Count);
+            if (minCell > 0 && columns > 2 && (width - Space.L * (columns - 1)) / columns < minCell) columns = Math.Min(2, tiles.Count);
             if (columns == shown) return;
             shown = columns;
             grid.ColumnDefinitions.Clear();
@@ -949,10 +951,11 @@ public sealed class HomePage : PageBase
         var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, figure } };
         if (!string.IsNullOrEmpty(trend))
         {
-            // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two).
+            // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the spend's
+            // split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $…" was cut four across at 860).
             var line = Ui.Text(trend, TextRole.Caption, Ui.Secondary);
             line.TextWrapping = TextWrapping.Wrap;
-            line.MaxLines = 2;
+            line.MaxLines = opens ? 3 : 2;
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             column.Children.Add(line);
         }
@@ -1037,7 +1040,7 @@ public sealed class HomePage : PageBase
             _modeTiles[mode] = tile;
             tiles.Add(tile);
         }
-        return new StackPanel { Spacing = Space.S, Children = { caption, TileGrid(tiles, Body.ActualWidth) } };
+        return new StackPanel { Spacing = Space.S, Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) } };
     }
 
     /// <summary>The mode switches and captions set from the settings, after a change here or on the mode's page.</summary>

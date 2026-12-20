@@ -305,7 +305,11 @@ struct ModeTile: View {
                             .frame(width: IconSize.hero, height: IconSize.hero)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(title).textStyle(.headline).lineLimit(1)
+                            // Two lines (WO-63): "Auswahl bearbeiten", "Modifier la sélection" were cut at 1180.
+                            Text(title)
+                                .textStyle(.headline)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(caption)
                                 .textStyle(.caption)
                                 .foregroundStyle(.secondary)
@@ -327,6 +331,18 @@ struct ModeTile: View {
             .padding(.horizontal, Space.l)
             .frame(maxWidth: .infinity, minHeight: style.height)
         }
+    }
+
+    /// The mini switch's track (`InkSwitchStyle`).
+    private static let switchWidth: CGFloat = 26
+
+    /// The narrowest a tile keeps each of `titles` whole on at most two lines (WO-63), for `TileGrid`'s four across: the
+    /// tile's insets, glyph, gaps and switch, and of the widest title its widest word or a little over half of it.
+    static func minWidth(titles: [String]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
+        func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
+        let text = titles.map { max(width(RowFit.widestWord($0)), ceil(width($0) * 0.55)) }.max() ?? 0
+        return Space.l * 2 + IconSize.hero + Space.m * 2 + switchWidth + text
     }
 }
 

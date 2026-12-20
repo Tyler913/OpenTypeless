@@ -461,12 +461,17 @@ struct GoldenRow: Layout {
     }
 }
 
-/// Four tiles side by side, or two by two under `PageFrame.narrow`, each row as tall as its tallest, 16 apart.
+/// Four tiles side by side, or two by two under `PageFrame.narrow` or when four across would make a tile narrower than
+/// `minCell` (WO-63: a mode title that two lines can't hold), each row as tall as its tallest, 16 apart.
 private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
+    /// The narrowest a tile may be four across; 0 for no floor.
+    var minCell: CGFloat = 0
 
     private func columns(_ width: CGFloat, count: Int) -> Int {
-        max(1, width < PageFrame.narrow ? min(2, count) : count)
+        let all = max(1, width < PageFrame.narrow ? min(2, count) : count)
+        if minCell > 0, all > 2, cellWidth(width, columns: all) < minCell { return min(2, count) }
+        return all
     }
 
     private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
@@ -679,9 +684,10 @@ private struct StatColumn<Accessory: View>: View {
             FigureText(value: value, style: .stat)
                 .minimumScaleFactor(0.6)
             if let trend {
-                // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two).
+                // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
+                // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
                 Text(trend).textStyle(.caption).foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(opens ? 3 : 2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             accessory
@@ -791,7 +797,7 @@ private struct ModesRow: View {
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid {
+            TileGrid(minCell: ModeTile.minWidth(titles: HomeMode.allCases.map(\.title))) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {

@@ -177,3 +177,14 @@ Judge 14c scored 3.7.0 at macOS 8.63 / Windows 8.41 (`reviews/round-14c-judge.md
 | WO-84 | Subtitles on the Ask and Sync rows; pictures of Ask set, the panel's Ask tile, a History question, sync on; Windows snippet previews counted as expected trims | UI/CI |
 
 Version: **3.8.0** (UI fixes).
+
+3.8.0 merged as PR 108 (Dec 20).
+
+## 3.9.0: long History comparisons, kept sync versions
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-85 | History "What clean-up changed" for long dictations (over 3 paragraphs or 400 words): only changed paragraphs shown, "› n paragraphs unchanged" opens in place, "12 changes in 9 of 14 paragraphs · Previous · Next" (also `[` / `]`), at most 40 changed blocks then "Show N more changes"; worked out off the main thread. Shared `testdata/diff-blocks-cases.json`; `history-long-next-en.png` | feature/UI |
+| WO-86 | Sync row: "N older versions kept · Show" opens a bounded list (50 newest, fixed-height scroll) with Use this / Dismiss, choices sync; the computer's name is written to the sync file so a version says where it came from; `general-sync-kept-<lang>.png` | feature |
+
+Version: **3.9.0** (new features).

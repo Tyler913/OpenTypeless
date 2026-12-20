@@ -8563,6 +8563,384 @@ extension Translations {
     "ru": "Синхронизирует словарь, фрагменты и настройки приложений с другими вашими компьютерами. Без ключей.",
     "fr": "Partage le vocabulaire, les extraits et les réglages des apps avec vos autres ordinateurs. Sans clés.",
     "de": "Teilt Vokabular, Textbausteine und App-Einstellungen mit deinen anderen Computern. Ohne Schlüssel."
+  },
+  "{0} changes in {1} of {2} paragraphs": {
+    "ja": "{2} 段落中 {1} 段落に {0} か所の変更",
+    "ko": "{2}개 문단 중 {1}개 문단에서 {0}곳 변경",
+    "es": "{0} cambios en {1} de {2} párrafos",
+    "pt": "{0} alterações em {1} de {2} parágrafos",
+    "ru": "Изменений: {0} в {1} из {2} абзацев",
+    "fr": "{0} modifications dans {1} paragraphes sur {2}",
+    "de": "{0} Änderungen in {1} von {2} Absätzen"
+  },
+  "{0} changes in 1 of {1} paragraphs": {
+    "ja": "{1} 段落中 1 段落に {0} か所の変更",
+    "ko": "{1}개 문단 중 1개 문단에서 {0}곳 변경",
+    "es": "{0} cambios en 1 de {1} párrafos",
+    "pt": "{0} alterações em 1 de {1} parágrafos",
+    "ru": "Изменений: {0} в 1 из {1} абзацев",
+    "fr": "{0} modifications dans 1 paragraphe sur {1}",
+    "de": "{0} Änderungen in 1 von {1} Absätzen"
+  },
+  "1 change in 1 of {0} paragraphs": {
+    "ja": "{0} 段落中 1 段落に 1 か所の変更",
+    "ko": "{0}개 문단 중 1개 문단에서 1곳 변경",
+    "es": "1 cambio en 1 de {0} párrafos",
+    "pt": "1 alteração em 1 de {0} parágrafos",
+    "ru": "1 изменение в 1 из {0} абзацев",
+    "fr": "1 modification dans 1 paragraphe sur {0}",
+    "de": "1 Änderung in 1 von {0} Absätzen"
+  },
+  "1 change": {
+    "ja": "1 か所の変更",
+    "ko": "1곳 변경",
+    "es": "1 cambio",
+    "pt": "1 alteração",
+    "ru": "1 изменение",
+    "fr": "1 modification",
+    "de": "1 Änderung"
+  },
+  "{0} changes": {
+    "ja": "{0} か所の変更",
+    "ko": "{0}곳 변경",
+    "es": "{0} cambios",
+    "pt": "{0} alterações",
+    "ru": "Изменений: {0}",
+    "fr": "{0} modifications",
+    "de": "{0} Änderungen"
+  },
+  "Previous": {
+    "ja": "前へ",
+    "ko": "이전",
+    "es": "Anterior",
+    "pt": "Anterior",
+    "ru": "Назад",
+    "fr": "Précédent",
+    "de": "Zurück"
+  },
+  "Next": {
+    "ja": "次へ",
+    "ko": "다음",
+    "es": "Siguiente",
+    "pt": "Próxima",
+    "ru": "Далее",
+    "fr": "Suivant",
+    "de": "Weiter"
+  },
+  "Previous change ([)": {
+    "ja": "前の変更（[）",
+    "ko": "이전 변경 사항([)",
+    "es": "Cambio anterior ([)",
+    "pt": "Alteração anterior ([)",
+    "ru": "Предыдущее изменение ([)",
+    "fr": "Modification précédente ([)",
+    "de": "Vorherige Änderung ([)"
+  },
+  "Next change (])": {
+    "ja": "次の変更（]）",
+    "ko": "다음 변경 사항(])",
+    "es": "Cambio siguiente (])",
+    "pt": "Próxima alteração (])",
+    "ru": "Следующее изменение (])",
+    "fr": "Modification suivante (])",
+    "de": "Nächste Änderung (])"
+  },
+  "1 paragraph unchanged": {
+    "ja": "変更のない段落 1 つ",
+    "ko": "변경 없는 문단 1개",
+    "es": "1 párrafo sin cambios",
+    "pt": "1 parágrafo sem alterações",
+    "ru": "1 абзац без изменений",
+    "fr": "1 paragraphe inchangé",
+    "de": "1 Absatz unverändert"
+  },
+  "{0} paragraphs unchanged": {
+    "ja": "変更のない段落 {0} つ",
+    "ko": "변경 없는 문단 {0}개",
+    "es": "{0} párrafos sin cambios",
+    "pt": "{0} parágrafos sem alterações",
+    "ru": "Абзацев без изменений: {0}",
+    "fr": "{0} paragraphes inchangés",
+    "de": "{0} Absätze unverändert"
+  },
+  "1 sentence unchanged": {
+    "ja": "変更のない文 1 つ",
+    "ko": "변경 없는 문장 1개",
+    "es": "1 frase sin cambios",
+    "pt": "1 frase sem alterações",
+    "ru": "1 предложение без изменений",
+    "fr": "1 phrase inchangée",
+    "de": "1 Satz unverändert"
+  },
+  "{0} sentences unchanged": {
+    "ja": "変更のない文 {0} つ",
+    "ko": "변경 없는 문장 {0}개",
+    "es": "{0} frases sin cambios",
+    "pt": "{0} frases sem alterações",
+    "ru": "Предложений без изменений: {0}",
+    "fr": "{0} phrases inchangées",
+    "de": "{0} Sätze unverändert"
+  },
+  "Show the unchanged text": {
+    "ja": "変更のないテキストを表示",
+    "ko": "변경 없는 텍스트 보기",
+    "es": "Mostrar el texto sin cambios",
+    "pt": "Mostrar o texto sem alterações",
+    "ru": "Показать текст без изменений",
+    "fr": "Afficher le texte inchangé",
+    "de": "Unveränderten Text zeigen"
+  },
+  "Show 1 more change": {
+    "ja": "さらに 1 か所の変更を表示",
+    "ko": "변경 1곳 더 보기",
+    "es": "Mostrar 1 cambio más",
+    "pt": "Mostrar mais 1 alteração",
+    "ru": "Показать ещё 1 изменение",
+    "fr": "Afficher 1 modification de plus",
+    "de": "1 weitere Änderung zeigen"
+  },
+  "Show {0} more changes": {
+    "ja": "さらに {0} か所の変更を表示",
+    "ko": "변경 {0}곳 더 보기",
+    "es": "Mostrar {0} cambios más",
+    "pt": "Mostrar mais {0} alterações",
+    "ru": "Показать ещё изменения: {0}",
+    "fr": "Afficher {0} modifications de plus",
+    "de": "{0} weitere Änderungen zeigen"
+  },
+  "(empty)": {
+    "ja": "（空）",
+    "ko": "(비어 있음)",
+    "es": "(vacío)",
+    "pt": "(vazio)",
+    "ru": "(пусто)",
+    "fr": "(vide)",
+    "de": "(leer)"
+  },
+  "1 older version kept": {
+    "ja": "古いバージョンを 1 件保持",
+    "ko": "이전 버전 1개 보관됨",
+    "es": "1 versión anterior guardada",
+    "pt": "1 versão anterior guardada",
+    "ru": "Сохранена 1 старая версия",
+    "fr": "1 ancienne version conservée",
+    "de": "1 ältere Version aufbewahrt"
+  },
+  "{0} older versions kept": {
+    "ja": "古いバージョンを {0} 件保持",
+    "ko": "이전 버전 {0}개 보관됨",
+    "es": "{0} versiones anteriores guardadas",
+    "pt": "{0} versões anteriores guardadas",
+    "ru": "Сохранено старых версий: {0}",
+    "fr": "{0} anciennes versions conservées",
+    "de": "{0} ältere Versionen aufbewahrt"
+  },
+  "App setting “{0}”": {
+    "ja": "アプリ設定「{0}」",
+    "ko": "앱 설정 “{0}”",
+    "es": "Ajuste de app «{0}»",
+    "pt": "Configuração de app “{0}”",
+    "ru": "Настройка приложения «{0}»",
+    "fr": "Réglage d’app « {0} »",
+    "de": "App-Einstellung „{0}“"
+  },
+  "Clean-up rules": {
+    "ja": "整形ルール",
+    "ko": "정리 규칙",
+    "es": "Reglas de limpieza",
+    "pt": "Regras de limpeza",
+    "ru": "Правила обработки",
+    "fr": "Règles de nettoyage",
+    "de": "Aufräumregeln"
+  },
+  "Dismiss": {
+    "ja": "破棄",
+    "ko": "무시",
+    "es": "Descartar",
+    "pt": "Descartar",
+    "ru": "Отклонить",
+    "fr": "Ignorer",
+    "de": "Verwerfen"
+  },
+  "Forgotten term “{0}”": {
+    "ja": "忘れた語「{0}」",
+    "ko": "잊은 단어 “{0}”",
+    "es": "Término olvidado «{0}»",
+    "pt": "Termo esquecido “{0}”",
+    "ru": "Забытое слово «{0}»",
+    "fr": "Terme oublié « {0} »",
+    "de": "Vergessener Begriff „{0}“"
+  },
+  "Kept from another computer: {0}": {
+    "ja": "別のコンピュータから保持：{0}",
+    "ko": "다른 컴퓨터에서 보관: {0}",
+    "es": "Guardada de otro ordenador: {0}",
+    "pt": "Guardada de outro computador: {0}",
+    "ru": "Сохранено с другого компьютера: {0}",
+    "fr": "Conservée d’un autre ordinateur : {0}",
+    "de": "Aufbewahrt von einem anderen Computer: {0}"
+  },
+  "Kept from this Mac: {0}": {
+    "ja": "この Mac から保持：{0}",
+    "ko": "이 Mac에서 보관: {0}",
+    "es": "Guardada de este Mac: {0}",
+    "pt": "Guardada deste Mac: {0}",
+    "ru": "Сохранено с этого Mac: {0}",
+    "fr": "Conservée de ce Mac : {0}",
+    "de": "Aufbewahrt von diesem Mac: {0}"
+  },
+  "Kept from this PC: {0}": {
+    "ja": "この PC から保持：{0}",
+    "ko": "이 PC에서 보관: {0}",
+    "es": "Guardada de este PC: {0}",
+    "pt": "Guardada deste PC: {0}",
+    "ru": "Сохранено с этого ПК: {0}",
+    "fr": "Conservée de ce PC : {0}",
+    "de": "Aufbewahrt von diesem PC: {0}"
+  },
+  "Kept from {0}: {1}": {
+    "ja": "{0} から保持：{1}",
+    "ko": "{0}에서 보관: {1}",
+    "es": "Guardada de {0}: {1}",
+    "pt": "Guardada de {0}: {1}",
+    "ru": "Сохранено с {0}: {1}",
+    "fr": "Conservée de {0} : {1}",
+    "de": "Aufbewahrt von {0}: {1}"
+  },
+  "Learned term “{0}”": {
+    "ja": "学習した語「{0}」",
+    "ko": "학습한 단어 “{0}”",
+    "es": "Término aprendido «{0}»",
+    "pt": "Termo aprendido “{0}”",
+    "ru": "Выученное слово «{0}»",
+    "fr": "Terme appris « {0} »",
+    "de": "Gelernter Begriff „{0}“"
+  },
+  "No older versions are kept now.": {
+    "ja": "保持している古いバージョンはもうありません。",
+    "ko": "보관된 이전 버전이 이제 없습니다.",
+    "es": "Ya no hay versiones anteriores guardadas.",
+    "pt": "Não há mais versões anteriores guardadas.",
+    "ru": "Старых версий больше нет.",
+    "fr": "Plus aucune ancienne version n’est conservée.",
+    "de": "Es sind keine älteren Versionen mehr aufbewahrt."
+  },
+  "Older versions kept": {
+    "ja": "保持している古いバージョン",
+    "ko": "보관된 이전 버전",
+    "es": "Versiones anteriores guardadas",
+    "pt": "Versões anteriores guardadas",
+    "ru": "Сохранённые старые версии",
+    "fr": "Anciennes versions conservées",
+    "de": "Aufbewahrte ältere Versionen"
+  },
+  "Show": {
+    "ja": "表示",
+    "ko": "보기",
+    "es": "Mostrar",
+    "pt": "Mostrar",
+    "ru": "Показать",
+    "fr": "Afficher",
+    "de": "Anzeigen"
+  },
+  "Snippet “{0}”": {
+    "ja": "スニペット「{0}」",
+    "ko": "스니펫 “{0}”",
+    "es": "Fragmento «{0}»",
+    "pt": "Atalho de texto “{0}”",
+    "ru": "Фрагмент «{0}»",
+    "fr": "Extrait « {0} »",
+    "de": "Textbaustein „{0}“"
+  },
+  "Term “{0}”": {
+    "ja": "語彙「{0}」",
+    "ko": "단어 “{0}”",
+    "es": "Término «{0}»",
+    "pt": "Termo “{0}”",
+    "ru": "Слово «{0}»",
+    "fr": "Terme « {0} »",
+    "de": "Begriff „{0}“"
+  },
+  "This Mac: removed": {
+    "ja": "この Mac：削除済み",
+    "ko": "이 Mac: 제거됨",
+    "es": "Este Mac: eliminado",
+    "pt": "Este Mac: removido",
+    "ru": "Этот Mac: удалено",
+    "fr": "Ce Mac : supprimé",
+    "de": "Dieser Mac: entfernt"
+  },
+  "This Mac: {0}": {
+    "ja": "この Mac：{0}",
+    "ko": "이 Mac: {0}",
+    "es": "Este Mac: {0}",
+    "pt": "Este Mac: {0}",
+    "ru": "Этот Mac: {0}",
+    "fr": "Ce Mac : {0}",
+    "de": "Dieser Mac: {0}"
+  },
+  "This PC: removed": {
+    "ja": "この PC：削除済み",
+    "ko": "이 PC: 제거됨",
+    "es": "Este PC: eliminado",
+    "pt": "Este PC: removido",
+    "ru": "Этот ПК: удалено",
+    "fr": "Ce PC : supprimé",
+    "de": "Dieser PC: entfernt"
+  },
+  "This PC: {0}": {
+    "ja": "この PC：{0}",
+    "ko": "이 PC: {0}",
+    "es": "Este PC: {0}",
+    "pt": "Este PC: {0}",
+    "ru": "Этот ПК: {0}",
+    "fr": "Ce PC : {0}",
+    "de": "Dieser PC: {0}"
+  },
+  "Use this": {
+    "ja": "これを使う",
+    "ko": "이것 사용",
+    "es": "Usar esta",
+    "pt": "Usar esta",
+    "ru": "Использовать",
+    "fr": "Utiliser celle-ci",
+    "de": "Diese nehmen"
+  },
+  "When two computers changed the same thing before they synced, the newer change won and the other was kept here. Use it, or dismiss it.": {
+    "ja": "2 台のコンピュータが同期前に同じ項目を変更した場合、新しい方の変更が採用され、もう一方はここに保持されます。使うか、破棄してください。",
+    "ko": "두 컴퓨터가 동기화 전에 같은 항목을 바꾸면 더 새로운 변경이 적용되고 다른 하나는 여기에 보관됩니다. 사용하거나 무시하세요.",
+    "es": "Cuando dos ordenadores cambiaron lo mismo antes de sincronizarse, ganó el cambio más reciente y el otro se guardó aquí. Úsalo o descártalo.",
+    "pt": "Quando dois computadores alteraram a mesma coisa antes de sincronizar, a alteração mais recente venceu e a outra foi guardada aqui. Use-a ou descarte-a.",
+    "ru": "Когда два компьютера изменили одно и то же до синхронизации, победило более новое изменение, а другое сохранено здесь. Используйте его или отклоните.",
+    "fr": "Quand deux ordinateurs ont modifié la même chose avant de se synchroniser, la modification la plus récente l’a emporté et l’autre est conservée ici. Utilisez-la ou ignorez-la.",
+    "de": "Wenn zwei Computer vor dem Synchronisieren dasselbe geändert haben, gilt die neuere Änderung, und die andere wird hier aufbewahrt. Nimm sie oder verwirf sie."
+  },
+  "Writing style note": {
+    "ja": "文体メモ",
+    "ko": "글쓰기 스타일 메모",
+    "es": "Nota de estilo",
+    "pt": "Nota de estilo",
+    "ru": "Заметка о стиле",
+    "fr": "Note de style",
+    "de": "Stilnotiz"
+  },
+  "and {0} more": {
+    "ja": "ほか {0} 件",
+    "ko": "외 {0}개",
+    "es": "y {0} más",
+    "pt": "e mais {0}",
+    "ru": "и ещё {0}",
+    "fr": "et {0} de plus",
+    "de": "und {0} weitere"
+  },
+  "“{0}”": {
+    "ja": "「{0}」",
+    "ko": "“{0}”",
+    "es": "«{0}»",
+    "pt": "“{0}”",
+    "ru": "«{0}»",
+    "fr": "« {0} »",
+    "de": "„{0}“"
   }
 }
 

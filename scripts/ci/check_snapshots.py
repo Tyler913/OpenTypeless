@@ -43,9 +43,10 @@ display and the snapshot run lets the window grow past the screen (WO-55), so Wi
 Windows run also writes `trimmed.txt`, every text cut off with "…" in each picture (see run_snapshots.py).
 
 The seeded light scenario (en-light-used) also has a dictation of about 3,000 characters that clean-up rewrote, and
-captures History wide on it (`history-long-en`) and its detail scrolled to the comparison (`history-long-end-en`;
-WO-64): both the size of `wide-en-history`, the end different from the first screen. Then History with the Undo a
-delete shows (`history-deleted-en`, WO-69).
+captures History wide on it (`history-long-en`), its detail scrolled to the comparison (`history-long-end-en`;
+WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
+size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
+shows (`history-deleted-en`, WO-69).
 """
 import argparse
 from pathlib import Path
@@ -133,10 +134,11 @@ PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
 # (`history-long-<lang>.png`) and its detail scrolled to the end, where the comparison is (`history-long-end-<lang>.png`),
-# right after History's `wide-*` picture. Only in en-light-used (`used`), whose data has that dictation; not live. Both
-# must be the size of `wide-*-history`, and the end must differ from the first screen as `bottom-*` does.
+# then "What clean-up changed" after Next, scrolled to a change it highlights (`history-long-next-<lang>.png`, WO-85),
+# right after History's `wide-*` picture. Only in en-light-used (`used`), whose data has that dictation; not live. All
+# must be the size of `wide-*-history`, and the end and the Next must differ from the first screen as `bottom-*` does.
 HISTORY_LONG_LANGUAGES = ("en",)
-HISTORY_LONG_PICTURES = ("history-long", "history-long-end")
+HISTORY_LONG_PICTURES = ("history-long", "history-long-end", "history-long-next")
 # Then History wide with "Deleted dictation · Undo" over the detail's bar (WO-69), in the same scenario.
 HISTORY_DELETED_PICTURE = "history-deleted"
 
@@ -145,6 +147,9 @@ HISTORY_DELETED_PICTURE = "history-deleted"
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
 # live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
 SWITCHED_ON_PICTURES = {"shortcut": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
+# Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
+SYNC_KEPT_PAGE = "general"
+SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
@@ -207,6 +212,8 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
+    if not live and page == SYNC_KEPT_PAGE:
+        names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")
@@ -520,27 +527,34 @@ def crowded_errors(sizes, language, live=False):
 
 
 def history_long_errors(directory, language, live=False, used=False):
-    """`history-long-*` (WO-64) not History wide on the long dictation: another size than `wide-*-history`, or the end
-    differing from the first screen by less than BOTTOM_DIFFERENCE (a detail that wasn't scrolled to its comparison).
-    A picture that is missing or can't be read is left to `check`."""
+    """`history-long-*` (WO-64, WO-85) not History wide on the long dictation: another size than `wide-*-history`, or
+    the end or the Next differing from the first screen by less than BOTTOM_DIFFERENCE (a detail that wasn't scrolled
+    to its comparison, or a Next that didn't move to a change). A picture that is missing or can't be read is left to
+    `check`."""
     if not has_history_long(language, live, used):
         return []
     wide = f"wide-{language}-history.png"
-    first, end = (f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES)
+    first, *later = (f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES)
     try:
-        page, top, last = grey(directory / wide), grey(directory / first), grey(directory / end)
+        page, top = grey(directory / wide), grey(directory / first)
+        scrolled = [(name, grey(directory / name)) for name in later]
     except (OSError, ValueError, SyntaxError):
         return []
     errors = [f"{name}: {image.size[0]}×{image.size[1]}, not the size of {wide} ({page.size[0]}×{page.size[1]}): "
               "it isn't History's wide window"
-              for name, image in ((first, top), (end, last))
+              for name, image in [(first, top)] + scrolled
               if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(page.size, image.size))]
-    if errors or top.size != last.size:
+    if errors:
         return errors
-    difference = ImageStat.Stat(ImageChops.difference(top, last)).mean[0]
-    if difference < BOTTOM_DIFFERENCE:
-        errors.append(f"{end}: differs from {first} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
-                      "the detail wasn't scrolled to the comparison before the capture")
+    for name, image in scrolled:
+        if image.size != top.size:
+            continue
+        difference = ImageStat.Stat(ImageChops.difference(top, image)).mean[0]
+        if difference < BOTTOM_DIFFERENCE:
+            what = ("Next didn't scroll to a change" if name.startswith("history-long-next-")
+                    else "the detail wasn't scrolled to the comparison")
+            errors.append(f"{name}: differs from {first} by {difference:.2f} on average, less than {BOTTOM_DIFFERENCE}: "
+                          f"{what} before the capture")
     return errors
 
 

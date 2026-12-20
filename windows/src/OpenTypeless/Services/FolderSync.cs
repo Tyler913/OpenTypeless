@@ -26,8 +26,17 @@ public sealed class FolderSync
     /// <summary>What the last sync that changed something here changed, when that was within the hour.</summary>
     public SyncFolder.Changes? RecentChanges { get; private set; }
     public string? Failure { get; private set; }
-    /// <summary>Raised on the UI thread when the status changes.</summary>
+    /// <summary>Raised on the UI thread when the status changes, or the kept versions do.</summary>
     public event Action? StatusChanged;
+    /// <summary>
+    /// The versions the last sync's entries keep beside a value that won (WO-86), newest first, without those chosen here
+    /// (Use this, Dismiss) that the folder doesn't show as done yet.
+    /// </summary>
+    public IReadOnlyList<SyncFolder.KeptVersion> Kept { get; private set; } = [];
+    /// <summary>Each device's name, by its ID, as the sync file has them (WO-86).</summary>
+    public IReadOnlyDictionary<string, string> DeviceNames { get; private set; } = new Dictionary<string, string>();
+    /// <summary>This PC's ID in the sync file.</summary>
+    public string Device => _settings.SyncDevice;
 
     private readonly AppSettings _settings = AppSettings.Shared;
     private DispatcherQueue? _dispatcher;
@@ -46,6 +55,11 @@ public sealed class FolderSync
     private Dictionary<string, Dictionary<string, SyncFolder.Entry>>? _state;
     /// <summary>Which folder each run read: one that ends after the folder changed is dropped (WO-82).</summary>
     private readonly SyncFolder.Runs _runs = new();
+    /// <summary>
+    /// The kept versions chosen here, by ID, with the <c>UpdatedAt</c> of the version listed; <c>Dismiss</c> for a Dismiss,
+    /// which the next sync stamps into the state (WO-86). One is done once its version has changed or gone.
+    /// </summary>
+    private Dictionary<string, (long UpdatedAt, bool Dismiss)> _chosen = [];
 
     private FolderSync() { }
 
@@ -84,11 +98,56 @@ public sealed class FolderSync
         Restart();
     }
 
+    /// <summary>
+    /// Use this (WO-86): the kept value takes the place of the one here, as a change made here, so it wins on every computer
+    /// at the next sync. One this PC can't hold (its list isn't synced) is dismissed instead.
+    /// </summary>
+    public void Use(SyncFolder.KeptVersion version)
+    {
+        if (Folder is null) return;
+        var snapshot = _settings.SyncSnapshot();
+        var live = SyncFolder.UseKept(version, snapshot, AppSettings.SyncPlatform);
+        if (SyncFolder.SameSnapshot(live, snapshot))
+        {
+            Dismiss(version);
+            return;
+        }
+        _chosen[version.Id] = (version.UpdatedAt, false);
+        Kept = Kept.Where(k => k.Id != version.Id).ToList();
+        _settings.ApplySynced(live, snapshot);
+        StatusChanged?.Invoke();
+        Schedule(SyncFolder.Debounce, forced: true);
+    }
+
+    /// <summary>Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.</summary>
+    public void Dismiss(SyncFolder.KeptVersion version)
+    {
+        if (Folder is null) return;
+        _chosen[version.Id] = (version.UpdatedAt, true);
+        Kept = Kept.Where(k => k.Id != version.Id).ToList();
+        StatusChanged?.Invoke();
+        Schedule(SyncFolder.Debounce, forced: true);
+    }
+
+    /// <summary>The kept versions of <paramref name="entries"/>: the choices made on them that are done forgotten, the others' left out.</summary>
+    private void RefreshKept(Dictionary<string, Dictionary<string, SyncFolder.Entry>> entries)
+    {
+        var all = SyncFolder.KeptVersions(entries, AppSettings.SyncPlatform);
+        var listed = new Dictionary<string, long>();
+        foreach (var version in all) listed[version.Id] = version.UpdatedAt;
+        _chosen = _chosen.Where(c => listed.TryGetValue(c.Key, out var at) && at == c.Value.UpdatedAt)
+                         .ToDictionary(c => c.Key, c => c.Value);
+        Kept = all.Where(k => !_chosen.ContainsKey(k.Id)).ToList();
+    }
+
     private void ResetState()
     {
         _state = [];
         _lastSnapshot = null;
         _lastChanges = null;
+        _chosen = [];
+        Kept = [];
+        DeviceNames = new Dictionary<string, string>();
         try
         {
             // A save still waiting (or being written) can't bring the old folder's state back after this.
@@ -186,8 +245,16 @@ public sealed class FolderSync
         }
         var snapshot = _settings.SyncSnapshot();
         var state = LoadedState();
-        // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this PC.
         var now = DateTimeOffset.UtcNow;
+        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86). Stamped until the version
+        // it was made on is gone, so a run already under way when it was made can't lose it.
+        var dismissals = _chosen.Where(c => c.Value.Dismiss).ToDictionary(c => c.Key, c => c.Value.UpdatedAt);
+        if (dismissals.Count > 0)
+        {
+            state = SyncFolder.DismissKept(dismissals, state, _settings.SyncDevice, now.ToUnixTimeMilliseconds());
+            _state = state;
+        }
+        // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this PC.
         var seconds = now.ToUnixTimeMilliseconds() / 1000.0;
         var deletions = SyncFolder.LocalDeletions(snapshot, state, AppSettings.SyncPlatform);
         if (_hold.Update(deletions, seconds, UndoableRemovals.Lifetime.TotalSeconds) is { } until)
@@ -208,7 +275,7 @@ public sealed class FolderSync
             }
             catch (Exception e)
             {
-                outcome = new Outcome(null, StatusKind.Failed, e.Message, unreadableSince);
+                outcome = new Outcome(null, StatusKind.Failed, e.Message, unreadableSince, null);
             }
             _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot, ticket));
         });
@@ -239,6 +306,8 @@ public sealed class FolderSync
                 // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
                 _state = plan.State;
                 SaveState(plan.State);
+                RefreshKept(plan.State);
+                if (outcome.DeviceNames is { } names) DeviceNames = names;
                 _lastSnapshot = _settings.SyncSnapshot();
                 if (!plan.Changes.IsEmpty)
                 {
@@ -277,14 +346,32 @@ public sealed class FolderSync
 
     // MARK: Off the UI thread
 
-    private sealed record Outcome(SyncFolder.Plan? Plan, StatusKind Status, string? Error, DateTimeOffset? UnreadableSince);
+    /// <param name="DeviceNames">Each device's name, as the file has them now (WO-86); null when it wasn't read.</param>
+    private sealed record Outcome(SyncFolder.Plan? Plan, StatusKind Status, string? Error, DateTimeOffset? UnreadableSince,
+                                  Dictionary<string, string>? DeviceNames);
+
+    /// <summary>
+    /// The name this PC goes by ("OFFICE-PC"), which the sync file keeps beside its ID so another computer can say where a
+    /// kept version came from (WO-86). Nothing else about the PC goes in.
+    /// </summary>
+    private static string ComputerName()
+    {
+        try
+        {
+            return Environment.MachineName;
+        }
+        catch (InvalidOperationException)
+        {
+            return "";
+        }
+    }
 
     private static Outcome Run(string folder, Dictionary<string, List<SyncFolder.Item>> snapshot,
                                Dictionary<string, Dictionary<string, SyncFolder.Entry>> state, string device,
                                DateTimeOffset? unreadableSince, DateTimeOffset now)
     {
         if (!Directory.Exists(folder))
-            return new Outcome(null, StatusKind.Failed, L("找不到这个文件夹。", "The folder isn't there."), unreadableSince);
+            return new Outcome(null, StatusKind.Failed, L("找不到这个文件夹。", "The folder isn't there."), unreadableSince, null);
         string[] names;
         try
         {
@@ -292,7 +379,7 @@ public sealed class FolderSync
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            return new Outcome(null, StatusKind.Failed, e.Message, unreadableSince);
+            return new Outcome(null, StatusKind.Failed, e.Message, unreadableSince, null);
         }
         var mainPath = Path.Combine(folder, SyncFolder.FileName);
         SyncFolder.SyncFile? main = null;
@@ -315,19 +402,19 @@ public sealed class FolderSync
         }
         if (mainName is not null) mainPath = Path.Combine(folder, mainName);
         var since = unreadableSince;
-        if (mainProblem == SyncFolder.ReadError.Newer) return new Outcome(null, StatusKind.Newer, null, null);
+        if (mainProblem == SyncFolder.ReadError.Newer) return new Outcome(null, StatusKind.Newer, null, null, null);
         if (mainProblem == SyncFolder.ReadError.Unreadable)
         {
             // Left alone for a while: it may still be coming down. Then kept aside and written again.
             var first = since ?? now;
-            if (now - first < SyncFolder.UnreadableGrace) return new Outcome(null, StatusKind.Unreadable, null, first);
+            if (now - first < SyncFolder.UnreadableGrace) return new Outcome(null, StatusKind.Unreadable, null, first, null);
             try
             {
                 File.Move(mainPath, mainPath + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture));
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                return new Outcome(null, StatusKind.Unreadable, e.Message, first);
+                return new Outcome(null, StatusKind.Unreadable, e.Message, first, null);
             }
             mainPath = Path.Combine(folder, SyncFolder.FileName);
         }
@@ -336,10 +423,16 @@ public sealed class FolderSync
         if (main is not null) remotes.Add(main.Entries);
         remotes.AddRange(copies.Select(c => c.File.Entries));
         var plan = SyncFolder.MakePlan(snapshot, state, remotes, device, AppSettings.SyncPlatform, now.ToUnixTimeMilliseconds());
-        var needsWrite = main is null || !SyncFolder.SameEntries(main.Entries, plan.Entries);
+        // This PC's name beside its ID (WO-86), written once, or when it's renamed.
+        var known = main?.Extra ?? new System.Text.Json.Nodes.JsonObject();
+        var extra = SyncFolder.NamingDevice(known, device, ComputerName());
+        var deviceNames = SyncFolder.DeviceNames(extra);
+        var knownNames = SyncFolder.DeviceNames(known);
+        var renamed = deviceNames.Count != knownNames.Count || deviceNames.Any(n => !knownNames.TryGetValue(n.Key, out var was) || was != n.Value);
+        var needsWrite = main is null || !SyncFolder.SameEntries(main.Entries, plan.Entries) || renamed;
         if (needsWrite)
         {
-            var text = SyncFolder.Encode(new SyncFolder.SyncFile(plan.Entries, main?.Extra ?? new System.Text.Json.Nodes.JsonObject()));
+            var text = SyncFolder.Encode(new SyncFolder.SyncFile(plan.Entries, extra));
             try
             {
                 SafeFile.WriteAllBytes(mainPath, System.Text.Encoding.UTF8.GetBytes(text));
@@ -347,7 +440,7 @@ public sealed class FolderSync
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 // Merged here all the same: the next sync writes it.
-                return new Outcome(plan, StatusKind.Failed, e.Message, since);
+                return new Outcome(plan, StatusKind.Failed, e.Message, since, knownNames);
             }
         }
         // What the copies held is in the file now.
@@ -362,7 +455,7 @@ public sealed class FolderSync
                 AppLog.Debug("sync", "can't remove a conflicted copy: " + e.Message);
             }
         }
-        return new Outcome(plan, StatusKind.Synced, null, since);
+        return new Outcome(plan, StatusKind.Synced, null, since, deviceNames);
     }
 
     private static (SyncFolder.SyncFile? File, SyncFolder.ReadError? Error) Read(string path)

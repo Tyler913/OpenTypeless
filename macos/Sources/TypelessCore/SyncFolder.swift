@@ -580,6 +580,247 @@ public enum SyncFolder {
         }
     }
 
+    // MARK: Versions kept in a conflict (WO-86)
+
+    /// A value a conflict kept beside the one that won (an entry's `replaced`), as General › Sync folder lists it: "Snippet
+    /// “addr” — this Mac: “12 Oak St”; kept from Office-PC: “12 Oak Street”", with Use this and Dismiss.
+    public struct KeptVersion: Equatable, Sendable, Identifiable {
+        public var collection: String
+        public var key: String
+        /// What the entry is called: the term, the snippet's trigger, the app's name or the setting's name.
+        public var name: String
+        /// The value that won, as the file holds it; nil when it's a removal.
+        public var current: SyncJSON?
+        /// The value kept.
+        public var kept: SyncJSON
+        /// The device whose value was kept ("" when the file doesn't say).
+        public var device: String
+        /// When the kept value was made (0 for what a computer had when it joined the folder).
+        public var keptAt: Int64
+        /// When the entry last changed: the list is newest first by this, and a choice names the version by it.
+        public var updatedAt: Int64
+
+        public init(collection: String, key: String, name: String, current: SyncJSON?, kept: SyncJSON, device: String,
+                    keptAt: Int64, updatedAt: Int64) {
+            self.collection = collection
+            self.key = key
+            self.name = name
+            self.current = current
+            self.kept = kept
+            self.device = device
+            self.keptAt = keptAt
+            self.updatedAt = updatedAt
+        }
+
+        /// "collection/key".
+        public var id: String { "\(collection)/\(key)" }
+    }
+
+    /// At most this many kept versions are listed; the rest are counted ("and 12 more").
+    public static let keptListLimit = 50
+
+    /// A shown value is cut to this many characters (Unicode scalars), then "…".
+    public static let keptTextLimit = 80
+
+    /// The profile fields after its instructions that a kept version's text names, in this order.
+    private static let profileSummaryFields = ["polish", "strength", "pressEnter", "language", "layout"]
+
+    /// The versions `entries` keep that this computer can use, newest change first: each entry whose `replaced` holds a
+    /// value that differs, in the fields this app holds, from the one that won (or the one that won is a removal). A
+    /// profile only with an app here.
+    public static func keptVersions(_ entries: Entries, platform: String) -> [KeptVersion] {
+        var result: [KeptVersion] = []
+        for collection in collections {
+            guard let keys = entries[collection] else { continue }
+            let known = knownFields(collection, platform: platform)
+            for (key, entry) in keys {
+                guard let replaced = entry.replaced?.object, let kept = replaced["value"], kept.object != nil else { continue }
+                guard appliesHere(collection, entry.value ?? kept, platform: platform) else { continue }
+                if let current = entry.value,
+                   localPart(filled(collection, kept, current: current), known) == localPart(current, known) { continue }
+                result.append(KeptVersion(collection: collection, key: key, name: keptName(collection, entry.value ?? kept, key: key),
+                                          current: entry.value, kept: kept, device: replaced["device"]?.string ?? "",
+                                          keptAt: replaced["updatedAt"]?.int ?? 0, updatedAt: entry.updatedAt))
+            }
+        }
+        return result.sorted { a, b in
+            if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+            if a.keptAt != b.keptAt { return a.keptAt > b.keptAt }
+            let left = collections.firstIndex(of: a.collection) ?? 0
+            let right = collections.firstIndex(of: b.collection) ?? 0
+            if left != right { return left < right }
+            return precedes(a.key, b.key)
+        }
+    }
+
+    /// The first `keptListLimit` versions, and how many more there are.
+    public static func listedKept(_ versions: [KeptVersion]) -> (listed: [KeptVersion], more: Int) {
+        (Array(versions.prefix(keptListLimit)), max(0, versions.count - keptListLimit))
+    }
+
+    /// What an entry is called in the list: the term, the snippet's trigger, the app's name, the setting's name.
+    public static func keptName(_ collection: String, _ value: SyncJSON, key: String) -> String {
+        let field: String
+        switch collection {
+        case "vocabulary": field = "text"
+        case "learned", "forgotten": field = "term"
+        case "snippets": field = "trigger"
+        default: field = "name"
+        }
+        let name = shortened(value[field]?.string ?? "")
+        if name.isEmpty, collection == "profiles" {
+            for app in appFields {
+                let found = shortened(value[app]?.string ?? "")
+                if !found.isEmpty { return found }
+            }
+        }
+        return name.isEmpty ? key : name
+    }
+
+    /// A value as the list shows it, on one line and at most `keptTextLimit` characters: a term, a learned term with its
+    /// heard-as forms ("Ada (aida, ada)"), a snippet's expansion, a setting's text, a profile's instructions with its other
+    /// settings ("Casual. · polish: true · strength: light"). "" for none.
+    public static func keptText(_ collection: String, _ value: SyncJSON?) -> String {
+        guard let value else { return "" }
+        switch collection {
+        case "vocabulary":
+            return shortened(value["text"]?.string ?? "")
+        case "forgotten":
+            return shortened(value["term"]?.string ?? "")
+        case "learned":
+            let term = value["term"]?.string ?? ""
+            let heard = (value["heardAs"]?.array ?? []).compactMap { $0.string }.filter { !$0.isEmpty }
+            return shortened(heard.isEmpty ? term : "\(term) (\(heard.joined(separator: ", ")))")
+        case "snippets":
+            return shortened(value["expansion"]?.string ?? "")
+        case "settings":
+            return shortened(value["value"]?.string ?? "")
+        case "profiles":
+            var parts: [String] = []
+            let instructions = (value["instructions"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !instructions.isEmpty { parts.append(instructions) }
+            for field in profileSummaryFields {
+                guard let scalar = value[field] else { continue }
+                let text: String
+                switch scalar {
+                case let .string(string): text = string
+                case .bool, .int, .double: text = canonical(scalar)
+                default: continue
+                }
+                if !text.isEmpty { parts.append("\(field): \(text)") }
+            }
+            return shortened(parts.joined(separator: " · "))
+        default:
+            return shortened(canonical(value))
+        }
+    }
+
+    /// On one line (each run of white space one space, none at the ends), cut to `keptTextLimit` characters.
+    static func shortened(_ text: String) -> String {
+        var scalars: [Unicode.Scalar] = []
+        var space = false
+        for scalar in text.unicodeScalars {
+            if scalar.properties.isWhitespace {
+                space = !scalars.isEmpty
+                continue
+            }
+            if space { scalars.append(" ") }
+            space = false
+            scalars.append(scalar)
+        }
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: scalars.prefix(keptTextLimit))
+        return String(view) + (scalars.count > keptTextLimit ? "…" : "")
+    }
+
+    /// A kept profile with the apps it doesn't name taken from the one that won, so using it keeps them.
+    private static func filled(_ collection: String, _ kept: SyncJSON, current: SyncJSON?) -> SyncJSON {
+        guard collection == "profiles", var object = kept.object, let current = current?.object else { return kept }
+        for field in appFields where (object[field]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if let app = current[field], !(app.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                object[field] = app
+            }
+        }
+        return .object(object)
+    }
+
+    /// Use this: what the app holds with `version`'s value in place of the one there (or added back, when it was
+    /// removed). Saved, it's a change made here, newer than any, so it wins on every computer at the next sync; the version
+    /// it replaces isn't kept (it's the one the user chose against).
+    public static func useKept(_ version: KeptVersion, in snapshot: Snapshot, platform: String) -> Snapshot {
+        var result = snapshot
+        guard var items = result[version.collection] else { return result }
+        let value = filled(version.collection, version.kept, current: version.current)
+        guard appliesHere(version.collection, value, platform: platform) else { return result }
+        let item = Item(key: version.key, value: localPart(value, knownFields(version.collection, platform: platform)))
+        if let index = items.firstIndex(where: { $0.key == version.key }) {
+            items[index] = item
+        } else {
+            items.append(item)
+        }
+        result[version.collection] = items
+        return result
+    }
+
+    /// Dismiss: the state with each entry named ("collection/key", by the `updatedAt` of the version listed) stamped again
+    /// as a change made here, with the same value and nothing kept beside it. Being newer, it wins on every computer at the
+    /// next sync, and the kept value goes with the older version. An entry that changed since it was listed, or keeps
+    /// nothing, is left as it is.
+    public static func dismissKept(_ dismissals: [String: Int64], in state: Entries, device: String, now: Int64) -> Entries {
+        var result = state
+        for (id, at) in dismissals {
+            guard let slash = id.firstIndex(of: "/") else { continue }
+            let collection = String(id[..<slash])
+            let key = String(id[id.index(after: slash)...])
+            guard let entry = result[collection]?[key], entry.updatedAt == at, entry.replaced != nil else { continue }
+            result[collection]?[key] = Entry(value: entry.value, updatedAt: max(now, entry.updatedAt + 1), device: device,
+                                             base: entry.updatedAt, extra: entry.extra)
+        }
+        return result
+    }
+
+    // MARK: Device names (WO-86)
+
+    /// The top-level field of the file that names each device, so a kept version can say where it came from:
+    /// `"devices": {"<id>": {"name": "Office-PC"}}`. A version that doesn't know it keeps it as it is.
+    public static let devicesField = "devices"
+
+    /// A device's name is cut to this many characters.
+    public static let deviceNameLimit = 64
+
+    /// Each device's name, by its ID, from the file's top-level fields.
+    public static func deviceNames(_ extra: [String: SyncJSON]) -> [String: String] {
+        var result: [String: String] = [:]
+        guard let devices = extra[devicesField]?.object else { return result }
+        for (id, node) in devices where node.object != nil {
+            let name = deviceName(node["name"]?.string ?? "")
+            if !name.isEmpty { result[id] = name }
+        }
+        return result
+    }
+
+    /// The top-level fields with `device` named `name` (unchanged for an empty name).
+    public static func namingDevice(_ extra: [String: SyncJSON], device: String, name: String) -> [String: SyncJSON] {
+        var result = extra
+        let cleaned = deviceName(name)
+        guard !cleaned.isEmpty, !device.isEmpty else { return result }
+        var devices = result[devicesField]?.object ?? [:]
+        var entry = devices[device]?.object ?? [:]
+        entry["name"] = .string(cleaned)
+        devices[device] = .object(entry)
+        result[devicesField] = .object(devices)
+        return result
+    }
+
+    private static func deviceName(_ name: String) -> String {
+        let short = shortened(name)
+        let scalars = Array(short.unicodeScalars)
+        guard scalars.count > deviceNameLimit else { return short }
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: scalars.prefix(deviceNameLimit))
+        return String(view)
+    }
+
     /// Holds a sync back while a removal can still be undone (WO-78).
     public struct DeletionHold: Equatable, Sendable {
         /// When each pending removal was first seen, in seconds.

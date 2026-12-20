@@ -45,13 +45,13 @@ def key_window(image, colour=(255, 95, 87), scale=1):
 
 
 WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded",
-                   "opening", "history-long", "history-long-end", "providers-removed")
+                   "opening", "history-long", "history-long-end", "history-long-next", "providers-removed")
 WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
                  "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180, "history-long": 1600,
-                 "history-long-end": 1600, "providers-removed": 1600}
+                 "history-long-end": 1600, "history-long-next": 1600, "providers-removed": 1600}
 WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
                   "landed": 660, "warning": 660, "crowded": 1000, "opening": 760, "history-long": 1000,
-                  "history-long-end": 1000, "providers-removed": 1000}
+                  "history-long-end": 1000, "history-long-next": 1000, "providers-removed": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
@@ -68,7 +68,8 @@ def picture(name, width=None, height=None, scale=1):
     row in the middle (`landed-*`) has its middle half grey, so it differs from both the first screen and the end."""
     kind = name.split("-")[0]
     if name.startswith("history-long-"):
-        kind = "history-long-end" if name.startswith("history-long-end-") else "history-long"
+        kind = ("history-long-end" if name.startswith("history-long-end-")
+                else "history-long-next" if name.startswith("history-long-next-") else "history-long")
     if name.startswith("providers-removed-"):
         kind = "providers-removed"
     if width is None:
@@ -79,7 +80,7 @@ def picture(name, width=None, height=None, scale=1):
     image.putpixel((4, 4), (0, 0, 0))
     if kind in ("bottom", "links", "history-long-end"):
         image.paste((128, 128, 128), (0, height // 2, width, height))
-    if kind == "landed":
+    if kind in ("landed", "history-long-next"):
         image.paste((128, 128, 128), (0, height // 4, width, 3 * height // 4))
     return image
 
@@ -136,15 +137,16 @@ class SnapshotChecks(unittest.TestCase):
         # WO-64: History wide on the long dictation, then scrolled to its comparison, right after History's wide picture.
         names = inventory("en", used=True)
         wide = names.index("wide-en-history.png")
-        self.assertEqual(names[wide + 1:wide + 3], ["history-long-en.png", "history-long-end-en.png"])
+        self.assertEqual(names[wide + 1:wide + 4], ["history-long-en.png", "history-long-end-en.png", "history-long-next-en.png"])
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
-                         {"history-long-en.png", "history-long-end-en.png", "history-deleted-en.png"})
+                         {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
+                          "history-deleted-en.png"})
         for language in ("zh", "de"):
             self.assertEqual(expected_files(language, used=True), expected_files(language))
         self.assertEqual(expected_files("en", live=True, used=True), expected_files("en", live=True))
         # Without them an en-light-used folder fails; with them it passes.
         self.assertTrue(check(self.directory, "en", used=True))
-        for name in ("history-long-en.png", "history-long-end-en.png", "history-deleted-en.png"):
+        for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # Unexpected in any other scenario.
@@ -154,6 +156,10 @@ class SnapshotChecks(unittest.TestCase):
         self.assertIn("wasn't scrolled", " ".join(check(self.directory, "en", used=True)))
         picture("history-long-end-en.png", width=960, height=660).save(self.directory / "history-long-end-en.png")
         self.assertIn("isn't History's wide window", " ".join(check(self.directory, "en", used=True)))
+        # WO-85: a Next that didn't move to a change fails too.
+        picture("history-long-end-en.png").save(self.directory / "history-long-end-en.png")
+        picture("history-long-en.png").save(self.directory / "history-long-next-en.png")
+        self.assertIn("Next didn't scroll to a change", " ".join(check(self.directory, "en", used=True)))
 
     def test_the_long_dictation_is_about_3000_characters_that_clean_up_changed(self):
         heard, cleaned = run_snapshots.long_dictation()
@@ -179,9 +185,11 @@ class SnapshotChecks(unittest.TestCase):
         # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
         # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75), 64 with a long
         # answer scrolled to its end (`hud-answer-long.png`, WO-81), 68 with Ask and sync switched on (WO-84: Shortcut,
-        # History, General and the panel), off screen only.
-        self.assertEqual(len(expected_files("en")), 68)
-        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png"}
+        # History, General and the panel), 69 with the sync row's kept versions (`general-sync-kept-en.png`, WO-86), off
+        # screen only.
+        self.assertEqual(len(expected_files("en")), 69)
+        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
+                       "general-sync-kept-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}

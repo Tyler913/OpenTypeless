@@ -464,4 +464,347 @@ public static class CleanupDiff
         }
         return Merge(tidied);
     }
+
+    // MARK: Long dictations (WO-85)
+
+    /// <summary>A dictation of more paragraphs than this (or more words than <see cref="LongWords"/>) shows only what changed.</summary>
+    public const int LongParagraphs = 3;
+
+    /// <summary>A dictation of more words than this (as <see cref="WordCount"/> counts them) shows only what changed.</summary>
+    public const int LongWords = 400;
+
+    /// <summary>
+    /// A changed paragraph of more sentences than this shows only the sentences round its changes; a shorter one shows
+    /// whole, as a paragraph reads best.
+    /// </summary>
+    public const int LongSentences = 8;
+
+    /// <summary>
+    /// Inside a long changed paragraph (<see cref="LongSentences"/>), a run of unchanged sentences collapses when it holds at least this many, after the
+    /// one that follows a change (kept as context). A single sentence stays: its line would be as long as it.
+    /// </summary>
+    public const int CollapsedSentences = 2;
+
+    /// <summary>
+    /// A part of a long dictation's "What clean-up changed": a changed paragraph, or the part of one round its changes
+    /// (<see cref="BlockKind.Changed"/>); the first sentence of the unchanged paragraph after a change
+    /// (<see cref="BlockKind.Context"/>); or a run of unchanged paragraphs or sentences, as one quiet line that opens in
+    /// place (<see cref="BlockKind.Collapsed"/>).
+    /// </summary>
+    public enum BlockKind { Changed, Context, Collapsed }
+
+    /// <summary>
+    /// One block. <c>Segments</c>: a changed block's segments, or a context block's sentence as one same segment.
+    /// <c>Texts</c>: a collapsed block's paragraphs (or its sentences, as one text, when <c>Sentences</c>), to show when
+    /// it's opened; <c>Count</c> how many paragraphs or sentences it holds. <c>FirstChange</c>: the number of a changed
+    /// block's first change in the whole dictation (from 0), and <c>Changes</c> how many it holds.
+    /// </summary>
+    public sealed record Block(BlockKind Kind, IReadOnlyList<Segment> Segments, IReadOnlyList<string> Texts, int Count,
+                               bool Sentences, int FirstChange, int Changes);
+
+    /// <summary>
+    /// A dictation's blocks, with how many changes there are (runs of removed and added segments between unchanged
+    /// ones), in how many paragraphs, of how many, for "12 changes in 9 of 14 paragraphs". <c>IsLong</c>: more than
+    /// <see cref="LongParagraphs"/> paragraphs or <see cref="LongWords"/> words, so History shows the blocks; a shorter
+    /// one shows its segments whole, as before.
+    /// </summary>
+    public sealed record BlockList(IReadOnlyList<Block> Items, int Changes, int ChangedParagraphs, int Paragraphs, bool IsLong);
+
+    /// <summary>
+    /// The segments as blocks (WO-85). Paragraphs are parted by whitespace with a line break in it, in the unchanged
+    /// text (the cleaned-up text's breaks; a break clean-up took out joins two). An unchanged paragraph run collapses
+    /// into one block; after a change, the first sentence of the run's first paragraph goes before it as context (and
+    /// is the whole run when that paragraph is that one sentence). A changed paragraph shows whole; one of more than
+    /// <see cref="LongSentences"/> sentences is shown but for its runs of unchanged sentences: each keeps the sentence
+    /// after a change, and the rest collapse when they are at least <see cref="CollapsedSentences"/>. Linear in the segments' length. The same on macOS; both run
+    /// testdata/diff-blocks-cases.json.
+    /// </summary>
+    public static BlockList Blocks(IReadOnlyList<Segment> segments)
+    {
+        var parts = Paragraphs(segments);
+        var words = WordCount.Count(string.Concat(segments.Where(s => s.Kind != Kind.Removed).Select(s => s.Text)));
+        var isLong = parts.Count > LongParagraphs || words > LongWords;
+        var blocks = new List<Block>();
+        var changes = 0;
+        var changedParagraphs = 0;
+        var run = new List<string>();
+        var afterChange = false;
+        void Flush()
+        {
+            if (run.Count == 0) return;
+            if (afterChange)
+            {
+                var sentence = FirstSentence(run[0]);
+                blocks.Add(new Block(BlockKind.Context, [new Segment(Kind.Same, sentence)], [], 0, false, changes, 0));
+                if (run.Count == 1 && string.Equals(sentence, run[0], StringComparison.Ordinal))
+                {
+                    run.Clear();
+                    return;
+                }
+            }
+            blocks.Add(new Block(BlockKind.Collapsed, [], run.ToArray(), run.Count, false, changes, 0));
+            run.Clear();
+        }
+        foreach (var part in parts)
+        {
+            if (ChangeCount(part) == 0)
+            {
+                run.Add(string.Concat(part.Select(s => s.Text)));
+                continue;
+            }
+            Flush();
+            changedParagraphs++;
+            var sentences = Sentences(part);
+            var changed = sentences.Select(sentence => ChangeCount(sentence) > 0).ToArray();
+            // Shown: a changed sentence, the one after it, and a run of unchanged ones too short to collapse.
+            var shown = new bool[sentences.Count];
+            var whole = sentences.Count <= LongSentences;
+            for (var i = 0; i < sentences.Count; i++) shown[i] = whole || changed[i] || (i > 0 && changed[i - 1]);
+            var piece = new List<Segment>();
+            var index = 0;
+            while (index < sentences.Count)
+            {
+                if (shown[index])
+                {
+                    piece.AddRange(sentences[index]);
+                    index++;
+                    continue;
+                }
+                var end = index;
+                while (end < sentences.Count && !shown[end]) end++;
+                if (end - index < CollapsedSentences)
+                {
+                    for (var k = index; k < end; k++) piece.AddRange(sentences[k]);
+                    index = end;
+                    continue;
+                }
+                if (piece.Count > 0)
+                {
+                    changes += AddChanged(blocks, piece, changes);
+                    piece = [];
+                }
+                var hidden = new StringBuilder();
+                for (var k = index; k < end; k++)
+                {
+                    foreach (var segment in sentences[k]) hidden.Append(segment.Text);
+                }
+                blocks.Add(new Block(BlockKind.Collapsed, [], [hidden.ToString()], end - index, true, changes, 0));
+                index = end;
+            }
+            if (piece.Count > 0) changes += AddChanged(blocks, piece, changes);
+            afterChange = true;
+        }
+        Flush();
+        return new BlockList(blocks, changes, changedParagraphs, parts.Count, isLong);
+    }
+
+    /// <summary>Adds a changed block of <paramref name="piece"/>'s segments, joined; returns how many changes it holds.</summary>
+    private static int AddChanged(List<Block> blocks, List<Segment> piece, int firstChange)
+    {
+        var merged = Merge(piece);
+        var count = ChangeCount(merged);
+        blocks.Add(new Block(BlockKind.Changed, merged, [], 1, false, firstChange, count));
+        return count;
+    }
+
+    /// <summary>
+    /// How many changed blocks a long comparison shows at first, and how many more each "Show more changes" adds, so the
+    /// page never grows with a dictation that changed throughout (WO-85).
+    /// </summary>
+    public const int ChangedBlocksShown = 40;
+
+    /// <summary>
+    /// How many of <paramref name="items"/> show while <paramref name="changedBlocks"/> changed blocks may: up to the first
+    /// changed block past them (the context and the collapse line after the last one stay), or all.
+    /// </summary>
+    public static int ShownCount(IReadOnlyList<Block> items, int changedBlocks)
+    {
+        var seen = 0;
+        for (var index = 0; index < items.Count; index++)
+        {
+            if (items[index].Kind != BlockKind.Changed) continue;
+            if (seen == Math.Max(changedBlocks, 0)) return index;
+            seen++;
+        }
+        return items.Count;
+    }
+
+    /// <summary>The index of the changed block holding change <paramref name="number"/> (from 0), or -1 when none does.</summary>
+    public static int BlockIndex(IReadOnlyList<Block> items, int number)
+    {
+        for (var index = 0; index < items.Count; index++)
+        {
+            var block = items[index];
+            if (block.Kind == BlockKind.Changed && number >= block.FirstChange && number < block.FirstChange + block.Changes)
+                return index;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// How many changed blocks there are in <paramref name="items"/> up to and including <paramref name="index"/>: what
+    /// <see cref="ShownCount"/> needs to show it.
+    /// </summary>
+    public static int ChangedBlocks(IReadOnlyList<Block> items, int index)
+    {
+        var count = 0;
+        for (var i = 0; i <= Math.Min(index, items.Count - 1); i++)
+        {
+            if (items[i].Kind == BlockKind.Changed) count++;
+        }
+        return count;
+    }
+
+    /// <summary>How many changes the segments hold: runs of removed and added segments between unchanged ones.</summary>
+    public static int ChangeCount(IReadOnlyList<Segment> segments)
+    {
+        var count = 0;
+        for (var i = 0; i < segments.Count; i++)
+        {
+            if (segments[i].Kind != Kind.Same && (i == 0 || segments[i - 1].Kind == Kind.Same)) count++;
+        }
+        return count;
+    }
+
+    /// <summary>
+    /// The segments in paragraphs: an unchanged segment is cut at each whitespace run with a line break in it, which
+    /// belongs to neither side. A paragraph is never empty.
+    /// </summary>
+    public static List<List<Segment>> Paragraphs(IReadOnlyList<Segment> segments)
+    {
+        var result = new List<List<Segment>>();
+        var current = new List<Segment>();
+        foreach (var segment in segments)
+        {
+            if (segment.Kind != Kind.Same)
+            {
+                current.Add(segment);
+                continue;
+            }
+            var scalars = segment.Text.EnumerateRunes().ToArray();
+            var start = 0;
+            var index = 0;
+            while (index < scalars.Length)
+            {
+                if (!Rune.IsWhiteSpace(scalars[index]))
+                {
+                    index++;
+                    continue;
+                }
+                var end = index;
+                var breaks = false;
+                while (end < scalars.Length && Rune.IsWhiteSpace(scalars[end]))
+                {
+                    if (IsLineBreak(scalars[end])) breaks = true;
+                    end++;
+                }
+                if (breaks)
+                {
+                    if (index > start) current.Add(new Segment(Kind.Same, Join(scalars, start, index)));
+                    if (current.Count > 0) result.Add(current);
+                    current = [];
+                    start = end;
+                }
+                index = end;
+            }
+            if (scalars.Length > start) current.Add(new Segment(Kind.Same, Join(scalars, start, scalars.Length)));
+        }
+        if (current.Count > 0) result.Add(current);
+        return result;
+    }
+
+    /// <summary>
+    /// A paragraph's segments in sentences: an unchanged segment is cut after each sentence end (<see cref="SentenceEnd"/>),
+    /// the whitespace after it going with the sentence it ends. A sentence is never empty.
+    /// </summary>
+    public static List<List<Segment>> Sentences(IReadOnlyList<Segment> paragraph)
+    {
+        var result = new List<List<Segment>>();
+        var current = new List<Segment>();
+        for (var position = 0; position < paragraph.Count; position++)
+        {
+            var segment = paragraph[position];
+            if (segment.Kind != Kind.Same)
+            {
+                current.Add(segment);
+                continue;
+            }
+            var scalars = segment.Text.EnumerateRunes().ToArray();
+            var open = position + 1 < paragraph.Count;
+            var start = 0;
+            var index = 0;
+            while (index < scalars.Length)
+            {
+                var end = SentenceEnd(scalars, index, open);
+                if (end < 0)
+                {
+                    index++;
+                    continue;
+                }
+                current.Add(new Segment(Kind.Same, Join(scalars, start, end)));
+                result.Add(current);
+                current = [];
+                start = end;
+                index = end;
+            }
+            if (scalars.Length > start) current.Add(new Segment(Kind.Same, Join(scalars, start, scalars.Length)));
+        }
+        if (current.Count > 0) result.Add(current);
+        return result;
+    }
+
+    /// <summary>
+    /// A paragraph's first sentence, for context: up to its first sentence end, without the whitespace after it; the
+    /// whole paragraph when it has no other.
+    /// </summary>
+    public static string FirstSentence(string paragraph)
+    {
+        var scalars = paragraph.EnumerateRunes().ToArray();
+        for (var index = 0; index < scalars.Length; index++)
+        {
+            var end = SentenceEnd(scalars, index, false);
+            if (end < 0) continue;
+            var rest = end;
+            while (rest < scalars.Length && Rune.IsWhiteSpace(scalars[rest])) rest++;
+            if (rest == scalars.Length) return paragraph;
+            var stop = end;
+            while (stop > 0 && Rune.IsWhiteSpace(scalars[stop - 1])) stop--;
+            return Join(scalars, 0, stop);
+        }
+        return paragraph;
+    }
+
+    /// <summary>
+    /// Where a sentence ending at <paramref name="index"/> stops, or -1: a . ! ? … (or Chinese 。！？) with any closing
+    /// quotes and brackets after it, then whitespace (taken with it) or, after a Chinese end, anything. Not at the text's
+    /// end (nothing follows to part from), unless it's <paramref name="open"/> (another segment follows) and the end is
+    /// Chinese; and not "3.5".
+    /// </summary>
+    private static int SentenceEnd(Rune[] scalars, int index, bool open)
+    {
+        var value = scalars[index].Value;
+        var wide = value is 0x3002 or 0xFF01 or 0xFF1F;
+        if (!wide && value is not ('.' or '!' or '?' or 0x2026)) return -1;
+        var end = index + 1;
+        while (end < scalars.Length && IsCloser(scalars[end].Value)) end++;
+        if (end == scalars.Length) return open && wide ? end : -1;
+        if (Rune.IsWhiteSpace(scalars[end]))
+        {
+            while (end < scalars.Length && Rune.IsWhiteSpace(scalars[end])) end++;
+            return end;
+        }
+        return wide ? end : -1;
+    }
+
+    private static bool IsCloser(int value) =>
+        value is '"' or '\'' or ')' or ']' or 0x201D or 0x2019 or 0x00BB or 0x203A or 0x300D or 0x300F or 0xFF09;
+
+    private static bool IsLineBreak(Rune scalar) => scalar.Value is 0x0A or 0x0B or 0x0C or 0x0D or 0x85 or 0x2028 or 0x2029;
+
+    private static string Join(Rune[] scalars, int start, int end)
+    {
+        var builder = new StringBuilder();
+        for (var i = start; i < end; i++) builder.Append(scalars[i].ToString());
+        return builder.ToString();
+    }
 }

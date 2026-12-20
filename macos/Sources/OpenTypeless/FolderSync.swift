@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import SystemConfiguration
 import TypelessCore
 
 /// Keeps the vocabulary (with its pairs), snippets, learned terms, app settings and clean-up preferences the same on every
@@ -29,6 +30,11 @@ final class FolderSync: ObservableObject {
     }
 
     @Published private(set) var status: Status = .off
+    /// The versions the last sync's entries keep beside a value that won (WO-86), newest first, without those chosen here
+    /// (Use this, Dismiss) that the folder doesn't show as done yet.
+    @Published private(set) var kept: [SyncFolder.KeptVersion] = []
+    /// Each device's name, by its ID, as the sync file has them (WO-86).
+    @Published private(set) var deviceNames: [String: String] = [:]
 
     private let settings = AppSettings.shared
     private var cancellables = Set<AnyCancellable>()
@@ -49,12 +55,51 @@ final class FolderSync: ObservableObject {
     /// The last changes a sync made here, and when.
     private var lastChanges: (changes: SyncFolder.Changes, at: Date)?
     private var state: SyncFolder.Entries?
+    /// The kept versions chosen here, by ID, with the `updatedAt` of the version listed; `dismiss` for a Dismiss, which the
+    /// next sync stamps into the state (WO-86). One is done once its version has changed or gone.
+    private var chosen: [String: (updatedAt: Int64, dismiss: Bool)] = [:]
     private let queue = DispatchQueue(label: "OpenTypeless.FolderSync", qos: .utility)
 
     private init() {}
 
     var folder: URL? {
         settings.syncFolder.isEmpty ? nil : URL(fileURLWithPath: settings.syncFolder, isDirectory: true)
+    }
+
+    /// This Mac's ID in the sync file.
+    var device: String { settings.syncDevice }
+
+    /// Use this (WO-86): the kept value takes the place of the one here, as a change made here, so it wins on every computer
+    /// at the next sync. One this Mac can't hold (its list isn't synced) is dismissed instead.
+    func use(_ version: SyncFolder.KeptVersion) {
+        guard folder != nil else { return }
+        let snapshot = settings.syncSnapshot()
+        let live = SyncFolder.useKept(version, in: snapshot, platform: AppSettings.syncPlatform)
+        guard live != snapshot else {
+            dismiss(version)
+            return
+        }
+        chosen[version.id] = (version.updatedAt, false)
+        kept.removeAll { $0.id == version.id }
+        settings.applySynced(live, over: snapshot)
+        schedule()
+    }
+
+    /// Dismiss (WO-86): the kept value goes, here and on every computer at the next sync; the value stays as it is.
+    func dismiss(_ version: SyncFolder.KeptVersion) {
+        guard folder != nil else { return }
+        chosen[version.id] = (version.updatedAt, true)
+        kept.removeAll { $0.id == version.id }
+        schedule()
+    }
+
+    /// The kept versions of `entries`, the choices made on them that are done forgotten, and the others' left out.
+    private func refreshKept(_ entries: SyncFolder.Entries) {
+        let all = SyncFolder.keptVersions(entries, platform: AppSettings.syncPlatform)
+        var listed: [String: Int64] = [:]
+        for version in all { listed[version.id] = version.updatedAt }
+        chosen = chosen.filter { listed[$0.key] == $0.value.updatedAt }
+        kept = all.filter { self.chosen[$0.id] == nil }
     }
 
     /// Called once, at launch.
@@ -84,6 +129,9 @@ final class FolderSync: ObservableObject {
         state = [:]
         lastSnapshot = nil
         lastChanges = nil
+        chosen = [:]
+        kept = []
+        deviceNames = [:]
         // On the queue the state is saved on, so a save still waiting there can't bring the old folder's state back.
         queue.async { try? FileManager.default.removeItem(at: Self.stateURL) }
     }
@@ -158,9 +206,17 @@ final class FolderSync: ObservableObject {
             return
         }
         let snapshot = settings.syncSnapshot()
-        let state = loadedState()
-        // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this Mac.
+        var state = loadedState()
         let now = Date()
+        // A Dismiss is a change made here: the entry stamped again without what it kept (WO-86). Stamped until the
+        // version it was made on is gone, so a run already under way when it was made can't lose it.
+        let dismissals = chosen.filter { $0.value.dismiss }.mapValues { $0.updatedAt }
+        if !dismissals.isEmpty {
+            state = SyncFolder.dismissKept(dismissals, in: state, device: settings.syncDevice,
+                                           now: Int64((now.timeIntervalSince1970 * 1000).rounded()))
+            self.state = state
+        }
+        // A removal that can still be undone waits until it can't (WO-78), so an undone one never leaves this Mac.
         let deletions = SyncFolder.localDeletions(snapshot, state: state, platform: AppSettings.syncPlatform)
         if let until = hold.update(deletions, now: now.timeIntervalSince1970, lifetime: UndoableRemovals.lifetime) {
             schedule(after: max(0.5, until - now.timeIntervalSince1970 + 0.5))
@@ -197,6 +253,8 @@ final class FolderSync: ObservableObject {
                 // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
                 state = plan.state
                 saveState(plan.state)
+                refreshKept(plan.state)
+                if let names = outcome.deviceNames { deviceNames = names }
                 lastSnapshot = settings.syncSnapshot()
                 if !plan.changes.isEmpty { lastChanges = (plan.changes, Date()) }
                 if let error = outcome.error {
@@ -229,7 +287,13 @@ final class FolderSync: ObservableObject {
         var status: Status
         var error: String?
         var unreadableSince: Date?
+        /// Each device's name, as the file has them now (WO-86).
+        var deviceNames: [String: String]? = nil
     }
+
+    /// The name this Mac goes by on the network ("Ada's MacBook Pro"), which the sync file keeps beside its ID so another
+    /// computer can say where a kept version came from (WO-86). Nothing else about the Mac goes in.
+    private static let computerName: String = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? ""
 
     private static func run(folder: URL, snapshot: SyncFolder.Snapshot, state: SyncFolder.Entries, device: String,
                             unreadableSince: Date?, now: Date) -> Outcome {
@@ -302,22 +366,26 @@ final class FolderSync: ObservableObject {
         let milliseconds = Int64((now.timeIntervalSince1970 * 1000).rounded())
         let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: remotes, device: device,
                                    platform: AppSettings.syncPlatform, now: milliseconds)
-        let needsWrite = main.map { !SyncFolder.sameEntries($0.entries, plan.entries) } ?? true
+        // This Mac's name beside its ID (WO-86), written once, or when it's renamed.
+        let extra = SyncFolder.namingDevice(main?.extra ?? [:], device: device, name: computerName)
+        let deviceNames = SyncFolder.deviceNames(extra)
+        let renamed = deviceNames != SyncFolder.deviceNames(main?.extra ?? [:])
+        let needsWrite = (main.map { !SyncFolder.sameEntries($0.entries, plan.entries) } ?? true) || renamed
         if needsWrite || !copies.isEmpty || !versions.isEmpty {
-            let data = SyncFolder.encode(SyncFolder.File(entries: plan.entries, extra: main?.extra ?? [:]))
+            let data = SyncFolder.encode(SyncFolder.File(entries: plan.entries, extra: extra))
             do {
                 if needsWrite || main == nil { try write(data, to: mainURL) }
             } catch {
                 // Merged here all the same: the next sync writes it.
                 return Outcome(plan: plan, status: .failed(error.localizedDescription), error: error.localizedDescription,
-                               unreadableSince: since)
+                               unreadableSince: since, deviceNames: SyncFolder.deviceNames(main?.extra ?? [:]))
             }
             // What the copies held is in the file now.
             for copy in copies { try? manager.removeItem(at: copy.url) }
             for version in versions { version.isResolved = true }
             if !versions.isEmpty { try? NSFileVersion.removeOtherVersionsOfItem(at: mainURL) }
         }
-        return Outcome(plan: plan, status: .syncing, unreadableSince: since)
+        return Outcome(plan: plan, status: .syncing, unreadableSince: since, deviceNames: deviceNames)
     }
 
     private static func read(_ url: URL) -> Result<SyncFolder.File, SyncFolder.ReadError> {

@@ -557,6 +557,248 @@ public static class SyncFolder
         public bool Accepts(Ticket ticket, string? folder) => ticket.Generation == Generation && ticket.Folder == folder;
     }
 
+    // MARK: Versions kept in a conflict (WO-86)
+
+    /// <summary>
+    /// A value a conflict kept beside the one that won (an entry's <c>replaced</c>), as General › Sync folder lists it: "Snippet
+    /// “addr” — this Mac: “12 Oak St”; kept from Office-PC: “12 Oak Street”", with Use this and Dismiss.
+    /// </summary>
+    /// <param name="Name">What the entry is called: the term, the snippet's trigger, the app's name or the setting's name.</param>
+    /// <param name="Current">The value that won, as the file holds it; null when it's a removal.</param>
+    /// <param name="Kept">The value kept.</param>
+    /// <param name="Device">The device whose value was kept ("" when the file doesn't say).</param>
+    /// <param name="KeptAt">When the kept value was made (0 for what a computer had when it joined the folder).</param>
+    /// <param name="UpdatedAt">When the entry last changed: the list is newest first by this, and a choice names the version by it.</param>
+    public sealed record KeptVersion(string Collection, string Key, string Name, JsonObject? Current, JsonObject Kept, string Device,
+                                     long KeptAt, long UpdatedAt)
+    {
+        /// <summary>"collection/key".</summary>
+        public string Id => $"{Collection}/{Key}";
+    }
+
+    /// <summary>At most this many kept versions are listed; the rest are counted ("and 12 more").</summary>
+    public const int KeptListLimit = 50;
+
+    /// <summary>A shown value is cut to this many characters (Unicode scalars), then "…".</summary>
+    public const int KeptTextLimit = 80;
+
+    /// <summary>The profile fields after its instructions that a kept version's text names, in this order.</summary>
+    private static readonly string[] ProfileSummaryFields = ["polish", "strength", "pressEnter", "language", "layout"];
+
+    /// <summary>
+    /// The versions <paramref name="entries"/> keep that this computer can use, newest change first: each entry whose
+    /// <c>replaced</c> holds a value that differs, in the fields this app holds, from the one that won (or the one that won
+    /// is a removal). A profile only with an app here.
+    /// </summary>
+    public static List<KeptVersion> KeptVersions(IReadOnlyDictionary<string, Dictionary<string, Entry>> entries, string platform)
+    {
+        var result = new List<KeptVersion>();
+        foreach (var collection in Collections)
+        {
+            if (!entries.TryGetValue(collection, out var keys)) continue;
+            var known = KnownFields(collection, platform);
+            foreach (var (key, entry) in keys)
+            {
+                if (entry.Replaced is not JsonObject replaced || replaced["value"] is not JsonObject kept) continue;
+                if (!AppliesHere(collection, entry.Value ?? kept, platform)) continue;
+                if (entry.Value is { } current && JsonNode.DeepEquals(LocalPart(Filled(collection, kept, current), known), LocalPart(current, known)))
+                    continue;
+                result.Add(new KeptVersion(collection, key, KeptName(collection, entry.Value ?? kept, key), entry.Value,
+                                           (JsonObject)kept.DeepClone(), StringOf(replaced["device"]) ?? "",
+                                           LongOf(replaced["updatedAt"]) ?? 0, entry.UpdatedAt));
+            }
+        }
+        result.Sort((a, b) =>
+        {
+            if (a.UpdatedAt != b.UpdatedAt) return a.UpdatedAt > b.UpdatedAt ? -1 : 1;
+            if (a.KeptAt != b.KeptAt) return a.KeptAt > b.KeptAt ? -1 : 1;
+            var order = Array.IndexOf(Collections, a.Collection).CompareTo(Array.IndexOf(Collections, b.Collection));
+            if (order != 0) return order;
+            return Precedes(a.Key, b.Key) ? -1 : Precedes(b.Key, a.Key) ? 1 : 0;
+        });
+        return result;
+    }
+
+    /// <summary>The first <see cref="KeptListLimit"/> versions, and how many more there are.</summary>
+    public static (List<KeptVersion> Listed, int More) ListedKept(IReadOnlyList<KeptVersion> versions) =>
+        (versions.Take(KeptListLimit).ToList(), Math.Max(0, versions.Count - KeptListLimit));
+
+    /// <summary>What an entry is called in the list: the term, the snippet's trigger, the app's name, the setting's name.</summary>
+    public static string KeptName(string collection, JsonObject value, string key)
+    {
+        var field = collection switch
+        {
+            "vocabulary" => "text",
+            "learned" or "forgotten" => "term",
+            "snippets" => "trigger",
+            _ => "name",
+        };
+        var name = Shortened(StringOf(value[field]) ?? "");
+        if (name.Length == 0 && collection == "profiles")
+            foreach (var app in AppFields)
+                if (Shortened(StringOf(value[app]) ?? "") is { Length: > 0 } found) return found;
+        return name.Length > 0 ? name : key;
+    }
+
+    /// <summary>
+    /// A value as the list shows it, on one line and at most <see cref="KeptTextLimit"/> characters: a term, a learned term
+    /// with its heard-as forms ("Ada (aida, ada)"), a snippet's expansion, a setting's text, a profile's instructions with its
+    /// other settings ("Casual. · polish: true · strength: light"). "" for none.
+    /// </summary>
+    public static string KeptText(string collection, JsonObject? value)
+    {
+        if (value is null) return "";
+        switch (collection)
+        {
+            case "vocabulary":
+                return Shortened(StringOf(value["text"]) ?? "");
+            case "forgotten":
+                return Shortened(StringOf(value["term"]) ?? "");
+            case "learned":
+            {
+                var term = StringOf(value["term"]) ?? "";
+                var heard = (value["heardAs"] as JsonArray ?? new JsonArray()).Select(StringOf).OfType<string>().Where(h => h.Length > 0).ToList();
+                return Shortened(heard.Count == 0 ? term : $"{term} ({string.Join(", ", heard)})");
+            }
+            case "snippets":
+                return Shortened(StringOf(value["expansion"]) ?? "");
+            case "settings":
+                return Shortened(StringOf(value["value"]) ?? "");
+            case "profiles":
+            {
+                var parts = new List<string>();
+                if ((StringOf(value["instructions"]) ?? "").Trim() is { Length: > 0 } instructions) parts.Add(instructions);
+                foreach (var field in ProfileSummaryFields)
+                {
+                    if (value[field] is not JsonValue scalar) continue;
+                    var text = scalar.GetValueKind() == JsonValueKind.String ? scalar.GetValue<string>() : Canonical(scalar);
+                    if (text.Length > 0) parts.Add($"{field}: {text}");
+                }
+                return Shortened(string.Join(" · ", parts));
+            }
+            default:
+                return Shortened(Canonical(value));
+        }
+    }
+
+    /// <summary>On one line (each run of white space one space, none at the ends), cut to <see cref="KeptTextLimit"/> characters.</summary>
+    internal static string Shortened(string text)
+    {
+        var runes = new List<Rune>();
+        var space = false;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (Rune.IsWhiteSpace(rune))
+            {
+                space = runes.Count > 0;
+                continue;
+            }
+            if (space) runes.Add(new Rune(' '));
+            space = false;
+            runes.Add(rune);
+        }
+        var result = new StringBuilder();
+        foreach (var rune in runes.Take(KeptTextLimit)) result.Append(rune.ToString());
+        if (runes.Count > KeptTextLimit) result.Append('…');
+        return result.ToString();
+    }
+
+    /// <summary>A kept profile with the apps it doesn't name taken from the one that won, so using it keeps them.</summary>
+    private static JsonObject Filled(string collection, JsonObject kept, JsonObject? current)
+    {
+        var result = (JsonObject)kept.DeepClone();
+        if (collection != "profiles" || current is null) return result;
+        foreach (var field in AppFields)
+            if ((StringOf(result[field]) ?? "").Trim().Length == 0 && (StringOf(current[field]) ?? "").Trim().Length > 0)
+                result[field] = current[field]!.DeepClone();
+        return result;
+    }
+
+    /// <summary>
+    /// Use this: what the app holds with <paramref name="version"/>'s value in place of the one there (or added back, when it
+    /// was removed). Saved, it's a change made here, newer than any, so it wins on every computer at the next sync; the
+    /// version it replaces isn't kept (it's the one the user chose against).
+    /// </summary>
+    public static Dictionary<string, List<Item>> UseKept(KeptVersion version, IReadOnlyDictionary<string, List<Item>> snapshot, string platform)
+    {
+        var result = snapshot.ToDictionary(c => c.Key, c => c.Value.ToList());
+        if (!result.TryGetValue(version.Collection, out var items)) return result;
+        var value = Filled(version.Collection, version.Kept, version.Current);
+        if (!AppliesHere(version.Collection, value, platform)) return result;
+        var item = new Item(version.Key, LocalPart(value, KnownFields(version.Collection, platform)));
+        var index = items.FindIndex(i => i.Key == version.Key);
+        if (index >= 0) items[index] = item;
+        else items.Add(item);
+        return result;
+    }
+
+    /// <summary>
+    /// Dismiss: the state with each entry named ("collection/key", by the <c>UpdatedAt</c> of the version listed) stamped again
+    /// as a change made here, with the same value and nothing kept beside it. Being newer, it wins on every computer at the next
+    /// sync, and the kept value goes with the older version. An entry that changed since it was listed, or keeps nothing, is
+    /// left as it is.
+    /// </summary>
+    public static Dictionary<string, Dictionary<string, Entry>> DismissKept(IReadOnlyDictionary<string, long> dismissals,
+                                                                            IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
+                                                                            string device, long now)
+    {
+        var result = state.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
+        foreach (var (id, at) in dismissals)
+        {
+            var slash = id.IndexOf('/');
+            if (slash < 0) continue;
+            string collection = id[..slash], key = id[(slash + 1)..];
+            if (!result.TryGetValue(collection, out var entries) || !entries.TryGetValue(key, out var entry)
+                || entry.UpdatedAt != at || entry.Replaced is null) continue;
+            entries[key] = new Entry((JsonObject?)entry.Value?.DeepClone(), Math.Max(now, entry.UpdatedAt + 1), device, entry.UpdatedAt, null,
+                                     entry.Extra);
+        }
+        return result;
+    }
+
+    // MARK: Device names (WO-86)
+
+    /// <summary>
+    /// The top-level field of the file that names each device, so a kept version can say where it came from: <c>"devices":
+    /// {"&lt;id&gt;": {"name": "Office-PC"}}</c>. A version that doesn't know it keeps it as it is.
+    /// </summary>
+    public const string DevicesField = "devices";
+
+    /// <summary>A device's name is cut to this many characters.</summary>
+    public const int DeviceNameLimit = 64;
+
+    /// <summary>Each device's name, by its ID, from the file's top-level fields.</summary>
+    public static Dictionary<string, string> DeviceNames(JsonObject extra)
+    {
+        var result = new Dictionary<string, string>();
+        if (extra[DevicesField] is not JsonObject devices) return result;
+        foreach (var (id, node) in devices)
+            if (node is JsonObject device && DeviceName(StringOf(device["name"]) ?? "") is { Length: > 0 } name) result[id] = name;
+        return result;
+    }
+
+    /// <summary>The top-level fields with <paramref name="device"/> named <paramref name="name"/> (unchanged for an empty name).</summary>
+    public static JsonObject NamingDevice(JsonObject extra, string device, string name)
+    {
+        var result = (JsonObject)extra.DeepClone();
+        var cleaned = DeviceName(name);
+        if (cleaned.Length == 0 || device.Length == 0) return result;
+        // Copies: a node that already has a parent can't be set again.
+        var devices = result[DevicesField] is JsonObject known ? (JsonObject)known.DeepClone() : new JsonObject();
+        var entry = devices[device] is JsonObject named ? (JsonObject)named.DeepClone() : new JsonObject();
+        entry["name"] = cleaned;
+        devices[device] = entry;
+        result[DevicesField] = devices;
+        return result;
+    }
+
+    private static string DeviceName(string name)
+    {
+        var shortened = Shortened(name);
+        var runes = shortened.EnumerateRunes().ToList();
+        return runes.Count <= DeviceNameLimit ? shortened : string.Concat(runes.Take(DeviceNameLimit).Select(r => r.ToString()));
+    }
+
     /// <summary>Holds a sync back while a removal can still be undone (WO-78).</summary>
     public sealed class DeletionHold
     {

@@ -67,9 +67,10 @@ public static class OtherAudios
 
     /// <summary>
     /// Whether the volume is still the one it was lowered to, so restoring it won't undo a change the speaker made
-    /// meanwhile (the volume keys pressed while recording).
+    /// meanwhile (the volume keys pressed while recording). <paramref name="lowered"/> is what the output read back
+    /// after lowering, so the tolerance only covers float rounding: one volume-key step is 0.02.
     /// </summary>
-    public static bool IsStillLowered(float current, float lowered) => Math.Abs(current - lowered) < 0.02f;
+    public static bool IsStillLowered(float current, float lowered) => Math.Abs(current - lowered) < 0.005f;
 
     /// <summary>Its name in the menu.</summary>
     public static string Title(this OtherAudio choice) => choice switch

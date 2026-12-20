@@ -44,9 +44,10 @@ public enum OtherAudio: String, CaseIterable, Sendable, Identifiable {
     }
 
     /// Whether the volume is still the one it was lowered to, so restoring it won't undo a change the speaker made
-    /// meanwhile (the volume keys pressed while recording).
+    /// meanwhile (the volume keys pressed while recording). `lowered` is what the output read back after lowering, so the
+    /// tolerance only covers float rounding: one Windows volume-key step is 0.02.
     public static func isStillLowered(current: Float, lowered: Float) -> Bool {
-        abs(current - lowered) < 0.02
+        abs(current - lowered) < 0.005
     }
 
     /// Its name in the menu.

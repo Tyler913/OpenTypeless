@@ -91,6 +91,11 @@ final class OutputMute {
         let lowered = OtherAudio.lowered(from: volume)
         saved = Change(deviceUID: uid, volume: volume, lowered: lowered)
         setFloat32(device, mainVolume, lowered)
+        // What the output really took: one with coarse steps reads back another volume, and comparing with the computed
+        // one would never restore it (round 13c SF-1).
+        if let taken = float32(device, mainVolume), taken != lowered {
+            saved = Change(deviceUID: uid, volume: volume, lowered: taken)
+        }
     }
 
     private static func undo() {

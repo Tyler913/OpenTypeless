@@ -164,11 +164,20 @@ public sealed class OutputMute
             if (volume.GetMute(out var muted) < 0 || muted) return;
             if (volume.GetMasterVolumeLevelScalar(out var level) < 0 || level <= 0) return;
             var lowered = OtherAudios.Lowered(level);
-            File.WriteAllLines(MarkerPath, new[]
-            {
-                "lower", id, level.ToString("R", CultureInfo.InvariantCulture), lowered.ToString("R", CultureInfo.InvariantCulture),
-            });
+            WriteLowered(id, level, lowered);
             volume.SetMasterVolumeLevelScalar(lowered, 0);
+            // What the output really took: one with coarse steps reads back another volume, and comparing with the
+            // computed one would never restore it (round 13c SF-1).
+            if (volume.GetMasterVolumeLevelScalar(out var taken) >= 0 && taken != lowered) WriteLowered(id, level, taken);
+        });
+    }
+
+    /// <summary>The marker for a lowered output: its ID, the volume it had and the one it was lowered to.</summary>
+    private static void WriteLowered(string id, float original, float lowered)
+    {
+        File.WriteAllLines(MarkerPath, new[]
+        {
+            "lower", id, original.ToString("R", CultureInfo.InvariantCulture), lowered.ToString("R", CultureInfo.InvariantCulture),
         });
     }
 

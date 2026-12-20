@@ -211,7 +211,9 @@ private struct ProviderRow: View {
                     ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                        // Up to two lines (WO-63): "Used for speech to text and clean-up" was cut at 1180.
+                        Text(usage).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: Space.l)
                     status
@@ -463,7 +465,8 @@ private struct OnDeviceRow: View {
                 Text(settings.speechEngine == .onDevice
                      ? L("用于语音转文字", "Used for speech to text")
                      : L("免费、离线；准确率不如云端模型。", "Free and offline; less accurate than cloud models."))
-                    .textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                    .textStyle(.detail).foregroundStyle(Sheet.secondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.l)
             // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status).
@@ -503,7 +506,8 @@ private struct AddProviderRow: View {
                 ProviderMark.view(id, size: ProviderRowMetrics.markSide)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(id.displayName).textStyle(.body).foregroundStyle(Sheet.primary)
-                    Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary).lineLimit(1)
+                    Text(Self.line(id)).textStyle(.detail).foregroundStyle(Sheet.secondary)
+                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Space.l)
                 Label(L("添加", "Add"), systemImage: "plus")

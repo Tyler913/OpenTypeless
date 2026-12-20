@@ -151,7 +151,9 @@ public sealed class ProvidersPage : PageBase
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(mark, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         grid.Children.Add(mark);
         var title = Ui.Text(name, TextRole.RowTitle, Sheet.PrimaryBrush);
-        line.MaxLines = 1;
+        // Up to two lines (WO-63): German captions were cut at the default size.
+        line.TextWrapping = TextWrapping.Wrap;
+        line.MaxLines = 2;
         line.TextTrimming = TextTrimming.CharacterEllipsis;
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { title, line } };
         Grid.SetColumn(texts, 1);

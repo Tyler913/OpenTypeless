@@ -213,6 +213,7 @@ final class HistoryStore: ObservableObject {
     private var audioSizes: [String: Int64] = [:]
 
     private init() {
+        pendingDeletes = PendingDeletes(lifetime: Self.undoSeconds)
         // What a delete left when the app last stopped without quitting (a crash): its Undo is long gone.
         DeletedDictations.trash.empty()
         load()
@@ -255,10 +256,17 @@ final class HistoryStore: ObservableObject {
         if record.status == .done || record.status == .polishFailed { applyRetention() }
     }
 
-    /// The dictation deleted last, while its Undo lasts (WO-69): its folder waits in `DeletedDictations.trash` until
-    /// then. One at a time: another delete makes the one before it final.
-    @Published private(set) var undoable: DictationRecord?
+    /// The dictations deleted while their Undo lasts (WO-69, WO-79): each one's folder waits in
+    /// `DeletedDictations.trash` until its own deadline, so a second delete (or a held ⌫) never makes an earlier one
+    /// final. Undo brings back the newest first.
+    @Published private(set) var pendingDeletes: PendingDeletes<DictationRecord>
+    /// Fires at the earliest pending deadline.
     private var undoTimer: Timer?
+
+    /// The dictation Undo brings back next; nil when there's nothing to undo.
+    var undoable: DictationRecord? { pendingDeletes.newest?.item }
+    /// How many deletes can still be undone.
+    var undoableCount: Int { pendingDeletes.count }
 
     /// How long a delete can be undone.
     static let undoSeconds: TimeInterval = 8
@@ -280,31 +288,26 @@ final class HistoryStore: ObservableObject {
     /// before, with no Undo.
     func deleteWithUndo(_ record: DictationRecord) {
         RecordingPlayer.shared.stop(recordID: record.id)
-        finishDelete()
         records.removeAll { $0.id == record.id }
         // A save still waiting would write the record back into a folder of its own.
         AppDataWrites.queue.cancel(under: record.folder)
         audioSizes[record.id] = nil
         if DeletedDictations.trash.put(record.folder) {
-            undoable = record
-            let id = record.id
-            undoTimer = Timer.scheduledTimer(withTimeInterval: Self.undoSeconds, repeats: false) { _ in
-                Task { @MainActor in HistoryStore.shared.finishDelete(of: id) }
-            }
+            pendingDeletes.push(record, id: record.id)
+            scheduleExpiry()
         } else {
             try? FileManager.default.removeItem(at: record.folder)
         }
         changeCount += 1
     }
 
-    /// Brings back the dictation deleted last, record and recording, where it was by date; nil when its Undo has
-    /// expired or its folder couldn't be moved back.
+    /// Brings back the dictation deleted last, record and recording, where it was by date; nil when there's nothing to
+    /// undo or its folder couldn't be moved back. Each call brings back one, newest first.
     @discardableResult
     func undoDelete() -> DictationRecord? {
-        guard let record = undoable else { return nil }
-        undoTimer?.invalidate()
-        undoTimer = nil
-        undoable = nil
+        guard let entry = pendingDeletes.popNewest() else { return nil }
+        scheduleExpiry()
+        let record = entry.item
         guard DeletedDictations.trash.restore(record.id, to: record.folder) else { return nil }
         if !records.contains(where: { $0.id == record.id }) {
             let index = records.firstIndex(where: { $0.date < record.date }) ?? records.count
@@ -316,14 +319,23 @@ final class HistoryStore: ObservableObject {
         return record
     }
 
-    /// Makes the last delete final: its Undo expired (`id`: the one whose Undo did, so a later delete's isn't cut
-    /// short), or another delete came.
-    func finishDelete(of id: String? = nil) {
-        guard let record = undoable, id == nil || id == record.id else { return }
+    /// Makes final the deletes whose Undo has run out, each at its own deadline; the others keep theirs.
+    func expireDeletes(at now: Date = Date()) {
+        for entry in pendingDeletes.expire(at: now) {
+            DeletedDictations.trash.purge(entry.id)
+        }
+        scheduleExpiry()
+    }
+
+    /// One timer for the earliest pending deadline (at most `undoSeconds` away, should the clock have been set back).
+    private func scheduleExpiry() {
         undoTimer?.invalidate()
         undoTimer = nil
-        undoable = nil
-        DeletedDictations.trash.purge(record.id)
+        guard let deadline = pendingDeletes.nextDeadline else { return }
+        let wait = min(max(deadline.timeIntervalSinceNow, 0.05), Self.undoSeconds)
+        undoTimer = Timer.scheduledTimer(withTimeInterval: wait, repeats: false) { _ in
+            Task { @MainActor in HistoryStore.shared.expireDeletes() }
+        }
     }
 
     /// Encodes the record here, on the main thread, and leaves the writing to `AppDataWrites` (see `WriteQueue`): a

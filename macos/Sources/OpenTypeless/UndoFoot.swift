@@ -97,9 +97,15 @@ final class UndoFootModel: ObservableObject {
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard current != nil, let window, event.window === window,
               event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              event.keyCode == 6 || event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
-        // Typing in a field of the page is undone by its own Undo first.
-        if let text = window.firstResponder as? NSTextView, text.undoManager?.canUndo == true { return event }
+              // By the character, never the key code: layouts move Z around (on AZERTY the ANSI-Z key types W, on
+              // QWERTZ Y), and matching the key would take ⌘W or ⌘Y (WO-79).
+              event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
+        // Typing in a field of the page is undone by its own Undo first, but only while the field holds text: after
+        // Enter adds a term and empties the field, the field editor still has the typing on its undo stack, and ⌘Z
+        // would put the term back into the field instead of undoing the removal (WO-79).
+        if let text = window.firstResponder as? NSTextView, !text.string.isEmpty, text.undoManager?.canUndo == true {
+            return event
+        }
         undo()
         return nil
     }
@@ -178,6 +184,79 @@ private struct UndoFootWindow: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let window { model?.window = window }
+        }
+    }
+}
+
+// MARK: - Page-wide ⌘Z
+
+/// ⌘Z anywhere on a page whose Undo isn't an Undo foot's (WO-79): History's deletes, Providers' removals. A local
+/// monitor, as `UndoFootModel`'s, so it sees the key before the Edit menu's Undo can take it, wherever the focus is on
+/// the page. A text field with text of its own to undo (a search field) keeps ⌘Z. The page sets `undo` and puts
+/// `.pageUndoKeys(_:)` on itself.
+final class PageUndoKeys: ObservableObject {
+    /// The page's window (set by `PageUndoWindow`).
+    fileprivate weak var window: NSWindow?
+    /// Undoes the newest removal; false when there's none (the key then goes on).
+    var undo: (() -> Bool)?
+    private var monitor: Any?
+
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self else { return event }
+            return self.handle(event)
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    private func handle(_ event: NSEvent) -> NSEvent? {
+        guard let window, event.window === window,
+              event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+              // By the character, never the key code: layouts move Z around.
+              event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
+        if let text = window.firstResponder as? NSTextView, !text.string.isEmpty, text.undoManager?.canUndo == true {
+            return event
+        }
+        guard let undo, undo() else { return event }
+        return nil
+    }
+}
+
+extension View {
+    /// ⌘Z for a page's own Undo (WO-79): finds the page's window, listens while the page shows.
+    func pageUndoKeys(_ keys: PageUndoKeys) -> some View {
+        background(PageUndoWindow(keys: keys))
+            .onAppear { keys.start() }
+            .onDisappear { keys.stop() }
+    }
+}
+
+/// Finds the window a page is in, for its ⌘Z.
+private struct PageUndoWindow: NSViewRepresentable {
+    let keys: PageUndoKeys
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.keys = keys
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        probe.keys = keys
+        if let window = probe.window { keys.window = window }
+    }
+
+    final class Probe: NSView {
+        weak var keys: PageUndoKeys?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window { keys?.window = window }
         }
     }
 }

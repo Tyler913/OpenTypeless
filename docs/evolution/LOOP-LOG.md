@@ -116,3 +116,17 @@ Version: **3.3.0** (a new feature, UI touch-ups).
 | WO-71 | Providers › Remove has a 10 s Undo, the key is deleted only after it; API Key and Base URL aligned; "Paste your API key" placeholder; a saved key shown as "•••• 3f9a ✓ Saved" | fix |
 
 Version: **3.4.0** (Undo across the app, keyboard History, fixes).
+
+3.4.0 merged as PR 103 (Dec 20). WO-74 (early clean-up while recording) is held on `claude/wo-74`: it only helps when a
+provider limits concurrent requests (4.5 s → 1.8 s in the test, no change otherwise) and it changes how every long
+transcript is split, so it waits for the long-dictation eval (WO-73, needs an OpenRouter key).
+
+## 3.4.1 (PR 104): Judge 14b fixes
+
+Judge 14b scored 3.4.0 at macOS 8.50 / Windows 8.29 (`reviews/round-14b-judge.md`) and found a data loss.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-79 | History deletes stack: a second delete no longer makes the first permanent, each has its own 8 s, Undo restores newest first; Windows ignores Delete auto-repeat (holding Delete wiped several); a dictation being recorded or processed can't be deleted; ⌘Z by character, not key position (⌘W on AZERTY/QWERTZ was swallowed); ⌘Z after adding a term undoes the removal; History and Providers take ⌘Z / Ctrl+Z page-wide; picking a provider whose removal is pending cancels it; Windows Providers swaps one row instead of redrawing; Windows Undo glyph drawn | fix |
+
+Version: **3.4.1**.

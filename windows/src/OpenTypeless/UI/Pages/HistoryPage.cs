@@ -156,6 +156,8 @@ public sealed class HistoryPage : PageBase
     /// the bar's acrylic; the empty state builds its own (<see cref="UndoBar"/>).
     /// </summary>
     private readonly Border _undoBar;
+    /// <summary>The bar's message: "Dictation deleted", or "3 dictations deleted" while several can come back (WO-79).</summary>
+    private readonly TextBlock _undoText;
     /// <summary>A dialog is open (one at a time: a second ShowAsync while one is open would throw).</summary>
     private bool _confirming;
     private string? _selection;
@@ -194,6 +196,7 @@ public sealed class HistoryPage : PageBase
         _list.ContainerContentChanging += OnContainerContentChanging;
         _list.SelectionChanged += OnSelectionChanged;
         InstallListKeys();
+        InstallUndoKeys();
         // The selected entry on the control's fill (round 11), no card; its corners are set on each row.
         var selectedFill = Sheet.ControlFillBrush;
         _list.Resources["ListViewItemBackgroundSelected"] = selectedFill;
@@ -220,7 +223,7 @@ public sealed class HistoryPage : PageBase
         var footer = Footer();
         Grid.SetRow(footer, 2);
         listPane.Children.Add(footer);
-        _undoBar = UndoBar();
+        _undoBar = UndoBar(out _undoText);
         // Over the detail's bar (its 40 and the 16 under it) and 8 above it.
         _undoBar.Margin = new Thickness(Space.L, 0, Space.L, BarBand + Space.S);
         _detailCard.Child = new Grid { Children = { _detailHost, _undoBar } };
@@ -767,7 +770,7 @@ public sealed class HistoryPage : PageBase
         // (History's change then builds this again without it).
         if (ShowsUndo && _content.Content is FrameworkElement empty)
         {
-            var undo = UndoBar();
+            var undo = UndoBar(out _);
             undo.Margin = new Thickness(0, 0, 0, Space.L);
             _content.Content = new Grid { Children = { empty, undo } };
         }
@@ -798,9 +801,11 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>
     /// The list from the keyboard while it has the focus (WO-69), besides what a ListView does itself (↑/↓, Home/End,
-    /// Page Up/Down): Delete or Backspace deletes the selected dictation (with Undo; Ctrl+Z undoes), Ctrl+C copies its
-    /// text, Space plays or pauses its recording. Read before the list's items see the key (Space would select), and only
-    /// while the focus is in the list, so Ctrl+C in the search box or in the detail's text copies what is selected there.
+    /// Page Up/Down): Delete or Backspace deletes the selected dictation (with Undo; Ctrl+Z undoes, page-wide, see
+    /// <see cref="InstallUndoKeys"/>), Ctrl+C copies its text, Space plays or pauses its recording. Read before the list's
+    /// items see the key (Space would select), and only while the focus is in the list, so Ctrl+C in the search box or in
+    /// the detail's text copies what is selected there. A key held down repeats: only its first press counts for Delete
+    /// and Backspace, or holding it would delete a run of dictations (WO-79).
     /// </summary>
     private void InstallListKeys()
     {
@@ -812,21 +817,38 @@ public sealed class HistoryPage : PageBase
             switch (e.Key)
             {
                 case Windows.System.VirtualKey.Delete or Windows.System.VirtualKey.Back:
-                    DeleteWithUndo(selected);
+                    // The key's auto-repeat: taken, and nothing deleted.
+                    if (!e.KeyStatus.WasKeyDown) DeleteWithUndo(selected);
                     e.Handled = true;
                     break;
                 case Windows.System.VirtualKey.C when control:
                     if (selected.OutputText.Length > 0) TextInserter.CopyToClipboard(selected.OutputText);
                     e.Handled = true;
                     break;
-                case Windows.System.VirtualKey.Z when control:
-                    e.Handled = UndoDelete();
-                    break;
                 case Windows.System.VirtualKey.Space when !control:
                     Play(selected);
                     e.Handled = true;
                     break;
             }
+        };
+    }
+
+    /// <summary>
+    /// Ctrl+Z anywhere on the page while a delete can be undone (WO-79), not only with the list focused: after the detail
+    /// bar's Delete button too. Read on the way down to the focused element, so only one Undo runs per press; a text box
+    /// with the focus keeps Ctrl+Z for its own typing, as the Undo foot's does, and a held Ctrl+Z undoes once.
+    /// </summary>
+    private void InstallUndoKeys()
+    {
+        PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Z || _history.Undoable is null) return;
+            static bool Down(Windows.System.VirtualKey key) =>
+                Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (!Down(Windows.System.VirtualKey.Control) || Down(Windows.System.VirtualKey.Shift) || Down(Windows.System.VirtualKey.Menu)) return;
+            if (XamlRoot != null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox) return;
+            args.Handled = true;
+            if (!args.KeyStatus.WasKeyDown) UndoDelete();
         };
     }
 
@@ -846,7 +868,8 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private void DeleteWithUndo(DictationRecord record)
     {
-        if (_files.IsActive(record.Id)) return;
+        // Not the dictation still recording or processing (a retry included): its run would save it back (WO-79).
+        if (_files.IsActive(record.Id) || _controller.IsWorkingOn(record.Id)) return;
         var records = Filtered;
         var index = records.FindIndex(r => r.Id == record.Id);
         _selection = index < 0 ? null
@@ -857,7 +880,10 @@ public sealed class HistoryPage : PageBase
         if (listHadFocus) DispatcherQueue.TryEnqueue(FocusSelectedEntry);
     }
 
-    /// <summary>Undo: the dictation deleted last comes back, record and recording, and is selected again.</summary>
+    /// <summary>
+    /// Undo: the dictation deleted last comes back, record and recording, and is selected again. With several deletes
+    /// pending, each Undo brings back one, newest first (WO-79).
+    /// </summary>
     private bool UndoDelete()
     {
         if (_history.Undoable is not { } deleted) return false;
@@ -892,10 +918,23 @@ public sealed class HistoryPage : PageBase
         return false;
     }
 
-    /// <summary>"Dictation deleted · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
-    private Border UndoBar()
+    /// <summary>"Dictation deleted", or "3 dictations deleted" while several deletes can be undone (WO-79).</summary>
+    private string UndoMessage
     {
-        var text = Ui.Text(L("听写已删除", "Dictation deleted"), TextRole.Body, Sheet.SecondaryBrush);
+        get
+        {
+            var count = _history.UndoableCount;
+            if (count <= 1) return L("听写已删除", "Dictation deleted");
+            var n = UsageFormat.Count(count);
+            return L($"已删除 {n} 条听写", $"{n} dictations deleted");
+        }
+    }
+
+    /// <summary>"Dictation deleted · Undo" in the floating bar's acrylic, hidden until a delete can be undone.</summary>
+    private Border UndoBar(out TextBlock message)
+    {
+        var text = Ui.Text(UndoMessage, TextRole.Body, Sheet.SecondaryBrush);
+        message = text;
         text.VerticalAlignment = VerticalAlignment.Center;
         text.MaxLines = 1;
         text.Margin = new Thickness(Space.S, 0, Space.XS, 0);
@@ -913,7 +952,11 @@ public sealed class HistoryPage : PageBase
     /// <summary>Whether a delete can be undone now (or a snapshot shows that it can).</summary>
     private bool ShowsUndo => _history.Undoable != null || UISnapshots.HistoryDeleted;
 
-    private void RefreshUndo() => _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
+    private void RefreshUndo()
+    {
+        _undoText.Text = UndoMessage;
+        _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -1789,7 +1832,12 @@ public sealed class HistoryPage : PageBase
             leading.InvalidateMeasure();
         }
         buttons.Children.Add(leading);
-        var delete = new Button { Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)), IsEnabled = !active };
+        var delete = new Button
+        {
+            Content = Ui.Icon(Glyphs.Delete, IconSize.Medium, Palette.Brush(Tint.Red)),
+            // Nor while it's the dictation being recorded or processed (WO-79).
+            IsEnabled = !active && !_controller.IsWorkingOn(record.Id),
+        };
         FloatingActionBar.Quiet(delete);
         delete.Padding = RowAction.ButtonPadding;
         Ui.Label(delete, L("删除", "Delete"));

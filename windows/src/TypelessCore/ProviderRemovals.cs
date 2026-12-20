@@ -42,6 +42,19 @@ public sealed class PendingRemovals
         }
     }
 
+    /// <summary>The removal made last (the latest deadline; by name between equal ones): what Ctrl+Z brings back (WO-79).</summary>
+    public string? Newest
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _deadlines.Count == 0 ? null
+                    : _deadlines.OrderBy(d => d.Value).ThenBy(d => d.Key, StringComparer.Ordinal).Last().Key;
+            }
+        }
+    }
+
     /// <summary>Removes <paramref name="provider"/> at <paramref name="now"/>, forgotten <see cref="UndoWindow"/> later. Removing it again doesn't move its time.</summary>
     public void Add(string provider, DateTimeOffset now)
     {

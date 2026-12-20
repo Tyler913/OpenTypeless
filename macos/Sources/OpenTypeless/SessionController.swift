@@ -108,6 +108,9 @@ final class SessionController: ObservableObject {
     private var pipeline: TranscriptionPipeline?
     private var writer: WAVFileWriter?
     private var record: DictationRecord?
+    /// Whether `id` is the dictation being recorded or processed right now, a retry included: History mustn't delete it,
+    /// since the run's next save would write it back half-deleted (WO-79).
+    func isWorking(on id: String) -> Bool { state != .idle && record?.id == id }
     /// What the running dictation goes by: the global settings with the profile of the app it was started in, taken once
     /// when it started (see DictationSettings).
     private var dictationSettings: DictationSettings?

@@ -26,6 +26,11 @@ public struct PendingRemovals: Equatable, Sendable {
     /// The first time a removal is due, for the timer that carries it out.
     public var nextDeadline: Date? { deadlines.values.min() }
 
+    /// The removal made last (the latest deadline; by name between equal ones): what ⌘Z brings back (WO-79).
+    public var newest: String? {
+        deadlines.max { $0.value != $1.value ? $0.value < $1.value : $0.key < $1.key }?.key
+    }
+
     /// Removes `provider` at `now`, forgotten `undoWindow` later. Removing it again doesn't move its time.
     public mutating func add(_ provider: String, at now: Date) {
         guard deadlines[provider] == nil else { return }

@@ -28,6 +28,8 @@ struct HistoryPage: View {
     @StateObject private var comparisons = CleanupComparisons()
     /// What the search field finds, searched off the main thread (WO-56).
     @StateObject private var search = HistorySearch()
+    /// ⌘Z anywhere on the page while a delete can be undone, not only with the list focused (WO-79).
+    @StateObject private var undoKeys = PageUndoKeys()
 
     var body: some View {
         // Filtered once per update: every row needs the selection, and searching compares every record's text.
@@ -129,7 +131,15 @@ struct HistoryPage: View {
         .onChange(of: settings.historyRetention) { history.applyRetention() }
         // The search's index follows the records (folding only what changed), from when the page opens, so the first
         // keystroke doesn't wait for every dictation to be folded.
-        .onAppear { search.index(history.records) }
+        .onAppear {
+            search.index(history.records)
+            undoKeys.undo = {
+                guard self.history.undoable != nil else { return false }
+                self.undoDelete()
+                return true
+            }
+        }
+        .pageUndoKeys(undoKeys)
         .onChange(of: history.records) {
             search.index(history.records)
             if search.isActive { search.find(query, debounced: false) }
@@ -535,7 +545,8 @@ struct HistoryPage: View {
     /// for `HistoryStore.undoSeconds`, and the one below it (or above, at the end) is selected. A file still being
     /// transcribed is cancelled first, from its own Cancel.
     private func deleteWithUndo(_ record: DictationRecord, in records: [DictationRecord]) {
-        guard !files.isActive(record.id) else { return }
+        // Not the dictation still recording or processing (a retry included): its run would save it back (WO-79).
+        guard !files.isActive(record.id), !controller.isWorking(on: record.id) else { return }
         var next: DictationRecord.ID?
         if let index = records.firstIndex(where: { $0.id == record.id }) {
             next = index + 1 < records.count ? records[index + 1].id : index > 0 ? records[index - 1].id : nil
@@ -544,16 +555,25 @@ struct HistoryPage: View {
         selection = next
     }
 
-    /// Undo: the dictation deleted last comes back, record and recording, and is selected again.
+    /// Undo: the dictation deleted last comes back, record and recording, and is selected again. With several deletes
+    /// pending, each Undo brings back one, newest first (WO-79).
     private func undoDelete() {
         if let record = history.undoDelete() { selection = record.id }
     }
 
-    /// "Dictation deleted · Undo" while the last delete can be undone, in the floating bar's glass.
+    /// "Dictation deleted · Undo" while a delete can be undone, in the floating bar's glass; "3 dictations deleted ·
+    /// Undo" while several can (WO-79).
+    private var undoMessage: String {
+        let count = history.undoableCount
+        guard count > 1 else { return L("听写已删除", "Dictation deleted") }
+        let n = UsageFormat.count(count)
+        return L("已删除 \(n) 条听写", "\(n) dictations deleted")
+    }
+
     @ViewBuilder private var undoNote: some View {
         if history.undoable != nil || UISnapshots.historyDeleted {
             FloatingActionBar {
-                Text(L("听写已删除", "Dictation deleted"))
+                Text(undoMessage)
                     .textStyle(.body)
                     .foregroundStyle(Sheet.secondary)
                     .lineLimit(1)
@@ -1009,7 +1029,7 @@ private struct HistoryDetail: View {
                 .symbolRenderingMode(.monochrome)
                 .foregroundStyle(Self.deleteRed)
         }
-            .disabled(files.isActive(record.id))
+            .disabled(files.isActive(record.id) || controller.isWorking(on: record.id))
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
             .fixedSize()

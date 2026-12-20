@@ -26,6 +26,17 @@ public sealed class ProvidersPage : PageBase
     private readonly HashSet<ProviderId> _expanded;
     /// <summary>Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.</summary>
     private readonly HashSet<ProviderId> _shown;
+    /// <summary>
+    /// Each listed provider's place on the page, holding its row or its "Removed … · Undo" notice (WO-79): a removal, its
+    /// Undo or its time running out swaps only that place's content, so a field being typed in elsewhere on the page keeps
+    /// its focus and caret.
+    /// </summary>
+    private readonly Dictionary<ProviderId, Border> _slots = new();
+    /// <summary>The providers whose place shows the removed notice now.</summary>
+    private readonly HashSet<ProviderId> _drawnPending = new();
+    private BoundedList? _yourList;
+    private SheetColumns? _columns;
+    private CardSection? _addSection;
 
     public ProvidersPage(SettingsWindow window) : base(SettingsPage.Providers, help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
@@ -42,6 +53,27 @@ public sealed class ProvidersPage : PageBase
         _shown = ProviderIdExtensions.All.Where(_settings.IsSetUp).Concat(UISnapshots.CrowdedProviders).ToHashSet();
         Render();
         _settings.PropertyChanged += OnSettingsChanged;
+        InstallUndoKeys();
+    }
+
+    /// <summary>
+    /// Ctrl+Z on the page brings back the provider removed last while its Undo stands (WO-79), as the notice's Undo does.
+    /// A text box with the focus keeps Ctrl+Z for its own typing; a held Ctrl+Z undoes once.
+    /// </summary>
+    private void InstallUndoKeys()
+    {
+        PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key != Windows.System.VirtualKey.Z || _settings.NewestPendingRemoval is not { } newest) return;
+            static bool Down(Windows.System.VirtualKey key) =>
+                Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+            if (!Down(Windows.System.VirtualKey.Control) || Down(Windows.System.VirtualKey.Shift) || Down(Windows.System.VirtualKey.Menu)) return;
+            if (XamlRoot != null && Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) is TextBox or RichEditBox or PasswordBox) return;
+            args.Handled = true;
+            if (args.KeyStatus.WasKeyDown) return;
+            _shown.Add(newest);
+            _settings.UndoRemoval(newest);
+        };
     }
 
     protected override void OnClosed() => _settings.PropertyChanged -= OnSettingsChanged;
@@ -49,8 +81,9 @@ public sealed class ProvidersPage : PageBase
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e) =>
         DispatcherQueue.TryEnqueue(() =>
         {
-            // A removal, its Undo or its time running out (WO-71): the notice comes or goes, in the provider's place.
-            if (e.PropertyName == "PendingRemovals") Render();
+            // A removal, its Undo or its time running out (WO-71): the notice comes or goes, in the provider's place only
+            // (WO-79), not the whole page.
+            if (e.PropertyName == "PendingRemovals") ApplyRemovals();
             else _rows.ForEach(r => r.RefreshHeader());
         });
 
@@ -76,40 +109,45 @@ public sealed class ProvidersPage : PageBase
         return true;
     }
 
+    /// <summary>
+    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those just
+    /// removed whose Undo still stands, in their place (WO-71).
+    /// </summary>
+    private List<ProviderId> Listed() => ProviderIdExtensions.All
+        .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p))
+        .ToList();
+
+    /// <summary>The providers not on the page yet, in the Add menu's order: by what they do, then as listed.</summary>
+    private static List<ProviderId> Available(List<ProviderId> listed) => Enum.GetValues<ProviderGroup>()
+        .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !listed.Contains(p)))
+        .ToList();
+
     private void Render(ProviderId? focus = null)
     {
         Body.Children.Clear();
         _rows.Clear();
-        // OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those
-        // just removed whose Undo still stands, in their place (WO-71).
-        var listed = ProviderIdExtensions.All
-            .Where(p => p == ProviderId.OpenRouter || _shown.Contains(p) || _settings.IsSetUp(p) || _settings.IsPendingRemoval(p))
-            .ToList();
+        _slots.Clear();
+        _drawnPending.Clear();
+        var listed = Listed();
 
         // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
         var columns = new SheetColumns();
+        _columns = columns;
         // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
         // keeps its proportions however many providers there are. Yours open in place: room for one open (as macOS).
         var yours = new CardSection { Title = YourProvidersTitle };
         var yourList = new BoundedList(SearchPrompt, BoundedList.TallMaxHeight);
+        _yourList = yourList;
         foreach (var id in listed.Where(p => p.Group() != ProviderGroup.Local))
         {
-            if (_settings.IsPendingRemoval(id))
-            {
-                yourList.Add(RemovedRow(id), SearchText(id));
-                continue;
-            }
-            var row = Row(id, focus);
-            yourList.Add(row, SearchText(id));
-            if (focus == id) yourList.Reveal(row);
+            var slot = Slot(id, focus);
+            yourList.Add(slot, SearchText(id));
+            if (focus == id) yourList.Reveal(slot);
         }
         yours.Body.Add(yourList);
         columns.Left.Add(yours);
 
-        // The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
-        var available = Enum.GetValues<ProviderGroup>()
-            .SelectMany(group => ProviderIdExtensions.All.Where(p => p.Group() == group && !listed.Contains(p)))
-            .ToList();
+        var available = Available(listed);
         Accessory = available.Count > 0 ? AddMenu(available) : null;
 
         // On this computer or your own server: on-device recognition, the local providers set up, then the local ones not
@@ -118,22 +156,94 @@ public sealed class ProvidersPage : PageBase
         local.Body.Add(OnDeviceRow());
         foreach (var id in listed.Where(p => p.Group() == ProviderGroup.Local))
         {
-            local.Body.Add(_settings.IsPendingRemoval(id) ? RemovedRow(id) : (UIElement)Row(id, focus));
+            local.Body.Add(Slot(id, focus));
         }
         foreach (var id in available.Where(p => p.Group() == ProviderGroup.Local)) local.Body.Add(AddRow(id));
         columns.Left.Add(local);
 
         // The cloud providers not set up yet, a row each with Add.
-        var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
-        if (cloud.Count > 0)
-        {
-            var add = new CardSection { Title = UiLines.AddProvider };
-            var addList = new BoundedList(SearchPrompt);
-            foreach (var id in cloud) addList.Add(AddRow(id), SearchText(id));
-            add.Body.Add(addList);
-            columns.Right.Add(add);
-        }
+        _addSection = AddSection(available);
+        if (_addSection != null) columns.Right.Add(_addSection);
         UseColumns(columns);
+    }
+
+    /// <summary>The cloud providers not set up yet, a row each with Add; null when there are none.</summary>
+    private CardSection? AddSection(List<ProviderId> available)
+    {
+        var cloud = available.Where(p => p.Group() != ProviderGroup.Local).ToList();
+        if (cloud.Count == 0) return null;
+        var add = new CardSection { Title = UiLines.AddProvider };
+        var addList = new BoundedList(SearchPrompt);
+        foreach (var id in cloud) addList.Add(AddRow(id), SearchText(id));
+        add.Body.Add(addList);
+        return add;
+    }
+
+    /// <summary>A listed provider's place: its row, or its removed notice while its Undo stands.</summary>
+    private Border Slot(ProviderId id, ProviderId? focus)
+    {
+        var pending = _settings.IsPendingRemoval(id);
+        var slot = new Border { Child = pending ? RemovedRow(id) : (UIElement)Row(id, focus) };
+        if (pending) _drawnPending.Add(id);
+        _slots[id] = slot;
+        return slot;
+    }
+
+    /// <summary>Puts <paramref name="content"/> in <paramref name="slot"/>, in the sheet's look, letting go of the row it held.</summary>
+    private void Swap(Border slot, UIElement content)
+    {
+        if (slot.Child is ProviderRow old) _rows.Remove(old);
+        slot.Child = content;
+        CardRow.UseSheetLook(content);
+    }
+
+    /// <summary>
+    /// A removal, its Undo or its time running out, in place (WO-79): only the provider's own place changes, and the Add
+    /// section on the right when one goes back under it. A removal this page didn't draw draws the page again.
+    /// </summary>
+    private void ApplyRemovals()
+    {
+        if (ProviderIdExtensions.All.Any(p => _settings.IsPendingRemoval(p) && !_slots.ContainsKey(p)))
+        {
+            Render();
+            return;
+        }
+        var expired = false;
+        foreach (var (id, slot) in _slots.ToList())
+        {
+            var pending = _settings.IsPendingRemoval(id);
+            if (pending == _drawnPending.Contains(id)) continue;
+            if (pending)
+            {
+                Swap(slot, RemovedRow(id));
+                _drawnPending.Add(id);
+                continue;
+            }
+            _drawnPending.Remove(id);
+            if (id == ProviderId.OpenRouter || _shown.Contains(id) || _settings.IsSetUp(id))
+            {
+                // Undone: the row again, as it was.
+                Swap(slot, Row(id, null));
+                continue;
+            }
+            // Its Undo ran out: the notice goes, and the provider is offered under Add again.
+            _slots.Remove(id);
+            expired = true;
+            if (id.Group() == ProviderGroup.Local) Swap(slot, AddRow(id));
+            else _yourList?.Remove(slot);
+        }
+        if (expired) RefreshAddSection();
+    }
+
+    /// <summary>The Add menu and the Add section again, for a provider whose removal ran out.</summary>
+    private void RefreshAddSection()
+    {
+        var available = Available(Listed());
+        Accessory = available.Count > 0 ? AddMenu(available) : null;
+        if (_columns == null) return;
+        if (_addSection != null) _columns.Right.Remove(_addSection);
+        _addSection = AddSection(available);
+        if (_addSection != null) _columns.Right.Add(_addSection);
     }
 
     private ProviderRow Row(ProviderId id, ProviderId? focus)
@@ -177,6 +287,7 @@ public sealed class ProvidersPage : PageBase
             _shown.Add(id);
             _settings.UndoRemoval(id);
         });
+        ToolTipService.SetToolTip(undo, L("撤销（Ctrl+Z）", "Undo (Ctrl+Z)"));
         var grid = new Grid { ColumnSpacing = Space.M, MinHeight = Sheet.RowMinHeight, Padding = new Thickness(0, Space.S, 0, Space.S) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

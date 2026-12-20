@@ -336,15 +336,26 @@ public sealed class HistoryStore
         Changed?.Invoke();
     }
 
-    /// <summary>How long a delete can be undone.</summary>
-    public static readonly TimeSpan UndoTime = TimeSpan.FromSeconds(8);
+    /// <summary>
+    /// How long a delete can be undone. A property, not a static field: <see cref="Shared"/> is made by the type's static
+    /// initializer before a field declared down here would be set, and the stack below reads this while it's made.
+    /// </summary>
+    public static TimeSpan UndoTime => TimeSpan.FromSeconds(8);
 
     /// <summary>
-    /// The dictation deleted last, while its Undo lasts (WO-69): its folder waits in <see cref="DeletedDictations.Trash"/>
-    /// until then. One at a time: another delete makes the one before it final.
+    /// The dictations deleted while their Undo lasts (WO-69, WO-79): each one's folder waits in
+    /// <see cref="DeletedDictations.Trash"/> until its own deadline, so a second delete (or a held Delete key) never makes
+    /// an earlier one final. Undo brings back the newest first. UI thread only.
     /// </summary>
-    public DictationRecord? Undoable { get; private set; }
+    private readonly PendingDeletes<DictationRecord> _pendingDeletes = new(UndoTime);
+    /// <summary>Fires at the earliest pending deadline; made on the UI thread at the first delete.</summary>
     private DispatcherQueueTimer? _undoTimer;
+
+    /// <summary>The dictation Undo brings back next; null when there's nothing to undo.</summary>
+    public DictationRecord? Undoable => _pendingDeletes.Newest?.Item;
+
+    /// <summary>How many deletes can still be undone.</summary>
+    public int UndoableCount => _pendingDeletes.Count;
 
     /// <summary>
     /// History's Delete: takes the dictation off History at once. Its folder (record and recording) is moved to the
@@ -354,23 +365,14 @@ public sealed class HistoryStore
     public void DeleteWithUndo(DictationRecord record)
     {
         RecordingPlayer.Shared.Stop(record.Id);
-        FinishDelete(notify: false);
         _records.RemoveAll(r => r.Id == record.Id);
         // A save still waiting would write the record back into a folder of its own.
         AppDataWrites.Queue.Cancel(record.Folder);
         _audioSizes.Remove(record.Id);
         if (DeletedDictations.Trash.Put(record.Folder))
         {
-            Undoable = record.Copy();
-            if (_undoTimer == null && DispatcherQueue.GetForCurrentThread() is { } queue)
-            {
-                _undoTimer = queue.CreateTimer();
-                _undoTimer.IsRepeating = false;
-                _undoTimer.Interval = UndoTime;
-                _undoTimer.Tick += (_, _) => FinishDelete(notify: true);
-            }
-            _undoTimer?.Stop();
-            _undoTimer?.Start();
+            _pendingDeletes.Push(record.Copy(), record.Id, DateTimeOffset.Now);
+            ScheduleExpiry();
         }
         else
         {
@@ -380,14 +382,14 @@ public sealed class HistoryStore
     }
 
     /// <summary>
-    /// Brings back the dictation deleted last, record and recording, where it was by date; null when its Undo has expired
-    /// or its folder couldn't be moved back.
+    /// Brings back the dictation deleted last, record and recording, where it was by date; null when there's nothing to
+    /// undo or its folder couldn't be moved back. Each call brings back one, newest first.
     /// </summary>
     public DictationRecord? UndoDelete()
     {
-        if (Undoable is not { } record) return null;
-        _undoTimer?.Stop();
-        Undoable = null;
+        if (_pendingDeletes.PopNewest() is not { } entry) return null;
+        ScheduleExpiry();
+        var record = entry.Item;
         if (!DeletedDictations.Trash.Restore(record.Id, record.Folder))
         {
             Changed?.Invoke();
@@ -404,15 +406,33 @@ public sealed class HistoryStore
         return record.Copy();
     }
 
-    /// <summary>Makes the last delete final: its Undo expired, or another delete came.</summary>
-    private void FinishDelete(bool notify)
+    /// <summary>Makes final the deletes whose Undo has run out, each at its own deadline; the others keep theirs.</summary>
+    private void ExpireDeletes()
+    {
+        var expired = _pendingDeletes.Expire(DateTimeOffset.Now);
+        foreach (var gone in expired) DeletedDictations.Trash.Purge(gone.Id);
+        ScheduleExpiry();
+        // The Undo bar goes, or counts one fewer.
+        if (expired.Count > 0) Changed?.Invoke();
+    }
+
+    /// <summary>One timer for the earliest pending deadline (at most <see cref="UndoTime"/> away, should the clock have been set back).</summary>
+    private void ScheduleExpiry()
     {
         _undoTimer?.Stop();
-        if (Undoable is not { } record) return;
-        Undoable = null;
-        DeletedDictations.Trash.Purge(record.Id);
-        // The Undo bar goes.
-        if (notify) Changed?.Invoke();
+        if (_pendingDeletes.NextDeadline is not { } deadline) return;
+        if (_undoTimer == null && DispatcherQueue.GetForCurrentThread() is { } queue)
+        {
+            _undoTimer = queue.CreateTimer();
+            _undoTimer.IsRepeating = false;
+            _undoTimer.Tick += (_, _) => ExpireDeletes();
+        }
+        if (_undoTimer == null) return;
+        var wait = deadline - DateTimeOffset.Now;
+        if (wait < TimeSpan.FromMilliseconds(50)) wait = TimeSpan.FromMilliseconds(50);
+        if (wait > UndoTime) wait = UndoTime;
+        _undoTimer.Interval = wait;
+        _undoTimer.Start();
     }
 
     /// <summary>

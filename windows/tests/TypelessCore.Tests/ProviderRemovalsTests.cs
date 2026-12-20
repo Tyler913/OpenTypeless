@@ -62,6 +62,21 @@ public class ProviderRemovalsTests
     }
 
     [Fact]
+    public void UndoKeyBringsBackTheNewestFirst()
+    {
+        var removals = new PendingRemovals();
+        Assert.Null(removals.Newest);
+        removals.Add("groq", Start);
+        removals.Add("openai", Start.AddSeconds(2));
+        Assert.Equal("openai", removals.Newest);
+        Assert.True(removals.Undo("openai"));
+        Assert.Equal("groq", removals.Newest);
+        // Removed at the same moment: by name, so both platforms agree.
+        removals.Add("deepseek", Start);
+        Assert.Equal("groq", removals.Newest);
+    }
+
+    [Fact]
     public void ASavedKeyShowsOnlyItsLastFour()
     {
         Assert.Null(KeyMask.Masked(""));

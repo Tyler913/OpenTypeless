@@ -754,6 +754,12 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     public bool IsPendingRemoval(ProviderId id) => _removals.Contains(id.RawValue());
 
+    /// <summary>The provider removed last whose Undo hasn't run out: what Ctrl+Z on the Providers page brings back (WO-79).</summary>
+    public ProviderId? NewestPendingRemoval =>
+        _removals.Newest is { } newest
+            ? ProviderIdExtensions.All.Cast<ProviderId?>().FirstOrDefault(p => p!.Value.RawValue() == newest)
+            : null;
+
     /// <summary>The timer, set for the first removal due.</summary>
     private void ScheduleRemovals()
     {
@@ -807,6 +813,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
     /// <summary>Switching provider swaps in that provider's default model, since model IDs aren't portable.</summary>
     public void SelectSttProvider(ProviderId id)
     {
+        // A provider whose removal waits keeps its key for the step at once (WO-79), rather than none for up to 10 s.
+        UndoRemoval(id);
         if (id == SttProvider) return;
         SttProvider = id;
         SttModel = id.DefaultSttModel();
@@ -814,6 +822,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     public void SelectPolishProvider(ProviderId id)
     {
+        // A provider whose removal waits keeps its key for the step at once (WO-79), rather than none for up to 10 s.
+        UndoRemoval(id);
         if (id == PolishProvider) return;
         PolishProvider = id;
         PolishModel = id.DefaultChatModel();
@@ -833,6 +843,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     public void SelectSttBackupProvider(ProviderId id)
     {
+        // A provider whose removal waits keeps its key for the step at once (WO-79), rather than none for up to 10 s.
+        UndoRemoval(id);
         if (id == SttBackupProvider) return;
         SttBackupProvider = id;
         SttBackupModel = id.DefaultBackupSttModel();
@@ -852,6 +864,8 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     public void SelectPolishBackupProvider(ProviderId id)
     {
+        // A provider whose removal waits keeps its key for the step at once (WO-79), rather than none for up to 10 s.
+        UndoRemoval(id);
         if (id == PolishBackupProvider) return;
         PolishBackupProvider = id;
         PolishBackupModel = id.DefaultBackupChatModel();

@@ -119,11 +119,12 @@ struct FitProbeLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        for hidden in subviews.dropFirst() {
-            hidden.place(at: bounds.origin, proposal: .zero)
-        }
         guard subviews.count == 3 else { return }
-        let whole = subviews[1].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        // The hidden copies are placed where the text is, at the sizes they are measured at; they draw nothing.
+        let atWidth = ProposedViewSize(width: bounds.width, height: nil)
+        subviews[1].place(at: bounds.origin, proposal: atWidth)
+        subviews[2].place(at: bounds.origin, proposal: .unspecified)
+        let whole = subviews[1].sizeThatFits(atWidth).height
         let wordWidth = subviews[2].sizeThatFits(.unspecified).width
         FitProbe.note(self.token, FitProbe.Entry(text: self.text, word: self.word, width: bounds.width,
                                                  height: bounds.height, whole: whole, wordWidth: wordWidth))

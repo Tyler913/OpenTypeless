@@ -575,15 +575,17 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// A mode tile: its 16 px glyph in its page's hue (filled while on; the lifted hue in Dark, <see cref="Hue.Glyph"/>),
     /// the title in Body on up to two lines (round 9b judge: "Auswahl bear…" in German), the state or chord in Caption on
-    /// one; at least 52 tall, the row growing with a title of two lines. On, it stands on ink at 10 % inside a 2 px ink
-    /// ring, as the onboarding's chosen provider (round 9b judge: the soft selection barely told it from the others);
-    /// off, on the panel's module fill. Narrator reads the title, then On or Off (or Clean-up's strength) and the caption.
+    /// one; at least 52 tall, the row growing with a title of two lines. On, it stands on its page's hue at 13 % with a
+    /// filled check in that hue at its end (round 9b judge: the soft selection alone barely told it from the others); off,
+    /// on the panel's module fill. No ring: a 2 px ink ring read as the keyboard focus (round 13b SF-12, WO-64), except
+    /// in high contrast, where the theme's strong stroke says it. Narrator reads the title, then On or Off (or Clean-up's
+    /// strength) and the caption.
     /// </summary>
     private Button ModeTile(string title, string caption, string glyph, SettingsPage page, bool isOn, bool toggles = true)
     {
         var theme = Brand.ThemeOf(_root);
-        var hue = Brand.HighContrast || PageHue.Rgb(page) is not { } rgb
-            ? PageHue.Brush(page) : new SolidColorBrush(Brand.Rgb(Hue.Glyph(rgb, theme)));
+        var hueColor = Brand.HighContrast || PageHue.Rgb(page) is not { } rgb ? (Windows.UI.Color?)null : Brand.Rgb(Hue.Glyph(rgb, theme));
+        var hue = hueColor is { } shade ? new SolidColorBrush(shade) : PageHue.Brush(page);
         var icon = Ui.Icon(glyph, IconSize.Medium, hue, filled: isOn);
         icon.VerticalAlignment = VerticalAlignment.Center;
         var name = Ui.Text(title, TextRole.Body, wrap: true);
@@ -599,10 +601,22 @@ public sealed class PopoverWindow : Window
         content.Children.Add(icon);
         Grid.SetColumn(text, 1);
         content.Children.Add(text);
-        var onFill = Brand.HighContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : Brand.Brush(Brand.Ink, theme, 0.10);
-        var ring = Brand.HighContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : Brand.InkBrush;
-        // The 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
-        var edge = isOn ? 2 : 1;
+        if (isOn)
+        {
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var check = Ui.Icon(Glyphs.Completed, IconSize.Small, hue, filled: true);
+            check.VerticalAlignment = VerticalAlignment.Center;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(check, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+            Grid.SetColumn(check, 2);
+            content.Children.Add(check);
+        }
+        Brush HueFill(double alpha) => hueColor is { } tint
+            ? new SolidColorBrush(Windows.UI.Color.FromArgb((byte)Math.Round(alpha * 255), tint.R, tint.G, tint.B))
+            : Brand.Brush(Brand.Ink, theme, alpha);
+        var onFill = Brand.HighContrast ? Palette.Theme("ControlFillColorSecondaryBrush") : HueFill(0.13);
+        var ring = Brand.HighContrast ? Palette.Theme("ControlStrongStrokeColorDefaultBrush") : Palette.Theme("CardStrokeColorDefaultBrush");
+        // High contrast's 2 px ring takes a pixel more of the edge, so the padding gives one back and the text doesn't move.
+        var edge = isOn && Brand.HighContrast ? 2 : 1;
         var button = new Button
         {
             Content = content,
@@ -619,9 +633,9 @@ public sealed class PopoverWindow : Window
         };
         if (isOn)
         {
-            // The ring and the ink fill hold under the pointer and while pressed, where the button's own states would
-            // put back the plain stroke and fill.
-            var onHover = Brand.HighContrast ? Palette.Theme("ControlFillColorTertiaryBrush") : Brand.Brush(Brand.Ink, theme, 0.14);
+            // The tint (and high contrast's ring) hold under the pointer and while pressed, where the button's own
+            // states would put back the plain stroke and fill.
+            var onHover = Brand.HighContrast ? Palette.Theme("ControlFillColorTertiaryBrush") : HueFill(0.18);
             button.Resources["ButtonBackgroundPointerOver"] = onHover;
             button.Resources["ButtonBackgroundPressed"] = onFill;
             button.Resources["ButtonBorderBrushPointerOver"] = ring;

@@ -44,3 +44,23 @@ Orders:
 - Every order's claim holds; no regression from 3.0.1. WO-55's new default-size and Windows two-column pictures expose
   shipped bugs: row titles broken per letter beside segmented controls (Windows Send key / Clean up with AI, mac fr),
   Home mode titles cut at 1180. Must-fix: those two, Windows fr narrow spend caption, version bump to 3.1.0.
+
+### What landed in 3.1.0 (PR 100)
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-50 | History compares long dictations: old table up to 2M cells (same output), Hirschberg split above, cap 400M cells (two ~20,000-character texts, ~1 s off the UI thread) | fix |
+| WO-51 | `BoundedList` on both apps: Providers (yours + add), vocabulary, learned terms, snippets, app profiles scroll inside their panel past ~7 rows, with search from 9 rows; `crowded-*` pictures | UI |
+| WO-52 | macOS History Delete visible in light mode; Home spend caption wraps between items; streak shown once; panel Recent rows drop "- " bullets (shared `ListLine`); History retention keeps its subject when narrow | fix |
+| WO-53 | Shortcut footnote under the right section; strike-through only on words; Base URL never clipped mid-glyph; hyphenation and sentence case; Deepgram glyph; ⓘ on Models' Clean-up; Apps bundle ID quieter | fix |
+| WO-54 | Closing sections go under the shorter column (`ColumnBalance`); General re-split; even onboarding cards; Home Activity grid centred | UI |
+| WO-55 | CI pictures: Windows wide really 1600, `default-*` at 1180 × 760 on both, macOS Scratchpad chrome, Windows `trimmed.txt` | CI |
+| WO-56 | History at 10,000 dictations: newest 200 read on the UI thread, the rest in the background; search index off the main thread with debounce (Windows 4 ms a keystroke, macOS ~40 ms) | perf |
+| WO-58 | German uses du everywhere (19 strings); `i18n/check.py` lints the form of address per language | fix |
+| WO-63 | Judge 13b must-fixes: a row's control drops under its title instead of breaking the title per letter (`RowFit`); Home tiles' titles on two lines, 2 × 2 when narrow; fr spend caption; Base URL grows to 360; Get started and provider captions two lines; Spending pinned under Clean-up; one delete glyph | fix |
+| CI fixes | macOS `self.` in UsageStore; Windows History type-initializer deadlock with the parallel read; snapshot summary encoding on Windows; search budget 60 ms | fix |
+
+Version: **3.1.0** (UI fixes and polish, bounded lists, faster History: a minor by the owner's rule).
+
+Next: WO-60 (heard → written pairs, branch `claude/wo-60`, ready) in its own PR; then WO-59 (no-sound warning),
+WO-61 (pause media), WO-57 (long-dictation eval, needs an API key), Judge 13b should-fixes 3, 6, 8, 10–12.

@@ -44,6 +44,8 @@ public sealed class FolderSync
     private Dictionary<string, List<SyncFolder.Item>>? _lastSnapshot;
     private (SyncFolder.Changes Changes, DateTimeOffset At)? _lastChanges;
     private Dictionary<string, Dictionary<string, SyncFolder.Entry>>? _state;
+    /// <summary>Which folder each run read: one that ends after the folder changed is dropped (WO-82).</summary>
+    private readonly SyncFolder.Runs _runs = new();
 
     private FolderSync() { }
 
@@ -89,6 +91,8 @@ public sealed class FolderSync
         _lastChanges = null;
         try
         {
+            // A save still waiting (or being written) can't bring the old folder's state back after this.
+            AppDataWrites.Queue.Cancel(StatePath);
             File.Delete(StatePath);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -99,6 +103,9 @@ public sealed class FolderSync
 
     private void Restart()
     {
+        // A run still reading the folder from before is dropped when it ends.
+        _runs.Restart();
+        _forced = false;
         _watcher?.Dispose();
         _watcher = null;
         _poll?.Stop();
@@ -191,6 +198,7 @@ public sealed class FolderSync
         _running = true;
         var device = _settings.SyncDevice;
         var unreadableSince = _unreadableSince;
+        var ticket = _runs.Begin(folder);
         _ = Task.Run(() =>
         {
             Outcome outcome;
@@ -202,31 +210,40 @@ public sealed class FolderSync
             {
                 outcome = new Outcome(null, StatusKind.Failed, e.Message, unreadableSince);
             }
-            _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot));
+            _dispatcher?.TryEnqueue(() => Finish(outcome, snapshot, ticket));
         });
     }
 
-    private void Finish(Outcome outcome, Dictionary<string, List<SyncFolder.Item>> snapshot)
+    private void Finish(Outcome outcome, Dictionary<string, List<SyncFolder.Item>> snapshot, SyncFolder.Runs.Ticket ticket)
     {
         _running = false;
-        _unreadableSince = outcome.UnreadableSince;
-        if (Folder is null)
+        if (Folder is not { } current)
         {
             SetStatus(StatusKind.Off);
             return;
         }
+        if (!_runs.Accepts(ticket, current))
+        {
+            // Read the folder synced before: its entries (tombstones too) aren't this one's. Nothing is kept; this folder
+            // is synced afresh.
+            _runAgain = false;
+            SyncNow();
+            return;
+        }
+        _unreadableSince = outcome.UnreadableSince;
         if (outcome.Plan is { } plan)
         {
             if (SyncFolder.SameSnapshot(_settings.SyncSnapshot(), snapshot))
             {
                 _settings.ApplySynced(plan.Live, snapshot);
-                _state = plan.Entries;
-                SaveState(plan.Entries);
+                // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
+                _state = plan.State;
+                SaveState(plan.State);
                 _lastSnapshot = _settings.SyncSnapshot();
                 if (!plan.Changes.IsEmpty)
                 {
                     _lastChanges = (plan.Changes, DateTimeOffset.Now);
-                    AppLog.Info("sync", $"{plan.Changes.Added} added, {plan.Changes.Updated} updated, {plan.Changes.Removed} removed");
+                    AppLog.Info("sync", $"{plan.Changes.Added} added, {plan.Changes.Updated} updated, {plan.Changes.Removed} removed, {plan.Changes.OverLimit} over the limit");
                 }
                 SyncedAt = DateTimeOffset.Now;
                 RecentChanges = _lastChanges is { } recent && DateTimeOffset.Now - recent.At < TimeSpan.FromHours(1) ? recent.Changes : null;
@@ -384,19 +401,14 @@ public sealed class FolderSync
         return result;
     }
 
+    /// <summary>
+    /// Saved off the UI thread through the app's one writer (<see cref="AppDataWrites"/>, WO-82): one write at a time, in
+    /// order, and only the newest state still waiting is written, so two syncs close together can't leave the older state
+    /// on disk. Flushed at quit with History's writes.
+    /// </summary>
     private static void SaveState(Dictionary<string, Dictionary<string, SyncFolder.Entry>> entries)
     {
         var text = SyncFolder.Encode(new SyncFolder.SyncFile(entries, new System.Text.Json.Nodes.JsonObject()));
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                SafeFile.WriteAllText(StatePath, text);
-            }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-            {
-                AppLog.Debug("sync", "can't save the sync state: " + e.Message);
-            }
-        });
+        AppDataWrites.Queue.Enqueue(StatePath, System.Text.Encoding.UTF8.GetBytes(text));
     }
 }

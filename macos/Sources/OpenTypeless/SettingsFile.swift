@@ -284,6 +284,9 @@ struct SyncFolderRow: View {
             if changes.added > 0 { parts.append(L("新增 \(changes.added) 项", "\(changes.added) added")) }
             if changes.updated > 0 { parts.append(L("更新 \(changes.updated) 项", "\(changes.updated) updated")) }
             if changes.removed > 0 { parts.append(L("移除 \(changes.removed) 项", "\(changes.removed) removed")) }
+            if changes.overLimit > 0 {
+                parts.append(L("\(changes.overLimit) 个词超出词汇表上限，未添加", "\(changes.overLimit) terms over the limit not added"))
+            }
             let list = parts.joined(separator: L("、", ", "))
             return L("\(when)：\(list)", "\(when): \(list)")
         }

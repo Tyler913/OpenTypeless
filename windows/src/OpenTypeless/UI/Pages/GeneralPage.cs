@@ -413,6 +413,7 @@ public sealed class GeneralPage : PageBase
         if (changes.Added > 0) parts.Add(L($"新增 {changes.Added} 项", $"{changes.Added} added"));
         if (changes.Updated > 0) parts.Add(L($"更新 {changes.Updated} 项", $"{changes.Updated} updated"));
         if (changes.Removed > 0) parts.Add(L($"移除 {changes.Removed} 项", $"{changes.Removed} removed"));
+        if (changes.OverLimit > 0) parts.Add(L($"{changes.OverLimit} 个词超出词汇表上限，未添加", $"{changes.OverLimit} terms over the limit not added"));
         var list = string.Join(L("、", ", "), parts);
         return L($"{when}：{list}", $"{when}: {list}");
     }

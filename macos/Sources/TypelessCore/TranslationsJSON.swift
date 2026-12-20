@@ -8536,6 +8536,15 @@ extension Translations {
     "ru": "Не удалось распознать речь — вопрос не отправлен",
     "fr": "La transcription a échoué — la question n'a pas été envoyée",
     "de": "Transkription fehlgeschlagen – die Frage wurde nicht gesendet"
+  },
+  "{0} terms over the limit not added": {
+    "ja": "上限を超えた {0} 語は追加していません",
+    "ko": "한도를 넘은 {0}개 단어는 추가하지 않음",
+    "es": "{0} términos por encima del límite no añadidos",
+    "pt": "{0} termos acima do limite não adicionados",
+    "ru": "не добавлено сверх лимита: {0}",
+    "fr": "{0} termes au-delà de la limite non ajoutés",
+    "de": "{0} Begriffe über dem Limit nicht hinzugefügt"
   }
 }
 

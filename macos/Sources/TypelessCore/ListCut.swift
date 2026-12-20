@@ -7,7 +7,7 @@ import Foundation
 /// opened in place) is cut wherever it is. The same on Windows (`ListCut`); both test suites read
 /// `testdata/list-cut-cases.json`.
 public enum ListCut {
-    public static let leastPart = 0.35
+    public static let leastPart = 0.45
     public static let mostPart = 0.75
     public static let shownPart = 0.55
 

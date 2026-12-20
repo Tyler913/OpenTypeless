@@ -10,7 +10,7 @@ namespace TypelessCore;
 /// </summary>
 public static class ListCut
 {
-    public const double LeastPart = 0.35;
+    public const double LeastPart = 0.45;
     public const double MostPart = 0.75;
     public const double ShownPart = 0.55;
 

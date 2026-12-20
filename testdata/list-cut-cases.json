@@ -1,5 +1,5 @@
 {
-  "comment": "WO-64: how tall a bounded list shows when its rows go past its most, so the row at the edge is visibly cut (between 35 % and 75 % of it shows, else 55 %). Shared by macos/Tests/TypelessCoreTests/ListCutTests.swift and windows/tests/TypelessCore.Tests/ListCutTests.cs.",
+  "comment": "WO-64: how tall a bounded list shows when its rows go past its most, so the row at the edge is visibly cut (between 45 % and 75 % of it shows, else 55 %; WO-65 raised the least from 35 %, so a 45-pt row is cut through its text, about 13 pt down, not its top padding). Shared by macos/Tests/TypelessCoreTests/ListCutTests.swift and windows/tests/TypelessCore.Tests/ListCutTests.cs.",
   "cases": [
     {"name": "no rows", "rows": [], "max": 340, "height": 0},
     {"name": "fits: the rows' own height", "rows": [48, 48, 48], "max": 340, "height": 144},
@@ -7,10 +7,12 @@
     {"name": "seven rows end on the edge: back to 55 % of the seventh", "rows": [48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48, 48], "max": 340, "height": 314.4},
     {"name": "the edge already halves a row", "rows": [40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40, 40], "max": 340, "height": 340},
     {"name": "the edge shows nearly a whole row", "rows": [49, 49, 49, 49, 49, 49, 49, 49, 49, 49], "max": 340, "height": 320.95},
-    {"name": "mixed heights", "rows": [48, 64, 48, 48, 48, 64, 48, 48], "max": 340, "height": 340},
+    {"name": "mixed heights: 42 % of the seventh would show, back to 55 % of the sixth", "rows": [48, 64, 48, 48, 48, 64, 48, 48], "max": 340, "height": 291.2},
     {"name": "an open row taller than half the list", "rows": [48, 480, 48], "max": 520, "height": 520},
     {"name": "one row taller than the list", "rows": [400], "max": 340, "height": 340},
     {"name": "a tall row before the edge", "rows": [338, 48], "max": 340, "height": 340},
-    {"name": "a tall first row, the next nearly whole", "rows": [300, 48, 48], "max": 340, "height": 326.4}
+    {"name": "a tall first row, the next nearly whole", "rows": [300, 48, 48], "max": 340, "height": 326.4},
+    {"name": "vocabulary: 16 pt of a 45-pt row is only its padding, so the row before is cut through its text", "rows": [50, 50, 45, 45, 45, 45, 45, 45, 45, 45, 45, 45], "max": 340, "height": 304.75},
+    {"name": "vocabulary: the edge at 47 % of a 45-pt row cuts its text", "rows": [50, 50, 45, 45, 45, 45, 45, 45, 45, 45], "max": 346, "height": 346}
   ]
 }

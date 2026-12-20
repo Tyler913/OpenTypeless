@@ -177,8 +177,11 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
         # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
-        # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75).
-        self.assertEqual(len(expected_files("en")), 63)
+        # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75), 67 with Ask and
+        # sync switched on (WO-84: Shortcut, History, General and the panel), off screen only.
+        self.assertEqual(len(expected_files("en")), 67)
+        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png"}
+        self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         self.assertEqual(len(resized), 34)
@@ -186,7 +189,7 @@ class SnapshotChecks(unittest.TestCase):
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | LIVE_OPENING
+                         expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         self.assertEqual(len(inventory("en", live=True)), 42)  # no name twice

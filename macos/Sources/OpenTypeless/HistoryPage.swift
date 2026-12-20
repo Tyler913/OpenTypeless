@@ -43,6 +43,12 @@ struct HistoryPage: View {
                 if history.records.isEmpty {
                     emptyState
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        // The last dictation deleted can still come back (WO-69).
+                        .overlay(alignment: .bottom) {
+                            undoNote
+                                .padding(.bottom, Space.l)
+                                .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
+                        }
                 } else {
                     let selected = selectedID(in: records)
                     HistoryPanes {
@@ -56,7 +62,7 @@ struct HistoryPage: View {
                         ZStack {
                             if let record = records.first(where: { $0.id == selected }) {
                                 HistoryDetail(record: record, controller: controller, history: history, files: files,
-                                              comparisons: comparisons)
+                                              comparisons: comparisons) { deleteWithUndo(record, in: records) }
                                     .id(record.id)
                                     .transition(.opacity)
                             } else {
@@ -65,6 +71,13 @@ struct HistoryPage: View {
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .animation(Motion.reduced ? nil : Motion.standard, value: selected)
+                        // "Dictation deleted · Undo" just above the detail's floating bar (its 40 and the 16 under it),
+                        // while the delete can be undone (WO-69).
+                        .overlay(alignment: .bottom) {
+                            undoNote
+                                .padding(.bottom, Space.l + FloatingActionBarMetrics.item + 2 * Space.xs + Space.s)
+                                .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
+                        }
                         .clipped()
                         .overlay(alignment: .leading) {
                             Rectangle().fill(Sheet.hairline).frame(width: 1).accessibilityHidden(true)
@@ -289,6 +302,8 @@ struct HistoryPage: View {
 
     /// ⌘F on this page (the settings window's Find…) puts the focus here, rather than in the sidebar's settings search.
     @FocusState private var searchFocused: Bool
+    /// The list has the keyboard (WO-69): clicked, or ⌘↓ / Esc from the search field. ↑/↓ then move the selection.
+    @FocusState private var listFocused: Bool
 
     private var searchField: some View {
         HStack(spacing: Space.s) {
@@ -297,6 +312,15 @@ struct HistoryPage: View {
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 .onReceive(NotificationCenter.default.publisher(for: .historySearchFocus)) { _ in searchFocused = true }
+                // Esc clears the search and gives the keyboard back to the list; ⌘↓ (or ↓) goes to the list (WO-69).
+                .onExitCommand {
+                    query = ""
+                    listFocused = true
+                }
+                .onKeyPress(.downArrow, phases: .down) { _ in
+                    listFocused = true
+                    return .handled
+                }
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                     .buttonStyle(.plain)
@@ -429,51 +453,185 @@ struct HistoryPage: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    ForEach(sections) { section in
-                        Section {
-                            // A hairline on top of every entry, the first's under the day's label, as a sheet's rows.
-                            ForEach(section.records) { record in
-                                // The hairline on the column's edge; the entry's fill (selected, under the pointer)
-                                // reaches 8 past it on each side, as a sheet's landed row does (round 11a).
-                                VStack(spacing: 0) {
-                                    SheetHairline()
-                                    HistoryRow(record: record, progress: files.progress[record.id],
-                                               selected: record.id == selected) { selection = record.id }
-                                        .padding(.horizontal, -Space.s)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                        ForEach(sections) { section in
+                            Section {
+                                // A hairline on top of every entry, the first's under the day's label, as a sheet's rows.
+                                ForEach(section.records) { record in
+                                    // The hairline on the column's edge; the entry's fill (selected, under the pointer)
+                                    // reaches 8 past it on each side, as a sheet's landed row does (round 11a).
+                                    VStack(spacing: 0) {
+                                        SheetHairline()
+                                        HistoryRow(record: record, progress: files.progress[record.id],
+                                                   selected: record.id == selected) {
+                                            selection = record.id
+                                            // A click gives the list the keyboard, as a list's does (WO-69).
+                                            listFocused = true
+                                        }
+                                            .padding(.horizontal, -Space.s)
+                                    }
+                                    .id(record.id)
                                 }
+                            } header: {
+                                // A quiet label, as a sheet's section (round 11): 13 pt medium in the secondary colour.
+                                Text(section.title)
+                                    .textStyle(.sectionLabel)
+                                    .foregroundStyle(Sheet.secondary)
+                                    .lineLimit(1)
+                                    .padding(.top, Space.l)
+                                    .padding(.bottom, Sheet.labelGap)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    // Over the entries' fill too, which reaches 8 past the column, as it scrolls under.
+                                    .background(Sheet.page.padding(.horizontal, -Space.s))
+                                    .accessibilityAddTraits(.isHeader)
                             }
-                        } header: {
-                            // A quiet label, as a sheet's section (round 11): 13 pt medium in the secondary colour.
-                            Text(section.title)
-                                .textStyle(.sectionLabel)
-                                .foregroundStyle(Sheet.secondary)
-                                .lineLimit(1)
-                                .padding(.top, Space.l)
-                                .padding(.bottom, Sheet.labelGap)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                // Over the entries' fill too, which reaches 8 past the column, as it scrolls under.
-                                .background(Sheet.page.padding(.horizontal, -Space.s))
-                                .accessibilityAddTraits(.isHeader)
                         }
                     }
+                    // Room for an entry's fill 8 past the column on each side, inside the scroll view's clip; at the
+                    // end, room for the last entry to clear the fade.
+                    .padding(.horizontal, Space.s)
+                    .padding(.bottom, Space.l)
                 }
-                // Room for an entry's fill 8 past the column on each side, inside the scroll view's clip; at the
-                // end, room for the last entry to clear the fade.
-                .padding(.horizontal, Space.s)
-                .padding(.bottom, Space.l)
-            }
-            // The entries fade out over the list's last 16 pt rather than end mid-line at the foot's hairline.
-            .mask {
-                VStack(spacing: 0) {
-                    Color.black
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Space.l)
+                // The entries fade out over the list's last 16 pt rather than end mid-line at the foot's hairline.
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: Space.l)
+                    }
                 }
+                .padding(.horizontal, -Space.s)
+                .modifier(HistoryListKeys(records: records, selected: selected, focus: $listFocused,
+                                          move: { id in
+                                              self.selection = id
+                                              proxy.scrollTo(id)
+                                          },
+                                          copy: { record in self.copy(record) },
+                                          delete: { record in self.deleteWithUndo(record, in: records) },
+                                          play: { record in self.play(record) },
+                                          undo: { self.undoDelete() }))
             }
-            .padding(.horizontal, -Space.s)
         }
+    }
+
+    // MARK: Keyboard and Undo (WO-69)
+
+    /// ⌘C on the list: the selected dictation's text, as its Copy button copies it.
+    private func copy(_ record: DictationRecord) {
+        guard !record.outputText.isEmpty else { return }
+        TextInserter.copyToClipboard(record.outputText)
+    }
+
+    /// Space on the list: plays or pauses the selected dictation's recording, while no dictation is recording (the
+    /// microphone would hear it).
+    private func play(_ record: DictationRecord) {
+        guard record.isPlayable, controller.state == .idle else { return }
+        RecordingPlayer.shared.toggle(record)
+    }
+
+    /// Delete (the bar's button, ⌫ or ⌘⌫ on the list): the dictation goes at once, with "Dictation deleted · Undo"
+    /// for `HistoryStore.undoSeconds`, and the one below it (or above, at the end) is selected. A file still being
+    /// transcribed is cancelled first, from its own Cancel.
+    private func deleteWithUndo(_ record: DictationRecord, in records: [DictationRecord]) {
+        guard !files.isActive(record.id) else { return }
+        var next: DictationRecord.ID?
+        if let index = records.firstIndex(where: { $0.id == record.id }) {
+            next = index + 1 < records.count ? records[index + 1].id : index > 0 ? records[index - 1].id : nil
+        }
+        history.deleteWithUndo(record)
+        selection = next
+    }
+
+    /// Undo: the dictation deleted last comes back, record and recording, and is selected again.
+    private func undoDelete() {
+        if let record = history.undoDelete() { selection = record.id }
+    }
+
+    /// "Dictation deleted · Undo" while the last delete can be undone, in the floating bar's glass.
+    @ViewBuilder private var undoNote: some View {
+        if history.undoable != nil || UISnapshots.historyDeleted {
+            FloatingActionBar {
+                Text(L("听写已删除", "Dictation deleted"))
+                    .textStyle(.body)
+                    .foregroundStyle(Sheet.secondary)
+                    .lineLimit(1)
+                    .padding(.leading, Space.s)
+                Button(L("撤销", "Undo")) { undoDelete() }
+                    .fixedSize()
+            }
+            .transition(.opacity)
+        }
+    }
+}
+
+/// History's list from the keyboard (WO-69), once it has the focus: ↑/↓ move the selection across the day sections and
+/// scroll it into view, ⌥↑/⌥↓ (or ⌘↑/⌘↓, Home/End) go to the first or last dictation, ⌘C copies the selected one's
+/// text, ⌫ / ⌘⌫ deletes it (with Undo; ⌘Z undoes), Space plays or pauses its recording.
+private struct HistoryListKeys: ViewModifier {
+    let records: [DictationRecord]
+    let selected: DictationRecord.ID?
+    let focus: FocusState<Bool>.Binding
+    let move: (DictationRecord.ID) -> Void
+    let copy: (DictationRecord) -> Void
+    let delete: (DictationRecord) -> Void
+    let play: (DictationRecord) -> Void
+    let undo: () -> Void
+
+    private var record: DictationRecord? {
+        guard let selected else { return nil }
+        return records.first { $0.id == selected }
+    }
+
+    /// The dictation `offset` rows from the selected one, held at either end; the first when none is selected.
+    private func step(_ offset: Int) -> DictationRecord.ID? {
+        guard let selected, let index = records.firstIndex(where: { $0.id == selected }) else { return records.first?.id }
+        return records[min(max(index + offset, 0), records.count - 1)].id
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .focusable()
+            .focused(focus)
+            .focusEffectDisabled()
+            .onKeyPress(keys: [.upArrow, .downArrow, .home, .end]) { press in
+                let toEnd = press.modifiers.contains(.option) || press.modifiers.contains(.command)
+                let target: DictationRecord.ID?
+                switch press.key {
+                case .home: target = records.first?.id
+                case .end: target = records.last?.id
+                case .upArrow: target = toEnd ? records.first?.id : step(-1)
+                default: target = toEnd ? records.last?.id : step(1)
+                }
+                guard let target else { return .ignored }
+                move(target)
+                return .handled
+            }
+            .onKeyPress(keys: [.delete, .deleteForward], phases: .down) { _ in
+                guard let record else { return .ignored }
+                delete(record)
+                return .handled
+            }
+            .onKeyPress(.space, phases: .down) { _ in
+                guard let record else { return .ignored }
+                play(record)
+                return .handled
+            }
+            // ⌘C and ⌘Z reach the list as the Edit menu's Copy and Undo; without the menu, as keys.
+            .onCopyCommand {
+                guard let record, !record.outputText.isEmpty else { return [] }
+                return [NSItemProvider(object: record.outputText as NSString)]
+            }
+            .onKeyPress(keys: ["c", "z"], phases: .down) { press in
+                guard press.modifiers.subtracting(.capsLock) == .command else { return .ignored }
+                if press.key == "z" {
+                    undo()
+                } else if let record {
+                    copy(record)
+                }
+                return .handled
+            }
     }
 }
 
@@ -581,13 +739,14 @@ private struct HistoryDetail: View {
     let history: HistoryStore
     @ObservedObject var files: FileTranscriber
     @ObservedObject var comparisons: CleanupComparisons
+    /// Deletes this dictation, with Undo (the page's `deleteWithUndo`, WO-69).
+    let delete: () -> Void
     @State private var showSpoken = false
     @State private var showRaw = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
     @State private var copied = false
-    @State private var confirmingDelete = false
     @State private var savingRecording = false
     @State private var savedRecording = false
     @State private var saveFailure: String?
@@ -838,12 +997,13 @@ private struct HistoryDetail: View {
         .fixedSize()
     }
 
-    /// At the row's end in every tier. Text alone goes straight away; a recording can't be got back, so that asks first.
-    /// The glyph is painted red itself (WO-52): through the button's role it came out near-white in the window's
-    /// pictures, invisible on the bar in Light mode. Dimmed with the bar's other actions when it's off.
+    /// At the row's end in every tier. The dictation goes at once, recording too, with "Dictation deleted · Undo" over
+    /// the bar for a few seconds instead of a confirmation (WO-69). The glyph is painted red itself (WO-52): through the
+    /// button's role it came out near-white in the window's pictures, invisible on the bar in Light mode. Dimmed with
+    /// the bar's other actions when it's off.
     private var deleteButton: some View {
         Button {
-            if record.hasAudio { confirmingDelete = true } else { history.delete(record) }
+            delete()
         } label: {
             Image(systemName: "trash")
                 .symbolRenderingMode(.monochrome)
@@ -853,16 +1013,6 @@ private struct HistoryDetail: View {
             .help(L("删除", "Delete"))
             .accessibilityLabel(L("删除", "Delete"))
             .fixedSize()
-            .confirmationDialog(L("删除这条听写？", "Delete this dictation?"), isPresented: $confirmingDelete) {
-                Button(L("删除", "Delete"), role: .destructive) { history.delete(record) }
-                Button(L("取消", "Cancel"), role: .cancel) {}
-            } message: {
-                Text(record.status == .failed
-                     ? L("这次听写还没转写成功，删除后录音也会删掉，无法再重试。",
-                         "It was never transcribed. Its recording is deleted too, so it can't be retried.")
-                     : L("录音也会一起删除，之后无法重新转写。",
-                         "Its recording is deleted too, so it can't be re-transcribed."))
-            }
     }
 
     /// Delete's red: darker than the system red in Light mode (6:1 on the bar's white, the system red is 3.6:1), the

@@ -853,8 +853,9 @@ private struct SnippetList: View {
     @ObservedObject var settings: AppSettings
     /// The page's Undo foot (WO-68).
     @ObservedObject var undo: UndoFootModel
-    /// The snippet open in the editor; a new one isn't in the list until it's saved.
-    @State private var editing: Snippet?
+    /// The snippet open in the editor; a new one isn't in the list until it's saved. `style-snippets-<lang>.png` (WO-94)
+    /// opens its sample.
+    @State private var editing: Snippet? = UISnapshots.snippetEditing
 
     /// A new snippet is being written (it isn't in the list yet).
     private var addingNew: Bool {
@@ -930,7 +931,7 @@ private struct SnippetRow: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(.tertiary)
                 .accessibilityHidden(true)
-            Text(Self.preview(snippet.expansion))
+            Text(Self.previewText(snippet.expansion))
                 .textStyle(.body)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -958,6 +959,22 @@ private struct SnippetRow: View {
         let line = expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
         return line.count > 60 ? String(line.prefix(60)) + "…" : line
     }
+
+    /// The preview with its variables (WO-94) as small tokens, as typed and not put in: monospaced, in ink, on the sheet's
+    /// control fill (Windows' runs have no fill). As Windows' `PreviewInlines`.
+    static func previewText(_ expansion: String) -> AttributedString {
+        var styled = AttributedString()
+        for segment in SnippetVariables.segments(preview(expansion)) {
+            var run = AttributedString(segment.text)
+            if segment.isVariable {
+                run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced()
+                run[AttributeScopes.SwiftUIAttributes.ForegroundColorAttribute.self] = Brand.ink
+                run[AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self] = Sheet.controlFill
+            }
+            styled.append(run)
+        }
+        return styled
+    }
 }
 
 /// A snippet being written: its trigger, its expansion (several lines if need be), and why it can't be saved yet.
@@ -969,6 +986,8 @@ private struct SnippetEditor: View {
     let onDone: () -> Void
     @State private var trigger: String
     @State private var expansion: String
+    /// The variables an expansion can hold (WO-94), listed under it while open.
+    @State private var showsVariables = UISnapshots.snippetEditing != nil
 
     init(settings: AppSettings, snippet: Snippet, undo: UndoFootModel, onDone: @escaping () -> Void) {
         self.settings = settings
@@ -1005,7 +1024,20 @@ private struct SnippetEditor: View {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
+            if showsVariables { SnippetVariablesList() }
             HStack(spacing: Space.s) {
+                // WO-94: what can go in braces, behind a "?", as Windows' Variables.
+                Button { showsVariables.toggle() } label: {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "questionmark.circle").font(.icon(IconSize.small))
+                        Text(L("变量", "Variables")).textStyle(.caption)
+                    }
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .help(L("可以写在内容里的变量", "Variables you can use in the text"))
+                .accessibilityLabel(L("可以写在内容里的变量", "Variables you can use in the text"))
+                .accessibilityValue(showsVariables ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
                 if isTaken {
                     Text(L("已经有这个触发词了", "That trigger is already in use"))
                         .textStyle(.caption).foregroundStyle(.orange)
@@ -1027,6 +1059,48 @@ private struct SnippetEditor: View {
         }
         // On the column's edges, as the rows (round 11).
         .rowPadding(.vertical, Space.m) // as Windows (WO-27)
+    }
+}
+
+/// The variables a snippet's text can hold (WO-94, `SnippetVariables`): each as typed, and what it puts in. Under the
+/// editor's text while its Variables is open. As Windows' `SnippetVariablesList`.
+private struct SnippetVariablesList: View {
+    struct Entry: Identifiable {
+        let token: String
+        let meaning: String
+        var id: String { token }
+    }
+
+    static var entries: [Entry] {
+        [Entry(token: "{date}", meaning: L("今天的日期", "today's date")),
+         Entry(token: "{time}", meaning: L("现在的时间", "the time")),
+         Entry(token: "{weekday}", meaning: L("星期几", "the day of the week")),
+         Entry(token: "{date:yyyy-MM-dd}", meaning: L("按格式写的日期，可用 yyyy MM dd HH mm", "the date your way, with yyyy MM dd HH mm")),
+         Entry(token: "{clipboard}", meaning: L("剪贴板里的文字", "the text on your clipboard")),
+         Entry(token: "{cursor}", meaning: L("插入后光标停在这里", "where the cursor is left")),
+         Entry(token: "{{", meaning: L("写出一个 {", "a { as it is"))]
+    }
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
+            ForEach(Self.entries) { entry in
+                GridRow {
+                    Text(entry.token)
+                        .font(TextStyle.caption.font().monospaced())
+                        .foregroundStyle(Brand.ink)
+                        .fixedSize()
+                    Text(entry.meaning)
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+        .padding(Space.m)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius).fill(Sheet.controlFill))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L("可以写在内容里的变量", "Variables you can use in the text"))
     }
 }
 

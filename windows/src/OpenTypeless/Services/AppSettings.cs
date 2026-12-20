@@ -331,11 +331,19 @@ public sealed class AppSettings : INotifyPropertyChanged
         set => SetValue("sendKey", value.RawValue());
     }
 
-    /// <summary>Mute the speakers while recording (see OutputMute).</summary>
-    public bool MuteWhileRecording
+    /// <summary>
+    /// What happens to other apps' sound while recording (see OutputMute): the old "Mute audio while recording" switch
+    /// (<c>muteWhileRecording</c>, kept in step for older versions) with the choice saved next to it (see
+    /// <see cref="OtherAudios.Stored"/>).
+    /// </summary>
+    public OtherAudio OtherAudio
     {
-        get => GetBool("muteWhileRecording", false);
-        set => SetValue("muteWhileRecording", value);
+        get => OtherAudios.Stored(GetBool("muteWhileRecording", false), GetString("otherAudio", ""));
+        set
+        {
+            SetValue("otherAudio", value.Id());
+            SetValue("muteWhileRecording", value.MuteSwitch());
+        }
     }
 
     public int MaxRecordingMinutes

@@ -1,46 +1,70 @@
+import AudioToolbox
 import CoreAudio
 import Foundation
+import TypelessCore
 
-/// Silences the speakers while recording, so music or a video doesn't play on over the dictation, and puts them
-/// back afterwards. Uses the default output's mute switch, or its volume where it has none (some USB and HDMI
-/// outputs). Only what this changed is undone: an output that was already muted stays muted.
+/// Quietens other apps while recording (General › While recording › Other audio, see `OtherAudio`), so music or a
+/// video doesn't play on over the dictation, and puts the sound back afterwards: Lower turns the default output down to
+/// 30 % of its volume, Mute uses its mute switch, or its volume where it has none (some USB and HDMI outputs). Only what
+/// this changed is undone: an output that was already muted stays muted, and a volume the speaker changed while
+/// recording is left as they set it.
 ///
-/// Pausing instead isn't possible reliably: macOS only lets Apple's own apps see or control what's playing.
+/// Pause isn't offered on the Mac (`canPause`). macOS has no public API that says what's playing or that pauses it:
+/// MediaRemote, which Control Center uses, is private and since macOS 15.4 refuses apps without Apple's entitlement.
+/// What's public is either the play/pause media key, which toggles (it would start Music while the sound came from a
+/// call, a game or a browser tab that doesn't answer the key, and resume something the speaker paused themselves), or
+/// CoreAudio's "this device / process is playing" (`kAudioDevicePropertyDeviceIsRunningSomewhere`,
+/// `kAudioProcessPropertyIsRunningOutput`), which says a stream is open, not that sound is coming out, and not which app
+/// the media key would reach. Together they still guess, and a wrong guess starts music in the middle of dictating.
 @MainActor
 final class OutputMute {
-    /// What was changed, to undo: the device by UID (stable across reconnects), and the volume it had when there
-    /// was no mute switch. Kept in UserDefaults until undone, so a crash mid-recording doesn't leave the Mac silent.
+    /// Whether this platform can pause what's playing (see the note above).
+    static let canPause = false
+
+    /// What was changed, to undo: the device by UID (stable across reconnects), the volume it had when the change was
+    /// to its volume (no mute switch, or lowered), and what it was lowered to. Kept in UserDefaults until undone, so a
+    /// crash mid-recording doesn't leave the Mac silent. A record saved before Lower existed has no `lowered`.
     private struct Change: Codable {
         let deviceUID: String
         let volume: Float32?
+        var lowered: Float32? = nil
     }
 
     private static let defaultsKey = "outputMutedWhileRecording"
     private var pending: Task<Void, Never>?
 
-    /// Mutes the default output after `delay` (so the start sound isn't cut off), unless `restore` comes first.
-    func mute(after delay: Duration) {
+    /// Lowers or mutes the default output after `delay` (so the start sound isn't cut off), unless `restore` comes
+    /// first. Keep playing does nothing; Pause, which a Mac can't do, mutes.
+    func start(_ choice: OtherAudio, after delay: Duration) {
         pending?.cancel()
+        pending = nil
+        let choice = choice.available(canPause: Self.canPause)
+        guard choice != .keepPlaying else { return }
         pending = Task {
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
-            Self.muteNow()
+            if choice == .lower { Self.lowerNow() } else { Self.muteNow() }
         }
     }
 
+    /// Puts the sound back: once, however the recording ended (a second call finds nothing left to undo).
     func restore() {
         pending?.cancel()
         pending = nil
         Self.undo()
     }
 
-    /// Undoes a mute a crash or force quit left in place. Called at launch.
+    /// Undoes a change a crash or force quit left in place. Called at launch, and when quitting.
     static func restoreLeftover() { undo() }
 
     private static var saved: Change? {
         get { UserDefaults.standard.data(forKey: defaultsKey).flatMap { try? JSONDecoder().decode(Change.self, from: $0) } }
         set { UserDefaults.standard.set(newValue.flatMap { try? JSONEncoder().encode($0) }, forKey: defaultsKey) }
     }
+
+    /// The output's overall volume, which macOS works out across its channels for outputs with no main volume (what
+    /// the menu bar's volume slider sets).
+    private static let mainVolume = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
 
     private static func muteNow() {
         guard saved == nil, let device = Microphones.defaultOutputID, let uid = uid(of: device) else { return }
@@ -56,12 +80,30 @@ final class OutputMute {
         }
     }
 
+    private static func lowerNow() {
+        guard saved == nil, let device = Microphones.defaultOutputID, let uid = uid(of: device) else { return }
+        // Muted already, or silent: there's nothing to lower.
+        if let muted = uint32(device, kAudioDevicePropertyMute), muted != 0 { return }
+        guard isSettable(device, mainVolume), let volume = float32(device, mainVolume), volume > 0 else {
+            AppLog.info("audio", "the output has no volume to lower")
+            return
+        }
+        let lowered = OtherAudio.lowered(from: volume)
+        saved = Change(deviceUID: uid, volume: volume, lowered: lowered)
+        setFloat32(device, mainVolume, lowered)
+    }
+
     private static func undo() {
         guard let change = saved else { return }
         saved = nil
         // The output may have been unplugged meanwhile; then there's nothing left to undo.
         guard let device = device(uid: change.deviceUID) else { return }
-        if let volume = change.volume {
+        if let lowered = change.lowered, let volume = change.volume {
+            // Turned up or down while recording: the speaker's own setting stays.
+            guard let current = float32(device, mainVolume),
+                  OtherAudio.isStillLowered(current: current, lowered: lowered) else { return }
+            setFloat32(device, mainVolume, volume)
+        } else if let volume = change.volume {
             setFloat32(device, kAudioDevicePropertyVolumeScalar, volume)
         } else {
             setUInt32(device, kAudioDevicePropertyMute, 0)

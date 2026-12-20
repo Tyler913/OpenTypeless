@@ -652,8 +652,8 @@ final class SessionController: ObservableObject {
         if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.
         if dictation.polishEnabled, settings.useCursorContext { startCursorContextRead() }
-        // After the start sound, which muting would cut off.
-        if settings.muteWhileRecording { outputMute.mute(after: .milliseconds(settings.playSounds ? 300 : 0)) }
+        // After the start sound, which lowering or muting would cut off.
+        outputMute.start(settings.otherAudio, after: .milliseconds(settings.playSounds ? 300 : 0))
 
         maxDurationTimer = Timer.scheduledTimer(
             withTimeInterval: TimeInterval(max(1, settings.maxRecordingMinutes) * 60), repeats: false

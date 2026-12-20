@@ -124,7 +124,7 @@ public enum SettingsIndex {
         row("general", ("插入文字", "Inserting text"), ("说“换行”另起一行", "Say “new line” for a line break"), "newline, paragraph, 换行", .both),
         section("general", ("录音时", "While recording"), "recording, 录音", .both),
         row("general", ("录音时", "While recording"), ("提示音", "Sounds"), "beep, chime, sound effects, 声音", .both),
-        row("general", ("录音时", "While recording"), ("录音时静音", "Mute audio while recording"), "mute, silence, music, 静音", .both),
+        row("general", ("录音时", "While recording"), ("其他声音", "Other audio"), "mute, silence, music, lower, duck, volume, pause, 静音, 音量, 暂停", .both),
         row("general", ("录音时", "While recording"), ("实时预览（测试版）", "Live preview (beta)"), "preview, live text, 预览", .both),
         row("general", ("录音时", "While recording"), ("录音条位置", "Capsule position"), "hud, overlay, position, 位置", .both),
         row("general", ("录音时", "While recording"), ("单次最长录音", "Maximum recording"), "limit, length, duration, 时长", .both),

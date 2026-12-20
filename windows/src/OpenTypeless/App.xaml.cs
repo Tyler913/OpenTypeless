@@ -219,6 +219,8 @@ public partial class App : Application
         // Quitting mid-recording keeps what was said, retryable from History; so does a file being transcribed.
         if (_controller.State != TypelessCore.SessionPhase.Idle) _controller.StopForQuit();
         _controller.StopFilesForQuit();
+        // And mustn't leave the speakers muted or lowered, nor the apps a recording paused waiting to be resumed.
+        OutputMute.RestoreLeftover();
         _tray.Dispose();
         _onboarding?.CloseForExit();
         _settingsWindow?.CloseForExit();

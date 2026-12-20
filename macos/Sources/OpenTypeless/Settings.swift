@@ -57,8 +57,11 @@ final class AppSettings: ObservableObject {
     /// "Finish and send": the key that, pressed while recording, ends the dictation and sends it once it's pasted (see
     /// `SendKey`). Off until the user picks one; a choice this version can't read is off too.
     @AppStorage("sendKey") var sendKey: SendKey = .off
-    /// Mute the speakers while recording (see OutputMute).
-    @AppStorage("muteWhileRecording") var muteWhileRecording: Bool = false
+    /// The old "Mute audio while recording" switch. Kept, and kept in step, for older versions; `otherAudio` says what's
+    /// done, and is what Settings changes.
+    @AppStorage("muteWhileRecording") private var muteWhileRecording: Bool = false
+    /// The choice next to `muteWhileRecording` (see `OtherAudio.stored`); "" before there was a menu.
+    @AppStorage("otherAudio") private var otherAudioChoice: String = ""
     @AppStorage("maxRecordingMinutes") var maxRecordingMinutes: Int = 20
     @AppStorage("historyRetention") var historyRetention: HistoryRetention = .month
     /// Look for a new release once a day and download it in the background (see Updater).
@@ -405,6 +408,15 @@ final class AppSettings: ObservableObject {
         set {
             polishLevel = newValue.rawValue
             polishEnabled = newValue != .off
+        }
+    }
+
+    /// What happens to other apps' sound while recording (see OutputMute): the old switch with the choice next to it.
+    var otherAudio: OtherAudio {
+        get { OtherAudio.stored(muteSwitch: muteWhileRecording, choice: otherAudioChoice) }
+        set {
+            otherAudioChoice = newValue.rawValue
+            muteWhileRecording = newValue.muteSwitch
         }
     }
 

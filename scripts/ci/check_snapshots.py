@@ -159,6 +159,10 @@ SWITCHED_ON_PICTURES = {"shortcut": "shortcut-ask-set", "history": "history-ques
 SYNC_KEPT_PAGE = "general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
+# Then Vocabulary & Style wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor
+# with the variables listed, scrolled to the page's end (`style-snippets-<lang>.png`, WO-94). Every off-screen scenario.
+SNIPPETS_PAGE = "style"
+SNIPPETS_PICTURE = "style-snippets"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
 OPENING_PREFIX = "default"
@@ -222,6 +226,8 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
+    if not live and page == SNIPPETS_PAGE:
+        names.append(f"{SNIPPETS_PICTURE}-{language}.png")
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")

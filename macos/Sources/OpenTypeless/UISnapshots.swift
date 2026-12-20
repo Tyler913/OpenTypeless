@@ -136,6 +136,8 @@ enum UISnapshots {
             if crowded { try captureCrowded(language: language, controller: controller, dir: dir) }
             // WO-84: Ask and sync switched on, in every scenario that lists the pages.
             if !live { try captureAskAndSync(language: language, controller: controller, dir: dir) }
+            // WO-94: snippets with variables, in every scenario that lists the pages.
+            if !live { try captureSnippetVariables(language: language, controller: controller, dir: dir) }
             if historyLong {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
@@ -489,6 +491,35 @@ enum UISnapshots {
     /// (`providers-removed-<lang>.png`, WO-78). Nothing is removed: no pending removal, no key touched. Nil otherwise.
     nonisolated(unsafe) static var removedProvider: ProviderID?
 
+    /// The snippet a snapshot's Vocabulary & Style page shows open in its editor, with its Variables listed
+    /// (`style-snippets-<lang>.png`, WO-94). Nil otherwise.
+    nonisolated(unsafe) static var snippetEditing: Snippet?
+
+    /// Made-up snippets whose texts hold variables (WO-94), the first open in its editor. As Windows' `SampleSnippets`.
+    static let sampleSnippets = [
+        Snippet(id: "sample-snippet-today", trigger: "today line", expansion: "Today is {date}. {cursor}"),
+        Snippet(id: "sample-snippet-meeting", trigger: "meeting note", expansion: "Meeting with {clipboard} on {weekday} at {time}"),
+        Snippet(id: "sample-snippet-heading", trigger: "daily heading", expansion: "## {date:yyyy-MM-dd}\n- "),
+        Snippet(id: "sample-snippet-email", trigger: "my email", expansion: "tyler@example.com"),
+    ]
+
+    /// `style-snippets-<lang>.png` (WO-94): Vocabulary & Style wide with the sample snippets, their variables as tokens,
+    /// the first open in its editor with the variables listed, scrolled to the page's end, where Snippets is. Nothing is
+    /// saved. As Windows.
+    private static func captureSnippetVariables(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let restore = AppSettings.shared.showSampleSnippets(sampleSnippets)
+        snippetEditing = sampleSnippets[0]
+        defer {
+            snippetEditing = nil
+            restore()
+        }
+        let navigation = SettingsNavigation()
+        navigation.page = .style
+        // Laid out at the top first (no picture of that), then scrolled to the end for the one that is kept.
+        try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), sizes: [(settingsWide, nil)],
+                 scrolledToEnd: (settingsWide, dir.appendingPathComponent("style-snippets-\(language.rawValue).png")))
+    }
+
     /// The Undo foot a snapshot's Vocabulary & Style page shows (WO-68's `crowded-<lang>-style-undo.png`): the list whose
     /// foot it's in, and the name of what was removed from it. Nil otherwise.
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
@@ -510,9 +541,11 @@ enum UISnapshots {
             LearnedTerm(term: terms[index * 3 % terms.count], heardAs: ["\(terms[index * 3 % terms.count].lowercased()) one"],
                         date: now.addingTimeInterval(-Double(index) * 86_400))
         }
+        // The first with a variable (WO-94), shown as a token.
         let snippets = (1...14).map { index in
             Snippet(id: "crowded-snippet-\(index)", trigger: "snippet \(index)",
-                    expansion: "The text snippet \(index) puts in, on one line or several.")
+                    expansion: index == 1 ? "Today is {date}, on one line or several."
+                        : "The text snippet \(index) puts in, on one line or several.")
         }
         let apps = ["Slack", "Mail", "Terminal", "Messages", "WeChat", "Notion", "Linear", "Figma", "Xcode", "Safari",
                     "Chrome", "Arc", "Telegram", "Discord", "Zoom", "Teams", "Outlook", "Obsidian", "Cursor", "VS Code",
@@ -1040,8 +1073,8 @@ enum UISnapshots {
             window.setContentSize(size)
             view.frame = NSRect(origin: .zero, size: size)
             settle(view)
-            guard let url else { continue }
-            try writeBitmap(of: view, to: url)
+            // A size with no picture of its own may still be the one scrolled to its end (`style-snippets-<lang>.png`).
+            if let url { try writeBitmap(of: view, to: url) }
             guard let end = scrolledToEnd, end.size == size else { continue }
             // The page's own scroll view: right of the sidebar, the largest one there that has more to show.
             if let scrollView = pageScrollView(in: view) {

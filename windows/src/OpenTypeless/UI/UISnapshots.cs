@@ -153,6 +153,8 @@ public static class UISnapshots
                     window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(onWidth * scale), (int)Math.Round(onHeight * scale)));
                     await CaptureAskAndSync(window, directory, language, sizes);
+                    // WO-94: snippets with variables, wide too.
+                    await CaptureSnippetVariables(window, directory, language, sizes);
                 }
                 window.CloseForExit();
 
@@ -438,6 +440,48 @@ public static class UISnapshots
     public static (string List, string Name)? UndoSample { get; private set; }
 
     /// <summary>
+    /// The snippet a snapshot's Vocabulary &amp; Style page shows open in its editor, with its variables listed
+    /// (<c>style-snippets-&lt;lang&gt;.png</c>, WO-94). Null otherwise.
+    /// </summary>
+    public static Snippet? SnippetEditing { get; private set; }
+
+    /// <summary>Made-up snippets whose texts hold variables (WO-94), the first open in its editor. As macOS' sampleSnippets.</summary>
+    private static List<Snippet> SampleSnippets() =>
+    [
+        new Snippet { Id = "sample-snippet-today", Trigger = "today line", Expansion = "Today is {date}. {cursor}" },
+        new Snippet { Id = "sample-snippet-meeting", Trigger = "meeting note", Expansion = "Meeting with {clipboard} on {weekday} at {time}" },
+        new Snippet { Id = "sample-snippet-heading", Trigger = "daily heading", Expansion = "## {date:yyyy-MM-dd}\n- " },
+        new Snippet { Id = "sample-snippet-email", Trigger = "my email", Expansion = "tyler@example.com" },
+    ];
+
+    /// <summary>
+    /// <c>style-snippets-&lt;lang&gt;.png</c> (WO-94): Vocabulary &amp; Style wide with the sample snippets, their variables as
+    /// tokens, the first open in its editor with the variables listed, scrolled to the page's end, where Snippets is.
+    /// Nothing is saved. As macOS.
+    /// </summary>
+    private static async Task CaptureSnippetVariables(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var samples = SampleSnippets();
+        var restore = AppSettings.Shared.ShowSampleSnippets(samples);
+        SnippetEditing = samples[0];
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.Style);
+            await Task.Delay(900);
+            var snippetsName = $"style-snippets-{language.RawValue()}.png";
+            log.Add($"{snippetsName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await CaptureScrolledToEnd(window, Path.Combine(directory, snippetsName), log);
+        }
+        finally
+        {
+            SnippetEditing = null;
+            restore();
+        }
+    }
+
+    /// <summary>
     /// The provider a snapshot's Providers page shows as just removed, "Removed “OpenAI” · Undo" in its row's place
     /// (<c>providers-removed-&lt;lang&gt;.png</c>, WO-78). Nothing is removed: no pending removal, no credential read or
     /// deleted. Null otherwise. Set and read on the UI thread. As macOS.
@@ -495,7 +539,8 @@ public static class UISnapshots
         {
             Id = $"crowded-snippet-{index}",
             Trigger = $"snippet {index}",
-            Expansion = $"The text snippet {index} puts in, on one line or several.",
+            // The first with a variable (WO-94), shown as a token.
+            Expansion = index == 1 ? "Today is {date}, on one line or several." : $"The text snippet {index} puts in, on one line or several.",
         }).ToList();
         string[] apps =
         [

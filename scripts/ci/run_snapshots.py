@@ -35,7 +35,8 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import NOT_KEY, check, expected_files, has_bottom, has_crowded, has_links, inventory
+from check_snapshots import (NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long, has_links,
+                             inventory)
 import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
@@ -91,6 +92,46 @@ SAMPLE_DICTATIONS = (
      None),
 )
 
+# A long dictation that clean-up rewrote (round 13b SF-11, WO-64), only in en-light-used, so History's comparison of a
+# long one is pictured (`history-long-*`): about 3,000 Chinese characters said with fillers and a self-correction in each
+# paragraph, which clean-up took out. Long enough that CleanupDiff goes past its 2M-cell table to Hirschberg (WO-50),
+# where the owner saw "Too long to compare" before. (hours ago, seconds)
+LONG_DICTATION_AGE = (50.0, 540)
+LONG_SENTENCES = (
+    ("这周我们主要讨论了发布计划，{f}目标是在月底之前把新版本推到所有用户。",
+     "这周我们主要讨论了发布计划，目标是在月底之前把新版本推到所有用户。"),
+    ("设计那边已经把设置页的新布局做完了，{f}{c}",
+     "设计那边已经把设置页的新布局做完了，下周一交给开发。"),
+    ("后端的同步服务还差两个接口，{f}预计周三可以联调，测试同学会同时准备回归用例。",
+     "后端的同步服务还差两个接口，预计周三可以联调，测试同学会同时准备回归用例。"),
+    ("历史记录的搜索要再快一点，{f}一万条记录的时候每次按键不能超过三十毫秒。",
+     "历史记录的搜索要再快一点，一万条记录的时候每次按键不能超过三十毫秒。"),
+    ("长文本的对比之前会显示太长无法比较，{f}这次改成分段计算，几千字也能看到改了什么。",
+     "长文本的对比之前会显示太长无法比较，这次改成分段计算，几千字也能看到改了什么。"),
+    ("另外用户反馈列表太长会把页面撑开，{f}所以所有列表都加了上限和搜索框。",
+     "另外用户反馈列表太长会把页面撑开，所以所有列表都加了上限和搜索框。"),
+)
+LONG_FILLERS = ("嗯，", "那个，", "就是说，", "然后呢，", "呃，", "怎么说呢，")
+LONG_CORRECTIONS = ("下周二，不对，下周一交给开发。", "这周五，哦不，下周一交给开发。")
+LONG_PARAGRAPHS = 14
+
+
+def long_dictation():
+    """(what was heard, what clean-up made of it): LONG_SENTENCES in LONG_PARAGRAPHS paragraphs, about 3,000
+    characters once cleaned up, the same on every run."""
+    raw, cleaned = [], []
+    for paragraph in range(LONG_PARAGRAPHS):
+        heard, kept = [], []
+        for index, (said, written) in enumerate(LONG_SENTENCES):
+            filler = LONG_FILLERS[(paragraph + index) % len(LONG_FILLERS)]
+            correction = LONG_CORRECTIONS[paragraph % len(LONG_CORRECTIONS)]
+            heard.append(said.format(f=filler, c=correction))
+            kept.append(written)
+        raw.append(f"第{paragraph + 1}点，" + "".join(heard))
+        cleaned.append(f"第{paragraph + 1}点：" + "".join(kept))
+    return "\n\n".join(raw), "\n\n".join(cleaned)
+
+
 # Where the wait after the key was released went (`timing` in session.json, DictationRecord.Timing / DictationTiming),
 # by the sample's age in hours, so History's Details list shows (round 9c / 11a judges): in full for the newest, which
 # History selects, and shorter for two others. The rest have none, as older dictations don't.
@@ -132,12 +173,12 @@ def write_silence(path, seconds=RECORDING_SECONDS, rate=RECORDING_RATE):
         audio.writeframes(b"\0\0" * (seconds * rate))
 
 
-def seed_sample_data(data, now=None):
+def seed_sample_data(data, now=None, long=False):
     """Writes half a year of usage and a few dictations into a scenario's data folder, in the format both apps read
     (`usage.json`, and `Sessions/<id>/session.json`: see UsageLedger and DictationRecord), three of them with their
     timing (SAMPLE_TIMINGS), so History shows its Details. The newest dictation also has
     its recording, `audio.wav`: a record has one when that file is there (`hasAudio`, `HasAudio`), nothing in
-    session.json says so."""
+    session.json says so. `long`: also the long dictation clean-up rewrote (`long_dictation`), older than the rest."""
     now = now or datetime.now().astimezone()
     data.mkdir(parents=True, exist_ok=True)
     dice = random.Random(7)  # the same picture on every run
@@ -156,7 +197,11 @@ def seed_sample_data(data, now=None):
         }
     (data / "usage.json").write_text(json.dumps({"version": 1, "days": days}, indent=2), encoding="utf-8")
     newest = min(hours for hours, *_ in SAMPLE_DICTATIONS)
-    for hours, seconds, text, raw in SAMPLE_DICTATIONS:
+    dictations = list(SAMPLE_DICTATIONS)
+    if long:
+        heard, cleaned = long_dictation()
+        dictations.append((*LONG_DICTATION_AGE, cleaned, heard))
+    for hours, seconds, text, raw in dictations:
         date = (now - timedelta(hours=hours)).astimezone(timezone.utc)
         record = date.strftime("%Y%m%d-%H%M%S") + "-demo"
         folder = data / "Sessions" / record
@@ -256,10 +301,11 @@ def _label_font():
         return ImageFont.load_default()
 
 
-def write_contact_sheet(directory, language, live, path):
+def write_contact_sheet(directory, language, live, path, used=False):
     """Tiles the scenario's images at half size on grey, in inventory order (anything unexpected after), each with its
-    file name under it, at most four to a row. Only for reviewing; returns the path, or None when there's no image."""
-    order = inventory(language, live)
+    file name under it, at most four to a row. Only for reviewing; returns the path, or None when there's no image.
+    `used`: the scenario is en-light-used (its `history-long-*` pictures)."""
+    order = inventory(language, live, used)
     present = {p.name: p for p in directory.glob("*.png")}
     names = [name for name in order if name in present] + sorted(set(present) - set(order))
     tiles = []
@@ -380,7 +426,7 @@ def report(errors, live_errors, live, not_key=()):
     # Each scenario's pictures from its own language: English and German also scroll the long pages to their end
     # (WO-19 note 4), so the scenarios don't all write as many.
     normal = [(name, language) for name, language, *_, is_live in scenarios() if not is_live]
-    counts = [len(expected_files(language)) for _, language in normal]
+    counts = [len(expected_files(language, used=name == LIGHT_USED)) for name, language in normal]
     each = f"{min(counts)}" if min(counts) == max(counts) else f"{min(counts)}–{max(counts)}"
     text = "### Native UI rendering smoke test\n\n"
     text += (f"{' + '.join(LANGUAGES.values())} × light + dark, and {LIGHT_USED} (English, light, with the sample "
@@ -394,7 +440,8 @@ def report(errors, live_errors, live, not_key=()):
              "screen); in German and French the Shortcut page's links at the minimum size, the disclosure's header "
              "at the top (`links-*`), checked the same way against the page's `narrow-*` picture; in English Providers, "
              "Vocabulary & Style and Apps wide with far more in their lists than anyone starts with (`crowded-*`), "
-             "so every list is seen bounded. "
+             f"so every list is seen bounded; in {LIGHT_USED} History wide on a dictation of about 3,000 characters that "
+             "clean-up rewrote, its first screen and its comparison at the end (`history-long-*`). "
              "This does not test clicks or compare visual baselines. A contact sheet per scenario "
              "(`contact-<scenario>.png`) is at the root of the snapshots artifact.\n\n")
     text += ("\n".join(f"- {error}" for error in errors) if errors
@@ -494,8 +541,9 @@ def main():
         # Never accept screenshots from a previous process/run as evidence of success.
         directory.mkdir()
         data = output / f"{scenario}-data"
+        used = scenario == LIGHT_USED
         if seeded:
-            seed_sample_data(data)
+            seed_sample_data(data, long=used)
         arguments = ["--snapshot-ui", str(directory), "--lang", language, "--" + theme, "--demo"]
         if live:
             arguments.append("--live")
@@ -508,9 +556,12 @@ def main():
         if has_crowded(language, live):
             # The pages with lists that grow with the user's data, wide with far more in them (`crowded-*`, WO-51).
             arguments.append("--crowded")
+        if has_history_long(language, live, used):
+            # History wide on the long dictation clean-up rewrote, and scrolled to its comparison (`history-long-*`).
+            arguments.append("--history-long")
         env = scenario_env(data, seeded)
         process_errors, timed_out = run_app([str(executable), *arguments], env, directory, "process.log")
-        check_errors = check(directory, language, live)
+        check_errors = check(directory, language, live, used=used)
         if live:
             key_errors, check_errors = split_not_key(check_errors)
             key_errors = app_not_key(directory, "process.log") + key_errors
@@ -530,7 +581,7 @@ def main():
                 first = key_errors
                 process_errors, timed_out = run_app(launch_services_command(bundle, arguments, env, directory),
                                                     env, directory, "launch.log", stop)
-                key_errors, check_errors = split_not_key(check(directory, language, live))
+                key_errors, check_errors = split_not_key(check(directory, language, live, used=used))
                 key_errors = app_not_key(directory, "launch.stdout.log", "launch.stderr.log") + key_errors
                 if timed_out:
                     key_errors = first + key_errors
@@ -549,7 +600,7 @@ def main():
                 found.append(f"{scenario}: missing {TRIMMED} (the Windows app writes it, empty when nothing is cut off)")
         # Outside the scenario's folder, so the inventory check never sees it.
         try:
-            write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png")
+            write_contact_sheet(directory, language, live, output / f"contact-{scenario}.png", used)
         except OSError as error:  # a review aid: never a reason to fail the run
             print(f"{scenario}: no contact sheet ({error})", flush=True)
     text = report(errors, live_errors, args.live, not_key)

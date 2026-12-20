@@ -1,0 +1,8 @@
+# My Aqua dictionary
+Siobhan
+Kubernetes
+   
+TypeList	Typeless
+  # indented comment
+type less	Typeless
+C#

@@ -22,10 +22,10 @@ public sealed class StylePage : PageBase
     private readonly CardSection _vocabulary = new()
     {
         Title = L("专有名词 / 词汇表", "Vocabulary"),
-        Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
-                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors."),
+        Help = L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
+                 "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling."),
     };
-    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条", "Add a term") };
+    private readonly TextBox _addTerm = new() { PlaceholderText = L("添加词条，或 听成的 → 正确写法", "Add a term, or heard → written") };
     /// <summary>
     /// The add field across the first row, as macOS' addField: a + and <see cref="_addTerm"/> on the sheet's control fill,
     /// an accent edge while it has the focus; what couldn't go in under it.
@@ -413,7 +413,7 @@ public sealed class StylePage : PageBase
         var plan = _settings.ImportVocabulary(terms);
         // What couldn't go in is said under the field.
         var leftOut = plan with { Added = [], Known = 0 };
-        _vocabularyMessage.Text = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(leftOut) : "";
+        _vocabularyMessage.Text = plan.TooLong + plan.OverLimit + plan.SameHeard > 0 ? ImportSummary(leftOut) : "";
         _vocabularyMessage.Visibility = _vocabularyMessage.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderTerms();
     }
@@ -466,13 +466,20 @@ public sealed class StylePage : PageBase
     /// A term as a sheet's row (round 11, as macOS' VocabularyRow): the term, and a ✕ that removes it, faint at rest (it
     /// is the row's only control, round-11a judge) and full while the pointer is over the row or the ✕ has the focus.
     /// </summary>
+    /// <remarks>A correction pair (WO-60) shows its written side, with what it replaces under it.</remarks>
     private CardRow TermRow(string term, int index)
     {
+        var entry = VocabularyEntry.Parse(term);
         var remove = IconButton(Glyphs.Cancel, L($"移除 {term}", $"Remove {term}"));
         ToolTipService.SetToolTip(remove, L($"移除 {term}", $"Remove {term}"));
         remove.Opacity = TermRemoveRestOpacity;
         remove.Click += (_, _) => RemoveTerm(index);
-        var row = new CardRow { Title = term, Trailing = remove };
+        var row = new CardRow
+        {
+            Title = entry.Term,
+            Subtitle = entry.Heard is { } heard ? L($"替换“{heard}”", $"replaces “{heard}”") : null,
+            Trailing = remove,
+        };
         var hovering = false;
         row.PointerEntered += (_, _) =>
         {
@@ -499,18 +506,29 @@ public sealed class StylePage : PageBase
 
     private StackPanel TransferButtons()
     {
-        var import = new Button
+        // A menu, as Export's: a word list, or what another dictation app exported (WO-62).
+        var import = new DropDownButton
         {
             Content = new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
                 // A tray-in arrow, as macOS' square.and.arrow.down (round-9b judge: Glyphs.Import read as a Tab key).
-                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入…", "Import…"), TextRole.Body) },
+                Children = { Ui.Icon(Glyphs.Download, IconSize.Regular), Ui.Text(L("导入", "Import"), TextRole.Body) },
             },
         };
-        ToolTipService.SetToolTip(import, L("从 CSV（第一列）或文本文件添加词汇，已有的词不会重复添加。导出的 CSV 里的误听写法仅供参考，不会导入。",
-                                            "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported."));
-        import.Click += async (_, _) => await ImportVocabulary();
+        ToolTipService.SetToolTip(import, L("从词表文件，或 Wispr Flow、VoiceInk、Aqua Voice 导出的文件添加词汇和快捷短语。保存前会先列出哪些是新的、哪些已经有了、哪些没有导入。Typeless 没有导出功能：为它准备的词表 CSV 可以当作词表文件导入。",
+                                            "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list."));
+        var wordList = new MenuFlyoutItem { Text = L("词表（CSV 或文本）…", "Word list (CSV or text)…") };
+        wordList.Click += async (_, _) => await ImportVocabulary();
+        var importMenu = new MenuFlyout { Items = { wordList, new MenuFlyoutSeparator() } };
+        foreach (var source in Enum.GetValues<AppImport.Source>())
+        {
+            var name = AppImport.Name(source);
+            var fromApp = new MenuFlyoutItem { Text = L($"从 {name} 导入…", $"From {name}…") };
+            fromApp.Click += async (_, _) => await ImportFromApp(source);
+            importMenu.Items.Add(fromApp);
+        }
+        import.Flyout = importMenu;
 
         var asCsv = new MenuFlyoutItem { Text = L("CSV（含学到的误听写法）…", "CSV (with how learned terms were misheard)…") };
         asCsv.Click += async (_, _) => await ExportVocabulary(csv: true);
@@ -547,7 +565,7 @@ public sealed class StylePage : PageBase
         {
             // Nothing to add, but importing still means the user wants these terms (see AppSettings.ImportVocabulary).
             _settings.ImportVocabulary(terms);
-            var message = plan.TooLong + plan.OverLimit > 0 ? ImportSummary(plan)
+            var message = plan.TooLong + plan.OverLimit + plan.SameHeard > 0 ? ImportSummary(plan)
                 : plan.Known == 1 ? L("文件里的词已经在词汇表里了。", "The term in the file is already in your vocabulary.")
                 : L($"文件里的 {plan.Known} 个词都已经在词汇表里了。", $"All {plan.Known} terms in the file are already in your vocabulary.");
             await Exports.ShowDialog(XamlRoot, L("没有新词可导入", "Nothing new to import"), message);
@@ -556,6 +574,86 @@ public sealed class StylePage : PageBase
         var count = plan.Added.Count;
         var title = count == 1 ? L("导入 1 个新词？", "Import 1 new term?") : L($"导入 {count} 个新词？", $"Import {count} new terms?");
         if (await Exports.ShowDialog(XamlRoot, title, ImportSummary(plan), primary: L("导入", "Import"))) _settings.ImportVocabulary(terms);
+    }
+
+    /// <summary>
+    /// Reads another app's export (WO-62), then shows what it adds to the vocabulary and the snippets, what's already
+    /// there and what's left out, and saves only when the user says Import. The same as macOS' importFromApp.
+    /// </summary>
+    private async Task ImportFromApp(AppImport.Source source)
+    {
+        var path = await Exports.ChooseFile(this, _window.Hwnd, AppImport.Extensions(source));
+        if (path == null) return;
+        var (file, failure) = await Exports.ReadAppImport(path, source);
+        if (file == null)
+        {
+            await Exports.ShowDialog(XamlRoot, L("无法导入", "Couldn't import"), failure ?? "");
+            return;
+        }
+        if (file.IsEmpty)
+        {
+            await Exports.ShowDialog(XamlRoot, L("文件里没有可导入的内容", "Nothing to import in this file"), Exports.AppImportHint(source));
+            return;
+        }
+        var terms = VocabularyTransfer.Plan(file.Entries, _settings.VocabularyList);
+        var snippets = AppImport.PlanSnippets(file.Snippets, _settings.Snippets);
+        var summary = AppImportSummary(file, terms, snippets);
+        if (terms.Added.Count == 0 && snippets.Added.Count == 0)
+        {
+            // Nothing to add, but importing still means the user wants these terms (see AppSettings.ImportVocabulary).
+            if (file.Entries.Count > 0) _settings.ImportVocabulary(file.Entries);
+            await Exports.ShowDialog(XamlRoot, L("没有新词可导入", "Nothing new to import"), summary);
+            return;
+        }
+        var name = AppImport.Name(source);
+        if (!await Exports.ShowDialog(XamlRoot, L($"从 {name} 导入？", $"Import from {name}?"), summary, primary: L("导入", "Import"))) return;
+        if (file.Entries.Count > 0) _settings.ImportVocabulary(file.Entries);
+        if (file.Snippets.Count > 0)
+        {
+            _settings.ImportSnippets(file.Snippets);
+            RenderSnippets();
+        }
+    }
+
+    /// <summary>
+    /// The preview of another app's export: the new terms (the first few) and what's left out of the vocabulary, the new
+    /// snippets and what's left out of them, and the entries the file held that couldn't be taken. As macOS' appImportSummary.
+    /// </summary>
+    private static string AppImportSummary(AppImport.File file, VocabularyTransfer.ImportPlan terms, AppImport.SnippetPlan snippets)
+    {
+        var parts = new List<string>();
+        if (file.Entries.Count > 0)
+        {
+            parts.Add(L($"词汇表：{terms.Added.Count} 个新词条", $"Vocabulary: {terms.Added.Count} new"));
+            if (ImportSummary(terms) is { Length: > 0 } vocabulary) parts.Add(vocabulary);
+        }
+        if (file.Snippets.Count > 0)
+        {
+            parts.Add(L($"快捷短语：{snippets.Added.Count} 个新的", $"Snippets: {snippets.Added.Count} new"));
+            if (snippets.Added.Count > 0)
+            {
+                parts.Add(string.Join(L("、", ", "), snippets.Added.Take(10).Select(s => "“" + s.Trigger + "”")) + (snippets.Added.Count > 10 ? "…" : ""));
+            }
+            if (snippets.Known > 0) parts.Add(L($"已经有的快捷短语：{snippets.Known}", $"Already in your snippets: {snippets.Known}"));
+            if (snippets.Conflicting > 0)
+            {
+                parts.Add(L($"触发词和你已有的快捷短语相同，保留你的，没有导入：{snippets.Conflicting}",
+                            $"Left out, a snippet of yours has the same trigger (yours is kept): {snippets.Conflicting}"));
+            }
+            if (snippets.TooLong > 0)
+            {
+                const int trigger = SnippetExpander.MaxTriggerLength, text = SnippetExpander.MaxExpansionLength;
+                parts.Add(L($"触发词超过 {trigger} 个字符或内容超过 {text} 个字符，没有导入：{snippets.TooLong}",
+                            $"Left out, a trigger over {trigger} or a text over {text} characters: {snippets.TooLong}"));
+            }
+        }
+        if (file.Unusable > 0)
+        {
+            parts.Add(L($"含逗号、换行或箭头，词汇表放不下，没有导入：{file.Unusable}",
+                        $"Left out, holding a comma, line break or arrow, which the vocabulary can't keep: {file.Unusable}"));
+        }
+        if (file.Unreadable > 0) parts.Add(L($"无法读取，没有导入：{file.Unreadable}", $"Left out, couldn't be read: {file.Unreadable}"));
+        return string.Join("\n\n", parts);
     }
 
     /// <summary>The first few new terms, what's left out and why, and how many of the file's terms are already in the vocabulary.</summary>
@@ -579,6 +677,11 @@ public sealed class StylePage : PageBase
         else if (plan.OverLimit > 1)
         {
             parts.Add(L($"词汇表最多 {limit} 个词，另有 {plan.OverLimit} 个没有导入。", $"The vocabulary holds up to {limit} terms, so {plan.OverLimit} more are left out."));
+        }
+        if (plan.SameHeard > 0)
+        {
+            parts.Add(L($"同一个听到的说法已经有纠正，保留你的，没有导入：{plan.SameHeard}",
+                        $"Left out, the same heard form is already corrected (yours is kept): {plan.SameHeard}"));
         }
         if (plan.Known == 1)
         {
@@ -646,12 +749,41 @@ public sealed class StylePage : PageBase
         date.VerticalAlignment = VerticalAlignment.Center;
         var forget = IconButton(Glyphs.Cancel, L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"));
         forget.Click += (_, _) => _settings.Forget(learned);
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
+        // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
+        if (Proposal(learned) is { } proposal)
+        {
+            var label = L($"以后总把“{proposal.Heard}”换成 {proposal.Corrected}", $"Always replace “{proposal.Heard}” with {proposal.Corrected}");
+            var replace = IconButton(Glyphs.ArrowRight, label);
+            ToolTipService.SetToolTip(replace, label);
+            replace.Click += (_, _) =>
+            {
+                _settings.AddReplacement(proposal.Heard, proposal.Corrected);
+                replace.Visibility = Visibility.Collapsed;
+            };
+            trailing.Children.Add(replace);
+        }
+        trailing.Children.Add(forget);
         return new CardRow
         {
             Glyph = Glyphs.Dictionary, Title = learned.Term,
             Subtitle = L("听成了 ", "heard as ") + string.Join(L("、", ", "), learned.HeardAs.Select(h => $"“{h}”")),
-            Trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date, forget } },
+            Trailing = trailing,
         };
+    }
+
+    /// <summary>
+    /// The newest of a learned term's misheard forms that could always be replaced by it (WO-60), unless the vocabulary
+    /// already has that pair.
+    /// </summary>
+    private Correction? Proposal(LearnedTerm learned)
+    {
+        var pairs = _settings.VocabularyReplacements
+            .Select(pair => (pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant()))
+            .ToHashSet();
+        return Enumerable.Reverse(learned.HeardAs)
+            .Select(heard => CorrectionLearner.ProposedPair(heard, learned.Term, OpenTypeless.Native.SpellChecker.IsCommonWord))
+            .FirstOrDefault(pair => pair != null && !pairs.Contains((pair.Heard.ToLowerInvariant(), pair.Corrected.ToLowerInvariant())));
     }
 
     // MARK: Clean-up strength
@@ -690,12 +822,25 @@ public sealed class StylePage : PageBase
         example.Children.Add(raw);
         example.Children.Add(afterLabel);
         example.Children.Add(after);
+        // The labels on the sentences' first baselines (the sentences are in a larger size), as macOS.
+        void AlignLabels()
+        {
+            Ui.AlignFirstBaseline(beforeLabel, raw);
+            if (after.Content is TextBlock sample) Ui.AlignFirstBaseline(afterLabel, sample);
+        }
+        raw.SizeChanged += (_, _) => AlignLabels();
+        after.SizeChanged += (_, _) => AlignLabels();
+        if (after.Content is TextBlock first) first.SizeChanged += (_, _) => AlignLabels();
+        beforeLabel.SizeChanged += (_, _) => AlignLabels();
+        afterLabel.SizeChanged += (_, _) => AlignLabels();
         selector.SelectionChanged = index =>
         {
             if (index < 0 || index >= strengths.Length) return;
             var strength = strengths[index];
             line.Text = StrengthText.Line(strength);
-            after.Content = StrengthText.Sample(strength);
+            var fresh = StrengthText.Sample(strength);
+            fresh.SizeChanged += (_, _) => AlignLabels();
+            after.Content = fresh;
             if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
         };
         section.Body.Add(new StackPanel

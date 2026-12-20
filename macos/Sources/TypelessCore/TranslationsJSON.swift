@@ -1013,24 +1013,6 @@ extension Translations {
     "fr": "Un léger carillon au début et à la fin de l’enregistrement",
     "de": "Leiser Ton bei Start und Ende der Aufnahme"
   },
-  "Mute audio while recording": {
-    "ja": "録音中は消音",
-    "ko": "녹음 중 음소거",
-    "es": "Silenciar el audio al grabar",
-    "pt": "Silenciar o áudio ao gravar",
-    "ru": "Выключать звук во время записи",
-    "fr": "Couper le son pendant l’enregistrement",
-    "de": "Ton während der Aufnahme stummschalten"
-  },
-  "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop.": {
-    "ja": "録音中はスピーカーを消音して音楽や動画に邪魔されないようにし、録音が終わると元に戻します。",
-    "ko": "녹음하는 동안 스피커를 음소거해 음악이나 동영상이 방해되지 않게 하고, 녹음을 마치면 다시 켭니다.",
-    "es": "Silencia los altavoces mientras grabas para que la música o un vídeo no molesten, y los vuelve a activar al terminar.",
-    "pt": "Silencia os alto-falantes enquanto você grava, para que música ou um vídeo não atrapalhem, e os reativa quando você termina.",
-    "ru": "Выключает динамики, пока идёт запись, чтобы музыка или видео не мешали, и включает их снова, когда вы закончите.",
-    "fr": "Coupe les haut-parleurs pendant l’enregistrement, pour que la musique ou une vidéo ne gêne pas, puis les rétablit à la fin.",
-    "de": "Schaltet die Lautsprecher während der Aufnahme stumm, damit Musik oder ein Video nicht stören, und danach wieder ein."
-  },
   "Maximum recording": {
     "ja": "最大録音時間",
     "ko": "최대 녹음 시간",
@@ -3182,14 +3164,14 @@ extension Translations {
     "fr": "Si vous corrigez un mot mal reconnu après le collage (par exemple TypeList → Typeless), il est ajouté au vocabulaire quand vous quittez le champ ou envoyez. Si le champ peut être lu, son texte est comparé ; sinon, les touches pressées après le collage sont suivies, mais pas le texte saisi avec une méthode de saisie chinoise, japonaise ou coréenne. Seules les corrections de sonorité proche sont apprises, jamais les reformulations, les nombres modifiés ou les remplacements de mots courants. Tout reste sur ce PC.",
     "de": "Wenn du nach dem Einfügen ein falsch erkanntes Wort korrigierst (etwa TypeList → Typeless), wird es beim Verlassen des Felds oder beim Senden ins Vokabular übernommen. Lässt sich das Feld lesen, wird sein Text verglichen; sonst werden die Tasten verfolgt, die du nach dem Einfügen drückst – nicht aber Text, der mit einer chinesischen, japanischen oder koreanischen Eingabemethode getippt wird. Gelernt werden nur ähnlich klingende Korrekturen, nie Umformulierungen, geänderte Zahlen oder normale Wortwechsel. Alles bleibt auf diesem PC."
   },
-  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.": {
-    "ja": "カンマまたは改行で区切ります（人名、製品名、プロジェクト名など）。対応する文字起こしモデルには綴りのヒントとして渡し、整形時にもこの表記で認識ミスを修正します。",
-    "ko": "쉼표나 줄바꿈으로 구분합니다(이름, 제품, 프로젝트 등). 이를 지원하는 음성 인식 모델에는 철자 힌트로 전달되고, 다듬기 단계에서도 이 표기로 인식 오류를 고칩니다.",
-    "es": "Separados por comas o líneas: nombres, productos, proyectos. Los modelos de voz a texto que lo admiten los reciben como pistas de ortografía, y la limpieza usa estas grafías para corregir errores de reconocimiento.",
-    "pt": "Separados por vírgula ou linha: nomes, produtos, projetos. Os modelos de voz para texto que aceitam recebem esses termos como dicas de grafia, e a limpeza usa essas grafias para corrigir erros de reconhecimento.",
-    "ru": "Через запятую или с новой строки: имена, продукты, проекты. Модели распознавания речи, которые это поддерживают, получают их как подсказки написания, а очистка использует это написание, чтобы исправлять ошибки распознавания.",
-    "fr": "Séparés par des virgules ou des retours à la ligne : noms, produits, projets. Les modèles de transcription qui l’acceptent les reçoivent comme indications d’orthographe, et le nettoyage utilise ces graphies pour corriger les erreurs de reconnaissance.",
-    "de": "Durch Kommas oder Zeilenumbrüche getrennt: Namen, Produkte, Projekte. Spracherkennungsmodelle, die das unterstützen, bekommen sie als Schreibhinweise, und die Bereinigung korrigiert mit diesen Schreibweisen Erkennungsfehler."
+  "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.": {
+    "ja": "カンマまたは改行で区切ります（人名、製品名、プロジェクト名など）。対応する文字起こしモデルには綴りのヒントとして渡し、整形時にもこの表記で認識ミスを修正します。「TypeList → Typeless」のように書くと、左側として認識された語を常に右側の表記に置き換えます。",
+    "ko": "쉼표나 줄바꿈으로 구분합니다(이름, 제품, 프로젝트 등). 이를 지원하는 음성 인식 모델에는 철자 힌트로 전달되고, 다듬기 단계에서도 이 표기로 인식 오류를 고칩니다. “TypeList → Typeless”처럼 쓰면 왼쪽처럼 인식된 말을 항상 오른쪽 표기로 바꿉니다.",
+    "es": "Separados por comas o líneas: nombres, productos, proyectos. Los modelos de voz a texto que lo admiten los reciben como pistas de ortografía, y la limpieza usa estas grafías para corregir errores de reconocimiento. Escribe «TypeList → Typeless» para reemplazar siempre lo que se oyó por tu grafía.",
+    "pt": "Separados por vírgula ou linha: nomes, produtos, projetos. Os modelos de voz para texto que aceitam recebem esses termos como dicas de grafia, e a limpeza usa essas grafias para corrigir erros de reconhecimento. Escreva “TypeList → Typeless” para sempre substituir o que foi ouvido pela sua grafia.",
+    "ru": "Через запятую или с новой строки: имена, продукты, проекты. Модели распознавания речи, которые это поддерживают, получают их как подсказки написания, а очистка использует это написание, чтобы исправлять ошибки распознавания. Напишите «TypeList → Typeless», чтобы услышанное всегда заменялось вашим написанием.",
+    "fr": "Séparés par des virgules ou des retours à la ligne : noms, produits, projets. Les modèles de transcription qui l’acceptent les reçoivent comme indications d’orthographe, et le nettoyage utilise ces graphies pour corriger les erreurs de reconnaissance. Écrivez « TypeList → Typeless » pour toujours remplacer ce qui a été entendu par votre graphie.",
+    "de": "Durch Kommas oder Zeilenumbrüche getrennt: Namen, Produkte, Projekte. Spracherkennungsmodelle, die das unterstützen, bekommen sie als Schreibhinweise, und die Bereinigung korrigiert mit diesen Schreibweisen Erkennungsfehler. Schreib „TypeList → Typeless“, damit das Gehörte immer durch deine Schreibweise ersetzt wird."
   },
   "Your vocabulary is sent to this model as spelling hints": {
     "ja": "語彙を綴りのヒントとしてこのモデルに渡します",
@@ -3775,15 +3757,6 @@ extension Translations {
     "ru": "Импорт…",
     "fr": "Importer…",
     "de": "Importieren…"
-  },
-  "Add terms from a CSV (its first column) or text file; ones you already have aren't added twice. The misheard forms in an exported CSV are for reference and aren't imported.": {
-    "ja": "CSV（1 列目）またはテキストファイルから語彙を追加します。すでにある語は重複して追加されません。書き出した CSV の聞き間違いの形は参考用で、読み込まれません。",
-    "ko": "CSV(첫 번째 열) 또는 텍스트 파일에서 어휘를 추가합니다. 이미 있는 단어는 중복으로 추가되지 않습니다. 내보낸 CSV의 잘못 인식된 형태는 참고용이며 가져오지 않습니다.",
-    "es": "Añade términos desde un archivo CSV (su primera columna) o de texto; los que ya tienes no se repiten. Las formas mal oídas de un CSV exportado son solo de referencia y no se importan.",
-    "pt": "Adiciona termos de um arquivo CSV (a primeira coluna) ou de texto; os que você já tem não são repetidos. As formas mal ouvidas de um CSV exportado são só para referência e não são importadas.",
-    "ru": "Добавить слова из файла CSV (первый столбец) или текстового файла; уже имеющиеся не повторяются. Варианты неверного распознавания в экспортированном CSV даны для справки и не импортируются.",
-    "fr": "Ajoute des termes depuis un fichier CSV (sa première colonne) ou texte ; ceux que vous avez déjà ne sont pas ajoutés deux fois. Les formes mal entendues d’un CSV exporté sont données à titre indicatif et ne sont pas importées.",
-    "de": "Begriffe aus einer CSV-Datei (ihrer ersten Spalte) oder Textdatei hinzufügen; vorhandene werden nicht doppelt hinzugefügt. Die falsch erkannten Formen in einer exportierten CSV dienen nur zur Information und werden nicht importiert."
   },
   "1 entry longer than {0} characters is left out.": {
     "ja": "{0} 文字を超える 1 件は読み込まれません。",
@@ -5999,6 +5972,33 @@ extension Translations {
     "fr": "Ajouter un terme",
     "de": "Begriff hinzufügen"
   },
+  "Add a term, or heard → written": {
+    "ja": "語句を追加、または 聞き取り → 正しい表記",
+    "ko": "단어 추가 또는 인식된 말 → 올바른 표기",
+    "es": "Añade un término, u oído → escrito",
+    "pt": "Adicione um termo, ou ouvido → escrito",
+    "ru": "Добавьте термин или услышанное → верное",
+    "fr": "Ajoutez un terme, ou entendu → écrit",
+    "de": "Begriff hinzufügen oder Gehörtes → Geschriebenes"
+  },
+  "replaces “{0}”": {
+    "ja": "「{0}」を置き換え",
+    "ko": "“{0}”을(를) 바꿈",
+    "es": "reemplaza «{0}»",
+    "pt": "substitui “{0}”",
+    "ru": "заменяет «{0}»",
+    "fr": "remplace « {0} »",
+    "de": "ersetzt „{0}“"
+  },
+  "Always replace “{0}” with {1}": {
+    "ja": "今後「{0}」を常に {1} に置き換える",
+    "ko": "앞으로 “{0}”을(를) 항상 {1}(으)로 바꾸기",
+    "es": "Reemplazar siempre «{0}» por {1}",
+    "pt": "Sempre substituir “{0}” por {1}",
+    "ru": "Всегда заменять «{0}» на {1}",
+    "fr": "Toujours remplacer « {0} » par {1}",
+    "de": "„{0}“ immer durch {1} ersetzen"
+  },
   "Remove {0}": {
     "ja": "{0} を削除",
     "ko": "{0} 삭제",
@@ -7861,6 +7861,231 @@ extension Translations {
     "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень ниже (её можно изменить и в разделе «Словарь и стиль»); для отдельного приложения — на странице «Приложения».",
     "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. L’intensité ci-dessous règle à quel point il le modifie (aussi dans Vocabulaire et style) ; une app peut avoir la sienne dans la page Apps.",
     "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke darunter fest (auch unter Vokabular & Stil); eine App kann auf der Seite Apps ihre eigene haben."
+  },
+  "Other audio": {
+    "ja": "ほかの音",
+    "ko": "다른 오디오",
+    "es": "Otro audio",
+    "pt": "Outros áudios",
+    "ru": "Другие звуки",
+    "fr": "Autres sons",
+    "de": "Anderer Ton"
+  },
+  "Keep playing": {
+    "ja": "再生を続ける",
+    "ko": "계속 재생",
+    "es": "Seguir reproduciendo",
+    "pt": "Continuar tocando",
+    "ru": "Продолжать воспроизведение",
+    "fr": "Continuer la lecture",
+    "de": "Weiterspielen"
+  },
+  "Lower volume": {
+    "ja": "音量を下げる",
+    "ko": "볼륨 낮추기",
+    "es": "Bajar el volumen",
+    "pt": "Abaixar o volume",
+    "ru": "Уменьшить громкость",
+    "fr": "Baisser le volume",
+    "de": "Leiser stellen"
+  },
+  "Mute": {
+    "ja": "消音",
+    "ko": "음소거",
+    "es": "Silenciar",
+    "pt": "Silenciar",
+    "ru": "Выключить звук",
+    "fr": "Couper le son",
+    "de": "Stummschalten"
+  },
+  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、またはスピーカーを消音。録音が終わると元に戻します（録音中に音量を変えた場合はそのまま）。Mac では一時停止は選べません：macOS は再生中のものをほかのアプリに知らせないためです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 또는 스피커 음소거. 녹음을 마치면 되돌립니다(녹음 중에 볼륨을 바꿨다면 그대로 둡니다). Mac에서는 일시 정지를 쓸 수 없습니다: macOS가 다른 앱에 무엇이 재생 중인지 알려 주지 않기 때문입니다.",
+    "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 % o silenciar los altavoces. Se restablece al terminar, salvo que hayas cambiado el volumen entretanto. En un Mac no se puede pausar: macOS no deja que otras apps vean qué se está reproduciendo.",
+    "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 % ou os alto-falantes são silenciados. Tudo volta ao normal quando você termina, a menos que você tenha mudado o volume nesse meio-tempo. No Mac não é possível pausar: o macOS não deixa outros apps verem o que está tocando.",
+    "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 % или динамики выключаются. Когда вы закончите, всё вернётся, если только вы не меняли громкость за это время. Паузы на Mac нет: macOS не даёт другим приложениям узнать, что сейчас играет.",
+    "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 % ou les haut-parleurs sont coupés. Tout est rétabli à la fin, sauf si vous avez changé le volume entre-temps. La pause n’est pas proposée sur Mac : macOS ne laisse pas les autres apps savoir ce qui est en cours de lecture.",
+    "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken oder die Lautsprecher stummschalten. Danach wird alles zurückgestellt, außer du hast die Lautstärke inzwischen geändert. Pausieren gibt es auf dem Mac nicht: macOS lässt andere Apps nicht sehen, was gerade abgespielt wird."
+  },
+  "What other apps' sound does while you record: keep playing, lower the volume to 30 %, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays.": {
+    "ja": "録音中、ほかのアプリの音をどうするか：そのまま再生、音量を 30 % に下げる、スピーカーを消音、または再生中のアプリを一時停止（Windows のメディア コントロールに表示される音楽、動画、ポッドキャスト）。録音が終わると元に戻します：再開するのは一時停止したアプリだけで、録音中に変えた音量はそのままです。",
+    "ko": "녹음하는 동안 다른 앱의 소리를 어떻게 할지 정합니다: 계속 재생, 볼륨을 30 %로 낮추기, 스피커 음소거, 또는 재생 중인 앱 일시 정지(Windows 미디어 컨트롤에 표시되는 음악, 동영상, 팟캐스트). 녹음을 마치면 되돌립니다: 일시 정지한 앱만 다시 재생하고, 녹음 중에 바꾼 볼륨은 그대로 둡니다.",
+    "es": "Qué hace el sonido de otras apps mientras grabas: seguir sonando, bajar el volumen al 30 %, silenciar los altavoces o pausar las apps que están sonando (música, vídeos y pódcasts que aparecen en los controles multimedia de Windows). Se restablece al terminar: solo se reanudan las apps que se pausaron, y si cambiaste el volumen entretanto, se queda como lo dejaste.",
+    "pt": "O que acontece com o som de outros apps enquanto você grava: continua tocando, o volume baixa para 30 %, os alto-falantes são silenciados ou os apps que estão tocando são pausados (música, vídeos e podcasts que aparecem nos controles de mídia do Windows). Tudo volta ao normal quando você termina: só os apps pausados voltam a tocar, e um volume que você mudou nesse meio-tempo fica como está.",
+    "ru": "Что происходит со звуком других приложений, пока вы записываете: он продолжает играть, громкость снижается до 30 %, динамики выключаются или играющие приложения ставятся на паузу (музыка, видео и подкасты, которые видны в медиаэлементах управления Windows). Когда вы закончите, всё вернётся: снова заиграют только поставленные на паузу приложения, а громкость, которую вы изменили за это время, останется.",
+    "fr": "Ce que devient le son des autres apps pendant que vous enregistrez : il continue, le volume baisse à 30 %, les haut-parleurs sont coupés ou les apps en cours de lecture sont mises en pause (musique, vidéos et podcasts visibles dans les contrôles multimédias de Windows). Tout est rétabli à la fin : seules les apps mises en pause reprennent, et un volume que vous avez changé entre-temps reste tel quel.",
+    "de": "Was der Ton anderer Apps macht, während du aufnimmst: weiterspielen, die Lautstärke auf 30 % senken, die Lautsprecher stummschalten oder die Apps pausieren, die gerade spielen (Musik, Videos und Podcasts, die in den Mediensteuerelementen von Windows erscheinen). Danach wird alles zurückgestellt: Nur die pausierten Apps spielen weiter, und eine Lautstärke, die du inzwischen geändert hast, bleibt."
+  },
+  "Add terms and snippets from a word list, or from what Wispr Flow, VoiceInk or Aqua Voice export. Before anything is saved, you see what's new, what you already have and what's left out. Typeless has no export: a word-list CSV made for it imports as a word list.": {
+    "ja": "単語リスト、または Wispr Flow・VoiceInk・Aqua Voice が書き出したファイルから、語彙とスニペットを追加します。保存する前に、新しいもの、すでにあるもの、取り込まないものを確認できます。Typeless には書き出し機能がないため、Typeless 用に作った単語リストの CSV は単語リストとして読み込めます。",
+    "ko": "단어 목록이나 Wispr Flow, VoiceInk, Aqua Voice에서 내보낸 파일에서 어휘와 스니펫을 추가합니다. 저장하기 전에 새 항목, 이미 있는 항목, 제외되는 항목을 확인할 수 있습니다. Typeless에는 내보내기 기능이 없으므로, Typeless용으로 만든 단어 목록 CSV는 단어 목록으로 가져오면 됩니다.",
+    "es": "Añade términos y fragmentos desde una lista de palabras o desde lo que exportan Wispr Flow, VoiceInk o Aqua Voice. Antes de guardar nada, ves qué es nuevo, qué ya tienes y qué se queda fuera. Typeless no tiene exportación: un CSV de palabras preparado para él se importa como lista de palabras.",
+    "pt": "Adicione termos e trechos de uma lista de palavras ou do que o Wispr Flow, o VoiceInk ou o Aqua Voice exportam. Antes de salvar, você vê o que é novo, o que já tem e o que fica de fora. O Typeless não exporta: um CSV de palavras feito para ele é importado como lista de palavras.",
+    "ru": "Добавьте термины и сниппеты из списка слов или из файлов, экспортированных Wispr Flow, VoiceInk или Aqua Voice. Перед сохранением вы увидите, что новое, что уже есть и что не будет добавлено. В Typeless нет экспорта: CSV со списком слов, подготовленный для него, импортируется как список слов.",
+    "fr": "Ajoutez des termes et des extraits depuis une liste de mots, ou depuis ce qu’exportent Wispr Flow, VoiceInk ou Aqua Voice. Avant tout enregistrement, vous voyez ce qui est nouveau, ce que vous avez déjà et ce qui est laissé de côté. Typeless n’a pas d’export : un CSV de mots préparé pour lui s’importe comme liste de mots.",
+    "de": "Füge Begriffe und Textbausteine aus einer Wortliste hinzu oder aus dem, was Wispr Flow, VoiceInk oder Aqua Voice exportieren. Bevor etwas gespeichert wird, siehst du, was neu ist, was du schon hast und was weggelassen wird. Typeless hat keinen Export: Eine dafür angelegte Wortliste als CSV importierst du als Wortliste."
+  },
+  "Already in your snippets: {0}": {
+    "ja": "すでにあるスニペット：{0}",
+    "ko": "이미 있는 스니펫: {0}",
+    "es": "Ya en tus fragmentos: {0}",
+    "pt": "Já nos seus trechos: {0}",
+    "ru": "Уже есть в ваших сниппетах: {0}",
+    "fr": "Déjà dans vos extraits : {0}",
+    "de": "Schon in deinen Textbausteinen: {0}"
+  },
+  "From Aqua Voice: a .txt, .csv, .tsv or .json file, such as one saved with aqua dict export --format csv or aqua replacements export --format csv.": {
+    "ja": "Aqua Voice からは .txt、.csv、.tsv、.json ファイルを読み込めます。たとえば aqua dict export --format csv や aqua replacements export --format csv で保存したファイルです。",
+    "ko": "Aqua Voice에서는 .txt, .csv, .tsv, .json 파일을 가져올 수 있습니다. 예: aqua dict export --format csv 또는 aqua replacements export --format csv로 저장한 파일.",
+    "es": "Desde Aqua Voice: un archivo .txt, .csv, .tsv o .json, como uno guardado con aqua dict export --format csv o aqua replacements export --format csv.",
+    "pt": "Do Aqua Voice: um arquivo .txt, .csv, .tsv ou .json, como um salvo com aqua dict export --format csv ou aqua replacements export --format csv.",
+    "ru": "Из Aqua Voice: файл .txt, .csv, .tsv или .json, например сохранённый командой aqua dict export --format csv или aqua replacements export --format csv.",
+    "fr": "Depuis Aqua Voice : un fichier .txt, .csv, .tsv ou .json, par exemple enregistré avec aqua dict export --format csv ou aqua replacements export --format csv.",
+    "de": "Aus Aqua Voice: eine .txt-, .csv-, .tsv- oder .json-Datei, etwa eine mit aqua dict export --format csv oder aqua replacements export --format csv gespeicherte."
+  },
+  "From VoiceInk: the JSON file saved with Dictionary › Dictionary Data › Export.": {
+    "ja": "VoiceInk からは、Dictionary › Dictionary Data › Export で保存した JSON ファイルを読み込めます。",
+    "ko": "VoiceInk에서는 Dictionary › Dictionary Data › Export로 저장한 JSON 파일을 가져올 수 있습니다.",
+    "es": "Desde VoiceInk: el archivo JSON guardado con Dictionary › Dictionary Data › Export.",
+    "pt": "Do VoiceInk: o arquivo JSON salvo com Dictionary › Dictionary Data › Export.",
+    "ru": "Из VoiceInk: JSON-файл, сохранённый через Dictionary › Dictionary Data › Export.",
+    "fr": "Depuis VoiceInk : le fichier JSON enregistré avec Dictionary › Dictionary Data › Export.",
+    "de": "Aus VoiceInk: die JSON-Datei, gespeichert mit Dictionary › Dictionary Data › Export."
+  },
+  "From Wispr Flow: a dictionary CSV (a word, or “misspelling,correction”, per row) or a snippets JSON file.": {
+    "ja": "Wispr Flow からは、辞書の CSV（1 行に 1 語、または「誤記,正しい表記」）か、スニペットの JSON ファイルを読み込めます。",
+    "ko": "Wispr Flow에서는 사전 CSV(한 줄에 단어 하나, 또는 “잘못된 표기,올바른 표기”)나 스니펫 JSON 파일을 가져올 수 있습니다.",
+    "es": "Desde Wispr Flow: un CSV del diccionario (una palabra, o “error,corrección”, por fila) o un archivo JSON de fragmentos.",
+    "pt": "Do Wispr Flow: um CSV do dicionário (uma palavra, ou “erro,correção”, por linha) ou um arquivo JSON de trechos.",
+    "ru": "Из Wispr Flow: CSV словаря (слово или «ошибка,исправление» в каждой строке) или JSON-файл сниппетов.",
+    "fr": "Depuis Wispr Flow : un CSV du dictionnaire (un mot, ou « faute,correction », par ligne) ou un fichier JSON d’extraits.",
+    "de": "Aus Wispr Flow: eine Wörterbuch-CSV (pro Zeile ein Wort oder „Verschreibung,Korrektur“) oder eine JSON-Datei mit Textbausteinen."
+  },
+  "From {0}…": {
+    "ja": "{0} から…",
+    "ko": "{0}에서…",
+    "es": "Desde {0}…",
+    "pt": "Do {0}…",
+    "ru": "Из {0}…",
+    "fr": "Depuis {0}…",
+    "de": "Aus {0}…"
+  },
+  "Import from {0}?": {
+    "ja": "{0} から読み込みますか？",
+    "ko": "{0}에서 가져올까요?",
+    "es": "¿Importar desde {0}?",
+    "pt": "Importar do {0}?",
+    "ru": "Импортировать из {0}?",
+    "fr": "Importer depuis {0} ?",
+    "de": "Aus {0} importieren?"
+  },
+  "Left out, a snippet of yours has the same trigger (yours is kept): {0}": {
+    "ja": "同じトリガーのスニペットがすでにあるため取り込まない（既存のものを残します）：{0}",
+    "ko": "같은 트리거의 스니펫이 이미 있어 제외(기존 것을 유지): {0}",
+    "es": "Fuera, uno de tus fragmentos tiene el mismo activador (se mantiene el tuyo): {0}",
+    "pt": "De fora, um trecho seu tem o mesmo gatilho (o seu é mantido): {0}",
+    "ru": "Не добавлено, у вашего сниппета тот же триггер (ваш сохраняется): {0}",
+    "fr": "Laissés de côté, un de vos extraits a le même déclencheur (le vôtre est conservé) : {0}",
+    "de": "Weggelassen, einer deiner Textbausteine hat denselben Auslöser (deiner bleibt): {0}"
+  },
+  "Left out, a trigger over {0} or a text over {1} characters: {2}": {
+    "ja": "トリガーが {0} 文字、または本文が {1} 文字を超えるため取り込まない：{2}",
+    "ko": "트리거가 {0}자 또는 내용이 {1}자를 넘어 제외: {2}",
+    "es": "Fuera, un activador de más de {0} o un texto de más de {1} caracteres: {2}",
+    "pt": "De fora, um gatilho com mais de {0} ou um texto com mais de {1} caracteres: {2}",
+    "ru": "Не добавлено, триггер длиннее {0} или текст длиннее {1} символов: {2}",
+    "fr": "Laissés de côté, un déclencheur de plus de {0} ou un texte de plus de {1} caractères : {2}",
+    "de": "Weggelassen, ein Auslöser über {0} oder ein Text über {1} Zeichen: {2}"
+  },
+  "Left out, couldn't be read: {0}": {
+    "ja": "読み取れないため取り込まない：{0}",
+    "ko": "읽을 수 없어 제외: {0}",
+    "es": "Fuera, no se pudieron leer: {0}",
+    "pt": "De fora, não puderam ser lidos: {0}",
+    "ru": "Не добавлено, не удалось прочитать: {0}",
+    "fr": "Laissés de côté, illisibles : {0}",
+    "de": "Weggelassen, nicht lesbar: {0}"
+  },
+  "Nothing to import in this file": {
+    "ja": "このファイルには読み込めるものがありません",
+    "ko": "이 파일에는 가져올 항목이 없습니다",
+    "es": "No hay nada que importar en este archivo",
+    "pt": "Não há nada para importar neste arquivo",
+    "ru": "В этом файле нечего импортировать",
+    "fr": "Rien à importer dans ce fichier",
+    "de": "In dieser Datei gibt es nichts zu importieren"
+  },
+  "Snippets: {0} new": {
+    "ja": "スニペット：新規 {0}",
+    "ko": "스니펫: 새 항목 {0}",
+    "es": "Fragmentos: {0} nuevos",
+    "pt": "Trechos: {0} novos",
+    "ru": "Сниппеты: новых {0}",
+    "fr": "Extraits : {0} nouveaux",
+    "de": "Textbausteine: {0} neu"
+  },
+  "This file isn't in a format {0} exports.": {
+    "ja": "このファイルは {0} が書き出す形式ではありません。",
+    "ko": "이 파일은 {0}에서 내보내는 형식이 아닙니다.",
+    "es": "Este archivo no tiene un formato que exporte {0}.",
+    "pt": "Este arquivo não está em um formato que o {0} exporta.",
+    "ru": "Этот файл не в формате, который экспортирует {0}.",
+    "fr": "Ce fichier n’est pas dans un format qu’exporte {0}.",
+    "de": "Diese Datei hat kein Format, das {0} exportiert."
+  },
+  "Vocabulary: {0} new": {
+    "ja": "語彙：新規 {0}",
+    "ko": "어휘: 새 항목 {0}",
+    "es": "Vocabulario: {0} nuevos",
+    "pt": "Vocabulário: {0} novos",
+    "ru": "Словарь: новых {0}",
+    "fr": "Vocabulaire : {0} nouveaux",
+    "de": "Vokabular: {0} neu"
+  },
+  "Word list (CSV or text)…": {
+    "ja": "単語リスト（CSV またはテキスト）…",
+    "ko": "단어 목록(CSV 또는 텍스트)…",
+    "es": "Lista de palabras (CSV o texto)…",
+    "pt": "Lista de palavras (CSV ou texto)…",
+    "ru": "Список слов (CSV или текст)…",
+    "fr": "Liste de mots (CSV ou texte)…",
+    "de": "Wortliste (CSV oder Text)…"
+  },
+  "Left out, holding a comma, line break or arrow, which the vocabulary can't keep: {0}": {
+    "ja": "語彙に入れられないカンマ、改行、矢印を含むため取り込まない：{0}",
+    "ko": "어휘에 넣을 수 없는 쉼표, 줄바꿈, 화살표가 있어 제외: {0}",
+    "es": "Fuera, contienen una coma, un salto de línea o una flecha, que el vocabulario no puede guardar: {0}",
+    "pt": "De fora, contêm uma vírgula, quebra de linha ou seta, que o vocabulário não guarda: {0}",
+    "ru": "Не добавлено, содержат запятую, перевод строки или стрелку, которые словарь не хранит: {0}",
+    "fr": "Laissés de côté, contenant une virgule, un saut de ligne ou une flèche, que le vocabulaire ne peut pas garder : {0}",
+    "de": "Weggelassen, mit Komma, Zeilenumbruch oder Pfeil, die das Vokabular nicht speichern kann: {0}"
+  },
+  "Left out, the same heard form is already corrected (yours is kept): {0}": {
+    "ja": "同じ聞き取り表記はすでに修正されているため取り込まない（今のものを残します）：{0}",
+    "ko": "같은 들린 표현이 이미 교정되어 있어 제외(기존 항목 유지): {0}",
+    "es": "Fuera, esa forma oída ya se corrige (se queda la tuya): {0}",
+    "pt": "De fora, essa forma ouvida já é corrigida (a sua é mantida): {0}",
+    "ru": "Не добавлено, этот услышанный вариант уже исправляется (ваш остаётся): {0}",
+    "fr": "Laissés de côté, cette forme entendue est déjà corrigée (la vôtre est gardée) : {0}",
+    "de": "Weggelassen, diese gehörte Form wird schon korrigiert (deine bleibt): {0}"
+  },
+  "Lower volume: to 30 % while you speak": {
+    "ja": "音量を下げる：話している間は 30% に",
+    "ko": "볼륨 낮추기: 말하는 동안 30%로",
+    "es": "Bajar el volumen: al 30 % mientras hablas",
+    "pt": "Abaixar o volume: para 30 % enquanto você fala",
+    "ru": "Уменьшить громкость: до 30 %, пока вы говорите",
+    "fr": "Baisser le volume : à 30 % pendant que vous parlez",
+    "de": "Leiser stellen: auf 30 %, während du sprichst"
+  },
+  "Lower volume: to 30 % · Pause: apps in the volume flyout": {
+    "ja": "音量を下げる：30% に · 一時停止：音量パネルのアプリ",
+    "ko": "볼륨 낮추기: 30%로 · 일시 정지: 볼륨 창의 앱",
+    "es": "Bajar el volumen: al 30 % · Pausar: las apps del control de volumen",
+    "pt": "Abaixar o volume: para 30 % · Pausar: apps no controle de volume",
+    "ru": "Уменьшить громкость: до 30 % · Пауза: приложения в меню громкости",
+    "fr": "Baisser le volume : à 30 % · Pause : les applis du menu du volume",
+    "de": "Leiser stellen: auf 30 % · Pause: Apps im Lautstärkemenü"
   }
 }
 

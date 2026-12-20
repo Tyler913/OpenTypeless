@@ -103,6 +103,43 @@ enum Exports {
         }.value
     }
 
+    /// What another app's export holds (WO-62), read off the main thread; a file that isn't in a format `source` writes
+    /// is a failure that says so.
+    static func readAppImport(_ url: URL, source: AppImport.Source) async -> Result<AppImport.File, VocabularyFileError> {
+        await Task.detached(priority: .userInitiated) { () -> Result<AppImport.File, VocabularyFileError> in
+            do {
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+                guard size <= 10_000_000 else { return .failure(VocabularyFileError(message: L("这个文件太大了，不像是词汇表。", "That file is too big to be a vocabulary list."))) }
+                guard let text = VocabularyTransfer.decode(try Data(contentsOf: url)) else {
+                    return .failure(VocabularyFileError(message: L("这个文件不是 UTF-8 文本。请另存为 UTF-8 格式（Excel 里选择“CSV UTF-8”）后再导入。",
+                                                                   "This file isn't UTF-8 text. Save it as UTF-8 (in Excel, choose “CSV UTF-8”) and import it again.")))
+                }
+                if let file = AppImport.read(text, fileExtension: url.pathExtension, source: source) { return .success(file) }
+                let name = source.name
+                return .failure(VocabularyFileError(message: L("这个文件不是 \(name) 导出的格式。", "This file isn't in a format \(name) exports.")
+                    + "\n\n" + Self.appImportHint(source)))
+            } catch {
+                Self.log.error("can't read \(url.path, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                return .failure(VocabularyFileError(message: Self.message(for: error)))
+            }
+        }.value
+    }
+
+    /// Which of an app's files the import reads, as Windows' Exports.AppImportHint.
+    static func appImportHint(_ source: AppImport.Source) -> String {
+        switch source {
+        case .wisprFlow:
+            return L("可以导入 Wispr Flow 的词典 CSV（每行一个词，或「误写,正确写法」）和快捷短语 JSON。",
+                     "From Wispr Flow: a dictionary CSV (a word, or “misspelling,correction”, per row) or a snippets JSON file.")
+        case .voiceInk:
+            return L("可以导入 VoiceInk 用 Dictionary › Dictionary Data › Export 保存的 JSON 文件。",
+                     "From VoiceInk: the JSON file saved with Dictionary › Dictionary Data › Export.")
+        case .aquaVoice:
+            return L("可以导入 Aqua Voice 的 .txt、.csv、.tsv 或 .json 文件，比如用 aqua dict export --format csv 或 aqua replacements export --format csv 导出的文件。",
+                     "From Aqua Voice: a .txt, .csv, .tsv or .json file, such as one saved with aqua dict export --format csv or aqua replacements export --format csv.")
+        }
+    }
+
     struct VocabularyFileError: Error {
         let message: String
     }

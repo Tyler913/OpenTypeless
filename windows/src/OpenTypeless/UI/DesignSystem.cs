@@ -749,6 +749,19 @@ public static class Ui
         return block;
     }
 
+    /// <summary>
+    /// Sets <paramref name="label"/> down so its baseline is on <paramref name="text"/>'s first one, when the two stand
+    /// side by side at the top of a grid row in different sizes (WO-64: Style's "Before"/"After" beside the sample sat
+    /// above its line). As macOS' <c>.leadingFirstTextBaseline</c>. Measured once laid out, and again when either
+    /// changes size; the label's margin doesn't move either baseline, so this can't loop.
+    /// </summary>
+    public static void AlignFirstBaseline(TextBlock label, TextBlock text)
+    {
+        if (label.ActualHeight <= 0 || text.ActualHeight <= 0) return;
+        var top = Math.Max(0, Math.Round(text.BaselineOffset - label.BaselineOffset));
+        if (Math.Abs(label.Margin.Top - top) > 0.5) label.Margin = new Thickness(label.Margin.Left, top, label.Margin.Right, label.Margin.Bottom);
+    }
+
     /// <summary>Gives <paramref name="block"/> the role's size, weight and face (and for Reading, its line height).</summary>
     public static void Style(TextBlock block, TextRole role)
     {
@@ -1417,12 +1430,15 @@ public sealed class BoundedList : UserControl
     /// <summary>The page's own field filters the list (<see cref="Filter"/>): no field of the list's own.</summary>
     private bool _external;
     private string _query = "";
+    /// <summary>How tall the list gets before it scrolls; it ends partway into a row under that (<see cref="UpdateCut"/>).</summary>
+    private readonly double _maxHeight;
 
     /// <param name="searchPrompt">The search field's placeholder; null: never a field of its own.</param>
     /// <param name="maxHeight">How tall the list gets before it scrolls.</param>
     public BoundedList(string? searchPrompt = null, double maxHeight = MaxHeightDefault)
     {
         IsTabStop = false;
+        _maxHeight = maxHeight;
         _emptyRow = new Grid { MinHeight = Sheet.RowMinHeight, Visibility = Visibility.Collapsed, Children = { _empty, _emptyLine } };
         _empty.VerticalAlignment = VerticalAlignment.Center;
         _rows.Children.Add(_emptyRow);
@@ -1445,7 +1461,11 @@ public sealed class BoundedList : UserControl
         };
         _scroll.ViewChanged += (_, _) => UpdateFades();
         _scroll.SizeChanged += (_, _) => UpdateFades();
-        _rows.SizeChanged += (_, _) => UpdateFades();
+        _rows.SizeChanged += (_, _) =>
+        {
+            UpdateCut();
+            UpdateFades();
+        };
         ActualThemeChanged += (_, _) => PaintFades();
         Loaded += (_, _) => PaintFades();
 
@@ -1561,7 +1581,22 @@ public sealed class BoundedList : UserControl
         _emptyRow.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
         _emptyLine.Visibility = Visibility.Visible;
         Visibility = _entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCut();
         UpdateFades();
+    }
+
+    /// <summary>
+    /// Past its most, the list ends partway into a row, so the row cut by the edge says there is more (WO-64, as macOS):
+    /// the shown rows' heights, with their hairlines, as last laid out. Their sizes don't depend on the list's height, so
+    /// this can't loop.
+    /// </summary>
+    private void UpdateCut()
+    {
+        var rows = new List<double>();
+        foreach (var entry in _entries)
+            if (entry.Holder.Visibility == Visibility.Visible) rows.Add(entry.Holder.ActualHeight);
+        var height = rows.Sum() <= _maxHeight ? _maxHeight : TypelessCore.ListCut.Height(rows, _maxHeight);
+        if (Math.Abs(_scroll.MaxHeight - height) > 0.5) _scroll.MaxHeight = height;
     }
 
     /// <summary>The fade over each edge with more rows past it; none in high contrast, where the scroll bar says so.</summary>

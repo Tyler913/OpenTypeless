@@ -70,7 +70,14 @@ public static class SnippetExpander
     /// longest wins. A dictation that is nothing but one trigger, with the punctuation the clean-up gave it, becomes exactly
     /// the expansion. Snippets with no trigger or a blank expansion are left out.
     /// </summary>
-    public static string Expand(string text, IReadOnlyList<Snippet> snippets)
+    public static string Expand(string text, IReadOnlyList<Snippet> snippets) => Substitute(text, snippets, asWords: false).Text;
+
+    /// <summary>
+    /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see <see cref="VocabularyEntry.Replace"/>):
+    /// <paramref name="asWords"/> leaves the punctuation around a match alone, where a snippet takes the full stop after a
+    /// trigger said alone or after an expansion that ends a sentence. <c>Count</c>: the matches whose text changed.
+    /// </summary>
+    internal static (string Text, int Count) Substitute(string text, IReadOnlyList<Snippet> snippets, bool asWords)
     {
         var patterns = new List<Pattern>();
         for (var index = 0; index < snippets.Count; index++)
@@ -78,9 +85,9 @@ public static class SnippetExpander
             var snippet = snippets[index];
             var keys = KeysOf(snippet.Trigger);
             if (keys.Length == 0 || snippet.Expansion.Trim().Length == 0) continue;
-            patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index));
+            patterns.Add(new Pattern(keys, new Piece(snippet.Expansion), index, asWords ? KeysOf(snippet.Expansion) : Array.Empty<string>()));
         }
-        if (patterns.Count == 0 || text.Length == 0) return text;
+        if (patterns.Count == 0 || text.Length == 0) return (text, 0);
         var clusters = Clusters(text);
         var units = Normalize(clusters);
 
@@ -102,16 +109,32 @@ public static class SnippetExpander
             foreach (var i in candidates)
             {
                 if (i < next || i + n > units.Count || !Found(pattern, i, units) || Array.IndexOf(claimed, true, i, n) >= 0) continue;
+                // Already written: the heard side is part of the written side standing there in full ("jim" in "Jim
+                // Smith", when the clean-up followed the hint). It's left as it is, and no other pair takes part of it.
+                var writtenAt = AlreadyWritten(pattern, i, units);
+                if (writtenAt >= 0)
+                {
+                    for (var w = writtenAt; w < writtenAt + pattern.Written.Length; w++) claimed[w] = true;
+                    next = i + n;
+                    continue;
+                }
                 for (var k = i; k < i + n; k++) claimed[k] = true;
                 matches.Add(new Match(units[i].Start, units[i + n - 1].End, pattern.Expansion));
                 next = i + n;
             }
         }
-        if (matches.Count == 0) return text;
+        if (matches.Count == 0) return (text, 0);
         matches.Sort((a, b) => a.Start.CompareTo(b.Start));
+        var changed = 0;
+        foreach (var hit in matches)
+        {
+            var matchFrom = clusters[hit.Start].Offset;
+            var matchTo = clusters[hit.End - 1].Offset + clusters[hit.End - 1].Length;
+            if (!text.AsSpan(matchFrom, matchTo - matchFrom).SequenceEqual(hit.Expansion.Text.AsSpan())) changed++;
+        }
 
         // The dictation was the trigger alone: the full stop the clean-up gave it isn't part of the snippet.
-        if (matches.Count == 1)
+        if (!asWords && matches.Count == 1)
         {
             var only = matches[0];
             var alone = true;
@@ -119,7 +142,7 @@ public static class SnippetExpander
             {
                 if ((k < only.Start || k >= only.End) && !clusters[k].IsSpace && !IsClausePunctuation(clusters[k].Base)) alone = false;
             }
-            if (alone) return only.Expansion.Text;
+            if (alone) return (only.Expansion.Text, changed);
         }
 
         var output = new StringBuilder(text.Length);
@@ -152,7 +175,7 @@ public static class SnippetExpander
             expanded = true;
             // An expansion that ends a sentence or is a block of lines already ends there: the clean-up's punctuation after
             // the trigger, with any spaces before it ("réponse !"), would double it ("…回复你。。"). Not across a line break.
-            if (expansion.EndsBlock)
+            if (!asWords && expansion.EndsBlock)
             {
                 var limit = index + 1 < matches.Count ? matches[index + 1].Start : clusters.Count;
                 var end = cursor;
@@ -163,7 +186,7 @@ public static class SnippetExpander
             }
         }
         AppendText(cursor, clusters.Count, expanded);
-        return output.ToString();
+        return (output.ToString(), changed);
     }
 
     /// <summary>
@@ -194,7 +217,37 @@ public static class SnippetExpander
 
     // MARK: Matching
 
-    private sealed record Pattern(string[] Keys, Piece Expansion, int Order);
+    /// <summary>
+    /// A trigger or heard side. <c>Written</c>: the written side as compared, for pairs (<c>asWords</c>); empty for
+    /// snippets. <c>Offsets</c>: where the heard side occurs inside the written side, when the written side is longer
+    /// ("jim" at 0 in "jim smith", "code" at 7 in "claude code"); empty when it doesn't, or the two are as long (a
+    /// case-only fix).
+    /// </summary>
+    private sealed class Pattern
+    {
+        public Pattern(string[] keys, Piece expansion, int order, string[] written)
+        {
+            Keys = keys;
+            Expansion = expansion;
+            Order = order;
+            Written = written;
+            var offsets = new List<int>();
+            if (written.Length > keys.Length)
+            {
+                for (var k = 0; k <= written.Length - keys.Length; k++)
+                {
+                    if (written.AsSpan(k, keys.Length).SequenceEqual(keys)) offsets.Add(k);
+                }
+            }
+            Offsets = [.. offsets];
+        }
+
+        public string[] Keys { get; }
+        public Piece Expansion { get; }
+        public int Order { get; }
+        public string[] Written { get; }
+        public int[] Offsets { get; }
+    }
 
     /// <summary>Where a trigger was found, in the text's characters.</summary>
     private readonly record struct Match(int Start, int End, Piece Expansion);
@@ -227,18 +280,38 @@ public static class SnippetExpander
         public bool EndsBlock { get; }
     }
 
-    private static bool Found(Pattern pattern, int i, List<Unit> units)
+    private static bool Found(Pattern pattern, int i, List<Unit> units) => Matches(pattern.Keys, i, units);
+
+    /// <summary>
+    /// <paramref name="keys"/> stand at <paramref name="i"/>, as a whole word at a Latin edge. A trigger that starts or
+    /// ends with a Latin letter or digit is a whole word there. Next to Chinese, Japanese or Korean (whose particles attach
+    /// to the word before) anything goes.
+    /// </summary>
+    private static bool Matches(string[] keys, int i, List<Unit> units)
     {
-        var n = pattern.Keys.Length;
+        var n = keys.Length;
+        if (n == 0 || i < 0 || i + n > units.Count) return false;
         for (var k = 0; k < n; k++)
         {
-            if (units[i + k].Key != pattern.Keys[k]) return false;
+            if (units[i + k].Key != keys[k]) return false;
         }
-        // A trigger that starts or ends with a Latin letter or digit is a whole word there. Next to Chinese, Japanese or
-        // Korean (whose particles attach to the word before) anything goes.
         if (IsLatinWord(units[i].Base) && i > 0 && IsLatinWord(units[i - 1].Base)) return false;
         if (IsLatinWord(units[i + n - 1].Base) && i + n < units.Count && IsLatinWord(units[i + n].Base)) return false;
         return true;
+    }
+
+    /// <summary>
+    /// Where the written side starts when the heard side found at <paramref name="i"/> is part of it, standing there in
+    /// full (matched the way the heard side is), or -1. Then putting the written side in again would double it: "Jim
+    /// Smith" → "Jim Smith Smith". So a pair applied twice gives what it gives once.
+    /// </summary>
+    private static int AlreadyWritten(Pattern pattern, int i, List<Unit> units)
+    {
+        foreach (var k in pattern.Offsets)
+        {
+            if (Matches(pattern.Written, i - k, units)) return i - k;
+        }
+        return -1;
     }
 
     /// <summary>The text's characters (grapheme clusters, as Swift's <c>Character</c>), each as compared.</summary>

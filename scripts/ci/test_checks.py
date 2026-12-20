@@ -45,11 +45,13 @@ def key_window(image, colour=(255, 95, 87), scale=1):
 
 
 WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded",
-                   "opening")
+                   "opening", "history-long", "history-long-end")
 WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
-                 "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180}
+                 "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180, "history-long": 1600,
+                 "history-long-end": 1600}
 WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
-                  "landed": 660, "warning": 660, "crowded": 1000, "opening": 760}
+                  "landed": 660, "warning": 660, "crowded": 1000, "opening": 760, "history-long": 1000,
+                  "history-long-end": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
@@ -65,13 +67,15 @@ def picture(name, width=None, height=None, scale=1):
     540) has its lower half grey, so it differs from the page's first screen as a scrolled page does. One landed on a
     row in the middle (`landed-*`) has its middle half grey, so it differs from both the first screen and the end."""
     kind = name.split("-")[0]
+    if name.startswith("history-long-"):
+        kind = "history-long-end" if name.startswith("history-long-end-") else "history-long"
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
     if height is None:
         height = round(WINDOW_HEIGHTS[kind] * scale) if kind in WINDOW_PICTURES else 32
     image = Image.new("RGB", (width, height), "white")
     image.putpixel((4, 4), (0, 0, 0))
-    if kind in ("bottom", "links"):
+    if kind in ("bottom", "links", "history-long-end"):
         image.paste((128, 128, 128), (0, height // 2, width, height))
     if kind == "landed":
         image.paste((128, 128, 128), (0, height // 4, width, 3 * height // 4))
@@ -81,7 +85,8 @@ def picture(name, width=None, height=None, scale=1):
 def scenario_pictures():
     """How many pictures the off-screen scenarios write in all, each from its own language (WO-19 note 4; German
     and French take the links too)."""
-    return sum(len(expected_files(language)) for _, language, *_ in run_snapshots.scenarios())
+    return sum(len(expected_files(language, used=name == run_snapshots.LIGHT_USED))
+               for name, language, *_ in run_snapshots.scenarios())
 
 
 class SnapshotChecks(unittest.TestCase):
@@ -123,6 +128,49 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_wrong_language_fails(self):
         self.assertTrue(check(self.directory, "zh"))
+
+    def test_history_long_is_en_light_used_only_and_must_be_scrolled(self):
+        # WO-64: History wide on the long dictation, then scrolled to its comparison, right after History's wide picture.
+        names = inventory("en", used=True)
+        wide = names.index("wide-en-history.png")
+        self.assertEqual(names[wide + 1:wide + 3], ["history-long-en.png", "history-long-end-en.png"])
+        self.assertEqual(expected_files("en", used=True) - expected_files("en"),
+                         {"history-long-en.png", "history-long-end-en.png"})
+        for language in ("zh", "de"):
+            self.assertEqual(expected_files(language, used=True), expected_files(language))
+        self.assertEqual(expected_files("en", live=True, used=True), expected_files("en", live=True))
+        # Without them an en-light-used folder fails; with them it passes.
+        self.assertTrue(check(self.directory, "en", used=True))
+        for name in ("history-long-en.png", "history-long-end-en.png"):
+            picture(name).save(self.directory / name)
+        self.assertEqual(check(self.directory, "en", used=True), [])
+        # Unexpected in any other scenario.
+        self.assertTrue(check(self.directory, "en"))
+        # An end that wasn't scrolled, or a picture of another size, fails.
+        picture("history-long-en.png").save(self.directory / "history-long-end-en.png")
+        self.assertIn("wasn't scrolled", " ".join(check(self.directory, "en", used=True)))
+        picture("history-long-end-en.png", width=960, height=660).save(self.directory / "history-long-end-en.png")
+        self.assertIn("isn't History's wide window", " ".join(check(self.directory, "en", used=True)))
+
+    def test_the_long_dictation_is_about_3000_characters_that_clean_up_changed(self):
+        heard, cleaned = run_snapshots.long_dictation()
+        self.assertGreater(len(cleaned), 2_500)
+        self.assertLess(len(cleaned), 3_500)
+        self.assertGreater(len(heard), len(cleaned))
+        # Past CleanupDiff's 2M-cell table (WO-50), so the picture is of the long comparison, not the short one.
+        self.assertGreater(len(heard) * len(cleaned), 2_000_000)
+        self.assertEqual(run_snapshots.long_dictation(), (heard, cleaned))
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory) / "en-light-used-data"
+            run_snapshots.seed_sample_data(data, long=True)
+            records = [json.loads((folder / "session.json").read_text(encoding="utf-8"))
+                       for folder in (data / "Sessions").iterdir()]
+            self.assertEqual(len(records), len(run_snapshots.SAMPLE_DICTATIONS) + 1)
+            long = [r for r in records if len(r["rawText"]) > 2_000]
+            self.assertEqual(len(long), 1)
+            self.assertEqual((long[0]["rawText"], long[0]["polishedText"]), (heard, cleaned))
+            # Not the newest: History still opens on the newest dictation in every other picture.
+            self.assertNotEqual(max(r["date"] for r in records), long[0]["date"])
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
         self.assertEqual(len(expected_files("en")), 59)
@@ -768,12 +816,12 @@ class SnapshotProcessChecks(unittest.TestCase):
         """Stands in for the app: writes the scenario's whole inventory, each image with something visible in it, and a
         live run's Settings windows key (a red close button)."""
         directory, language = Path(command[2]), command[4]
-        SnapshotProcessChecks.write_inventory(directory, language, "--live" in command)
+        SnapshotProcessChecks.write_inventory(directory, language, "--live" in command, used="--history-long" in command)
         return subprocess.CompletedProcess(command, 0)
 
     @staticmethod
-    def write_inventory(directory, language, live, key=True):
-        for name in inventory(language, live=live):
+    def write_inventory(directory, language, live, key=True, used=False):
+        for name in inventory(language, live=live, used=used):
             # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
             # scenario of every run would make these tests ten times slower.
             image = picture(name, scale=0.25)
@@ -868,7 +916,8 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertNotIn("-live", off_screen)
                 self.assertIn(f"All {scenario_pictures()} images decoded", off_screen)
                 for scenario, language, *_, live in run_snapshots.scenarios():
-                    self.assertEqual(check(out / scenario, language, live), [], scenario)
+                    self.assertEqual(check(out / scenario, language, live, used=scenario == run_snapshots.LIGHT_USED), [],
+                                     scenario)
                 # A bare binary (not in an .app) has no second try; the other live complaints stay best effort.
                 self.assertFalse([c for c in commands if c[0] == "open"])
                 self.assertNotIn("not key", best_effort.split("A window that isn't key fails the run")[1]
@@ -966,7 +1015,7 @@ class SnapshotProcessChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             out = Path(directory) / "snapshots"
             self.assertEqual(self.run_main(out, self.render, "--live",
-                                           check_result=lambda d, language, live=False: [] if live else ["missing x.png"]), 1)
+                                           check_result=lambda d, language, live=False, used=False: [] if live else ["missing x.png"]), 1)
             off_screen, live = (out / "summary.md").read_text(encoding="utf-8").split("#### Live (best effort)")
             self.assertIn("en-light: missing x.png", off_screen)
             self.assertNotIn("missing x.png", live)
@@ -993,8 +1042,9 @@ class SnapshotProcessChecks(unittest.TestCase):
                     self.assertGreater(image.height, 2 * 20)
                 # The scenario's folder holds exactly its inventory (and the log): the check never sees the sheet.
                 folder = out / scenario
-                self.assertEqual({p.name for p in folder.glob("*.png")}, expected_files(language, live))
-                self.assertEqual(check(folder, language, live), [])
+                used = scenario == run_snapshots.LIGHT_USED
+                self.assertEqual({p.name for p in folder.glob("*.png")}, expected_files(language, live, used))
+                self.assertEqual(check(folder, language, live, used=used), [])
             self.assertFalse(list(out.glob("*/contact-*.png")))
 
     def test_contact_sheet_follows_the_inventory_and_skips_what_is_missing(self):
@@ -1039,7 +1089,7 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertEqual(len(used), 1)
             command, env = used[0]
             self.assertEqual(command[1:], ["--snapshot-ui", str(out / run_snapshots.LIGHT_USED), "--lang", "en",
-                                           "--light", "--demo", "--bottom", "--crowded"])
+                                           "--light", "--demo", "--bottom", "--crowded", "--history-long"])
             self.assertEqual(env["OPENROUTER_API_KEY"], run_snapshots.PLACEHOLDER_KEY)
             # Seeded with the same sample data as the dark scenarios, today included.
             usage = json.loads((out / f"{run_snapshots.LIGHT_USED}-data" / "usage.json").read_text(encoding="utf-8"))
@@ -1047,7 +1097,13 @@ class SnapshotProcessChecks(unittest.TestCase):
             self.assertTrue((out / f"{run_snapshots.LIGHT_USED}-data" / "Sessions").is_dir())
             self.assertFalse((out / "en-light-data" / "usage.json").exists())
             # The full inventory, its contact sheet, and counted in the summary.
-            self.assertEqual({p.name for p in (out / run_snapshots.LIGHT_USED).glob("*.png")}, expected_files("en"))
+            self.assertEqual({p.name for p in (out / run_snapshots.LIGHT_USED).glob("*.png")},
+                             expected_files("en", used=True))
+            # WO-64: its data has the long dictation clean-up rewrote; the dark scenarios' don't.
+            self.assertEqual(len(list((out / f"{run_snapshots.LIGHT_USED}-data" / "Sessions").iterdir())),
+                             len(run_snapshots.SAMPLE_DICTATIONS) + 1)
+            self.assertEqual(len(list((out / "en-dark-data" / "Sessions").iterdir())), len(run_snapshots.SAMPLE_DICTATIONS))
+            self.assertFalse([c for c, _ in commands if "--history-long" in c and Path(c[2]).name != run_snapshots.LIGHT_USED])
             self.assertTrue((out / f"contact-{run_snapshots.LIGHT_USED}.png").is_file())
             summary = (out / "summary.md").read_text(encoding="utf-8")
             self.assertIn(run_snapshots.LIGHT_USED, summary)

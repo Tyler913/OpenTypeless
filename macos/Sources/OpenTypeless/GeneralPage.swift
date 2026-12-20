@@ -102,10 +102,20 @@ struct GeneralPage: View {
                     help: L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
                     isOn: $settings.playSounds)
             CardDivider()
-            CardRow(icon: "speaker.slash", title: L("录音时静音", "Mute audio while recording"),
-                    help: L("录音期间把扬声器静音，音乐和视频不会打扰你说话，结束后自动恢复。",
-                            "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop."),
-                    isOn: $settings.muteWhileRecording)
+            // What other apps' sound does while you talk (WO-61; it was a mute switch). No Pause here: see OutputMute.
+            CardRow(icon: "speaker.wave.1", title: L("其他声音", "Other audio"),
+                    // What Lower does, so the menu's "Lower volume" says how much (round 13c SF-8).
+                    subtitle: L("调低音量：说话时降到 30%", "Lower volume: to 30 % while you speak"),
+                    help: L("录音期间其他应用的声音：照常播放、把音量降到 30%，或者把扬声器静音，结束后自动恢复；录音时调过的音量保持不变。Mac 上不能暂停：macOS 不让其他应用知道正在播放什么。",
+                            "What other apps' sound does while you record: keep playing, lower the volume to 30 %, or mute the speakers. It's put back when you stop, unless you changed the volume meanwhile. Pausing isn't offered on a Mac: macOS doesn't let other apps see what's playing.")) {
+                // Pause saved on Windows (a settings file) shows as the Mute it does here.
+                SheetPopUp(title: L("其他声音", "Other audio"),
+                           selection: Binding(get: { self.settings.otherAudio.available(canPause: OutputMute.canPause) },
+                                              set: { self.settings.otherAudio = $0 }),
+                           value: settings.otherAudio.available(canPause: OutputMute.canPause).title) {
+                    ForEach(OtherAudio.choices(canPause: OutputMute.canPause), id: \.self) { Text($0.title).tag($0) }
+                }
+            }
             CardDivider()
             CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
                     subtitle: L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),

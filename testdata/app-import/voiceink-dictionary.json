@@ -1,0 +1,47 @@
+{
+  "appVersion" : "1.70",
+  "exportedAt" : "2026-11-02T09:15:00Z",
+  "format" : "voiceink.dictionary",
+  "replacements" : [
+    {
+      "createdAt" : "2026-10-01T08:00:00Z",
+      "replacement" : "Typeless",
+      "sources" : [
+        "TypeList",
+        "type less"
+      ]
+    },
+    {
+      "replacement" : "Claude",
+      "sources" : [
+        "克劳德"
+      ]
+    },
+    {
+      "replacement" : "",
+      "sources" : [
+        "nothing"
+      ]
+    },
+    {
+      "replacement" : "GitHub",
+      "sources" : [
+        "git hub",
+        ""
+      ]
+    }
+  ],
+  "schemaVersion" : 1,
+  "vocabulary" : [
+    {
+      "createdAt" : "2026-09-30T12:00:00Z",
+      "term" : "OpenRouter"
+    },
+    {
+      "term" : "SwiftUI"
+    },
+    {
+      "term" : ""
+    }
+  ]
+}

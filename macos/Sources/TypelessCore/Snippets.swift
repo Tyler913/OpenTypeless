@@ -74,12 +74,19 @@ public enum SnippetExpander {
     /// A dictation that is nothing but one trigger, with the punctuation the clean-up gave it, becomes exactly the
     /// expansion. Snippets with no trigger or a blank expansion are left out.
     public static func expand(_ text: String, with snippets: [Snippet]) -> String {
+        substitute(text, snippets, asWords: false).text
+    }
+
+    /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see `VocabularyEntry.replace`):
+    /// `asWords` leaves the punctuation around a match alone, where a snippet takes the full stop after a trigger said
+    /// alone or after an expansion that ends a sentence. `count`: the matches whose text changed.
+    static func substitute(_ text: String, _ snippets: [Snippet], asWords: Bool) -> (text: String, count: Int) {
         let patterns = snippets.enumerated().compactMap { index, snippet -> Pattern? in
             let keys = keys(of: snippet.trigger)
             guard !keys.isEmpty, !snippet.expansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-            return Pattern(keys: keys, expansion: Piece(snippet.expansion), order: index)
+            return Pattern(keys: keys, expansion: Piece(snippet.expansion), order: index, written: asWords ? Self.keys(of: snippet.expansion) : [])
         }
-        guard !patterns.isEmpty, !text.isEmpty else { return text }
+        guard !patterns.isEmpty, !text.isEmpty else { return (text, 0) }
         let characters = Array(text)
         let clusters = characters.map(Cluster.init)
         let units = normalize(clusters)
@@ -95,18 +102,26 @@ public enum SnippetExpander {
             var next = 0
             for i in positions[pattern.keys[0]] ?? [] where i >= next && i + n <= units.count {
                 guard found(pattern, at: i, in: units), !claimed[i..<i + n].contains(true) else { continue }
+                // Already written: the heard side is part of the written side standing there in full ("jim" in "Jim
+                // Smith", when the clean-up followed the hint). It's left as it is, and no other pair takes part of it.
+                if let start = alreadyWritten(pattern, at: i, in: units) {
+                    for k in start..<start + pattern.written.count { claimed[k] = true }
+                    next = i + n
+                    continue
+                }
                 for k in i..<i + n { claimed[k] = true }
                 matches.append(Match(start: units[i].start, end: units[i + n - 1].end, expansion: pattern.expansion))
                 next = i + n
             }
         }
-        guard !matches.isEmpty else { return text }
+        guard !matches.isEmpty else { return (text, 0) }
         matches.sort { $0.start < $1.start }
+        let changed = matches.filter { !String(characters[$0.start..<$0.end]).unicodeScalars.elementsEqual($0.expansion.text.unicodeScalars) }.count
 
         // The dictation was the trigger alone: the full stop the clean-up gave it isn't part of the snippet.
-        if matches.count == 1,
+        if !asWords, matches.count == 1,
            (clusters[..<matches[0].start] + clusters[matches[0].end...]).allSatisfy({ $0.isSpace || isClausePunctuation($0.base) }) {
-            return matches[0].expansion.text
+            return (matches[0].expansion.text, changed)
         }
 
         var output = ""
@@ -133,7 +148,7 @@ public enum SnippetExpander {
             expanded = true
             // An expansion that ends a sentence or is a block of lines already ends there: the clean-up's punctuation after
             // the trigger, with any spaces before it ("réponse !"), would double it ("…回复你。。"). Not across a line break.
-            if expansion.endsBlock {
+            if !asWords, expansion.endsBlock {
                 let limit = index + 1 < matches.count ? matches[index + 1].start : clusters.count
                 var end = cursor
                 while end < limit, clusters[end].isSpace, !clusters[end].isLineBreak { end += 1 }
@@ -143,7 +158,7 @@ public enum SnippetExpander {
             }
         }
         appendText(from: cursor, to: clusters.count, spaced: expanded)
-        return output
+        return (output, changed)
     }
 
     /// The snippets' triggers, then the vocabulary terms that aren't among them, for speech-to-text's spelling hints and the
@@ -174,6 +189,23 @@ public enum SnippetExpander {
         let keys: [String]
         let expansion: Piece
         let order: Int
+        /// The written side as compared, for pairs (`asWords`); empty for snippets.
+        let written: [String]
+        /// Where the heard side occurs inside the written side, when the written side is longer ("jim" at 0 in "jim
+        /// smith", "code" at 7 in "claude code"). Empty when it doesn't, or the two are as long (a case-only fix).
+        let offsets: [Int]
+
+        init(keys: [String], expansion: Piece, order: Int, written: [String]) {
+            self.keys = keys
+            self.expansion = expansion
+            self.order = order
+            self.written = written
+            var offsets: [Int] = []
+            if written.count > keys.count {
+                for k in 0...(written.count - keys.count) where written[k..<k + keys.count].elementsEqual(keys) { offsets.append(k) }
+            }
+            self.offsets = offsets
+        }
     }
 
     /// Where a trigger was found, in the text's characters.
@@ -230,13 +262,26 @@ public enum SnippetExpander {
     }
 
     private static func found(_ pattern: Pattern, at i: Int, in units: [Unit]) -> Bool {
-        let n = pattern.keys.count
-        for k in 0..<n where units[i + k].key != pattern.keys[k] { return false }
-        // A trigger that starts or ends with a Latin letter or digit is a whole word there. Next to Chinese, Japanese or
-        // Korean (whose particles attach to the word before) anything goes.
+        matches(pattern.keys, at: i, in: units)
+    }
+
+    /// `keys` stand at `i`, as a whole word at a Latin edge. A trigger that starts or ends with a Latin letter or digit is
+    /// a whole word there. Next to Chinese, Japanese or Korean (whose particles attach to the word before) anything goes.
+    private static func matches(_ keys: [String], at i: Int, in units: [Unit]) -> Bool {
+        let n = keys.count
+        guard n > 0, i >= 0, i + n <= units.count else { return false }
+        for k in 0..<n where units[i + k].key != keys[k] { return false }
         if isLatinWord(units[i].base), i > 0, isLatinWord(units[i - 1].base) { return false }
         if isLatinWord(units[i + n - 1].base), i + n < units.count, isLatinWord(units[i + n].base) { return false }
         return true
+    }
+
+    /// Where the written side starts when the heard side found at `i` is part of it, standing there in full (matched the
+    /// way the heard side is). Then putting the written side in again would double it: "Jim Smith" → "Jim Smith Smith".
+    /// So a pair applied twice gives what it gives once.
+    private static func alreadyWritten(_ pattern: Pattern, at i: Int, in units: [Unit]) -> Int? {
+        for k in pattern.offsets where matches(pattern.written, at: i - k, in: units) { return i - k }
+        return nil
     }
 
     /// The text as compared: each run of spaces or line breaks as one space, and none at all next to Chinese or Japanese,

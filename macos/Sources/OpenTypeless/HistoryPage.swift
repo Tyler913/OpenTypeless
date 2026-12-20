@@ -381,6 +381,10 @@ struct HistoryPage: View {
 
     private func selectedID(in records: [DictationRecord]) -> DictationRecord.ID? {
         if let selection, records.contains(where: { $0.id == selection }) { return selection }
+        // A snapshot of a particular dictation (`--history-long`, WO-64).
+        if UISnapshots.active, let pinned = UISnapshots.historySelection, records.contains(where: { $0.id == pinned }) {
+            return pinned
+        }
         return records.first?.id
     }
 

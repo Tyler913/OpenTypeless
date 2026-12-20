@@ -5,16 +5,27 @@ namespace TypelessCore;
 /// <summary>
 /// The vocabulary in and out of a file. Exported as CSV (each term with what recognition heard instead, when it was
 /// learned from a correction, for reference) or as plain text, a term per line; imported from either, or from a list
-/// another app exported, and merged into the vocabulary without duplicates. Only terms are imported, never misheard
-/// forms: those make clean-up replace words in every dictation, so they come only from the user's own corrections.
+/// another app exported, and merged into the vocabulary without duplicates. Only terms and the user's own correction
+/// pairs (WO-60, a "replaces" column, or "heard → written" in a text file) are imported, never the misheard forms
+/// learned from corrections: those are for reference.
 /// </summary>
 public static class VocabularyTransfer
 {
-    /// <summary>A vocabulary term, and the misheard forms it was learned from (none for a term the user typed in).</summary>
-    public sealed record Term(string Text, IReadOnlyList<string> HeardAs);
+    /// <summary>
+    /// A vocabulary term, and the misheard forms it was learned from (none for a term the user typed in); for a correction
+    /// pair (<see cref="VocabularyEntry"/>), what it replaces.
+    /// </summary>
+    public sealed record Term(string Text, IReadOnlyList<string> HeardAs, string? Replaces = null)
+    {
+        /// <summary>The entry, as the vocabulary and a text file hold it.</summary>
+        public string Entry => string.IsNullOrEmpty(Replaces) ? Text : new VocabularyEntry(Replaces, Text).Text;
+    }
 
     /// <summary>A header with any of these as its first column is a header, not a term ("term" is what the export writes).</summary>
     internal static readonly HashSet<string> Headers = ["term", "terms", "word", "words", "phrase", "phrases", "vocabulary", "词", "词汇", "术语"];
+
+    /// <summary>A header's column of what a correction pair replaces ("replaces" is what the export writes).</summary>
+    internal static readonly HashSet<string> ReplacesHeaders = ["replaces", "replace", "替换"];
 
     /// <summary>The files the import takes: a CSV or tab-separated table (its first column), or text.</summary>
     public static readonly string[] ImportExtensions = ["csv", "tsv", "txt"];
@@ -33,26 +44,35 @@ public static class VocabularyTransfer
     /// <param name="Known">Terms already in the vocabulary.</param>
     /// <param name="TooLong">Terms left out for being longer than <see cref="MaxTermLength"/>.</param>
     /// <param name="OverLimit">New terms left out because the vocabulary would hold more than <see cref="MaxTerms"/>.</param>
-    public sealed record ImportPlan(List<string> Added, int Known, int TooLong, int OverLimit);
+    /// <param name="SameHeard">Pairs left out because a pair already there (or earlier in the file) corrects the same
+    /// heard form: only the first is ever applied, so this one would do nothing (round 13c SF-7).</param>
+    public sealed record ImportPlan(List<string> Added, int Known, int TooLong, int OverLimit, int SameHeard = 0);
 
     private static readonly char[] LineBreaks = ['\r', '\n'];
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
     private static readonly UnicodeEncoding StrictUtf16LittleEndian = new(bigEndian: false, byteOrderMark: false, throwOnInvalidBytes: true);
     private static readonly UnicodeEncoding StrictUtf16BigEndian = new(bigEndian: true, byteOrderMark: false, throwOnInvalidBytes: true);
 
-    /// <summary>"term,heardAs" and a line per term, misheard forms separated by "; ", CRLF line ends.</summary>
+    /// <summary>
+    /// "term,heardAs" and a line per term, misheard forms separated by "; ", CRLF line ends; with a third column,
+    /// "replaces", when there are correction pairs (a vocabulary without any is written as before).
+    /// </summary>
     public static string ToCsv(IEnumerable<Term> terms)
     {
-        var builder = new StringBuilder("term,heardAs\r\n");
-        foreach (var term in terms)
+        var list = terms.ToList();
+        var pairs = list.Any(term => !string.IsNullOrEmpty(term.Replaces));
+        var builder = new StringBuilder(pairs ? "term,heardAs,replaces\r\n" : "term,heardAs\r\n");
+        foreach (var term in list)
         {
-            builder.Append(Csv.SpreadsheetField(term.Text)).Append(',').Append(Csv.SpreadsheetField(string.Join("; ", term.HeardAs))).Append("\r\n");
+            builder.Append(Csv.SpreadsheetField(term.Text)).Append(',').Append(Csv.SpreadsheetField(string.Join("; ", term.HeardAs)));
+            if (pairs) builder.Append(',').Append(Csv.SpreadsheetField(term.Replaces ?? ""));
+            builder.Append("\r\n");
         }
         return builder.ToString();
     }
 
-    /// <summary>A term per line.</summary>
-    public static string ToText(IEnumerable<Term> terms) => string.Concat(terms.Select(term => term.Text + "\n"));
+    /// <summary>An entry per line: a term, or "heard → written".</summary>
+    public static string ToText(IEnumerable<Term> terms) => string.Concat(terms.Select(term => term.Entry + "\n"));
 
     /// <summary>The file's bytes: UTF-8, the CSV with a byte-order mark so Excel reads it as UTF-8.</summary>
     public static byte[] Data(IEnumerable<Term> terms, bool csv)
@@ -88,7 +108,7 @@ public static class VocabularyTransfer
 
     /// <summary>
     /// The terms in a CSV: the first column of each row (the others, like the export's misheard forms, aren't terms),
-    /// after a header row.
+    /// after a header row; with a "replaces" column, a row's term as a correction pair ("TypeList → Typeless").
     /// </summary>
     public static List<string> TermsFromCsv(string text) => TermsFromTable(Csv.Rows(text));
 
@@ -109,22 +129,44 @@ public static class VocabularyTransfer
     /// compared without case (<c>ToLowerInvariant()</c> here, <c>lowercased()</c> on macOS: they differ only for a few
     /// letters such as Turkish İ, the same as everywhere else the vocabulary is compared).
     /// </summary>
+    /// <remarks>
+    /// An entry is compared and added as it's stored (<see cref="VocabularyEntry.Normalized"/>: "a -> b" is "a → b"), and
+    /// a pair is held to the length on each side. A pair whose heard side, as compared (<see cref="SnippetExpander.Key"/>),
+    /// another pair already corrects is left out: the first is the one applied.
+    /// </remarks>
     public static ImportPlan Plan(IEnumerable<string> imported, IReadOnlyCollection<string> existing, int limit = MaxTerms)
     {
-        var known = existing.Select(term => term.ToLowerInvariant()).ToHashSet();
+        var known = existing.Select(item => VocabularyEntry.Normalized(item).ToLowerInvariant()).ToHashSet();
+        var heardKeys = existing.Select(item => HeardKey(VocabularyEntry.Parse(item))).OfType<string>().ToHashSet();
         var seen = new HashSet<string>();
         var added = new List<string>();
-        int knownCount = 0, tooLong = 0, overLimit = 0;
-        foreach (var term in imported)
+        int knownCount = 0, tooLong = 0, overLimit = 0, sameHeard = 0;
+        foreach (var item in imported)
         {
+            var entry = VocabularyEntry.Parse(item);
+            var term = entry.Text;
             var key = term.ToLowerInvariant();
             if (!seen.Add(key)) continue;
+            var heardKey = HeardKey(entry);
             if (known.Contains(key)) knownCount++;
-            else if (term.Length > MaxTermLength) tooLong++;
+            else if (entry.LongestSide > MaxTermLength) tooLong++;
+            else if (heardKey != null && heardKeys.Contains(heardKey)) sameHeard++;
             else if (existing.Count + added.Count >= limit) overLimit++;
-            else added.Add(term);
+            else
+            {
+                added.Add(term);
+                if (heardKey != null) heardKeys.Add(heardKey);
+            }
         }
-        return new ImportPlan(added, knownCount, tooLong, overLimit);
+        return new ImportPlan(added, knownCount, tooLong, overLimit, sameHeard);
+    }
+
+    /// <summary>A pair's heard side as compared, null for a plain term (or a heard side with nothing to find).</summary>
+    private static string? HeardKey(VocabularyEntry entry)
+    {
+        if (entry.Heard is not { } heard) return null;
+        var key = SnippetExpander.Key(heard);
+        return key.Length == 0 ? null : key;
     }
 
     /// <summary>The vocabulary field's text with <paramref name="terms"/> added after what's there, separated by commas.</summary>
@@ -138,8 +180,20 @@ public static class VocabularyTransfer
 
     private static List<string> TermsFromTable(List<List<string>> rows)
     {
-        if (rows.Count > 0 && rows[0].Count > 0 && Headers.Contains(rows[0][0].Trim().ToLowerInvariant())) rows.RemoveAt(0);
-        return rows.SelectMany(row => Split(Csv.Unprotected(row.Count > 0 ? row[0] : ""))).ToList();
+        var replacesColumn = -1;
+        if (rows.Count > 0 && rows[0].Count > 0 && Headers.Contains(rows[0][0].Trim().ToLowerInvariant()))
+        {
+            replacesColumn = rows[0].FindIndex(cell => ReplacesHeaders.Contains(cell.Trim().ToLowerInvariant()));
+            rows.RemoveAt(0);
+        }
+        return rows.SelectMany(row =>
+        {
+            var terms = Split(Csv.Unprotected(row.Count > 0 ? row[0] : ""));
+            if (replacesColumn <= 0 || replacesColumn >= row.Count || terms.Count != 1) return terms;
+            // Each of what it replaces, separated by semicolons, as a pair with the term.
+            var heard = Csv.Unprotected(row[replacesColumn]).Split(';').Select(h => h.Trim()).Where(h => h.Length > 0).ToList();
+            return heard.Count == 0 ? terms : heard.Select(h => new VocabularyEntry(h, terms[0]).Text).ToList();
+        }).ToList();
     }
 
     /// <summary>

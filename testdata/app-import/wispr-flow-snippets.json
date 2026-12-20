@@ -1,0 +1,8 @@
+[
+  { "name": "my email", "text": "me@example.com", "id": 7 },
+  { "name": " sign off ", "text": "Best,\nAlex" },
+  { "name": "", "text": "no name" },
+  { "name": "no text" },
+  "loose string",
+  { "name": "calendar link", "text": "https://cal.example.com/me", "createdAt": "2026-01-01" }
+]

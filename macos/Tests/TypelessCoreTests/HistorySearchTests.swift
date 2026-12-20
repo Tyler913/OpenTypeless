@@ -21,6 +21,70 @@ import Testing
         #expect(index.matches("nothing like it") == [])
     }
 
+    /// The fold as it was before WO-64: the whole text through Foundation. The fast path must give the same bytes.
+    private func referenceFold(_ text: String) -> [UInt8] {
+        var bytes: [UInt8] = []
+        var lastWasSpace = false
+        for scalar in text.decomposedStringWithCompatibilityMapping.lowercased().unicodeScalars {
+            if scalar.value < 0x80 || scalar.properties.generalCategory != .nonspacingMark {
+                if scalar.properties.isWhitespace {
+                    if !lastWasSpace { bytes.append(0x20) }
+                    lastWasSpace = true
+                    continue
+                }
+                UTF8.encode(scalar) { bytes.append($0) }
+                lastWasSpace = false
+            }
+        }
+        return bytes
+    }
+
+    @Test func theFastFoldMatchesFoldingTheWholeText() {
+        let samples = ["Café\n  Crème", "e\u{301}t\u{E9}", "ＦＵＬＬ　width，（全角）", "季度预算（Budget 7）下周再讨论。",
+                       "「引号」—“quotes”… ΣΑΣ İstanbul ﬁne ①", "한국어 が ガ \u{00A0}nbsp\u{2002}en", "", "   ", "A\u{323}\u{307}b"]
+        let pool = Array("aZ \t\né\u{301}\u{323}ÅﬁＡｚ　，。（）「」—“”…한が\u{3000}İ㎏①ß三点算·")
+        // A fixed sequence (a linear congruential generator), so a failure can be run again.
+        var state: UInt64 = 1
+        func next(_ bound: Int) -> Int {
+            state = state &* 6364136223846793005 &+ 1442695040888963407
+            return Int((state >> 33) % UInt64(bound))
+        }
+        let random = (0..<2000).map { _ in String((0..<next(13)).map { _ in pool[next(pool.count)] }) }
+        for text in samples + random {
+            #expect(HistorySearchIndex.fold(text) == referenceFold(text), "\(text.debugDescription)")
+        }
+    }
+
+    @Test func findsTheNeedleAtEveryPlace() {
+        // Every length around the 16-byte blocks, the needle at every place, and near misses that share its ends.
+        for length in [1, 2, 3, 15, 16, 17, 40] {
+            let needle = (0..<length).map { UInt8(0x61 + $0 % 26) }
+            for size in [length, length + 1, 31, 32, 33, 64, 100] where size >= length {
+                for place in 0...(size - length) {
+                    var haystack = [UInt8](repeating: 0x2E, count: size)
+                    if length > 2, place > 0 {
+                        // A decoy before it: the right first and last bytes, the wrong middle.
+                        var decoy = needle
+                        decoy[length / 2] = 0x2D
+                        if place >= length { haystack.replaceSubrange(0..<length, with: decoy) }
+                    }
+                    haystack.replaceSubrange(place..<(place + length), with: needle)
+                    let found = haystack.withUnsafeBytes { h in
+                        needle.withUnsafeBytes { n in HistorySearchIndex.find(n, in: h, from: 0) }
+                    }
+                    let expected = (0...(size - length)).first { Array(haystack[$0..<($0 + length)]) == needle }
+                    #expect(found == expected, "length \(length), size \(size), place \(place)")
+                    let after = haystack.withUnsafeBytes { h in
+                        needle.withUnsafeBytes { n in HistorySearchIndex.find(n, in: h, from: place + 1) }
+                    }
+                    #expect(after == nil || after! > place)
+                }
+            }
+        }
+        let empty: [UInt8] = []
+        #expect(empty.withUnsafeBytes { h in [UInt8(1)].withUnsafeBytes { n in HistorySearchIndex.find(n, in: h, from: 0) } } == nil)
+    }
+
     @Test func aBlankQueryIsNoSearch() {
         let index = makeIndex(("a", ["text"]))
         #expect(index.matches("") == nil)

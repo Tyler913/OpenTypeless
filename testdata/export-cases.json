@@ -563,6 +563,40 @@
           "# Claude",
           "Typeless"
         ]
+      },
+      {
+        "kind": "csv",
+        "input": "term,heardAs,replaces\r\nTypeless,,TypeList; type list\r\nClaude,,\r\n\"Smith, John\",,smith jon\r\n",
+        "terms": [
+          "TypeList → Typeless",
+          "type list → Typeless",
+          "Claude",
+          "Smith",
+          "John"
+        ]
+      },
+      {
+        "kind": "csv",
+        "input": "word,replace\nGitHub,git hub\n",
+        "terms": [
+          "git hub → GitHub"
+        ]
+      },
+      {
+        "kind": "csv",
+        "input": "Typeless,TypeList\n",
+        "terms": [
+          "Typeless"
+        ]
+      },
+      {
+        "kind": "txt",
+        "input": "TypeList -> Typeless\n张三\n克劳德→Claude",
+        "terms": [
+          "TypeList -> Typeless",
+          "张三",
+          "克劳德→Claude"
+        ]
       }
     ],
     "decode": [
@@ -727,6 +761,50 @@
         "known": 1,
         "tooLong": 0,
         "overLimit": 1
+      },
+      {
+        "existing": [
+          "Typeless",
+          "克劳德 → Claude"
+        ],
+        "imported": [
+          "TypeList -> Typeless",
+          "typelist → typeless",
+          "Typeless",
+          "克劳德=>Claude",
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx → y",
+          "黎明 → 李明"
+        ],
+        "added": [
+          "TypeList → Typeless",
+          "黎明 → 李明"
+        ],
+        "known": 2,
+        "tooLong": 1,
+        "overLimit": 0
+      },
+      {
+        "_comment": "WO-65: a pair whose heard side (as compared: any case, full width, spaces) another pair already corrects, in the vocabulary or earlier in the file, is left out as sameHeard",
+        "existing": [
+          "jim → Jim Smith",
+          "Claude"
+        ],
+        "imported": [
+          "jim → James",
+          "Jim → Jim Smith",
+          "Ｊｉｍ → J.",
+          "type less → Typeless",
+          "type  less → Typeless!",
+          "James"
+        ],
+        "added": [
+          "type less → Typeless",
+          "James"
+        ],
+        "known": 1,
+        "tooLong": 0,
+        "overLimit": 0,
+        "sameHeard": 3
       }
     ],
     "merged": [
@@ -758,6 +836,41 @@
         "adding": [],
         "expected": "Claude\n"
       }
-    ]
+    ],
+    "pairTerms": {
+      "_comment": "WO-60: with correction pairs the CSV gets a third column, what each replaces; a text file holds the entries as typed.",
+      "terms": [
+        {
+          "term": "Typeless",
+          "heardAs": [
+            "type less"
+          ],
+          "replaces": null
+        },
+        {
+          "term": "Typeless",
+          "heardAs": [],
+          "replaces": "TypeList"
+        },
+        {
+          "term": "Claude",
+          "heardAs": [],
+          "replaces": "克劳德"
+        },
+        {
+          "term": "=cmd",
+          "heardAs": [],
+          "replaces": "-cmd"
+        }
+      ],
+      "csv": "term,heardAs,replaces\r\nTypeless,type less,\r\nTypeless,,TypeList\r\nClaude,,克劳德\r\n'=cmd,,'-cmd\r\n",
+      "text": "Typeless\nTypeList → Typeless\n克劳德 → Claude\n-cmd → =cmd\n",
+      "csvTerms": [
+        "Typeless",
+        "TypeList → Typeless",
+        "克劳德 → Claude",
+        "-cmd → =cmd"
+      ]
+    }
   }
 }

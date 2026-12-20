@@ -28,6 +28,7 @@ public enum SettingsTransfer {
         "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "historyRetention": .text,
         "hudPosition": .text, "keepMicrophoneWarm": .bool, "language": .text, "learnFromEdits": .bool, "learnStyle": .bool,
         "livePreview": .bool, "maxRecordingMinutes": .integer, "muteWhileRecording": .bool, "onDeviceWhenOffline": .bool,
+        "otherAudio": .text,
         "playSounds": .bool, "polishBackupEnabled": .bool, "polishBackupModel": .text, "polishBackupProvider": .text,
         "polishEnabled": .bool, "polishModel": .text, "polishProvider": .text, "polishStrength": .text,
         "pressEnterAfterInsert": .bool, "recommendedAppSettings": .bool, "restoreClipboard": .bool,

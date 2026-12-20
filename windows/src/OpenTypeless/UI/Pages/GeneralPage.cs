@@ -115,12 +115,25 @@ public sealed class GeneralPage : PageBase
             Help = L("开始和结束录音时播放轻提示音", "Soft chime when recording starts and stops"),
             Trailing = Toggle(_settings.PlaySounds, on => _settings.PlaySounds = on),
         });
+        // What other apps' sound does while you talk (WO-61; it was a mute switch): a pop-up, as macOS'.
+        var otherAudioChoices = OtherAudios.Choices(OutputMute.CanPause);
+        var otherAudio = new ComboBox { MinWidth = 0 };
+        foreach (var option in otherAudioChoices) otherAudio.Items.Add(option.Title());
+        otherAudio.SelectedIndex = Math.Max(0, Array.IndexOf(otherAudioChoices, _settings.OtherAudio.Available(OutputMute.CanPause)));
+        otherAudio.SelectionChanged += (_, _) =>
+        {
+            if (otherAudio.SelectedIndex >= 0 && otherAudio.SelectedIndex < otherAudioChoices.Length)
+                _settings.OtherAudio = otherAudioChoices[otherAudio.SelectedIndex];
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(otherAudio, L("其他声音", "Other audio"));
         recording.Body.Add(new CardRow
         {
-            Glyph = Glyphs.Mute, Title = L("录音时静音", "Mute audio while recording"),
-            Help = L("录音期间把扬声器静音，音乐和视频不会打扰你说话，结束后自动恢复。",
-                     "Mutes your speakers while you're recording, so music or a video doesn't get in the way, and turns them back on when you stop."),
-            Trailing = Toggle(_settings.MuteWhileRecording, on => _settings.MuteWhileRecording = on),
+            Glyph = Glyphs.Mute, Title = L("其他声音", "Other audio"),
+            // What Lower and Pause do, so the menu's choices say how much and what (round 13c SF-8).
+            Subtitle = L("调低音量：降到 30% · 暂停：音量弹出框里的应用", "Lower volume: to 30 % · Pause: apps in the volume flyout"),
+            Help = L("录音期间其他应用的声音：照常播放、把音量降到 30%、把扬声器静音，或者暂停正在播放的应用（出现在 Windows 媒体控制里的音乐、视频和播客），结束后自动恢复。只恢复它暂停的应用；录音时调过的音量保持不变。",
+                     "What other apps' sound does while you record: keep playing, lower the volume to 30 %, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays."),
+            Trailing = otherAudio,
         });
         recording.Body.Add(new CardRow
         {

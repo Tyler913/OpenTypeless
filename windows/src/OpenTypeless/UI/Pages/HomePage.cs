@@ -1545,7 +1545,9 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The split bar's legend: a dot in each colour before what that step cost, on one line, or one under the other where
-    /// the card is too narrow for both (each part kept whole: it wraps only between them).
+    /// the card is too narrow for both. Each label and each amount is kept whole, so a line breaks between the parts or
+    /// after a label ("Nettoyage / 0,14 $US"), never inside "$US" (round 13c SF-3: the whole part was one unbreakable run
+    /// wider than a narrow column).
     /// </summary>
     private static TextBlock SplitLegend(UsageTotals totals)
     {
@@ -1553,10 +1555,10 @@ public sealed class HomePage : PageBase
         var legend = Ui.Text("", TextRole.Caption, foreground: Ui.Secondary, wrap: true);
         legend.Inlines.Clear();
         legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u25CF\u00A0", Foreground = Brand.VoiceFillBrush });
-        legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Whole(L("转写", "Speech") + " " + UsageFormat.Spend(totals.TranscriptionCost)) });
+        legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Whole(L("转写", "Speech")) + " " + Whole(UsageFormat.Spend(totals.TranscriptionCost)) });
         legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u2003" });
         legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "\u25CF\u00A0", Foreground = CleanupBrush() });
-        legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Whole(L("整理", "Clean-up") + " " + UsageFormat.Spend(totals.CleanupCost)) });
+        legend.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = Whole(L("整理", "Clean-up")) + " " + Whole(UsageFormat.Spend(totals.CleanupCost)) });
         AutomationProperties.SetName(legend, SplitText(totals));
         return legend;
     }

@@ -607,6 +607,54 @@ public static class CleanupDiff
         return count;
     }
 
+    /// <summary>
+    /// How many changed blocks a long comparison shows at first, and how many more each "Show more changes" adds, so the
+    /// page never grows with a dictation that changed throughout (WO-85).
+    /// </summary>
+    public const int ChangedBlocksShown = 40;
+
+    /// <summary>
+    /// How many of <paramref name="items"/> show while <paramref name="changedBlocks"/> changed blocks may: up to the first
+    /// changed block past them (the context and the collapse line after the last one stay), or all.
+    /// </summary>
+    public static int ShownCount(IReadOnlyList<Block> items, int changedBlocks)
+    {
+        var seen = 0;
+        for (var index = 0; index < items.Count; index++)
+        {
+            if (items[index].Kind != BlockKind.Changed) continue;
+            if (seen == Math.Max(changedBlocks, 0)) return index;
+            seen++;
+        }
+        return items.Count;
+    }
+
+    /// <summary>The index of the changed block holding change <paramref name="number"/> (from 0), or -1 when none does.</summary>
+    public static int BlockIndex(IReadOnlyList<Block> items, int number)
+    {
+        for (var index = 0; index < items.Count; index++)
+        {
+            var block = items[index];
+            if (block.Kind == BlockKind.Changed && number >= block.FirstChange && number < block.FirstChange + block.Changes)
+                return index;
+        }
+        return -1;
+    }
+
+    /// <summary>
+    /// How many changed blocks there are in <paramref name="items"/> up to and including <paramref name="index"/>: what
+    /// <see cref="ShownCount"/> needs to show it.
+    /// </summary>
+    public static int ChangedBlocks(IReadOnlyList<Block> items, int index)
+    {
+        var count = 0;
+        for (var i = 0; i <= Math.Min(index, items.Count - 1); i++)
+        {
+            if (items[i].Kind == BlockKind.Changed) count++;
+        }
+        return count;
+    }
+
     /// <summary>How many changes the segments hold: runs of removed and added segments between unchanged ones.</summary>
     public static int ChangeCount(IReadOnlyList<Segment> segments)
     {

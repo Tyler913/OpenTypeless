@@ -570,6 +570,34 @@ extension CleanupDiff {
         return count
     }
 
+    /// How many changed blocks a long comparison shows at first, and how many more each "Show more changes" adds, so the
+    /// page never grows with a dictation that changed throughout (WO-85).
+    public static let changedBlocksShown = 40
+
+    /// How many of `items` show while `changedBlocks` changed blocks may: up to the first changed block past them (the
+    /// context and the collapse line after the last one stay), or all.
+    public static func shownCount(_ items: [Block], changedBlocks: Int) -> Int {
+        var seen = 0
+        for index in items.indices where items[index].kind == .changed {
+            if seen == max(changedBlocks, 0) { return index }
+            seen += 1
+        }
+        return items.count
+    }
+
+    /// The index of the changed block holding change `number` (from 0), nil when none does.
+    public static func blockIndex(_ items: [Block], change number: Int) -> Int? {
+        items.firstIndex { block in
+            block.kind == .changed && number >= block.firstChange && number < block.firstChange + block.changes
+        }
+    }
+
+    /// How many changed blocks there are in `items` up to and including `index`: what `shownCount` needs to show it.
+    public static func changedBlocks(_ items: [Block], through index: Int) -> Int {
+        guard !items.isEmpty else { return 0 }
+        return items[0...min(max(index, 0), items.count - 1)].reduce(0) { $0 + ($1.kind == .changed ? 1 : 0) }
+    }
+
     /// How many changes the segments hold: runs of removed and added segments between unchanged ones.
     public static func changeCount(_ segments: [Segment]) -> Int {
         var count = 0

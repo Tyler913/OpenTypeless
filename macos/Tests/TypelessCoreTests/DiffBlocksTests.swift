@@ -180,4 +180,28 @@ import Testing
         #expect(result.items.count == 36)
         #expect(elapsed < 0.5, "\(elapsed) s")
     }
+    /// A comparison that changed in many places shows its first changed blocks and grows only on request, and a change
+    /// is found by its number (Previous / Next). As Windows.
+    @Test func shownBlocksAreBoundedAndChangesAreFound() throws {
+        var raw: [String] = []
+        var cleaned: [String] = []
+        for p in 0..<60 {
+            let words = (0..<50).map { "w\(p)x\($0)" }.joined(separator: " ")
+            cleaned.append("Paragraph \(p). \(words).")
+            raw.append(p % 5 == 0 ? "Um, paragraph \(p). \(words)." : "Paragraph \(p). \(words).")
+        }
+        let segments = try #require(CleanupDiff.diff(raw: raw.joined(separator: "\n\n"), cleaned: cleaned.joined(separator: "\n\n")))
+        let items = CleanupDiff.blocks(segments).items
+        #expect(CleanupDiff.shownCount(items, changedBlocks: 0) == 0)
+        #expect(CleanupDiff.shownCount(items, changedBlocks: 1) == 3)
+        #expect(CleanupDiff.shownCount(items, changedBlocks: 12) == 36)
+        #expect(CleanupDiff.shownCount(items, changedBlocks: CleanupDiff.changedBlocksShown) == 36)
+        #expect(CleanupDiff.blockIndex(items, change: 0) == 0)
+        #expect(CleanupDiff.blockIndex(items, change: 5) == 15)
+        #expect(CleanupDiff.blockIndex(items, change: 12) == nil)
+        #expect(CleanupDiff.changedBlocks(items, through: 15) == 6)
+        #expect(CleanupDiff.changedBlocks(items, through: 14) == 5)
+        #expect(CleanupDiff.changedBlocks(items, through: 99) == 12)
+        #expect(CleanupDiff.changedBlocks([], through: 3) == 0)
+    }
 }

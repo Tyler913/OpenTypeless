@@ -167,4 +167,32 @@ public class DiffBlocksTests
         Assert.Equal(36, result.Items.Count);
         Assert.True(clock.ElapsedMilliseconds < 200, $"{clock.ElapsedMilliseconds} ms");
     }
+    /// <summary>
+    /// A comparison that changed in many places shows its first changed blocks and grows only on request, and a change is
+    /// found by its number (Previous / Next).
+    /// </summary>
+    [Fact]
+    public void ShownBlocksAreBoundedAndChangesAreFound()
+    {
+        var raw = new List<string>();
+        var cleaned = new List<string>();
+        for (var p = 0; p < 60; p++)
+        {
+            var words = string.Join(" ", Enumerable.Range(0, 50).Select(w => $"w{p}x{w}"));
+            cleaned.Add($"Paragraph {p}. {words}.");
+            raw.Add(p % 5 == 0 ? $"Um, paragraph {p}. {words}." : $"Paragraph {p}. {words}.");
+        }
+        var items = Blocks(Diff(string.Join("\n\n", raw), string.Join("\n\n", cleaned))!).Items;
+        Assert.Equal(0, ShownCount(items, 0));
+        Assert.Equal(3, ShownCount(items, 1));
+        Assert.Equal(36, ShownCount(items, 12));
+        Assert.Equal(36, ShownCount(items, ChangedBlocksShown));
+        Assert.Equal(0, BlockIndex(items, 0));
+        Assert.Equal(15, BlockIndex(items, 5));
+        Assert.Equal(-1, BlockIndex(items, 12));
+        Assert.Equal(6, ChangedBlocks(items, 15));
+        Assert.Equal(5, ChangedBlocks(items, 14));
+        Assert.Equal(12, ChangedBlocks(items, 99));
+        Assert.Equal(0, ChangedBlocks([], 3));
+    }
 }

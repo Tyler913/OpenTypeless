@@ -90,6 +90,8 @@ final class SessionController: ObservableObject {
     }
 
     let hud = HUDController()
+    /// The card above the capsule that a question's answer streams into (WO-75, see `AskCommand`).
+    let askCard = AskCardController()
     private let editWatcher = EditWatcher()
     private let settings = AppSettings.shared
     private let history = HistoryStore.shared
@@ -326,6 +328,27 @@ final class SessionController: ObservableObject {
         carryOut(effects)
     }
 
+    /// The Ask shortcut went down at `time` (see `AskCommand`): held, it records a question until it's let go of; tapped,
+    /// hands-free until it's pressed again.
+    func askPressed(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        switch state {
+        case .idle: note("start a question")
+        case .recording where handsFree && mode == .ask: note("stop the question (hands-free)")
+        default: note("ask ignored — a dictation is under way")
+        }
+        carryOut(session.askDown(), pressedAt: time, because: "a question started")
+    }
+
+    func askReleased(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard state == .recording, mode == .ask, !handsFree else { return }
+        carryOut(session.askUp(at: time))
+    }
+
+    /// The menu-bar panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.
+    func askRequested() {
+        carryOut(session.askRequested(), because: "a question started")
+    }
+
     /// The capsule's ↑ was clicked: the recording ends as letting go of the key (or the second tap, hands-free) would.
     func finishPressed() {
         let effects = session.finishRequested()
@@ -358,6 +381,8 @@ final class SessionController: ObservableObject {
         case .dictation: break
         case .translate: guard translation != nil else { return }
         case .command: guard settings.commandModeEnabled else { return }
+        // A question is asked on its own shortcut: nothing switches a recording to it (see `DictationSession`).
+        case .ask: return
         }
         if mode == .command { dropSelection() }
         session.switched(to: newMode)
@@ -485,6 +510,12 @@ final class SessionController: ObservableObject {
     }
 
     func escapePressed() {
+        // Between dictations, Esc closes a question's card (see `AskCardController`).
+        if state == .idle, askCard.isShown {
+            note("ask card closed (Esc)")
+            askCard.close()
+            return
+        }
         carryOut(session.escape(recordedSeconds: recordedSeconds), because: "Esc")
     }
 
@@ -585,6 +616,8 @@ final class SessionController: ObservableObject {
             return
         }
 
+        // A question's card from before goes: its Insert would now race the new dictation.
+        askCard.close()
         // Whatever the user did to the previous dictation is final now.
         editWatcher.finish(quiet: true, reason: "next dictation")
         if settings.learnFromEdits || settings.learnStyle { editWatcher.prepare() }
@@ -666,15 +699,24 @@ final class SessionController: ObservableObject {
         if let name = dictation.profileName { note("app profile: \(name)") }
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
+        let asks = mode == .ask
+        if asks {
+            // Kept in History as a question, with its answer (see `AskCommand.recordMode`).
+            self.record?.mode = AskCommand.recordMode
+            if let asked = self.record { history.update(asked) }
+        }
         lastError = nil
         hud.model.resetLevels()
-        hud.model.badge = nil
+        hud.model.badge = asks ? L("? 提问", "? Ask") : nil
         hud.show(.recording)
+        // The selection the question may be about, read while the app it's in is in front (see `readAskSelection`).
+        if asks { readAskSelection() }
         hud.model.watchSound { [weak self] in self?.recordingMicrophoneName() ?? "" }
         playSound("Tink")
         if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
-        // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.
-        if dictation.polishEnabled, settings.useCursorContext { startCursorContextRead() }
+        // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
+        // request never carries it.
+        if !asks, dictation.polishEnabled, settings.useCursorContext { startCursorContextRead() }
         // After the start sound, which lowering or muting would cut off.
         outputMute.start(settings.otherAudio, after: .milliseconds(settings.playSounds ? 300 : 0))
 
@@ -973,6 +1015,8 @@ final class SessionController: ObservableObject {
             }
             if record.isCommand {
                 await editSelection(record: &record, pipeline: pipeline, generation: generation, dictation: dictation)
+            } else if record.isAsk {
+                await answerQuestion(record: &record, pipeline: pipeline, generation: generation, dictation: dictation)
             } else {
                 await polishAndDeliver(record: &record, layout: layout, pipeline: pipeline, generation: generation,
                                        dictation: dictation, contextSent: sent)
@@ -989,7 +1033,9 @@ final class SessionController: ObservableObject {
             history.update(record)
             lastError = failure.localizedDescription
             // An edit can't be retried: its selection isn't kept.
-            finish(showing: .error(record.isCommand
+            finish(showing: .error(record.isAsk
+                                   ? L("转写失败，问题没有发出", "Transcription failed — the question wasn't sent")
+                                   : record.isCommand
                                    ? L("转写失败，选中的文字没有改动", "Transcription failed — your text is unchanged")
                                    : L("转写失败，可在菜单栏重试", "Failed — retry from the menu bar")), hideAfter: 4)
         } catch {
@@ -1286,6 +1332,183 @@ final class SessionController: ObservableObject {
         history.update(record)
     }
 
+    // MARK: - Asking by voice
+
+    /// A question's recording: reads the selection in the app in front, which the question is then about (see
+    /// `AskCommand`). Unlike an edit's, none is fine: the question is asked on its own. Read by ⌘C, it's only known once
+    /// the Ask shortcut is let go of.
+    private func readAskSelection() {
+        let front = NSWorkspace.shared.frontmostApplication
+        // The keys to wait for before ⌘C: the Ask shortcut's, or the hotkey's from the panel's tile (none held then).
+        let keys = settings.shortcut(for: .ask) ?? settings.hotkey
+        let timeout = TimeInterval(max(1, settings.maxRecordingMinutes) * 60 + 10)
+        selectionRead = Task {
+            guard let place = await SelectedText.Place.front(front) else {
+                return SelectionReading(place: nil, read: .refused(.noSelection), mark: .now())
+            }
+            let read = await SelectedText.read(at: place, releasing: keys, releaseTimeout: timeout)
+            return SelectionReading(place: place, read: read, mark: SelectedText.InputMark.now())
+        }
+    }
+
+    /// Once the question is transcribed: its answer streams into the card above the capsule (see `AskCardController`),
+    /// with Insert, Copy and Open in Scratchpad. Nothing goes in on its own. About the selection read as it started, if
+    /// there was one; a selection too long to send stops it, and says so. History keeps it as a question, the answer in
+    /// its details.
+    private func answerQuestion(record: inout DictationRecord, pipeline: TranscriptionPipeline, generation: Int,
+                                dictation: DictationSettings) async {
+        let begun = ProcessInfo.processInfo.systemUptime
+        let ledger = PolishLedger()
+        polishLedger = ledger
+        let reading = await selectionRead?.value
+        guard isCurrent(generation) else { return }
+        var selection: String?
+        switch reading?.read {
+        case let .selection(text, _)?: selection = text
+        case let .refused(.tooLong(count))?:
+            let reason = SelectionRefusal.tooLong(count)
+            note("ask: selection too long (\(count) characters)")
+            record.status = .polishFailed
+            record.error = reason.message
+            account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes())
+            history.update(record)
+            finish(showing: .error(reason.message), hideAfter: 3)
+            return
+        default: selection = nil
+        }
+        record.selectionLength = selection?.count
+        history.update(record)
+        // Its length only: the selection stays out of the log.
+        note("ask: " + (selection.map { "about a selection of \($0.count) characters" } ?? "no selection"))
+
+        askCard.begin(question: record.rawText, selectionLength: selection?.count, anchor: hud.cardAnchor)
+        let card = askCard
+        let streamed = selection
+        let bar = hud.model.bar
+        let partial: @Sendable (String) -> Void = { text in
+            let shown = Prompts.sanitizeAskOutput(text, selection: streamed)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    bar.reach(.polishing(received: text.utf16.count, expected: 400))
+                    card.stream(shown)
+                }
+            }
+        }
+        let polished: SegmentedPolishResult
+        do {
+            polished = try await ask(record.rawText, about: selection, instructions: dictation.extraInstructions,
+                                     onPartial: partial)
+            ledger.add(polished)
+        } catch {
+            if APIError.from(error) == .cancelled || !isCurrent(generation) {
+                askCard.close()
+                return
+            }
+            askCard.close()
+            record.status = .polishFailed
+            record.error = L("未能回答：", "Couldn't answer: ") + error.localizedDescription
+            account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes())
+            history.update(record)
+            finish(showing: .error(L("未能回答：", "Couldn't answer: ") + error.localizedDescription), hideAfter: 5)
+            return
+        }
+        noteTiming(of: polished, ahead: 0, in: &record, what: "answer to a question")
+        if isCurrent(generation) {
+            let transcription = record.timing?.transcription ?? 0
+            record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
+            if polished.text.isEmpty {
+                askCard.close()
+                record.status = .polishFailed
+                record.error = L("模型没有给出答案", "The model gave no answer")
+                finish(showing: .error(L("模型没有给出答案", "The model gave no answer")), hideAfter: 3)
+            } else {
+                record.status = .done
+                record.answer = polished.text
+                // Nothing went in: the card's buttons say what happens to it (see `showAnswer`).
+                record.timing?.delivery = "answered"
+                showAnswer(polished.text, recordID: record.id)
+                reset()
+                hud.finishWorking()
+            }
+        } else {
+            askCard.close()
+        }
+        if Task.isCancelled { record.status = .cancelled }
+        account(&record, pipeline: pipeline, polished: polished, discarded: takeDiscardedPolishes())
+        history.update(record)
+    }
+
+    /// The whole answer in the card, with what its buttons do: Insert pastes it at the cursor of the app in front (the
+    /// card never takes focus), Copy puts it on the clipboard, Open in Scratchpad keeps it in a new note. Each closes it.
+    private func showAnswer(_ answer: String, recordID: String) {
+        askCard.model.onInsert = { [weak self] in
+            guard let self else { return }
+            self.askCard.close()
+            self.insertAnswer(answer, recordID: recordID)
+        }
+        askCard.model.onCopy = { [weak self] in
+            guard let self else { return }
+            self.askCard.close()
+            TextInserter.copyToClipboard(answer)
+            self.noteAnswerDelivery("copied", recordID: recordID)
+            self.hud.show(.copied, autoHideAfter: 1.6)
+        }
+        askCard.model.onScratchpad = { [weak self] in
+            guard let self else { return }
+            self.askCard.close()
+            ScratchpadWindowController.shared.show(note: answer)
+            self.noteAnswerDelivery("scratchpad", recordID: recordID)
+        }
+        askCard.model.onClose = { [weak self] in self?.askCard.close() }
+        askCard.finish(answer)
+    }
+
+    /// Insert: the answer goes in at the cursor as a dictation's text would, pasted with the clipboard put back; where it
+    /// can't be, it stays on the clipboard and the capsule says so. Only between dictations.
+    private func insertAnswer(_ answer: String, recordID: String) {
+        guard state == .idle else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome = await TextInserter.insert(answer, restoreClipboard: self.settings.restoreClipboard,
+                                                    shouldPaste: { self.state == .idle && !self.isLocked })
+            self.note("answer → \(outcome)")
+            switch outcome {
+            case .pasted:
+                self.noteAnswerDelivery("pasted", recordID: recordID)
+            case .notPasted, .skipped:
+                TextInserter.copyToClipboard(answer)
+                self.noteAnswerDelivery("copied", recordID: recordID)
+                self.hud.show(.copied, autoHideAfter: 1.6)
+            case .noPermission:
+                self.hud.show(.error(L("没有辅助功能权限，文字已复制到剪贴板",
+                                       "No Accessibility permission — text copied to the clipboard")), autoHideAfter: 3)
+            }
+        }
+    }
+
+    /// Where the answer of question `recordID` went, for History's details.
+    private func noteAnswerDelivery(_ delivery: String, recordID: String) {
+        guard var stored = history.records.first(where: { $0.id == recordID }) else { return }
+        stored.timing?.delivery = delivery
+        history.update(stored)
+    }
+
+    /// The answer to `question` (about `selection`, if any), with the clean-up's provider, models and routes, and the
+    /// speaker's clean-up preferences `instructions`.
+    private func ask(_ question: String, about selection: String?, instructions: String,
+                     onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
+            throw APIError.missingAPIKey(settings.polishProvider.displayName)
+        }
+        let primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: nil,
+                            selection: selection, ask: true)
+        let backup = settings.polishBackupEndpoint.map {
+            route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil,
+                  selection: selection, ask: true)
+        }
+        return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
+    }
+
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can
     /// go over that very selection (see `SelectionCommand.delivery`: the same app, window, tab and element in front, the
     /// same text still selected where Accessibility can tell, or else no click or key since it was read (`mark`),
@@ -1427,7 +1650,7 @@ final class SessionController: ObservableObject {
     /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), so the text
     /// can be ready when the key is released.
     private func speculationChanged(_ transcript: String?) {
-        guard state == .recording, mode != .command, let dictation = dictationSettings,
+        guard state == .recording, mode != .command, mode != .ask, let dictation = dictationSettings,
               dictation.polishEnabled || mode == .translate else { return }
         // As the clean-up would be given it once the key is released (see `process`).
         let next = transcript.map { laidOutTranscript($0) }
@@ -1679,7 +1902,7 @@ final class SessionController: ObservableObject {
     private func route(_ endpoint: ProviderEndpoint, model: String, instructions: String, translation: TranslationTarget?,
                        selection: String? = nil, context: String? = nil, sent: ContextSent? = nil,
                        dictatedLineBreaks: Bool = false, forFile: Bool = false, layout: TextLayout = .natural,
-                       spokenLanguage: String = "", strength: PolishStrength = .standard) -> PolishRoute {
+                       spokenLanguage: String = "", strength: PolishStrength = .standard, ask: Bool = false) -> PolishRoute {
         let model = model.trimmingCharacters(in: .whitespaces)
         return PolishRoute(client: forFile ? .forFiles(endpoint: endpoint) : APIClient(endpoint: endpoint), options: PolishOptions(
             model: model,
@@ -1695,7 +1918,8 @@ final class SessionController: ObservableObject {
             dictatedLineBreaks: dictatedLineBreaks,
             layout: layout,
             spokenLanguage: spokenLanguage,
-            strength: strength
+            strength: strength,
+            ask: ask
         ))
     }
 
@@ -1781,6 +2005,8 @@ final class SessionController: ObservableObject {
         case .pasteLastDictation: pasteLastDictation(releasing: shortcut)
         case .openScratchpad: ScratchpadWindowController.shared.show()
         case .undoLastInsertion: undoLastInsertion(releasing: shortcut)
+        // Held like the hotkey (see `askPressed`), never carried out here.
+        case .ask: break
         }
     }
 
@@ -1822,7 +2048,8 @@ final class SessionController: ObservableObject {
                                 hasText: !$0.outputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                 // Only a failed one is ever re-sent, so only its recording is looked for on disk.
                                 hasAudio: $0.status == .failed && $0.hasAudio,
-                                isCommand: $0.isCommand,
+                                // A question's answer went in only if the user chose Insert: it's never pasted again.
+                                isCommand: $0.isRequest,
                                 isFile: $0.isFile)
         }
         switch LastDictation.choose(entries) {
@@ -1991,7 +2218,7 @@ final class SessionController: ObservableObject {
         let entries = records.map {
             LastDictation.Entry(kind: $0.status.pruningKind,
                                 hasText: !$0.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                hasAudio: false, isCommand: $0.isCommand, isFile: $0.isFile)
+                                hasAudio: false, isCommand: $0.isRequest, isFile: $0.isFile)
         }
         guard let index = LastDictation.redoable(entries) else {
             hud.show(.error(L("还没有可以重新整理的听写", "No dictation to redo yet")), autoHideAfter: 2)
@@ -2006,7 +2233,7 @@ final class SessionController: ObservableObject {
     /// the clean-up request is sent (and counted); the recording isn't transcribed again.
     func redo(_ saved: DictationRecord, as choice: RedoChoice) {
         guard !redoing else { return }
-        guard !saved.isFile, !saved.isCommand,
+        guard !saved.isFile, !saved.isRequest,
               !saved.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             hud.show(.error(L("这条记录不能重新整理", "This entry can't be redone")), autoHideAfter: 2.5)
             return
@@ -2187,6 +2414,11 @@ final class SessionController: ObservableObject {
             hud.show(.error(L("编辑选中文字的记录不能重试", "An edit of a selection can't be retried")), autoHideAfter: 3)
             return
         }
+        // Nor a question: its answer is in History, and the selection it may have been about isn't kept.
+        guard !saved.isAsk else {
+            hud.show(.error(L("提问的记录不能重试", "A question can't be retried")), autoHideAfter: 3)
+            return
+        }
         guard settings.speechReady else {
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
             return
@@ -2269,6 +2501,8 @@ final class SessionController: ObservableObject {
 
     func cancel(silently: Bool) {
         let wasRecording = state == .recording
+        // A question's card waiting for its answer goes with it.
+        askCard.close()
         AppLog.info("session", "cancel \(record?.id ?? "-") while \(wasRecording ? "recording" : "processing")")
         processingTask?.cancel()
         pipeline?.cancel()

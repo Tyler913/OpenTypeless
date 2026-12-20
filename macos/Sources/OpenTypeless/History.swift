@@ -63,6 +63,14 @@ struct DictationRecord: Codable, Identifiable, Equatable {
 
     /// An edit of a selection by voice rather than a dictation. Without its selection it can't be run again.
     var isCommand: Bool { SelectionCommand.isCommand(mode: mode) }
+    /// A question asked by voice (see `AskCommand`), "ask" as its `mode`: its transcript is the question, and `answer` what
+    /// came back. Nothing of it went in anywhere unless the user chose Insert, so it's never pasted again, and without the
+    /// selection it may have been about (only its length is kept, in `selectionLength`) it isn't run again either.
+    var isAsk: Bool { AskCommand.isAsk(mode: mode) }
+    /// The answer to a question asked by voice, as the card showed it; nil for anything else, or while it's on its way.
+    var answer: String?
+    /// Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.
+    var isRequest: Bool { isCommand || isAsk }
 
     /// What a translation dictation is translated into; nil for plain dictation. A retry translates it again.
     var translation: TranslationTarget? {

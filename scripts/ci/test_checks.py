@@ -177,8 +177,8 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
         # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
-        # (`providers-removed-en.png`, WO-78).
-        self.assertEqual(len(expected_files("en")), 62)
+        # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75).
+        self.assertEqual(len(expected_files("en")), 63)
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         self.assertEqual(len(resized), 34)
@@ -189,7 +189,7 @@ class SnapshotChecks(unittest.TestCase):
                          expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 41)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 42)  # no name twice
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -679,6 +679,16 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn('"hud-nosound"', text, path)
             self.assertGreater(text.index('"hud-nosound"'), text.index('"hud-top"'), path)
 
+    def test_answer_card_is_pictured_by_both_apps(self):
+        # WO-75: a question's answer card, after the capsule's pictures, in every language, with made-up text.
+        for language in ("en", "zh", "de"):
+            names = inventory(language)
+            self.assertEqual(names.index("hud-answer.png"), names.index("hud-nosound.png") + 1)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            self.assertIn('"hud-answer', text, path)
+            self.assertGreater(text.index('"hud-answer'), text.index('"hud-nosound"'), path)
+
     def test_inventory_matches_both_apps(self):
         swift = (ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text()
         cs = (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text()
@@ -903,7 +913,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 41)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 42)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

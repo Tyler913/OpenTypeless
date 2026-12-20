@@ -709,6 +709,8 @@ private struct HistoryRow: View {
                     Text(record.duration.durationLabel)
                         .textStyle(.detail, numeric: true)
                         .monospacedDigit()
+                    // A question asked by voice (WO-75): its text is the question, its answer in the details.
+                    if record.isAsk { QuestionBadge() }
                     if record.status != .done {
                         Circle().fill(record.status.color).frame(width: 6, height: 6).padding(.leading, Space.xs)
                         Text(record.status.label).textStyle(.detail).foregroundStyle(record.status.color)
@@ -743,6 +745,21 @@ private struct HistoryRow: View {
         case .processing: return L("正在处理…", "Processing…")
         default: return record.error ?? L("（没有文字）", "(no text)")
         }
+    }
+}
+
+/// The quiet "Question" badge on a History entry that is a question asked by voice (WO-75).
+struct QuestionBadge: View {
+    var body: some View {
+        Label(L("提问", "Question"), systemImage: "questionmark.bubble")
+            .labelStyle(.titleAndIcon)
+            .textStyle(.detail)
+            .foregroundStyle(Sheet.secondary)
+            .padding(.horizontal, Space.xs)
+            .overlay(Capsule().strokeBorder(Sheet.secondary.opacity(0.5), lineWidth: 1))
+            .padding(.leading, Space.xs)
+            .lineLimit(1)
+            .fixedSize()
     }
 }
 
@@ -862,6 +879,19 @@ private struct HistoryDetail: View {
                             .foregroundStyle(record.outputText.isEmpty ? .secondary : .primary)
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        // A question's answer, as its card showed it (WO-75).
+                        if record.isAsk, let answer = record.answer {
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                Text(L("答案", "Answer"))
+                                    .textStyle(.headline)
+                                    .foregroundStyle(Sheet.secondary)
+                                    .accessibilityAddTraits(.isHeader)
+                                Text(answer)
+                                    .textStyle(.reading)
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
                         // What was said, before snippets replaced their triggers.
                         if record.insertedText != nil {
                             disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
@@ -969,8 +999,8 @@ private struct HistoryDetail: View {
                 }
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("用保存的音频重新转写", "Transcribes the saved audio again")))
-            } else if record.hasAudio, !record.isCommand {
-                // An edit of a selection can't be run again without its selection, which isn't kept.
+            } else if record.hasAudio, !record.isRequest {
+                // An edit of a selection (or a question about one) can't be run again without it, and it isn't kept.
                 Button { controller.retry(record, paste: false) } label: {
                     Label(L("重新转写", "Re-transcribe"), systemImage: "arrow.clockwise")
                 }
@@ -1172,6 +1202,14 @@ private struct HistoryDetail: View {
             let length = record.selectionLength.map { UsageFormat.count($0) } ?? "?"
             chips.append((L("编辑选中文字（\(length) 字符）", "Edited a selection (\(length) characters)"), "text.cursor"))
         }
+        if record.isAsk {
+            if let length = record.selectionLength.map({ UsageFormat.count($0) }) {
+                chips.append((L("关于选中文字的提问（\(length) 字符）", "Question about a selection (\(length) characters)"),
+                              "questionmark.bubble"))
+            } else {
+                chips.append((L("提问", "Question"), "questionmark.bubble"))
+            }
+        }
         if let profile = record.profileName { chips.append((profile, "app.badge")) }
         if let kind = record.recommendation.flatMap(AppCategory.init(rawValue:)) {
             chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "wand.and.stars"))
@@ -1282,7 +1320,7 @@ private enum CleanupView: Hashable {
     /// up, so those keep the raw transcript alone.
     static func applies(to record: DictationRecord) -> Bool {
         guard let cleaned = record.polishedText else { return false }
-        return !record.rawText.isEmpty && cleaned != record.rawText && record.translation == nil && !record.isCommand
+        return !record.rawText.isEmpty && cleaned != record.rawText && record.translation == nil && !record.isRequest
     }
 
     /// The outcome for the record's current texts, nil until it's been compared. The snapshots compare at once, so
@@ -1571,7 +1609,7 @@ private struct FileImportSheet: View {
 enum RedoMenu {
     /// A finished dictation with a transcript: not a transcribed file, nor an edit of a selection.
     static func applies(to record: DictationRecord) -> Bool {
-        (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isCommand
+        (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isRequest
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }

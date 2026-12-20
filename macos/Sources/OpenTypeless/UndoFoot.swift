@@ -97,9 +97,15 @@ final class UndoFootModel: ObservableObject {
     private func handle(_ event: NSEvent) -> NSEvent? {
         guard current != nil, let window, event.window === window,
               event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-              event.keyCode == 6 || event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
-        // Typing in a field of the page is undone by its own Undo first.
-        if let text = window.firstResponder as? NSTextView, text.undoManager?.canUndo == true { return event }
+              // By the character, never the key code: layouts move Z around (on AZERTY the ANSI-Z key types W, on
+              // QWERTZ Y), and matching the key would take ⌘W or ⌘Y (WO-79).
+              event.charactersIgnoringModifiers?.lowercased() == "z" else { return event }
+        // Typing in a field of the page is undone by its own Undo first, but only while the field holds text: after
+        // Enter adds a term and empties the field, the field editor still has the typing on its undo stack, and ⌘Z
+        // would put the term back into the field instead of undoing the removal (WO-79).
+        if let text = window.firstResponder as? NSTextView, !text.string.isEmpty, text.undoManager?.canUndo == true {
+            return event
+        }
         undo()
         return nil
     }

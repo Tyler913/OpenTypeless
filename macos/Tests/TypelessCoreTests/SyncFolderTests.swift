@@ -56,15 +56,18 @@ import Testing
             let plan = SyncFolder.plan(snapshot: Self.snapshot(item["snapshot"] ?? .object([:])),
                                        state: try Self.entries(item["state"] ?? .object([:])), remotes: remotes,
                                        device: item["device"]?.string ?? "", platform: item["platform"]?.string ?? "",
-                                       now: item["now"]?.int ?? 0)
+                                       now: item["now"]?.int ?? 0,
+                                       vocabularyLimit: item["vocabularyLimit"]?.int.map { Int($0) } ?? VocabularyTransfer.maxTerms)
             #expect(unreadable == Int(expected["unreadable"]?.int ?? 0), "\(name)")
             let changes = SyncFolder.Changes(added: Int(expected["changes"]?["added"]?.int ?? -1),
                                              updated: Int(expected["changes"]?["updated"]?.int ?? -1),
-                                             removed: Int(expected["changes"]?["removed"]?.int ?? -1))
+                                             removed: Int(expected["changes"]?["removed"]?.int ?? -1),
+                                             overLimit: Int(expected["changes"]?["overLimit"]?.int ?? 0))
             #expect(plan.changes == changes, "\(name)")
             let live = SyncJSON.object(plan.live.mapValues { items in SyncJSON.array(items.map(\.value)) })
             #expect(live == expected["live"], "\(name): live")
             #expect(Self.entriesJSON(plan.entries) == expected["entries"], "\(name): entries")
+            #expect(Self.entriesJSON(plan.state) == (expected["state"] ?? expected["entries"]), "\(name): state")
         }
     }
 
@@ -147,6 +150,49 @@ import Testing
         let again = SyncFolder.plan(snapshot: back.live, state: back.entries, remotes: [back.entries], device: "mac", platform: "macOS", now: 4000)
         #expect(again.changes.isEmpty)
         #expect(SyncFolder.sameEntries(again.entries, back.entries))
+    }
+
+    @Test func aRunStillReadingTheOldFolderIsDroppedAfterASwitch() throws {
+        // WO-82: choose A, a run reads A, choose B while it runs; the run ends and must leave B alone.
+        func vocabulary(_ terms: String...) -> SyncFolder.Snapshot {
+            ["vocabulary": SyncFolder.items("vocabulary", terms.map { SyncFolder.vocabularyValue($0) })]
+        }
+        let synced = SyncFolder.plan(snapshot: vocabulary("Alpha", "Beta"), state: [:], remotes: [], device: "mac",
+                                     platform: "macOS", now: 1000)
+        var runs = SyncFolder.Runs()
+        var folder: String? = "A"
+        runs.restart()
+        var state = synced.state
+        // The run: "Beta" was removed here since, so what it brings back holds A's tombstone for it.
+        let ticket = runs.begin(folder ?? "")
+        let fromA = SyncFolder.plan(snapshot: vocabulary("Alpha"), state: state, remotes: [synced.entries], device: "mac",
+                                    platform: "macOS", now: 2000)
+        #expect(fromA.state["vocabulary"]?["beta"]?.isDeleted == true)
+        // Meanwhile: B is chosen, and the state starts afresh.
+        folder = "B"
+        runs.restart()
+        state = [:]
+        // The run ends: dropped, nothing saved.
+        #expect(!runs.accepts(ticket, folder: folder))
+        if runs.accepts(ticket, folder: folder) { state = fromA.state }
+        #expect(state.isEmpty)
+        // B is synced again, and keeps the "Beta" another computer has there.
+        let fileB = SyncFolder.plan(snapshot: vocabulary("Beta"), state: [:], remotes: [], device: "win", platform: "Windows",
+                                    now: 500).entries
+        let intoB = SyncFolder.plan(snapshot: vocabulary("Alpha"), state: state, remotes: [fileB], device: "mac",
+                                    platform: "macOS", now: 3000)
+        #expect(intoB.entries["vocabulary"]?["beta"]?.isDeleted == false)
+        #expect(intoB.live["vocabulary"]?.map(\.key) == ["alpha", "beta"])
+        // Had the old run's state been kept, B would have lost it.
+        let wrong = SyncFolder.plan(snapshot: vocabulary("Alpha"), state: fromA.state, remotes: [fileB], device: "mac",
+                                    platform: "macOS", now: 3000)
+        #expect(wrong.entries["vocabulary"]?["beta"]?.isDeleted == true)
+        // A run that started after the switch, through B, is applied; stopping syncing drops it too.
+        let current = runs.begin("B")
+        #expect(runs.accepts(current, folder: "B"))
+        runs.restart()
+        #expect(!runs.accepts(current, folder: nil))
+        #expect(!runs.accepts(current, folder: "B"))
     }
 
     @Test func noSecretGoesIn() {

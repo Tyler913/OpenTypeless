@@ -450,29 +450,37 @@ public enum SyncFolder {
         public var added = 0
         public var updated = 0
         public var removed = 0
+        /// Vocabulary terms the folder holds that weren't added here, because the vocabulary would hold more than its
+        /// limit (`VocabularyTransfer.maxTerms`, WO-82). They stay in the file, for the computers that have room.
+        public var overLimit = 0
 
-        public init(added: Int = 0, updated: Int = 0, removed: Int = 0) {
+        public init(added: Int = 0, updated: Int = 0, removed: Int = 0, overLimit: Int = 0) {
             self.added = added
             self.updated = updated
             self.removed = removed
+            self.overLimit = overLimit
         }
 
-        public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 }
+        public var isEmpty: Bool { added == 0 && updated == 0 && removed == 0 && overLimit == 0 }
     }
 
     public struct Plan: Equatable, Sendable {
-        /// The merged entries: the new state, and what the file holds.
+        /// The merged entries: what the file holds.
         public var entries: Entries
         /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones,
         /// then the new ones, oldest first.
         public var live: Snapshot
         public var changes: Changes
+        /// This computer's new state: `entries` without the vocabulary terms left out for the limit, so the next sync
+        /// doesn't take them for terms removed here (and tombstone them on every computer).
+        public var state: Entries
     }
 
     /// One sync: this computer's changes since `state`, merged with what the folder holds (`remotes`, the file and any
-    /// conflicted copies).
+    /// conflicted copies). The vocabulary takes new terms only up to `vocabularyLimit`, the newest first; the rest stay in
+    /// the file, neither added here nor removed there (`Changes.overLimit`).
     public static func plan(snapshot: Snapshot, state: Entries, remotes: [Entries], device: String, platform: String,
-                            now: Int64) -> Plan {
+                            now: Int64, vocabularyLimit: Int = VocabularyTransfer.maxTerms) -> Plan {
         var held = Set<String>()
         for remote in remotes {
             for (collection, entries) in remote {
@@ -492,6 +500,7 @@ public enum SyncFolder {
         }
         var live: Snapshot = [:]
         var changes = Changes()
+        var newState = merged
         for collection in collections {
             guard let items = snapshot[collection] else { continue }
             let known = knownFields(collection, platform: platform)
@@ -508,9 +517,19 @@ public enum SyncFolder {
                 if mine != item.value { changes.updated += 1 }
                 result.append(Item(key: item.key, value: mine))
             }
-            let added = entries
+            var added = entries
                 .filter { !seen.contains($0.key) && !$0.value.isDeleted && appliesHere(collection, $0.value.value, platform: platform) }
                 .sorted { $0.value.updatedAt != $1.value.updatedAt ? $0.value.updatedAt < $1.value.updatedAt : precedes($0.key, $1.key) }
+            if collection == "vocabulary" {
+                // Only as many new terms as there's room for, the newest kept (they're oldest first).
+                let room = max(0, vocabularyLimit - result.count)
+                if added.count > room {
+                    let left = added.count - room
+                    for (key, _) in added.prefix(left) { newState[collection]?[key] = nil }
+                    added.removeFirst(left)
+                    changes.overLimit += left
+                }
+            }
             for (key, entry) in added {
                 guard let value = entry.value else { continue }
                 result.append(Item(key: key, value: localPart(value, known)))
@@ -518,7 +537,7 @@ public enum SyncFolder {
             }
             live[collection] = result
         }
-        return Plan(entries: merged, live: live, changes: changes)
+        return Plan(entries: merged, live: live, changes: changes, state: newState)
     }
 
     /// The entries the user removed here since the last sync, as "collection/key": the sync waits until their Undo has
@@ -534,6 +553,31 @@ public enum SyncFolder {
             }
         }
         return deletions.sorted()
+    }
+
+    /// Which folder a sync run read (WO-82). Choosing another folder, or none, starts a new generation, so a run still
+    /// reading the old one when it ends is dropped: it saves nothing as this computer's state (its entries, tombstones
+    /// included, belong to the old folder and would reach the new one), and the new folder is synced again.
+    public struct Runs: Equatable, Sendable {
+        public struct Ticket: Equatable, Sendable {
+            public var folder: String
+            public var generation: Int
+        }
+
+        public private(set) var generation = 0
+
+        public init() {}
+
+        /// The folder changed, or syncing stopped or started again.
+        public mutating func restart() { generation += 1 }
+
+        /// The tag for a run that starts now, through `folder`.
+        public func begin(_ folder: String) -> Ticket { Ticket(folder: folder, generation: generation) }
+
+        /// Whether a run that ended may be applied: it read the folder synced now, since the last restart.
+        public func accepts(_ ticket: Ticket, folder: String?) -> Bool {
+            ticket.generation == generation && ticket.folder == folder
+        }
     }
 
     /// Holds a sync back while a removal can still be undone (WO-78).

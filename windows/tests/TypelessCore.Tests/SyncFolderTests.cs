@@ -56,17 +56,21 @@ public class SyncFolderTests
             }
             var expected = item["expected"]!;
             var plan = SyncFolder.MakePlan(Snapshot(item["snapshot"]!.AsObject()), Entries(item["state"]!.AsObject()), remotes,
-                                           item["device"]!.GetValue<string>(), platform, item["now"]!.GetValue<long>());
+                                           item["device"]!.GetValue<string>(), platform, item["now"]!.GetValue<long>(),
+                                           item["vocabularyLimit"]?.GetValue<int>() ?? VocabularyTransfer.MaxTerms);
             Assert.True((expected["unreadable"]?.GetValue<int>() ?? 0) == unreadable, name);
             var changes = expected["changes"]!;
-            Assert.Equal((changes["added"]!.GetValue<int>(), changes["updated"]!.GetValue<int>(), changes["removed"]!.GetValue<int>()),
-                         (plan.Changes.Added, plan.Changes.Updated, plan.Changes.Removed));
+            Assert.Equal((changes["added"]!.GetValue<int>(), changes["updated"]!.GetValue<int>(), changes["removed"]!.GetValue<int>(),
+                          changes["overLimit"]?.GetValue<int>() ?? 0),
+                         (plan.Changes.Added, plan.Changes.Updated, plan.Changes.Removed, plan.Changes.OverLimit));
             var live = new JsonObject();
             foreach (var (collection, items) in plan.Live)
                 live[collection] = new JsonArray(items.Select(i => (JsonNode)i.Value.DeepClone()).ToArray());
             Assert.True(JsonNode.DeepEquals(expected["live"], live), $"{name}: live {live.ToJsonString()}");
             var entries = EntriesJson(plan.Entries);
             Assert.True(JsonNode.DeepEquals(expected["entries"], entries), $"{name}: entries {entries.ToJsonString()}");
+            var state = EntriesJson(plan.State);
+            Assert.True(JsonNode.DeepEquals(expected["state"] ?? expected["entries"], state), $"{name}: state {state.ToJsonString()}");
         }
     }
 
@@ -158,6 +162,46 @@ public class SyncFolderTests
     }
 
     private static Dictionary<string, List<SyncFolder.Item>> Live(SyncFolder.Plan plan) => plan.Live;
+
+    [Fact]
+    public void ARunStillReadingTheOldFolderIsDroppedAfterASwitch()
+    {
+        // WO-82: choose A, a run reads A, choose B while it runs; the run ends and must leave B alone.
+        static Dictionary<string, List<SyncFolder.Item>> Vocabulary(params string[] terms) =>
+            new() { ["vocabulary"] = SyncFolder.Items("vocabulary", terms.Select(SyncFolder.VocabularyValue)) };
+        var empty = new Dictionary<string, Dictionary<string, SyncFolder.Entry>>();
+        var synced = SyncFolder.MakePlan(Vocabulary("Alpha", "Beta"), empty, [], "pc", "Windows", 1000);
+        var runs = new SyncFolder.Runs();
+        string? folder = "A";
+        runs.Restart();
+        var state = synced.State;
+        // The run: "Beta" was removed here since, so what it brings back holds A's tombstone for it.
+        var ticket = runs.Begin(folder);
+        var fromA = SyncFolder.MakePlan(Vocabulary("Alpha"), state, [synced.Entries], "pc", "Windows", 2000);
+        Assert.True(fromA.State["vocabulary"]["beta"].IsDeleted);
+        // Meanwhile: B is chosen, and the state starts afresh.
+        folder = "B";
+        runs.Restart();
+        state = empty;
+        // The run ends: dropped, nothing saved.
+        Assert.False(runs.Accepts(ticket, folder));
+        if (runs.Accepts(ticket, folder)) state = fromA.State;
+        Assert.Empty(state);
+        // B is synced again, and keeps the "Beta" another computer has there.
+        var fileB = SyncFolder.MakePlan(Vocabulary("Beta"), empty, [], "mac", "macOS", 500).Entries;
+        var intoB = SyncFolder.MakePlan(Vocabulary("Alpha"), state, [fileB], "pc", "Windows", 3000);
+        Assert.False(intoB.Entries["vocabulary"]["beta"].IsDeleted);
+        Assert.Equal(["alpha", "beta"], intoB.Live["vocabulary"].Select(i => i.Key));
+        // Had the old run's state been kept, B would have lost it.
+        var wrong = SyncFolder.MakePlan(Vocabulary("Alpha"), fromA.State, [fileB], "pc", "Windows", 3000);
+        Assert.True(wrong.Entries["vocabulary"]["beta"].IsDeleted);
+        // A run that started after the switch, through B, is applied; stopping syncing drops it too.
+        var current = runs.Begin("B");
+        Assert.True(runs.Accepts(current, "B"));
+        runs.Restart();
+        Assert.False(runs.Accepts(current, null));
+        Assert.False(runs.Accepts(current, "B"));
+    }
 
     [Fact]
     public void CanonicalTextIsTheSameOnBothPlatforms()

@@ -11,8 +11,8 @@ public protocol ProviderForgetting {
 /// from secure storage. Undo within it changes nothing that was saved. By the provider's raw value. The same on Windows
 /// (`PendingRemovals`).
 public struct PendingRemovals: Equatable, Sendable {
-    /// How long Undo stays.
-    public static let undoWindow: TimeInterval = 10
+    /// How long Undo stays: the app's one Undo lifetime (WO-78).
+    public static var undoWindow: TimeInterval { UndoableRemovals.lifetime }
 
     /// When each removal is carried out.
     public private(set) var deadlines: [String: Date] = [:]

@@ -401,6 +401,35 @@ public static class UISnapshots
     public static (string List, string Name)? UndoSample { get; private set; }
 
     /// <summary>
+    /// The provider a snapshot's Providers page shows as just removed, "Removed “OpenAI” · Undo" in its row's place
+    /// (<c>providers-removed-&lt;lang&gt;.png</c>, WO-78). Nothing is removed: no pending removal, no credential read or
+    /// deleted. Null otherwise. Set and read on the UI thread. As macOS.
+    /// </summary>
+    public static ProviderId? RemovedProvider { get; private set; }
+
+    /// <summary>
+    /// <c>providers-removed-&lt;lang&gt;.png</c> (WO-78, after <c>crowded-&lt;lang&gt;-providers.png</c>): the crowded
+    /// Providers page with OpenAI shown as just removed, the app's one Undo look in its row's place. Only this flag says so.
+    /// </summary>
+    private static async Task CaptureProviderRemoved(SettingsWindow window, string directory, AppLanguage language, List<string> sizes)
+    {
+        RemovedProvider = ProviderId.OpenAI;
+        try
+        {
+            window.Navigate(SettingsPage.Providers);
+            await Task.Delay(900);
+            var removedName = $"providers-removed-{language.RawValue()}.png";
+            sizes.Add($"{removedName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                      + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, removedName));
+        }
+        finally
+        {
+            RemovedProvider = null;
+        }
+    }
+
+    /// <summary>
     /// <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51): the pages whose lists grow with the user's data, wide (two columns),
     /// with 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
     /// Then <c>crowded-&lt;lang&gt;-style-undo.png</c> (WO-68): Vocabulary &amp; Style after "Neovim" was removed, with its
@@ -460,6 +489,7 @@ public static class UISnapshots
                 sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                           + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
                 await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+                if (page == SettingsPage.Providers) await CaptureProviderRemoved(window, directory, language, sizes);
             }
             // WO-68: the page is built again (Navigate builds it, the page shown or not), with the foot showing.
             AppSettings.Shared.Vocabulary = string.Join(", ", terms.Where(term => term != "Neovim"));
@@ -537,7 +567,7 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// History shows "Dictation deleted · Undo" over its detail as if one had just been deleted
+    /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted
     /// (<c>history-deleted-&lt;lang&gt;</c>, WO-69); nothing is deleted. Set and read on the UI thread only.
     /// </summary>
     public static bool HistoryDeleted { get; private set; }

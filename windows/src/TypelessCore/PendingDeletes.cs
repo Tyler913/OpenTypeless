@@ -1,7 +1,8 @@
 namespace TypelessCore;
 
 /// <summary>
-/// History's deletes that can still be undone (WO-79): a stack, newest last, each with its own deadline. Undo brings back
+/// What a page can still undo (WO-79, WO-78): History's deletes, and the removals of a page's Undo foot (Vocabulary &amp;
+/// Style, Apps). A stack, newest last, each with its own deadline. Undo brings back
 /// the newest first; each delete is made final at its own deadline (<see cref="Expire"/>), never because another delete
 /// came, so two quick deletes can both be undone. At quit, and at launch for what a crash left, the caller makes all of
 /// them final. Pure: the caller keeps the files (see <see cref="HistoryTrash"/>). The same on macOS
@@ -47,6 +48,19 @@ public sealed class PendingDeletes<T>
         var newest = _entries[^1];
         _entries.RemoveAt(_entries.Count - 1);
         return newest;
+    }
+
+    /// <summary>
+    /// Undo for one part of a page (WO-78: the Undo foot of one list): takes the newest entry whose item
+    /// <paramref name="matches"/> off the stack; null when none does. The others keep their places and deadlines.
+    /// </summary>
+    public Entry? PopNewest(Func<T, bool> matches)
+    {
+        var index = _entries.FindLastIndex(e => matches(e.Item));
+        if (index < 0) return null;
+        var entry = _entries[index];
+        _entries.RemoveAt(index);
+        return entry;
     }
 
     /// <summary>

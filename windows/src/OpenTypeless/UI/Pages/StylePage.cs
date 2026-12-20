@@ -80,8 +80,12 @@ public sealed class StylePage : PageBase
     private readonly Button _clearStyle = new() { Content = L("清除", "Clear") };
     private readonly ProgressRing _learning = new() { IsActive = true, Width = 16, Height = 16, VerticalAlignment = VerticalAlignment.Center };
 
-    /// <summary>The page's one Undo for a removal (WO-68), in the foot of the list the term, learned term or snippet left.</summary>
-    private readonly UndoFootModel _undo = new();
+    /// <summary>
+    /// The page's Undo for its removals (WO-68, WO-78), in the foot of the list the term, learned term or snippet left. It
+    /// outlives the page: leaving it doesn't end an Undo, only its time does (<see cref="UndoFootModel"/>). The snapshot's
+    /// sample is a model of its own, so nothing real is shown or undone.
+    /// </summary>
+    private readonly UndoFootModel _undo = UISnapshots.UndoSample is null ? UndoFootModel.Style : new UndoFootModel();
     private readonly UndoFoot _vocabularyFoot, _learnedFoot, _snippetsFoot;
     /// <summary>The lists of the page that offer Undo, by the name their foot is given.</summary>
     private const string VocabularyUndoList = "vocabulary", LearnedList = "learned", SnippetsList = "snippets";
@@ -93,8 +97,9 @@ public sealed class StylePage : PageBase
         _learnedFoot = new UndoFoot(_undo, LearnedList);
         _snippetsFoot = new UndoFoot(_undo, SnippetsList);
         // The crowded-<lang>-style-undo.png snapshot shows the foot after one removal.
-        if (UISnapshots.UndoSample is { } sample) _undo.ShowSample(UndoFootModel.Removed(sample.Name), sample.List);
+        if (UISnapshots.UndoSample is { } sample) _undo.ShowSample(UndoNotes.Removed(sample.Name), sample.List);
         _undo.AttachKeys(this);
+        _undo.Undone += OnUndone;
         // Round 11: a quiet sheet in two columns (SheetColumns). Left, the words: Vocabulary (an add field at the top, the
         // terms as rows, import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up
         // strength with what it does to one sentence, Writing style, Clean-up preferences, Translation. One column on a
@@ -291,7 +296,7 @@ public sealed class StylePage : PageBase
 
     protected override void OnClosed()
     {
-        _undo.Dismiss();
+        _undo.Undone -= OnUndone;
         _settings.PropertyChanged -= OnSettingsChanged;
         StyleLearner.Shared.Changed -= OnStyleChanged;
     }
@@ -440,13 +445,28 @@ public sealed class StylePage : PageBase
         _settings.Vocabulary = string.Join(", ", list);
         _vocabularyMessage.Visibility = Visibility.Collapsed;
         RenderTerms();
-        _undo.Offer(UndoFootModel.Removed(VocabularyEntry.Parse(removal.Item).Term), VocabularyUndoList, () =>
+        // Only the data: the Undo may come from this page opened again later (WO-78), which redraws in OnUndone.
+        var settings = _settings;
+        _undo.Offer(UndoNotes.Removed(VocabularyEntry.Parse(removal.Item).Term), VocabularyUndoList, () =>
         {
-            var current = _settings.VocabularyList;
+            var current = settings.VocabularyList;
             if (removal.Restore(current, DateTimeOffset.Now, (a, b) => a.ToLowerInvariant() == b.ToLowerInvariant()) is null) return;
-            _settings.Vocabulary = string.Join(", ", current);
-            RenderTerms();
+            settings.Vocabulary = string.Join(", ", current);
         });
+    }
+
+    /// <summary>
+    /// An Undo of the page's ran (WO-78), here or on this page as it was before it was left and opened again: the list it
+    /// went back into is drawn again.
+    /// </summary>
+    private void OnUndone(string list)
+    {
+        switch (list)
+        {
+            case VocabularyUndoList: RenderTerms(); break;
+            case LearnedList: RenderLearning(); break;
+            case SnippetsList: RenderSnippets(); break;
+        }
     }
 
     /// <summary>
@@ -753,7 +773,8 @@ public sealed class StylePage : PageBase
         {
             // WO-68: back with Undo, at its place in the learned terms and in the vocabulary, learnable again.
             var forgotten = _settings.Forget(learned);
-            _undo.Offer(UndoFootModel.Removed(learned.Term), LearnedList, () => _settings.RestoreForgotten(forgotten));
+            var settings = _settings;
+            _undo.Offer(UndoNotes.Removed(learned.Term), LearnedList, () => settings.RestoreForgotten(forgotten));
         };
         var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, Children = { date } };
         // WO-60: a misheard form that could always be replaced by the term, offered as a button (as macOS).
@@ -929,10 +950,8 @@ public sealed class StylePage : PageBase
             RenderSnippets();
             // WO-68: back with Undo, at its place.
             if (removal is not { } taken) return;
-            _undo.Offer(UndoFootModel.Removed(snippet.Trigger), SnippetsList, () =>
-            {
-                if (_settings.RestoreSnippet(taken)) RenderSnippets();
-            });
+            var settings = _settings;
+            _undo.Offer(UndoNotes.Removed(snippet.Trigger), SnippetsList, () => settings.RestoreSnippet(taken));
         };
         var trigger = Ui.Text(snippet.Trigger, TextRole.Body);
         trigger.VerticalAlignment = VerticalAlignment.Center;

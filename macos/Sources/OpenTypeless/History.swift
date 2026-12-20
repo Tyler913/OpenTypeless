@@ -268,8 +268,8 @@ final class HistoryStore: ObservableObject {
     /// How many deletes can still be undone.
     var undoableCount: Int { pendingDeletes.count }
 
-    /// How long a delete can be undone.
-    static let undoSeconds: TimeInterval = 8
+    /// How long a delete can be undone: the app's one Undo lifetime, 10 s (WO-78).
+    static var undoSeconds: TimeInterval { UndoableRemovals.lifetime }
 
     /// Deletes a dictation for good, at once: what the app itself throws away (a press too short to be speech, a file
     /// whose transcription was cancelled). The user's Delete in History is `deleteWithUndo`.

@@ -170,4 +170,31 @@ public class PendingDeletesTests
         }
         finally { Directory.Delete(root, recursive: true); }
     }
+    /// <summary>
+    /// WO-78: one page's stack across its lists (Vocabulary &amp; Style's three feet). A foot's Undo takes the newest of its
+    /// own list; ⌘Z / Ctrl+Z (no filter) the newest of the page; each keeps its deadline.
+    /// </summary>
+    [Fact]
+    public void ANewestPerListAndOneForThePage()
+    {
+        var stack = new PendingDeletes<string>(UndoableRemovals.Lifetime);
+        stack.Push("vocabulary", "a", Start);
+        stack.Push("snippets", "b", Start.AddSeconds(1));
+        stack.Push("vocabulary", "c", Start.AddSeconds(2));
+        Assert.Equal("c", stack.PopNewest(list => list == "vocabulary")!.Id);
+        Assert.Equal(["a", "b"], stack.Entries.Select(e => e.Id));
+        Assert.Null(stack.PopNewest(list => list == "learned"));
+        Assert.Equal("b", stack.PopNewest()!.Id);
+        Assert.Equal(Start + UndoableRemovals.Lifetime, stack.NextDeadline);
+        Assert.Equal("a", stack.PopNewest(list => list == "vocabulary")!.Id);
+        Assert.Equal(0, stack.Count);
+    }
+
+    /// <summary>WO-78: every page's Undo lasts the same: the foot, History (its stack's lifetime) and Providers.</summary>
+    [Fact]
+    public void OneUndoLifetime()
+    {
+        Assert.Equal(TimeSpan.FromSeconds(10), UndoableRemovals.Lifetime);
+        Assert.Equal(UndoableRemovals.Lifetime, PendingRemovals.UndoWindow);
+    }
 }

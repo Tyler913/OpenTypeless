@@ -14,8 +14,8 @@ struct AppsPage: View {
     @ObservedObject var settings: AppSettings
     /// The app whose settings are open under its row, if any: one at a time.
     @State private var expanded: String?
-    /// Undo for a removed profile (WO-68), in the foot of the list.
-    @StateObject private var undo = UndoFootModel()
+    /// Undo for the removed profiles (WO-68, WO-78), in the foot of the list. It outlives the page (`UndoFootModel`).
+    @ObservedObject private var undo = UndoFootModel.apps
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -69,7 +69,7 @@ struct AppsPage: View {
         let reopen = { (id: String) in
             withAnimation(Motion.reduced ? nil : Motion.quick) { self.expanded = id }
         }
-        undo.offer(UndoFootModel.removed(profile.name), in: Self.undoList) {
+        undo.offer(UndoNotes.removed(profile.name), in: Self.undoList) {
             if store.restoreAppProfile(removal) { reopen(removal.item.id) }
         }
     }

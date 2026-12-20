@@ -195,6 +195,107 @@ import Testing
         #expect(!runs.accepts(current, folder: "B"))
     }
 
+    @Test func keptVersionsMatchSharedCases() throws {
+        // WO-86: what General › Sync folder lists, newest change first, with the text each value shows.
+        let cases = try #require(try Self.cases()["kept"]?.array)
+        #expect(cases.count >= 2)
+        for item in cases {
+            let name = item["name"]?.string ?? ""
+            let versions = SyncFolder.keptVersions(try Self.entries(item["entries"] ?? .object([:])),
+                                                   platform: item["platform"]?.string ?? "")
+            let listed = SyncJSON.array(versions.map { version in
+                SyncJSON.object([
+                    "id": .string(version.id),
+                    "name": .string(version.name),
+                    "current": version.current == nil ? .null : .string(SyncFolder.keptText(version.collection, version.current)),
+                    "kept": .string(SyncFolder.keptText(version.collection, version.kept)),
+                    "device": .string(version.device),
+                    "keptAt": .int(version.keptAt),
+                    "updatedAt": .int(version.updatedAt),
+                ])
+            })
+            #expect(listed == item["expected"], "\(name)")
+        }
+    }
+
+    @Test func keptChoicesMatchSharedCases() throws {
+        // WO-86: Use this → the kept value wins on every computer at the next sync; Dismiss → replaced is gone there, the
+        // value unchanged.
+        func liveJSON(_ plan: SyncFolder.Plan) -> SyncJSON {
+            .object(plan.live.mapValues { items in SyncJSON.array(items.map(\.value)) })
+        }
+        let cases = try #require(try Self.cases()["keptChoices"]?.array)
+        #expect(cases.count >= 3)
+        for item in cases {
+            let name = item["name"]?.string ?? ""
+            let platform = item["platform"]?.string ?? ""
+            let device = item["device"]?.string ?? ""
+            let now = item["now"]?.int ?? 0
+            var snapshot = Self.snapshot(item["snapshot"] ?? .object([:]))
+            var state = try Self.entries(item["state"] ?? .object([:]))
+            let id = item["choice"]?["id"]?.string ?? ""
+            let version = try #require(SyncFolder.keptVersions(state, platform: platform).first(where: { $0.id == id }), "\(name)")
+            if item["choice"]?["kind"]?.string == "use" {
+                snapshot = SyncFolder.useKept(version, in: snapshot, platform: platform)
+            } else {
+                state = SyncFolder.dismissKept([id: item["choice"]?["updatedAt"]?.int ?? version.updatedAt], in: state,
+                                               device: device, now: now)
+            }
+            // The folder holds what this computer last synced.
+            let folder = try Self.entries(item["state"] ?? .object([:]))
+            let plan = SyncFolder.plan(snapshot: snapshot, state: state, remotes: [folder], device: device, platform: platform, now: now)
+            let expected = try #require(item["expected"])
+            #expect(liveJSON(plan) == expected["live"], "\(name): live")
+            #expect(Self.entriesJSON(plan.entries) == expected["entries"], "\(name): entries")
+            #expect(SyncFolder.keptVersions(plan.state, platform: platform).count == Int(expected["kept"]?.int ?? -1), "\(name): kept here")
+            // Another computer's next sync.
+            let other = try #require(item["other"])
+            let otherPlatform = other["platform"]?.string ?? ""
+            let otherPlan = SyncFolder.plan(snapshot: Self.snapshot(other["snapshot"] ?? .object([:])),
+                                            state: try Self.entries(other["state"] ?? .object([:])), remotes: [plan.entries],
+                                            device: other["device"]?.string ?? "", platform: otherPlatform, now: other["now"]?.int ?? 0)
+            #expect(liveJSON(otherPlan) == other["expected"]?["live"], "\(name): other's live")
+            #expect(SyncFolder.keptVersions(otherPlan.state, platform: otherPlatform).count == Int(other["expected"]?["kept"]?.int ?? -1),
+                    "\(name): kept there")
+            // The value the chosen version settled on is the same in both files.
+            #expect(plan.entries[version.collection]?[version.key]?.value == otherPlan.entries[version.collection]?[version.key]?.value,
+                    "\(name): same value")
+        }
+    }
+
+    @Test func atMostFiftyKeptVersionsAreListedTheRestCounted() {
+        var snippets: [String: SyncFolder.Entry] = [:]
+        for i in 0..<62 {
+            let trigger = String(format: "s%02d", i)
+            snippets[trigger] = SyncFolder.Entry(value: SyncFolder.snippetValue(trigger: trigger, expansion: "new"), updatedAt: Int64(1000 + i),
+                                                 device: "mac", replaced: .object(["device": .string("win"), "updatedAt": .int(500),
+                                                                                   "value": SyncFolder.snippetValue(trigger: trigger, expansion: "old")]))
+        }
+        let versions = SyncFolder.keptVersions(["snippets": snippets], platform: "macOS")
+        #expect(versions.count == 62)
+        let (listed, more) = SyncFolder.listedKept(versions)
+        #expect(listed.count == SyncFolder.keptListLimit)
+        #expect(more == 12)
+        // Newest first.
+        #expect(listed.first?.key == "s61")
+        #expect(listed.last?.key == "s12")
+    }
+
+    @Test func deviceNamesAreKeptInTheFileAndReadBack() throws {
+        let extra: [String: SyncJSON] = ["future": .int(1)]
+        var named = SyncFolder.namingDevice(extra, device: "win-1", name: "  Office-PC \n")
+        named = SyncFolder.namingDevice(named, device: "mac-1", name: "Ada’s MacBook Pro")
+        named = SyncFolder.namingDevice(named, device: "mac-1", name: "Ada’s MacBook Air")
+        named = SyncFolder.namingDevice(named, device: "pc-2", name: "   ")
+        #expect(named["future"] == .int(1))
+        #expect(extra[SyncFolder.devicesField] == nil)
+        let file = try SyncFolder.read(SyncFolder.encode(SyncFolder.File(entries: [:], extra: named))).get()
+        #expect(SyncFolder.deviceNames(file.extra) == ["win-1": "Office-PC", "mac-1": "Ada’s MacBook Air"])
+        let long = SyncFolder.deviceNames(SyncFolder.namingDevice([:], device: "x", name: String(repeating: "a", count: 100)))
+        #expect(long["x"]?.count == SyncFolder.deviceNameLimit)
+        #expect(SyncFolder.deviceNames(["devices": .string("nope")]).isEmpty)
+    }
+
     @Test func noSecretGoesIn() {
         #expect(!SyncFolder.collections.contains("apiKeys"))
         #expect(SyncFolder.key("settings", SyncFolder.settingValue(name: "apiKeys", value: "sk-123")) == nil)

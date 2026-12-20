@@ -8396,6 +8396,15 @@
     "fr": "Réponse",
     "de": "Antwort"
   },
+  "Copy answer": {
+    "ja": "回答をコピー",
+    "ko": "답변 복사",
+    "es": "Copiar respuesta",
+    "pt": "Copiar resposta",
+    "ru": "Копировать ответ",
+    "fr": "Copier la réponse",
+    "de": "Antwort kopieren"
+  },
   "Answer: ": {
     "ja": "回答：",
     "ko": "답변: ",

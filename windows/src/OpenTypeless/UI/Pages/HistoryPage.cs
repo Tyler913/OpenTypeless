@@ -1966,11 +1966,24 @@ public sealed class HistoryPage : PageBase
             if (record.IsAsk && record.Answer is { } answer)
             {
                 var answered = new StackPanel { Spacing = Space.XS };
+                // The heading, and a Copy that copies the answer as it came (WO-90).
+                var answerHeader = new Grid { ColumnSpacing = Space.S };
+                answerHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                answerHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var heading = Ui.Text(L("答案", "Answer"), TextRole.Headline, Sheet.SecondaryBrush);
+                heading.VerticalAlignment = VerticalAlignment.Center;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
-                answered.Children.Add(heading);
-                var reply = Ui.Text(answer, TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
-                reply.IsTextSelectionEnabled = true;
+                answerHeader.Children.Add(heading);
+                var copyAnswer = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(answer));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyAnswer, L("复制答案", "Copy answer"));
+                Grid.SetColumn(copyAnswer, 1);
+                answerHeader.Children.Add(copyAnswer);
+                answered.Children.Add(answerHeader);
+                // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on
+                // the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy
+                // gives the answer as it came.
+                var reply = Ui.Text("", TextRole.Reading, Sheet.PrimaryBrush, wrap: true);
+                AskCardWindow.ShowStyled(reply, answer);
                 answered.Children.Add(reply);
                 body.Children.Add(answered);
             }

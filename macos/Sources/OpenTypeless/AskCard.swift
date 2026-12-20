@@ -382,13 +382,14 @@ struct AskCardView: View {
             .fitProbe(shown, nil)
     }
 
-    /// `answer`'s lines as the card draws them, each command line in the monospaced body font.
-    static func styled(_ answer: String) -> AttributedString {
+    /// `answer`'s lines as the card draws them, each command line in the monospaced face of `style` (the card's body;
+    /// History's reading text, WO-90).
+    static func styled(_ answer: String, style: TextStyle = .body) -> AttributedString {
         var styled = AttributedString()
         for (index, line) in AskCommand.displayLines(answer).enumerated() {
             if index > 0 { styled.append(AttributedString("\n")) }
             var run = AttributedString(line.text)
-            if line.isCommand { run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced() }
+            if line.isCommand { run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = style.font().monospaced() }
             styled.append(run)
         }
         return styled

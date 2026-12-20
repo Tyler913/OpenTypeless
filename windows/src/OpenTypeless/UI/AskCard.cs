@@ -380,21 +380,23 @@ public sealed class AskCardWindow : Window
         _hasAnswer = false;
     }
 
+    private void ShowAnswer(string answer) => ShowStyled(_answer, answer);
+
     /// <summary>
-    /// <paramref name="answer"/> as the card draws it (<see cref="AskCommand.DisplayLines"/>): its flags and hyphenated
-    /// words kept whole, each command line in the monospaced face. Only the drawing: Insert, Copy and Open in Scratchpad
-    /// take the answer as it came.
+    /// <paramref name="answer"/> in <paramref name="block"/> as the card draws it (<see cref="AskCommand.DisplayLines"/>):
+    /// its flags and hyphenated words kept whole, each command line in the monospaced face. Only the drawing: Insert,
+    /// Copy and Open in Scratchpad take the answer as it came. History's Answer section draws it the same way (WO-90).
     /// </summary>
-    private void ShowAnswer(string answer)
+    internal static void ShowStyled(TextBlock block, string answer)
     {
-        _answer.Inlines.Clear();
+        block.Inlines.Clear();
         var lines = AskCommand.DisplayLines(answer);
         for (var index = 0; index < lines.Count; index++)
         {
-            if (index > 0) _answer.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            if (index > 0) block.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = lines[index].Text };
             if (lines[index].IsCommand) run.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily(MonospaceFamily);
-            _answer.Inlines.Add(run);
+            block.Inlines.Add(run);
         }
     }
 

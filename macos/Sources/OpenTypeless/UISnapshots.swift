@@ -432,7 +432,7 @@ enum UISnapshots {
                      "Xcode", "WinUI", "Rust", "Zig", "Elixir", "Phoenix", "Deno", "Bun", "pnpm", "Vite", "esbuild",
                      "Playwright", "Cypress", "Storybook", "Jira", "Confluence", "Miro", "Loom", "Zoom", "Slack",
                      "WeChat", "Feishu", "DingTalk", "Obsidian", "Raycast", "Alfred", "Homebrew", "Neovim", "JetBrains",
-                     "Hong Tyler", "欧阳娜娜", "罗技", "张小龙", "小红书"]
+                     "Hong Tyler", "欧阳娜娜", "小红书", "TypeList → Typeless", "克劳德 → Claude"]
         let now = Date()
         let learned = (0..<14).map { index in
             LearnedTerm(term: terms[index * 3 % terms.count], heardAs: ["\(terms[index * 3 % terms.count].lowercased()) one"],

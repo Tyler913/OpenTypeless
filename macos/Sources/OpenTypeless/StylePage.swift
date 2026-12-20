@@ -33,8 +33,8 @@ struct StylePage: View {
         PageScaffold(page: .style, wide: true) {
             SheetColumns {
                 CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
-                            help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。",
-                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors.")) {
+                            help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
+                                    "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
                     VocabularyList(settings: settings, transfer: transferButtons)
                 }
                 spellingSection
@@ -86,9 +86,20 @@ struct StylePage: View {
             // with a search field over it once there are enough.
             BoundedList(items: Array(settings.learnedTerms.reversed()), searchPrompt: L("搜索学到的词", "Search learned terms"),
                         searchKey: { "\($0.term) \($0.heardAs.joined(separator: " "))" }, divided: true) { term in
-                LearnedTermRow(learned: term) { settings.forget(term) }
+                LearnedTermRow(learned: term, proposal: proposal(for: term)) { settings.forget(term) } onReplace: { pair in
+                    settings.addReplacement(heard: pair.heard, term: pair.corrected)
+                }
             }
         }
+    }
+
+    /// WO-60: the newest of a learned term's misheard forms that could always be replaced by it, unless the vocabulary
+    /// already has that pair.
+    private func proposal(for learned: LearnedTerm) -> Correction? {
+        let pairs = Set(settings.vocabularyReplacements.map { "\($0.heard.lowercased())\u{0}\($0.corrected.lowercased())" })
+        return learned.heardAs.reversed().lazy
+            .compactMap { CorrectionLearner.proposedPair(heard: $0, term: learned.term, isCommonWord: EditWatcher.isCommonWord) }
+            .first { !pairs.contains("\($0.heard.lowercased())\u{0}\($0.corrected.lowercased())") }
     }
 
     // MARK: Import and export
@@ -601,7 +612,7 @@ private struct VocabularyList<Transfer: View>: View {
         // that ran the column down the page); what's typed in the add field finds the terms like it.
         BoundedList(items: terms.map { IndexedTerm(index: $0.offset, term: $0.element) }, searchKey: { $0.term },
                     query: entry, divided: true) { item in
-            VocabularyRow(term: item.term) { remove(at: item.index) }
+            VocabularyRow(entry: VocabularyEntry(item.term)) { remove(at: item.index) }
         }
         CardDivider()
         CardRow(icon: "character.book.closed", title: StylePage.termCount(terms.count)) { transfer }
@@ -615,7 +626,7 @@ private struct VocabularyList<Transfer: View>: View {
                 .font(.icon(IconSize.small, weight: .semibold))
                 .foregroundStyle(Sheet.secondary)
                 .accessibilityHidden(true)
-            TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条", "Add a term")))
+            TextField(L("添加词条", "Add a term"), text: $entry, prompt: Text(L("添加词条，或 听成的 → 正确写法", "Add a term, or heard → written")))
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .textStyle(.body)
@@ -681,13 +692,16 @@ private struct RemoveGlyph: View {
 
 /// A vocabulary term as a sheet's row: the term, and a ✕ that removes it, faint at rest (it is the row's only control,
 /// round-11a judge) and full while the pointer is over the row.
+/// A correction pair (WO-60) shows its written side, with what it replaces under it.
 private struct VocabularyRow: View {
-    let term: String
+    let entry: VocabularyEntry
     let onRemove: () -> Void
     @State private var hovering = false
 
+    private var term: String { entry.text }
+
     var body: some View {
-        CardRow(title: term) {
+        CardRow(title: entry.term, subtitle: entry.heard.map { L("替换“\($0)”", "replaces “\($0)”") }) {
             Button(action: onRemove) { RemoveGlyph() }
             .buttonStyle(.plain)
             .foregroundStyle(Sheet.secondary)
@@ -879,13 +893,23 @@ private struct SnippetEditor: View {
 /// A term learned from a correction, as a row: the term, how it was misheard under it, when, and a ✕ that forgets it.
 private struct LearnedTermRow: View {
     let learned: LearnedTerm
+    /// A misheard form that could always be replaced by the term (WO-60), offered as a button.
+    var proposal: Correction?
     let onForget: () -> Void
+    var onReplace: (Correction) -> Void = { _ in }
 
     var body: some View {
         CardRow(icon: "character.book.closed", title: learned.term,
                 subtitle: L("听成了 ", "heard as ") + learned.heardAs.map { "“\($0)”" }.joined(separator: L("、", ", "))) {
             HStack(spacing: Space.s) {
                 Text(learned.date.appFormatted(date: .abbreviated)).textStyle(.caption).foregroundStyle(.tertiary)
+                if let proposal {
+                    let label = L("以后总把“\(proposal.heard)”换成 \(proposal.corrected)", "Always replace “\(proposal.heard)” with \(proposal.corrected)")
+                    Button { onReplace(proposal) } label: { Image(systemName: "arrow.right.circle") }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                        .help(label)
+                        .accessibilityLabel(label)
+                }
                 Button(action: onForget) { RemoveGlyph() }
                     .buttonStyle(.plain).foregroundStyle(Sheet.secondary)
                     .help(L("从词汇表删除，以后不再自动学习", "Remove from the vocabulary and never learn it again"))

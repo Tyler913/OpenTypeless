@@ -74,12 +74,19 @@ public enum SnippetExpander {
     /// A dictation that is nothing but one trigger, with the punctuation the clean-up gave it, becomes exactly the
     /// expansion. Snippets with no trigger or a blank expansion are left out.
     public static func expand(_ text: String, with snippets: [Snippet]) -> String {
+        substitute(text, snippets, asWords: false).text
+    }
+
+    /// The vocabulary's "heard → written" pairs put in, found the way triggers are (see `VocabularyEntry.replace`):
+    /// `asWords` leaves the punctuation around a match alone, where a snippet takes the full stop after a trigger said
+    /// alone or after an expansion that ends a sentence. `count`: the matches whose text changed.
+    static func substitute(_ text: String, _ snippets: [Snippet], asWords: Bool) -> (text: String, count: Int) {
         let patterns = snippets.enumerated().compactMap { index, snippet -> Pattern? in
             let keys = keys(of: snippet.trigger)
             guard !keys.isEmpty, !snippet.expansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
             return Pattern(keys: keys, expansion: Piece(snippet.expansion), order: index)
         }
-        guard !patterns.isEmpty, !text.isEmpty else { return text }
+        guard !patterns.isEmpty, !text.isEmpty else { return (text, 0) }
         let characters = Array(text)
         let clusters = characters.map(Cluster.init)
         let units = normalize(clusters)
@@ -100,13 +107,14 @@ public enum SnippetExpander {
                 next = i + n
             }
         }
-        guard !matches.isEmpty else { return text }
+        guard !matches.isEmpty else { return (text, 0) }
         matches.sort { $0.start < $1.start }
+        let changed = matches.filter { !String(characters[$0.start..<$0.end]).unicodeScalars.elementsEqual($0.expansion.text.unicodeScalars) }.count
 
         // The dictation was the trigger alone: the full stop the clean-up gave it isn't part of the snippet.
-        if matches.count == 1,
+        if !asWords, matches.count == 1,
            (clusters[..<matches[0].start] + clusters[matches[0].end...]).allSatisfy({ $0.isSpace || isClausePunctuation($0.base) }) {
-            return matches[0].expansion.text
+            return (matches[0].expansion.text, changed)
         }
 
         var output = ""
@@ -133,7 +141,7 @@ public enum SnippetExpander {
             expanded = true
             // An expansion that ends a sentence or is a block of lines already ends there: the clean-up's punctuation after
             // the trigger, with any spaces before it ("réponse !"), would double it ("…回复你。。"). Not across a line break.
-            if expansion.endsBlock {
+            if !asWords, expansion.endsBlock {
                 let limit = index + 1 < matches.count ? matches[index + 1].start : clusters.count
                 var end = cursor
                 while end < limit, clusters[end].isSpace, !clusters[end].isLineBreak { end += 1 }
@@ -143,7 +151,7 @@ public enum SnippetExpander {
             }
         }
         appendText(from: cursor, to: clusters.count, spaced: expanded)
-        return output
+        return (output, changed)
     }
 
     /// The snippets' triggers, then the vocabulary terms that aren't among them, for speech-to-text's spelling hints and the

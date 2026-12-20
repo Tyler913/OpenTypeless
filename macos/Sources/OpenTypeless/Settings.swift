@@ -550,7 +550,7 @@ final class AppSettings: ObservableObject {
                 continue
             }
             learnedTerms.append(LearnedTerm(term: term, heardAs: [correction.heard], date: Date()))
-            if !vocabularyList.contains(where: { $0.lowercased() == key }) {
+            if !vocabularyTerms.contains(where: { $0.lowercased() == key }) {
                 let current = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
                 vocabulary = current.isEmpty ? term : current + ", " + term
                 added.append(term)
@@ -579,7 +579,7 @@ final class AppSettings: ObservableObject {
     func importVocabulary(_ terms: [String]) -> VocabularyTransfer.ImportPlan {
         let plan = VocabularyTransfer.plan(terms, existing: vocabularyList)
         if !plan.added.isEmpty { vocabulary = VocabularyTransfer.merged(vocabulary, adding: plan.added) }
-        let kept = Set(vocabularyList.map { $0.lowercased() }).intersection(terms.map { $0.lowercased() })
+        let kept = Set(vocabularyList.map { $0.lowercased() }).intersection(terms.map { VocabularyEntry.normalized($0).lowercased() })
         if !forgottenTerms.isDisjoint(with: kept) {
             forgottenTerms.subtract(kept)
             UserDefaults.standard.set(Array(forgottenTerms), forKey: "forgottenVocabulary")
@@ -587,34 +587,52 @@ final class AppSettings: ObservableObject {
         return plan
     }
 
-    /// The vocabulary as it's exported: each term with how recognition misheard it, when it was learned from a fix.
-    var vocabularyForExport: [VocabularyTransfer.Term] {
-        let learned = Dictionary(learnedTerms.map { ($0.term.lowercased(), $0.heardAs) }, uniquingKeysWith: { first, _ in first })
-        return vocabularyList.map { VocabularyTransfer.Term(term: $0, heardAs: learned[$0.lowercased()] ?? []) }
+    /// Makes a learned term's misheard form a correction pair (WO-60): from now on it's replaced in every dictation.
+    func addReplacement(heard: String, term: String) {
+        importVocabulary([VocabularyEntry(heard: heard, term: term).text])
     }
 
-    /// Misheard forms of vocabulary terms, newest first, for the clean-up prompt.
+    /// The vocabulary as it's exported: each term with how recognition misheard it, when it was learned from a fix, and
+    /// each correction pair with what it replaces.
+    var vocabularyForExport: [VocabularyTransfer.Term] {
+        let learned = Dictionary(learnedTerms.map { ($0.term.lowercased(), $0.heardAs) }, uniquingKeysWith: { first, _ in first })
+        return vocabularyList.map { item in
+            let entry = VocabularyEntry(item)
+            if let heard = entry.heard { return VocabularyTransfer.Term(term: entry.term, replaces: heard) }
+            return VocabularyTransfer.Term(term: item, heardAs: learned[item.lowercased()] ?? [])
+        }
+    }
+
+    /// The vocabulary's correction pairs, then the misheard forms of its terms, newest first, for the clean-up prompt.
     var misheardHints: [Correction] {
-        let terms = Set(vocabularyList.map { $0.lowercased() })
-        return learnedTerms.reversed()
+        let terms = Set(vocabularyTerms.map { $0.lowercased() })
+        let learned = learnedTerms.reversed()
             .filter { terms.contains($0.term.lowercased()) }
             .flatMap { learned in learned.heardAs.map { Correction(heard: $0, corrected: learned.term) } }
-            .prefix(40).map { $0 }
+        var seen = Set<Correction>()
+        return (vocabularyReplacements + learned).filter { seen.insert($0).inserted }.prefix(40).map { $0 }
     }
 
     private func saveLearnedTerms() {
         UserDefaults.standard.set(try? JSONEncoder().encode(learnedTerms), forKey: "learnedVocabulary")
     }
 
+    /// The vocabulary's entries as stored and shown: terms, and correction pairs "heard → written" (`VocabularyEntry`).
     var vocabularyList: [String] {
         vocabulary.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "\n" })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
     }
 
-    /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary, so a
-    /// trigger comes through as written for its snippet to be found.
-    var dictationVocabulary: [String] { SnippetExpander.vocabulary(snippets, before: vocabularyList) }
+    /// The vocabulary's terms: a pair's written side.
+    var vocabularyTerms: [String] { VocabularyEntry.terms(vocabularyList) }
+
+    /// The vocabulary's correction pairs, put in after the clean-up (WO-60).
+    var vocabularyReplacements: [Correction] { VocabularyEntry.pairs(vocabularyList) }
+
+    /// What speech-to-text and the clean-up are given as vocabulary: the snippets' triggers ahead of the vocabulary's
+    /// terms, so a trigger comes through as written for its snippet to be found.
+    var dictationVocabulary: [String] { SnippetExpander.vocabulary(snippets, before: vocabularyTerms) }
 
     // MARK: Snippets
 

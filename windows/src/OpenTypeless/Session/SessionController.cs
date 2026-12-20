@@ -1256,11 +1256,21 @@ public sealed partial class SessionController
             record.Status = DictationStatus.Done;
         }
         if (record.Status == DictationStatus.PolishFailed) record.PolishedText = null;
+        // WO-60: the vocabulary's "heard → written" pairs, in code, on the clean-up (or the transcript when it's off). The
+        // clean-up's text in History has them; without one, History's transcript stays as heard and what went in has them.
+        var written = text;
+        var replaced = VocabularyEntry.Replace(text, _settings.VocabularyReplacements);
+        if (replaced.Count > 0)
+        {
+            Note($"vocabulary: {replaced.Count} replacement(s)");
+            text = replaced.Text;
+            if (record.PolishedText != null) record.PolishedText = layout.Around(text);
+        }
         // Snippets go in here, in code, never through the clean-up: a model would paraphrase or translate a long expansion,
         // and its guards would take one for an answer. History keeps what was said (word counts go by it) and what went in.
         var expanded = SnippetExpander.Expand(text, _settings.Snippets);
         // Kept with the line breaks said around it, as it goes in.
-        record.InsertedText = expanded == text ? null : layout.Around(expanded);
+        record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         text = expanded;
 
         // Taken now: once the text is in, the next dictation may already be collecting its own.
@@ -1614,7 +1624,7 @@ public sealed partial class SessionController
         // The Scratchpad's own editor, with the cursor in it: typed in directly, without the clipboard or a paste. No Enter,
         // no send key, no watching for edits.
         if (_session.DeliversByPaste && !FocusMoved && Suits(dictation)
-            && ScratchpadWindow.TryInsert(text, _settings.FitToSurroundingText, _settings.VocabularyList))
+            && ScratchpadWindow.TryInsert(text, _settings.FitToSurroundingText, _settings.VocabularyTerms))
         {
             Note("deliver → the Scratchpad's editor");
             AppLog.Info("session", "deliver: Scratchpad");
@@ -1758,7 +1768,7 @@ public sealed partial class SessionController
     private async Task<(string Text, UIAutomation.CursorContext Context)?> FitToCursor(string text)
     {
         if (!_settings.FitToSurroundingText || await FocusProbe.TextAroundCursor() is not { } context) return null;
-        var result = InsertionJoiner.Fit(text, context.Before, context.After, _settings.VocabularyList, SpellChecker.IsCommonWord);
+        var result = InsertionJoiner.Fit(text, context.Before, context.After, _settings.VocabularyTerms, SpellChecker.IsCommonWord);
         if (result.Changes.Count == 0) return null;
         Note($"fitted to the text around the cursor: {string.Join(", ", result.Changes)}");
         return (result.Text, context);

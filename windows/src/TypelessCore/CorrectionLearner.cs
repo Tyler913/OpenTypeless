@@ -279,6 +279,26 @@ public static class CorrectionLearner
     }
 
     /// <summary>A Chinese character (not kana, hangul or full-width punctuation).</summary>
+    /// <summary>
+    /// The misheard form of a learned term to offer as a correction pair "heard → term" (<see cref="VocabularyEntry"/>),
+    /// replaced in every dictation from then on; null where that could change words meant as they are. Only a form with
+    /// three or more Chinese characters (克劳德, not 逻辑, a word of its own), or Latin words of three or more letters in
+    /// all that aren't all everyday words ("TypeList", not "type less"). <paramref name="isCommonWord"/> gets each word
+    /// lowercased.
+    /// </summary>
+    public static Correction? ProposedPair(string heard, string term, Func<string, bool>? isCommonWord = null)
+    {
+        var spoken = heard.Trim();
+        var written = term.Trim();
+        if (spoken.Length == 0 || written.Length == 0 || spoken == written) return null;
+        var han = spoken.EnumerateRunes().Count(IsHan);
+        if (han > 0) return han >= 3 ? new Correction(spoken, written) : null;
+        var words = LatinWords(spoken);
+        var common = isCommonWord ?? (_ => false);
+        if (words.Count == 0 || string.Concat(words).Length < 3 || words.All(word => common(word.ToLowerInvariant()))) return null;
+        return new Correction(spoken, written);
+    }
+
     private static bool IsHan(Rune r) => r.Value is >= 0x3400 and <= 0x4DBF or >= 0x4E00 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF;
 
     // MARK: Helpers

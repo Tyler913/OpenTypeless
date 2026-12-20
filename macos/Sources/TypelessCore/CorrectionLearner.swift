@@ -260,6 +260,23 @@ public enum CorrectionLearner {
         }
     }
 
+    // MARK: Correction pairs (WO-60)
+
+    /// The misheard form of a learned term to offer as a correction pair "heard → term" (`VocabularyEntry`), replaced in
+    /// every dictation from then on; nil where that could change words meant as they are. Only a form with three or more
+    /// Chinese characters (克劳德, not 逻辑, a word of its own), or Latin words of three or more letters in all that aren't
+    /// all everyday words ("TypeList", not "type less"). `isCommonWord` gets each word lowercased.
+    public static func proposedPair(heard: String, term: String, isCommonWord: (String) -> Bool = { _ in false }) -> Correction? {
+        let heard = heard.trimmingCharacters(in: .whitespacesAndNewlines)
+        let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !heard.isEmpty, !term.isEmpty, !heard.unicodeScalars.elementsEqual(term.unicodeScalars) else { return nil }
+        let han = heard.unicodeScalars.filter(isHan).count
+        if han > 0 { return han >= 3 ? Correction(heard: heard, corrected: term) : nil }
+        let words = latinWords(heard)
+        guard !words.isEmpty, words.joined().count >= 3, !words.allSatisfy({ isCommonWord($0.lowercased()) }) else { return nil }
+        return Correction(heard: heard, corrected: term)
+    }
+
     // MARK: Helpers
 
     struct Token {

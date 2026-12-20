@@ -93,6 +93,23 @@ import Testing
         #expect(VocabularyTransfer.data(terms, csv: false) == Data((vocabulary["text"] as! String).utf8))
     }
 
+    /// WO-60: correction pairs go out as a third column (and as "heard → written" in text) and come back as pairs.
+    @Test func vocabularyPairsRoundTrip() throws {
+        let vocabulary = try Self.cases()["vocabulary"] as! [String: Any]
+        let pairs = vocabulary["pairTerms"] as! [String: Any]
+        let terms = (pairs["terms"] as! [[String: Any]]).map {
+            VocabularyTransfer.Term(term: $0["term"] as! String, heardAs: $0["heardAs"] as! [String], replaces: $0["replaces"] as? String)
+        }
+        #expect(VocabularyTransfer.csv(terms) == pairs["csv"] as! String)
+        #expect(VocabularyTransfer.text(terms) == pairs["text"] as! String)
+        let entries = pairs["csvTerms"] as! [String]
+        let csv = try #require(VocabularyTransfer.decode(VocabularyTransfer.data(terms, csv: true)))
+        #expect(VocabularyTransfer.terms(in: csv, fileExtension: "csv") == entries)
+        // The text file's entries are stored the same once imported.
+        let text = try #require(VocabularyTransfer.decode(VocabularyTransfer.data(terms, csv: false)))
+        #expect(VocabularyTransfer.plan(VocabularyTransfer.terms(in: text, fileExtension: "txt"), existing: []).added == entries)
+    }
+
     @Test func vocabularyImportsMatchSharedCases() throws {
         let vocabulary = try Self.cases()["vocabulary"] as! [String: Any]
         for item in vocabulary["imports"] as! [[String: Any]] {

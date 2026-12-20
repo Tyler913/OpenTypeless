@@ -710,8 +710,8 @@ public sealed partial class SessionController
         PlaySound(Sounds.Kind.Start);
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end.
         if (dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();
-        // After the start sound, which muting would cut off.
-        if (_settings.MuteWhileRecording) _outputMute.Mute(TimeSpan.FromMilliseconds(_settings.PlaySounds ? 300 : 0));
+        // After the start sound, which lowering or muting would cut off.
+        _outputMute.Start(_settings.OtherAudio, TimeSpan.FromMilliseconds(_settings.PlaySounds ? 300 : 0));
 
         _maxDurationTimer = _dispatcher.CreateTimer();
         _maxDurationTimer.Interval = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes));

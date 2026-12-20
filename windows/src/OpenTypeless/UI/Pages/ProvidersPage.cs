@@ -209,17 +209,26 @@ public sealed class ProvidersPage : PageBase
         {
             var pending = _settings.IsPendingRemoval(id);
             if (pending == _drawnPending.Contains(id)) continue;
+            // The focus stays in the provider's place (WO-83): on the notice's Undo after Remove, on the row after Undo
+            // (or Ctrl+Z on the page), instead of falling back to the sidebar.
+            var how = UndoFoot.HowFocused(null, XamlRoot);
             if (pending)
             {
-                Swap(slot, RemovedRow(id));
+                var hadFocus = UndoFoot.IsFocusWithin(slot, XamlRoot);
+                var notice = RemovedRow(id);
+                Swap(slot, notice);
                 _drawnPending.Add(id);
+                if (hadFocus && notice.Children.Count > 0 && notice.Children[0] is UndoNote note) UndoFoot.FocusWhenReady(note.UndoButton, how);
                 continue;
             }
             _drawnPending.Remove(id);
             if (id == ProviderId.OpenRouter || _shown.Contains(id) || _settings.IsSetUp(id))
             {
                 // Undone: the row again, as it was.
-                Swap(slot, Row(id, null));
+                var pageHadFocus = UndoFoot.IsFocusWithin(this, XamlRoot);
+                var restored = Row(id, null);
+                Swap(slot, restored);
+                if (pageHadFocus) UndoFoot.FocusFirstInside(restored, how);
                 continue;
             }
             // Its Undo ran out: the notice goes, and the provider is offered under Add again.

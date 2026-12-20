@@ -1,7 +1,9 @@
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
+using OpenTypeless.Input;
 using OpenTypeless.Native;
 using TypelessCore;
 using Windows.Graphics;
@@ -14,11 +16,23 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The card above the capsule that a question's answer streams into (WO-75, see <see cref="AskCommand"/>), with Insert,
 /// Copy and Open in Scratchpad once it's all in. Nothing is inserted until the user picks Insert. Esc closes it (see
-/// <c>SessionController.EscapePressed</c>). UI-thread only. The same as the macOS app's <c>AskCardController</c>.
+/// <c>SessionController.EscapePressed</c>). Once the whole answer shows, it also goes on its own when the user moves on
+/// (WO-80, see <see cref="AskCardDismissal"/>): a key typed into another app or a click outside it, from a second after
+/// the answer, or two minutes of nothing. The low-level hooks only observe those for it (<see
+/// cref="HotkeyMonitor.WatchForCard"/>), so that key or click still goes where it was going; and with the card gone, Esc
+/// isn't kept from the app in front any more. UI-thread only. The same as the macOS app's <c>AskCardController</c>.
 /// </summary>
 public sealed class AskCardController
 {
     private AskCardWindow? _window;
+    /// <summary>When the card goes on its own.</summary>
+    private readonly AskCardDismissal _dismissal = new();
+    /// <summary>Ticks the dismissal's idle clock while the whole answer shows.</summary>
+    private DispatcherQueueTimer? _idleTimer;
+    private bool _watching;
+
+    /// <summary>The Ask shortcut's key (null when it's modifiers only or not set): its keys never close the card.</summary>
+    public Func<int?>? AskKey { get; set; }
 
     public enum Stage { Hidden, Answering, Answered }
 
@@ -39,6 +53,8 @@ public sealed class AskCardController
     public void Begin(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor)
     {
         _window ??= new AskCardWindow(this);
+        StopWatching();
+        _dismissal.Begin();
         Set(Stage.Answering);
         _window.ShowCard(question, selectionLength, anchor);
     }
@@ -57,13 +73,81 @@ public sealed class AskCardController
         Set(Stage.Answered);
         _window.SetAnswer(answer, done: true);
         _window.Announce(L("答案：", "Answer: ") + answer);
+        _dismissal.AnswerComplete(Now);
+        StartWatching();
     }
 
     public void Close()
     {
+        StopWatching();
+        _dismissal.Closed();
         if (Current == Stage.Hidden) return;
         Set(Stage.Hidden);
         _window?.HideCard();
+    }
+
+    /// <summary>Esc, between dictations: the card goes (the hook keeps that one Esc from the app in front).</summary>
+    public void Escape()
+    {
+        if (_dismissal.KeyElsewhere(Now, isEscape: true, isAskKey: false).Close) Close();
+    }
+
+    // MARK: - Going on its own (WO-80)
+
+    private static double Now => Environment.TickCount64 / 1000.0;
+
+    private void StartWatching()
+    {
+        StopWatching();
+        _watching = true;
+        HotkeyMonitor.Shared.WatchForCard(Observe);
+        if (_idleTimer == null && DispatcherQueue.GetForCurrentThread() is { } queue)
+        {
+            _idleTimer = queue.CreateTimer();
+            _idleTimer.IsRepeating = true;
+            _idleTimer.Interval = TimeSpan.FromSeconds(1);
+            _idleTimer.Tick += (_, _) =>
+            {
+                if (_dismissal.Tick(Now).Close) Dismissed("2 minutes with no input");
+            };
+        }
+        _idleTimer?.Start();
+    }
+
+    private void StopWatching()
+    {
+        _idleTimer?.Stop();
+        if (!_watching) return;
+        _watching = false;
+        HotkeyMonitor.Shared.WatchForCard(null);
+    }
+
+    /// <summary>A key or a click, anywhere: the card goes when the user has clearly moved on.</summary>
+    private void Observe(CardInput input)
+    {
+        if (!_watching || !IsShown) return;
+        AskCardDismissal.Outcome outcome;
+        string reason;
+        if (input.IsMouse)
+        {
+            outcome = _dismissal.MouseDown(Now, _window?.Contains(input.X, input.Y) == true);
+            reason = "a click outside it";
+        }
+        else
+        {
+            // Esc never gets here while the card shows (the hook swallows it and calls EscapePressed), nor do the Ask
+            // shortcut's keys; both are told apart anyway.
+            outcome = _dismissal.KeyElsewhere(Now, input.VirtualKey == Hotkey.VK_ESCAPE, input.VirtualKey == AskKey?.Invoke());
+            reason = "a key typed elsewhere";
+        }
+        if (outcome.Close) Dismissed(reason);
+    }
+
+    /// <summary>Goes quietly: no notice, the answer is in History.</summary>
+    private void Dismissed(string reason)
+    {
+        Services.AppLog.Info("ask", "card closed: " + reason);
+        Close();
     }
 
     private void Set(Stage stage)
@@ -80,15 +164,21 @@ public sealed class AskCardController
 
 /// <summary>
 /// The card's window: a Mica card that never takes focus (Insert pastes into the app in front), but takes clicks on its
-/// buttons and scrolling over a long answer. Its content is the question on a quiet line, the answer under it (3 lines,
-/// scrolling to 12), and the buttons once it's all in.
+/// buttons and scrolling over a long answer. Its content is the question on a quiet line with "Esc to close" and ✕ beside
+/// it, the answer under it (at least 3 lines tall, growing to 12, then scrolling through all of it), and the buttons once
+/// it's all in.
 /// </summary>
 public sealed class AskCardWindow : Window
 {
     /// <summary>The card's width, as on macOS.</summary>
     public const double WidthDips = 420;
-    /// <summary>The answer's line height (the body text role's), for its 3 visible lines.</summary>
+    /// <summary>The answer's line height (the body text role's), for its place's height: 3 lines at least, 12 at most.</summary>
     private const double LineDips = 20;
+    /// <summary>The monospaced face of an answer's command lines (WO-81); Consolas where Cascadia isn't installed.</summary>
+    private const string MonospaceFamily = "Cascadia Mono, Consolas";
+    /// <summary>The close button's side and its glyph's size (WO-81): the size of the HUD's own buttons' glyphs.</summary>
+    private const double CloseDips = 28;
+    private const double CloseGlyph = 12;
     /// <summary>Between the capsule's window and the card.</summary>
     private const double GapDips = 8;
     /// <summary>From the taskbar, without a capsule to go over: the capsule's own inset plus its height.</summary>
@@ -107,7 +197,7 @@ public sealed class AskCardWindow : Window
     private readonly ScrollViewer _scroll = new()
     {
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        MaxHeight = LineDips * AskCommand.VisibleLines,
+        MinHeight = LineDips * AskCommand.VisibleLines, MaxHeight = LineDips * AskCommand.MaxLines,
     };
     private readonly Grid _buttons = new() { ColumnSpacing = Space.S };
     private (RectInt32 Rect, bool GrowsDown)? _anchor;
@@ -135,13 +225,11 @@ public sealed class AskCardWindow : Window
         _question.TextTrimming = TextTrimming.CharacterEllipsis;
         _question.TextWrapping = TextWrapping.NoWrap;
         _question.MaxLines = 1;
-        // The question is a line to recognise it by, meant to be cut; the answer's twelfth line too (all of it is a
-        // button away).
+        // The question is a line to recognise it by, meant to be cut. The answer never is (WO-81): it scrolls through all
+        // of itself. It isn't selectable either: the window never takes focus, so a selection couldn't be copied; Copy
+        // is the way, and it copies the answer as it came.
         TrimAudit.Expected(_question);
-        _answer.MaxLines = AskCommand.MaxLines;
-        _answer.TextTrimming = TextTrimming.CharacterEllipsis;
-        _answer.IsTextSelectionEnabled = true;
-        TrimAudit.Expected(_answer);
+        _answer.IsTextSelectionEnabled = false;
         _scroll.Content = _answer;
         AutomationProperties.SetName(_card, L("答案", "Answer"));
         _canvas.Children.Add(_card);
@@ -170,16 +258,27 @@ public sealed class AskCardWindow : Window
         lines.Children.Add(_about);
         Grid.SetColumn(lines, 1);
         header.Children.Add(lines);
+        // "Esc to close" in the header (WO-81), so the foot has room for its three buttons in every language, then ✕: a
+        // subtle 28 × 28 button (no fill until the pointer is over it) with a 12 px glyph in the secondary text colour.
+        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, VerticalAlignment = VerticalAlignment.Top };
+        var hint = Ui.Text(L("Esc 关闭", "Esc to close"), TextRole.Caption, Ui.Secondary);
+        hint.VerticalAlignment = VerticalAlignment.Center;
+        hint.TextWrapping = TextWrapping.NoWrap;
+        trailing.Children.Add(hint);
+        var transparent = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         var close = new Button
         {
-            Content = Ui.Icon(Glyphs.Cancel, IconSize.Small), Padding = new Thickness(Space.XS), MinWidth = 0, MinHeight = 0,
-            VerticalAlignment = VerticalAlignment.Top, Background = null, BorderThickness = new Thickness(0),
+            Content = Ui.Icon(Glyphs.Cancel, CloseGlyph, Ui.Secondary), Width = CloseDips, Height = CloseDips,
+            Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, VerticalAlignment = VerticalAlignment.Center,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
+            Background = transparent, BorderBrush = transparent, BorderThickness = new Thickness(0),
         };
         AutomationProperties.SetName(close, L("关闭", "Close"));
         ToolTipService.SetToolTip(close, L("关闭（Esc）", "Close (Esc)"));
         close.Click += (_, _) => _controller.Close();
-        Grid.SetColumn(close, 2);
-        header.Children.Add(close);
+        trailing.Children.Add(close);
+        Grid.SetColumn(trailing, 2);
+        header.Children.Add(trailing);
         _card.Children.Add(header);
 
         _waiting.Children.Clear();
@@ -199,14 +298,9 @@ public sealed class AskCardWindow : Window
         copy.Click += (_, _) => _controller.OnCopy?.Invoke();
         var keep = new Button { Content = L("在草稿本中打开", "Open in Scratchpad") };
         keep.Click += (_, _) => _controller.OnScratchpad?.Invoke();
-        var hint = Ui.Text(L("Esc 关闭", "Esc to close"), TextRole.Caption, Ui.Secondary);
-        hint.HorizontalAlignment = HorizontalAlignment.Right;
-        hint.VerticalAlignment = VerticalAlignment.Center;
-        hint.TextTrimming = TextTrimming.CharacterEllipsis;
         Grid.SetColumn(copy, 1);
         Grid.SetColumn(keep, 2);
-        Grid.SetColumn(hint, 3);
-        foreach (var element in new FrameworkElement[] { insert, copy, keep, hint }) _buttons.Children.Add(element);
+        foreach (var element in new FrameworkElement[] { insert, copy, keep }) _buttons.Children.Add(element);
         _card.Children.Add(_buttons);
     }
 
@@ -236,7 +330,7 @@ public sealed class AskCardWindow : Window
         var waiting = answer.Length == 0 && !done;
         _waiting.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
         _scroll.Visibility = waiting ? Visibility.Collapsed : Visibility.Visible;
-        _answer.Text = answer;
+        ShowAnswer(answer);
         _buttons.Visibility = done ? Visibility.Visible : Visibility.Collapsed;
         Place();
     }
@@ -245,8 +339,56 @@ public sealed class AskCardWindow : Window
     {
         _visible = false;
         Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
-        _answer.Text = "";
+        _answer.Inlines.Clear();
     }
+
+    /// <summary>
+    /// <paramref name="answer"/> as the card draws it (<see cref="AskCommand.DisplayLines"/>): its flags and hyphenated
+    /// words kept whole, each command line in the monospaced face. Only the drawing: Insert, Copy and Open in Scratchpad
+    /// take the answer as it came.
+    /// </summary>
+    private void ShowAnswer(string answer)
+    {
+        _answer.Inlines.Clear();
+        var lines = AskCommand.DisplayLines(answer);
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (index > 0) _answer.Inlines.Add(new Microsoft.UI.Xaml.Documents.LineBreak());
+            var run = new Microsoft.UI.Xaml.Documents.Run { Text = lines[index].Text };
+            if (lines[index].IsCommand) run.FontFamily = new Microsoft.UI.Xaml.Media.FontFamily(MonospaceFamily);
+            _answer.Inlines.Add(run);
+        }
+    }
+
+    /// <summary>Scrolls a long answer to its end: for the UI snapshot of one (<c>hud-answer-long.png</c>).</summary>
+    internal void ScrollToEnd()
+    {
+        _scroll.UpdateLayout();
+        _scroll.ChangeView(null, _scroll.ScrollableHeight, null, disableAnimation: true);
+    }
+
+    /// <summary>Whether the point (in physical pixels) is on the card while it shows: a click there keeps it (WO-80).</summary>
+    public bool Contains(int x, int y)
+    {
+        if (!_visible || !Win32.GetWindowRect(Hwnd, out var rect)) return false;
+        return x >= rect.Left && x < rect.Right && y >= rect.Top && y < rect.Bottom;
+    }
+
+    /// <summary>A 30-line answer, for the UI snapshot of a long one scrolled to its end (WO-81). The same text as the macOS app's.</summary>
+    internal static readonly string SampleLongAnswer = string.Join("\n", new[]
+    {
+        "1. Save every open document.", "2. Close the files you shared.", "3. Push your work in progress.",
+        "4. Write down where you stopped.", "5. Answer the messages that can't wait.",
+        "6. Set an out-of-office reply if you're away tomorrow.", "7. Check tomorrow's first meeting.",
+        "8. Put the notes for it on top.", "9. Empty the downloads folder.", "10. Lock the screen.",
+        "11. Unplug the charger.", "12. Take the laptop or lock it away.", "13. Clear the desk.",
+        "14. Throw away the cups.", "15. Water the plant.", "16. Take the umbrella.",
+        "17. Switch off the desk lamp.", "18. Close the window.", "19. Turn off the monitor.",
+        "20. Put the headphones in the drawer.", "21. Take your keys.", "22. Take your badge.",
+        "23. Check the train times.", "24. Say goodbye to the team.", "25. Switch off the coffee machine.",
+        "26. Check the printer for your pages.", "27. Put the chair under the desk.", "28. Turn off the lights.",
+        "29. Set the alarm.", "30. Lock the door behind you.",
+    });
 
     /// <summary>Has Narrator say <paramref name="text"/> now, whatever has focus. Never worth breaking the card over.</summary>
     public void Announce(string text)

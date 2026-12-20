@@ -208,7 +208,7 @@ struct SyncFolderRow: View {
                     help: L("在每台 Mac 和 PC 上选同一个文件夹（iCloud 云盘、OneDrive、Dropbox…），词汇表（包括纠正对）、快捷短语、学到的词、应用设置和整理偏好就会在它们之间保持一致，逐条合并。API 密钥永远不会写进去。",
                             "Pick the same folder (iCloud Drive, OneDrive, Dropbox…) on each Mac and PC to keep your vocabulary (with its corrections), snippets, learned terms, app settings and clean-up preferences the same on all of them, merged entry by entry. API keys are never written to it.")) {
                 HStack(spacing: Sheet.controlGap) {
-                    if sync.folder != nil {
+                    if folder != nil {
                         Button(L("停止同步", "Stop Syncing")) { sync.stopSyncing() }
                         Button(L("更换文件夹…", "Change Folder…")) { choose() }
                     } else {
@@ -232,7 +232,7 @@ struct SyncFolderRow: View {
                           "Pick the same folder on each of your computers, such as one in iCloud Drive.")
         let iCloud = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
-        if let current = sync.folder {
+        if let current = folder {
             panel.directoryURL = current
         } else if FileManager.default.fileExists(atPath: iCloud.path) {
             panel.directoryURL = iCloud
@@ -241,11 +241,18 @@ struct SyncFolderRow: View {
         sync.choose(url)
     }
 
+    /// The folder synced through, or the snapshot's sample (WO-84).
+    private var folder: URL? { UISnapshots.syncSample?.folder ?? sync.folder }
+
     /// The folder, then how the last sync went: "iCloud Drive/OpenTypeless · Synced 2 min ago: 3 added, 1 updated".
+    /// Off, what it shares (WO-84).
     private func subtitle(at now: Date) -> String? {
-        guard let folder = sync.folder else { return nil }
+        guard let folder else {
+            return L("与你的其他电脑共享词汇表、快捷短语和应用设置。不含任何密钥。",
+                     "Shares vocabulary, snippets and app settings with your other computers. No keys.")
+        }
         let place = Self.displayPath(folder)
-        guard let line = Self.statusLine(sync.status, now: now) else { return place }
+        guard let line = Self.statusLine(UISnapshots.syncSample?.status ?? sync.status, now: now) else { return place }
         return place + " · " + line
     }
 
@@ -284,6 +291,9 @@ struct SyncFolderRow: View {
             if changes.added > 0 { parts.append(L("新增 \(changes.added) 项", "\(changes.added) added")) }
             if changes.updated > 0 { parts.append(L("更新 \(changes.updated) 项", "\(changes.updated) updated")) }
             if changes.removed > 0 { parts.append(L("移除 \(changes.removed) 项", "\(changes.removed) removed")) }
+            if changes.overLimit > 0 {
+                parts.append(L("\(changes.overLimit) 个词超出词汇表上限，未添加", "\(changes.overLimit) terms over the limit not added"))
+            }
             let list = parts.joined(separator: L("、", ", "))
             return L("\(when)：\(list)", "\(when): \(list)")
         }

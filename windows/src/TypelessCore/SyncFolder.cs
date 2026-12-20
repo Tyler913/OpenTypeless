@@ -412,24 +412,36 @@ public static class SyncFolder
     }
 
     /// <summary>What a sync does here.</summary>
-    public sealed record Changes(int Added = 0, int Updated = 0, int Removed = 0)
+    /// <param name="OverLimit">
+    /// Vocabulary terms the folder holds that weren't added here, because the vocabulary would hold more than its limit
+    /// (<see cref="VocabularyTransfer.MaxTerms"/>, WO-82). They stay in the file, for the computers that have room.
+    /// </param>
+    public sealed record Changes(int Added = 0, int Updated = 0, int Removed = 0, int OverLimit = 0)
     {
-        public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0;
+        public bool IsEmpty => Added == 0 && Updated == 0 && Removed == 0 && OverLimit == 0;
     }
 
-    /// <param name="Entries">The merged entries: the new state, and what the file holds.</param>
+    /// <param name="Entries">The merged entries: what the file holds.</param>
     /// <param name="Live">
     /// What the app holds afterwards, by collection: its own items in its order, updated, without the removed ones, then
     /// the new ones, oldest first.
     /// </param>
-    public sealed record Plan(Dictionary<string, Dictionary<string, Entry>> Entries, Dictionary<string, List<Item>> Live, Changes Changes);
+    /// <param name="State">
+    /// This computer's new state: <paramref name="Entries"/> without the vocabulary terms left out for the limit, so the
+    /// next sync doesn't take them for terms removed here (and tombstone them on every computer).
+    /// </param>
+    public sealed record Plan(Dictionary<string, Dictionary<string, Entry>> Entries, Dictionary<string, List<Item>> Live, Changes Changes,
+                              Dictionary<string, Dictionary<string, Entry>> State);
 
     /// <summary>
     /// One sync: this computer's changes since <paramref name="state"/>, merged with what the folder holds
-    /// (<paramref name="remotes"/>, the file and any conflicted copies).
+    /// (<paramref name="remotes"/>, the file and any conflicted copies). The vocabulary takes new terms only up to
+    /// <paramref name="vocabularyLimit"/>, the newest first; the rest stay in the file, neither added here nor removed there
+    /// (<see cref="Changes.OverLimit"/>).
     /// </summary>
     public static Plan MakePlan(IReadOnlyDictionary<string, List<Item>> snapshot, IReadOnlyDictionary<string, Dictionary<string, Entry>> state,
-                                IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> remotes, string device, string platform, long now)
+                                IEnumerable<IReadOnlyDictionary<string, Dictionary<string, Entry>>> remotes, string device, string platform, long now,
+                                int vocabularyLimit = VocabularyTransfer.MaxTerms)
     {
         var remoteList = remotes.ToList();
         var held = new HashSet<string>();
@@ -455,7 +467,8 @@ public static class SyncFolder
             };
         }
         var live = new Dictionary<string, List<Item>>();
-        int added = 0, updated = 0, removed = 0;
+        int added = 0, updated = 0, removed = 0, overLimit = 0;
+        var newState = merged.ToDictionary(c => c.Key, c => new Dictionary<string, Entry>(c.Value));
         foreach (var collection in Collections)
         {
             if (!snapshot.TryGetValue(collection, out var items)) continue;
@@ -478,7 +491,20 @@ public static class SyncFolder
             var newOnes = entries
                 .Where(e => !seen.Contains(e.Key) && !e.Value.IsDeleted && AppliesHere(collection, e.Value.Value, platform))
                 .OrderBy(e => e.Value.UpdatedAt)
-                .ThenBy(e => e.Key, Comparer<string>.Create((x, y) => Precedes(x, y) ? -1 : Precedes(y, x) ? 1 : 0));
+                .ThenBy(e => e.Key, Comparer<string>.Create((x, y) => Precedes(x, y) ? -1 : Precedes(y, x) ? 1 : 0))
+                .ToList();
+            if (collection == "vocabulary")
+            {
+                // Only as many new terms as there's room for, the newest kept (they're oldest first).
+                var room = Math.Max(0, vocabularyLimit - result.Count);
+                if (newOnes.Count > room)
+                {
+                    var left = newOnes.Count - room;
+                    foreach (var (leftKey, _) in newOnes.Take(left)) newState[collection].Remove(leftKey);
+                    newOnes.RemoveRange(0, left);
+                    overLimit += left;
+                }
+            }
             foreach (var (key, entry) in newOnes)
             {
                 result.Add(new Item(key, LocalPart(entry.Value!, known)));
@@ -486,7 +512,7 @@ public static class SyncFolder
             }
             live[collection] = result;
         }
-        return new Plan(merged, live, new Changes(added, updated, removed));
+        return new Plan(merged, live, new Changes(added, updated, removed, overLimit), newState);
     }
 
     /// <summary>
@@ -508,6 +534,27 @@ public static class SyncFolder
         }
         deletions.Sort(StringComparer.Ordinal);
         return deletions;
+    }
+
+    /// <summary>
+    /// Which folder a sync run read (WO-82). Choosing another folder, or none, starts a new generation, so a run still
+    /// reading the old one when it ends is dropped: it saves nothing as this computer's state (its entries, tombstones
+    /// included, belong to the old folder and would reach the new one), and the new folder is synced again.
+    /// </summary>
+    public sealed class Runs
+    {
+        public sealed record Ticket(string Folder, int Generation);
+
+        public int Generation { get; private set; }
+
+        /// <summary>The folder changed, or syncing stopped or started again.</summary>
+        public void Restart() => Generation++;
+
+        /// <summary>The tag for a run that starts now, through <paramref name="folder"/>.</summary>
+        public Ticket Begin(string folder) => new(folder, Generation);
+
+        /// <summary>Whether a run that ended may be applied: it read the folder synced now, since the last restart.</summary>
+        public bool Accepts(Ticket ticket, string? folder) => ticket.Generation == Generation && ticket.Folder == folder;
     }
 
     /// <summary>Holds a sync back while a removal can still be undone (WO-78).</summary>

@@ -23,6 +23,8 @@ final class AskCardModel: ObservableObject {
     @Published var selectionLength: Int?
     /// The card hangs below the capsule (at the top of the screen, or under the text cursor) rather than above it.
     @Published var growsDown = false
+    /// A long answer shows its end rather than its start: for the UI snapshot of one scrolled to the end only.
+    var showsEnd = false
 
     var onInsert: @MainActor () -> Void = {}
     var onCopy: @MainActor () -> Void = {}
@@ -32,7 +34,11 @@ final class AskCardModel: ObservableObject {
 
 /// The card above the capsule that a question's answer streams into, in a panel of its own: the capsule's pictures and
 /// placement stay as they were. Like the capsule it never takes focus, so Insert pastes into the app in front, but it
-/// takes clicks (its buttons) and scrolling (a long answer) while it shows. Esc closes it (`SessionController`).
+/// takes clicks (its buttons) and scrolling (a long answer) while it shows. Esc closes it (`SessionController`). Once the
+/// whole answer shows, it also goes on its own when the user moves on (WO-80, see `AskCardDismissal`): a key typed into
+/// another app or a click outside it, from a second after the answer, or two minutes of nothing. Those are watched with
+/// listen-only monitors, so that key or click still goes where it was going; and with the card gone, Esc isn't kept
+/// from the app in front any more.
 @MainActor
 final class AskCardController {
     let model = AskCardModel()
@@ -40,6 +46,14 @@ final class AskCardController {
     private var host: NSHostingView<AskCardView>?
     /// The capsule's panel, which the card sits above (or below, when the capsule hangs from the top).
     private var anchor: (frame: NSRect, growsDown: Bool)?
+    /// When the card goes on its own.
+    private var dismissal = AskCardDismissal()
+    /// The listen-only monitors of keys and clicks while the whole answer shows.
+    private var monitors: [Any] = []
+    /// Ticks the dismissal's idle clock while the whole answer shows.
+    private var idleTimer: Timer?
+    /// The Ask shortcut's key code (nil when it's modifiers only or not set): its keys never close the card.
+    var askKeyCode: () -> Int64? = { nil }
 
     var isShown: Bool { model.stage != .hidden }
 
@@ -51,6 +65,8 @@ final class AskCardController {
         model.selectionLength = selectionLength
         model.growsDown = anchor?.growsDown ?? false
         self.anchor = anchor
+        stopWatching()
+        dismissal.begin()
         model.stage = .answering
         show()
     }
@@ -68,16 +84,86 @@ final class AskCardController {
         model.answer = answer
         model.stage = .answered
         layout()
+        dismissal.answerComplete(at: Self.now)
+        startWatching()
         NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
                              userInfo: [.announcement: L("答案：", "Answer: ") + answer,
                                         .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     func close() {
+        stopWatching()
+        dismissal.closed()
         guard model.stage != .hidden else { return }
         model.stage = .hidden
         model.answer = ""
         panel?.orderOut(nil)
+    }
+
+    /// Esc, between dictations: the card goes (the hotkey's tap keeps that one Esc from the app in front).
+    func escape() {
+        if dismissal.keyElsewhere(at: Self.now, isEscape: true, isAskKey: false).close { close() }
+    }
+
+    // MARK: Going on its own (WO-80)
+
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    /// Watches keys and clicks in other apps (the global monitor) and in this one (the local monitor: a click on the
+    /// card keeps it, one on Settings doesn't), and ticks the idle clock. Listen-only: nothing is kept from anyone.
+    private func startWatching() {
+        stopWatching()
+        let mask: NSEvent.EventTypeMask = [.keyDown, .leftMouseDown, .rightMouseDown]
+        if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.observe(event) }
+        }) {
+            monitors.append(global)
+        }
+        if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { [weak self] event in
+            MainActor.assumeIsolated { self?.observe(event) }
+            return event
+        }) {
+            monitors.append(local)
+        }
+        idleTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if self.dismissal.tick(at: Self.now).close { self.dismissed("2 minutes with no input") }
+            }
+        }
+    }
+
+    private func stopWatching() {
+        for monitor in monitors { NSEvent.removeMonitor(monitor) }
+        monitors.removeAll()
+        idleTimer?.invalidate()
+        idleTimer = nil
+    }
+
+    /// A key or a click, anywhere: the card goes when the user has clearly moved on.
+    private func observe(_ event: NSEvent) {
+        guard isShown else { return }
+        let outcome: AskCardDismissal.Outcome
+        let reason: String
+        switch event.type {
+        case .keyDown:
+            // Esc never gets here while the card shows (the tap swallows it and calls `escape`), nor do the Ask
+            // shortcut's keys; both are told apart anyway.
+            let code = Int64(event.keyCode)
+            outcome = dismissal.keyElsewhere(at: Self.now, isEscape: code == 53, isAskKey: code == self.askKeyCode())
+            reason = "a key typed elsewhere"
+        default:
+            let inside = panel != nil && event.window === panel
+            outcome = dismissal.mouseDown(at: Self.now, insideCard: inside)
+            reason = "a click outside it"
+        }
+        if outcome.close { dismissed(reason) }
+    }
+
+    /// Goes quietly: no notice, the answer is in History.
+    private func dismissed(_ reason: String) {
+        AppLog.info("ask", "card closed: \(reason)")
+        close()
     }
 
     private func show() {
@@ -134,13 +220,30 @@ private final class AskCardHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-/// The card: the question on a quiet line, the answer under it (3 lines, scrolling to 12), and Insert, Copy and Open in
-/// Scratchpad once it's all in.
+/// The card: the question on a quiet line with "Esc to close" and ✕ beside it, the answer under it (at least 3 lines
+/// tall, growing to 12, then scrolling through all of it), and Insert, Copy and Open in Scratchpad once it's all in.
 struct AskCardView: View {
     @ObservedObject var model: AskCardModel
 
     static let width: CGFloat = 420
-    /// The answer's line height at 13 pt, for its 3 visible lines.
+
+    /// A 30-line answer, for the UI snapshot of a long one scrolled to its end (`hud-answer-long.png`, WO-81). The same
+    /// text as the Windows app's.
+    static let sampleLongAnswer = [
+        "1. Save every open document.", "2. Close the files you shared.", "3. Push your work in progress.",
+        "4. Write down where you stopped.", "5. Answer the messages that can't wait.",
+        "6. Set an out-of-office reply if you're away tomorrow.", "7. Check tomorrow's first meeting.",
+        "8. Put the notes for it on top.", "9. Empty the downloads folder.", "10. Lock the screen.",
+        "11. Unplug the charger.", "12. Take the laptop or lock it away.", "13. Clear the desk.",
+        "14. Throw away the cups.", "15. Water the plant.", "16. Take the umbrella.",
+        "17. Switch off the desk lamp.", "18. Close the window.", "19. Turn off the monitor.",
+        "20. Put the headphones in the drawer.", "21. Take your keys.", "22. Take your badge.",
+        "23. Check the train times.", "24. Say goodbye to the team.", "25. Switch off the coffee machine.",
+        "26. Check the printer for your pages.", "27. Put the chair under the desk.", "28. Turn off the lights.",
+        "29. Set the alarm.", "30. Lock the door behind you.",
+    ].joined(separator: "\n")
+
+    /// The answer's line height at 13 pt, for its place's height: 3 lines at least, 12 at most (`AskCommand`).
     static let lineHeight: CGFloat = 17
 
     var body: some View {
@@ -176,6 +279,12 @@ struct AskCardView: View {
                 }
             }
             Spacer(minLength: 8)
+            // In the header (WO-81), so the foot has room for its three buttons in every language.
+            Text(L("Esc 关闭", "Esc to close"))
+                .textStyle(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
             Button { model.onClose() } label: {
                 Image(systemName: "xmark")
                     .font(.icon(IconSize.small, weight: .bold))
@@ -189,8 +298,7 @@ struct AskCardView: View {
         }
     }
 
-    /// The answer: as tall as it is up to 3 lines, then scrolling, up to 12 lines; a longer one is all in Insert, Copy
-    /// and Open in Scratchpad.
+    /// The answer: as tall as it is (at least 3 lines), up to 12 lines, then scrolling through the whole of it.
     @ViewBuilder private var answer: some View {
         if model.answer.isEmpty {
             HStack(spacing: 6) {
@@ -200,25 +308,44 @@ struct AskCardView: View {
             .textStyle(.body)
             .frame(height: Self.lineHeight, alignment: .leading)
         } else {
-            ViewThatFits(in: .vertical) {
-                answerText
+            AnswerBox(minHeight: Self.lineHeight * CGFloat(AskCommand.visibleLines),
+                      maxHeight: Self.lineHeight * CGFloat(AskCommand.maxLines)) {
+                // Measured only: how tall the whole answer is at the card's width.
+                Text(Self.styled(model.answer))
+                    .textStyle(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                    .accessibilityHidden(true)
                 ScrollView(.vertical) { answerText }
                     .scrollIndicators(.automatic)
+                    .defaultScrollAnchor(model.showsEnd ? .bottom : .top)
             }
-            .frame(maxHeight: Self.lineHeight * CGFloat(AskCommand.visibleLines), alignment: .top)
         }
     }
 
+    /// The whole answer, never cut: its flags and hyphenated words kept whole, a command's line monospaced
+    /// (`AskCommand.displayLines`). Not selectable: the panel never becomes key, so a selection couldn't be copied; Copy
+    /// is the way, and it copies the answer as it came.
     private var answerText: some View {
-        Text(model.answer)
+        let shown = AskCommand.displayText(model.answer)
+        return Text(Self.styled(model.answer))
             .textStyle(.body)
-            .lineLimit(AskCommand.maxLines)
-            .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
-            // A long answer is cut at 12 lines on purpose: all of it is a button away.
-            .fitProbe(model.answer, nil, expected: true)
+            .textSelection(.disabled)
+            .fitProbe(shown, nil)
+    }
+
+    /// `answer`'s lines as the card draws them, each command line in the monospaced body font.
+    static func styled(_ answer: String) -> AttributedString {
+        var styled = AttributedString()
+        for (index, line) in AskCommand.displayLines(answer).enumerated() {
+            if index > 0 { styled.append(AttributedString("\n")) }
+            var run = AttributedString(line.text)
+            if line.isCommand { run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced() }
+            styled.append(run)
+        }
+        return styled
     }
 
     @ViewBuilder private var footer: some View {
@@ -232,12 +359,29 @@ struct AskCardView: View {
                 Button(L("在草稿本中打开", "Open in Scratchpad")) { model.onScratchpad() }
                     .buttonStyle(.bordered)
                 Spacer(minLength: 0)
-                Text(L("Esc 关闭", "Esc to close"))
-                    .textStyle(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
             }
             .controlSize(.small)
         }
+    }
+}
+
+/// The answer's place in the card: as tall as the whole answer at the width it gets (its first subview, measured and
+/// never drawn), at least `minHeight` and at most `maxHeight`, with the scroll view (its second) in it. Worked out in
+/// one pass, so the panel's `fittingSize` is right the first time, and a long answer scrolls rather than being cut.
+private struct AnswerBox: Layout {
+    let minHeight: CGFloat
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? (AskCardView.width - 32)
+        guard subviews.count == 2 else { return CGSize(width: width, height: minHeight) }
+        let needed = subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+        return CGSize(width: width, height: min(max(needed, self.minHeight), self.maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

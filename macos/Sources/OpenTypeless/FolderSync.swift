@@ -39,6 +39,11 @@ final class FolderSync: ObservableObject {
     private var unreadableSince: Date?
     private var running = false
     private var runAgain = false
+    /// A sync is waiting for something other than a settings change (a file event, a removal's Undo), so it runs even
+    /// when the settings it syncs haven't changed (WO-82; Windows' `_forced`).
+    private var forced = false
+    /// Which folder each run read: one that ends after the folder changed is dropped (WO-82).
+    private var runs = SyncFolder.Runs()
     /// What this Mac held after the last sync, so a settings change that isn't one of these doesn't read the folder.
     private var lastSnapshot: SyncFolder.Snapshot?
     /// The last changes a sync made here, and when.
@@ -79,10 +84,14 @@ final class FolderSync: ObservableObject {
         state = [:]
         lastSnapshot = nil
         lastChanges = nil
-        try? FileManager.default.removeItem(at: Self.stateURL)
+        // On the queue the state is saved on, so a save still waiting there can't bring the old folder's state back.
+        queue.async { try? FileManager.default.removeItem(at: Self.stateURL) }
     }
 
     private func restart() {
+        // A run still reading the folder from before is dropped when it ends.
+        runs.restart()
+        forced = false
         watcher?.cancel()
         watcher = nil
         poll?.invalidate()
@@ -109,12 +118,17 @@ final class FolderSync: ObservableObject {
 
     /// Syncs after the debounce, or after `delay`. `onlyIfChanged`: a settings change; nothing is read when nothing
     /// synced changed.
+    /// A forced sync (anything but a settings change) that this replaces still runs: a settings change within the
+    /// debounce can't swallow a file event's sync (WO-82).
     private func schedule(after delay: TimeInterval = SyncFolder.debounce, onlyIfChanged: Bool = false) {
         guard folder != nil else { return }
         pending?.cancel()
+        if !onlyIfChanged { forced = true }
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            if onlyIfChanged, let last = self.lastSnapshot, last == self.settings.syncSnapshot() { return }
+            let forced = self.forced
+            self.forced = false
+            if !forced, let last = self.lastSnapshot, last == self.settings.syncSnapshot() { return }
             self.syncNow()
         }
         pending = item
@@ -155,25 +169,34 @@ final class FolderSync: ObservableObject {
         running = true
         let device = settings.syncDevice
         let unreadableSince = self.unreadableSince
+        let ticket = runs.begin(folder.path)
         queue.async { [weak self] in
             let outcome = Self.run(folder: folder, snapshot: snapshot, state: state, device: device,
                                    unreadableSince: unreadableSince, now: Date())
-            DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot) }
+            DispatchQueue.main.async { self?.finish(outcome, snapshot: snapshot, ticket: ticket) }
         }
     }
 
-    private func finish(_ outcome: Outcome, snapshot: SyncFolder.Snapshot) {
+    private func finish(_ outcome: Outcome, snapshot: SyncFolder.Snapshot, ticket: SyncFolder.Runs.Ticket) {
         running = false
-        unreadableSince = outcome.unreadableSince
         guard folder != nil else {
             status = .off
             return
         }
+        guard runs.accepts(ticket, folder: folder?.path) else {
+            // Read the folder synced before: its entries (tombstones too) aren't this one's. Nothing is kept; this
+            // folder is synced afresh.
+            runAgain = false
+            syncNow()
+            return
+        }
+        unreadableSince = outcome.unreadableSince
         if let plan = outcome.plan {
             if settings.syncSnapshot() == snapshot {
                 settings.applySynced(plan.live, over: snapshot)
-                state = plan.entries
-                saveState(plan.entries)
+                // Without the vocabulary terms left out for the limit, so they aren't taken for removals next time.
+                state = plan.state
+                saveState(plan.state)
                 lastSnapshot = settings.syncSnapshot()
                 if !plan.changes.isEmpty { lastChanges = (plan.changes, Date()) }
                 if let error = outcome.error {
@@ -183,7 +206,7 @@ final class FolderSync: ObservableObject {
                     status = .synced(Date(), recent)
                 }
                 if !plan.changes.isEmpty {
-                    AppLog.info("sync", "\(plan.changes.added) added, \(plan.changes.updated) updated, \(plan.changes.removed) removed")
+                    AppLog.info("sync", "\(plan.changes.added) added, \(plan.changes.updated) updated, \(plan.changes.removed) removed, \(plan.changes.overLimit) over the limit")
                 }
             } else {
                 // Changed here while the folder was read: merged again with the change.

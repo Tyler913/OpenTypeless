@@ -177,8 +177,12 @@ class SnapshotChecks(unittest.TestCase):
 
     def test_live_inventory_is_the_off_screen_one_at_one_size_plus_the_real_panel(self):
         # 61 with Vocabulary & Style's Undo foot (`crowded-en-style-undo.png`, WO-68), 62 with a removed provider's
-        # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75).
-        self.assertEqual(len(expected_files("en")), 63)
+        # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75), 64 with a long
+        # answer scrolled to its end (`hud-answer-long.png`, WO-81), 68 with Ask and sync switched on (WO-84: Shortcut,
+        # History, General and the panel), off screen only.
+        self.assertEqual(len(expected_files("en")), 68)
+        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png"}
+        self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
         self.assertEqual(len(resized), 34)
@@ -186,10 +190,10 @@ class SnapshotChecks(unittest.TestCase):
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-models.png"} | LIVE_RESIZED | LIVE_OPENING
+                         expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 42)  # no name twice
+        self.assertEqual(len(inventory("en", live=True)), 43)  # no name twice
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -700,7 +704,7 @@ class SnapshotChecks(unittest.TestCase):
         ):
             self.assertEqual(len(re.search(pattern, (ROOT / path).read_text())[1].split(",")), 4)
         for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
-            states = set(re.findall(r'"(hud-[a-z]+)"', (ROOT / path).read_text()))
+            states = set(re.findall(r'"(hud-[a-z]+(?:-[a-z]+)*)"', (ROOT / path).read_text()))
             self.assertEqual({state + ".png" for state in states}, {name for name in expected_files("en") if name.startswith("hud-")})
         # Both apps write the panel's three states, at rest first, as the inventory lists them.
         names = inventory("en")
@@ -913,7 +917,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 42)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 43)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

@@ -114,7 +114,8 @@ public partial class App : Application
             // A warm microphone that failed during the dictation is opened again.
             _dispatcher?.TryEnqueue(_controller.UpdateWarmMicrophone);
         };
-        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile.
+        // A question's card shows or goes: Esc closes it, and isn't typed into the app in front meanwhile. The card goes
+        // on its own once the user moves on (WO-80), and Esc goes through again from then.
         _controller.AskCard.ShownChanged += () =>
             _hotkey.SwallowsEscape = _controller.State != TypelessCore.SessionPhase.Idle || _controller.AskCard.IsShown;
         _controller.OpenSettingsRequested += page => ShowSettings(SettingsPageInfo.Parse(page), SettingsOpenSource.Link);

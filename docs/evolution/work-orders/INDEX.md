@@ -596,3 +596,7 @@ quality is now the main push. Starting point: `main` at 2.14.0. Release target: 
 # Round 14 orders (from 3.3.0)
 
 *Judge 14a, 2026-12-20: [round-14.md](round-14.md), WO-67…WO-77, from `../reviews/round-14a-judge.md`.*
+
+# Round 15 orders (from 3.7.0)
+
+*Judge 14c, 2026-12-20: [round-15.md](round-15.md), WO-80…WO-88, from `../reviews/round-14c-judge.md`.*

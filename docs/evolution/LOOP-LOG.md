@@ -161,3 +161,19 @@ Version: **3.6.0** (new feature).
 | WO-75 | Ask shortcut (Shortcut › More shortcuts, off by default; panel tile only once set): hold and speak a question, the answer streams into a card above the capsule with Insert, Copy and Open in Scratchpad, Esc closes; nothing inserted automatically; a selection becomes the question's subject; clean-up provider and model; History "Question" badge and Answer section; SHA-pinned `baseAskPrompt`, `eval/ask-cases.json`; `hud-answer.png` | feature |
 
 Version: **3.7.0** (new feature).
+
+3.7.0 merged as PR 107 (Dec 20).
+
+## 3.8.0: Judge 14c fixes
+
+Judge 14c scored 3.7.0 at macOS 8.63 / Windows 8.41 (`reviews/round-14c-judge.md`, orders in `work-orders/round-15.md`).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-80 | The Ask card closes when you type or click elsewhere (after 1 s), or after 120 s idle; only Esc itself is swallowed. Shared `AskCardDismissal` + `testdata/ask-dismiss-cases.json` | fix |
+| WO-81 | Ask answers keep commands whole ("--hard"), command lines monospaced, whole answer scrolls, hint in the header, bigger Windows ✕, no cut German/French hint; `hud-answer-long.png` | UI |
+| WO-82 | Sync: folder switch mid-sync can't carry old tombstones, Windows state saved in order, macOS file-change syncs not cancelled, vocabulary limit on merge ("N terms over the limit not added") | fix |
+| WO-83 | Windows: keyboard focus goes to the next row's ✕ after a removal, back to the row after Undo, so Ctrl+Z keeps working | fix |
+| WO-84 | Subtitles on the Ask and Sync rows; pictures of Ask set, the panel's Ask tile, a History question, sync on; Windows snippet previews counted as expected trims | UI/CI |
+
+Version: **3.8.0** (UI fixes).

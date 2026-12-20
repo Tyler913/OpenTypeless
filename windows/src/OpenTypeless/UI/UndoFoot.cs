@@ -72,7 +72,7 @@ public sealed class UndoNote : UserControl
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(dot, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var label = Ui.Text(L("撤销", "Undo"), TextRole.RowTitle, Brand.Theme("SheetAccentBrush", "AccentTextFillColorPrimaryBrush"));
         label.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
-        var button = new Button
+        var button = UndoButton = new Button
         {
             Content = label,
             Padding = new Thickness(Space.XS, 0, Space.XS, 0),
@@ -112,6 +112,9 @@ public sealed class UndoNote : UserControl
         Message = message;
     }
 
+    /// <summary>Its Undo, which a page focuses when the notice takes a removed row's place (WO-83).</summary>
+    public Button UndoButton { get; }
+
     /// <summary>What it says ("Removed “Neovim”"); also its name for Narrator.</summary>
     public string Message
     {
@@ -142,7 +145,7 @@ public sealed class UndoNote : UserControl
 /// </remarks>
 public sealed class UndoFootModel
 {
-    private sealed record Pending(string List, string Message, Action Undo);
+    private sealed record Pending(string List, string Message, Action Undo, string? Key);
 
     /// <summary>Vocabulary &amp; Style's Undo (its vocabulary, learned terms and snippets), for as long as the app runs.</summary>
     public static UndoFootModel Style { get; } = new();
@@ -164,6 +167,12 @@ public sealed class UndoFootModel
     /// </summary>
     public event Action<string>? Undone;
 
+    /// <summary>
+    /// The key the last Undo was offered with (the term, the snippet's ID), read in <see cref="Undone"/> to put the focus
+    /// on the row it brought back (WO-83). Null when it was offered without one.
+    /// </summary>
+    public string? LastUndoneKey { get; private set; }
+
     /// <summary>Whether anything on the page can be undone.</summary>
     public bool IsEmpty => _stack.Count == 0;
 
@@ -179,11 +188,11 @@ public sealed class UndoFootModel
 
     /// <summary>
     /// Adds a removal from <paramref name="list"/> to the page's stack, <paramref name="undo"/> run if Undo is pressed (or
-    /// Ctrl+Z) within the lifetime.
+    /// Ctrl+Z) within the lifetime. <paramref name="key"/> names the row it brings back (<see cref="LastUndoneKey"/>).
     /// </summary>
-    public void Offer(string message, string list, Action undo)
+    public void Offer(string message, string list, Action undo, string? key = null)
     {
-        _stack.Push(new Pending(list, message, undo), Guid.NewGuid().ToString("N"), DateTimeOffset.Now);
+        _stack.Push(new Pending(list, message, undo, key), Guid.NewGuid().ToString("N"), DateTimeOffset.Now);
         Schedule();
         Changed?.Invoke();
         if (_announcer is { } from) UndoNotes.Announce(from, message);
@@ -192,7 +201,7 @@ public sealed class UndoFootModel
     /// <summary>For the UI snapshots (<c>crowded-&lt;lang&gt;-style-undo.png</c>): the foot showing, undoing nothing, with no timer.</summary>
     public void ShowSample(string message, string list)
     {
-        _stack.Push(new Pending(list, message, () => { }), "snapshot-sample", DateTimeOffset.Now);
+        _stack.Push(new Pending(list, message, () => { }, null), "snapshot-sample", DateTimeOffset.Now);
         Changed?.Invoke();
     }
 
@@ -207,6 +216,7 @@ public sealed class UndoFootModel
         Schedule();
         Changed?.Invoke();
         entry.Item.Undo();
+        LastUndoneKey = entry.Item.Key;
         Undone?.Invoke(entry.Item.List);
         return true;
     }
@@ -290,6 +300,108 @@ public sealed class UndoFoot : UserControl
             Update();
         };
         Unloaded += (_, _) => _model.Changed -= Update;
+    }
+
+    /// <summary>
+    /// After a removal from a list that is drawn again (WO-83): the focus goes to the ✕ of the row now at
+    /// <paramref name="index"/> (the next one moved up), or to the one before it when the last went, or to
+    /// <paramref name="empty"/> (the list's add field, or the list) when none is left, instead of falling back to the
+    /// window's first stop, the sidebar's search, where Ctrl+Z misses the page and Tab starts over. <paramref name="removes"/>
+    /// are the list's ✕ buttons as drawn now, top to bottom. A row filtered out of sight is passed over for the one before.
+    /// <paramref name="how"/>: <see cref="HowFocused"/> of the ✕ that was pressed, before the list was drawn again.
+    /// The new buttons may not be in the window yet: they're focused once they are.
+    /// </summary>
+    public static void RefocusAfterRemoval(IReadOnlyList<Control> removes, int index, Control? empty, FocusState how)
+    {
+        var candidates = new List<Control>();
+        if (removes.Count > 0)
+        {
+            var start = Math.Clamp(index, 0, removes.Count - 1);
+            for (var i = start; i >= 0; i--) candidates.Add(removes[i]);
+            for (var i = start + 1; i < removes.Count; i++) candidates.Add(removes[i]);
+        }
+        if (empty != null) candidates.Add(empty);
+        FocusFirst(candidates, how);
+    }
+
+    /// <summary>After an Undo (WO-83): <paramref name="target"/> (the restored row's ✕) takes the focus once it's in the window.</summary>
+    public static void RefocusAfterUndo(Control? target, FocusState how) => FocusWhenReady(target, how);
+
+    /// <summary><paramref name="target"/> takes the focus once it's in the window and laid out.</summary>
+    public static void FocusWhenReady(Control? target, FocusState how)
+    {
+        if (target != null) FocusFirst([target], how);
+    }
+
+    /// <summary>The first element of <paramref name="container"/> that can take the focus takes it, once it's in the window (a row put back by an Undo).</summary>
+    public static void FocusFirstInside(FrameworkElement container, FocusState how)
+    {
+        void Try()
+        {
+            if (FocusManager.FindFirstFocusableElement(container) is Control control) control.Focus(how);
+        }
+        if (container.IsLoaded)
+        {
+            if (container.DispatcherQueue is { } queue) queue.TryEnqueue(DispatcherQueuePriority.Low, Try);
+            else Try();
+            return;
+        }
+        void OnLoaded(object sender, RoutedEventArgs args)
+        {
+            container.Loaded -= OnLoaded;
+            Try();
+        }
+        container.Loaded += OnLoaded;
+    }
+
+    /// <summary>Whether the focus is on <paramref name="element"/> or inside it.</summary>
+    public static bool IsFocusWithin(DependencyObject element, XamlRoot? root)
+    {
+        if (root == null) return false;
+        for (var node = FocusManager.GetFocusedElement(root) as DependencyObject; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (ReferenceEquals(node, element)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// How a removal or an Undo is followed by the focus: <see cref="FocusState.Keyboard"/> when it came from the keyboard
+    /// (the pressed button, or whatever had the focus, was reached by Tab), <see cref="FocusState.Programmatic"/> otherwise,
+    /// so a click doesn't light up a focus ring.
+    /// </summary>
+    public static FocusState HowFocused(Control? pressed, XamlRoot? root = null)
+    {
+        if (pressed?.FocusState == FocusState.Keyboard) return FocusState.Keyboard;
+        if (root != null && FocusManager.GetFocusedElement(root) is Control { FocusState: FocusState.Keyboard }) return FocusState.Keyboard;
+        return FocusState.Programmatic;
+    }
+
+    /// <summary>The first of <paramref name="candidates"/> that takes the focus, tried once the first is loaded and laid out.</summary>
+    private static void FocusFirst(List<Control> candidates, FocusState how)
+    {
+        if (candidates.Count == 0) return;
+        void Try()
+        {
+            foreach (var candidate in candidates)
+            {
+                if (candidate.XamlRoot != null && candidate.IsEnabled && candidate.Visibility == Visibility.Visible && candidate.Focus(how)) return;
+            }
+        }
+        var first = candidates[0];
+        if (first.IsLoaded)
+        {
+            // Laid out first: a button just added can't take the focus before.
+            if (first.DispatcherQueue is { } queue) queue.TryEnqueue(DispatcherQueuePriority.Low, Try);
+            else Try();
+            return;
+        }
+        void OnLoaded(object sender, RoutedEventArgs args)
+        {
+            first.Loaded -= OnLoaded;
+            Try();
+        }
+        first.Loaded += OnLoaded;
     }
 
     private void Update()

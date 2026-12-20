@@ -523,8 +523,11 @@ def main():
     (output / "summary.md").write_text(text, encoding="utf-8")
     # The trimmed-text list quotes the pictures' text (Chinese, German…), which a Windows console's code page can't
     # always print.
-    sys.stdout.buffer.write((text + "\n").encode("utf-8"))
-    sys.stdout.flush()
+    try:
+        print(text, flush=True)
+    except UnicodeEncodeError:
+        print(text.encode(sys.stdout.encoding or "ascii", errors="replace").decode(sys.stdout.encoding or "ascii"),
+              flush=True)
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a", encoding="utf-8") as file:
             file.write(text + "\n")

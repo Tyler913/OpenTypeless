@@ -271,6 +271,7 @@ import Testing
             return Self.answer(part)
         }, sendsSurrounding: true)
         #expect(outcome.parts.count > 1)
+        // Each part with its neighbours; the ones on their own, sent a moment later, weren't needed.
         let all = seen.all
         #expect(all.allSatisfy { $0 != nil })
         #expect(all.filter { $0?.before == nil }.count == 1)
@@ -305,6 +306,31 @@ import Testing
             return Self.answer(part)
         })
         #expect(outcome.text == alone.text)
+        // The first one failed outright: the part on its own goes in, cleaned up.
+        let down = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            guard surrounding == nil else { throw APIError.badResponse("down") }
+            return Self.answer(part)
+        }, sendsSurrounding: true)
+        #expect(down.fallbacks.isEmpty)
+        #expect(down.text == outcome.text)
+    }
+
+    /// A part whose answer leaned on its neighbours waits for one request, not two: the one on its own was sent with it.
+    /// And once the first answer is used, the one on its own isn't waited for.
+    @Test func aPartAskedAgainWaitsForOneRequestNotTwo() async throws {
+        let transcript = String(repeating: "我们把登录模块重写了一遍，然后测试也补上了。", count: 40)
+        let copying = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            try await Task.sleep(nanoseconds: 1_000_000_000)
+            return Self.answer(part + (surrounding?.after.map { "另外，" + String($0.prefix(12)) + "部署脚本也改好了" } ?? ""))
+        }, sendsSurrounding: true)
+        #expect(copying.fallbacks.isEmpty)
+        #expect(copying.totalSeconds < 1.7, "\(copying.totalSeconds)s") // one after the other: 2 s or more
+        let used = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            try await Task.sleep(nanoseconds: surrounding == nil ? 10_000_000_000 : 200_000_000)
+            return Self.answer(part)
+        }, sendsSurrounding: true)
+        #expect(used.fallbacks.isEmpty)
+        #expect(used.totalSeconds < 3, "\(used.totalSeconds)s")
     }
 }
 

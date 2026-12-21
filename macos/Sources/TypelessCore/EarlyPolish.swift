@@ -165,6 +165,12 @@ public final class EarlyPolish: @unchecked Sendable {
         return sent
     }
 
+    /// Whether a request sent early is exactly `key` and not handed over yet: its answer is there, or on its way, so the
+    /// part isn't also asked on its own at release (see `SegmentedPolish.runParts`).
+    public func holds(_ key: String) -> Bool {
+        lock.withLock { entries[key].map { !$0.taken } ?? false }
+    }
+
     /// The request sent early that is exactly `key` (see `PartRequest.key`), handed over to the clean-up at release,
     /// which then bills its answer; nil when there is none.
     public func take(_ key: String) -> Task<HedgedPolishResult, Error>? {

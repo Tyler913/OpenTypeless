@@ -135,6 +135,18 @@ public sealed class EarlyPolish
     }
 
     /// <summary>
+    /// Whether a request sent early is exactly <paramref name="key"/> and not handed over yet: its answer is there, or on
+    /// its way, so the part isn't also asked on its own at release (see <see cref="SegmentedPolish.RunParts"/>).
+    /// </summary>
+    public bool Holds(string key)
+    {
+        lock (_lock)
+        {
+            return _entries.TryGetValue(key, out var entry) && !entry.Taken && !entry.Task.IsCanceled;
+        }
+    }
+
+    /// <summary>
     /// The request sent early that is exactly <paramref name="key"/> (see <see cref="PartRequest.Key"/>), handed over to
     /// the clean-up at release, which then bills its answer; null when there is none.
     /// </summary>

@@ -318,6 +318,7 @@ public class PromptVariantTests
             return Task.FromResult(Answer(part));
         }, sendsSurrounding: true);
         Assert.True(outcome.Parts.Count > 1);
+        // Each part with its neighbours; the ones on their own, sent a moment later, weren't needed. As macOS.
         Assert.All(seen, s => Assert.NotNull(s));
         Assert.Single(seen, s => s!.Before is null);
         Assert.Single(seen, s => s!.After is null);
@@ -351,6 +352,36 @@ public class PromptVariantTests
             return Task.FromResult(Answer(part));
         });
         Assert.Equal(outcome.Text, alone.Text);
+        // The first one failed outright: the part on its own goes in, cleaned up.
+        var down = await SegmentedPolish.RunParts(transcript, (part, surrounding, _, _) =>
+            surrounding is null ? Task.FromResult(Answer(part)) : throw ApiException.BadResponse("down"),
+            sendsSurrounding: true);
+        Assert.Empty(down.Fallbacks);
+        Assert.Equal(outcome.Text, down.Text);
+    }
+
+    /// <summary>
+    /// A part whose answer leaned on its neighbours waits for one request, not two: the one on its own was sent with it.
+    /// And once the first answer is used, the one on its own isn't waited for.
+    /// </summary>
+    [Fact]
+    public async Task APartAskedAgainWaitsForOneRequestNotTwo()
+    {
+        var transcript = LongTranscript("我们把登录模块重写了一遍，然后测试也补上了。", 40);
+        var copying = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
+        {
+            await Task.Delay(1000, token);
+            return Answer(part + (surrounding?.After is { } after ? "另外，" + after[..12] + "部署脚本也改好了" : ""));
+        }, sendsSurrounding: true);
+        Assert.Empty(copying.Fallbacks);
+        Assert.True(copying.TotalSeconds < 1.7, $"{copying.TotalSeconds}s"); // one after the other: 2 s or more
+        var used = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
+        {
+            await Task.Delay(surrounding is null ? 10_000 : 200, token);
+            return Answer(part);
+        }, sendsSurrounding: true);
+        Assert.Empty(used.Fallbacks);
+        Assert.True(used.TotalSeconds < 3, $"{used.TotalSeconds}s");
     }
 
     [Fact]

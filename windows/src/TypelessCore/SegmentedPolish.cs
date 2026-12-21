@@ -368,7 +368,10 @@ public static class SegmentedPolish
                                     },
                                     onPartial, cancellationToken, options.Translation, options.Vocabulary, options.Context,
                                     concurrency, holdWhile, options.DictatedLineBreaks,
-                                    sendsSurrounding: dictation && options.Translation is null, strength: options.Strength).ConfigureAwait(false);
+                                    sendsSurrounding: dictation && options.Translation is null, strength: options.Strength,
+                                    // A model on this computer answers one request at a time: a second would only hold the first up.
+                                    asksAlone: (part, surrounding) => !primary.Client.Endpoint.Id.IsLocal()
+                                        && early?.Holds(PartRequest.Of(part, surrounding, primary, backup).Key) != true).ConfigureAwait(false);
         result = result with { EarlyParts = Volatile.Read(ref reused) };
         if (!dictation || result.Parts.Count < 2 || !Prompts.Relayouts(options.Layout) || options.DictatedLineBreaks
             || WordCount.Count(result.Text) > RelayoutLimit)
@@ -425,7 +428,8 @@ public static class SegmentedPolish
     /// <see cref="Run(string, Func{string, Action{string}?, CancellationToken, Task{HedgedPolishResult}}, Action{string}?, CancellationToken, TranslationTarget?, IReadOnlyList{string}?, string?, int?, Func{bool}?, bool)"/>,
     /// with <paramref name="polish"/> given each part's surrounding parts (see <see cref="Surrounding"/>) when
     /// <paramref name="sendsSurrounding"/> and there's more than one part; an answer that copied from them beyond what
-    /// the clean-up allows is then not used. <paramref name="strength"/>: how heavily the parts were cleaned up, which the
+    /// the clean-up allows is then not used, and such a part is also asked on its own at the same time, unless
+    /// <paramref name="asksAlone"/> says no. <paramref name="strength"/>: how heavily the parts were cleaned up, which the
     /// guards allow for.
     /// </summary>
     public static async Task<SegmentedPolishResult> RunParts(string transcript,
@@ -434,7 +438,8 @@ public static class SegmentedPolish
                                                              TranslationTarget? translation = null, IReadOnlyList<string>? vocabulary = null,
                                                              string? context = null, int? concurrency = null, Func<bool>? holdWhile = null,
                                                              bool keepsLineBreaks = false, bool sendsSurrounding = false,
-                                                             PolishStrength strength = PolishStrength.Standard)
+                                                             PolishStrength strength = PolishStrength.Standard,
+                                                             Func<string, SurroundingParts, bool>? asksAlone = null)
     {
         var split = PartsAndBreaks(transcript);
         var texts = split.Select(p => p.Text).ToList();
@@ -471,6 +476,96 @@ public static class SegmentedPolish
             ? Prompts.Fallback(text, answer.Result.Text, answer.Result.Truncated, Reference(context, surrounding), strength)
             : Prompts.TranslationFallback(text, answer.Result.Text, answer.Result.Truncated, translation, vocabulary);
 
+        // A part with the parts around it is also asked on its own, at the same time: its answer is there the moment the
+        // first one turns out to lean on them (RetriedAlone), or fails. Asked only after it, the part kept the dictation
+        // waiting for a second request: the long-dictation eval's total p50 went from 0.99 s to 1.78 s (Dec 2026). The
+        // answer on its own is dropped, and its request cancelled, once the first one is used. Not for a part asksAlone
+        // turns down (its answer was sent for while the speaker talked, see EarlyPolish): that one is asked again after.
+        // As macOS.
+        async Task<(HedgedPolishResult? Answer, Exception? Error, bool Alone, HedgedPolishResult? Rejected)> Raced(
+            string text, SurroundingParts around, int index)
+        {
+            if (asksAlone?.Invoke(text, around) == false) return await Afterwards(text, around, index).ConfigureAwait(false);
+            var aloneCancel = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            // A moment after the first, so that one is ahead of it at a provider that takes a few at a time; not sent at
+            // all when the first answer is used by then.
+            var aloneTask = Task.Run(async () =>
+            {
+                await Task.Delay(AloneDelay, aloneCancel.Token).ConfigureAwait(false);
+                return await polish(text, null, null, aloneCancel.Token).ConfigureAwait(false);
+            });
+            try
+            {
+                HedgedPolishResult answer;
+                try
+                {
+                    answer = await polish(text, around, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception error) when (!ApiException.From(error).IsCancelled && !cancellationToken.IsCancellationRequested)
+                {
+                    // The first one failed: the part on its own, if that came back, or the first one's error.
+                    try
+                    {
+                        var alone = await aloneTask.ConfigureAwait(false);
+                        progress.Update(index, alone.Result.Text);
+                        return (alone, null, true, null);
+                    }
+                    catch
+                    {
+                        return (null, error, false, null);
+                    }
+                }
+                if (Unusable(text, answer, around) is { } reason && RetriedAlone.Contains(reason) && !cancellationToken.IsCancellationRequested)
+                {
+                    try
+                    {
+                        var alone = await aloneTask.ConfigureAwait(false);
+                        progress.Update(index, alone.Result.Text);
+                        return (alone, null, true, answer);
+                    }
+                    catch (Exception error) when (!ApiException.From(error).IsCancelled && !cancellationToken.IsCancellationRequested)
+                    {
+                        // The first answer stands (and goes in as spoken).
+                    }
+                    catch (Exception error)
+                    {
+                        return (null, error, false, answer);
+                    }
+                }
+                return (answer, null, false, null);
+            }
+            finally
+            {
+                // Not waited for: the part goes on, and the request's end (or cancellation) is only observed.
+                aloneCancel.Cancel();
+                _ = aloneTask.ContinueWith(t =>
+                {
+                    _ = t.Exception;
+                    aloneCancel.Dispose();
+                }, TaskScheduler.Default);
+            }
+        }
+
+        // The part with the parts around it, and on its own only once that answer leaned on them.
+        async Task<(HedgedPolishResult? Answer, Exception? Error, bool Alone, HedgedPolishResult? Rejected)> Afterwards(
+            string text, SurroundingParts around, int index)
+        {
+            var answer = await polish(text, around, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+            if (Unusable(text, answer, around) is { } reason && RetriedAlone.Contains(reason) && !cancellationToken.IsCancellationRequested)
+            {
+                try
+                {
+                    var alone = await polish(text, null, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+                    return (alone, null, true, answer);
+                }
+                catch (Exception error) when (!ApiException.From(error).IsCancelled)
+                {
+                    // The first answer stands (and goes in as spoken).
+                }
+            }
+            return (answer, null, false, null);
+        }
+
         // A part's answer, and with it whether the part was cleaned up without the parts around it, and the first answer
         // that was set aside for that.
         async Task<(HedgedPolishResult? Answer, Exception? Error, bool Alone, HedgedPolishResult? Rejected)> Attempt(string text, int index)
@@ -499,21 +594,9 @@ public static class SegmentedPolish
                 {
                     while (holdWhile()) await Task.Delay(200, cancellationToken).ConfigureAwait(false);
                 }
-                var answer = await polish(text, surroundings[index], partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
-                if (surroundings[index] is { } around && Unusable(text, answer, around) is { } reason && RetriedAlone.Contains(reason)
-                    && !cancellationToken.IsCancellationRequested)
-                {
-                    try
-                    {
-                        var alone = await polish(text, null, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
-                        return (alone, null, true, answer);
-                    }
-                    catch (Exception error) when (!ApiException.From(error).IsCancelled)
-                    {
-                        // The first answer stands (and goes in as spoken).
-                    }
-                }
-                return (answer, null, surroundings[index] is null, null);
+                if (surroundings[index] is { } around) return await Raced(text, around, index).ConfigureAwait(false);
+                var answer = await polish(text, null, partial => progress.Update(index, partial), cancellationToken).ConfigureAwait(false);
+                return (answer, null, true, null);
             }
             catch (Exception error)
             {
@@ -535,6 +618,9 @@ public static class SegmentedPolish
     /// </summary>
     internal static readonly IReadOnlySet<PolishFallback> RetriedAlone =
         new HashSet<PolishFallback> { PolishFallback.Copied, PolishFallback.Answered, PolishFallback.Unrelated };
+
+    /// <summary>How long after a part's request with the parts around it the one on its own goes out (see <see cref="RunParts"/>).</summary>
+    internal static readonly TimeSpan AloneDelay = TimeSpan.FromSeconds(0.1);
 
     /// <summary>
     /// Everything a part's request carried as reference, for <see cref="Prompts.CopiedContext"/>: the text around the cursor

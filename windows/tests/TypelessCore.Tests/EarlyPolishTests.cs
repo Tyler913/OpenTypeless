@@ -275,7 +275,8 @@ public class EarlyPolishTests(ITestOutputHelper output)
         var whole = Joined(sentences, "");
         var result = await SegmentedPolish.Run(whole, Route(provider), null, early: early);
         Assert.Equal(0, result.EarlyParts);
-        Assert.Equal(SegmentedPolish.Parts(whole).Count, provider.Answered.Count);
+        // Every part was answered at release (a fresh one may also have been asked on its own, see RunParts).
+        Assert.Equal(SegmentedPolish.Parts(whole).ToHashSet(), provider.Answered.ToHashSet());
         Assert.Equal(SegmentedPolish.Join(SegmentedPolish.Parts(whole).Select(FakeProvider.Clean)), result.Text);
     }
 

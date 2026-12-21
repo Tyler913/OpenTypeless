@@ -36,6 +36,7 @@ final class EarlyPolishServer: URLProtocol {
     static var answeredCount: Int { lock.withLock { answered.count } }
     static var cancelledCount: Int { lock.withLock { cancelledRequests.count } }
     static var allReceived: [String] { lock.withLock { received } }
+    static var allAnswered: [String] { lock.withLock { answered } }
 
     static func clean(_ transcript: String) -> String { transcript.replacingOccurrences(of: "主要是", with: "") }
 
@@ -317,7 +318,8 @@ final class EarlyPolishServer: URLProtocol {
         let whole = sentences.joined()
         let result = try await SegmentedPolish.run(transcript: whole, primary: EarlyPolishServer.route(), backup: nil, early: early)
         #expect(result.earlyParts == 0)
-        #expect(EarlyPolishServer.answeredCount == SegmentedPolish.parts(of: whole).count)
+        // Every part was answered at release (a fresh one may also have been asked on its own, see runParts).
+        #expect(Set(EarlyPolishServer.allAnswered) == Set(SegmentedPolish.parts(of: whole)))
         #expect(result.text == SegmentedPolish.join(SegmentedPolish.parts(of: whole).map(EarlyPolishServer.clean)))
     }
 

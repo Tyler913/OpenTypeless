@@ -413,6 +413,9 @@ public struct PolishCase: Codable, Sendable {
     /// A follow-up's (`--ask`, WO-88): the questions asked before it and their answers, oldest first, sent as the app sends
     /// them (see `AskCommand.earlierTurns`).
     public var earlier: [AskTurn]?
+    /// The speaker's vocabulary, as the app sends it (WO-87: a long one is cut to the terms the transcript needs, see
+    /// `VocabularyHints.forPrompt`, unless `--full-vocabulary`).
+    public var vocabulary: [String]?
     /// A question's: the longest its answer may be, in words (see `AskChecks.words`); `AskChecks.defaultMaxWords` when
     /// absent.
     public var maxWords: Int?

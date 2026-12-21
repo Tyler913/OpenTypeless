@@ -406,16 +406,20 @@ public static class CorrectionLearner
     }
 
     /// <summary>How a text sounds: each Latin word (Chinese as pinyin) reduced to its consonant sounds, Metaphone-style.</summary>
-    internal static string SoundKey(string text)
+    internal static string SoundKey(string text) => string.Concat(SoundWords(text));
+
+    /// <summary><see cref="SoundKey"/>, word by word (a Chinese character is a word of its own, by its pinyin).</summary>
+    internal static List<string> SoundWords(string text)
     {
-        var latin = Transliteration.ToLatin(text) ?? text;
+        // Plain ASCII needs no transform, and a long vocabulary is mostly that (see VocabularyHints.ForPrompt).
+        var latin = text.All(char.IsAscii) ? text : Transliteration.ToLatin(text) ?? text;
         var plain = new StringBuilder();
         foreach (var c in latin.Normalize(NormalizationForm.FormD))
         {
             if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
             plain.Append(char.IsAscii(c) && char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
         }
-        return string.Concat(plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Metaphone));
+        return plain.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(Metaphone).ToList();
     }
 
     /// <summary>A simplified Metaphone: consonant sounds of one lowercase word (vowels only at the start, as "A").</summary>

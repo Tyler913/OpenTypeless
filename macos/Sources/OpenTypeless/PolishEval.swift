@@ -63,6 +63,8 @@ enum PolishEval {
             // Every case goes through the app's own long-dictation path (`SegmentedPolish.run`: parts, the text around each,
             // per-part guards, layout again) instead of one request: eval/polish-long.json.
             let segmented = args.contains("--segmented")
+            // Every vocabulary term in the prompt, as before WO-87, to compare with the terms picked for each transcript.
+            let fullVocabulary = args.contains("--full-vocabulary")
             guard !(segmented && asks) else { throw APIError.badResponse("--segmented and --ask don't go together") }
             // Opt-in: `--key-from-keychain` (name kept from when keys lived there) uses the key saved by the app.
             let key = args.contains("--key-from-keychain")
@@ -145,6 +147,8 @@ enum PolishEval {
                             caseOptions.spokenLanguage = c.language ?? ""
                             caseOptions.strength = strength
                         }
+                        caseOptions.vocabulary = c.vocabulary ?? []
+                        caseOptions.fullVocabulary = fullVocabulary
                         let plan = try client.evaluationPlan(transcript: c.input, options: caseOptions,
                                                             promptPrice: price.0, completionPrice: price.1, providerTag: providerTag,
                                                             providerRouting: providerRouting)
@@ -271,6 +275,8 @@ enum PolishEval {
             let sorted = xs.sorted()
             return String(format: "%.2fs", sorted[min(sorted.count - 1, Int(Double(sorted.count) * p))])
         }
+        // The mean prompt per request, to compare a long vocabulary picked per transcript with `--full-vocabulary`.
+        func tokens(_ xs: [Int]) -> String { xs.isEmpty ? "-" : String(xs.reduce(0, +) / xs.count) }
         for model in models {
             let rows = results.filter { $0.model == model }
             let ttft = rows.compactMap(\.attempt.firstTokenSeconds)
@@ -279,7 +285,8 @@ enum PolishEval {
                 + " · English kept \(mean(rows.compactMap(\.latinRetention)))"
                 + " · similarity \(mean(rows.compactMap(\.similarity)))"
                 + " · first token p50 \(pct(ttft, 0.5)) p90 \(pct(ttft, 0.9))"
-                + " · total p50 \(pct(total, 0.5)) p90 \(pct(total, 0.9))")
+                + " · total p50 \(pct(total, 0.5)) p90 \(pct(total, 0.9))"
+                + " · prompt tokens \(tokens(rows.compactMap { $0.attempt.usage?.prompt_tokens }))")
         }
     }
 }

@@ -61,6 +61,80 @@ public static class VocabularyHints
     private static readonly string[] OpenAIPromptModels =
         ["openai/gpt-4o-transcribe", "openai/gpt-4o-mini-transcribe", "openai/gpt-transcribe", "openai/whisper-1"];
 
+    // MARK: The clean-up's vocabulary (WO-87)
+
+    /// <summary>
+    /// The most vocabulary terms a clean-up's prompt lists. With sync, two computers' lists can add up to a thousand
+    /// terms, some 4k tokens on every dictation, most of them for words that weren't said.
+    /// </summary>
+    public const int MaxPromptVocabulary = 150;
+    /// <summary>A term may have been heard as up to this many words ("cooper netties" for Kubernetes).</summary>
+    private const int MaxHeardWords = 4;
+
+    /// <summary>
+    /// The vocabulary a clean-up's prompt lists for this transcript: all of it, as given, up to
+    /// <see cref="MaxPromptVocabulary"/> terms, so the prompt is byte for byte what it was. A longer list is cut to that
+    /// many, kept in its own order: first the terms the transcript has (as written, run apart like "open router", or as
+    /// one of <paramref name="misheard"/>'s heard forms), then the terms that sound like some of its words
+    /// (<see cref="CorrectionLearner.SoundWords"/>), then the newest terms, the list's end, to fill it up.
+    /// </summary>
+    public static IReadOnlyList<string> ForPrompt(IReadOnlyList<string> vocabulary, string transcript,
+                                                  IReadOnlyList<Correction>? misheard = null)
+    {
+        if (vocabulary.Count <= MaxPromptVocabulary) return vocabulary;
+        var said = Compacted(transcript);
+        var heard = (misheard ?? []).Select(m => (Heard: Compacted(m.Heard), Corrected: Compacted(m.Corrected)))
+            .Where(m => m.Heard.Length > 0 && said.Contains(m.Heard, StringComparison.Ordinal))
+            .Select(m => m.Corrected).ToHashSet();
+        // Every run of up to MaxHeardWords of the transcript's words, as one sound key, by its first sound.
+        var words = CorrectionLearner.SoundWords(transcript);
+        var runs = new Dictionary<char, List<string>>();
+        for (var start = 0; start < words.Count; start++)
+        {
+            var key = "";
+            for (var end = start; end < Math.Min(start + MaxHeardWords, words.Count); end++)
+            {
+                key += words[end];
+                if (key.Length == 0) continue;
+                if (!runs.TryGetValue(key[0], out var list)) runs[key[0]] = list = [];
+                list.Add(key);
+            }
+        }
+        int Rank(string term)
+        {
+            var written = Compacted(term);
+            if (written.Length == 0) return 2;
+            if (said.Contains(written, StringComparison.Ordinal) || heard.Contains(written)) return 0;
+            var key = CorrectionLearner.SoundKey(term);
+            if (key.Length < 2 || !runs.TryGetValue(key[0], out var candidates)) return 2;
+            var allowed = key.Length / 3;
+            return candidates.Any(c => Math.Abs(c.Length - key.Length) <= allowed
+                && PolishMetrics.EditDistance(c.ToCharArray(), key.ToCharArray()) <= allowed) ? 1 : 2;
+        }
+        var ranks = vocabulary.Select(Rank).ToList();
+        var picked = new HashSet<int>();
+        for (var tier = 0; tier <= 1; tier++)
+        {
+            for (var i = 0; i < vocabulary.Count && picked.Count < MaxPromptVocabulary; i++)
+            {
+                if (ranks[i] == tier) picked.Add(i);
+            }
+        }
+        for (var i = vocabulary.Count - 1; i >= 0 && picked.Count < MaxPromptVocabulary; i--) picked.Add(i);
+        return Enumerable.Range(0, vocabulary.Count).Where(picked.Contains).Select(i => vocabulary[i]).ToList();
+    }
+
+    /// <summary>Lowercase letters and digits only, so "open router" holds "OpenRouter" and "A P I" holds "API".</summary>
+    internal static string Compacted(string text)
+    {
+        var builder = new System.Text.StringBuilder();
+        foreach (var rune in text.ToLowerInvariant().EnumerateRunes())
+        {
+            if (System.Text.Rune.IsLetter(rune) || System.Text.Rune.IsNumber(rune)) builder.Append(rune.ToString());
+        }
+        return builder.ToString();
+    }
+
     /// <summary>How this model takes hints, or null when it doesn't (as far as was measured or documented).</summary>
     public static Style? StyleFor(ProviderId provider, string model)
     {

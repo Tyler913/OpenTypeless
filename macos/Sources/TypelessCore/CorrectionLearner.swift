@@ -357,10 +357,17 @@ public enum CorrectionLearner {
     }
 
     /// How a text sounds: each Latin word (Chinese as pinyin) reduced to its consonant sounds, Metaphone-style.
-    static func soundKey(_ text: String) -> String {
-        let latin = text.applyingTransform(.toLatin, reverse: false) ?? text
-        let plain = (latin.applyingTransform(.stripDiacritics, reverse: false) ?? latin).lowercased()
-        return plain.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map { metaphone(Array($0)) }.joined()
+    static func soundKey(_ text: String) -> String { soundWords(text).joined() }
+
+    /// `soundKey`, word by word (a Chinese character is a word of its own, by its pinyin).
+    static func soundWords(_ text: String) -> [String] {
+        // Plain ASCII needs no transform, and a long vocabulary is mostly that (see `VocabularyHints.forPrompt`).
+        let plain: String
+        if text.allSatisfy(\.isASCII) { plain = text.lowercased() } else {
+            let latin = text.applyingTransform(.toLatin, reverse: false) ?? text
+            plain = (latin.applyingTransform(.stripDiacritics, reverse: false) ?? latin).lowercased()
+        }
+        return plain.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.map { metaphone(Array($0)) }
     }
 
     /// A simplified Metaphone: consonant sounds of one lowercase word (vowels only at the start, as "A").
@@ -408,7 +415,7 @@ public enum CorrectionLearner {
         return key
     }
 
-    private static func editDistance(_ x: [Character], _ y: [Character]) -> Int {
+    static func editDistance(_ x: [Character], _ y: [Character]) -> Int {
         guard !x.isEmpty, !y.isEmpty else { return max(x.count, y.count) }
         var previous = Array(0...y.count)
         for i in 1...x.count {

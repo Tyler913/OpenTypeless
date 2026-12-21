@@ -574,6 +574,11 @@ public sealed class PolishCase
     /// </summary>
     [JsonPropertyName("earlier")] public List<AskTurn>? Earlier { get; set; }
     /// <summary>
+    /// The speaker's vocabulary, as the app sends it (WO-87: a long one is cut to the terms the transcript needs, see
+    /// <see cref="VocabularyHints.ForPrompt"/>, unless <c>--full-vocabulary</c>).
+    /// </summary>
+    [JsonPropertyName("vocabulary")] public List<string>? Vocabulary { get; set; }
+    /// <summary>
     /// A question's: the longest its answer may be, in words (see <see cref="AskChecks.Words"/>);
     /// <see cref="AskChecks.DefaultMaxWords"/> when absent.
     /// </summary>

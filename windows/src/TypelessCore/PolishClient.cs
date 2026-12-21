@@ -70,7 +70,12 @@ public sealed record PolishOptions(
     /// A follow-up's earlier questions and their answers, oldest first (see <see cref="AskCommand.EarlierTurns"/>), sent
     /// before the question as the conversation so far; a question's only.
     /// </summary>
-    IReadOnlyList<AskTurn>? Earlier = null);
+    IReadOnlyList<AskTurn>? Earlier = null,
+    /// <summary>
+    /// List every vocabulary term in the prompt, however many there are, instead of the ones
+    /// <see cref="VocabularyHints.ForPrompt"/> picks for the transcript: the eval's <c>--full-vocabulary</c>, to compare the two.
+    /// </summary>
+    bool FullVocabulary = false);
 
 public static class ReasoningConfig
 {
@@ -219,6 +224,10 @@ public sealed partial class ApiClient
         return routing;
     }
 
+    /// <summary>What a request's vocabulary is picked by: the transcript, and the selection and earlier questions it's about.</summary>
+    internal static string VocabularyText(string transcript, PolishOptions options) =>
+        string.Join("\n", new[] { transcript, options.Selection ?? "" }.Concat((options.Earlier ?? []).Select(t => t.Question)));
+
     /// <summary>
     /// The system prompt and the user message a clean-up (or translation) of <paramref name="transcript"/> sends, or an edit
     /// of the options' selection by it.
@@ -228,6 +237,13 @@ public sealed partial class ApiClient
         if (options.Relayout)
         {
             return [Prompts.RelayoutSystemPrompt(options.Layout), Prompts.RelayoutUserMessage(transcript)];
+        }
+        if (!options.FullVocabulary && options.Vocabulary is { } vocabulary)
+        {
+            options = options with
+            {
+                Vocabulary = VocabularyHints.ForPrompt(vocabulary, VocabularyText(transcript, options), options.Misheard),
+            };
         }
         if (options.Ask)
         {

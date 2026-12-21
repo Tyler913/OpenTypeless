@@ -47,6 +47,58 @@ public enum VocabularyHints {
     static let maxScribeTermLength = 50
     static let scribeForbidden = Set("<>{}[]\\")
 
+    // MARK: The clean-up's vocabulary (WO-87)
+
+    /// The most vocabulary terms a clean-up's prompt lists. With sync, two computers' lists can add up to a thousand
+    /// terms, some 4k tokens on every dictation, most of them for words that weren't said.
+    static let maxPromptVocabulary = 150
+    /// A term may have been heard as up to this many words ("cooper netties" for Kubernetes).
+    static let maxHeardWords = 4
+
+    /// The vocabulary a clean-up's prompt lists for this transcript: all of it, as given, up to `maxPromptVocabulary`
+    /// terms, so the prompt is byte for byte what it was. A longer list is cut to that many, kept in its own order:
+    /// first the terms the transcript has (as written, run apart like "open router", or as one of `misheard`'s heard
+    /// forms), then the terms that sound like some of its words (`CorrectionLearner.soundWords`), then the newest terms,
+    /// the list's end, to fill it up.
+    public static func forPrompt(_ vocabulary: [String], transcript: String, misheard: [Correction] = []) -> [String] {
+        guard vocabulary.count > maxPromptVocabulary else { return vocabulary }
+        let said = compacted(transcript)
+        let heard = Set(misheard.filter { let h = compacted($0.heard); return !h.isEmpty && said.contains(h) }
+            .map { compacted($0.corrected) })
+        // Every run of up to `maxHeardWords` of the transcript's words, as one sound key, by its first sound.
+        let words = CorrectionLearner.soundWords(transcript)
+        var runs: [Character: [[Character]]] = [:]
+        for start in words.indices {
+            var key: [Character] = []
+            for word in words[start..<min(start + maxHeardWords, words.count)] {
+                key += word
+                if let first = key.first { runs[first, default: []].append(key) }
+            }
+        }
+        func rank(_ term: String) -> Int {
+            let written = compacted(term)
+            guard !written.isEmpty else { return 2 }
+            if said.contains(written) || heard.contains(written) { return 0 }
+            let key = Array(CorrectionLearner.soundKey(term))
+            guard key.count >= 2, let candidates = runs[key[0]] else { return 2 }
+            let allowed = key.count / 3
+            return candidates.contains { abs($0.count - key.count) <= allowed
+                && CorrectionLearner.editDistance($0, key) <= allowed } ? 1 : 2
+        }
+        let ranks = vocabulary.map(rank)
+        var picked = Set<Int>()
+        for tier in 0...1 {
+            for i in vocabulary.indices where ranks[i] == tier && picked.count < maxPromptVocabulary { picked.insert(i) }
+        }
+        for i in vocabulary.indices.reversed() where picked.count < maxPromptVocabulary { picked.insert(i) }
+        return vocabulary.indices.filter(picked.contains).map { vocabulary[$0] }
+    }
+
+    /// Lowercase letters and digits only, so "open router" holds "OpenRouter" and "A P I" holds "API".
+    static func compacted(_ text: String) -> String {
+        String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+    }
+
     /// How this model takes hints, or nil when it doesn't (as far as was measured or documented).
     public static func style(provider: ProviderID, model: String) -> Style? {
         let model = model.trimmingCharacters(in: .whitespaces).lowercased()

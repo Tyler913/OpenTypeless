@@ -46,6 +46,9 @@ public struct PolishOptions: Sendable {
     /// A follow-up's earlier questions and their answers, oldest first (see `AskCommand.earlierTurns`), sent before the
     /// question as the conversation so far; a question's only.
     public var earlier: [AskTurn] = []
+    /// List every vocabulary term in the prompt, however many there are, instead of the ones `VocabularyHints.forPrompt`
+    /// picks for the transcript: the eval's `--full-vocabulary`, to compare the two.
+    public var fullVocabulary = false
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -195,9 +198,14 @@ extension APIClient {
 
     /// The system prompt and the user message a clean-up (or translation) of `transcript` sends, or an edit of the
     /// options' selection by it.
-    static func polishMessages(transcript: String, options: PolishOptions) -> [String] {
-        if options.relayout {
-            return [Prompts.relayoutSystemPrompt(options.layout), Prompts.relayoutUserMessage(transcript)]
+    static func polishMessages(transcript: String, options original: PolishOptions) -> [String] {
+        if original.relayout {
+            return [Prompts.relayoutSystemPrompt(original.layout), Prompts.relayoutUserMessage(transcript)]
+        }
+        var options = original
+        if !options.fullVocabulary {
+            options.vocabulary = VocabularyHints.forPrompt(options.vocabulary, transcript: vocabularyText(transcript, options),
+                                                            misheard: options.misheard)
         }
         if options.ask {
             return [options.systemPromptOverride ?? Prompts.askSystemPrompt(
@@ -225,6 +233,11 @@ extension APIClient {
                     strength: options.strength),
                 Prompts.polishUserMessage(transcript: transcript, context: options.context, surrounding: options.surrounding,
                                           strength: options.strength)]
+    }
+
+    /// What a request's vocabulary is picked by: the transcript, and the selection and earlier questions it's about.
+    static func vocabularyText(_ transcript: String, _ options: PolishOptions) -> String {
+        ([transcript, options.selection ?? ""] + options.earlier.map(\.question)).joined(separator: "\n")
     }
 
     /// Builds the chat request body. Optional tuning parameters are only sent where they're known to

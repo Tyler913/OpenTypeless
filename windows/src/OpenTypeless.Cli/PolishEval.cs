@@ -92,6 +92,8 @@ public static class PolishEval
             // Every case goes through the app's own long-dictation path (SegmentedPolish.Run: parts, the text around each,
             // per-part guards, layout again) instead of one request: eval/polish-long.json.
             var segmented = args.Contains("--segmented");
+            // Every vocabulary term in the prompt, as before WO-87, to compare with the terms picked for each transcript.
+            var fullVocabulary = args.Contains("--full-vocabulary");
             if (segmented && asks) throw ApiException.BadResponse("--segmented and --ask don't go together");
             // Opt-in: `--key-from-credential-store` uses the key saved by the app instead of the environment.
             var key = args.Contains("--key-from-credential-store") || args.Contains("--key-from-keychain")
@@ -189,6 +191,7 @@ public static class PolishEval
                                 Translation = TranslationTarget.From(c.TranslateTo), Context = c.Context, Layout = c.TextLayout,
                                 SpokenLanguage = c.Language ?? "", Strength = strength,
                             };
+                        caseOptions = caseOptions with { Vocabulary = c.Vocabulary, FullVocabulary = fullVocabulary };
                         var plan = client.EvaluationPlan(c.Input, caseOptions, price.Prompt, price.Completion, providerTag, providerRouting);
                         if (tierThresholds.TryGetValue(model, out var threshold) && plan.InputTokenBound >= threshold)
                         {
@@ -331,6 +334,8 @@ public static class PolishEval
             var sorted = xs.Order().ToList();
             return sorted[Math.Min(sorted.Count - 1, (int)(sorted.Count * p))].ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "s";
         }
+        // The mean prompt per request, to compare a long vocabulary picked per transcript with --full-vocabulary.
+        static string Tokens(List<int> xs) => xs.Count == 0 ? "-" : (xs.Sum() / xs.Count).ToString(System.Globalization.CultureInfo.InvariantCulture);
         foreach (var model in models)
         {
             var rows = results.Where(r => r.Model == model).ToList();
@@ -340,7 +345,8 @@ public static class PolishEval
                     + $" · English kept {Mean(rows.Select(r => r.LatinRetention).OfType<double>().ToList())}"
                     + $" · similarity {Mean(rows.Select(r => r.Similarity).OfType<double>().ToList())}"
                     + $" · first token p50 {Pct(ttft, 0.5)} p90 {Pct(ttft, 0.9)}"
-                    + $" · total p50 {Pct(total, 0.5)} p90 {Pct(total, 0.9)}");
+                    + $" · total p50 {Pct(total, 0.5)} p90 {Pct(total, 0.9)}"
+                    + $" · prompt tokens {Tokens(rows.Select(r => r.Attempt.Usage?.PromptTokens).OfType<int>().ToList())}");
         }
     }
 

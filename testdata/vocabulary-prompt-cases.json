@@ -1,0 +1,29 @@
+{
+  "comment": "WO-87: VocabularyHints.forPrompt / ForPrompt on both platforms. A case's vocabulary is `before` filler terms (Filler0001, Filler0002…), then `terms`, then `after` more fillers, numbered on. `unchanged`: the list comes back as given. Otherwise it comes back with `count` terms, holding every one of `includes` and none of `excludes`, starting with `first` when given.",
+  "max": 150,
+  "cases": [
+    {"id": "short-list-unchanged", "before": 0, "terms": ["OpenRouter", "Kubernetes", "罗技"], "after": 0,
+     "transcript": "hello there", "unchanged": true},
+    {"id": "exactly-the-cap-unchanged", "before": 147, "terms": ["OpenRouter", "Kubernetes", "罗技"], "after": 0,
+     "transcript": "hello there", "unchanged": true},
+    {"id": "said-run-apart", "before": 10, "terms": ["OpenRouter"], "after": 390,
+     "transcript": "I route everything through open router now", "count": 150,
+     "includes": ["OpenRouter", "Filler0400", "Filler0252"], "excludes": ["Filler0001", "Filler0010", "Filler0251"]},
+    {"id": "spelled-out-letters", "before": 0, "terms": ["API"], "after": 300,
+     "transcript": "call the A P I twice", "count": 150, "includes": ["API"]},
+    {"id": "learned-misheard-form", "before": 0, "terms": ["Vercel"], "after": 300,
+     "misheard": [{"heard": "for sell", "corrected": "Vercel"}],
+     "transcript": "push it to for sell tonight", "count": 150, "includes": ["Vercel"]},
+    {"id": "sounds-alike", "before": 0, "terms": ["Kubernetes"], "after": 300,
+     "transcript": "we deploy on cooper netties", "count": 150, "includes": ["Kubernetes"]},
+    {"id": "chinese-as-written", "before": 0, "terms": ["飞书"], "after": 300,
+     "transcript": "我把文档发到飞书上了", "count": 150, "includes": ["飞书"]},
+    {"id": "chinese-homophone", "before": 0, "terms": ["罗技"], "after": 300,
+     "transcript": "我买了一个逻辑的鼠标", "count": 150, "includes": ["罗技"]},
+    {"id": "unsaid-old-term-left-out", "before": 0, "terms": ["Kubernetes"], "after": 400,
+     "transcript": "let's have lunch at noon", "count": 150, "excludes": ["Kubernetes"]},
+    {"id": "list-order-kept", "before": 5, "terms": ["Supabase", "Postgres"], "after": 300,
+     "transcript": "Postgres on Supabase", "count": 150, "first": ["Supabase", "Postgres", "Filler0158"],
+     "excludes": ["Filler0001"]}
+  ]
+}

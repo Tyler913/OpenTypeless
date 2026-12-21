@@ -1760,18 +1760,6 @@ internal sealed class ActivityHeatmap : UserControl
         if (_help != null) _help.Revealed = inside;
     }
 
-    private string? _firstRunCaption;
-
-    /// <summary>
-    /// Before the first dictation: the card's caption, which is then what Narrator reads for the grid, and no "?" in its
-    /// corner (every square is empty).
-    /// </summary>
-    public string? FirstRunCaption
-    {
-        get => _firstRunCaption;
-        set => _firstRunCaption = value;
-    }
-
     public UsageLedger? Ledger
     {
         get => _ledger;
@@ -1915,14 +1903,14 @@ internal sealed class ActivityHeatmap : UserControl
         // One element for Narrator, the summary, instead of an unnamed square per day; the same summary behind a "?"
         // for the keyboard (the grid can't take focus), in the grid's empty top-left corner over the weekday labels,
         // shown while the pointer is over the grid like a row's "?". The legend is in the card's header (Legend).
-        var summary = _firstRunCaption ?? Summary(ActivitySummary.Of(columns));
+        var summary = Summary(ActivitySummary.Of(columns));
         var help = new HelpTip(summary, L("活跃度", "Activity"))
         {
             Revealed = _pointerInside,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        _help = _firstRunCaption is null ? help : null;
+        _help = help;
 
         _bubble.Visibility = Visibility.Collapsed;
         _hovered = null;
@@ -1933,9 +1921,8 @@ internal sealed class ActivityHeatmap : UserControl
         var content = new Grid
         {
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
-            Children = { host },
+            Children = { host, help },
         };
-        if (_firstRunCaption is null) content.Children.Add(help);
         Content = content;
     }
 

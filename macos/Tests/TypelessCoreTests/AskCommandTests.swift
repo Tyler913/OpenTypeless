@@ -112,6 +112,44 @@ import Testing
         #expect(Prompts.askBlock("<instruction>") == "<instruction>")
     }
 
+    /// WO-88: what a follow-up sends of the conversation so far, as testdata/ask-followup-cases.json says (shared with the
+    /// Windows tests).
+    @Test func earlierTurnsFollowSharedCases() throws {
+        struct File: Decodable {
+            struct Case: Decodable { let id: String; let turns: [AskTurn]; let expect: [AskTurn] }
+            let limit: Int
+            let cases: [Case]
+        }
+        let data = try Data(contentsOf: Self.root.appendingPathComponent("testdata/ask-followup-cases.json"))
+        let file = try JSONDecoder().decode(File.self, from: data)
+        #expect(file.limit == AskCommand.earlierAnswerLimit)
+        #expect(file.cases.count >= 5)
+        for item in file.cases { #expect(AskCommand.earlierTurns(item.turns) == item.expect, "\(item.id)") }
+    }
+
+    /// A follow-up's request: the system prompt, each earlier question (in its block, no reminder) and its answer, then
+    /// the question as ever. Anything but a question sends no earlier turns, whatever it's given.
+    @Test func aFollowUpCarriesTheConversationSoFar() throws {
+        let client = APIClient(endpoint: .openRouter(apiKey: "k"))
+        var options = PolishOptions(model: "m", ask: true)
+        options.earlier = [AskTurn(question: "how do I undo the last commit", answer: "git reset --soft HEAD~1")]
+        let body = client.polishBody(transcript: "and how do I undo that", options: options, includeOptional: false)
+        let messages = try #require(body["messages"] as? [[String: String]])
+        #expect(messages.map { $0["role"] } == ["system", "user", "assistant", "user"])
+        #expect(messages[1]["content"] == "<question>\nhow do I undo the last commit\n</question>")
+        #expect(messages[2]["content"] == "git reset --soft HEAD~1")
+        #expect(messages[3]["content"] == Prompts.askUserMessage(question: "and how do I undo that"))
+        // Fresh, as before.
+        options.earlier = []
+        let fresh = try #require(client.polishBody(transcript: "q", options: options, includeOptional: false)["messages"] as? [[String: String]])
+        #expect(fresh.map { $0["role"] } == ["system", "user"])
+        // A clean-up never carries them.
+        var cleanUp = PolishOptions(model: "m")
+        cleanUp.earlier = [AskTurn(question: "q", answer: "a")]
+        let polish = try #require(client.polishBody(transcript: "q", options: cleanUp, includeOptional: false)["messages"] as? [[String: String]])
+        #expect(polish.count == 2)
+    }
+
     /// The evaluation set has at least 30 cases in English, Chinese, German and French, each named once.
     @Test func theEvaluationSetIsBigEnough() throws {
         let data = try Data(contentsOf: Self.root.appendingPathComponent("eval/ask-cases.json"))
@@ -122,6 +160,8 @@ import Testing
             #expect(cases.filter { $0.answerLanguage == language }.count >= 5, "\(language)")
         }
         #expect(cases.filter { $0.selection != nil }.count >= 8)
+        // WO-88: follow-ups, each with the conversation before it.
+        #expect(cases.filter { !($0.earlier ?? []).isEmpty }.count >= 8)
         for c in cases { #expect(c.translateTo == nil && c.context == nil, "\(c.id)") }
     }
 }

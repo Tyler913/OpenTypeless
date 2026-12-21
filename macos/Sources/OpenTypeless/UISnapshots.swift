@@ -278,6 +278,19 @@ enum UISnapshots {
         let longHost = NSHostingView(rootView: longView)
         try save(longHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: longHost.fittingSize.height),
                  to: dir.appendingPathComponent("\("hud-answer-long").png"))
+        // WO-88: a follow-up, asked while the first answer showed: the conversation's first question above it.
+        let followUp = AskCardModel()
+        followUp.followUpTo = ask.question
+        followUp.question = "And what if I already pushed it?"
+        followUp.answer = AskCardView.sampleFollowUpAnswer
+        followUp.stage = .answered
+        let followUpCard = AskCardView(model: followUp).padding(Space.l)
+        let followUpView = live ? AnyView(followUpCard) : AnyView(followUpCard.background(
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            .environment(\.controlActiveState, .key))
+        let followUpHost = NSHostingView(rootView: followUpView)
+        try save(followUpHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: followUpHost.fittingSize.height),
+                 to: dir.appendingPathComponent("\("hud-answer-followup").png"))
         if live {
             captureLiveAnswer(question: ask.question, answer: ask.answer, to: dir.appendingPathComponent("hud-answer-live.png"))
             try checkPopover(controller: controller, dir: dir)

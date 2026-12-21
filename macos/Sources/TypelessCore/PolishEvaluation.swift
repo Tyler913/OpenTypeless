@@ -410,6 +410,9 @@ public struct PolishCase: Codable, Sendable {
     public var length: [Double]?
     /// A question's (`--ask`): the text selected when it was asked, which it's about.
     public var selection: String?
+    /// A follow-up's (`--ask`, WO-88): the questions asked before it and their answers, oldest first, sent as the app sends
+    /// them (see `AskCommand.earlierTurns`).
+    public var earlier: [AskTurn]?
     /// A question's: the longest its answer may be, in words (see `AskChecks.words`); `AskChecks.defaultMaxWords` when
     /// absent.
     public var maxWords: Int?

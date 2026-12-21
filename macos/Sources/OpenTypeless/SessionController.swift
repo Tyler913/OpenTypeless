@@ -92,6 +92,12 @@ final class SessionController: ObservableObject {
     let hud = HUDController()
     /// The card above the capsule that a question's answer streams into (WO-75, see `AskCommand`).
     let askCard = AskCardController()
+    /// The questions asked one after another while the card showed (WO-88): Ask pressed while an answer is on the card
+    /// asks a follow-up, which carries them (see `AskCommand.earlierTurns`). The first question's History ID names the
+    /// conversation. Gone once a question starts with no answer on the card.
+    private var askConversation: (firstID: String, firstQuestion: String, turns: [AskTurn])?
+    /// The conversation the question being recorded goes on, taken as it started (nil for a question of its own).
+    private var askFollowsUp: (firstID: String, firstQuestion: String, turns: [AskTurn])?
     private let editWatcher = EditWatcher()
     private let settings = AppSettings.shared
     private let history = HistoryStore.shared
@@ -619,6 +625,8 @@ final class SessionController: ObservableObject {
             return
         }
 
+        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88, see below).
+        let answerShown = askCard.model.stage == .answered
         // A question's card from before goes: its Insert would now race the new dictation.
         askCard.close()
         // Whatever the user did to the previous dictation is final now.
@@ -711,9 +719,13 @@ final class SessionController: ObservableObject {
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
         let asks = mode == .ask
+        // A question asked while an answer was on the card goes on that conversation (WO-88); anything else starts afresh.
+        askFollowsUp = asks && answerShown ? askConversation : nil
+        if askFollowsUp == nil { askConversation = nil }
         if asks {
-            // Kept in History as a question, with its answer (see `AskCommand.recordMode`).
+            // Kept in History as a question, with its answer (see `AskCommand.recordMode`), and the conversation it goes on.
             self.record?.mode = AskCommand.recordMode
+            self.record?.askThread = askFollowsUp?.firstID
             if let asked = self.record { history.update(asked) }
         }
         lastError = nil
@@ -1401,7 +1413,10 @@ final class SessionController: ObservableObject {
         // Its length only: the selection stays out of the log.
         note("ask: " + (selection.map { "about a selection of \($0.count) characters" } ?? "no selection"))
 
-        askCard.begin(question: record.rawText, selectionLength: selection?.count, anchor: hud.cardAnchor)
+        let followsUp = askFollowsUp
+        if let followsUp { note("ask: a follow-up, after \(followsUp.turns.count) earlier") }
+        askCard.begin(question: record.rawText, selectionLength: selection?.count, followUpTo: followsUp?.firstQuestion,
+                      anchor: hud.cardAnchor)
         let card = askCard
         let streamed = selection
         let bar = hud.model.bar
@@ -1416,8 +1431,8 @@ final class SessionController: ObservableObject {
         }
         let polished: SegmentedPolishResult
         do {
-            polished = try await ask(record.rawText, about: selection, instructions: dictation.extraInstructions,
-                                     onPartial: partial)
+            polished = try await ask(record.rawText, about: selection, earlier: followsUp?.turns ?? [],
+                                     instructions: dictation.extraInstructions, onPartial: partial)
             ledger.add(polished)
         } catch {
             if APIError.from(error) == .cancelled || !isCurrent(generation) {
@@ -1444,6 +1459,10 @@ final class SessionController: ObservableObject {
             } else {
                 record.status = .done
                 record.answer = polished.text
+                // The next Ask while this answer shows goes on from here (WO-88).
+                let turn = AskTurn(question: record.rawText, answer: polished.text)
+                askConversation = (followsUp?.firstID ?? record.id, followsUp?.firstQuestion ?? record.rawText,
+                                   AskCommand.earlierTurns((followsUp?.turns ?? []) + [turn]))
                 // Nothing went in: the card's buttons say what happens to it (see `showAnswer`).
                 record.timing?.delivery = "answered"
                 showAnswer(polished.text, recordID: record.id)
@@ -1520,16 +1539,19 @@ final class SessionController: ObservableObject {
 
     /// The answer to `question` (about `selection`, if any), with the clean-up's provider, models and routes, and the
     /// speaker's clean-up preferences `instructions`.
-    private func ask(_ question: String, about selection: String?, instructions: String,
+    private func ask(_ question: String, about selection: String?, earlier: [AskTurn] = [], instructions: String,
                      onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
-        let primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: nil,
+        var primary = route(endpoint, model: settings.polishModel, instructions: instructions, translation: nil,
                             selection: selection, ask: true)
+        primary.options.earlier = earlier
         let backup = settings.polishBackupEndpoint.map {
-            route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil,
-                  selection: selection, ask: true)
+            var backup = route($0, model: settings.polishBackupModel, instructions: instructions, translation: nil,
+                               selection: selection, ask: true)
+            backup.options.earlier = earlier
+            return backup
         }
         return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
     }

@@ -69,6 +69,9 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var isAsk: Bool { AskCommand.isAsk(mode: mode) }
     /// The answer to a question asked by voice, as the card showed it; nil for anything else, or while it's on its way.
     var answer: String?
+    /// A follow-up's (WO-88): the ID of the first question of the conversation it went on, which History's details name;
+    /// nil for a question of its own and for anything else.
+    var askThread: String?
     /// Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.
     var isRequest: Bool { isCommand || isAsk }
 

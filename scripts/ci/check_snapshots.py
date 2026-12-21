@@ -66,7 +66,7 @@ from PIL import Image, ImageChops, ImageStat
 
 PAGES = ("home", "general", "shortcut", "providers", "models", "style", "apps", "history")
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long")
+              "answer-long", "answer-followup")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.

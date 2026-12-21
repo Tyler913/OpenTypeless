@@ -50,13 +50,14 @@ public sealed class AskCardController
     /// if any), waiting for its answer, over the capsule at <paramref name="anchor"/> (its window in physical pixels, and
     /// whether it hangs from the top of the screen); null puts it at the bottom of the screen under the mouse.
     /// </summary>
-    public void Begin(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor)
+    /// <param name="followUpTo">A follow-up's first question (WO-88), for the line above the question; null for a question of its own.</param>
+    public void Begin(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null)
     {
         _window ??= new AskCardWindow(this);
         StopWatching();
         _dismissal.Begin();
         Set(Stage.Answering);
-        _window.ShowCard(question, selectionLength, anchor);
+        _window.ShowCard(question, selectionLength, anchor, followUpTo);
     }
 
     /// <summary>The answer so far, shown as it streams in.</summary>
@@ -198,6 +199,8 @@ public sealed class AskCardWindow : Window
     private readonly StackPanel _card = new() { Width = WidthDips, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Spacing = Space.S };
     private readonly TextBlock _question = Ui.Text("", TextRole.Headline);
     private readonly TextBlock _about = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    /// <summary>A follow-up's line above the question (WO-88): the conversation's first question, in one line.</summary>
+    private readonly TextBlock _followUp = TrimAudit.Expected(Ui.Text("", TextRole.Caption, Ui.Secondary));
     private readonly StackPanel _waiting = new() { Orientation = Orientation.Horizontal, Spacing = Space.S };
     private readonly TextBlock _answer = Ui.Text("", TextRole.Body, wrap: true);
     private readonly ScrollViewer _scroll = new()
@@ -243,6 +246,9 @@ public sealed class AskCardWindow : Window
         _question.TextTrimming = TextTrimming.CharacterEllipsis;
         _question.TextWrapping = TextWrapping.Wrap;
         _question.MaxLines = 2;
+        _followUp.TextTrimming = TextTrimming.CharacterEllipsis;
+        _followUp.MaxLines = 1;
+        _followUp.Visibility = Visibility.Collapsed;
         _answer.IsTextSelectionEnabled = false;
         _scroll.Content = _answer;
         _scroll.ViewChanged += (_, e) => { if (!e.IsIntermediate) FollowScrolled(); };
@@ -269,6 +275,7 @@ public sealed class AskCardWindow : Window
         icon.Margin = new Thickness(0, 2, 0, 0);
         header.Children.Add(icon);
         var lines = new StackPanel { Spacing = 2 };
+        lines.Children.Add(_followUp);
         lines.Children.Add(_question);
         lines.Children.Add(_about);
         Grid.SetColumn(lines, 1);
@@ -322,10 +329,12 @@ public sealed class AskCardWindow : Window
     }
 
     /// <summary>Shows the card for a question, waiting for its answer, over the capsule at <paramref name="anchor"/>.</summary>
-    public void ShowCard(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor)
+    public void ShowCard(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null)
     {
         if (_language != Localization.Resolved) Build();
         _anchor = anchor;
+        _followUp.Text = followUpTo is { } first ? L($"追问：{first}", $"Following up: {first}") : "";
+        _followUp.Visibility = followUpTo is null ? Visibility.Collapsed : Visibility.Visible;
         _question.Text = question;
         _about.Text = selectionLength is { } length
             ? L($"关于选中的文字（{length} 字符）", $"About the selected text ({length} characters)")
@@ -414,6 +423,9 @@ public sealed class AskCardWindow : Window
         if (!_visible || !Win32.GetWindowRect(Hwnd, out var rect)) return false;
         return x >= rect.Left && x < rect.Right && y >= rect.Top && y < rect.Bottom;
     }
+
+    /// <summary>A follow-up's answer, for the UI snapshot of one (<c>hud-answer-followup.png</c>, WO-88). The same text as the macOS app's.</summary>
+    internal const string SampleFollowUpAnswer = "git revert HEAD\nThis adds a new commit that undoes it, so nobody's history is rewritten. Then push as usual.";
 
     /// <summary>A 30-line answer, for the UI snapshot of a long one scrolled to its end (WO-81). The same text as the macOS app's.</summary>
     internal static readonly string SampleLongAnswer = string.Join("\n", new[]

@@ -567,6 +567,12 @@ public sealed class PolishCase
     [JsonPropertyName("length")] public List<double>? Length { get; set; }
     /// <summary>A question's (<c>--ask</c>): the text selected when it was asked, which it's about.</summary>
     [JsonPropertyName("selection")] public string? Selection { get; set; }
+
+    /// <summary>
+    /// A follow-up's (<c>--ask</c>, WO-88): the questions asked before it and their answers, oldest first, sent as the app
+    /// sends them (see <see cref="AskCommand.EarlierTurns"/>).
+    /// </summary>
+    [JsonPropertyName("earlier")] public List<AskTurn>? Earlier { get; set; }
     /// <summary>
     /// A question's: the longest its answer may be, in words (see <see cref="AskChecks.Words"/>);
     /// <see cref="AskChecks.DefaultMaxWords"/> when absent.

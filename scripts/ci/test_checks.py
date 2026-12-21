@@ -197,8 +197,9 @@ class SnapshotChecks(unittest.TestCase):
         # (`providers-removed-en.png`, WO-78), 63 with a question's answer card (`hud-answer.png`, WO-75), 64 with a long
         # answer scrolled to its end (`hud-answer-long.png`, WO-81), 68 with Ask and sync switched on (WO-84: Shortcut,
         # History, General and the panel), 69 with the sync row's kept versions (`general-sync-kept-en.png`, WO-86), 70
-        # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only.
-        self.assertEqual(len(expected_files("en")), 70)
+        # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
+        # (`hud-answer-followup.png`, WO-88).
+        self.assertEqual(len(expected_files("en")), 71)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "style-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
@@ -212,7 +213,8 @@ class SnapshotChecks(unittest.TestCase):
                          expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        self.assertEqual(len(inventory("en", live=True)), 44)  # no name twice (44 with `hud-answer-live.png`, WO-90)
+        # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88).
+        self.assertEqual(len(inventory("en", live=True)), 45)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -1040,7 +1042,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 44)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 45)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

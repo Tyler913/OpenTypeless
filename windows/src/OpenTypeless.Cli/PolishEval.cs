@@ -183,7 +183,7 @@ public static class PolishEval
                         var model = models[(i + offset) % models.Count];
                         var price = prices[model];
                         var caseOptions = asks
-                            ? options[model] with { Ask = true, Selection = c.Selection }
+                            ? options[model] with { Ask = true, Selection = c.Selection, Earlier = c.Earlier }
                             : options[model] with
                             {
                                 Translation = TranslationTarget.From(c.TranslateTo), Context = c.Context, Layout = c.TextLayout,

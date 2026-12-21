@@ -319,22 +319,21 @@ import Testing
     /// And once the first answer is used, the one on its own isn't waited for.
     @Test func aPartAskedAgainWaitsForOneRequestNotTwo() async throws {
         let transcript = String(repeating: "我们把登录模块重写了一遍，然后测试也补上了。", count: 40)
-        // When each request went out, by part and by whether it carried the parts around it. Timed at the requests, not
-        // over the whole run, which also holds the guards' own work.
+        // A part's first answer comes back only once its request on its own is out (or after 5 s): asked one after the
+        // other, none would be. Not timed, since a busy runner's clock says little.
         let started = Started()
         let copying = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
             started.add(part, alone: surrounding == nil)
-            try await Task.sleep(nanoseconds: 1_000_000_000)
-            return Self.answer(part + (surrounding?.after.map { "另外，" + String($0.prefix(12)) + "部署脚本也改好了" } ?? ""))
+            if let after = surrounding?.after {
+                if !(try await started.waitForAlone(part, seconds: 5)) { started.add("too late: " + part, alone: false) }
+                return Self.answer(part + "另外，" + String(after.prefix(12)) + "部署脚本也改好了")
+            }
+            return Self.answer(part)
         }, sendsSurrounding: true)
         #expect(copying.fallbacks.isEmpty)
-        let retried = copying.parts.filter { $0.rejected != nil }.map(\.transcript)
+        let retried = copying.parts.filter { $0.rejected != nil }
         #expect(retried.count == copying.parts.count - 1)
-        for part in retried {
-            // Sent with the first, not after its second: one after the other, it would start 1 s or more later.
-            let gap = try #require(started.gap(part))
-            #expect(gap < 0.6, "\(gap)s")
-        }
+        #expect(!started.any { $0.hasPrefix("too late: ") })
         let finished = Started()
         let used = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
             try await Task.sleep(nanoseconds: surrounding == nil ? 10_000_000_000 : 200_000_000)
@@ -356,13 +355,15 @@ private final class Started: @unchecked Sendable {
         lock.withLock { items.append((part, alone, now)) }
     }
     func count(alone: Bool) -> Int { lock.withLock { items.filter { $0.alone == alone }.count } }
-    /// How long after the part's request with its neighbours the one on its own went out.
-    func gap(_ part: String) -> Double? {
-        lock.withLock {
-            guard let first = items.first(where: { $0.part == part && !$0.alone }),
-                  let alone = items.first(where: { $0.part == part && $0.alone }) else { return nil }
-            return alone.at - first.at
+    func any(_ test: (String) -> Bool) -> Bool { lock.withLock { items.contains { test($0.part) } } }
+    /// Whether the part's request on its own went out within `seconds`.
+    func waitForAlone(_ part: String, seconds: Double) async throws -> Bool {
+        let end = ProcessInfo.processInfo.systemUptime + seconds
+        while ProcessInfo.processInfo.systemUptime < end {
+            if lock.withLock({ items.contains { $0.part == part && $0.alone } }) { return true }
+            try await Task.sleep(nanoseconds: 10_000_000)
         }
+        return false
     }
 }
 

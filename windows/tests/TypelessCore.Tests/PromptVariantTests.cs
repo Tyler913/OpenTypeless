@@ -368,25 +368,22 @@ public class PromptVariantTests
     public async Task APartAskedAgainWaitsForOneRequestNotTwo()
     {
         var transcript = LongTranscript("我们把登录模块重写了一遍，然后测试也补上了。", 40);
-        // When each request went out, by part and by whether it carried the parts around it. Timed at the requests, not
-        // over the whole run, which also holds the guards' own work. As macOS.
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        var started = new System.Collections.Concurrent.ConcurrentBag<(string Part, bool Alone, double At)>();
+        // A part's first answer comes back only once its request on its own is out (or after 5 s): asked one after the
+        // other, none would be. Not timed, since a busy runner's clock says little. As macOS.
+        var alone = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var tooLate = 0;
         var copying = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
         {
-            started.Add((part, surrounding is null, clock.Elapsed.TotalSeconds));
-            await Task.Delay(1000, token);
-            return Answer(part + (surrounding?.After is { } after ? "另外，" + after[..12] + "部署脚本也改好了" : ""));
+            if (surrounding is null) alone[part] = true;
+            if (surrounding?.After is not { } after) return Answer(part);
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (!alone.ContainsKey(part) && waited.Elapsed.TotalSeconds < 5) await Task.Delay(10, token);
+            if (!alone.ContainsKey(part)) Interlocked.Increment(ref tooLate);
+            return Answer(part + "另外，" + after[..12] + "部署脚本也改好了");
         }, sendsSurrounding: true);
         Assert.Empty(copying.Fallbacks);
-        var retried = copying.Parts.Where(p => p.Rejected != null).Select(p => p.Transcript).ToList();
-        Assert.Equal(copying.Parts.Count - 1, retried.Count);
-        foreach (var part in retried)
-        {
-            // Sent with the first, not after its second: one after the other, it would start 1 s or more later.
-            var gap = started.Single(s => s.Part == part && s.Alone).At - started.Single(s => s.Part == part && !s.Alone).At;
-            Assert.True(gap < 0.6, $"{gap}s");
-        }
+        Assert.Equal(copying.Parts.Count - 1, copying.Parts.Count(p => p.Rejected != null));
+        Assert.Equal(0, tooLate);
         var finished = new System.Collections.Concurrent.ConcurrentBag<bool>();
         var used = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
         {

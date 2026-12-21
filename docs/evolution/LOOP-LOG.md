@@ -222,3 +222,13 @@ In 10 of 14 one part went in as spoken (its fillers kept) because the per-part g
 comes from the reference text around each part and its guards (on main before WO-74), not from the new split; WO-74
 merged. Open for later: a part whose answer uses the start of the next part (a correction across the seam) is taken
 for copying. Version: **3.11.0**.
+
+3.11.0 merged as PR 111 (Dec 20). Its WO-94 was the core and insert-time part only; the editor side finished after it.
+
+## 3.12.0: snippet variables in the editor
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-94 (rest) | Variables show as tokens in snippet previews; the snippet editor has a "? Variables" list; Windows editor footer wraps its duplicate-trigger warning; `style-snippets-<lang>.png`; the first crowded snippet uses `{date}`; DESIGN.md and README mention variables | UI |
+
+Version: **3.12.0** (UI addition).

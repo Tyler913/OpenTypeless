@@ -232,3 +232,20 @@ for copying. Version: **3.11.0**.
 | WO-94 (rest) | Variables show as tokens in snippet previews; the snippet editor has a "? Variables" list; Windows editor footer wraps its duplicate-trigger warning; `style-snippets-<lang>.png`; the first crowded snippet uses `{date}`; DESIGN.md and README mention variables | UI |
 
 Version: **3.12.0** (UI addition).
+
+## 3.12.1: a long dictation's part is cleaned up even when its answer leaned on the parts around it
+
+Tyler (Dec 20, after 3.11.0; built on 3.12.0): bugs and improvements are welcome again, a version at a time. First, the open item from the
+long-dictation eval: in 10 of 14 cases one part went in as spoken because its answer, given the ends of the parts around
+it as reference, was rejected (copied 7, unrelated 3, answered 1). Now such a part is asked again on its own, as parts
+were before they had a reference, and that answer goes through the guards as usual; the first one is billed with the
+rest. A correction across the seam then stays in the next part, as spoken. Both apps (`SegmentedPolish.retriedAlone` /
+`RetriedAlone`), with the tests changed to match; `--segmented` now writes each part's answer, and any set aside, to the
+private output. Tyler ran the eval on this branch (Dec 20, flash-lite, $0.06): **11 of 14 pass** (was 1 of 14).
+11 parts were asked again on their own, and none of them went in as spoken for the reference any more. Left: two
+structured-layout cases where the part asked again came back as a compact list that keeps under 55% of the words
+(summarised, the guard is right: it drops what the speaker said), and `long-en-standup` keeps a plan the speaker
+withdrew. English kept 0.958 (was 0.996): "X of f" became "X(f)", "N plus one" "N+1", which is right; before, those
+parts went in as spoken. Total p50 1.78 s (was 0.99 s): a part asked again waits for a second request. Version:
+**3.12.1** (bug fix).
+

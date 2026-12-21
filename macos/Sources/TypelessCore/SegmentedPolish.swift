@@ -11,6 +11,9 @@ public struct SegmentedPolishResult: Sendable {
         public let fallback: PolishFallback?
         /// What went wrong when no answer came back.
         public let error: APIError?
+        /// The first answer, given the parts around it, when it was unusable because of them and the part was asked again
+        /// on its own (see `SegmentedPolish.retriedAlone`); billed all the same.
+        public var rejected: HedgedPolishResult? = nil
 
         /// What this part contributes to the text.
         public var text: String { fallback == nil ? answer?.result.text ?? transcript : transcript }
@@ -32,7 +35,9 @@ public struct SegmentedPolishResult: Sendable {
     public internal(set) var earlyParts = 0
 
     /// Every answer that came back, used or not, for pricing.
-    public var answers: [HedgedPolishResult] { parts.compactMap(\.answer) + (relayout.map { [$0] } ?? []) }
+    public var answers: [HedgedPolishResult] {
+        parts.flatMap { [$0.rejected, $0.answer].compactMap { $0 } } + (relayout.map { [$0] } ?? [])
+    }
     /// The parts that go in as spoken.
     public var fallbacks: [Part] { parts.filter { $0.fallback != nil } }
     /// The model that answered (the first part's, should the backup have answered some parts).
@@ -128,6 +133,33 @@ public enum SegmentedPolish {
         let all = [context, surrounding?.before, surrounding?.after].compactMap { $0 }
             .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return all.isEmpty ? nil : all.joined(separator: "\n")
+    }
+
+    /// What, in a part's answer given the parts around it, the reference itself explains: it took their text over
+    /// (`copied`), or wrote them out too (`answered`: much longer; `unrelated`: far from the part). The eval of long
+    /// dictations (eval/polish-long.json, Dec 2026) had one part in most of them go in as spoken this way, its fillers
+    /// kept. Such a part is asked again on its own, as parts were before they had a reference: a correction across the
+    /// seam then stays in the next part, as spoken, and the part is still cleaned up. The other reasons (cut off, a
+    /// summary) have nothing to do with the reference.
+    static let retriedAlone: Set<PolishFallback> = [.copied, .answered, .unrelated]
+
+    /// How a part's answer is checked: a translation as one, a clean-up against the part and what its request carried.
+    private struct Check: Sendable {
+        let translation: TranslationTarget?
+        let vocabulary: [String]
+        let context: String?
+        let strength: PolishStrength
+
+        /// Why `answer` can't go in for part `text`, given `surrounding` as its reference, or nil when it can.
+        func unusable(_ text: String, _ answer: HedgedPolishResult, _ surrounding: SurroundingParts?) -> PolishFallback? {
+            let output = answer.result.text, truncated = answer.result.truncated
+            if let translation {
+                return Prompts.translationFallback(input: text, output: output, truncated: truncated, target: translation,
+                                                   vocabulary: vocabulary)
+            }
+            return Prompts.fallback(input: text, output: output, truncated: truncated,
+                                    context: SegmentedPolish.reference(context, surrounding), strength: strength)
+        }
     }
 
     /// The parts `transcript` is cleaned up in: itself, untouched, unless it's long. A long one is split at sentence
@@ -374,43 +406,51 @@ public enum SegmentedPolish {
         let progress = PartialProgress(count: texts.count, onChange: onPartial)
         let gate = concurrency.map { AsyncSemaphore(max(1, $0)) }
         let surroundings = texts.indices.map { sendsSurrounding ? surrounding(texts, $0) : nil }
-        let outcomes = await withTaskGroup(of: (Int, Result<HedgedPolishResult, Error>).self) { group in
+        // A part's answer, and with it whether the part was cleaned up without the parts around it, and the first answer
+        // that was set aside for that.
+        typealias Outcome = (result: Result<HedgedPolishResult, Error>, alone: Bool, rejected: HedgedPolishResult?)
+        let check = Check(translation: translation, vocabulary: vocabulary, context: context, strength: strength)
+        let outcomes = await withTaskGroup(of: (Int, Outcome).self) { group in
             for (index, text) in texts.enumerated() {
                 group.addTask {
                     await gate?.wait()
-                    let outcome: Result<HedgedPolishResult, Error>
+                    var outcome: Outcome
                     do {
                         if gate != nil, let holdWhile {
                             while holdWhile(), !Task.isCancelled { try? await Task.sleep(nanoseconds: 200_000_000) }
                         }
                         // One that waited its turn past a cancellation doesn't start at all.
                         if gate != nil { try Task.checkCancellation() }
-                        outcome = .success(try await polish(text, surroundings[index], { progress.update(index, $0) }))
+                        let answer = try await polish(text, surroundings[index], { progress.update(index, $0) })
+                        outcome = (.success(answer), surroundings[index] == nil, nil)
+                        if let around = surroundings[index], let reason = check.unusable(text, answer, around),
+                           retriedAlone.contains(reason), !Task.isCancelled {
+                            do {
+                                let alone = try await polish(text, nil, { progress.update(index, $0) })
+                                outcome = (.success(alone), true, answer)
+                            } catch {
+                                // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
+                                if APIError.from(error) == .cancelled { outcome = (.failure(error), false, answer) }
+                            }
+                        }
                     } catch {
-                        outcome = .failure(error)
+                        outcome = (.failure(error), false, nil)
                     }
                     await gate?.signal()
                     return (index, outcome)
                 }
             }
-            var collected = [Result<HedgedPolishResult, Error>?](repeating: nil, count: texts.count)
+            var collected = [Outcome?](repeating: nil, count: texts.count)
             for await (index, outcome) in group { collected[index] = outcome }
             return collected
         }
         if Task.isCancelled { throw APIError.cancelled }
         var results: [SegmentedPolishResult.Part] = []
         for (index, (text, outcome)) in zip(texts, outcomes).enumerated() {
-            switch outcome {
+            switch outcome?.result {
             case let .success(answer)?:
-                let output = answer.result.text, truncated = answer.result.truncated
-                let fallback = if let translation {
-                    Prompts.translationFallback(input: text, output: output, truncated: truncated, target: translation,
-                                                vocabulary: vocabulary)
-                } else {
-                    Prompts.fallback(input: text, output: output, truncated: truncated,
-                                     context: reference(context, surroundings[index]), strength: strength)
-                }
-                results.append(.init(transcript: text, answer: answer, fallback: fallback, error: nil))
+                let fallback = check.unusable(text, answer, outcome!.alone ? nil : surroundings[index])
+                results.append(.init(transcript: text, answer: answer, fallback: fallback, error: nil, rejected: outcome?.rejected))
             case let .failure(error)?:
                 let apiError = APIError.from(error)
                 if apiError == .cancelled { throw apiError }

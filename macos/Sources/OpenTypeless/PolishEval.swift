@@ -231,10 +231,17 @@ enum PolishEval {
         do {
             let result = try await SegmentedPolish.run(transcript: transcript, primary: route, backup: nil)
             attempt.output = result.text
-            attempt.rawOutput = result.text
+            // Each part's answer, and the one set aside when the part was asked again on its own, to read.
+            attempt.rawOutput = result.parts.enumerated().map { index, part in
+                "## part \(index + 1)" + (part.fallback.map { ", as spoken: \($0.rawValue)" } ?? "") + "\n"
+                    + (part.rejected.map { "### set aside\n\($0.result.text)\n### asked again on its own\n" } ?? "")
+                    + (part.answer?.result.text ?? "(no answer)")
+            }.joined(separator: "\n\n")
             attempt.seconds = result.totalSeconds
             attempt.firstTokenSeconds = result.firstTokenSeconds
-            attempt.provider = "\(result.parts.count) parts" + (result.relaid ? ", laid out again" : "")
+            let again = result.parts.filter { $0.rejected != nil }.count
+            attempt.provider = "\(result.parts.count) parts" + (again > 0 ? ", \(again) asked again on its own" : "")
+                + (result.relaid ? ", laid out again" : "")
             let usages = result.answers.map(\.result.usage)
             let costs = usages.map { $0.flatMap { $0.estimated ? nil : $0.cost } }
             attempt.usage = EvaluationUsage(prompt_tokens: usages.compactMap { $0?.inputTokens }.reduce(0, +),

@@ -322,11 +322,28 @@ public class PromptVariantTests
         Assert.Single(seen, s => s!.Before is null);
         Assert.Single(seen, s => s!.After is null);
         Assert.Empty(outcome.Fallbacks);
-        // An answer that took a sentence over from the part after it goes in as spoken.
+        // An answer that took a sentence over from the part after it is set aside (and billed), and the part is asked
+        // again on its own: it is still cleaned up. As macOS.
+        static HedgedPolishResult Copying(string part, SurroundingParts? surrounding) =>
+            Answer(part + (surrounding?.After is { } after ? "另外，" + after[..12] + "部署脚本也改好了" : ""));
+        var asked = new System.Collections.Concurrent.ConcurrentBag<SurroundingParts?>();
         var copied = await SegmentedPolish.RunParts(transcript, (part, surrounding, _, _) =>
-            Task.FromResult(Answer(part + (surrounding?.After is { } after ? "另外，" + after[..12] + "部署脚本也改好了" : ""))),
+        {
+            asked.Add(surrounding);
+            return Task.FromResult(Copying(part, surrounding));
+        }, sendsSurrounding: true);
+        Assert.Empty(copied.Fallbacks);
+        Assert.Equal(outcome.Text, copied.Text);
+        var retried = copied.Parts.Count(p => p.Rejected != null);
+        Assert.Equal(copied.Parts.Count - 1, retried); // the last has no part after it
+        Assert.Equal(retried, asked.Count(s => s is null));
+        Assert.Equal(copied.Parts.Count + retried, copied.Answers.Count);
+        // Asked again, it failed: the part goes in as spoken, as before.
+        var failed = await SegmentedPolish.RunParts(transcript, (part, surrounding, _, _) =>
+            surrounding is null ? throw ApiException.BadResponse("down") : Task.FromResult(Copying(part, surrounding)),
             sendsSurrounding: true);
-        Assert.Contains(copied.Fallbacks, p => p.Fallback == PolishFallback.Copied);
+        Assert.Equal(failed.Parts.Count - 1, failed.Fallbacks.Count);
+        Assert.All(failed.Fallbacks, p => Assert.Equal(PolishFallback.Copied, p.Fallback));
         // Without them, the same as before.
         var alone = await SegmentedPolish.RunParts(transcript, (part, surrounding, _, _) =>
         {

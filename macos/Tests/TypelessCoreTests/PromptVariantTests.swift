@@ -319,18 +319,50 @@ import Testing
     /// And once the first answer is used, the one on its own isn't waited for.
     @Test func aPartAskedAgainWaitsForOneRequestNotTwo() async throws {
         let transcript = String(repeating: "我们把登录模块重写了一遍，然后测试也补上了。", count: 40)
+        // When each request went out, by part and by whether it carried the parts around it. Timed at the requests, not
+        // over the whole run, which also holds the guards' own work.
+        let started = Started()
         let copying = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            started.add(part, alone: surrounding == nil)
             try await Task.sleep(nanoseconds: 1_000_000_000)
             return Self.answer(part + (surrounding?.after.map { "另外，" + String($0.prefix(12)) + "部署脚本也改好了" } ?? ""))
         }, sendsSurrounding: true)
         #expect(copying.fallbacks.isEmpty)
-        #expect(copying.totalSeconds < 1.7, "\(copying.totalSeconds)s") // one after the other: 2 s or more
+        let retried = copying.parts.filter { $0.rejected != nil }.map(\.transcript)
+        #expect(retried.count == copying.parts.count - 1)
+        for part in retried {
+            // Sent with the first, not after its second: one after the other, it would start 1 s or more later.
+            let gap = try #require(started.gap(part))
+            #expect(gap < 0.6, "\(gap)s")
+        }
+        let finished = Started()
         let used = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
             try await Task.sleep(nanoseconds: surrounding == nil ? 10_000_000_000 : 200_000_000)
+            finished.add(part, alone: surrounding == nil)
             return Self.answer(part)
         }, sendsSurrounding: true)
         #expect(used.fallbacks.isEmpty)
-        #expect(used.totalSeconds < 3, "\(used.totalSeconds)s")
+        #expect(finished.count(alone: true) == 0) // cancelled, and not waited for
+        #expect(used.totalSeconds < 9, "\(used.totalSeconds)s")
+    }
+}
+
+/// When each part's requests went out (or came back), with and without the parts around it.
+private final class Started: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [(part: String, alone: Bool, at: Double)] = []
+    func add(_ part: String, alone: Bool) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock { items.append((part, alone, now)) }
+    }
+    func count(alone: Bool) -> Int { lock.withLock { items.filter { $0.alone == alone }.count } }
+    /// How long after the part's request with its neighbours the one on its own went out.
+    func gap(_ part: String) -> Double? {
+        lock.withLock {
+            guard let first = items.first(where: { $0.part == part && !$0.alone }),
+                  let alone = items.first(where: { $0.part == part && $0.alone }) else { return nil }
+            return alone.at - first.at
+        }
     }
 }
 

@@ -368,20 +368,35 @@ public class PromptVariantTests
     public async Task APartAskedAgainWaitsForOneRequestNotTwo()
     {
         var transcript = LongTranscript("我们把登录模块重写了一遍，然后测试也补上了。", 40);
+        // When each request went out, by part and by whether it carried the parts around it. Timed at the requests, not
+        // over the whole run, which also holds the guards' own work. As macOS.
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var started = new System.Collections.Concurrent.ConcurrentBag<(string Part, bool Alone, double At)>();
         var copying = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
         {
+            started.Add((part, surrounding is null, clock.Elapsed.TotalSeconds));
             await Task.Delay(1000, token);
             return Answer(part + (surrounding?.After is { } after ? "另外，" + after[..12] + "部署脚本也改好了" : ""));
         }, sendsSurrounding: true);
         Assert.Empty(copying.Fallbacks);
-        Assert.True(copying.TotalSeconds < 1.7, $"{copying.TotalSeconds}s"); // one after the other: 2 s or more
+        var retried = copying.Parts.Where(p => p.Rejected != null).Select(p => p.Transcript).ToList();
+        Assert.Equal(copying.Parts.Count - 1, retried.Count);
+        foreach (var part in retried)
+        {
+            // Sent with the first, not after its second: one after the other, it would start 1 s or more later.
+            var gap = started.Single(s => s.Part == part && s.Alone).At - started.Single(s => s.Part == part && !s.Alone).At;
+            Assert.True(gap < 0.6, $"{gap}s");
+        }
+        var finished = new System.Collections.Concurrent.ConcurrentBag<bool>();
         var used = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
         {
             await Task.Delay(surrounding is null ? 10_000 : 200, token);
+            finished.Add(surrounding is null);
             return Answer(part);
         }, sendsSurrounding: true);
         Assert.Empty(used.Fallbacks);
-        Assert.True(used.TotalSeconds < 3, $"{used.TotalSeconds}s");
+        Assert.DoesNotContain(true, finished); // cancelled, and not waited for
+        Assert.True(used.TotalSeconds < 9, $"{used.TotalSeconds}s");
     }
 
     [Fact]

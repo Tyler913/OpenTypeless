@@ -9,7 +9,7 @@ final class EarlyPolishServer: URLProtocol {
     nonisolated(unsafe) static var latency = 0.0
     nonisolated(unsafe) static var capacity: Int?
     nonisolated(unsafe) static var active = 0
-    nonisolated(unsafe) static var waiting: [() -> Void] = []
+    nonisolated(unsafe) static var waiting: [(request: ObjectIdentifier, start: () -> Void)] = []
     nonisolated(unsafe) static var received: [String] = []
     nonisolated(unsafe) static var answered: [String] = []
     nonisolated(unsafe) static var cancelledRequests: [String] = []
@@ -59,6 +59,12 @@ final class EarlyPolishServer: URLProtocol {
             guard !self.finished, !self.cancelled else { return nil }
             self.cancelled = true
             Self.cancelledRequests.append(self.transcript)
+            // Still waiting for a place: it leaves the queue and frees none.
+            if let queued = Self.waiting.firstIndex(where: { $0.request == ObjectIdentifier(self) }) {
+                Self.waiting.remove(at: queued)
+                self.holdsSlot = false
+                return nil
+            }
             return self.releaseSlot()
         }
         next?()
@@ -71,7 +77,7 @@ final class EarlyPolishServer: URLProtocol {
         Self.active -= 1
         guard !Self.waiting.isEmpty else { return nil }
         Self.active += 1
-        return Self.waiting.removeFirst()
+        return Self.waiting.removeFirst().start
     }
 
     override func startLoading() {
@@ -100,7 +106,7 @@ final class EarlyPolishServer: URLProtocol {
             Self.received.append(transcript)
             self.holdsSlot = true
             if let capacity = Self.capacity, Self.active >= capacity {
-                Self.waiting.append(begin)
+                Self.waiting.append((ObjectIdentifier(self), begin))
                 return false
             }
             Self.active += 1

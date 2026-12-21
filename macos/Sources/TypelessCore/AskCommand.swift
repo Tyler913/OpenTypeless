@@ -23,9 +23,6 @@ public enum AskCommand {
     /// How many lines tall it grows to with a longer answer; past that, it scrolls through the whole answer.
     public static let maxLines = 12
 
-    /// The longest selection a question can be about, in characters (as Swift counts them): the same as an edit's.
-    public static var maxSelectionCharacters: Int { SelectionCommand.maxCharacters }
-
     /// Why an answer can't be shown, or nil when it can: only an empty one. A refusal or a cut-off answer is still shown,
     /// since nothing goes anywhere until the user says so.
     public static func fallback(output: String) -> PolishFallback? {

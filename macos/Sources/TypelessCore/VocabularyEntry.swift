@@ -48,8 +48,6 @@ public struct VocabularyEntry: Sendable, Equatable {
         term = trimmed
     }
 
-    public var isPair: Bool { heard != nil }
-
     /// The entry as it's stored and shown: "TypeList → Typeless", or the term.
     public var text: String { heard.map { "\($0) → \(term)" } ?? term }
 

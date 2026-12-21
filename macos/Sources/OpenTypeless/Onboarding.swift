@@ -37,10 +37,10 @@ enum Onboarding {
     /// The providers offered, recommended first. Each of them does both steps; the rest are in Settings → Providers.
     static let providers: [ProviderID] = [.openrouter, .openai, .groq, .siliconflow]
 
-    /// With an OpenRouter key: Microsoft MAI-Transcribe for speech-to-text, Gemini 3.1 Flash Lite (the fastest
-    /// clean-up model in eval/README.md) for clean-up.
+    /// The provider's own defaults, the same ones Settings starts from (with an OpenRouter key: Microsoft
+    /// MAI-Transcribe for speech-to-text, Gemini 3.1 Flash Lite for clean-up).
     static func models(for id: ProviderID) -> (stt: String, chat: String) {
-        id == .openrouter ? ("microsoft/mai-transcribe-2", "google/gemini-3.1-flash-lite") : (id.defaultSTTModel, id.defaultChatModel)
+        (id.defaultSTTModel, id.defaultChatModel)
     }
 
     /// Uses this provider and key for both speech-to-text and clean-up.

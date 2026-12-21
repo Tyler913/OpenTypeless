@@ -9076,6 +9076,33 @@ extension Translations {
     "ru": "где останется курсор",
     "fr": "où le curseur reste",
     "de": "wo der Cursor stehen bleibt"
+  },
+  "Follow-up": {
+    "ja": "フォローアップ",
+    "ko": "후속 질문",
+    "es": "Seguimiento",
+    "pt": "Pergunta seguinte",
+    "ru": "Уточнение",
+    "fr": "Question de suivi",
+    "de": "Rückfrage"
+  },
+  "Follow-up to: {0}": {
+    "ja": "フォローアップ：{0}",
+    "ko": "후속 질문: {0}",
+    "es": "Seguimiento de: {0}",
+    "pt": "Seguimento de: {0}",
+    "ru": "Уточнение к: {0}",
+    "fr": "Suite de : {0}",
+    "de": "Rückfrage zu: {0}"
+  },
+  "Following up: {0}": {
+    "ja": "続けて質問：{0}",
+    "ko": "이어서 질문: {0}",
+    "es": "Continuando: {0}",
+    "pt": "Continuando: {0}",
+    "ru": "Продолжение: {0}",
+    "fr": "Suite : {0}",
+    "de": "Weiter zu: {0}"
   }
 }
 

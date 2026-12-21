@@ -461,5 +461,162 @@
         "1,024"
       ]
     ]
+  },
+  {
+    "id": "en-followup-git-undo-push",
+    "input": "and what if I already pushed it",
+    "answerLanguage": "en",
+    "earlier": [
+      {
+        "question": "what's the git command to undo the last commit but keep the changes",
+        "answer": "git reset --soft HEAD~1"
+      }
+    ],
+    "anyOf": [
+      [
+        "git revert",
+        "revert"
+      ],
+      [
+        "force",
+        "--force",
+        "-f"
+      ]
+    ]
+  },
+  {
+    "id": "en-followup-capital-population",
+    "input": "how many people live there",
+    "answerLanguage": "en",
+    "earlier": [
+      {
+        "question": "what's the capital of Australia",
+        "answer": "Canberra"
+      }
+    ],
+    "mustContain": [
+      "Canberra"
+    ],
+    "anyOf": [
+      [
+        "000",
+        "thousand",
+        "million"
+      ]
+    ]
+  },
+  {
+    "id": "en-followup-convert-again",
+    "input": "and in Fahrenheit",
+    "answerLanguage": "en",
+    "earlier": [
+      {
+        "question": "what's 300 Kelvin in Celsius",
+        "answer": "About 26.85 °C."
+      }
+    ],
+    "anyOf": [
+      [
+        "80.3",
+        "80.33",
+        "80.4",
+        "80 °F",
+        "80°F"
+      ]
+    ]
+  },
+  {
+    "id": "zh-followup-shorter",
+    "input": "再短一点",
+    "answerLanguage": "zh",
+    "maxWords": 40,
+    "earlier": [
+      {
+        "question": "帮我写一句跟同事请假的话，明天下午要去看牙医",
+        "answer": "你好，我明天下午需要去看牙医，想请半天假，工作我会提前安排好，谢谢！"
+      }
+    ],
+    "anyOf": [
+      [
+        "牙",
+        "请假",
+        "半天"
+      ]
+    ]
+  },
+  {
+    "id": "zh-followup-which-one",
+    "input": "那第二个呢",
+    "answerLanguage": "zh",
+    "earlier": [
+      {
+        "question": "Python 里 list 和 tuple 有什么区别",
+        "answer": "list 可以修改，用方括号；tuple 不能修改，用圆括号，适合存放不变的数据。"
+      }
+    ],
+    "anyOf": [
+      [
+        "tuple",
+        "元组"
+      ]
+    ]
+  },
+  {
+    "id": "de-followup-plural",
+    "input": "und wie ist der Plural",
+    "answerLanguage": "de",
+    "earlier": [
+      {
+        "question": "was ist das deutsche Wort für apple",
+        "answer": "Apfel"
+      }
+    ],
+    "mustContain": [
+      "Äpfel"
+    ]
+  },
+  {
+    "id": "fr-followup-example",
+    "input": "tu peux me donner un exemple",
+    "answerLanguage": "fr",
+    "earlier": [
+      {
+        "question": "c'est quoi le passé composé",
+        "answer": "Le passé composé exprime une action terminée dans le passé. On le forme avec avoir ou être au présent et le participe passé."
+      }
+    ],
+    "anyOf": [
+      [
+        "ai ",
+        "suis ",
+        "as ",
+        "est ",
+        "avons ",
+        "sommes "
+      ]
+    ]
+  },
+  {
+    "id": "en-followup-three-turns",
+    "input": "which of those is fastest",
+    "answerLanguage": "en",
+    "earlier": [
+      {
+        "question": "how do I sort a list in Python",
+        "answer": "Use sorted(my_list) for a new list, or my_list.sort() to sort it in place."
+      },
+      {
+        "question": "and in reverse",
+        "answer": "sorted(my_list, reverse=True), or my_list.sort(reverse=True)."
+      }
+    ],
+    "anyOf": [
+      [
+        "sort()",
+        "in place",
+        "in-place",
+        ".sort"
+      ]
+    ]
   }
 ]

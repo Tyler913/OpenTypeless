@@ -65,7 +65,12 @@ public sealed record PolishOptions(
     /// Answer the transcript, a question asked by voice, instead of cleaning it up (see <see cref="Prompts.AskSystemPrompt"/>);
     /// about <see cref="Selection"/> when there is one, which an edit would rewrite instead.
     /// </summary>
-    bool Ask = false);
+    bool Ask = false,
+    /// <summary>
+    /// A follow-up's earlier questions and their answers, oldest first (see <see cref="AskCommand.EarlierTurns"/>), sent
+    /// before the question as the conversation so far; a question's only.
+    /// </summary>
+    IReadOnlyList<AskTurn>? Earlier = null);
 
 public static class ReasoningConfig
 {
@@ -270,11 +275,10 @@ public sealed partial class ApiClient
         {
             ["model"] = options.Model,
             ["stream"] = true,
-            ["messages"] = new JsonArray
-            {
-                new JsonObject { ["role"] = "system", ["content"] = messages[0] },
-                new JsonObject { ["role"] = "user", ["content"] = messages[1] },
-            },
+            ["messages"] = new JsonArray(
+                [new JsonObject { ["role"] = "system", ["content"] = messages[0] },
+                 .. EarlierMessages(options),
+                 new JsonObject { ["role"] = "user", ["content"] = messages[1] }]),
         };
         var provider = Endpoint.Id;
         // Anthropic's API needs a limit on every request, the bare one included.
@@ -304,6 +308,18 @@ public sealed partial class ApiClient
     /// Room for the answer: three tokens a character of what is to be rewritten (the transcript, or an edit's selection,
     /// which can be long and come back longer still: "translate this into Japanese"), within what models can write.
     /// </summary>
+    /// <summary>
+    /// A follow-up's conversation so far, as the turns before its question: each earlier question as the user's (in its
+    /// block, without the reminder the question itself gets) and its answer as the assistant's. None for anything else.
+    /// As macOS.
+    /// </summary>
+    internal static IEnumerable<JsonNode> EarlierMessages(PolishOptions options) =>
+        !options.Ask ? [] : AskCommand.EarlierTurns(options.Earlier ?? []).SelectMany(turn => new JsonNode[]
+        {
+            new JsonObject { ["role"] = "user", ["content"] = Prompts.AskEarlierQuestion(turn.Question) },
+            new JsonObject { ["role"] = "assistant", ["content"] = turn.Answer },
+        });
+
     internal static int MaxTokens(string transcript, PolishOptions options)
     {
         // An answer is short unless asked for more ("write an email"), but never in proportion to the question.

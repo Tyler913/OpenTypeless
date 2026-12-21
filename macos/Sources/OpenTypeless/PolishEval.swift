@@ -137,6 +137,7 @@ enum PolishEval {
                         if asks {
                             caseOptions.ask = true
                             caseOptions.selection = c.selection
+                            caseOptions.earlier = c.earlier ?? []
                         } else {
                             caseOptions.translation = c.translateTo.flatMap { TranslationTarget($0) }
                             caseOptions.context = c.context

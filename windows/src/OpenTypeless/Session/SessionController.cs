@@ -106,6 +106,16 @@ public sealed partial class SessionController
     public HudController Hud { get; } = new();
     /// <summary>The card above the capsule that a question's answer streams into (WO-75, see <see cref="AskCommand"/>).</summary>
     public AskCardController AskCard { get; } = new();
+
+    /// <summary>
+    /// The questions asked one after another while the card showed (WO-88): Ask pressed while an answer is on the card
+    /// asks a follow-up, which carries them (see <see cref="AskCommand.EarlierTurns"/>). The first question's History ID
+    /// names the conversation. Gone once a question starts with no answer on the card. As macOS.
+    /// </summary>
+    private (string FirstId, string FirstQuestion, IReadOnlyList<AskTurn> Turns)? _askConversation;
+
+    /// <summary>The conversation the question being recorded goes on, taken as it started (null for a question of its own).</summary>
+    private (string FirstId, string FirstQuestion, IReadOnlyList<AskTurn> Turns)? _askFollowsUp;
     private readonly EditWatcher _editWatcher = new();
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -691,6 +701,8 @@ public sealed partial class SessionController
             return;
         }
 
+        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88, see below).
+        var answerShown = AskCard.Current == AskCardController.Stage.Answered;
         // A question's card from before goes: its Insert would now race the new dictation.
         AskCard.Close();
         // Whatever the user did to the previous dictation is final now.
@@ -780,10 +792,14 @@ public sealed partial class SessionController
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
         var asks = Mode == RecordingMode.Ask;
+        // A question asked while an answer was on the card goes on that conversation (WO-88); anything else starts afresh.
+        _askFollowsUp = asks && answerShown ? _askConversation : null;
+        if (_askFollowsUp is null) _askConversation = null;
         if (asks)
         {
-            // Kept in History as a question, with its answer (see AskCommand.RecordMode).
+            // Kept in History as a question, with its answer (see AskCommand.RecordMode), and the conversation it goes on.
             record.Mode = AskCommand.RecordMode;
+            record.AskThread = _askFollowsUp?.FirstId;
             _history.Update(record);
         }
         LastError = null;
@@ -1556,7 +1572,9 @@ public sealed partial class SessionController
         // Its length only: the selection stays out of the log.
         Note(selection is null ? "ask: no selection" : $"ask: about a selection of {record.SelectionLength} characters");
 
-        AskCard.Begin(record.RawText, record.SelectionLength, Hud.CardAnchor);
+        var followsUp = _askFollowsUp;
+        if (followsUp is { } earlier) Note($"ask: a follow-up, after {earlier.Turns.Count} earlier");
+        AskCard.Begin(record.RawText, record.SelectionLength, Hud.CardAnchor, followsUp?.FirstQuestion);
         var progress = Hud.Model.Progress;
         var card = AskCard;
         Action<string> partial = text =>
@@ -1572,7 +1590,7 @@ public sealed partial class SessionController
         SegmentedPolishResult polished;
         try
         {
-            polished = await Ask(record.RawText, selection, dictation.ExtraInstructions, partial, token);
+            polished = await Ask(record.RawText, selection, dictation.ExtraInstructions, partial, token, followsUp?.Turns);
             ledger.Add(polished);
         }
         catch (Exception error)
@@ -1601,6 +1619,10 @@ public sealed partial class SessionController
             {
                 record.Status = DictationStatus.Done;
                 record.Answer = polished.Text;
+                // The next Ask while this answer shows goes on from here (WO-88).
+                var turn = new AskTurn(record.RawText, polished.Text);
+                _askConversation = (followsUp?.FirstId ?? record.Id, followsUp?.FirstQuestion ?? record.RawText,
+                                    AskCommand.EarlierTurns([.. followsUp?.Turns ?? [], turn]));
                 // Nothing went in: the card's buttons say what happens to it (see ShowAnswer).
                 if (record.Timing != null) record.Timing.Delivery = "answered";
                 ShowAnswer(polished.Text, record.Id);
@@ -1687,16 +1709,18 @@ public sealed partial class SessionController
     /// models and routes, and the speaker's clean-up preferences <paramref name="instructions"/>.
     /// </summary>
     private async Task<SegmentedPolishResult> Ask(string question, string? selection, string instructions, Action<string>? onPartial,
-                                                  CancellationToken token)
+                                                  CancellationToken token, IReadOnlyList<AskTurn>? earlier = null)
     {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
         var primary = Route(endpoint, _settings.PolishModel, instructions, null, selection: selection, ask: true);
+        primary = primary with { Options = primary.Options with { Earlier = earlier } };
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
             ? Route(backupEndpoint, _settings.PolishBackupModel, instructions, null, selection: selection, ask: true)
             : null;
+        if (backup != null) backup = backup with { Options = backup.Options with { Earlier = earlier } };
         return await AskCommand.Run(question, primary, backup, onPartial, token);
     }
 

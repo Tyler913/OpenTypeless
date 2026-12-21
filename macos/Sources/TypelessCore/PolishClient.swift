@@ -43,6 +43,9 @@ public struct PolishOptions: Sendable {
     /// Answer the transcript, a question asked by voice, instead of cleaning it up (see `Prompts.askSystemPrompt`); about
     /// `selection` when there is one, which an edit would rewrite instead.
     public var ask: Bool
+    /// A follow-up's earlier questions and their answers, oldest first (see `AskCommand.earlierTurns`), sent before the
+    /// question as the conversation so far; a question's only.
+    public var earlier: [AskTurn] = []
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -232,10 +235,9 @@ extension APIClient {
         var body: [String: Any] = [
             "model": options.model,
             "stream": true,
-            "messages": [
-                ["role": "system", "content": messages[0]],
-                ["role": "user", "content": messages[1]],
-            ],
+            "messages": [["role": "system", "content": messages[0]]]
+                + Self.earlierMessages(options)
+                + [["role": "user", "content": messages[1]]],
         ]
         let provider = endpoint.id
         // Anthropic's API needs a limit on every request, the bare one included.
@@ -255,6 +257,16 @@ extension APIClient {
             body["stream_options"] = ["include_usage": true]
         }
         return body
+    }
+
+    /// A follow-up's conversation so far, as the turns before its question: each earlier question as the user's (in its
+    /// block, without the reminder the question itself gets) and its answer as the assistant's. None for anything else.
+    static func earlierMessages(_ options: PolishOptions) -> [[String: String]] {
+        guard options.ask else { return [] }
+        return AskCommand.earlierTurns(options.earlier).flatMap { turn in
+            [["role": "user", "content": Prompts.askEarlierQuestion(turn.question)],
+             ["role": "assistant", "content": turn.answer]]
+        }
     }
 
     /// Room for the answer: three tokens a character of what is to be rewritten (the transcript, or an edit's selection,

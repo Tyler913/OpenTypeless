@@ -21,6 +21,8 @@ final class AskCardModel: ObservableObject {
     @Published var answer = ""
     /// The selection's length when the question was about one, for the line under the question.
     @Published var selectionLength: Int?
+    /// A follow-up's first question (WO-88), for the line above the question; nil for a question of its own.
+    @Published var followUpTo: String?
     /// The card hangs below the capsule (at the top of the screen, or under the text cursor) rather than above it.
     @Published var growsDown = false
     /// A long answer shows its end rather than its start: for the UI snapshot of one scrolled to the end only.
@@ -65,10 +67,12 @@ final class AskCardController {
 
     /// Shows the card for `question` (about a selection of `selectionLength` characters, if any), waiting for its answer,
     /// over the capsule whose panel is at `anchor`.
-    func begin(question: String, selectionLength: Int?, anchor: (frame: NSRect, growsDown: Bool)?) {
+    func begin(question: String, selectionLength: Int?, followUpTo: String? = nil,
+               anchor: (frame: NSRect, growsDown: Bool)?) {
         model.question = question
         model.answer = ""
         model.selectionLength = selectionLength
+        model.followUpTo = followUpTo
         model.followsEnd = true
         model.growsDown = anchor?.growsDown ?? false
         self.anchor = anchor
@@ -255,6 +259,10 @@ struct AskCardView: View {
         "29. Set the alarm.", "30. Lock the door behind you.",
     ].joined(separator: "\n")
 
+    /// A follow-up's answer, for the UI snapshot of one (`hud-answer-followup.png`, WO-88). The same text as the Windows
+    /// app's.
+    static let sampleFollowUpAnswer = "git revert HEAD\nThis adds a new commit that undoes it, so nobody's history is rewritten. Then push as usual."
+
     /// The answer's line height at 13 pt, for its place's height: 3 lines at least, 12 at most (`AskCommand`).
     static let lineHeight: CGFloat = 17
 
@@ -279,6 +287,15 @@ struct AskCardView: View {
                 .foregroundStyle(Brand.ink)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
+                // A follow-up (WO-88): which conversation it goes on, in a line of its own above the question.
+                if let first = model.followUpTo {
+                    Text(L("追问：\(first)", "Following up: \(first)"))
+                        .textStyle(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .fitProbe(L("追问：\(first)", "Following up: \(first)"), .caption, expected: true)
+                }
                 // Up to 2 lines (WO-90): the question is what tells the user which answer this is. Only a question
                 // longer than that is cut.
                 Text(model.question)

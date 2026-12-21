@@ -141,6 +141,26 @@ public enum AskCommand {
             || (0xFF00...0xFFEF).contains(scalar)
     }
 
+    // MARK: Follow-ups
+
+    /// How many earlier questions a follow-up carries at most (WO-88): the newest ones.
+    public static let maxEarlierTurns = 3
+    /// How long an earlier answer is when a follow-up carries it, at most, in characters (as Swift counts them).
+    public static let earlierAnswerLimit = 2000
+
+    /// What a follow-up sends of the conversation so far: the newest `maxEarlierTurns` turns, oldest first, each answer
+    /// cut to `earlierAnswerLimit` (with "…"), and none whose question or answer is empty. The same as the Windows app's,
+    /// with shared cases in `testdata/ask-followup-cases.json`.
+    public static func earlierTurns(_ turns: [AskTurn]) -> [AskTurn] {
+        turns.filter { !$0.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && !$0.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .suffix(maxEarlierTurns)
+            .map { turn in
+                guard turn.answer.count > earlierAnswerLimit else { return turn }
+                return AskTurn(question: turn.question, answer: String(turn.answer.prefix(earlierAnswerLimit)) + "…")
+            }
+    }
+
     // MARK: Running the question
 
     /// The answer to `question`, about the routes' selection (their options' `selection`) when there is one: in one
@@ -180,6 +200,17 @@ public enum AskCommand {
         return SegmentedPolishResult(text: unusable == nil ? answer.result.text : "", parts: [part],
                                      firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// One question asked by voice and the answer it got: a follow-up carries the ones before it (see `AskCommand.earlierTurns`).
+public struct AskTurn: Sendable, Equatable, Codable {
+    public var question: String
+    public var answer: String
+
+    public init(question: String, answer: String) {
+        self.question = question
+        self.answer = answer
     }
 }
 

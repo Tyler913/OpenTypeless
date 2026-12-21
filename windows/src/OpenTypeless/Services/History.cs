@@ -127,6 +127,12 @@ public sealed class DictationRecord
     /// <summary>The answer to a question asked by voice, as the card showed it; null for anything else.</summary>
     [JsonPropertyName("answer")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Answer { get; set; }
 
+    /// <summary>
+    /// A follow-up's (WO-88): the ID of the first question of the conversation it went on, which History's details name;
+    /// null for a question of its own and for anything else. As macOS.
+    /// </summary>
+    [JsonPropertyName("askThread")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AskThread { get; set; }
+
     /// <summary>Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.</summary>
     [JsonIgnore] public bool IsRequest => IsCommand || IsAsk;
 

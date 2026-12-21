@@ -1246,6 +1246,15 @@ private struct HistoryDetail: View {
             } else {
                 chips.append((L("提问", "Question"), "questionmark.bubble"))
             }
+            // A follow-up (WO-88): the conversation's first question, while History still has it.
+            if let thread = record.askThread {
+                if let first = HistoryStore.shared.records.first(where: { $0.id == thread }) {
+                    let question = first.rawText.count > 40 ? String(first.rawText.prefix(40)) + "…" : first.rawText
+                    chips.append((L("追问：\(question)", "Follow-up to: \(question)"), "bubble.left.and.bubble.right"))
+                } else {
+                    chips.append((L("追问", "Follow-up"), "bubble.left.and.bubble.right"))
+                }
+            }
         }
         if let profile = record.profileName { chips.append((profile, "app.badge")) }
         if let kind = record.recommendation.flatMap(AppCategory.init(rawValue:)) {

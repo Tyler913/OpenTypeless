@@ -142,6 +142,31 @@ public static class AskCommand
     private static bool IsWide(char c) =>
         c is >= '\u3040' and <= '\u30FF' or >= '\u4E00' and <= '\u9FFF' or >= '\uAC00' and <= '\uD7AF' or >= '\uFF00' and <= '\uFFEF';
 
+    // MARK: - Follow-ups
+
+    /// <summary>How many earlier questions a follow-up carries at most (WO-88): the newest ones.</summary>
+    public const int MaxEarlierTurns = 3;
+
+    /// <summary>How long an earlier answer is when a follow-up carries it, at most, in characters as Swift counts them (text elements).</summary>
+    public const int EarlierAnswerLimit = 2000;
+
+    /// <summary>
+    /// What a follow-up sends of the conversation so far: the newest <see cref="MaxEarlierTurns"/> turns, oldest first, each
+    /// answer cut to <see cref="EarlierAnswerLimit"/> (with "…"), and none whose question or answer is empty. The same as
+    /// the macOS app's, with shared cases in <c>testdata/ask-followup-cases.json</c>.
+    /// </summary>
+    public static IReadOnlyList<AskTurn> EarlierTurns(IEnumerable<AskTurn> turns)
+    {
+        var kept = turns.Where(t => !string.IsNullOrWhiteSpace(t.Question) && !string.IsNullOrWhiteSpace(t.Answer)).ToList();
+        return kept.Skip(Math.Max(0, kept.Count - MaxEarlierTurns)).Select(turn =>
+        {
+            var info = new System.Globalization.StringInfo(turn.Answer);
+            return info.LengthInTextElements <= EarlierAnswerLimit
+                ? turn
+                : turn with { Answer = info.SubstringByTextElements(0, EarlierAnswerLimit) + "…" };
+        }).ToList();
+    }
+
     // MARK: - Running the question
 
     /// <summary>
@@ -192,6 +217,11 @@ public static class AskCommand
 /// beyond the strings a case names: plain text, brief unless asked for more, no preamble, sign-off or refusal. The same as
 /// the macOS app's.
 /// </summary>
+/// <summary>One question asked by voice and the answer it got: a follow-up carries the ones before it (see <see cref="AskCommand.EarlierTurns"/>).</summary>
+public sealed record AskTurn(
+    [property: System.Text.Json.Serialization.JsonPropertyName("question")] string Question,
+    [property: System.Text.Json.Serialization.JsonPropertyName("answer")] string Answer);
+
 public static class AskChecks
 {
     /// <summary>The longest answer, in words, unless a case allows more (<see cref="PolishCase.MaxWords"/>): the prompt asks for about 60.</summary>

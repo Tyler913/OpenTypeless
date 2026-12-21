@@ -249,3 +249,14 @@ withdrew. English kept 0.958 (was 0.996): "X of f" became "X(f)", "N plus one" "
 parts went in as spoken. Total p50 1.78 s (was 0.99 s): a part asked again waits for a second request. Version:
 **3.12.1** (bug fix).
 
+## 3.13.0: ask a follow-up
+
+WO-88 (round 15). Ask pressed while an answer is on the card asks a follow-up: the request carries the conversation so
+far (the newest 3 questions and answers, each answer cut at 2,000 characters, `AskCommand.earlierTurns` with shared
+cases in `testdata/ask-followup-cases.json`) as earlier user and assistant turns before the question as ever. Asked with
+no answer on the card, it starts afresh. The card shows "Following up: <first question>" above the question, and History
+gives each follow-up a "Follow-up to: <first question>" chip (`askThread`, the first question's ID). The system prompt is
+unchanged; an earlier question goes in its block without the reminder (`Prompts.askEarlierQuestion`). `eval/ask-cases.json`
+gains 8 follow-ups (en, zh, de, fr; one with two turns before it), run with `--ask`; `hud-answer-followup.png` on both
+apps. Version: **3.13.0** (feature).
+

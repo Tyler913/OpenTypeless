@@ -135,6 +135,46 @@ public class AskCommandTests
     }
 
     /// <summary>The evaluation set has at least 30 cases in English, Chinese, German and French, each named once.</summary>
+    /// <summary>
+    /// WO-88: what a follow-up sends of the conversation so far, as testdata/ask-followup-cases.json says (shared with the
+    /// macOS tests).
+    /// </summary>
+    [Fact]
+    public void EarlierTurnsFollowSharedCases()
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(TestsFolder(), "..", "..", "..", "testdata", "ask-followup-cases.json")))!;
+        Assert.Equal(AskCommand.EarlierAnswerLimit, (int)file["limit"]!);
+        var cases = file["cases"]!.AsArray();
+        Assert.True(cases.Count >= 5);
+        static List<AskTurn> Turns(JsonNode node) =>
+            node.AsArray().Select(t => new AskTurn((string)t!["question"]!, (string)t["answer"]!)).ToList();
+        foreach (var node in cases)
+        {
+            var actual = AskCommand.EarlierTurns(Turns(node!["turns"]!));
+            Assert.True(Turns(node["expect"]!).SequenceEqual(actual), (string)node["id"]!);
+        }
+    }
+
+    /// <summary>
+    /// A follow-up's request: the system prompt, each earlier question (in its block, no reminder) and its answer, then the
+    /// question as ever. Anything but a question sends no earlier turns, whatever it's given. As macOS.
+    /// </summary>
+    [Fact]
+    public void AFollowUpCarriesTheConversationSoFar()
+    {
+        var client = new ApiClient(ProviderEndpoint.OpenRouter("k"));
+        var options = new PolishOptions("m", Ask: true, Earlier: [new AskTurn("how do I undo the last commit", "git reset --soft HEAD~1")]);
+        var messages = client.PolishBody("and how do I undo that", options, includeOptional: false)["messages"]!.AsArray();
+        Assert.Equal(["system", "user", "assistant", "user"], messages.Select(m => (string)m!["role"]!).ToList());
+        Assert.Equal("<question>\nhow do I undo the last commit\n</question>", (string)messages[1]!["content"]!);
+        Assert.Equal("git reset --soft HEAD~1", (string)messages[2]!["content"]!);
+        Assert.Equal(Prompts.AskUserMessage("and how do I undo that"), (string)messages[3]!["content"]!);
+        var fresh = client.PolishBody("q", options with { Earlier = [] }, includeOptional: false)["messages"]!.AsArray();
+        Assert.Equal(2, fresh.Count);
+        var cleanUp = client.PolishBody("q", new PolishOptions("m", Earlier: [new AskTurn("q", "a")]), includeOptional: false)["messages"]!.AsArray();
+        Assert.Equal(2, cleanUp.Count);
+    }
+
     [Fact]
     public void TheEvaluationSetIsBigEnough()
     {
@@ -147,6 +187,7 @@ public class AskCommandTests
             Assert.True(cases.Count(c => c.AnswerLanguage == language) >= 5, language);
         }
         Assert.True(cases.Count(c => c.Selection != null) >= 8, "questions about a selection");
+        Assert.True(cases.Count(c => c.Earlier is { Count: > 0 }) >= 8, "follow-ups (WO-88)");
         foreach (var c in cases)
         {
             Assert.True(c.TranslateTo == null && c.Context == null, c.Id);

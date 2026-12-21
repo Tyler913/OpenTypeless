@@ -1913,6 +1913,19 @@ public sealed class HistoryPage : PageBase
             chips.Add(record.SelectionLength is { } asked
                 ? (L($"关于选中文字的提问（{UsageFormat.Count(asked)} 字符）", $"Question about a selection ({UsageFormat.Count(asked)} characters)"), Glyphs.Help)
                 : (L("提问", "Question"), Glyphs.Help));
+            // A follow-up (WO-88): the conversation's first question, while History still has it.
+            if (record.AskThread is { } thread)
+            {
+                if (_history.Records.FirstOrDefault(r => r.Id == thread) is { } first)
+                {
+                    var question = first.RawText.Length > 40 ? first.RawText[..40] + "…" : first.RawText;
+                    chips.Add((L($"追问：{question}", $"Follow-up to: {question}"), Glyphs.Message));
+                }
+                else
+                {
+                    chips.Add((L("追问", "Follow-up"), Glyphs.Message));
+                }
+            }
         }
         if (record.ProfileName is { } profile) chips.Add((profile, Glyphs.AllApps));
         if (AppCategories.From(record.Recommendation) is { } kind)

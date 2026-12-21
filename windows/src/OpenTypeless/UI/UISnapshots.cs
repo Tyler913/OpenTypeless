@@ -268,6 +268,12 @@ public static class UISnapshots
             await Task.Delay(300);
             await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer-long" + ".png"), fill: true);
             ask.Close();
+            // WO-88: a follow-up, asked while the first answer showed: the conversation's first question above it.
+            ask.Begin("And what if I already pushed it?", null, null, followUpTo: "What's the git command to undo the last commit?");
+            ask.Finish(AskCardWindow.SampleFollowUpAnswer);
+            await Task.Delay(600);
+            await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer-followup" + ".png"), fill: true);
+            ask.Close();
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);

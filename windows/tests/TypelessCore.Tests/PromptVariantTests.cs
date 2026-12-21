@@ -368,7 +368,7 @@ public class PromptVariantTests
     public async Task APartAskedAgainWaitsForOneRequestNotTwo()
     {
         var transcript = LongTranscript("我们把登录模块重写了一遍，然后测试也补上了。", 40);
-        // A part's first answer comes back only once its request on its own is out (or after 5 s): asked one after the
+        // A part's first answer comes back only once its request on its own is out (or after 60 s): asked one after the
         // other, none would be. Not timed, since a busy runner's clock says little. As macOS.
         var alone = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
         var tooLate = 0;
@@ -377,7 +377,7 @@ public class PromptVariantTests
             if (surrounding is null) alone[part] = true;
             if (surrounding?.After is not { } after) return Answer(part);
             var waited = System.Diagnostics.Stopwatch.StartNew();
-            while (!alone.ContainsKey(part) && waited.Elapsed.TotalSeconds < 5) await Task.Delay(10, token);
+            while (!alone.ContainsKey(part) && waited.Elapsed.TotalSeconds < 60) await Task.Delay(10, token);
             if (!alone.ContainsKey(part)) Interlocked.Increment(ref tooLate);
             return Answer(part + "另外，" + after[..12] + "部署脚本也改好了");
         }, sendsSurrounding: true);

@@ -319,13 +319,14 @@ import Testing
     /// And once the first answer is used, the one on its own isn't waited for.
     @Test func aPartAskedAgainWaitsForOneRequestNotTwo() async throws {
         let transcript = String(repeating: "我们把登录模块重写了一遍，然后测试也补上了。", count: 40)
-        // A part's first answer comes back only once its request on its own is out (or after 5 s): asked one after the
-        // other, none would be. Not timed, since a busy runner's clock says little.
+        // A part's first answer comes back only once its request on its own is out (or after 60 s): asked one after the
+        // other, none would be. Not timed: on CI's Intel runner the guards of the tests running beside this one held the
+        // second request's start back by more than 5 s.
         let started = Started()
         let copying = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
             started.add(part, alone: surrounding == nil)
             if let after = surrounding?.after {
-                if !(try await started.waitForAlone(part, seconds: 5)) { started.add("too late: " + part, alone: false) }
+                if !(try await started.waitForAlone(part, seconds: 60)) { started.add("too late: " + part, alone: false) }
                 return Self.answer(part + "另外，" + String(after.prefix(12)) + "部署脚本也改好了")
             }
             return Self.answer(part)

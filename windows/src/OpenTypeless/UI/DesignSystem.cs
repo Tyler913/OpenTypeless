@@ -88,7 +88,6 @@ public static class Brand
         Palette.Resource<Brush?>(key, null) ?? Palette.Theme(fallbackKey);
 
     public static Brush InkBrush => Theme("BrandInkBrush");
-    public static Brush OnInkBrush => Theme("BrandOnInkBrush", "TextOnAccentFillColorPrimaryBrush");
     public static Brush VoiceBrush => Theme("BrandVoiceBrush");
     public static Brush VoiceFillBrush => Theme("BrandVoiceFillBrush");
     public static Brush CaretBrush => Theme("BrandCaretBrush");
@@ -2037,28 +2036,6 @@ public sealed class CardRow : UserControl
 
     /// <summary>What the row's title doesn't say, behind a "?" beside it.</summary>
     public string? Help { get => _title.Help; set => _title.Help = value; }
-
-    /// <summary>
-    /// Something under the title and its line, at the row's leading edge (round 11a: About's links, which a column's width
-    /// cut off at the row's end). Null for none.
-    /// </summary>
-    public UIElement? Below
-    {
-        get => _below?.Content as UIElement;
-        set
-        {
-            if (_below == null)
-            {
-                if (value == null) return;
-                _below = new ContentPresenter { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 0) };
-                _textStack.Children.Add(_below);
-            }
-            _below.Content = value;
-            _below.Visibility = value == null ? Visibility.Collapsed : Visibility.Visible;
-        }
-    }
-
-    private ContentPresenter? _below;
 
     public object? Trailing
     {

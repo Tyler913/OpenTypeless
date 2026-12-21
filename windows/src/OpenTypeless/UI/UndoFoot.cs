@@ -176,9 +176,6 @@ public sealed class UndoFootModel
     /// <summary>Whether anything on the page can be undone.</summary>
     public bool IsEmpty => _stack.Count == 0;
 
-    /// <summary>The newest removal from <paramref name="list"/> that can still be undone: its ID, or null.</summary>
-    public string? CurrentId(string list) => _stack.Entries.LastOrDefault(e => e.Item.List == list)?.Id;
-
     /// <summary>What <paramref name="list"/>'s foot says: its newest removal, and how many more wait under it. Null with none.</summary>
     public string? Message(string list)
     {

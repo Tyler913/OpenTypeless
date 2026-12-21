@@ -20,9 +20,6 @@ public sealed class TranscriptionLatency(int window = 20, double minimumDelay = 
     private readonly object _lock = new();
     private readonly List<double> _residuals = new();
 
-    public double MinimumDelay => minimumDelay;
-    public double MaximumDelay => maximumDelay;
-
     internal static double Baseline(double audioSeconds) => BaseSeconds + SecondsPerAudioSecond * Math.Max(audioSeconds, 0);
 
     /// <summary>A chunk of <paramref name="audioSeconds"/> came back after <paramref name="latency"/> seconds.</summary>

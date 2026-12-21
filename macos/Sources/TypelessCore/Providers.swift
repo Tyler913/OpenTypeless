@@ -134,9 +134,11 @@ public enum ProviderID: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
+    /// The clean-up model a new setup starts with. OpenRouter's is Gemini 3.1 Flash Lite: it passed the most holdout
+    /// checks and was the fastest of the models measured in eval/README.md ("Default model"), and onboarding uses it too.
     public var defaultChatModel: String {
         switch self {
-        case .openrouter: return "google/gemini-3.8-flash"
+        case .openrouter: return "google/gemini-3.1-flash-lite"
         case .openai: return "gpt-5.6-luna"
         case .groq: return "openai/gpt-oss-120b"
         case .siliconflow: return "Qwen/Qwen2.5-7B-Instruct"

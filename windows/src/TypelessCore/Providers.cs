@@ -166,9 +166,13 @@ public static class ProviderIdExtensions
         _ => "",
     };
 
+    /// <summary>
+    /// The clean-up model a new setup starts with. OpenRouter's is Gemini 3.1 Flash Lite: it passed the most holdout
+    /// checks and was the fastest of the models measured in eval/README.md ("Default model"), and onboarding uses it too.
+    /// </summary>
     public static string DefaultChatModel(this ProviderId id) => id switch
     {
-        ProviderId.OpenRouter => "google/gemini-3.8-flash",
+        ProviderId.OpenRouter => "google/gemini-3.1-flash-lite",
         ProviderId.OpenAI => "gpt-5.6-luna",
         ProviderId.Groq => "openai/gpt-oss-120b",
         ProviderId.SiliconFlow => "Qwen/Qwen2.5-7B-Instruct",

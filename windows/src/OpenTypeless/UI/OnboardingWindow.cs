@@ -44,11 +44,10 @@ public static class Onboarding
     public static readonly ProviderId[] Providers = [ProviderId.OpenRouter, ProviderId.OpenAI, ProviderId.Groq, ProviderId.SiliconFlow];
 
     /// <summary>
-    /// With an OpenRouter key: Microsoft MAI-Transcribe for speech-to-text, Gemini 3.1 Flash Lite (the fastest
-    /// clean-up model in eval/README.md) for clean-up.
+    /// The provider's own defaults, the same ones Settings starts from (with an OpenRouter key: Microsoft
+    /// MAI-Transcribe for speech-to-text, Gemini 3.1 Flash Lite for clean-up).
     /// </summary>
-    public static (string Stt, string Chat) Models(ProviderId id) =>
-        id == ProviderId.OpenRouter ? ("microsoft/mai-transcribe-2", "google/gemini-3.1-flash-lite") : (id.DefaultSttModel(), id.DefaultChatModel());
+    public static (string Stt, string Chat) Models(ProviderId id) => (id.DefaultSttModel(), id.DefaultChatModel());
 
     /// <summary>
     /// Recognises speech on this PC, with no key at all, and starts downloading the model. Clean-up stays as it is: with

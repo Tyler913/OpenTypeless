@@ -127,6 +127,16 @@ unrelated 3, answered 1), which leaves that part's fillers in; in two-part cases
 structured cases still lose a part to `summarised` (a compact list that drops what was said), and `long-en-standup`
 keeps the withdrawn plan.
 
+## Default model
+
+OpenRouter's clean-up default is `google/gemini-3.1-flash-lite`, for onboarding and Settings alike
+(`ProviderID.defaultChatModel` in Swift, `DefaultChatModel` in C#, pinned by `testdata/provider-cases.json`). Chosen
+as WO-57 asks, checks passed first, then p90 total time, then cost: it is the only model with numbers on every set
+(46/46 holdout checks and the fastest p90 in the table below, the minimal-edit prompt measured on it, 11 of 14 long
+dictations), and the 0.55 s hedge delay is set from its first-token times. `google/gemini-3.8-flash`, the default before
+3.13.1, was never measured; onboarding already set flash-lite, so Settings and onboarding disagreed. Run the holdout set
+with both before changing it.
+
 ## Reference numbers (Sep 2026)
 
 These were measured before the Nov 2026 prompt change (mending within a sentence, tone particles, layouts, examples per language) and the holdout set's growth from 23 to 73 cases; run the holdout set again with at least two models before relying on them.

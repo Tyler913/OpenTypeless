@@ -260,3 +260,13 @@ unchanged; an earlier question goes in its block without the reminder (`Prompts.
 gains 8 follow-ups (en, zh, de, fr; one with two turns before it), run with `--ask`; `hud-answer-followup.png` on both
 apps. Version: **3.13.0** (feature).
 
+## 3.13.1: one default clean-up model
+
+WO-73 (was WO-57) asked for one OpenRouter default for onboarding and Settings. Onboarding set
+`google/gemini-3.1-flash-lite`; Settings, a provider switch and a fresh install without onboarding started from
+`google/gemini-3.8-flash`, which no eval has measured. Now both use flash-lite: it has the most checks passed and the
+fastest p90 of the measured models, the current prompt and the hedge delay were tuned on it, and it is the model Tyler's
+long-dictation runs used. Onboarding reads the provider defaults, so the two can't drift apart again; the reason is in
+eval/README.md ("Default model"). Someone who never picked a clean-up model and set up OpenRouter without onboarding
+moves to flash-lite. Both apps. Version: **3.13.1** (fix).
+

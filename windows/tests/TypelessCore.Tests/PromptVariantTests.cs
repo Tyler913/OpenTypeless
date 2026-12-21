@@ -318,6 +318,7 @@ public class PromptVariantTests
             return Task.FromResult(Answer(part));
         }, sendsSurrounding: true);
         Assert.True(outcome.Parts.Count > 1);
+        // Each part with its neighbours; the ones on their own, sent a moment later, weren't needed. As macOS.
         Assert.All(seen, s => Assert.NotNull(s));
         Assert.Single(seen, s => s!.Before is null);
         Assert.Single(seen, s => s!.After is null);
@@ -351,6 +352,48 @@ public class PromptVariantTests
             return Task.FromResult(Answer(part));
         });
         Assert.Equal(outcome.Text, alone.Text);
+        // The first one failed outright: the part on its own goes in, cleaned up.
+        var down = await SegmentedPolish.RunParts(transcript, (part, surrounding, _, _) =>
+            surrounding is null ? Task.FromResult(Answer(part)) : throw ApiException.BadResponse("down"),
+            sendsSurrounding: true);
+        Assert.Empty(down.Fallbacks);
+        Assert.Equal(outcome.Text, down.Text);
+    }
+
+    /// <summary>
+    /// A part whose answer leaned on its neighbours waits for one request, not two: the one on its own was sent with it.
+    /// And once the first answer is used, the one on its own isn't waited for.
+    /// </summary>
+    [Fact]
+    public async Task APartAskedAgainWaitsForOneRequestNotTwo()
+    {
+        var transcript = LongTranscript("我们把登录模块重写了一遍，然后测试也补上了。", 40);
+        // A part's first answer comes back only once its request on its own is out (or after 60 s): asked one after the
+        // other, none would be. Not timed, since a busy runner's clock says little. As macOS.
+        var alone = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        var tooLate = 0;
+        var copying = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
+        {
+            if (surrounding is null) alone[part] = true;
+            if (surrounding?.After is not { } after) return Answer(part);
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (!alone.ContainsKey(part) && waited.Elapsed.TotalSeconds < 60) await Task.Delay(10, token);
+            if (!alone.ContainsKey(part)) Interlocked.Increment(ref tooLate);
+            return Answer(part + "另外，" + after[..12] + "部署脚本也改好了");
+        }, sendsSurrounding: true);
+        Assert.Empty(copying.Fallbacks);
+        Assert.Equal(copying.Parts.Count - 1, copying.Parts.Count(p => p.Rejected != null));
+        Assert.Equal(0, tooLate);
+        var finished = new System.Collections.Concurrent.ConcurrentBag<bool>();
+        var used = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
+        {
+            await Task.Delay(surrounding is null ? 10_000 : 200, token);
+            finished.Add(surrounding is null);
+            return Answer(part);
+        }, sendsSurrounding: true);
+        Assert.Empty(used.Fallbacks);
+        Assert.DoesNotContain(true, finished); // cancelled, and not waited for
+        Assert.True(used.TotalSeconds < 9, $"{used.TotalSeconds}s");
     }
 
     [Fact]

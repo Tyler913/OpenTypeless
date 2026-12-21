@@ -56,12 +56,13 @@ public class HedgedPolishTests
     [Fact]
     public async Task SlowPrimaryIsOvertakenByBackup()
     {
-        var server = new MockChatServer(new() { ["primary"] = new(Delay: 2, Text: "A"), ["backup"] = new(Text: "B") });
+        // The primary's delay leaves the backup room on a busy runner: it still answers well before. As macOS.
+        var server = new MockChatServer(new() { ["primary"] = new(Delay: 4, Text: "A"), ["backup"] = new(Text: "B") });
         var outcome = await HedgedPolish.Run("x", server.Route("primary"), server.Route("backup"), hedgeDelay: 0.2);
         Assert.Equal("B", outcome.Result.Text);
         Assert.True(outcome.UsedBackup);
         Assert.Equal("backup", outcome.Model);
-        Assert.True(outcome.TotalSeconds < 1.5);
+        Assert.True(outcome.TotalSeconds < 3);
         // The primary's request was sent, then cancelled: what it read is estimated and billed with the answer.
         var cancelled = Assert.Single(outcome.Cancelled ?? []);
         Assert.Equal("primary", cancelled.Model);

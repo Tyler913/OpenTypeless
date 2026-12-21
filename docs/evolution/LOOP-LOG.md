@@ -270,3 +270,19 @@ long-dictation runs used. Onboarding reads the provider defaults, so the two can
 eval/README.md ("Default model"). Someone who never picked a clean-up model and set up OpenRouter without onboarding
 moves to flash-lite. Both apps. Version: **3.13.1** (fix).
 
+
+## 3.13.2: a long dictation's part asked again doesn't wait for a second request
+
+Tyler (Dec 21) on 3.12.1's eval: latency is the app's lifeline, why did it go up? Only dictations over 400 words (parts)
+changed: a part whose answer with the parts around it was set aside (copied, answered, unrelated) was asked again on its
+own only after that answer had come back, so the dictation waited for two requests in a row. Total p50 went from 0.99 s
+to 1.78 s with 11 parts asked again in 14 cases. Short dictations go in one request and were never affected.
+
+Now each such part is also asked on its own 0.1 s after the request with its neighbours (so that one is ahead of it at a
+provider that takes a few at a time). The first answer is used when it passes, and the second request is cancelled, or
+never sent when the first was back within 0.1 s; when it's set aside or fails, the answer on its own is already there.
+Not for a part whose answer was sent for while the speaker talked (`EarlyPolish.holds`), and not with a model on this
+computer (Ollama, LM Studio), which answers one request at a time: those are asked again after, as before. Measured with
+a fake provider that takes 1 s a request: a part asked again now lands in about 1.1 s instead of 2 s or more
+(`aPartAskedAgainWaitsForOneRequestNotTwo` / `APartAskedAgainWaitsForOneRequestNotTwo`). A long dictation's fresh parts
+cost about twice as much at release (a cancelled request isn't in Spend). Both apps. Version: **3.13.2** (fix).

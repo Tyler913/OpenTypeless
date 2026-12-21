@@ -271,6 +271,7 @@ import Testing
             return Self.answer(part)
         }, sendsSurrounding: true)
         #expect(outcome.parts.count > 1)
+        // Each part with its neighbours; the ones on their own, sent a moment later, weren't needed.
         let all = seen.all
         #expect(all.allSatisfy { $0 != nil })
         #expect(all.filter { $0?.before == nil }.count == 1)
@@ -305,6 +306,65 @@ import Testing
             return Self.answer(part)
         })
         #expect(outcome.text == alone.text)
+        // The first one failed outright: the part on its own goes in, cleaned up.
+        let down = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            guard surrounding == nil else { throw APIError.badResponse("down") }
+            return Self.answer(part)
+        }, sendsSurrounding: true)
+        #expect(down.fallbacks.isEmpty)
+        #expect(down.text == outcome.text)
+    }
+
+    /// A part whose answer leaned on its neighbours waits for one request, not two: the one on its own was sent with it.
+    /// And once the first answer is used, the one on its own isn't waited for.
+    @Test func aPartAskedAgainWaitsForOneRequestNotTwo() async throws {
+        let transcript = String(repeating: "我们把登录模块重写了一遍，然后测试也补上了。", count: 40)
+        // A part's first answer comes back only once its request on its own is out (or after 60 s): asked one after the
+        // other, none would be. Not timed: on CI's Intel runner the guards of the tests running beside this one held the
+        // second request's start back by more than 5 s.
+        let started = Started()
+        let copying = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            started.add(part, alone: surrounding == nil)
+            if let after = surrounding?.after {
+                if !(try await started.waitForAlone(part, seconds: 60)) { started.add("too late: " + part, alone: false) }
+                return Self.answer(part + "另外，" + String(after.prefix(12)) + "部署脚本也改好了")
+            }
+            return Self.answer(part)
+        }, sendsSurrounding: true)
+        #expect(copying.fallbacks.isEmpty)
+        let retried = copying.parts.filter { $0.rejected != nil }
+        #expect(retried.count == copying.parts.count - 1)
+        #expect(!started.any { $0.hasPrefix("too late: ") })
+        let finished = Started()
+        let used = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, _ in
+            try await Task.sleep(nanoseconds: surrounding == nil ? 10_000_000_000 : 200_000_000)
+            finished.add(part, alone: surrounding == nil)
+            return Self.answer(part)
+        }, sendsSurrounding: true)
+        #expect(used.fallbacks.isEmpty)
+        #expect(finished.count(alone: true) == 0) // cancelled, and not waited for
+        #expect(used.totalSeconds < 9, "\(used.totalSeconds)s")
+    }
+}
+
+/// When each part's requests went out (or came back), with and without the parts around it.
+private final class Started: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [(part: String, alone: Bool, at: Double)] = []
+    func add(_ part: String, alone: Bool) {
+        let now = ProcessInfo.processInfo.systemUptime
+        lock.withLock { items.append((part, alone, now)) }
+    }
+    func count(alone: Bool) -> Int { lock.withLock { items.filter { $0.alone == alone }.count } }
+    func any(_ test: (String) -> Bool) -> Bool { lock.withLock { items.contains { test($0.part) } } }
+    /// Whether the part's request on its own went out within `seconds`.
+    func waitForAlone(_ part: String, seconds: Double) async throws -> Bool {
+        let end = ProcessInfo.processInfo.systemUptime + seconds
+        while ProcessInfo.processInfo.systemUptime < end {
+            if lock.withLock({ items.contains { $0.part == part && $0.alone } }) { return true }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return false
     }
 }
 

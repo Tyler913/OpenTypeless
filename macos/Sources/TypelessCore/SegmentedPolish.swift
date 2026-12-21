@@ -143,6 +143,9 @@ public enum SegmentedPolish {
     /// summary) have nothing to do with the reference.
     static let retriedAlone: Set<PolishFallback> = [.copied, .answered, .unrelated]
 
+    /// How long after a part's request with the parts around it the one on its own goes out (see `runParts`).
+    static let aloneDelay = 0.1
+
     /// How a part's answer is checked: a translation as one, a clean-up against the part and what its request carried.
     private struct Check: Sendable {
         let translation: TranslationTarget?
@@ -323,7 +326,11 @@ public enum SegmentedPolish {
             }
             return try await request.send(onPartial: partial)
         }, onPartial: onPartial, keepsLineBreaks: options.dictatedLineBreaks,
-           sendsSurrounding: dictation && options.translation == nil)
+           sendsSurrounding: dictation && options.translation == nil, asksAlone: { part, surrounding in
+            // A model on this computer answers one request at a time: a second would only hold the first one up.
+            !primary.client.endpoint.id.isLocal
+                && early?.holds(PartRequest.of(part, surrounding: surrounding, primary: primary, backup: backup).key) != true
+        })
         result.earlyParts = reused.value
         guard dictation, result.parts.count > 1, Prompts.relayouts(options.layout), !options.dictatedLineBreaks,
               WordCount.count(result.text) <= relayoutLimit else { return result }
@@ -385,7 +392,7 @@ public enum SegmentedPolish {
 
     /// `run(transcript:…polish:…)`, with `polish` given each part's surrounding parts (see `surrounding`) when
     /// `sendsSurrounding` and there's more than one part; an answer that copied from them beyond what the clean-up allows
-    /// is then not used.
+    /// is then not used. Such a part is also asked on its own at the same time, unless `asksAlone` says no.
     public static func runParts(
         transcript: String,
         translation: TranslationTarget? = nil,
@@ -397,7 +404,8 @@ public enum SegmentedPolish {
         polish: @escaping @Sendable (String, SurroundingParts?, (@Sendable (String) -> Void)?) async throws -> HedgedPolishResult,
         onPartial: (@Sendable (String) -> Void)? = nil,
         keepsLineBreaks: Bool = false,
-        sendsSurrounding: Bool = false
+        sendsSurrounding: Bool = false,
+        asksAlone: (@Sendable (String, SurroundingParts) -> Bool)? = nil
     ) async throws -> SegmentedPolishResult {
         let split = Self.partsAndBreaks(of: transcript)
         let texts = split.map(\.text)
@@ -410,6 +418,57 @@ public enum SegmentedPolish {
         // that was set aside for that.
         typealias Outcome = (result: Result<HedgedPolishResult, Error>, alone: Bool, rejected: HedgedPolishResult?)
         let check = Check(translation: translation, vocabulary: vocabulary, context: context, strength: strength)
+        // The part with the parts around it, and on its own only once that answer leaned on them.
+        @Sendable func afterwards(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> Outcome {
+            let answer = try await polish(text, around, { progress.update(index, $0) })
+            guard let reason = check.unusable(text, answer, around), retriedAlone.contains(reason), !Task.isCancelled else {
+                return (.success(answer), false, nil)
+            }
+            do {
+                let alone = try await polish(text, nil, { progress.update(index, $0) })
+                return (.success(alone), true, answer)
+            } catch {
+                // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
+                if APIError.from(error) == .cancelled { return (.failure(error), false, answer) }
+                return (.success(answer), false, nil)
+            }
+        }
+        // A part with the parts around it is also asked on its own, at the same time: its answer is there the moment the
+        // first one turns out to lean on them (`retriedAlone`), or fails. Asked only after it, the part kept the dictation
+        // waiting for a second request: the long-dictation eval's total p50 went from 0.99 s to 1.78 s (Dec 2026). The
+        // answer on its own is dropped, and its request cancelled, once the first one is used. Not for a part `asksAlone`
+        // turns down (its answer was sent for while the speaker talked, see EarlyPolish): that one is asked again after.
+        @Sendable func raced(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> Outcome {
+            guard asksAlone?(text, around) ?? true else { return try await afterwards(text, around, index) }
+            // A moment after the first, so that one is ahead of it at a provider that takes a few at a time; not sent at
+            // all when the first answer is used by then.
+            async let aloneAnswer = { () async throws -> HedgedPolishResult in
+                try await Task.sleep(nanoseconds: UInt64(aloneDelay * 1_000_000_000))
+                return try await polish(text, nil, nil)
+            }()
+            let answer: HedgedPolishResult
+            do {
+                answer = try await polish(text, around, { progress.update(index, $0) })
+            } catch {
+                if Task.isCancelled || APIError.from(error) == .cancelled { throw error }
+                // The first one failed: the part on its own, if that came back, or the first one's error.
+                guard let alone = try? await aloneAnswer else { throw error }
+                progress.update(index, alone.result.text)
+                return (.success(alone), true, nil)
+            }
+            guard let reason = check.unusable(text, answer, around), retriedAlone.contains(reason), !Task.isCancelled else {
+                return (.success(answer), false, nil)
+            }
+            do {
+                let alone = try await aloneAnswer
+                progress.update(index, alone.result.text)
+                return (.success(alone), true, answer)
+            } catch {
+                // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
+                if Task.isCancelled || APIError.from(error) == .cancelled { return (.failure(error), false, answer) }
+                return (.success(answer), false, nil)
+            }
+        }
         let outcomes = await withTaskGroup(of: (Int, Outcome).self) { group in
             for (index, text) in texts.enumerated() {
                 group.addTask {
@@ -421,17 +480,11 @@ public enum SegmentedPolish {
                         }
                         // One that waited its turn past a cancellation doesn't start at all.
                         if gate != nil { try Task.checkCancellation() }
-                        let answer = try await polish(text, surroundings[index], { progress.update(index, $0) })
-                        outcome = (.success(answer), surroundings[index] == nil, nil)
-                        if let around = surroundings[index], let reason = check.unusable(text, answer, around),
-                           retriedAlone.contains(reason), !Task.isCancelled {
-                            do {
-                                let alone = try await polish(text, nil, { progress.update(index, $0) })
-                                outcome = (.success(alone), true, answer)
-                            } catch {
-                                // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
-                                if APIError.from(error) == .cancelled { outcome = (.failure(error), false, answer) }
-                            }
+                        if let around = surroundings[index] {
+                            outcome = try await raced(text, around, index)
+                        } else {
+                            let answer = try await polish(text, nil, { progress.update(index, $0) })
+                            outcome = (.success(answer), true, nil)
                         }
                     } catch {
                         outcome = (.failure(error), false, nil)

@@ -59,10 +59,11 @@ LANGUAGES = {"en": "English", "zh": "Chinese", "de": "German", "fr": "French"}
 THEMES = ("light", "dark")
 # The language of the live scenarios: one is enough to see the glass and the active window.
 LIVE_LANGUAGE = "en"
-# A scenario takes about 20 s on macOS with the three sizes per page (a live one about 30 s), under a minute on Windows.
+# A scenario takes about 20 s on macOS with the three sizes per page (a live one about 30 s), under a minute on Windows;
+# on the Intel runner en-light-used, the one with the most images, took 117 s and then 124 s (Dec 2026), so 180.
 # After a hang the rest are skipped, so one hung off-screen and one hung live scenario at this limit, plus the others,
 # still end before the workflow step's 15 minutes: the report says which scenario hung instead of the step being killed.
-TIMEOUT = 120
+TIMEOUT = 180
 # What the app's error says when a live window didn't become key (UISnapshots.notKeyMarker).
 APP_NOT_KEY = "[not-key]"
 # The flicker bursts (WO-36): (name, theme, 2.14.1's behaviour). Dark first, as the owner sees it; the legacy run beside

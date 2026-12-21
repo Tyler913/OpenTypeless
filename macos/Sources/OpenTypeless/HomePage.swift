@@ -1547,9 +1547,6 @@ extension SectionCard where Trailing == EmptyView {
 struct ActivityHeatmap: View {
     let ledger: UsageLedger
     let today: CalendarDay
-    /// Before the first dictation: the card's caption, which is then what VoiceOver reads for the grid, and no "?"
-    /// in its corner (every square is empty).
-    var firstRunCaption: String? = nil
     /// The square under the pointer, whose day is shown in a bubble right away (tooltips take a second and are
     /// easy to miss on squares this small).
     @State private var hovered: Spot?
@@ -1594,7 +1591,7 @@ struct ActivityHeatmap: View {
         let firstWeekday = Calendar.current.firstWeekday - 1
         let columns = ledger.heatmap(today: today, weeks: metrics.weeks, firstWeekday: firstWeekday)
         let labels = DayLabels(AppLanguage.resolved)
-        let summary = firstRunCaption ?? Self.summary(ActivitySummary(columns))
+        let summary = Self.summary(ActivitySummary(columns))
         VStack(alignment: .leading, spacing: Space.s) {
             // minWidth 0: the grid never widens its frame, so the width measured below is the card's, not the grid's.
             // Without it a narrower window kept the old count of weeks, which overflowed the card and pushed the
@@ -1616,10 +1613,8 @@ struct ActivityHeatmap: View {
                 // top-leading corner, over the weekday labels, shown while the pointer is over the grid like a row's.
                 // The legend is in the card's header (`ActivityLegend`).
                 .overlay(alignment: .topLeading) {
-                    if firstRunCaption == nil {
-                        HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
-                            .frame(height: monthRow - gap)
-                    }
+                    HelpTip(text: summary, topic: L("活跃度", "Activity"), revealed: pointerInside)
+                        .frame(height: monthRow - gap)
                 }
         }
         .onHover { pointerInside = $0 }

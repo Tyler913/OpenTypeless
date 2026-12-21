@@ -56,8 +56,6 @@ public sealed record VocabularyEntry
         return new VocabularyEntry(null, trimmed);
     }
 
-    public bool IsPair => Heard != null;
-
     /// <summary>The entry as it's stored and shown: "TypeList → Typeless", or the term.</summary>
     public string Text => Heard is { } heard ? $"{heard} → {Term}" : Term;
 

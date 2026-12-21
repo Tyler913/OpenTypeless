@@ -32,9 +32,6 @@ public static class AskCommand
     /// <summary>How many lines tall it grows to with a longer answer; past that, it scrolls through the whole answer.</summary>
     public const int MaxLines = 12;
 
-    /// <summary>The longest selection a question can be about, in characters (as Swift counts them): the same as an edit's.</summary>
-    public const int MaxSelectionCharacters = SelectionCommand.MaxCharacters;
-
     /// <summary>
     /// Why an answer can't be shown, or null when it can: only an empty one. A refusal or a cut-off answer is still shown,
     /// since nothing goes anywhere until the user says so.

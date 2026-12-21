@@ -286,3 +286,8 @@ computer (Ollama, LM Studio), which answers one request at a time: those are ask
 a fake provider that takes 1 s a request: a part asked again now lands in about 1.1 s instead of 2 s or more
 (`aPartAskedAgainWaitsForOneRequestNotTwo` / `APartAskedAgainWaitsForOneRequestNotTwo`). A long dictation's fresh parts
 cost about twice as much at release (a cancelled request isn't in Spend). Both apps. Version: **3.13.2** (fix).
+
+3.13.2 also takes out code nothing used any more (both apps, no change in behaviour): AskCommand's maximum selection
+length, VocabularyEntry.isPair, the Home heatmap's first-run caption (never set), and on Windows a settings row's
+Below slot, Brand.OnInkBrush, UndoFootModel.CurrentId and TranscriptionLatency's delay getters. A sweep by name over
+both apps found no more; design tokens that only one place reads stay, since both apps pin the same set.

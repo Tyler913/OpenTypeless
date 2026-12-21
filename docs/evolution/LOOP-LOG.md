@@ -223,9 +223,19 @@ comes from the reference text around each part and its guards (on main before WO
 merged. Open for later: a part whose answer uses the start of the next part (a correction across the seam) is taken
 for copying. Version: **3.11.0**.
 
-## 3.11.1: a long dictation's part is cleaned up even when its answer leaned on the parts around it
+3.11.0 merged as PR 111 (Dec 20). Its WO-94 was the core and insert-time part only; the editor side finished after it.
 
-Tyler (Dec 20, after 3.11.0): bugs and improvements are welcome again, a version at a time. First, the open item from the
+## 3.12.0: snippet variables in the editor
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-94 (rest) | Variables show as tokens in snippet previews; the snippet editor has a "? Variables" list; Windows editor footer wraps its duplicate-trigger warning; `style-snippets-<lang>.png`; the first crowded snippet uses `{date}`; DESIGN.md and README mention variables | UI |
+
+Version: **3.12.0** (UI addition).
+
+## 3.12.1: a long dictation's part is cleaned up even when its answer leaned on the parts around it
+
+Tyler (Dec 20, after 3.11.0; built on 3.12.0): bugs and improvements are welcome again, a version at a time. First, the open item from the
 long-dictation eval: in 10 of 14 cases one part went in as spoken because its answer, given the ends of the parts around
 it as reference, was rejected (copied 7, unrelated 3, answered 1). Now such a part is asked again on its own, as parts
 were before they had a reference, and that answer goes through the guards as usual; the first one is billed with the
@@ -237,5 +247,5 @@ structured-layout cases where the part asked again came back as a compact list t
 (summarised, the guard is right: it drops what the speaker said), and `long-en-standup` keeps a plan the speaker
 withdrew. English kept 0.958 (was 0.996): "X of f" became "X(f)", "N plus one" "N+1", which is right; before, those
 parts went in as spoken. Total p50 1.78 s (was 0.99 s): a part asked again waits for a second request. Version:
-**3.11.1** (bug fix).
+**3.12.1** (bug fix).
 

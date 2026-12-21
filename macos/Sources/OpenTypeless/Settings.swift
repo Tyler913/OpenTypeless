@@ -595,6 +595,14 @@ final class AppSettings: ObservableObject {
         }
     }
 
+    /// `style-snippets-<lang>.png` (WO-94): the snippets shown as `samples` (never saved, as `showCrowdedSamples`); the
+    /// closure puts the user's back.
+    func showSampleSnippets(_ samples: [Snippet]) -> () -> Void {
+        let saved = snippets
+        snippets = samples
+        return { [self] in snippets = saved }
+    }
+
     private func saveAppProfiles() {
         guard !appProfilesAreSamples else { return }
         UserDefaults.standard.set(try? JSONEncoder().encode(appProfiles), forKey: "appProfiles")

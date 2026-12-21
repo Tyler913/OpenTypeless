@@ -122,7 +122,7 @@ $0.05 for the 14 cases; first token p50 0.38 s, p90 0.47 s; total p50 0.99 s, p9
 unrelated 3, answered 1), which leaves that part's fillers in; in two-part cases too, where WO-74 split as before. In
 `long-en-standup` the plan the speaker withdrew ("scratch that") was kept.
 
-3.11.1 (a part whose answer leaned on the parts around it is asked again on its own), same model and day: $0.06;
+3.12.1 (a part whose answer leaned on the parts around it is asked again on its own), same model and day: $0.06;
 **11 of 14 pass**; English kept 0.958, similarity 0.863; total p50 1.78 s, p90 2.16 s. 11 parts were asked again. Two
 structured cases still lose a part to `summarised` (a compact list that drops what was said), and `long-en-standup`
 keeps the withdrawn plan.

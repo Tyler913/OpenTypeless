@@ -205,6 +205,12 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// and on: <see cref="CustomModeIn"/> says what runs. Null without one.
     /// </summary>
     public string? ModeId { get; init; }
+    /// <summary>
+    /// The profile's own preferences alone (<see cref="AppProfile.Instructions"/>, trimmed; "" without), which a mode gets as
+    /// data (WO-141, <see cref="PolishOptions.CustomAppPreferences"/>): the clean-up gets them in
+    /// <see cref="ExtraInstructions"/>, after the global ones.
+    /// </summary>
+    public string AppPreferences { get; init; } = "";
 
     /// <summary>
     /// The custom mode the dictation key runs with these settings (WO-135): the profile's, while it's there and on; null runs
@@ -245,6 +251,7 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
             ProfileName = profile.Name,
             Layout = layout,
             ModeId = profile.ModeId,
+            AppPreferences = profile.Instructions.Trim(),
         };
     }
 
@@ -271,4 +278,75 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     /// </summary>
     internal static string Combine(string global, string app) =>
         string.Join("\n", new[] { global, app }.Select(s => s.Trim()).Where(s => s.Length > 0));
+}
+
+/// <summary>
+/// What an app's row on the Apps page names under its name (WO-141), shared so both apps name the same things: each app
+/// words the parts itself. Under a mode that runs, what runs: the mode, Enter, the spoken language and the app's own
+/// preferences, which go with the mode; the strength and the layout are left out, since they only apply when the mode
+/// can't run. With no mode, a deleted one or one that's off, the clean-up's settings as before (WO-135). As macOS'
+/// <c>AppProfileSummary</c>.
+/// </summary>
+public static class AppProfileSummary
+{
+    public abstract record Part
+    {
+        private Part() { }
+
+        /// <summary>The mode that runs.</summary>
+        public sealed record Mode(CustomMode Running) : Part;
+        /// <summary>The mode chosen, but off: the clean-up runs.</summary>
+        public sealed record ModeOff(CustomMode Chosen) : Part;
+        /// <summary>The mode chosen was deleted: the clean-up runs.</summary>
+        public sealed record ModeDeleted : Part;
+        public sealed record Strength(PolishStrength Value) : Part;
+        public sealed record PressEnter(bool Value) : Part;
+        public sealed record Language(string Code) : Part;
+        public sealed record Layout(TextLayout Value) : Part;
+        /// <summary>The app's own clean-up preferences (no mode runs).</summary>
+        public sealed record CleanUpPreferences : Part;
+        /// <summary>The app's own preferences, which go with the mode that runs (and with the clean-up when it can't).</summary>
+        public sealed record Preferences : Part;
+
+        /// <summary>Its name in the shared cases.</summary>
+        public string Key => this switch
+        {
+            Mode => "mode",
+            ModeOff => "modeOff",
+            ModeDeleted => "modeDeleted",
+            Strength => "strength",
+            PressEnter => "pressEnter",
+            Language => "language",
+            Layout => "layout",
+            CleanUpPreferences => "cleanUpPreferences",
+            _ => "preferences",
+        };
+    }
+
+    /// <summary>
+    /// The parts of <paramref name="profile"/>'s summary, in order, given the speaker's <paramref name="modes"/> now; empty
+    /// when it follows the usual settings in everything.
+    /// </summary>
+    public static List<Part> Parts(AppProfile profile, IEnumerable<CustomMode> modes)
+    {
+        var choice = profile.ModeChoiceIn(modes);
+        var hasPreferences = profile.Instructions.Trim().Length > 0;
+        var parts = new List<Part>();
+        if (choice is AppProfile.ModeChoice.Runs runs)
+        {
+            parts.Add(new Part.Mode(runs.Mode));
+            if (profile.PressEnter is { } enter) parts.Add(new Part.PressEnter(enter));
+            if (profile.Language is { } language) parts.Add(new Part.Language(language));
+            if (hasPreferences) parts.Add(new Part.Preferences());
+            return parts;
+        }
+        if (choice is AppProfile.ModeChoice.Off off) parts.Add(new Part.ModeOff(off.Mode));
+        if (choice is AppProfile.ModeChoice.Deleted) parts.Add(new Part.ModeDeleted());
+        if (profile.Strength is { } strength) parts.Add(new Part.Strength(strength));
+        if (profile.PressEnter is { } pressEnter) parts.Add(new Part.PressEnter(pressEnter));
+        if (profile.Language is { } code) parts.Add(new Part.Language(code));
+        if (profile.Layout is { } layout) parts.Add(new Part.Layout(layout));
+        if (hasPreferences) parts.Add(new Part.CleanUpPreferences());
+        return parts;
+    }
 }

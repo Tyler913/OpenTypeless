@@ -202,6 +202,9 @@ public struct DictationSettings: Equatable, Sendable {
     /// The custom mode the profile applied names (WO-135, `AppProfile.modeID`), whether or not it's still there and on:
     /// `customMode(in:)` says what runs. nil without one.
     public var modeID: String?
+    /// The profile's own preferences alone (`AppProfile.instructions`, trimmed; "" without), which a mode gets as data
+    /// (WO-141, `PolishOptions.customAppPreferences`): the clean-up gets them in `extraInstructions`, after the global ones.
+    public var appPreferences: String = ""
 
     public init(polishEnabled: Bool, pressEnter: Bool, language: String, extraInstructions: String) {
         self.polishEnabled = polishEnabled
@@ -240,6 +243,7 @@ public struct DictationSettings: Equatable, Sendable {
         settings.profileID = profile.id
         settings.profileName = profile.name
         settings.modeID = profile.modeID
+        settings.appPreferences = profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines)
         return settings
     }
 
@@ -270,5 +274,69 @@ public struct DictationSettings: Equatable, Sendable {
     static func combine(_ global: String, _ app: String) -> String {
         [global, app].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
             .joined(separator: "\n")
+    }
+}
+
+/// What an app's row on the Apps page names under its name (WO-141), shared so both apps name the same things: each app
+/// words the parts itself. Under a mode that runs, what runs: the mode, Return, the spoken language and the app's own
+/// preferences, which go with the mode; the strength and the layout are left out, since they only apply when the mode
+/// can't run. With no mode, a deleted one or one that's off, the clean-up's settings as before (WO-135).
+public enum AppProfileSummary {
+    public enum Part: Equatable, Sendable {
+        /// The mode that runs.
+        case mode(CustomMode)
+        /// The mode chosen, but off: the clean-up runs.
+        case modeOff(CustomMode)
+        /// The mode chosen was deleted: the clean-up runs.
+        case modeDeleted
+        case strength(PolishStrength)
+        case pressEnter(Bool)
+        case language(String)
+        case layout(TextLayout)
+        /// The app's own clean-up preferences (no mode runs).
+        case cleanUpPreferences
+        /// The app's own preferences, which go with the mode that runs (and with the clean-up when it can't).
+        case preferences
+
+        /// Its name in the shared cases.
+        public var key: String {
+            switch self {
+            case .mode: return "mode"
+            case .modeOff: return "modeOff"
+            case .modeDeleted: return "modeDeleted"
+            case .strength: return "strength"
+            case .pressEnter: return "pressEnter"
+            case .language: return "language"
+            case .layout: return "layout"
+            case .cleanUpPreferences: return "cleanUpPreferences"
+            case .preferences: return "preferences"
+            }
+        }
+    }
+
+    /// The parts of `profile`'s summary, in order, given the speaker's `modes` now; empty when it follows the usual
+    /// settings in everything.
+    public static func parts(_ profile: AppProfile, modes: [CustomMode]) -> [Part] {
+        let choice = profile.modeChoice(in: modes)
+        let hasPreferences = !profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        var parts: [Part] = []
+        if case let .mode(mode) = choice {
+            parts.append(.mode(mode))
+            if let enter = profile.pressEnter { parts.append(.pressEnter(enter)) }
+            if let language = profile.language { parts.append(.language(language)) }
+            if hasPreferences { parts.append(.preferences) }
+            return parts
+        }
+        switch choice {
+        case let .off(mode): parts.append(.modeOff(mode))
+        case .deleted: parts.append(.modeDeleted)
+        case .cleanUp, .mode: break
+        }
+        if let strength = profile.strength { parts.append(.strength(strength)) }
+        if let enter = profile.pressEnter { parts.append(.pressEnter(enter)) }
+        if let language = profile.language { parts.append(.language(language)) }
+        if let layout = profile.layout { parts.append(.layout(layout)) }
+        if hasPreferences { parts.append(.cleanUpPreferences) }
+        return parts
     }
 }

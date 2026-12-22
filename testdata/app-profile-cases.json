@@ -233,5 +233,19 @@
     "dev.zed.zed": "code",
     "zed": "code"
   },
-  "notRecommended": ["com.apple.Safari", "chrome.exe", "com.tinyspeck.slackmacgap.helper", "slack.exe.bak", "notepad.exe", "", ".exe"]
+  "notRecommended": ["com.apple.Safari", "chrome.exe", "com.tinyspeck.slackmacgap.helper", "slack.exe.bak", "notepad.exe", "", ".exe"],
+  "summary": {
+    "_comment": "WO-141: what an app's row names under its name, by part keys (each app words them): mode, modeOff, modeDeleted, strength, pressEnter, language, layout, cleanUpPreferences (no mode runs) and preferences (they go with the mode that runs). Under a mode that runs, the strength and the layout are left out: they only apply when the mode can't run. runs is the ID the mode part carries, or null. appPreferences is what DictationSettings carries for the mode's prompt (the profile's own preferences, trimmed).",
+    "available": [{"id": "M1", "name": "Email reply", "instruction": "Turn what I said into a reply email.", "isOn": true}, {"id": "M2", "name": "Bullet notes", "instruction": "Turn what I said into bullet points.", "isOn": false}],
+    "cases": [
+      {"name": "no mode: the clean-up's summary, as before", "profile": {"id": "S1", "app": "com.apple.mail", "name": "Mail", "strength": "light", "pressEnter": true, "language": "en", "layout": "email", "instructions": "Sign off as Sam"}, "parts": ["strength", "pressEnter", "language", "layout", "cleanUpPreferences"], "runs": null, "appPreferences": "Sign off as Sam"},
+      {"name": "a mode that runs: the mode, the language and the preferences, not the strength or the layout", "profile": {"id": "S2", "app": "com.apple.mail", "name": "Mail", "modeID": "M1", "strength": "standard", "language": "en", "layout": "email", "instructions": "  Sign off as Sam\n"}, "parts": ["mode", "language", "preferences"], "runs": "M1", "appPreferences": "Sign off as Sam"},
+      {"name": "a mode that runs keeps Return", "profile": {"id": "S3", "app": "olk.exe", "name": "Outlook", "modeID": "M1", "pressEnter": false, "layout": "chat"}, "parts": ["mode", "pressEnter"], "runs": "M1", "appPreferences": ""},
+      {"name": "a mode alone", "profile": {"id": "S4", "app": "olk.exe", "name": "Outlook", "modeID": "M1"}, "parts": ["mode"], "runs": "M1", "appPreferences": ""},
+      {"name": "a mode that's off: the clean-up's summary after it", "profile": {"id": "S5", "app": "notes.exe", "name": "Notes", "modeID": "M2", "strength": "light", "layout": "structured", "instructions": "Short lines"}, "parts": ["modeOff", "strength", "layout", "cleanUpPreferences"], "runs": null, "appPreferences": "Short lines"},
+      {"name": "a deleted mode: the clean-up's summary after it", "profile": {"id": "S6", "app": "com.apple.mail", "name": "Mail", "modeID": "M9", "strength": "polished", "instructions": "Formal"}, "parts": ["modeDeleted", "strength", "cleanUpPreferences"], "runs": null, "appPreferences": "Formal"},
+      {"name": "blank preferences aren't named", "profile": {"id": "S7", "app": "com.apple.mail", "name": "Mail", "modeID": "M1", "instructions": " \n\t "}, "parts": ["mode"], "runs": "M1", "appPreferences": ""},
+      {"name": "nothing set: no parts", "profile": {"id": "S8", "app": "slack.exe", "name": "Slack"}, "parts": [], "runs": null, "appPreferences": ""}
+    ]
+  }
 }

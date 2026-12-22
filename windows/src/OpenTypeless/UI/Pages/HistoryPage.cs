@@ -90,6 +90,12 @@ public sealed class HistoryPage : PageBase
     /// <summary>The list's width for panes <paramref name="width"/> wide: 36 % of what the 16 between them leaves, within 240 and 320.</summary>
     internal static double ListWidth(double width) => Math.Clamp(Math.Round((width - Space.L) * ListShare), MinListWidth, MaxListWidth);
 
+    /// <summary>
+    /// The panes for <paramref name="width"/> (WO-114, <see cref="HistoryPaneLayout"/>): the list narrowed to 220 where
+    /// the detail would be under 360, or the two one at a time where it still would.
+    /// </summary>
+    internal static HistoryPaneLayout.Panes PanesFor(double width, bool wide) => HistoryPaneLayout.For(width, wide);
+
     /// <summary>The list's width for panes <paramref name="width"/> wide, in a wide window (WO-99) or not.</summary>
     internal static double ListWidth(double width, bool wide) => wide ? WideListWidth : ListWidth(width);
 
@@ -175,6 +181,22 @@ public sealed class HistoryPage : PageBase
     /// search box survives new dictations arriving.
     /// </summary>
     private readonly Grid _panes = new() { ColumnSpacing = Space.L };
+    /// <summary>The list's pane (the search, the chips, the list and its foot), which gives way to the detail in a narrow window (WO-114).</summary>
+    private readonly Grid _listPane = new();
+    /// <summary>The panes as the page's width last laid them out (WO-114).</summary>
+    private HistoryPaneLayout.Panes _layout = new(MaxListWidth, false, false);
+    /// <summary>
+    /// While the list and the detail go one at a time (WO-114), whether the detail is the one shown: a row clicked shows
+    /// it, "‹ History", Esc or Alt+Left the list again. A snapshot shows the detail.
+    /// </summary>
+    private bool _detailAlone = UISnapshots.Active;
+    /// <summary>"‹ History" at the detail's top-left while it's shown alone (WO-114).</summary>
+    private readonly HyperlinkButton _back = new() { Padding = new Thickness(0), MinHeight = 0, Visibility = Visibility.Collapsed };
+    /// <summary>
+    /// Puts the shown detail's action bar under its text (true: narrowed or one at a time, WO-114, so it never covers the
+    /// text) or floating over the text's foot (false, as at the default and wide sizes). Set by each detail built.
+    /// </summary>
+    private Action<bool>? _dockBar;
     /// <summary>The selected dictation, with no card round it (round 11): a hairline down its left edge parts it from the list.</summary>
     private readonly Border _detailCard = new() { BorderBrush = Sheet.HairlineBrush, BorderThickness = new Thickness(1, 0, 0, 0) };
     /// <summary>Set while the page itself changes the list, whose selection changes then aren't the user's.</summary>
@@ -236,7 +258,7 @@ public sealed class HistoryPage : PageBase
         _list.Margin = new Thickness(-RowInset, 0, -RowInset, 0);
         _noMatches.HorizontalAlignment = HorizontalAlignment.Center;
         _noMatches.VerticalAlignment = VerticalAlignment.Center;
-        var listPane = new Grid();
+        var listPane = _listPane;
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -260,19 +282,53 @@ public sealed class HistoryPage : PageBase
         _undoBar = UndoBar(out _undoNote);
         // Over the detail's bar (its 40 and the 16 under it) and 8 above it.
         _undoBar.Margin = new Thickness(Space.L, 0, Space.L, BarBand + Space.S);
-        _detailCard.Child = new Grid { Children = { _detailHost, _undoBar } };
+        // "‹ History" over the detail while it's shown alone (WO-114); the detail and its Undo under it.
+        _back.Content = Ui.Text("‹\u00A0" + SettingsPage.History.Title(), TextRole.Body, Sheet.SecondaryBrush);
+        _back.Margin = new Thickness(Space.L, Space.S, Space.L, 0);
+        _back.HorizontalAlignment = HorizontalAlignment.Left;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_back, SettingsPage.History.Title());
+        _back.Click += (_, _) => ShowList();
+        var detailBody = new Grid { Children = { _detailHost, _undoBar } };
+        Grid.SetRow(detailBody, 1);
+        var detailPane = new Grid { Children = { _back, detailBody } };
+        detailPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        detailPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _detailCard.Child = detailPane;
         RefreshUndo();
         _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(MaxListWidth) });
         _panes.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _panes.Children.Add(listPane);
         Grid.SetColumn(_detailCard, 1);
         _panes.Children.Add(_detailCard);
-        // The list follows the panes' width (only the column changes, not the panes, so this doesn't loop).
-        _panes.SizeChanged += (_, e) =>
+        // The list follows the panes' width (only the columns change, not the panes, so this doesn't loop): narrowed, or
+        // one at a time with the detail, where the detail would be too narrow to read (WO-114).
+        _panes.SizeChanged += (_, e) => ApplyPanes(e.NewSize.Width);
+        // One at a time, a click on a row shows its detail; Esc or Alt+Left (or the mouse's Back) shows the list again.
+        _list.Tapped += (_, e) =>
         {
-            var width = ListWidth(e.NewSize.Width, Wide);
-            if (_panes.ColumnDefinitions[0].Width.Value != width) _panes.ColumnDefinitions[0].Width = new GridLength(width);
+            if (_layout.OneAtATime && e.OriginalSource is DependencyObject source && IsInEntry(source)) ShowDetailAlone();
         };
+        KeyDown += (_, e) =>
+        {
+            if (!_layout.OneAtATime || !_detailAlone) return;
+            if (e.Key is Windows.System.VirtualKey.Escape or Windows.System.VirtualKey.GoBack)
+            {
+                ShowList();
+                e.Handled = true;
+            }
+        };
+        var back = new Microsoft.UI.Xaml.Input.KeyboardAccelerator
+        {
+            Key = Windows.System.VirtualKey.Left,
+            Modifiers = Windows.System.VirtualKeyModifiers.Menu,
+        };
+        back.Invoked += (_, e) =>
+        {
+            if (!_layout.OneAtATime || !_detailAlone) return;
+            ShowList();
+            e.Handled = true;
+        };
+        KeyboardAccelerators.Add(back);
         // A wide window lets go of the sheets' frame (WO-99); the page's own size follows the window's, not the frame's,
         // so this doesn't loop.
         SizeChanged += (_, _) => FitWidth();
@@ -1032,6 +1088,11 @@ public sealed class HistoryPage : PageBase
                     Play(selected);
                     e.Handled = true;
                     break;
+                case Windows.System.VirtualKey.Enter when _layout.OneAtATime:
+                    // One at a time (WO-114): Enter opens the selected dictation, as a click does.
+                    ShowDetailAlone();
+                    e.Handled = true;
+                    break;
             }
         };
     }
@@ -1106,6 +1167,70 @@ public sealed class HistoryPage : PageBase
         {
             _list.Focus(how);
         }
+    }
+
+    /// <summary>
+    /// Lays the panes out for <paramref name="width"/> (WO-114): the list at its width beside the detail, or, one at a time,
+    /// the list or the detail across the whole width. The detail's bar docks under its text whenever the panes are compact.
+    /// </summary>
+    private void ApplyPanes(double width)
+    {
+        var layout = PanesFor(width, Wide);
+        var compactChanged = layout.Compact != _layout.Compact;
+        _layout = layout;
+        ShowPanes();
+        if (compactChanged) _dockBar?.Invoke(layout.Compact);
+    }
+
+    /// <summary>Shows the panes as <see cref="_layout"/> and <see cref="_detailAlone"/> say.</summary>
+    private void ShowPanes()
+    {
+        var alone = _layout.OneAtATime;
+        var detailOnly = alone && _detailAlone;
+        var listOnly = alone && !_detailAlone;
+        var listColumn = !alone ? new GridLength(_layout.List) : detailOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        var detailColumn = listOnly ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        if (!_panes.ColumnDefinitions[0].Width.Equals(listColumn)) _panes.ColumnDefinitions[0].Width = listColumn;
+        if (!_panes.ColumnDefinitions[1].Width.Equals(detailColumn)) _panes.ColumnDefinitions[1].Width = detailColumn;
+        var spacing = alone ? 0 : Space.L;
+        if (_panes.ColumnSpacing != spacing) _panes.ColumnSpacing = spacing;
+        _listPane.Visibility = detailOnly ? Visibility.Collapsed : Visibility.Visible;
+        _detailCard.Visibility = listOnly ? Visibility.Collapsed : Visibility.Visible;
+        _back.Visibility = detailOnly ? Visibility.Visible : Visibility.Collapsed;
+        // Alone, the detail has no list beside it to be parted from.
+        _detailCard.BorderThickness = new Thickness(alone ? 0 : 1, 0, 0, 0);
+    }
+
+    /// <summary>One at a time (WO-114): the selected dictation across the whole width, "‹ History" at its top-left.</summary>
+    private void ShowDetailAlone()
+    {
+        if (!_layout.OneAtATime || _detailAlone || _list.SelectedItem is not Entry { Record: not null }) return;
+        _detailAlone = true;
+        ShowPanes();
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_closed && _back.Visibility == Visibility.Visible) _back.Focus(FocusState.Programmatic);
+        });
+    }
+
+    /// <summary>One at a time (WO-114): back to the list, its selected entry focused.</summary>
+    private void ShowList()
+    {
+        if (!_detailAlone) return;
+        _detailAlone = false;
+        ShowPanes();
+        DispatcherQueue.TryEnqueue(() => FocusSelectedEntry());
+    }
+
+    /// <summary>Whether <paramref name="source"/> is inside one of the list's rows (not its scroll bar or empty space).</summary>
+    private static bool IsInEntry(DependencyObject source)
+    {
+        for (var node = source; node != null; node = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(node))
+        {
+            if (node is ListViewItem { Content: Entry { Record: not null } }) return true;
+            if (node is ListView) return false;
+        }
+        return false;
     }
 
     /// <summary>Whether the keyboard focus is on <paramref name="element"/> or inside it.</summary>
@@ -2644,6 +2769,8 @@ public sealed class HistoryPage : PageBase
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        // The bar's own row under the text, while it's docked (WO-114).
+        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         // The text's column (WO-99): at most DetailTextWidth wide, so lines stay readable in a wide window.
         layout.Children.Add(TextColumn(header));
         var topDivider = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
@@ -2664,6 +2791,16 @@ public sealed class HistoryPage : PageBase
         barHost.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetRow(barHost, 2);
         layout.Children.Add(barHost);
+        // Narrowed or one at a time (WO-114), the bar sits under the text's last line, never over it, while the text
+        // scrolls; at the default and wide sizes it floats over the text's foot as before.
+        _dockBar = docked =>
+        {
+            Grid.SetRow(barHost, docked ? 3 : 2);
+            fade.Visibility = docked ? Visibility.Collapsed : Visibility.Visible;
+            body.Padding = new Thickness(Space.L, Space.L, Space.L, Space.L + (docked ? 0 : BarClearance));
+            floating.Margin = new Thickness(Space.L, docked ? Space.S : 0, Space.L, Space.L);
+        };
+        _dockBar(_layout.Compact);
         // The labels are chosen from the room the card leaves the bar: what the actions want labelled is measured once,
         // the first time the card is laid out (this detail is rebuilt for another dictation or language), never per pixel.
         var barWidth = 0.0;

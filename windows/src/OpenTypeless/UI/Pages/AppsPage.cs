@@ -91,8 +91,8 @@ public sealed class AppsPage : PageBase
             {
                 // A changed setting is an edit, after which a removal can't be undone (WO-68).
                 _undo.Edited();
-                summary.Text = AppProfileFold.Summary(changed);
-            }, Close, () => Remove(profile));
+                summary.Text = AppProfileFold.Summary(changed, _settings.CustomModes);
+            }, Close, () => Remove(profile), OpenNewMode);
             var item = new StackPanel { Children = { row, fold } };
             list.Add(item, key);
             list.Reveal(item);
@@ -116,6 +116,9 @@ public sealed class AppsPage : PageBase
         _expanded = null;
         Render();
     }
+
+    /// <summary>The Mode pop-up's "New mode…" (WO-135): Settings lands on Keys &amp; modes' New mode row.</summary>
+    private void OpenNewMode() => _window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("新建模式", "New mode")));
 
     /// <summary>
     /// Removes the profile, with Undo in the list's foot (WO-68), which puts the whole profile back at its place, its
@@ -226,7 +229,7 @@ public sealed class AppsPage : PageBase
         var fallback = Monogram.Make(Monogram.Letters(profile.Name), Monogram.Hue(profile.Name), IconSide);
         var icon = new Grid { Width = IconSide, Height = IconSide, VerticalAlignment = VerticalAlignment.Center, Children = { fallback } };
         _ = AppProfileFold.ShowIcon(icon, fallback, profile.App, IconSide);
-        summary = Ui.Text(AppProfileFold.Summary(profile), TextRole.Detail, Sheet.SecondaryBrush);
+        summary = Ui.Text(AppProfileFold.Summary(profile, _settings.CustomModes), TextRole.Detail, Sheet.SecondaryBrush);
         var button = RowButton(RowContent(icon, Ui.Text(profile.Name, TextRole.RowTitle, Sheet.PrimaryBrush), summary, Chevron(open)));
         // The app's name and what it matches (its executable) in the tooltip, as the fold's last row shows it quietly.
         ToolTipService.SetToolTip(button, $"{profile.Name} ({profile.App})");
@@ -398,7 +401,7 @@ public sealed class AppsPage : PageBase
 
 /// <summary>
 /// One app's settings, folded open under its row (round 11 §4): set in <see cref="Sheet.FoldIndent"/> with a hairline on
-/// top of each row, as a fold's rows are. The strength, Enter and the spoken language as pop-ups that name what Default
+/// top of each row, as a fold's rows are. The mode the dictation key runs (WO-135), the strength, Enter and the spoken language as pop-ups that name what Default
 /// gives, the layout as one more (only used while the text is cleaned up), its own clean-up preferences in a field under
 /// their title, and a last row with what the profile matches and Remove. Esc closes it, as clicking its row again does.
 /// As macOS' AppProfileFold.
@@ -419,7 +422,8 @@ internal sealed class AppProfileFold : UserControl
     /// <param name="changed">Told each change, so the app's row says what it changes now.</param>
     /// <param name="onClose">Esc: the page closes the fold.</param>
     /// <param name="onRemove">Remove: the page takes the profile away, with Undo (WO-68).</param>
-    public AppProfileFold(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemove)
+    /// <param name="onNewMode">The Mode pop-up's "New mode…": Settings opens Keys &amp; modes' New mode (WO-135).</param>
+    public AppProfileFold(AppProfile profile, Action<AppProfile> changed, Action onClose, Action onRemove, Action onNewMode)
     {
         _profile = profile;
         _changed = changed;
@@ -431,6 +435,9 @@ internal sealed class AppProfileFold : UserControl
             onClose();
         };
 
+        // WO-135: what the dictation key runs here, first, since it decides what the rows under it are for.
+        var mode = Row(L("模式", "Mode"), ModeBox(onNewMode));
+        mode.Help = ModeHelp;
         var strength = Row(L("用 AI 整理文字", "Clean up with AI"), StrengthBox());
         var enter = Row(L("插入后自动回车", "Press Enter after inserting"),
                         OverrideBox(profile.PressEnter, _settings.PressEnterAfterInsert, value => Update(p => p with { PressEnter = value })));
@@ -440,13 +447,14 @@ internal sealed class AppProfileFold : UserControl
 
         // The app's own clean-up preferences: the title with its "?", and a field of a few lines under it.
         var heading = L("这个应用的整理偏好", "Clean-up preferences for this app");
+        // WO-131: AcceptsReturn before Text. A TextBox that's single-line when its Text is set keeps only the first line.
         _instructions = new TextBox
         {
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
             Text = profile.Instructions,
             PlaceholderText = L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
             Height = PreferencesHeight,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
             FontSize = Ui.SizeOf(TextRole.RowTitle),
         };
@@ -455,6 +463,8 @@ internal sealed class AppProfileFold : UserControl
         _instructions.TextChanged += (_, _) =>
         {
             var text = Normalize(_instructions.Text);
+            // The box loading its own text isn't an edit (WO-131): nothing is saved, and a removal's Undo stays.
+            if (text == Normalize(_profile.Instructions)) return;
             Update(p => p with { Instructions = text });
         };
         var title = Ui.Text(heading, TextRole.RowTitle, Sheet.PrimaryBrush);
@@ -508,7 +518,7 @@ internal sealed class AppProfileFold : UserControl
 
         // A hairline on top of every row, from the fold's indent (the first under the app's row).
         var rows = new StackPanel { Padding = new Thickness(Sheet.FoldIndent, 0, 0, 0) };
-        foreach (var element in new UIElement[] { strength, enter, language, _layoutRow, _preferences, footer })
+        foreach (var element in new UIElement[] { mode, strength, enter, language, _layoutRow, _preferences, footer })
         {
             rows.Children.Add(new CardDivider { Inset = 0 });
             rows.Children.Add(element);
@@ -563,6 +573,68 @@ internal sealed class AppProfileFold : UserControl
         _layoutRow.Opacity = cleansUp ? 1 : 0.5;
         _preferences.Opacity = cleansUp ? 1 : 0.5;
     }
+
+    /// <summary>
+    /// The Mode pop-up (WO-135): "Dictate (clean-up)", each of the speaker's modes by name, a mode deleted since it was
+    /// chosen as "Mode deleted", then "New mode…", which opens Keys &amp; modes and leaves the profile as it is.
+    /// </summary>
+    private ComboBox ModeBox(Action onNewMode)
+    {
+        var box = Picker();
+        var modes = _settings.CustomModes;
+        List<string?> ids = [null, .. modes.Select(m => (string?)m.Id)];
+        box.Items.Add(DictateName);
+        foreach (var mode in modes) box.Items.Add(ModeName(mode));
+        // Kept as it was saved: Undo in Keys & modes brings the mode back.
+        if (_profile.ModeChoiceIn(modes) is AppProfile.ModeChoice.Deleted)
+        {
+            ids.Add(_profile.ModeId);
+            box.Items.Add(ModeDeletedName);
+        }
+        box.Items.Add(L("新建模式…", "New mode…"));
+        var chosen = Math.Max(0, ids.IndexOf(_profile.ModeId));
+        box.SelectedIndex = chosen;
+        var restoring = false;
+        box.SelectionChanged += (_, _) =>
+        {
+            if (restoring || box.SelectedIndex < 0) return;
+            if (box.SelectedIndex >= ids.Count)
+            {
+                restoring = true;
+                box.SelectedIndex = chosen;
+                restoring = false;
+                // Once the pop-up has closed: the page goes away.
+                DispatcherQueue.TryEnqueue(() => onNewMode());
+                return;
+            }
+            chosen = box.SelectedIndex;
+            var id = ids[chosen];
+            Update(p => p with { ModeId = id });
+        };
+        return box;
+    }
+
+    /// <summary>The clean-up, the Mode pop-up's first choice.</summary>
+    internal static string DictateName => L("听写（整理）", "Dictate (clean-up)");
+
+    /// <summary>A mode that's gone, in the pop-up and the summary.</summary>
+    internal static string ModeDeletedName => L("模式已删除", "Mode deleted");
+
+    /// <summary>A mode in the pop-up and the summary: its name, and that it's off when it is (the clean-up runs then).</summary>
+    internal static string ModeName(CustomMode mode) => mode.IsOn ? mode.Name : L($"{mode.Name}（已关闭）", $"{mode.Name} (off)");
+
+    /// <summary>What the Mode pop-up shows for <paramref name="profile"/>.</summary>
+    internal static string ModeName(AppProfile profile, IReadOnlyList<CustomMode> modes) => profile.ModeChoiceIn(modes) switch
+    {
+        AppProfile.ModeChoice.Runs runs => ModeName(runs.Mode),
+        AppProfile.ModeChoice.Off off => ModeName(off.Mode),
+        AppProfile.ModeChoice.Deleted => ModeDeletedName,
+        _ => DictateName,
+    };
+
+    private static string ModeHelp =>
+        L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+          "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.");
 
     /// <summary>On, off, or the global setting (named with its current value).</summary>
     private static ComboBox OverrideBox(bool? value, bool global, Action<bool?> set)
@@ -665,10 +737,14 @@ internal sealed class AppProfileFold : UserControl
         L("整理后的文字怎么分段、要不要列表。聊天：一整段，不列表，句尾不加句号。自然：短的不分段，明确列举三项以上才列表。轻结构（写给 AI 的提示词、文档）：更积极地分段，两项以上的并列就列表。邮件：说了称呼和落款就各占一行。只改排版，不改你说的话。常见的聊天、AI、邮件应用默认就用对应的排版。",
           "How the cleaned-up text is laid out. Chat: one block, no lists, no full stop at the end. Natural: short text stays one paragraph, a list only for three or more items you enumerate. Light structure (prompts for an AI, documents): more paragraphs, and a list for two or more parallel items. Email: a greeting and sign-off you dictate go on lines of their own. Only the layout changes, never your words. Common chat, AI and mail apps use their layout by default.");
 
-    /// <summary>"Clean-up off · Enter on · English", or that everything follows the usual settings.</summary>
-    internal static string Summary(AppProfile profile)
+    /// <summary>
+    /// "Email reply · Clean-up off · Enter on · English", or that everything follows the usual settings. The mode first
+    /// (WO-135), by name, "Mode deleted" when it's gone.
+    /// </summary>
+    internal static string Summary(AppProfile profile, IReadOnlyList<CustomMode> modes)
     {
         var parts = new List<string>();
+        if (profile.ModeId != null) parts.Add(ModeName(profile, modes));
         if (profile.Strength is { } strength) parts.Add(L($"整理：{strength.DisplayName()}", $"Clean-up: {strength.DisplayName()}"));
         if (profile.PressEnter is { } enter) parts.Add(enter ? L("回车：开", "Enter on") : L("回车：关", "Enter off"));
         if (profile.Language is { } language) parts.Add(LanguageName(language));

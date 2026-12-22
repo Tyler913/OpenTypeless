@@ -513,6 +513,27 @@ public sealed partial class SessionController
     }
 
     /// <summary>
+    /// The mode <paramref name="dictation"/>'s app profile has the dictation key run (WO-135, <see cref="AppProfile.ModeId"/>):
+    /// null when it names none, when that mode was deleted or is off (the clean-up runs, as before), or while no clean-up
+    /// model is set up.
+    /// </summary>
+    private CustomMode? AppProfileMode(DictationSettings dictation)
+    {
+        if (dictation.ModeId is null) return null;
+        if (dictation.CustomModeIn(_settings.CustomModes) is not { } found)
+        {
+            Note("app profile's mode is gone or off → clean-up");
+            return null;
+        }
+        if (_settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider))
+        {
+            Note("app profile's mode skipped — no clean-up model");
+            return null;
+        }
+        return found;
+    }
+
+    /// <summary>
     /// The running recording becomes <paramref name="mode"/>'s: the record keeps it (a retry runs the same way), the
     /// capsule shows it, and a clean-up started ahead of time with the other prompt starts again with this one. Command
     /// mode reads the selection now, while the app it's in is in front (see <see cref="ReadSelection"/>).
@@ -529,12 +550,19 @@ public sealed partial class SessionController
         if (mode == RecordingMode.Command && !_settings.CommandModeEnabled) return;
         if (Mode == RecordingMode.Command) DropSelection();
         _session.Switched(mode);
+        // The app profile's mode (WO-135) is the plain dictation's: a translation or an edit is theirs instead, and back to
+        // dictation it's the mode's again.
+        var profileMode = mode == RecordingMode.Dictation && _dictationSettings is { } current ? AppProfileMode(current) : null;
         if (_record != null)
         {
             _record.Translation = translation;
             if (mode == RecordingMode.Command) _record.Mode = SelectionCommand.RecordMode;
+            if (profileMode != null) _record.Mode = CustomModes.RecordMode;
+            _record.CustomModeName = profileMode?.Name;
+            _record.CustomModeId = profileMode?.Id;
         }
-        Hud.Model.Badge = translation?.Badge ?? (mode == RecordingMode.Command ? L("✎ 编辑", "✎ Edit") : null);
+        Hud.Model.Badge = translation?.Badge ?? (mode == RecordingMode.Command ? L("✎ 编辑", "✎ Edit")
+            : profileMode != null ? CustomModes.Badge(profileMode.Name) : null);
         if (mode == RecordingMode.Command) ReadSelection();
         if (_speculativePolish?.Raw is { } raw)
         {
@@ -903,7 +931,11 @@ public sealed partial class SessionController
         var asks = Mode == RecordingMode.Ask;
         // A custom mode's (WO-124): the mode its key is bound to now. Its instruction is read again once the key is let go
         // of, and is never written to the log or History; only its name is.
-        var custom = Mode == RecordingMode.Custom && _session.CustomSlot is { } customSlot ? _settings.CustomModeIn(customSlot) : null;
+        var keyMode = Mode == RecordingMode.Custom && _session.CustomSlot is { } customSlot ? _settings.CustomModeIn(customSlot) : null;
+        // WO-135: the dictation key (held or tapped) in an app whose profile has a mode runs that mode, while it's there and
+        // on, and the clean-up can run; otherwise the clean-up, as before. Taken now, with the rest of the profile.
+        var profileMode = Mode == RecordingMode.Dictation ? AppProfileMode(dictation) : null;
+        var custom = keyMode ?? profileMode;
         // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
         // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
         // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
@@ -932,7 +964,7 @@ public sealed partial class SessionController
             record.CustomModeName = custom.Name;
             record.CustomModeId = custom.Id;
             _history.Update(record);
-            Note($"mode “{custom.Name}” (custom)");
+            Note($"mode “{custom.Name}” (custom{(profileMode != null ? ", from app profile" : "")})");
         }
         LastError = null;
         Hud.Model.ResetLevels();
@@ -2089,7 +2121,9 @@ public sealed partial class SessionController
     private void SpeculationChanged(string? transcript)
     {
         // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
+        // Nor one an app profile's mode runs (WO-135).
         if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask or RecordingMode.Custom
+            || _record?.IsCustom == true
             || _dictationSettings is not { } dictation
             || !(dictation.PolishEnabled || Mode == RecordingMode.Translate)) return;
         // As the clean-up would be given it once the key is released (see Process).
@@ -2129,7 +2163,7 @@ public sealed partial class SessionController
     private void SettledChanged(string settled)
     {
         if (State != SessionPhase.Recording || Mode != RecordingMode.Dictation || _record?.Translation != null
-            || _dictationSettings is not { PolishEnabled: true } dictation || _cursorRead != null
+            || _record?.IsCustom == true || _dictationSettings is not { PolishEnabled: true } dictation || _cursorRead != null
             || !EarlyPolish.Allowed(RecordedSeconds, UsageStore.Shared.MonthlySpend)
             || _settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider)) return;
         // As the clean-up would be given it once the key is released (see Process).

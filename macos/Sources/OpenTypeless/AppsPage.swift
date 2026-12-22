@@ -40,7 +40,9 @@ struct AppsPage: View {
                                 searchKey: { "\($0.name) \($0.app)" }, maxHeight: BoundedListMetrics.tallMaxHeight,
                                 divided: true, reveal: expanded) { profile in
                         VStack(alignment: .leading, spacing: 0) {
-                            AppProfileRow(profile: profile, open: expanded == profile.id) { toggle(profile.id) }
+                            AppProfileRow(profile: profile, modes: settings.customModes, open: expanded == profile.id) {
+                                toggle(profile.id)
+                            }
                             if expanded == profile.id {
                                 AppProfileFold(settings: settings, profile: profile, undo: undo,
                                                close: { toggle(profile.id) }, remove: { remove(profile) })
@@ -188,6 +190,8 @@ private struct AddAppRow: View {
 /// its settings are open under it. Clicking it opens or closes them.
 private struct AppProfileRow: View {
     let profile: AppProfile
+    /// The speaker's own modes, which the summary names the profile's by (WO-135).
+    let modes: [CustomMode]
     let open: Bool
     let toggle: () -> Void
     @State private var icon: NSImage?
@@ -212,13 +216,13 @@ private struct AppProfileRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
                     // Up to two lines (round 13c SF-10: "Bereinigung: Normal · English · Eigene Vorlieben für…" was cut).
-                    Text(AppProfileFold.summary(profile))
+                    Text(AppProfileFold.summary(profile, modes: modes))
                         .textStyle(.detail)
                         .foregroundStyle(Sheet.secondary)
                         .lineLimit(2)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(AppProfileFold.summary(profile), .detail)
+                        .fitProbe(AppProfileFold.summary(profile, modes: modes), .detail)
                 }
                 Spacer(minLength: Space.l)
                 Image(systemName: "chevron.right")
@@ -234,10 +238,10 @@ private struct AppProfileRow: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         // The app's name and what it matches (its bundle ID) in the tooltip, as the fold's last row shows it quietly.
-        .help(profile.name + " (" + profile.app + ")\n" + AppProfileFold.summary(profile))
+        .help(profile.name + " (" + profile.app + ")\n" + AppProfileFold.summary(profile, modes: modes))
         .accessibilityLabel(profile.name)
         .accessibilityValue(open ? L("已展开", "Expanded") : L("已收起", "Collapsed"))
-        .accessibilityHint(AppProfileFold.summary(profile))
+        .accessibilityHint(AppProfileFold.summary(profile, modes: modes))
         .task(id: profile.app) { icon = await AppIcons.icon(for: profile.app) }
     }
 }
@@ -387,6 +391,23 @@ private struct AppProfileFold: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             CardDivider()
+            // WO-135: what the dictation key runs here, first, since it decides what the rows under it are for.
+            CardRow(title: L("模式", "Mode"), help: Self.modeHelp) {
+                SheetPopUp(title: L("模式", "Mode"), selection: modeSelection, value: Self.modeName(current, modes: settings.customModes)) {
+                    Text(Self.dictateName).tag(String?.none)
+                    if !settings.customModes.isEmpty { Divider() }
+                    ForEach(settings.customModes) { mode in
+                        Text(Self.modeName(mode)).tag(String?.some(mode.id))
+                    }
+                    // A mode deleted since it was chosen, kept as it was saved: Undo in Keys & modes brings it back.
+                    if current.modeChoice(in: settings.customModes) == .deleted, let id = current.modeID {
+                        Text(Self.modeDeletedName).tag(String?.some(id))
+                    }
+                    Divider()
+                    Text(L("新建模式…", "New mode…")).tag(String?.some(Self.newModeTag))
+                }
+            }
+            CardDivider()
             CardRow(title: L("用 AI 整理文字", "Clean up with AI")) {
                 SheetPopUp(title: L("用 AI 整理文字", "Clean up with AI"), selection: binding(\.strength),
                            value: current.strength?.displayName ?? defaultStrengthName) {
@@ -494,6 +515,55 @@ private struct AppProfileFold: View {
         .frame(minHeight: RowMetrics.sheetMinHeight)
     }
 
+    /// The Mode pop-up's choice: "New mode…" opens Keys & modes › Your modes and leaves the profile as it is.
+    private var modeSelection: Binding<String?> {
+        Binding(
+            get: { current.modeID },
+            set: { value in
+                if value == Self.newModeTag {
+                    Self.openNewMode()
+                    return
+                }
+                binding(\.modeID).wrappedValue = value
+            }
+        )
+    }
+
+    /// The tag of "New mode…", which no mode's UUID can be.
+    private static let newModeTag = "\u{1}new-mode"
+
+    /// Settings lands on Keys & modes' New mode row (the `.openSettings` notification, as onboarding's link opens it).
+    private static func openNewMode() {
+        NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
+            "page": SettingsPage.keys.rawValue, "section": HomeMode.sectionTitle, "row": L("新建模式", "New mode"),
+        ])
+    }
+
+    /// The clean-up, the Mode pop-up's first choice.
+    static var dictateName: String { L("听写（整理）", "Dictate (clean-up)") }
+
+    /// A mode that's gone, in the pop-up and the summary.
+    static var modeDeletedName: String { L("模式已删除", "Mode deleted") }
+
+    /// A mode in the pop-up and the summary: its name, and that it's off when it is (the clean-up runs then).
+    static func modeName(_ mode: CustomMode) -> String {
+        mode.isOn ? mode.name : L("\(mode.name)（已关闭）", "\(mode.name) (off)")
+    }
+
+    /// What the Mode pop-up shows for `profile`.
+    static func modeName(_ profile: AppProfile, modes: [CustomMode]) -> String {
+        switch profile.modeChoice(in: modes) {
+        case .cleanUp: return dictateName
+        case let .mode(mode), let .off(mode): return modeName(mode)
+        case .deleted: return modeDeletedName
+        }
+    }
+
+    static var modeHelp: String {
+        L("在这个应用里按听写键时用哪个模式。选你的模式后，说的话按它的说明改写；模式删除或关闭后，照常整理。",
+          "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.")
+    }
+
     /// One setting of this profile, saved as it's changed.
     private func binding<Value>(_ keyPath: WritableKeyPath<AppProfile, Value>) -> Binding<Value> {
         Binding(
@@ -507,9 +577,11 @@ private struct AppProfileFold: View {
         )
     }
 
-    /// "Clean-up off · Return on · English", or that everything follows the usual settings.
-    static func summary(_ profile: AppProfile) -> String {
+    /// "Email reply · Clean-up off · Return on · English", or that everything follows the usual settings. The mode first
+    /// (WO-135), by name, "Mode deleted" when it's gone.
+    static func summary(_ profile: AppProfile, modes: [CustomMode]) -> String {
         var parts: [String] = []
+        if profile.modeID != nil { parts.append(modeName(profile, modes: modes)) }
         if let strength = profile.strength {
             parts.append(L("整理：\(strength.displayName)", "Clean-up: \(strength.displayName)"))
         }

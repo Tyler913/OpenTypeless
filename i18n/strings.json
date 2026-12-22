@@ -9880,5 +9880,59 @@
     "ru": "{0} из {1} режимов",
     "fr": "{0} modes sur {1}",
     "de": "{0} von {1} Modi"
+  },
+  "Mode": {
+    "ja": "モード",
+    "ko": "모드",
+    "es": "Modo",
+    "pt": "Modo",
+    "ru": "Режим",
+    "fr": "Mode",
+    "de": "Modus"
+  },
+  "Dictate (clean-up)": {
+    "ja": "音声入力（整形）",
+    "ko": "받아쓰기(다듬기)",
+    "es": "Dictar (limpieza)",
+    "pt": "Ditar (limpeza)",
+    "ru": "Диктовка (очистка)",
+    "fr": "Dicter (nettoyage)",
+    "de": "Diktieren (Bereinigung)"
+  },
+  "Mode deleted": {
+    "ja": "モードは削除されました",
+    "ko": "모드가 삭제됨",
+    "es": "Modo eliminado",
+    "pt": "Modo excluído",
+    "ru": "Режим удалён",
+    "fr": "Mode supprimé",
+    "de": "Modus gelöscht"
+  },
+  "New mode…": {
+    "ja": "新しいモード…",
+    "ko": "새 모드…",
+    "es": "Nuevo modo…",
+    "pt": "Novo modo…",
+    "ru": "Новый режим…",
+    "fr": "Nouveau mode…",
+    "de": "Neuer Modus…"
+  },
+  "{0} (off)": {
+    "ja": "{0}（オフ）",
+    "ko": "{0}(끔)",
+    "es": "{0} (desactivado)",
+    "pt": "{0} (desligado)",
+    "ru": "{0} (выкл.)",
+    "fr": "{0} (désactivé)",
+    "de": "{0} (aus)"
+  },
+  "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.": {
+    "ja": "このアプリで音声入力キーを押したときの動作です。自分のモードを選ぶと、話した内容がその指示どおりに書き直されます。モードを削除するかオフにすると、いつもどおり整形されます。",
+    "ko": "이 앱에서 받아쓰기 키를 누르면 하는 일입니다. 내 모드를 고르면 말한 내용이 그 지시대로 다시 쓰이고, 모드를 삭제하거나 끄면 평소처럼 다듬어집니다.",
+    "es": "Lo que hace la tecla de dictado en esta app. Con uno de tus modos, lo que dices se reescribe como pide su instrucción; si el modo se elimina o se desactiva, se limpia como siempre.",
+    "pt": "O que a tecla de ditado faz neste app. Com um dos seus modos, o que você diz é reescrito como a instrução dele pede; se o modo for excluído ou desligado, é limpo como de costume.",
+    "ru": "Что делает клавиша диктовки в этом приложении. С одним из ваших режимов сказанное переписывается так, как просит его инструкция; если режим удалён или выключен, текст очищается как обычно.",
+    "fr": "Ce que fait la touche de dictée dans cette app. Avec l’un de vos modes, ce que vous dites est réécrit comme le demande son instruction ; si le mode est supprimé ou désactivé, le texte est nettoyé comme d’habitude.",
+    "de": "Was die Diktiertaste in dieser App tut. Mit einem deiner Modi wird das Gesagte so umgeschrieben, wie seine Anweisung es verlangt; ist der Modus gelöscht oder aus, wird wie gewohnt bereinigt."
   }
 }

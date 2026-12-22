@@ -35,6 +35,14 @@ public static class ShortcutActions
         _ => action.ToString(),
     };
 
+    /// <summary>
+    /// Whether a modifier on its own can be this action's shortcut: only Ask's (WO-105), which is held like the dictation
+    /// key, so a combination made with it (Right Ctrl + C) is told apart as the dictation key's is
+    /// (<see cref="DictationSession.AskOtherKey"/>). The others fire as their keys go down, with every other shortcut that
+    /// uses the modifier.
+    /// </summary>
+    public static bool AllowsModifierOnly(this ShortcutAction action) => action == ShortcutAction.Ask;
+
     public static ShortcutAction? Parse(string raw)
     {
         foreach (var action in All)
@@ -84,11 +92,22 @@ public sealed class ShortcutMap
 
     public IReadOnlyDictionary<ShortcutAction, KeyChord> Chords { get; }
 
-    /// <summary>A modifier on its own never makes a shortcut here (see <see cref="ShortcutConflict.ModifierOnly"/>), whatever was saved.</summary>
+    /// <summary>
+    /// A modifier on its own never makes a shortcut here (see <see cref="ShortcutConflict.ModifierOnly"/>), whatever was
+    /// saved, but for Ask's (WO-105: Right Ctrl, right ⌘…), which is held like the dictation key and read as that key is.
+    /// </summary>
     public ShortcutMap(IReadOnlyDictionary<ShortcutAction, KeyChord> chords)
     {
-        Chords = chords.Where(pair => !pair.Value.IsModifierOnly).ToDictionary(pair => pair.Key, pair => pair.Value);
+        Chords = chords.Where(pair => !pair.Value.IsModifierOnly || pair.Key.AllowsModifierOnly())
+                       .ToDictionary(pair => pair.Key, pair => pair.Value);
     }
+
+    /// <summary>
+    /// Ask's key when it's a modifier on its own (Right Ctrl…), which the hotkey monitor reads as it reads a modifier-only
+    /// dictation key; null otherwise.
+    /// </summary>
+    public int? AskModifierKey =>
+        Chords.TryGetValue(ShortcutAction.Ask, out var chord) && chord.IsModifierOnly ? chord.KeyCode : null;
 
     public bool IsEmpty => Chords.Count == 0;
 
@@ -110,7 +129,7 @@ public sealed class ShortcutMap
     /// <param name="dictation">The dictation hotkey.</param>
     public ShortcutConflict? Conflict(KeyChord chord, ShortcutAction action, KeyChord dictation, int escapeKeyCode)
     {
-        if (chord.IsModifierOnly) return new ShortcutConflict.ModifierOnly();
+        if (chord.IsModifierOnly && !action.AllowsModifierOnly()) return new ShortcutConflict.ModifierOnly();
         if (chord.KeyCode == escapeKeyCode) return new ShortcutConflict.Escape();
         if (chord == dictation) return new ShortcutConflict.Dictation();
         foreach (var other in ShortcutActions.All)

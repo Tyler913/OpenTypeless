@@ -261,6 +261,18 @@ public sealed class DictationSession
     }
 
     /// <summary>
+    /// Another key went down <paramref name="at"/> while the Ask shortcut, a modifier on its own (Right Ctrl…, WO-105),
+    /// is held: soon after its press it makes a key combination (Right Ctrl + C), which isn't a question, and the
+    /// recording stops as if it never started, as with the dictation key (<see cref="HotkeyPress.IsCombo"/>). Not once
+    /// the question is recorded hands-free.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> AskOtherKey(double at)
+    {
+        if (Phase != SessionPhase.Recording || Mode != RecordingMode.Ask || HandsFree || PressedAt is not { } pressedAt) return Nothing;
+        return HotkeyPress.IsCombo(pressedAt, at) ? Only(new SessionEffect.Cancel(true)) : Nothing;
+    }
+
+    /// <summary>
     /// A question was asked for with no key to let go of (the tray panel's Ask tile): between dictations one starts,
     /// hands-free. Not while the session is locked, nor while one is under way.
     /// </summary>

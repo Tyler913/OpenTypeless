@@ -14,6 +14,11 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
     /// the others it isn't carried out as its keys go down: the session starts a recording (`DictationSession.askDown`)
     /// and ends it as they're let go of (`DictationSession.askUp`).
     case ask
+
+    /// Whether a modifier on its own can be this action's shortcut: only Ask's (WO-105), which is held like the dictation
+    /// key, so a combination made with it (right ⌘ + Tab) is told apart as the dictation key's is (`DictationSession.askOtherKey`).
+    /// The others fire as their keys go down, with every other shortcut that uses the modifier.
+    public var allowsModifierOnly: Bool { self == .ask }
 }
 
 /// A key and the modifiers held with it, in the platform's own codes (macOS: a virtual key code and `CGEventFlags` bits;
@@ -47,9 +52,17 @@ public enum ShortcutConflict: Equatable, Sendable {
 public struct ShortcutMap: Equatable, Sendable {
     public private(set) var chords: [ShortcutAction: KeyChord]
 
-    /// A modifier on its own never makes a shortcut here (see `ShortcutConflict.modifierOnly`), whatever was saved.
+    /// A modifier on its own never makes a shortcut here (see `ShortcutConflict.modifierOnly`), whatever was saved, but
+    /// for Ask's (WO-105: right ⌘, Right Ctrl…), which is held like the dictation key and read as that key is.
     public init(_ chords: [ShortcutAction: KeyChord] = [:]) {
-        self.chords = chords.filter { !$0.value.isModifierOnly }
+        self.chords = chords.filter { !$0.value.isModifierOnly || $0.key.allowsModifierOnly }
+    }
+
+    /// Ask's key when it's a modifier on its own (right ⌘…), which the hotkey monitor reads from the modifiers' own
+    /// events, as it reads a modifier-only dictation key; nil otherwise.
+    public var askModifierKey: Int64? {
+        guard let chord = chords[.ask], chord.isModifierOnly else { return nil }
+        return chord.keyCode
     }
 
     public var isEmpty: Bool { chords.isEmpty }
@@ -64,7 +77,7 @@ public struct ShortcutMap: Equatable, Sendable {
     /// Why `chord` can't be the shortcut of `action`, or nil when it can. `dictation` is the dictation hotkey.
     public func conflict(_ chord: KeyChord, for action: ShortcutAction, dictation: KeyChord,
                          escapeKeyCode: Int64) -> ShortcutConflict? {
-        if chord.isModifierOnly { return .modifierOnly }
+        if chord.isModifierOnly, !action.allowsModifierOnly { return .modifierOnly }
         if chord.keyCode == escapeKeyCode { return .escape }
         if chord == dictation { return .dictation }
         if let other = ShortcutAction.allCases.first(where: { $0 != action && chords[$0] == chord }) {

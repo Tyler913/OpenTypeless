@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         hotkey.onSendKey = { [weak self] in self?.controller.sendKeyPressed() }
         hotkey.onAskPress = { [weak self] time in self?.controller.askPressed(at: time) }
         hotkey.onAskRelease = { [weak self] time in self?.controller.askReleased(at: time) }
+        hotkey.onAskOtherKey = { [weak self] time in self?.controller.askOtherKeyPressed(at: time) }
         hotkey.onAction = { [weak self] action in
             guard let self else { return }
             self.controller.perform(action, shortcut: self.settings.shortcut(for: action))

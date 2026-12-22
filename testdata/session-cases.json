@@ -372,6 +372,31 @@
       ]
     },
     {
+      "name": "Ask held on a modifier of its own: another key soon after its press makes a combination, which isn't a question",
+      "steps": [
+        { "do": "askOtherKey", "at": 99, "effects": [] },
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 100, "then": { "phase": "recording", "mode": "ask" } },
+        { "do": "askOtherKey", "at": 100.3, "effects": ["cancel:silently"] },
+        { "do": "ended", "then": { "phase": "idle" } },
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 200 },
+        { "do": "askOtherKey", "at": 201.5, "effects": [], "then": { "phase": "recording", "mode": "ask" } },
+        { "do": "askUp", "at": 203, "effects": ["finishRecording"] },
+        { "do": "processing" },
+        { "do": "askOtherKey", "at": 203.1, "effects": [] },
+        { "do": "ended" },
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 300 },
+        { "do": "askUp", "at": 300.1, "effects": [], "then": { "handsFree": true } },
+        { "do": "askOtherKey", "at": 300.2, "effects": [], "then": { "phase": "recording" } },
+        { "do": "ended" },
+        { "do": "hotkeyDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 400 },
+        { "do": "askOtherKey", "at": 400.1, "effects": [], "then": { "phase": "recording", "mode": "dictation" } }
+      ]
+    },
+    {
       "name": "Ask does nothing to a dictation under way, nor the action to anything",
       "steps": [
         { "do": "action", "action": "ask", "effects": [] },

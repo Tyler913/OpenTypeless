@@ -98,6 +98,7 @@ public partial class App : Application
         _hotkey.OnSendKey = _controller.SendKeyPressed;
         _hotkey.OnAskPress = _controller.AskPressed;
         _hotkey.OnAskRelease = _controller.AskReleased;
+        _hotkey.OnAskOtherKey = _controller.AskOtherKeyPressed;
         _hotkey.OnAction = action => _controller.Perform(action, _settings.Shortcut(action));
         _hotkey.Start();
 

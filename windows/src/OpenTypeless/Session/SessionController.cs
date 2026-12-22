@@ -396,6 +396,17 @@ public sealed partial class SessionController
         CarryOut(_session.AskUp(at));
     }
 
+    /// <summary>
+    /// Another key went down with Ask's key, a modifier on its own, held (WO-105): soon after its press a key combination
+    /// (Right Ctrl + C), and the question stops as if it never started.
+    /// </summary>
+    public void AskOtherKeyPressed(double at)
+    {
+        var effects = _session.AskOtherKey(at);
+        if (effects.Count > 0) Note("question cancelled — another key was pressed with Ask's key (treated as a key combo)");
+        CarryOut(effects);
+    }
+
     /// <summary>The tray panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.</summary>
     public void AskRequested() => CarryOut(_session.AskRequested(), reason: "a question started");
 

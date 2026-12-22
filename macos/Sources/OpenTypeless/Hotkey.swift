@@ -243,6 +243,9 @@ final class HotkeyMonitor {
     /// The Ask shortcut went down, and was let go of (see `ShortcutAction.ask`), by the key event's own time.
     var onAskPress: ((TimeInterval) -> Void)?
     var onAskRelease: ((TimeInterval) -> Void)?
+    /// Another key went down while Ask's key, a modifier on its own (right ⌘…, WO-105), was held with its flag: a key
+    /// combination with it (right ⌘ + Tab), by the key event's own time (see `DictationSession.askOtherKey`).
+    var onAskOtherKey: ((TimeInterval) -> Void)?
     /// The send key went down while recording (see `recordingSendKey`).
     var onSendKey: (() -> Void)?
 
@@ -440,6 +443,12 @@ final class HotkeyMonitor {
 
         switch type {
         case .flagsChanged:
+            // Ask's key, a modifier on its own (WO-105), between dictations; with the hotkey held it's a mode chord, if
+            // it's one, as before.
+            if keyCode != hotkey.keyCode, keyCode == shortcuts.askModifierKey, !isDown || !modeChordKeys.contains(keyCode) {
+                handleAskModifier(keyCode, event: event)
+                return false
+            }
             if keyCode != hotkey.keyCode, modeChordKeys.contains(keyCode) { return handleModifierChord(keyCode, event: event) }
             guard hotkey.isModifierOnly, keyCode == hotkey.keyCode else { return false }
             let down = hotkey.isHeld(in: event.flags)
@@ -487,6 +496,12 @@ final class HotkeyMonitor {
                 fire(onSendKey, step: "hotkey.send")
                 swallowedKeys.insert(keyCode)
                 return true
+            }
+            // Ask's key, a modifier on its own, held with its flag on this key: a combination with it, not a question.
+            if !repeated, let held = askHeldKey, held != keyCode, let flag = Hotkey.modifierKeys[held], event.flags.contains(flag) {
+                HotkeyLog.debug("combo key (code \(keyCode)) with Ask's key · \(HotkeyLog.describe(event))")
+                AppLog.info("hotkey", "other key with Ask's key held")
+                fire(onAskOtherKey, at: Self.time(of: event), step: "shortcut.ask.other")
             }
             if keyCode == 53 { // Escape
                 if repeated { return false } // one swallowed went above
@@ -605,6 +620,24 @@ final class HotkeyMonitor {
         suppressedModifiers.insert(keyCode)
         updateMouseTap()
         return true
+    }
+
+    /// Ask's key, a modifier on its own (WO-105), went down or up: held like a modifier-only hotkey, its press starts a
+    /// question and its release ends it. Let through to the focused app, as a modifier-only hotkey is. Its own side's
+    /// flag says which way it went (see `Hotkey.isHeld`).
+    private func handleAskModifier(_ keyCode: Int64, event: CGEvent) {
+        let down = Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags)
+        if down, askHeldKey == nil {
+            askHeldKey = keyCode
+            HotkeyLog.debug("ask key down · \(HotkeyLog.describe(event))")
+            AppLog.info("hotkey", "ask press")
+            fire(onAskPress, at: Self.time(of: event), step: "shortcut.ask.press")
+        } else if !down, askHeldKey == keyCode {
+            askHeldKey = nil
+            HotkeyLog.debug("ask key up")
+            AppLog.info("hotkey", "ask release")
+            fire(onAskRelease, at: Self.time(of: event), step: "shortcut.ask.release")
+        }
     }
 
     /// While the tap was off its events were lost, the hotkey's release among them: a hotkey still marked down that no

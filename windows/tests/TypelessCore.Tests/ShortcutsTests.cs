@@ -43,6 +43,25 @@ public class ShortcutsTests
     }
 
     [Fact]
+    public void AsksKeyCanBeAModifierOnItsOwn()
+    {
+        var rightControl = new KeyChord(0xA3, isModifierOnly: true);
+        var map = new ShortcutMap(new Dictionary<ShortcutAction, KeyChord>
+        {
+            [ShortcutAction.Ask] = rightControl,
+            [ShortcutAction.PasteLastDictation] = new KeyChord(0xA1, isModifierOnly: true),
+        });
+        Assert.Equal([ShortcutAction.Ask], map.Chords.Keys);
+        Assert.Equal(0xA3, map.AskModifierKey);
+        // It never fires as an action's key going down: the monitor reads it as it reads a modifier-only dictation key.
+        Assert.Null(map.ActionFor(0xA3, 0));
+        Assert.Null(new ShortcutMap(new Dictionary<ShortcutAction, KeyChord> { [ShortcutAction.Ask] = PasteChord }).AskModifierKey);
+        Assert.Null(ShortcutMap.Empty.Conflict(rightControl, ShortcutAction.Ask, RightAlt, 0x1B));
+        Assert.Equal(new ShortcutConflict.Dictation(), ShortcutMap.Empty.Conflict(rightControl, ShortcutAction.Ask, rightControl, 0x1B));
+        Assert.Equal(new ShortcutConflict.ModifierOnly(), ShortcutMap.Empty.Conflict(rightControl, ShortcutAction.OpenScratchpad, RightAlt, 0x1B));
+    }
+
+    [Fact]
     public void ShortcutsThatClashAreRefused()
     {
         var map = ShortcutMap.Empty;

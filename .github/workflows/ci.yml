@@ -121,6 +121,9 @@ jobs:
           --logger "console;verbosity=normal" --logger "trx;LogFileName=core.trx"
           --results-directory test-results/dotnet
 
+      # WO-129: Coverlet instruments every line of TypelessCore, so tight loops run many times slower under it (the
+      # long-diff test: 0.24 s, 10.6 s with coverage). The tests with a wall-clock limit ([Trait("Category", "Timing")])
+      # run apart, without coverage, in the same job; the other legs run everything as before.
       - name: TypelessCore tests and coverage
         if: ${{ matrix.coverage }}
         run: >-
@@ -128,13 +131,33 @@ jobs:
           --logger "console;verbosity=normal" --logger "trx;LogFileName=core.trx"
           --results-directory test-results/dotnet --collect "XPlat Code Coverage"
           --settings windows/tests/coverage.runsettings
+          --filter "Category!=Timing"
+
+      - name: TypelessCore timing tests (without coverage)
+        if: ${{ matrix.coverage }}
+        run: >-
+          dotnet test windows/tests/TypelessCore.Tests --nologo
+          --logger "console;verbosity=normal" --logger "trx;LogFileName=core-timing.trx"
+          --results-directory test-results/dotnet
+          --filter "Category=Timing"
+
+      # The lines only the timing tests reach (WriteQueue's, mostly) still count: they run once more under Coverlet, for
+      # the coverage alone. Their limits were judged in the step above, so this run's outcome is ignored.
+      - name: Coverage of the timing tests (lines only)
+        if: ${{ matrix.coverage }}
+        run: >-
+          dotnet test windows/tests/TypelessCore.Tests --nologo
+          --results-directory test-results/dotnet-timing-coverage --collect "XPlat Code Coverage"
+          --settings windows/tests/coverage.runsettings
+          --filter "Category=Timing" || echo "Timing tests under coverage: outcome ignored (judged without coverage)"
 
       - name: Report core coverage
         if: ${{ matrix.coverage }}
         run: |
           report=$(find test-results/dotnet -name coverage.cobertura.xml -print -quit)
           test -n "$report"
-          python3 scripts/ci/coverage_summary.py dotnet "$report" --output test-results/dotnet/coverage.md
+          timing=$(find test-results/dotnet-timing-coverage -name coverage.cobertura.xml -print -quit 2>/dev/null || true)
+          python3 scripts/ci/coverage_summary.py dotnet "$report" ${timing:+"$timing"} --output test-results/dotnet/coverage.md
 
       - uses: actions/upload-artifact@v7
         if: always()

@@ -11,6 +11,12 @@ namespace TypelessCore;
 /// returns when it's done, or after at most two seconds (at quit). A write that fails is reported to the failure callback
 /// and the queue goes on.
 /// </para>
+/// <para>
+/// WO-129: <see cref="Flush"/> writes on its caller's thread whatever the worker hasn't taken yet, instead of waiting for
+/// the thread pool to start the worker, so at quit a busy pool can't make the two seconds lose a write. The worker and
+/// Flush take writes from the same list under the lock, one at a time: each write happens once, in order, and the one in
+/// flight (whoever writes it) is what <see cref="Cancel"/> waits for.
+/// </para>
 /// <para>Every write is atomic, as before: a temporary file flushed to disk, then moved over the old one.</para>
 /// </summary>
 public sealed class WriteQueue
@@ -32,13 +38,13 @@ public sealed class WriteQueue
     private readonly List<string> _order = new();
     /// <summary>The newest bytes waiting for each path in <see cref="_order"/>.</summary>
     private readonly Dictionary<string, byte[]> _pending = new(PathComparer);
-    /// <summary>The path being written now, if any.</summary>
+    /// <summary>The path being written now, by the worker or by <see cref="Flush"/>, if any. Only one at a time.</summary>
     private string? _inFlight;
     /// <summary>A drain is scheduled on the thread pool or running there.</summary>
     private bool _draining;
 
     /// <param name="write">Writes one file; throws what the file system throws. Defaults to <see cref="WriteAtomically"/>.</param>
-    /// <param name="onFailure">Told of a write that threw (on the worker), with the path; the queue goes on.</param>
+    /// <param name="onFailure">Told of a write that threw (on the worker, or on <see cref="Flush"/>'s caller), with the path; the queue goes on.</param>
     public WriteQueue(Action<string, byte[]>? write = null, Action<string, Exception>? onFailure = null)
     {
         _write = write ?? WriteAtomically;
@@ -84,18 +90,32 @@ public sealed class WriteQueue
         }
     }
 
-    /// <summary>Writes everything waiting and returns once it's written (true), or after <paramref name="timeout"/>, two seconds by default (false).</summary>
+    /// <summary>
+    /// Writes everything waiting and returns once it's written (true), or after <paramref name="timeout"/>, two seconds by
+    /// default (false). What the worker hasn't taken is written here, on the calling thread (WO-129); a write the worker
+    /// has in flight is waited for. A write this thread has started is finished, even past the timeout.
+    /// </summary>
     public bool Flush(TimeSpan? timeout = null)
     {
         var deadline = DateTime.UtcNow + (timeout ?? DefaultWait);
-        lock (_lock)
+        while (true)
         {
-            while (_order.Count > 0 || _inFlight != null)
+            string path;
+            byte[] bytes;
+            lock (_lock)
             {
-                var left = deadline - DateTime.UtcNow;
-                if (left <= TimeSpan.Zero || !Monitor.Wait(_lock, left)) return _order.Count == 0 && _inFlight == null;
+                while (true)
+                {
+                    if (_order.Count == 0 && _inFlight == null) return true;
+                    var left = deadline - DateTime.UtcNow;
+                    if (left <= TimeSpan.Zero) return false;
+                    if (_inFlight == null) break;
+                    // The worker is writing one: wait for it to end, then take the next if it hasn't.
+                    if (!Monitor.Wait(_lock, left)) return _order.Count == 0 && _inFlight == null;
+                }
+                (path, bytes) = TakeNext();
             }
-            return true;
+            WriteOne(path, bytes);
         }
     }
 
@@ -114,26 +134,44 @@ public sealed class WriteQueue
             byte[] bytes;
             lock (_lock)
             {
+                // Flush is writing one on its caller's thread (WO-129): one write at a time, so wait for it to end.
+                while (_inFlight != null) Monitor.Wait(_lock);
                 if (_order.Count == 0)
                 {
                     _draining = false;
                     Monitor.PulseAll(_lock);
                     return;
                 }
-                path = _order[0];
-                _order.RemoveAt(0);
-                bytes = _pending[path];
-                _pending.Remove(path);
-                _inFlight = path;
+                (path, bytes) = TakeNext();
             }
-            try
-            {
-                _write(path, bytes);
-            }
-            catch (Exception e)
-            {
-                try { _onFailure?.Invoke(path, e); } catch (Exception) { }
-            }
+            WriteOne(path, bytes);
+        }
+    }
+
+    /// <summary>Under the lock, with nothing in flight: takes the oldest waiting write and marks it in flight.</summary>
+    private (string Path, byte[] Bytes) TakeNext()
+    {
+        var path = _order[0];
+        _order.RemoveAt(0);
+        var bytes = _pending[path];
+        _pending.Remove(path);
+        _inFlight = path;
+        return (path, bytes);
+    }
+
+    /// <summary>Outside the lock: writes one file taken by <see cref="TakeNext"/>, reports a failure, and ends the write.</summary>
+    private void WriteOne(string path, byte[] bytes)
+    {
+        try
+        {
+            _write(path, bytes);
+        }
+        catch (Exception e)
+        {
+            try { _onFailure?.Invoke(path, e); } catch (Exception) { }
+        }
+        finally
+        {
             lock (_lock)
             {
                 _inFlight = null;

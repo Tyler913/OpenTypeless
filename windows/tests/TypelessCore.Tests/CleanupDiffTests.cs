@@ -243,6 +243,7 @@ public class CleanupDiffTests
     /// the real budget is in the performance suite.
     /// </summary>
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public void LongTextsPastTheTableCompare()
     {
         // 4,000 × 4,000 cells, past the table: a Debug build on a busy CI runner, so the limit is generous. The 10,000
@@ -253,9 +254,9 @@ public class CleanupDiffTests
         watch.Stop();
         Assert.NotNull(segments);
         AssertProperties("4,000 characters", raw, cleaned, segments);
-        // 30 s: it catches a diff that blows up (the full table would take minutes), not a slow runner (3.18.0's en-US
-        // run took 10.6 s against the old 10).
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"took {watch.Elapsed.TotalMilliseconds:F0} ms");
+        // 10 s: it catches a diff that blows up (the full table would take minutes). 0.24 s here; 3.18.0's en-US run took
+        // 10.6 s only because Coverlet had instrumented every line, so this runs without coverage (WO-129, Timing).
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed.TotalMilliseconds:F0} ms");
     }
 
     [Fact]

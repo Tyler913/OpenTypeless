@@ -1077,20 +1077,23 @@ class CutGateChecks(unittest.TestCase):
         (self.before / "trimmed.txt").write_text("scratchpad-en.png\tSend the weekly update\n", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
 
-    def test_a_new_squeezed_line_fails_and_a_baseline_without_the_file_counts_as_empty(self):
+    def test_every_squeezed_line_fails_unless_allowed_baseline_or_not(self):
         # WO-113: Translate's line, one word a line beside its controls (Windows' default-de-keys).
         squeezed = ("default-de-keys.png", "Sprich in jeder Sprache; die Übersetzung wird eingefügt", "7", "70")
         self.write(self.before)
         (self.now / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
         errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
         self.assertEqual(len(errors), 1, errors)
-        self.assertTrue(errors[0].startswith("default-de-keys.png: new text squeezed"), errors)
+        self.assertTrue(errors[0].startswith("default-de-keys.png: text squeezed"), errors)
         self.assertIn("Sprich in jeder Sprache", errors[0])
-        # Allowed (WO-110's pictures until it merges), it passes; so does a baseline that has it.
+        # Allowed (WO-110's pictures until it merges), it passes.
         allowed = [("*default-de-keys.png", "*", "WO-110 stacks the mode rows")]
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed), [])
+        # WO-127, the absolute rule: a baseline that has the line doesn't let it through (3.18.0's onboarding-fr-4.png
+        # passed after its allowance was deleted, because the baseline had it).
         (self.before / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
-        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        self.assertEqual(len(check_snapshots.new_cut_errors(self.now, self.before, allowed=[])), 1)
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed), [])
         # A passing case: nothing squeezed.
         (self.now / "squeezed.txt").write_text("", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
@@ -1102,13 +1105,14 @@ class CutGateChecks(unittest.TestCase):
         (self.before / "clipped.txt").write_text("", encoding="utf-8")
         (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
         errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
-        self.assertEqual(errors, ["onboarding-fr-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with "
-                                  "a reason if meant): Plus :"])
+        self.assertEqual(errors, ["onboarding-fr-4.png: text clipped (clipped.txt: every line needs a trim-allow.txt "
+                                  "line with a reason, baseline or not): Plus :"])
         (self.now / "clipped.txt").write_text("", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
-        # With no baseline at all, the first run passes, as for the other files.
+        # WO-127: with no baseline at all the line fails too: squeezed and clipped lines never pass on a baseline.
         (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
-        self.assertEqual(check_snapshots.new_cut_errors(self.now, None, allowed=[]), [])
+        self.assertEqual(len(check_snapshots.new_cut_errors(self.now, None, allowed=[])), 1)
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, None, [("onboarding-*-4.png", "Plus*", "why")]), [])
 
     def test_a_frame_wholly_outside_the_picture_is_not_a_clip_one_crossing_the_edge_is(self):
         # WO-118: the macOS side check is back for texts on screen. A frame wholly outside the picture belongs to
@@ -1137,8 +1141,61 @@ class CutGateChecks(unittest.TestCase):
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
         (self.now / "clipped.txt").write_text("\t".join(outside) + "\n" + "\t".join(crossing) + "\n", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]),
-                         ["onboarding-en-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with a reason "
-                          "if meant): A line wider than its window"])
+                         ["onboarding-en-4.png: text clipped (clipped.txt: every line needs a trim-allow.txt line with a "
+                          "reason, baseline or not): A line wider than its window"])
+
+    def test_a_frame_in_another_pages_scope_is_not_a_clip_one_in_this_pages_scope_is(self):
+        # WO-126: macOS names a side clip's page or step ("scope=keys"). SwiftUI keeps pages and steps that aren't drawn
+        # laid out (3.18.0: the Keys page's texts in narrow-de-history-long, the next step's in onboarding-en-1), so a
+        # side clip of another scope than the picture's isn't one; a line of the picture's own scope that crosses the
+        # edge is. Windows' lines have no scope column and count as before.
+        scope = check_snapshots.picture_scope
+        self.assertEqual(scope("narrow-de-history-long.png"), "history")
+        self.assertEqual(scope("onboarding-en-1.png"), "onboarding-1")
+        self.assertEqual(scope("default-zh-keys.png"), "keys")
+        self.assertEqual(scope("crowded-en-words-undo.png"), "words")
+        self.assertEqual(scope("keys-custom-modes-full-en.png"), "keys")
+        self.assertEqual(scope("shortcut-ask-set-de.png"), "keys")
+        self.assertEqual(scope("landed-fr.png"), "recording")
+        self.assertEqual(scope("providers-removed-en.png"), "ai")
+        self.assertIsNone(scope("hud-answer-long.png"))
+        self.assertIsNone(scope("search-de.png"))
+        self.write(self.before)
+        (self.before / "clipped.txt").write_text("", encoding="utf-8")
+        other_page = ("narrow-de-history-long.png", "Diktiertaste", "out of 0…860: 640…1120", "scope=keys")
+        other_step = ("onboarding-en-1.png", "Choose how you talk to the AI", "out of 0…640: 400…900",
+                      "scope=onboarding-2")
+        this_page = ("narrow-de-history-long.png", "Verlauf durchsuchen", "out of 0…860: 300…900", "scope=history")
+        unscoped = ("hud-error.png", "Microphone access needed", "out of 0…420: 20…460")
+        (self.now / "clipped.txt").write_text("".join("\t".join(line) + "\n" for line in (other_page, other_step)),
+                                              encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        (self.now / "clipped.txt").write_text(
+            "".join("\t".join(line) + "\n" for line in (other_page, other_step, this_page, unscoped)), encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 2, errors)
+        self.assertTrue(errors[0].startswith("hud-error.png: text clipped"), errors)
+        self.assertTrue(errors[1].startswith("narrow-de-history-long.png: text clipped"), errors)
+        self.assertIn("Verlauf durchsuchen", errors[1])
+
+    def test_an_allowance_that_matches_nothing_is_stale(self):
+        # WO-127: an allowance whose line is gone is listed as stale, so it gets deleted.
+        allowed = [("narrow-fr-home.png", "Voix*Nettoyage*", "WO-63"),
+                   ("settings-fr-home.png", "Pour les longues dictées*", "the tips"),
+                   ("onboarding-fr-4.png", "Pour les longues dictées*", "WO-134 removes it")]
+        cuts = {("narrow-fr-home.png", "Voix 0,26 $US · Nettoyage 0,15 $US"),
+                ("onboarding-fr-4.png", "Pour les longues dictées — appuyez à nouveau pour terminer")}
+        self.assertEqual(check_snapshots.stale_allowances(cuts, allowed),
+                         [("settings-fr-home.png", "Pour les longues dictées*", "the tips")])
+        self.assertEqual(check_snapshots.stale_allowances(set(), allowed), allowed)
+
+    def test_the_repositorys_allow_list_no_longer_has_the_windows_onboarding_line(self):
+        # WO-134 fixed Windows' onboarding-fr-4.png line (3.19.0's run listed its allowance as stale on both apps), so
+        # the temporary allowance is gone and the line, if it came back, would fail the gate.
+        allowed = check_snapshots.read_allow()
+        line = "Pour les longues dictées — appuyez à nouveau pour terminer"
+        self.assertFalse(check_snapshots.is_allowed("onboarding-fr-4.png", line, allowed))
+        self.assertFalse(any(picture == "onboarding-fr-4.png" for picture, _, _ in allowed))
 
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()
@@ -1183,6 +1240,81 @@ class CutGateChecks(unittest.TestCase):
         self.assertEqual(process.run_main(Path(self.temp.name) / "again", run), 0)
 
 
+class InkChecks(unittest.TestCase):
+    """WO-127: a text drawn in a clear brush fits perfectly, so the answers and the instruction box must have ink."""
+
+    @staticmethod
+    def hud(path, inked, size=(420, 340), background=(243, 243, 243), ink=(30, 30, 30), scroll_bar=True):
+        image = Image.new("RGB", size, background)
+        pixels = image.load()
+        width, height = size
+        # The question row and the buttons are inked in every picture, outside the band.
+        for x in range(20, 300):
+            for y in range(12, 26):
+                pixels[x, y] = ink
+            for y in range(height - 40, height - 14):
+                pixels[x, y] = ink
+        if scroll_bar:  # Windows' scroll bar, right of the band
+            for x in range(width - 22, width - 18):
+                for y in range(height // 2, height - 60):
+                    pixels[x, y] = (120, 120, 120)
+        if inked:  # lines of text, 2 px strokes every 16 px
+            for y in range(round(0.24 * height), round(0.74 * height), 16):
+                for x in range(30, 280, 3):
+                    for dy in (0, 1):
+                        pixels[x, y + dy] = ink
+        image.save(path)
+
+    def test_a_blank_band_is_blank_and_an_inked_one_is_inked(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            self.hud(folder / "hud-answer-long.png", inked=False)
+            self.hud(folder / "hud-answer.png", inked=True, size=(420, 170))
+            results = {picture: share for picture, _, share in check_snapshots.ink_results(folder)}
+            self.assertEqual(set(results), {"hud-answer-long.png", "hud-answer.png"})
+            self.assertLess(results["hud-answer-long.png"], check_snapshots.INK_SHARE)
+            self.assertGreater(results["hud-answer.png"], check_snapshots.INK_SHARE)
+            errors = check_snapshots.ink_errors(folder)
+            self.assertEqual(len(errors), 1, errors)
+            self.assertTrue(errors[0].startswith("hud-answer-long.png: the answer, between the question row and the "
+                                                 "buttons is blank"), errors)
+            # Dark, with the text in a light grey, and inked: no error.
+            self.hud(folder / "hud-answer-long.png", inked=True, background=(32, 32, 32), ink=(230, 230, 230))
+            self.assertEqual(check_snapshots.ink_errors(folder), [])
+            # A busy gradient with no text in it (macOS' backdrop) is blank.
+            gradient = Image.new("RGB", (452, 324))
+            pixels = gradient.load()
+            for x in range(452):
+                for y in range(324):
+                    pixels[x, y] = (255 - x // 3, 60 + x // 4, 40 + x // 2)
+            gradient.save(folder / "hud-answer-long.png")
+            self.assertEqual(len(check_snapshots.ink_errors(folder)), 1)
+
+    def test_run_snapshots_reports_ink_and_fails_on_blank_only_with_the_gate(self):
+        process = SnapshotProcessChecks()
+
+        def run(command, **kwargs):
+            result = process.render(command, **kwargs)
+            directory = Path(command[2])
+            if (directory / "hud-answer-long.png").exists():
+                self.hud(directory / "hud-answer-long.png", inked=directory.name != "de-dark")
+            return result
+
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "snapshots"
+            self.assertEqual(process.run_main(out, run), 0)
+            summary = (out / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("#### Ink (macOS)", summary)
+            self.assertIn("Report only here (`--ink-gate` is off).", summary)
+            self.assertRegex(summary, r"\*\*de-dark\*\*: `hud-answer-long.png` blank")
+            self.assertRegex(summary, r"\*\*en-light\*\*: `hud-answer-long.png` inked")
+            self.assertIn("#### Allowances (macOS)", summary)
+            self.assertEqual(process.run_main(Path(directory) / "gated", run, "--ink-gate"), 1)
+            summary = (Path(directory) / "gated" / "summary.md").read_text(encoding="utf-8")
+            self.assertIn("de-dark: hud-answer-long.png: the answer, between the question row and the buttons is blank",
+                          summary)
+
+
 class VersionChecks(unittest.TestCase):
     def test_both_apps_have_the_same_version(self):
         macos, windows = check_version.versions()
@@ -1221,6 +1353,21 @@ class CoverageChecks(unittest.TestCase):
               </classes></package><package name="Tests"><classes><class filename="test.cs"><lines>
               <line number="3" hits="1"/></lines></class></classes></package></packages></coverage>''')
             self.assertEqual(dotnet_rows(path), [("src/Core.cs", 2, 2)])
+
+    def test_cobertura_reports_merge_line_by_line(self):
+        # WO-129: the coverage leg runs its timing tests apart, and their report is merged with the others'.
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "a.xml", Path(directory) / "b.xml"
+            first.write_text('''<coverage><packages><package name="TypelessCore"><classes>
+              <class filename="src/WriteQueue.cs"><lines><line number="1" hits="1"/><line number="2" hits="0"/>
+              <line number="3" hits="0"/></lines></class></classes></package></packages></coverage>''')
+            second.write_text('''<coverage><packages><package name="TypelessCore"><classes>
+              <class filename="src/WriteQueue.cs"><lines><line number="1" hits="0"/><line number="2" hits="4"/>
+              <line number="3" hits="0"/></lines></class>
+              <class filename="src/Other.cs"><lines><line number="9" hits="1"/></lines></class>
+              </classes></package></packages></coverage>''')
+            self.assertEqual(sorted(dotnet_rows(first, second)), [("src/Other.cs", 1, 1), ("src/WriteQueue.cs", 2, 3)])
+            self.assertEqual(dotnet_rows(first), [("src/WriteQueue.cs", 1, 3)])
 
     def test_swift_excludes_test_and_generated_sources(self):
         with tempfile.TemporaryDirectory() as directory:

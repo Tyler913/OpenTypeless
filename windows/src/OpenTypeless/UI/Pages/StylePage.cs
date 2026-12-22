@@ -1059,11 +1059,13 @@ public sealed class StylePage : PageBase
         };
         var expansion = new TextBox
         {
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
             Text = _draftExpansion,
             PlaceholderText = L("替换成的内容，可以多行", "What goes in instead (can be several lines)"),
             MaxLength = SnippetExpander.MaxExpansionLength,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
             Height = 100,
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
@@ -1238,11 +1240,13 @@ public sealed class StylePage : PageBase
     {
         var editor = new TextBox
         {
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
             Text = text,
             PlaceholderText = placeholder,
             Height = height,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
             // The sheet's control corners (round 11); its fill is the sheet's control fill (Sheet.PageResources).
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
@@ -1266,7 +1270,16 @@ public sealed class StylePage : PageBase
             }
         }
         ScrollViewer.SetVerticalScrollBarVisibility(editor, ScrollBarVisibility.Auto);
-        editor.TextChanged += (_, _) => save(Normalize(editor.Text));
+        // The box's own first TextChanged, as it loads, carries the text it was given back (WO-131): nothing is saved
+        // until the text really changes.
+        var saved = Normalize(text);
+        editor.TextChanged += (_, _) =>
+        {
+            var now = Normalize(editor.Text);
+            if (now == saved) return;
+            saved = now;
+            save(now);
+        };
         if (collapsedHeight is { } shortHeight)
         {
             void Fit() => editor.Height = editor.Text.Length == 0 && editor.FocusState == FocusState.Unfocused ? shortHeight : height;

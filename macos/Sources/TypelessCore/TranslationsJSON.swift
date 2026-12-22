@@ -9878,6 +9878,15 @@ extension Translations {
     "fr": "Vos modes",
     "de": "Deine Modi"
   },
+  "Your modes · {0} of {1}": {
+    "ja": "自分のモード · {1} 個中 {0} 個",
+    "ko": "내 모드 · {1}개 중 {0}개",
+    "es": "Tus modos · {0} de {1}",
+    "pt": "Seus modos · {0} de {1}",
+    "ru": "Ваши режимы · {0} из {1}",
+    "fr": "Vos modes · {0} sur {1}",
+    "de": "Deine Modi · {0} von {1}"
+  },
   "{0} of {1} modes": {
     "ja": "{1} 個中 {0} 個のモード",
     "ko": "모드 {1}개 중 {0}개",
@@ -9886,6 +9895,114 @@ extension Translations {
     "ru": "{0} из {1} режимов",
     "fr": "{0} modes sur {1}",
     "de": "{0} von {1} Modi"
+  },
+  "Mode": {
+    "ja": "モード",
+    "ko": "모드",
+    "es": "Modo",
+    "pt": "Modo",
+    "ru": "Режим",
+    "fr": "Mode",
+    "de": "Modus"
+  },
+  "Dictate (clean-up)": {
+    "ja": "音声入力（整形）",
+    "ko": "받아쓰기(다듬기)",
+    "es": "Dictar (limpieza)",
+    "pt": "Ditar (limpeza)",
+    "ru": "Диктовка (очистка)",
+    "fr": "Dicter (nettoyage)",
+    "de": "Diktieren (Bereinigung)"
+  },
+  "Mode deleted": {
+    "ja": "モードは削除されました",
+    "ko": "모드가 삭제됨",
+    "es": "Modo eliminado",
+    "pt": "Modo excluído",
+    "ru": "Режим удалён",
+    "fr": "Mode supprimé",
+    "de": "Modus gelöscht"
+  },
+  "New mode…": {
+    "ja": "新しいモード…",
+    "ko": "새 모드…",
+    "es": "Nuevo modo…",
+    "pt": "Novo modo…",
+    "ru": "Новый режим…",
+    "fr": "Nouveau mode…",
+    "de": "Neuer Modus…"
+  },
+  "{0} (off)": {
+    "ja": "{0}（オフ）",
+    "ko": "{0}(끔)",
+    "es": "{0} (desactivado)",
+    "pt": "{0} (desligado)",
+    "ru": "{0} (выкл.)",
+    "fr": "{0} (désactivé)",
+    "de": "{0} (aus)"
+  },
+  "What the dictation key does in this app. With one of your modes, what you say is rewritten as its instruction asks; if the mode is deleted or off, it's cleaned up as usual.": {
+    "ja": "このアプリで音声入力キーを押したときの動作です。自分のモードを選ぶと、話した内容がその指示どおりに書き直されます。モードを削除するかオフにすると、いつもどおり整形されます。",
+    "ko": "이 앱에서 받아쓰기 키를 누르면 하는 일입니다. 내 모드를 고르면 말한 내용이 그 지시대로 다시 쓰이고, 모드를 삭제하거나 끄면 평소처럼 다듬어집니다.",
+    "es": "Lo que hace la tecla de dictado en esta app. Con uno de tus modos, lo que dices se reescribe como pide su instrucción; si el modo se elimina o se desactiva, se limpia como siempre.",
+    "pt": "O que a tecla de ditado faz neste app. Com um dos seus modos, o que você diz é reescrito como a instrução dele pede; se o modo for excluído ou desligado, é limpo como de costume.",
+    "ru": "Что делает клавиша диктовки в этом приложении. С одним из ваших режимов сказанное переписывается так, как просит его инструкция; если режим удалён или выключен, текст очищается как обычно.",
+    "fr": "Ce que fait la touche de dictée dans cette app. Avec l’un de vos modes, ce que vous dites est réécrit comme le demande son instruction ; si le mode est supprimé ou désactivé, le texte est nettoyé comme d’habitude.",
+    "de": "Was die Diktiertaste in dieser App tut. Mit einem deiner Modi wird das Gesagte so umgeschrieben, wie seine Anweisung es verlangt; ist der Modus gelöscht oder aus, wird wie gewohnt bereinigt."
+  },
+  "As a mode": {
+    "ja": "モードで",
+    "ko": "모드로",
+    "es": "Como modo",
+    "pt": "Como modo",
+    "ru": "Через режим",
+    "fr": "Avec un mode",
+    "de": "Als Modus"
+  },
+  "Couldn't run “{0}” — the entry is unchanged": {
+    "ja": "「{0}」を実行できませんでした。記録は変更されていません",
+    "ko": "“{0}”을(를) 실행하지 못했습니다. 기록은 바뀌지 않았습니다",
+    "es": "No se pudo ejecutar «{0}»; la entrada no ha cambiado",
+    "pt": "Não foi possível executar “{0}”; o registro não mudou",
+    "ru": "Не удалось выполнить «{0}» — запись не изменилась",
+    "fr": "Impossible d’exécuter « {0} » — l’entrée est inchangée",
+    "de": "„{0}“ konnte nicht ausgeführt werden – der Eintrag bleibt unverändert"
+  },
+  "That mode was deleted or is off — the entry is unchanged": {
+    "ja": "このモードは削除されたかオフになっています。記録は変更されていません",
+    "ko": "이 모드는 삭제되었거나 꺼져 있습니다. 기록은 바뀌지 않았습니다",
+    "es": "Ese modo se eliminó o está desactivado; la entrada no ha cambiado",
+    "pt": "Esse modo foi excluído ou está desligado; o registro não mudou",
+    "ru": "Этот режим удалён или выключен — запись не изменилась",
+    "fr": "Ce mode a été supprimé ou est désactivé — l’entrée est inchangée",
+    "de": "Dieser Modus wurde gelöscht oder ist aus – der Eintrag bleibt unverändert"
+  },
+  "What “{0}” changed": {
+    "ja": "「{0}」で変わった箇所",
+    "ko": "“{0}”(으)로 바뀐 부분",
+    "es": "Qué cambió «{0}»",
+    "pt": "O que “{0}” mudou",
+    "ru": "Что изменил «{0}»",
+    "fr": "Ce que « {0} » a changé",
+    "de": "Was „{0}“ geändert hat"
+  },
+  "Redo the last dictation as “{0}”": {
+    "ja": "前回の音声入力を「{0}」でやり直す",
+    "ko": "마지막 받아쓰기를 “{0}”(으)로 다시 하기",
+    "es": "Rehacer el último dictado como «{0}»",
+    "pt": "Refazer o último ditado como “{0}”",
+    "ru": "Переделать последнюю диктовку режимом «{0}»",
+    "fr": "Refaire la dernière dictée avec « {0} »",
+    "de": "Letztes Diktat als „{0}“ neu machen"
+  },
+  "Before the redo": {
+    "ja": "やり直す前",
+    "ko": "다시 하기 전",
+    "es": "Antes de rehacer",
+    "pt": "Antes de refazer",
+    "ru": "До повторной обработки",
+    "fr": "Avant de refaire",
+    "de": "Vor der Neubearbeitung"
   }
 }
 

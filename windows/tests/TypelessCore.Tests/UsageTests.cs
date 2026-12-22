@@ -588,6 +588,7 @@ public class BackupTranscriptionTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task SlowPrimaryIsOvertakenByTheBackup()
     {
         MockOpenRouter.Handler = (_, body) => (200, MockOpenRouter.Utf8($"{{\"text\":\"{Model(body)}\"}}"));
@@ -610,6 +611,7 @@ public class BackupTranscriptionTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task ShortLastChunkIsRacedAtOnce()
     {
         var models = new List<string>();
@@ -636,6 +638,7 @@ public class BackupTranscriptionTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task ChunkSentWhileTalkingIsOnlyHedgedOnceTheRecordingEnds()
     {
         var models = new List<string>();
@@ -663,6 +666,7 @@ public class BackupTranscriptionTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task FailingPrimaryHandsOverAtOnce()
     {
         MockOpenRouter.Handler = (_, body) => Model(body) == "primary"

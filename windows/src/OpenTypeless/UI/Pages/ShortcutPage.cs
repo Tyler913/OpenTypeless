@@ -46,10 +46,15 @@ public sealed class ShortcutPage : PageBase
     /// </summary>
     private readonly DispatcherQueueTimer _heldTimer;
     /// <summary>
-    /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
-    /// together or not at all (WO-123); a new one each time the page is drawn.
+    /// The Modes card's chord rows (Ask's, Edit selection's and Translate's), which stack their keys together or not at
+    /// all (WO-123); a new one each time the page is drawn.
     /// </summary>
     private RowFamily _modeFamily = new();
+    /// <summary>Your modes' rows (WO-133): a family of their own, so their switches line up with each other.</summary>
+    private RowFamily _customFamily = new();
+    /// <summary>Your modes' rows as drawn last (WO-133): each mode's and New mode's own row (not its fold's), where a
+    /// landing on one of them under Modes looks.</summary>
+    private readonly List<CardRow> _yourModesRows = [];
     /// <summary>The dictation key's chip, as drawn last; null while a new key is being recorded.</summary>
     private DropDownButton? _keyChip;
     private bool _held;
@@ -178,6 +183,7 @@ public sealed class ShortcutPage : PageBase
         _keyChip = null;
         _held = false;
         _modeFamily = new RowFamily();
+        _customFamily = new RowFamily();
         var columns = new SheetColumns();
 
         // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
@@ -197,12 +203,22 @@ public sealed class ShortcutPage : PageBase
 
         columns.Right.Add(UsageSection(hotkey, _settings.HandsFreePause));
         columns.Right.Add(SendSection());
+        // WO-133: Your modes and More shortcuts close the page, each under the column that ends higher (ColumnBalance), so
+        // the two columns end together however many modes there are; in one column Your modes follows Modes, and More
+        // shortcuts ends the page, as before. As on macOS.
+        var yours = YourModesSection();
+        columns.Last.Add(yours);
+        columns.FollowsLeftInOneColumn(yours);
         // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
-        columns.Right.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
-        // A custom mode's refusals are said in its fold's Key row (WO-125).
+        var actions = ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr());
+        // A custom mode's refusals are said in its fold's Key row (WO-125); the others' under More shortcuts, with it.
         if (!askRecording && _recordingAction?.CustomSlot() is null && _actionRecorder.Message is { } actionMessage)
         {
-            columns.Right.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
+            columns.Last.Add(new StackPanel { Spacing = Space.XL, Children = { actions, new Banner(Glyphs.Warning, Tint.Orange, actionMessage) } });
+        }
+        else
+        {
+            columns.Last.Add(actions);
         }
         UseColumns(columns);
     }
@@ -214,12 +230,7 @@ public sealed class ShortcutPage : PageBase
     /// </summary>
     private CardSection ModesSection(Hotkey hotkey)
     {
-        var section = new CardSection
-        {
-            Title = HomeModes.SectionTitle,
-            Help = L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
-                     "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
-        };
+        var section = new CardSection { Title = HomeModes.SectionTitle };
         section.Body.Add(AskRow());
         // One click to a key for Ask, as for the dictation key (WO-105), set in under Ask's name.
         var common = new CardRow { Title = L("常用按键", "Common keys"), Trailing = AskPresetPicker(hotkey) };
@@ -242,10 +253,33 @@ public sealed class ShortcutPage : PageBase
         // Set on Style, with what it learned (WO-100): a link there, not a second switch.
         section.Body.Add(ModeRow(HomeMode.LearnStyle, L("从你发出的文字中学习", "From what you send"),
             trailing: Sheet.Link(L("在「风格」页 ›", "On Style ›"), () => _window.Land(HomeMode.LearnStyle.Anchor()))));
-        // WO-125: the speaker's own modes, after the built-ins, in the order they were made; then New mode, and the foot
-        // that undoes a deleted one.
-        foreach (var custom in _settings.CustomModes) section.Body.Add(CustomModeRow(custom));
-        section.Body.Add(NewModeRow());
+        return section;
+    }
+
+    /// <summary>
+    /// Your modes (WO-133): a section of their own after Modes, "Your modes · 3 of 6" with the help WO-125 wrote, the
+    /// speaker's modes in the order they were made, then New mode and the foot that undoes a deleted one. With no modes,
+    /// "Your modes" over New mode alone. Its rows are landed on under Modes, as the settings index has them
+    /// (<see cref="LandOnOwn"/>). As macOS' <c>yourModesSection</c>.
+    /// </summary>
+    private CardSection YourModesSection()
+    {
+        var count = _settings.CustomModes.Count;
+        var section = new CardSection
+        {
+            Title = count == 0 ? L("你的模式", "Your modes")
+                : L($"你的模式 · {count} / {CustomModes.Limit}", $"Your modes · {count} of {CustomModes.Limit}"),
+            Help = L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
+                     "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
+        };
+        _yourModesRows.Clear();
+        void Add(StackPanel holder)
+        {
+            section.Body.Add(holder);
+            if ((holder.Children[0] as Grid)?.Children.OfType<CardRow>().FirstOrDefault() is { } head) _yourModesRows.Add(head);
+        }
+        foreach (var custom in _settings.CustomModes) Add(CustomModeRow(custom));
+        Add(NewModeRow());
         section.Body.Add(new UndoFoot(UndoFootModel.Keys, ModesUndoList));
         return section;
     }
@@ -282,7 +316,7 @@ public sealed class ShortcutPage : PageBase
         var holder = ModeRowOf(custom.Name, Glyphs.Sparkle, PageHue.Brush(SettingsPage.Keys), () => _openModes.Contains(id),
                                shown => { if (shown) _openModes.Add(id); else _openModes.Remove(id); },
                                FirstLine(custom.Instruction), trailing: chip, on: custom.IsOn,
-                               setOn: on => _settings.SetCustomModeOn(id, on), fold: fold, family: _modeFamily, cutsLine: true);
+                               setOn: on => _settings.SetCustomModeOn(id, on), fold: fold, family: _customFamily, cutsLine: true);
         row = (holder.Children[0] as Grid)?.Children.OfType<CardRow>().FirstOrDefault();
         return holder;
     }
@@ -307,10 +341,12 @@ public sealed class ShortcutPage : PageBase
         var instructionCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
         var instructionBox = new TextBox
         {
-            Text = custom.Instruction,
-            PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
+            Text = custom.Instruction,
+            PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(instructionBox, ScrollBarVisibility.Auto);
@@ -331,6 +367,9 @@ public sealed class ShortcutPage : PageBase
             problem.Text = reason?.Message() ?? "";
             problem.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
             if (reason is not null || _settings.CustomModeById(id) is not { } current) return;
+            // The boxes' own first TextChanged, as they load, carries the mode's text back (WO-131): a fold that's only
+            // opened never writes.
+            if (name == current.Name && instruction == current.Instruction) return;
             _savingMode = true;
             try
             {
@@ -552,10 +591,16 @@ public sealed class ShortcutPage : PageBase
         // room beside them, or the line would get less than RowFit.LineMin (WO-110), they go under the line (CardRow.
         // MeasureOverride). The chord rows decide together (WO-123, the family): if one stacks, they all do, the keys at
         // the text's leading edge and the switch and chevron at the row's trailing edge. As macOS' ModeRow.
-        var row = new CardRow { Title = title, Subtitle = line, Help = help, Trailing = content, Family = family, CutsLine = cutsLine };
+        // WO-133: a landing's selection starts at the card's inner edge, the glyph (drawn over it) inside it.
+        var row = new CardRow
+        {
+            Title = title, Subtitle = line, Help = help, Trailing = content, Family = family, CutsLine = cutsLine,
+            HighlightLead = ModeTextInset,
+        };
         var glyph = Ui.Icon(glyphCode, IconSize.Medium, hue);
         glyph.Width = IconSize.Large;
         glyph.VerticalAlignment = VerticalAlignment.Center;
+        Canvas.SetZIndex(glyph, 1);
         // The glyph centres on the name and line, also when the controls stand under the line (WO-110), not on the whole row.
         row.SizeChanged += (_, _) => CentreGlyph(glyph, row);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
@@ -699,6 +744,20 @@ public sealed class ShortcutPage : PageBase
             var count = _settings.CustomModes.Count;
             Land(section, count >= CustomModes.Limit ? L($"{count} / {CustomModes.Limit} 个模式", $"{count} of {CustomModes.Limit} modes")
                                                      : L("新建模式", "New mode"), UISnapshots.Active);
+            return true;
+        }
+        // WO-133: a mode of the speaker's own and New mode are in Your modes, though the settings index (and Home's
+        // tiles) name them under Modes.
+        if (section == HomeModes.SectionTitle && _yourModesRows.FirstOrDefault(r => r.Title == row) is { } own)
+        {
+            UpdateLayout();
+            own.Land(UISnapshots.Active);
+            if (!UISnapshots.Active) own.TrailingControl?.Focus(FocusState.Programmatic);
+            own.StartBringIntoView(new BringIntoViewOptions
+            {
+                VerticalAlignmentRatio = 0.5,
+                AnimationDesired = !Motion.Reduced && !UISnapshots.Active,
+            });
             return true;
         }
         var mode = FoldRows.Keys.FirstOrDefault(m => m.Title() == section && FoldRows[m].Contains(row));

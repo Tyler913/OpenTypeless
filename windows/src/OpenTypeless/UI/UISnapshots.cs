@@ -30,11 +30,19 @@ public static class UISnapshots
     /// <summary>Set first thing in <see cref="Run"/>, before any page exists: pages show fixed samples instead of asking the system.</summary>
     public static bool Active { get; private set; }
 
-    /// <summary>The profiles the Apps page shows in the snapshots, instead of the saved ones.</summary>
-    private static readonly AppProfile[] SampleAppProfiles =
+    /// <summary>
+    /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
+    /// have the sample modes, Outlook runs Email reply (<see cref="SampleModes"/>' first), so its summary names the mode. A
+    /// property, not a field: the modes are declared further down, and statics initialize in textual order.
+    /// </summary>
+    private static AppProfile[] SampleAppProfiles =>
     [
         new() { Id = "sample-slack", App = "slack.exe", Name = "Slack", PressEnter = true },
-        new() { Id = "sample-outlook", App = "olk.exe", Name = "Outlook", Instructions = "Use a more formal tone", Strength = PolishStrength.Standard, Language = "en" },
+        new()
+        {
+            Id = "sample-outlook", App = "olk.exe", Name = "Outlook", Instructions = "Use a more formal tone", Strength = PolishStrength.Standard,
+            Language = "en", ModeId = SeededRun ? SampleModes[0].Id : null,
+        },
         new() { Id = "sample-terminal", App = "WindowsTerminal.exe", Name = "Terminal", Strength = PolishStrength.Off },
     ];
 

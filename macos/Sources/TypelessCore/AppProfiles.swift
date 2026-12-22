@@ -23,9 +23,13 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
     public var language: String?
     /// How much structure the cleaned-up text gets; nil follows the app's built-in layout (see `TextLayout.builtIn`).
     public var layout: TextLayout?
+    /// The speaker's own mode the dictation key runs in this app (WO-135): a `CustomMode`'s `id`. nil runs the clean-up,
+    /// as before. One that's gone or off runs the clean-up too (see `modeChoice`), so deleting a mode never breaks the app.
+    public var modeID: String?
 
     public init(id: String = UUID().uuidString, app: String, name: String, instructions: String = "",
-                strength: PolishStrength? = nil, pressEnter: Bool? = nil, language: String? = nil, layout: TextLayout? = nil) {
+                strength: PolishStrength? = nil, pressEnter: Bool? = nil, language: String? = nil, layout: TextLayout? = nil,
+                modeID: String? = nil) {
         self.id = id
         self.app = app
         self.name = name
@@ -34,10 +38,11 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
         self.pressEnter = pressEnter
         self.language = language
         self.layout = layout
+        self.modeID = modeID
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, app, name, instructions, polish, strength, pressEnter, language, layout
+        case id, app, name, instructions, polish, strength, pressEnter, language, layout, modeID
     }
 
     /// Lenient, so a profile saved by another version still loads: a field that's missing or of the wrong type counts
@@ -55,6 +60,14 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
         language = (try? c.decodeIfPresent(String.self, forKey: .language)) ?? nil
         // One this version doesn't know counts as unset too.
         layout = ((try? c.decodeIfPresent(String.self, forKey: .layout)) ?? nil).flatMap(TextLayout.init(rawValue:))
+        // Saved before modes went by app: none. An empty one counts as none too.
+        modeID = Self.storedModeID((try? c.decodeIfPresent(String.self, forKey: .modeID)) ?? nil)
+    }
+
+    /// A saved mode ID as it's kept: nil when it's missing or blank.
+    static func storedModeID(_ id: String?) -> String? {
+        guard let id, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return id
     }
 
     /// Unset overrides aren't written. The strength goes with the on/off switch older versions read, so they still clean
@@ -72,6 +85,7 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
         try c.encodeIfPresent(pressEnter, forKey: .pressEnter)
         try c.encodeIfPresent(language, forKey: .language)
         try c.encodeIfPresent(layout, forKey: .layout)
+        try c.encodeIfPresent(modeID, forKey: .modeID)
     }
 
     /// How app identifiers compare: case-insensitively (bundle IDs are, and so are Windows file names), ignoring the
@@ -96,8 +110,48 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
 
     /// Whether every setting follows the global one.
     public var isEmpty: Bool {
-        strength == nil && pressEnter == nil && language == nil && layout == nil
+        strength == nil && pressEnter == nil && language == nil && layout == nil && modeID == nil
             && instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// What the dictation key runs in this app (WO-135), given the speaker's `modes` now.
+    public enum ModeChoice: Equatable, Sendable {
+        /// No mode chosen: the clean-up.
+        case cleanUp
+        /// The mode, which is on: it runs.
+        case mode(CustomMode)
+        /// The mode is there but off: the clean-up runs until it's on again.
+        case off(CustomMode)
+        /// The mode was deleted: the clean-up runs, and the summary says so.
+        case deleted
+
+        /// The mode that runs; nil when the clean-up does.
+        public var runs: CustomMode? {
+            if case let .mode(mode) = self { return mode }
+            return nil
+        }
+
+        /// Its name in the shared cases: "cleanUp", "mode", "off" or "deleted".
+        public var caseName: String {
+            switch self {
+            case .cleanUp: return "cleanUp"
+            case .mode: return "mode"
+            case .off: return "off"
+            case .deleted: return "deleted"
+            }
+        }
+    }
+
+    /// What the dictation key runs in this app: its mode while it's there and on, else the clean-up.
+    public func modeChoice(in modes: [CustomMode]) -> ModeChoice {
+        Self.modeChoice(modeID, in: modes)
+    }
+
+    /// What a profile naming the mode `id` runs, given `modes`.
+    public static func modeChoice(_ id: String?, in modes: [CustomMode]) -> ModeChoice {
+        guard let id = storedModeID(id) else { return .cleanUp }
+        guard let mode = modes.first(where: { $0.id == id }) else { return .deleted }
+        return mode.isOn ? .mode(mode) : .off(mode)
     }
 
     /// A saved list. Whatever in it isn't a profile is skipped rather than losing the others (and having the next edit
@@ -145,6 +199,9 @@ public struct DictationSettings: Equatable, Sendable {
     public var strength: PolishStrength = .standard
     /// The kind of app whose recommended strength applied (see `RecommendedApps`); nil when none did.
     public var recommendation: AppCategory?
+    /// The custom mode the profile applied names (WO-135, `AppProfile.modeID`), whether or not it's still there and on:
+    /// `customMode(in:)` says what runs. nil without one.
+    public var modeID: String?
 
     public init(polishEnabled: Bool, pressEnter: Bool, language: String, extraInstructions: String) {
         self.polishEnabled = polishEnabled
@@ -182,7 +239,14 @@ public struct DictationSettings: Equatable, Sendable {
         settings.extraInstructions = Self.combine(extraInstructions, profile.instructions)
         settings.profileID = profile.id
         settings.profileName = profile.name
+        settings.modeID = profile.modeID
         return settings
+    }
+
+    /// The custom mode the dictation key runs with these settings (WO-135): the profile's, while it's there and on; nil
+    /// runs the clean-up.
+    public func customMode(in modes: [CustomMode]) -> CustomMode? {
+        AppProfile.modeChoice(modeID, in: modes).runs
     }
 
     /// Whether these are the settings `app` (the one in front when the key is released, or when the text goes in) gets:

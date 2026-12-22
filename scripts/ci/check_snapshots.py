@@ -73,8 +73,15 @@ The squeezed and clipped checks (WO-113): both apps also write `squeezed.txt`, e
 block under 160 px / pt wide (`<picture>\t<text>\t<lines>\t<width>`: a line squeezed beside its controls, one word a
 line), and `clipped.txt`, every text clipped without an ellipsis (`<picture>\t<text>\t<why>`): a text that doesn't wrap
 and is narrower than its text, or one whose frame runs out past the picture's left or right edge (button labels, sidebar
-rows and stat units included). The gate fails on a new line in either, as on a new cut; a baseline from before them
-counts as empty, so until one has them every line must be allowed in `trim-allow.txt`.
+rows and stat units included). With a baseline, the gate fails on **every** line in either that `trim-allow.txt` doesn't
+allow, whether the baseline has it or not (WO-127): an allowance deleted, or never written, isn't hidden by a baseline.
+macOS writes a side clip's page or step in a fourth column (`scope=<page>`, WO-126), and one of another page or step
+than the picture's (`picture_scope`) isn't a clip.
+
+The ink check (WO-127, `--ink-gate`): a text drawn in a clear brush fits perfectly, so for the pictures whose text must
+be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box) a band of the picture must have ink, at least
+INK_SHARE of its pixels INK_CONTRAST or more from the band's median grey. run_snapshots.py reports it always; with
+`--ink-gate` a blank band fails.
 """
 import argparse
 import fnmatch
@@ -814,9 +821,10 @@ SQUEEZED_FILE = "squeezed.txt"
 CLIPPED_FILE = "clipped.txt"
 SQUEEZED_LINES = 3
 SQUEEZED_WIDTH = 160
-# The files new in WO-113: a baseline from before them counts as having none of their lines, so each line must be
-# allowed in trim-allow.txt until a baseline has the file (the older files keep WO-91's rule: a baseline without the
-# file isn't compared).
+# The files new in WO-113 hold every line to trim-allow.txt, whatever the baseline has (WO-127): an allowance deleted, or
+# never written, would otherwise be invisible once its line is in a baseline (3.18.0's onboarding-fr-4.png). The older
+# files keep WO-91's rule: a line fails only if the baseline didn't have it, and a baseline without the file isn't
+# compared.
 STRICT_FILES = (SQUEEZED_FILE, CLIPPED_FILE)
 CUT_FILES = (TRIMMED_FILE, WORD_BREAKS_FILE) + STRICT_FILES
 TRIM_ALLOW = Path(__file__).with_name("trim-allow.txt")
@@ -864,11 +872,43 @@ def wholly_outside(why):
     return not (right > 0 and left < width)
 
 
+# WO-126: the page or step a picture shows, the same table as FitProbe.scope(ofPicture:). macOS writes a side clip's
+# text's own page or step in a fourth column ("scope=keys"), and a side clip of another page or step than the
+# picture's isn't a clip: SwiftUI keeps pages and onboarding steps that aren't drawn laid out.
+SCOPE_ALIASES = {"landed": "recording", "links": "general", "providers": "ai", "shortcut": "keys"}
+SCOPE_SIZED = ("default", "settings", "wide", "narrow", "bottom", "crowded", "warning", "opening")
+SCOPE_COLUMN = "scope="
+
+
+def picture_scope(picture):
+    """WO-126: the page or onboarding step `picture` shows, or None for a picture of no page (the HUD, the panel, the
+    Scratchpad, search's results). `onboarding-<lang>-<n>.png` is `onboarding-<n>`; `<size>-<lang>-<page>….png` its
+    page; `<page>-….png` its page; `landed-*`, `links-*`, `providers-removed-*` and `shortcut-ask-set-*` the page they're
+    on."""
+    stem = picture[:-4] if picture.endswith(".png") else picture
+    words = stem.split("-")
+    first = words[0]
+    if first == "onboarding":
+        return f"onboarding-{words[2]}" if len(words) == 3 else None
+    if first in SCOPE_SIZED:
+        return words[2] if len(words) >= 3 and words[2] in PAGES else None
+    if first in PAGES:
+        return first
+    return SCOPE_ALIASES.get(first)
+
+
+def out_of_scope(picture, columns):
+    """WO-126: whether a clipped.txt line's columns name a scope (`scope=<page or step>`) other than its picture's."""
+    scope = next((column[len(SCOPE_COLUMN):] for column in columns[3:] if column.startswith(SCOPE_COLUMN)), None)
+    return scope is not None and scope != picture_scope(picture)
+
+
 def unexpected_cuts(directory):
     """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
     (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts,
-    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there). A file that isn't
-    there is left out of the result, so it's never compared."""
+    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there) or whose text is of
+    another page or step than the picture's (WO-126). A file that isn't there is left out of the result, so it's never
+    compared."""
     cuts = {}
     for name in CUT_FILES:
         path = Path(directory) / name
@@ -882,7 +922,7 @@ def unexpected_cuts(directory):
             picture, text = columns[0], columns[1] if len(columns) > 1 else ""
             if name == TRIMMED_FILE and len(columns) > 2 and columns[2] == "expected":
                 continue
-            if name == CLIPPED_FILE and len(columns) > 2 and wholly_outside(columns[2]):
+            if name == CLIPPED_FILE and len(columns) > 2 and (wholly_outside(columns[2]) or out_of_scope(picture, columns)):
                 continue
             found.add((picture, text))
         cuts[name] = found
@@ -925,26 +965,96 @@ def baseline_names(picture):
 
 
 def new_cut_errors(directory, baseline, allowed=None):
-    """The cuts in a scenario's `directory` that its `baseline` folder (the same scenario in the previous run) didn't
-    have and `allowed` (default: trim-allow.txt) doesn't let through, one error each. Nothing when there's no baseline,
-    or for a file the baseline doesn't have: the first run passes."""
-    if baseline is None or not Path(baseline).is_dir():
-        return []
+    """The cuts in a scenario's `directory` that `allowed` (default: trim-allow.txt) doesn't let through, one error
+    each:
+    - `squeezed.txt` and `clipped.txt` (WO-127): every line, baseline or not;
+    - `trimmed.txt` and `wordbreaks.txt` (WO-91): a line its `baseline` folder (the same scenario in the previous run)
+      didn't have. Nothing when there's no baseline, or for a file the baseline doesn't have: the first run passes."""
     allowed = read_allow() if allowed is None else allowed
-    before = {name: {(renamed, text) for picture, text in cuts for renamed in baseline_names(picture)}
-              for name, cuts in unexpected_cuts(baseline).items()}
-    for name in STRICT_FILES:
-        before.setdefault(name, set())
+    has_baseline = baseline is not None and Path(baseline).is_dir()
+    before = ({name: {(renamed, text) for picture, text in cuts for renamed in baseline_names(picture)}
+               for name, cuts in unexpected_cuts(baseline).items()} if has_baseline else {})
     errors = []
     for name, cuts in unexpected_cuts(directory).items():
+        what = WHAT[name]
+        if name in STRICT_FILES:
+            for picture, text in sorted(cuts):
+                if not is_allowed(picture, text, allowed):
+                    errors.append(f"{picture}: text {what} ({name}: every line needs a trim-allow.txt line with a "
+                                  f"reason, baseline or not): {text}")
+            continue
         if name not in before:
             continue
-        what = WHAT[name]
         for picture, text in sorted(cuts - before[name]):
             if not is_allowed(picture, text, allowed):
                 errors.append(f"{picture}: new text {what} ({name}; allow it in trim-allow.txt with a reason if "
                               f"meant): {text}")
     return errors
+
+
+def stale_allowances(cuts, allowed=None):
+    """WO-127: the `allowed` lines (default: trim-allow.txt) that let none of `cuts` through, (picture, text) pairs from
+    every scenario of a run, in the file's order: stale, to be deleted once neither app's run has their line."""
+    allowed = read_allow() if allowed is None else allowed
+    cuts = list(cuts)
+    return [line for line in allowed
+            if not any(fnmatch.fnmatchcase(picture, line[0]) and fnmatch.fnmatchcase(text, line[1])
+                       for picture, text in cuts)]
+
+
+# The ink check (WO-127): a text drawn in a clear brush fits perfectly, so no fit audit sees it (3.18.0's Windows
+# hud-answer-long.png had no answer in any scenario). For the pictures whose text must be seen, a band of the picture,
+# in fractions of its width and height (left, top, right, bottom), must have ink: at least INK_SHARE of its pixels
+# differ from the band's median grey by INK_CONTRAST or more. The bands leave out the scroll bar at the HUD's right.
+INK_BANDS = {
+    "hud-answer-long.png": ("the answer, between the question row and the buttons", (0.05, 0.20, 0.85, 0.78)),
+    "hud-answer.png": ("the answer", (0.05, 0.40, 0.85, 0.70)),
+    "keys-custom-mode-edit-en.png": ("the instruction box", (0.28, 0.66, 0.57, 0.79)),
+}
+INK_SHARE = 0.005
+INK_CONTRAST = 60
+
+
+def ink_share(path, band):
+    """WO-127: the share of `band`'s pixels (fractions: left, top, right, bottom) in the picture at `path` whose grey is
+    INK_CONTRAST or more from the band's median grey."""
+    image = grey(path)
+    width, height = image.size
+    left, top, right, bottom = band
+    box = (round(left * width), round(top * height), round(right * width), round(bottom * height))
+    histogram = image.crop(box).histogram()
+    total = sum(histogram)
+    if not total:
+        return 0.0
+    seen, median = 0, 0
+    for value, count in enumerate(histogram):
+        seen += count
+        if seen * 2 >= total:
+            median = value
+            break
+    inked = sum(count for value, count in enumerate(histogram) if abs(value - median) >= INK_CONTRAST)
+    return inked / total
+
+
+def ink_results(directory):
+    """WO-127: [(picture, what, share)] for each INK_BANDS picture in `directory`, in the table's order. A picture
+    that's missing or doesn't decode is left out (the inventory check reports it)."""
+    results = []
+    for picture, (what, band) in INK_BANDS.items():
+        path = Path(directory) / picture
+        if not path.is_file():
+            continue
+        try:
+            results.append((picture, what, ink_share(path, band)))
+        except (OSError, ValueError, SyntaxError):
+            continue
+    return results
+
+
+def ink_errors(directory):
+    """WO-127: one error for each INK_BANDS picture in `directory` whose band is blank (`--ink-gate`)."""
+    return [f"{picture}: {what} is blank (ink in {share:.2%} of its band, under {INK_SHARE:.1%}): a text drawn in a "
+            f"clear brush, or not drawn" for picture, what, share in ink_results(directory) if share < INK_SHARE]
 
 
 def main():
@@ -956,9 +1066,14 @@ def main():
     parser.add_argument("--used", action="store_true", help="en-light-used: also History on a long dictation")
     parser.add_argument("--baseline", type=Path,
                         help="the same scenario's folder in the previous run: a new unexpected cut fails (WO-91)")
+    parser.add_argument("--ink-gate", action="store_true",
+                        help="fail when a picture whose text must be seen has a blank band (WO-127)")
     args = parser.parse_args()
     errors = check(args.directory, args.lang, args.live, args.platform, args.used)
-    errors += new_cut_errors(args.directory, args.baseline)
+    if args.baseline:
+        errors += new_cut_errors(args.directory, args.baseline)
+    if args.ink_gate:
+        errors += ink_errors(args.directory)
     if errors:
         parser.exit(1, "UI smoke test failed:\n" + "\n".join(errors) + "\n")
     print(f"Validated all {len(expected_files(args.lang, args.live, args.used))} UI images in {args.directory}")

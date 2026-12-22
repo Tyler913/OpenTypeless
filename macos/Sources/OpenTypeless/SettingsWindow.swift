@@ -292,6 +292,8 @@ struct SettingsDetailView: View {
             // motion there). None with Reduce Motion.
             ZStack {
                 page
+                    // WO-126: its probed texts are this page's, for the snapshots' side check (`FitProbe.Scope`).
+                    .fitProbeScope(navigation.page.id)
                     .id(navigation.page)
                     .transition(.opacity)
             }

@@ -25,6 +25,7 @@ import Testing
         #expect(cases["nameLimit"] as! Int == CustomModes.nameLimit)
         #expect(cases["instructionLimit"] as! Int == CustomModes.instructionLimit)
         #expect(cases["badgeLimit"] as! Int == CustomModes.badgeLimit)
+        #expect(cases["badgeWordMinimum"] as! Int == CustomModes.badgeWordMinimum)
         #expect(cases["recordMode"] as! String == CustomModes.recordMode)
         #expect(CustomModes.isCustom(mode: "custom"))
         #expect(!CustomModes.isCustom(mode: nil) && !CustomModes.isCustom(mode: "ask"))

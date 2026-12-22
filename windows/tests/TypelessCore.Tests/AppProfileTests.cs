@@ -75,6 +75,34 @@ public class AppProfileTests
         Assert.Null(json[1]!["language"]);
     }
 
+    /// <summary>WO-135: a profile's mode, what runs with it, and how it's saved.</summary>
+    [Fact]
+    public void ModesFollowSharedCases()
+    {
+        var section = Cases()["modes"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        Assert.Equal(2, modes.Count);
+        foreach (var node in section["cases"]!.AsArray())
+        {
+            var name = (string)node!["name"]!;
+            var profile = AppProfile.FromJson(node["profile"])!;
+            var choice = profile.ModeChoiceIn(modes);
+            Assert.True(choice.CaseName == (string)node["expected"]!, name);
+            Assert.True(choice.Running?.Id == (string?)node["runs"], name);
+            Assert.True(profile.IsEmpty == (bool)node["isEmpty"]!, name);
+            // The dictation key's settings carry the mode, and the same one runs.
+            var dictation = GlobalSettings("standard").Applying(profile);
+            Assert.True(dictation.ModeId == profile.ModeId, name);
+            Assert.True(dictation.CustomModeIn(modes)?.Id == (string?)node["runs"], name);
+            // Written only when set, and read back the same.
+            var written = profile.ToJson();
+            Assert.True(written.ContainsKey("modeID") == (bool)node["saved"]!, name);
+            Assert.True(AppProfile.FromJson(JsonNode.Parse(written.ToJsonString())) == profile, name);
+        }
+        // No profile: the clean-up, whatever modes there are.
+        Assert.Null(GlobalSettings("standard").Applying(null).CustomModeIn(modes));
+    }
+
     [Fact]
     public void StoredStrengthFollowsSharedCases()
     {

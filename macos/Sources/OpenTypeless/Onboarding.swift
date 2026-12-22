@@ -161,6 +161,8 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
+            // WO-126: its probed texts are this step's, as `onboarding-<lang>-<n>.png` names it (`FitProbe.Scope`).
+            .fitProbeScope("onboarding-\(step.rawValue + 1)")
             .id(step)
             .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                     removal: .move(edge: .leading).combined(with: .opacity)))

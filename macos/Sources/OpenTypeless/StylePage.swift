@@ -459,6 +459,9 @@ struct NoteEditor: View {
     var collapsedHeight: CGFloat? = nil
     /// Where the caret and selection are, when the page needs them: a snippet's Variables put a token there (WO-97).
     var selection: Binding<TextSelection?>? = nil
+    /// The text fades at the edges it's scrolled past (WO-133, `EditorEdgeFade`): a custom mode's instruction, as the
+    /// HUD's long answer fades.
+    var fadesEdges = false
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -481,6 +484,7 @@ struct NoteEditor: View {
             .scrollContentBackground(.hidden)
             .focused($focused)
             .background(OverlayScrollers(focused: focused).accessibilityHidden(true))
+            .modifier(EditorEdgeFade(enabled: fadesEdges))
             .padding(inset)
             .frame(height: currentHeight)
             .background(field.fill(fill))

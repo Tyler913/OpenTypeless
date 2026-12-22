@@ -32,6 +32,12 @@ public sealed record AppProfile
     public string? Language { get; init; }
     /// <summary>How much structure the cleaned-up text gets; null follows the app's built-in layout (see <see cref="TextLayouts.BuiltIn"/>).</summary>
     public TextLayout? Layout { get; init; }
+    /// <summary>
+    /// The speaker's own mode the dictation key runs in this app (WO-135): a <see cref="CustomMode"/>'s Id. Null runs the
+    /// clean-up, as before. One that's gone or off runs the clean-up too (see <see cref="ModeChoiceIn"/>), so deleting a mode
+    /// never breaks the app.
+    /// </summary>
+    public string? ModeId { get; init; }
 
     /// <summary>
     /// How app identifiers compare: case-insensitively (bundle IDs are, and so are Windows file names), ignoring the
@@ -55,7 +61,47 @@ public sealed record AppProfile
     public static AppProfile? Matching(string? app, IEnumerable<AppProfile> profiles) => profiles.FirstOrDefault(p => p.Matches(app));
 
     /// <summary>Whether every setting follows the global one.</summary>
-    public bool IsEmpty => Strength is null && PressEnter is null && Language is null && Layout is null && Instructions.Trim().Length == 0;
+    public bool IsEmpty => Strength is null && PressEnter is null && Language is null && Layout is null && ModeId is null
+                           && Instructions.Trim().Length == 0;
+
+    /// <summary>What the dictation key runs in this app (WO-135), given the speaker's modes now.</summary>
+    public abstract record ModeChoice
+    {
+        /// <summary>No mode chosen: the clean-up.</summary>
+        public sealed record CleanUp : ModeChoice;
+        /// <summary>The mode, which is on: it runs.</summary>
+        public sealed record Runs(CustomMode Mode) : ModeChoice;
+        /// <summary>The mode is there but off: the clean-up runs until it's on again.</summary>
+        public sealed record Off(CustomMode Mode) : ModeChoice;
+        /// <summary>The mode was deleted: the clean-up runs, and the summary says so.</summary>
+        public sealed record Deleted : ModeChoice;
+
+        /// <summary>The mode that runs; null when the clean-up does.</summary>
+        public CustomMode? Running => this is Runs runs ? runs.Mode : null;
+
+        /// <summary>Its name in the shared cases: "cleanUp", "mode", "off" or "deleted".</summary>
+        public string CaseName => this switch
+        {
+            Runs => "mode",
+            Off => "off",
+            Deleted => "deleted",
+            _ => "cleanUp",
+        };
+    }
+
+    /// <summary>What the dictation key runs in this app: its mode while it's there and on, else the clean-up.</summary>
+    public ModeChoice ModeChoiceIn(IEnumerable<CustomMode> modes) => ModeChoiceOf(ModeId, modes);
+
+    /// <summary>What a profile naming the mode <paramref name="id"/> runs, given <paramref name="modes"/>.</summary>
+    public static ModeChoice ModeChoiceOf(string? id, IEnumerable<CustomMode> modes)
+    {
+        if (StoredModeId(id) is not { } wanted) return new ModeChoice.CleanUp();
+        if (modes.FirstOrDefault(m => m.Id == wanted) is not { } mode) return new ModeChoice.Deleted();
+        return mode.IsOn ? new ModeChoice.Runs(mode) : new ModeChoice.Off(mode);
+    }
+
+    /// <summary>A saved mode ID as it's kept: null when it's missing or blank.</summary>
+    internal static string? StoredModeId(string? id) => id is null || id.Trim().Length == 0 ? null : id;
 
     /// <summary>
     /// The same JSON as the macOS app's: unset overrides aren't written, so they stay "follow the global setting". The
@@ -72,6 +118,7 @@ public sealed record AppProfile
         if (PressEnter is { } pressEnter) json["pressEnter"] = pressEnter;
         if (Language is { } language) json["language"] = language;
         if (Layout is { } layout) json["layout"] = layout.Id();
+        if (ModeId is { } modeId) json["modeID"] = modeId;
         return json;
     }
 
@@ -95,6 +142,8 @@ public sealed record AppProfile
             PressEnter = Flag(json["pressEnter"]),
             Language = Text(json["language"]),
             Layout = TextLayouts.From(Text(json["layout"])),
+            // Saved before modes went by app: none. An empty one counts as none too.
+            ModeId = StoredModeId(Text(json["modeID"])),
         };
 
         static string? Text(JsonNode? value) =>
@@ -151,6 +200,17 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
     public PolishStrength Strength { get; init; } = PolishStrength.Standard;
     /// <summary>The kind of app whose recommended strength applied (see <see cref="RecommendedApps"/>); null when none did.</summary>
     public AppCategory? Recommendation { get; init; }
+    /// <summary>
+    /// The custom mode the profile applied names (WO-135, <see cref="AppProfile.ModeId"/>), whether or not it's still there
+    /// and on: <see cref="CustomModeIn"/> says what runs. Null without one.
+    /// </summary>
+    public string? ModeId { get; init; }
+
+    /// <summary>
+    /// The custom mode the dictation key runs with these settings (WO-135): the profile's, while it's there and on; null runs
+    /// the clean-up.
+    /// </summary>
+    public CustomMode? CustomModeIn(IEnumerable<CustomMode> modes) => AppProfile.ModeChoiceOf(ModeId, modes).Running;
 
     /// <summary>The clean-up as it runs at <paramref name="strength"/>: on at that strength, or off.</summary>
     public DictationSettings WithStrength(PolishStrength strength) =>
@@ -184,6 +244,7 @@ public sealed record DictationSettings(bool PolishEnabled, bool PressEnter, stri
             ProfileId = profile.Id,
             ProfileName = profile.Name,
             Layout = layout,
+            ModeId = profile.ModeId,
         };
     }
 

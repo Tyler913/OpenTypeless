@@ -138,6 +138,43 @@ public static class RowFit
     /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (a DIP of layout rounding).</summary>
     public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 1;
 
+    // Home's tiles (WO-132)
+
+    /// <summary>
+    /// The most tiles Home puts side by side (WO-132): past this width the tiles don't grow narrower apart, there are no
+    /// more of them across, and each is a column's share of the whole width.
+    /// </summary>
+    public const int TileMostColumns = 4;
+    /// <summary>Between two tiles, across and down (<c>Space.L</c>).</summary>
+    public const double TileGap = 16;
+    /// <summary>Under this width the tiles stand two across (Windows' <c>HomePage.NarrowWidth</c>, macOS' <c>PageFrame.narrow</c>).</summary>
+    public const double TileNarrow = 760;
+
+    /// <summary>
+    /// How many of <paramref name="count"/> tiles stand side by side in <paramref name="width"/> (WO-132), each at least
+    /// <paramref name="minTile"/> wide (0 for no floor): as many as fit, at most <see cref="TileMostColumns"/>, two under
+    /// <see cref="TileNarrow"/> (or for one or two tiles, all of them). Of the counts that fit, from the most down to 3,
+    /// the first that fills every row; failing one, the most that fit, with a short last row (6 → 3; 8 and 12 → 4; 7 → 4
+    /// where four fit, otherwise 3). Each tile is <see cref="TileWidth"/> wide, so the grid always spans the whole width.
+    /// macOS: <c>RowFit.tileColumns</c>.
+    /// </summary>
+    public static int TileColumns(double width, int count, double minTile)
+    {
+        if (count <= 2 || width < TileNarrow) return Math.Max(1, Math.Min(2, count));
+        var most = TileMostColumns;
+        while (most > 2 && minTile > 0 && TileWidth(width, most) < minTile) most--;
+        if (most < 3) return 2;
+        for (var columns = most; columns >= 3; columns--)
+        {
+            if (count % columns == 0) return columns;
+        }
+        return most;
+    }
+
+    /// <summary>A tile's width with <paramref name="columns"/> across <paramref name="width"/>, <see cref="TileGap"/> between them.</summary>
+    public static double TileWidth(double width, int columns) =>
+        Math.Max(0, (width - TileGap * Math.Max(0, columns - 1)) / Math.Max(1, columns));
+
     private static bool IsBreakingSpace(int value) => value switch
     {
         0x00A0 or 0x2007 or 0x202F => false, // no-break spaces ("0,14 $", "Note :")

@@ -14,28 +14,33 @@ def swift_rows(path):
             if "/Sources/TypelessCore/" in f["filename"]]
 
 
-def dotnet_rows(path):
-    # Cobertura repeats a source file for each class. Merge line numbers instead of double-counting them.
+def dotnet_rows(*paths):
+    # Cobertura repeats a source file for each class. Merge line numbers instead of double-counting them, across every
+    # report given too (WO-129: ci.yml's coverage leg measures its timing tests in a run of their own).
     files = {}
-    for package in ET.parse(path).getroot().findall("./packages/package"):
-        if package.get("name") != "TypelessCore":
-            continue
-        for cls in package.findall("./classes/class"):
-            name = cls.attrib["filename"].replace("\\", "/")
-            lines = files.setdefault(name, {})
-            for line in cls.findall("./lines/line"):
-                number = int(line.attrib["number"])
-                lines[number] = lines.get(number, False) or int(line.attrib["hits"]) > 0
+    for path in paths:
+        for package in ET.parse(path).getroot().findall("./packages/package"):
+            if package.get("name") != "TypelessCore":
+                continue
+            for cls in package.findall("./classes/class"):
+                name = cls.attrib["filename"].replace("\\", "/")
+                lines = files.setdefault(name, {})
+                for line in cls.findall("./lines/line"):
+                    number = int(line.attrib["number"])
+                    lines[number] = lines.get(number, False) or int(line.attrib["hits"]) > 0
     return [(name, sum(lines.values()), len(lines)) for name, lines in files.items()]
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("format", choices=("swift", "dotnet"))
-    parser.add_argument("report", type=Path)
+    parser.add_argument("report", type=Path, nargs="+",
+                        help="the coverage report; for dotnet, several are merged line by line")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    rows = (swift_rows if args.format == "swift" else dotnet_rows)(args.report)
+    if args.format == "swift" and len(args.report) > 1:
+        parser.error("swift takes one report")
+    rows = swift_rows(args.report[0]) if args.format == "swift" else dotnet_rows(*args.report)
     total = sum(row[2] for row in rows)
     covered = sum(row[1] for row in rows)
     if not rows or total == 0:

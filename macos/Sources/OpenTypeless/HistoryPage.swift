@@ -1067,6 +1067,7 @@ private struct HistoryDetail: View {
     var docked = false
     @State private var showSpoken = false
     @State private var showRaw = false
+    @State private var showRedone = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1221,8 +1222,12 @@ private struct HistoryDetail: View {
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
                             }
+                            // The version a Redo replaced (WO-136).
+                            if let earlier = record.redoneFrom, !earlier.isEmpty {
+                                disclosure(L("重新整理前", "Before the redo"), text: earlier, isExpanded: $showRedone)
+                            }
                             if CleanupComparisons.applies(to: record) {
-                                disclosure(L("整理改了什么", "What clean-up changed"), isExpanded: $showChanges) { cleanupChanges(proxy) }
+                                disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) { cleanupChanges(proxy) }
                             } else if record.polishedText != nil, !record.rawText.isEmpty {
                                 disclosure(L("原始转写", "Raw transcript"), text: record.rawText, isExpanded: $showRaw)
                             }
@@ -1509,7 +1514,7 @@ private struct HistoryDetail: View {
         let tooLong = outcome?.isTooLong ?? false
         VStack(alignment: .leading, spacing: Space.s) {
             // Neutral segments (round 11a): the system's segmented control took the sheet's green as its fill.
-            SheetSegmented(L("整理改了什么", "What clean-up changed"),
+            SheetSegmented(RedoMenu.changesTitle(record),
                            selection: Binding(get: { tooLong ? .raw : cleanupView }, set: { cleanupView = $0 }),
                            options: [CleanupView.changes, .raw]) {
                 $0 == .changes ? L("改动", "Changes") : L("原始转写", "Raw transcript")
@@ -2425,9 +2430,61 @@ enum RedoMenu {
         (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isRequest
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
+
+    /// Whether the record has a raw transcript a mode can run on (WO-136).
+    static func hasTranscript(_ record: DictationRecord) -> Bool {
+        !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
+    /// record (WO-136, the name it was made with), "What clean-up changed" for any other. As Windows'.
+    static func changesTitle(_ record: DictationRecord) -> String {
+        if record.isCustom, let name = record.customModeName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            return L("“\(name)”改了什么", "What “\(name)” changed")
+        }
+        return L("整理改了什么", "What clean-up changed")
+    }
 }
 
-/// History's More menu's first part (round 9b): Clean up again › and Translate into ›, as submenus, as on Windows.
+/// "As a mode ›" (WO-136): each of the speaker's modes that's on, by name; the record's raw transcript goes through it.
+/// Hidden while no mode is on, disabled for a record with no transcript.
+private struct RedoModeChoices: View {
+    let record: DictationRecord
+    let controller: SessionController
+    /// Read for the modes that are on now, and redrawn when they change.
+    @ObservedObject private var settings = AppSettings.shared
+    /// A submenu in History's More menu; a section in the menu-bar panel's context menu.
+    let asSection: Bool
+
+    init(record: DictationRecord, controller: SessionController, asSection: Bool = false) {
+        self.record = record
+        self.controller = controller
+        self.asSection = asSection
+    }
+
+    private var modes: [CustomMode] { settings.customModes.filter(\.isOn) }
+
+    var body: some View {
+        if !modes.isEmpty {
+            if asSection {
+                Section(L("用模式", "As a mode")) { items }
+            } else {
+                Menu(L("用模式", "As a mode")) { items }
+                    .disabled(!RedoMenu.hasTranscript(record))
+            }
+        }
+    }
+
+    @ViewBuilder private var items: some View {
+        ForEach(modes) { mode in
+            Button(mode.name) { controller.redo(record, as: .mode(mode.id)) }
+                .disabled(!RedoMenu.hasTranscript(record))
+        }
+    }
+}
+
+/// History's More menu's first part (round 9b): Clean up again › and Translate into ›, as submenus, as on Windows, and
+/// As a mode › with the speaker's own modes (WO-136).
 private struct RedoSubmenus: View {
     let record: DictationRecord
     let controller: SessionController
@@ -2445,6 +2502,7 @@ private struct RedoSubmenus: View {
                 Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
             }
         }
+        RedoModeChoices(record: record, controller: controller)
     }
 }
 
@@ -2488,6 +2546,7 @@ struct RedoMenuItems: View {
                 Button(language.nativeName) { controller.redo(record, as: .translate(TranslationTarget(language))) }
             }
         }
+        RedoModeChoices(record: record, controller: controller, asSection: true)
     }
 }
 

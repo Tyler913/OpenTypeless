@@ -11,10 +11,11 @@ namespace TypelessCore.Tests;
 /// Off by default: timings only mean something in an optimised build, so <c>scripts\perf.ps1</c> runs them in Release
 /// (CI does too, and puts the results on the run's summary page). The inputs are sized so that work growing faster than
 /// the input takes seconds instead of milliseconds, and budgets leave a wide margin for slow, shared CI machines.
-/// The macOS suite (macos/Tests/TypelessCoreTests/PerformanceTests.swift) checks the same cases with the same numbers.
+/// The macOS suite (macos/PerfBench/Tests/PerformanceTests/PerformanceTests.swift) checks the same cases with the same numbers.
 /// Answers speech-to-text through <see cref="MockOpenRouter"/>, so it shares the pipeline tests' serialized collection.
 /// </summary>
 [Collection("MockServer")]
+[Trait("Category", "Timing")] // budgets: never under coverage (WO-129); they run with OPENTYPELESS_PERF=1 only
 public class PerformanceTests
 {
     /// <summary>

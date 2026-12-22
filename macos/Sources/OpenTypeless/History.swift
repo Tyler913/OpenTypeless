@@ -83,6 +83,9 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var customModeName: String?
     /// The custom mode's `id`, so a retry runs the same mode again while it's there (and cleans up otherwise).
     var customModeID: String?
+    /// What went in before the last Redo replaced it (WO-136), kept so History can show it: the earlier version; nil when
+    /// the record was never redone, or the redo gave the same text.
+    var redoneFrom: String?
 
     /// What a translation dictation is translated into; nil for plain dictation. A retry translates it again.
     var translation: TranslationTarget? {

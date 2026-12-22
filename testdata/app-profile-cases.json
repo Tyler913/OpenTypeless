@@ -65,6 +65,22 @@
       "expected": { "strength": "light", "pressEnter": false, "language": "", "extraInstructions": "", "profileID": "P7", "profileName": "Notes" }
     }
   ],
+  "modes": {
+    "_comment": "WO-135: what the dictation key runs in an app, given the speaker's modes. expected is cleanUp (no mode), mode (it runs), off (it's there but off: the clean-up runs) or deleted (gone: the clean-up runs, the summary says so); runs is the ID of the mode that runs, or null; saved is whether the profile writes a modeID; isEmpty is whether the profile follows the usual settings in everything.",
+    "available": [
+      { "id": "M1", "name": "Email reply", "instruction": "Turn what I said into a reply email.", "isOn": true },
+      { "id": "M2", "name": "Bullet notes", "instruction": "Turn what I said into bullet points.", "isOn": false }
+    ],
+    "cases": [
+      { "name": "no mode: the clean-up, as before", "profile": { "id": "P1", "app": "com.apple.mail", "name": "Mail" }, "expected": "cleanUp", "runs": null, "saved": false, "isEmpty": true },
+      { "name": "a mode that's on runs", "profile": { "id": "P2", "app": "olk.exe", "name": "Outlook", "modeID": "M1" }, "expected": "mode", "runs": "M1", "saved": true, "isEmpty": false },
+      { "name": "a deleted mode falls back to the clean-up", "profile": { "id": "P3", "app": "com.apple.mail", "name": "Mail", "modeID": "M9" }, "expected": "deleted", "runs": null, "saved": true, "isEmpty": false },
+      { "name": "a mode that's off falls back to the clean-up", "profile": { "id": "P4", "app": "notes.exe", "name": "Notes", "modeID": "M2" }, "expected": "off", "runs": null, "saved": true, "isEmpty": false },
+      { "name": "a modeID of the wrong type counts as unset", "profile": { "id": "P5", "app": "slack.exe", "name": "Slack", "modeID": 7 }, "expected": "cleanUp", "runs": null, "saved": false, "isEmpty": true },
+      { "name": "a blank modeID counts as unset", "profile": { "id": "P6", "app": "slack.exe", "name": "Slack", "modeID": "  " }, "expected": "cleanUp", "runs": null, "saved": false, "isEmpty": true },
+      { "name": "the mode goes with the other settings", "profile": { "id": "P7", "app": "com.microsoft.Outlook", "name": "Outlook", "polish": true, "strength": "polished", "language": "en", "modeID": "M1" }, "expected": "mode", "runs": "M1", "saved": true, "isEmpty": false }
+    ]
+  },
   "stored": [
     { "name": "before strengths: on is the standard strength", "enabled": true, "level": null, "expected": "standard" },
     { "name": "before strengths: off", "enabled": false, "level": null, "expected": "off" },

@@ -47,6 +47,8 @@ public static class CustomModes
     public const int InstructionLimit = 1_500;
     /// <summary>The capsule's badge's most characters (<see cref="Badge"/>).</summary>
     public const int BadgeLimit = 14;
+    /// <summary>The fewest characters a badge cut at a word keeps (<see cref="Badge"/>): a boundary before this isn't used.</summary>
+    public const int BadgeWordMinimum = 6;
     /// <summary>
     /// A custom mode's History entry's mode: it counts as a dictation (<see cref="HistoryKinds.Of"/>), and is billed as a
     /// clean-up.
@@ -106,14 +108,29 @@ public static class CustomModes
 
     /// <summary>
     /// The capsule's badge for a mode named <paramref name="name"/>, as Translate's "→ EN" is: the name, capped at
-    /// <see cref="BadgeLimit"/> characters with "…" (Chinese, Japanese and Korean characters count one each).
+    /// <see cref="BadgeLimit"/> characters with "…" (Chinese, Japanese and Korean characters count one each). A cut keeps
+    /// whole words (WO-134): it's at the last space that leaves at least <see cref="BadgeWordMinimum"/> characters, or
+    /// failing one, the last such hyphen, so "Förmliche E-Mail-Antwort" is "Förmliche…". A name with neither (CJK, one
+    /// long word) is cut at a character.
     /// </summary>
     public static string Badge(string name)
     {
         var trimmed = TrimmedName(name);
         var info = new System.Globalization.StringInfo(trimmed);
         if (info.LengthInTextElements <= BadgeLimit) return trimmed;
-        return info.SubstringByTextElements(0, BadgeLimit - 1).TrimEnd() + "…";
+        // The most characters kept before "…"; a boundary at this index (just past them) counts too.
+        const int room = BadgeLimit - 1;
+        foreach (var boundary in new[] { " ", "-" })
+        {
+            for (var cut = room; cut >= BadgeWordMinimum; cut--)
+            {
+                if (info.SubstringByTextElements(cut, 1) != boundary) continue;
+                var kept = info.SubstringByTextElements(0, cut).Trim();
+                if (new System.Globalization.StringInfo(kept).LengthInTextElements >= BadgeWordMinimum) return kept + "…";
+                break;
+            }
+        }
+        return info.SubstringByTextElements(0, room).TrimEnd() + "…";
     }
 
     /// <summary>The lowest slot (1 to <see cref="Limit"/>) no mode is bound to in <paramref name="slots"/>; null when all are.</summary>

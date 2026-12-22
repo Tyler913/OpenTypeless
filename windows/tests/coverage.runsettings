@@ -1,4 +1,6 @@
 <RunSettings>
+  <!-- The coverage leg (ci.yml, en-US) runs with filter "Category!=Timing": the tests with a wall-clock limit run apart,
+       without Coverlet, which slows tight loops many times over (WO-129). -->
   <DataCollectionRunSettings>
     <DataCollectors>
       <DataCollector friendlyName="XPlat Code Coverage">

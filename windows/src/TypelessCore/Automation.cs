@@ -44,8 +44,8 @@ public abstract record AppLink
 
     /// <summary>
     /// The link read from <paramref name="link"/> ("opentypeless://redo-last?cleanup=light"); null for another scheme, an
-    /// action this version doesn't know, or a redo that says neither how to clean up nor what to translate into (or says
-    /// both). The action and the names of its parameters are read without regard to case.
+    /// action this version doesn't know, or a redo that says none of how to clean up, what to translate into and which of the
+    /// speaker's modes to run (or says more than one). The action and the names of its parameters are read without regard to case.
     /// </summary>
     public static AppLink? Parse(string? link)
     {
@@ -64,14 +64,21 @@ public abstract record AppLink
             case "redo-last":
                 var cleanup = query.GetValueOrDefault("cleanup");
                 var translate = query.GetValueOrDefault("translate");
-                if (cleanup != null && translate == null)
+                var mode = query.GetValueOrDefault("mode");
+                if (cleanup != null && translate == null && mode == null)
                 {
                     return PolishStrengths.From(cleanup.Trim().ToLowerInvariant()) is { } strength
                         ? new RedoLast(new RedoChoice.CleanUp(strength)) : null;
                 }
-                if (translate != null && cleanup == null)
+                if (translate != null && cleanup == null && mode == null)
                 {
                     return TranslationTarget.From(translate) is { } target ? new RedoLast(new RedoChoice.Translate(target)) : null;
+                }
+                if (mode != null && cleanup == null && translate == null)
+                {
+                    // One of the speaker's own modes (WO-136), by its ID or its name (see RedoChoice.CustomModeIn).
+                    var key = mode.Trim();
+                    return key.Length > 0 ? new RedoLast(new RedoChoice.Mode(key)) : null;
                 }
                 return null;
             default:
@@ -127,12 +134,32 @@ public abstract record AppLink
 
 /// <summary>
 /// How "Redo last dictation" makes the new text from the transcript it kept: cleaned up at another strength (Off is the
-/// transcript as it was heard), or translated.
+/// transcript as it was heard), translated, or run through one of the speaker's own modes.
 /// </summary>
 public abstract record RedoChoice
 {
     public sealed record CleanUp(PolishStrength Strength) : RedoChoice;
     public sealed record Translate(TranslationTarget Target) : RedoChoice;
+    /// <summary>
+    /// One of the speaker's own modes (WO-136): its <see cref="CustomMode.Id"/> from History's menu, or its ID or name from
+    /// a link (<c>redo-last?mode=Email+reply</c>). The record's raw transcript goes through the mode's own request
+    /// (<see cref="CustomModePrompt"/>), billed as a clean-up.
+    /// </summary>
+    public sealed record Mode(string Id) : RedoChoice;
+
+    /// <summary>
+    /// The mode a <see cref="Mode"/> choice names among <paramref name="modes"/>: the one with that ID, else the one with
+    /// that name (trimmed, whatever the case of its letters), while it's on; null for any other choice, or when no such
+    /// mode is on.
+    /// </summary>
+    public CustomMode? CustomModeIn(IEnumerable<CustomMode> modes)
+    {
+        if (this is not Mode mode) return null;
+        var on = modes.Where(m => m.IsOn).ToList();
+        if (on.FirstOrDefault(m => m.Id == mode.Id) is { } byId) return byId;
+        var name = CustomModes.TrimmedName(mode.Id).ToLowerInvariant();
+        return name.Length == 0 ? null : on.FirstOrDefault(m => CustomModes.TrimmedName(m.Name).ToLowerInvariant() == name);
+    }
 
     /// <summary>Whether it needs the clean-up model (a request, which costs): everything but the plain transcript.</summary>
     public bool UsesCleanUpModel => this is not CleanUp { Strength: PolishStrength.Off };

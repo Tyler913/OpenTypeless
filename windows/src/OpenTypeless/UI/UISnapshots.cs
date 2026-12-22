@@ -56,7 +56,7 @@ public static class UISnapshots
     /// default size scrolled to its end, as <c>bottom-&lt;lang&gt;-&lt;page&gt;.png</c>, right after its first screen.
     /// </summary>
     private static readonly SettingsPage[] BottomPages =
-        [SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Providers, SettingsPage.Style, SettingsPage.Apps];
+        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Apps, SettingsPage.AI];
 
     public static async Task Run(string directory)
     {
@@ -115,11 +115,12 @@ public static class UISnapshots
                         sizes.Add($"{prefix}-{name}: asked {width} × {height} DIP; window {outer.Width} × {outer.Height} px, client {client.Width} × {client.Height} px");
                         // Every page's wide picture is kept (round 11: the settings pages go to two columns there).
                         await Capture((FrameworkElement)window.Content, Path.Combine(directory, $"{prefix}-{name}.png"));
+                        if (prefix == "default") RecordLayout(window, page, $"{prefix}-{name}.png");
                         if (prefix == "settings" && bottom && BottomPages.Contains(page))
                         {
                             await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
                         }
-                        if (prefix == "narrow" && links && page == SettingsPage.Shortcut)
+                        if (prefix == "narrow" && links && page == SettingsPage.Keys)
                         {
                             await CaptureLinks(window, Path.Combine(directory, $"links-{language.RawValue()}.png"), sizes);
                         }
@@ -131,7 +132,7 @@ public static class UISnapshots
                 window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(defaultWidth * scale), (int)Math.Round(defaultHeight * scale)));
                 await CaptureLanded(window, Path.Combine(directory, $"landed-{language.RawValue()}.png"), sizes);
                 await CaptureSearch(window, language, Path.Combine(directory, $"search-{language.RawValue()}.png"));
-                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-models.png"));
+                await CaptureModelsWarning(window, Path.Combine(directory, $"warning-{language.RawValue()}-ai.png"));
                 if (crowded)
                 {
                     var (_, wideWidth, wideHeight) = SettingsSizes[0];
@@ -291,6 +292,8 @@ public static class UISnapshots
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);
             // Every text cut off with "…" (WO-55), one "<picture>\t<text>" a line; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
+            // Each settings page's layout at the size the window opens at (WO-101), "<picture>\t<layout>\t<left>\t<right>".
+            await File.WriteAllLinesAsync(Path.Combine(directory, "layout.txt"), Layout);
             Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
             // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
@@ -376,13 +379,13 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// General behind the search box, which holds the start of the Microphone section's title (three letters; two
+    /// Recording &amp; text behind the search box, which holds the start of the Microphone section's title (three letters; two
     /// characters in Chinese, Japanese and Korean) with its suggestions open. The suggestions are a popup, which a
     /// capture of the window leaves out, so the open popups are drawn over it where they are.
     /// </summary>
     private static async Task CaptureSearch(SettingsWindow window, AppLanguage language, string path)
     {
-        window.Navigate(SettingsPage.General);
+        window.Navigate(SettingsPage.Recording);
         await Task.Delay(600);
         var title = L("麦克风", "Microphone");
         var length = language is AppLanguage.Zh or AppLanguage.Ja or AppLanguage.Ko ? 2 : 3;
@@ -393,14 +396,14 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// General landed on Preferences › Language, in the middle of the page: scrolled to the row, its highlight held. Far
-    /// enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at the page's
-    /// end (check_snapshots.py checks the picture is neither General's first screen nor its end). Taken before the
+    /// Recording &amp; text landed on Microphone › Input device, in the middle of the page: scrolled to the row, its
+    /// highlight held. Far enough down that the page has to scroll to it, with enough below it that centring it isn't
+    /// clamped at the page's end (check_snapshots.py checks the picture is neither the page's first screen nor its end). Taken before the
     /// search's picture, with the search box at rest, as a landing after a Fix leaves it (WO-26).
     /// </summary>
     private static async Task CaptureLanded(SettingsWindow window, string path, List<string> log)
     {
-        window.Land(new SettingsAnchor(SettingsPage.General, L("偏好", "Preferences"), L("界面语言", "Language")));
+        window.Land(new SettingsAnchor(SettingsPage.Recording, L("麦克风", "Microphone"), L("输入设备", "Input device")));
         await Task.Delay(900);
         var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
         log.Add($"{Path.GetFileName(path)}: scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
@@ -408,14 +411,14 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-models.png</c>: one the snapshots never have a key
+    /// The provider clean-up is moved to for <c>warning-&lt;lang&gt;-ai.png</c>: one the snapshots never have a key
     /// for (the seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow
     /// when clean-up is already on Groq.
     /// </summary>
     private const ProviderId WarningProvider = ProviderId.Groq;
 
     /// <summary>
-    /// <c>warning-&lt;lang&gt;-models.png</c> (round 9, WO-42): Models at the default size with clean-up on a provider
+    /// <c>warning-&lt;lang&gt;-ai.png</c> (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider
     /// that has no key (<see cref="WarningProvider"/>), so the pipeline's warning shows beside a step that is set up (in
     /// the seeded scenarios; in the first-run ones both steps have none). The page is built after the switch; the
     /// clean-up provider and model are put back afterwards, since they are the app's saved settings.
@@ -428,7 +431,7 @@ public static class UISnapshots
         try
         {
             settings.SelectPolishProvider(provider == WarningProvider ? ProviderId.SiliconFlow : WarningProvider);
-            window.Navigate(SettingsPage.Models);
+            window.Navigate(SettingsPage.AI);
             await Task.Delay(900);
             await Capture((FrameworkElement)window.Content, path);
         }
@@ -444,7 +447,7 @@ public static class UISnapshots
     /// (run_snapshots.py passes it in the English scenarios), each is also captured wide with far more in its lists than
     /// anyone starts with, as <c>crowded-&lt;lang&gt;-&lt;page&gt;.png</c> (WO-51), so a judge sees every list stay bounded.
     /// </summary>
-    private static readonly SettingsPage[] CrowdedPages = [SettingsPage.Providers, SettingsPage.Style, SettingsPage.Apps];
+    private static readonly SettingsPage[] CrowdedPages = [SettingsPage.Words, SettingsPage.Apps, SettingsPage.AI];
 
     /// <summary>
     /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's search
@@ -453,7 +456,7 @@ public static class UISnapshots
     public static IReadOnlyCollection<ProviderId> CrowdedProviders { get; private set; } = [];
 
     /// <summary>
-    /// The Undo foot a snapshot's Vocabulary &amp; Style page shows (WO-68's <c>crowded-&lt;lang&gt;-style-undo.png</c>): the
+    /// The Undo foot a snapshot's Words page shows (WO-68's <c>crowded-&lt;lang&gt;-words-undo.png</c>): the
     /// list whose foot it's in, and the name of what was removed from it. Null otherwise. Set and read on the UI thread.
     /// </summary>
     public static (string List, string Name)? UndoSample { get; private set; }
@@ -487,9 +490,9 @@ public static class UISnapshots
         {
             window.Navigate(SettingsPage.Home);
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Style);
+            window.Navigate(SettingsPage.Words);
             await Task.Delay(900);
-            var snippetsName = $"style-snippets-{language.RawValue()}.png";
+            var snippetsName = $"words-snippets-{language.RawValue()}.png";
             log.Add($"{snippetsName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
             await CaptureScrolledToEnd(window, Path.Combine(directory, snippetsName), log);
         }
@@ -516,7 +519,7 @@ public static class UISnapshots
         RemovedProvider = ProviderId.OpenAI;
         try
         {
-            window.Navigate(SettingsPage.Providers);
+            window.Navigate(SettingsPage.AI);
             await Task.Delay(900);
             var removedName = $"providers-removed-{language.RawValue()}.png";
             sizes.Add($"{removedName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
@@ -590,14 +593,14 @@ public static class UISnapshots
                 sizes.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                           + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
                 await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
-                if (page == SettingsPage.Providers) await CaptureProviderRemoved(window, directory, language, sizes);
+                if (page == SettingsPage.AI) await CaptureProviderRemoved(window, directory, language, sizes);
             }
             // WO-68: the page is built again (Navigate builds it, the page shown or not), with the foot showing.
             AppSettings.Shared.Vocabulary = string.Join(", ", terms.Where(term => term != "Neovim"));
             UndoSample = ("vocabulary", "Neovim");
-            window.Navigate(SettingsPage.Style);
+            window.Navigate(SettingsPage.Words);
             await Task.Delay(900);
-            var undoName = $"crowded-{language.RawValue()}-style-undo.png";
+            var undoName = $"crowded-{language.RawValue()}-words-undo.png";
             sizes.Add($"{undoName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
                       + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
             await Capture((FrameworkElement)window.Content, Path.Combine(directory, undoName));
@@ -672,7 +675,7 @@ public static class UISnapshots
         {
             window.Navigate(SettingsPage.Home);
             await Task.Delay(300);
-            window.Navigate(SettingsPage.Shortcut);
+            window.Navigate(SettingsPage.Keys);
             await Task.Delay(900);
             var shortcutName = $"shortcut-ask-set-{language.RawValue()}.png";
             log.Add($"{shortcutName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
@@ -1041,6 +1044,25 @@ public static class UISnapshots
     /// run_snapshots.py lists in the run's summary, the expected ones apart. Truncation was found by eye before.
     /// </summary>
     private static readonly List<string> Trimmed = [];
+
+    /// <summary>layout.txt's lines (WO-101): each settings page at the size the window opens at, as <see cref="RecordLayout"/> found it.</summary>
+    private static readonly List<string> Layout = [];
+
+    /// <summary>
+    /// The page's declared layout and its two columns' heights as laid out (<see cref="SheetColumns.ColumnHeights"/>),
+    /// "<c>&lt;picture&gt;\t&lt;twoColumn|single&gt;\t&lt;left&gt;\t&lt;right&gt;</c>"; a page laid out in one column
+    /// has its whole height left and 0 right. Pages with their own layout (Home, History) aren't listed.
+    /// </summary>
+    private static void RecordLayout(SettingsWindow window, SettingsPage page, string picture)
+    {
+        var layout = page.Layout();
+        if (layout == PageLayout.Own || window.Content is not FrameworkElement root) return;
+        var columns = Descendants<SheetColumns>(root).ToList();
+        var two = columns.Select(c => c.ColumnHeights).FirstOrDefault(h => h != null);
+        var (left, right) = two ?? (columns.Sum(c => c.ActualHeight), 0);
+        var name = layout == PageLayout.TwoColumn ? "twoColumn" : "single";
+        Layout.Add($"{picture}\t{name}\t{left:0}\t{right:0}");
+    }
 
     /// <summary>
     /// Every wrapped text in the pictures so far that a line broke inside a word, as "&lt;picture&gt;\t&lt;text&gt;\t&lt;word&gt;"

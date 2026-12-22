@@ -32,7 +32,7 @@ public static class Program
               OpenTypeless.Cli --transcribe-file <audio> --chunks-only
                   Shows where the chunker cuts.
               OpenTypeless.Cli --download-model
-                  Downloads the on-device speech model (as Settings → Models does) and checks it.
+                  Downloads the on-device speech model (as Settings → AI providers does) and checks it.
               OpenTypeless.Cli --polish-text <file>
                   Only the clean-up, as the app does it, on a transcript saved as text.
               OpenTypeless.Cli --eval-polish <cases.json> --models <ids> --out <path> [--ask] [...]

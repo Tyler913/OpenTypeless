@@ -10,11 +10,11 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// General, as the round 11 sheet (design-direction-round11.md §4, the mockup F-General): two columns on a wide window
-/// (<see cref="SheetColumns"/>), the left how dictation reaches your text (Permissions, Inserting text), the right the
-/// microphone and how it behaves while you talk (Microphone, While recording, Preferences); the app itself (Settings file,
-/// Updates) closes the page, under whichever column ends higher (WO-54: the columns ended 100 apart), last in one column.
-/// About is in the sidebar's foot since 3.0. Every setting is a row the settings search lands on, as on macOS.
+/// The two pages General became (WO-100), each two columns on a wide window (<see cref="SheetColumns"/>, WO-101):
+/// Recording &amp; text, how dictation reaches your text (Permissions, Inserting text) beside the microphone and how it
+/// behaves while you talk (Microphone, While recording); and General, the app itself (Preferences beside Settings file and
+/// Updates). Live preview is a mode now, on Keys &amp; modes. About is in the sidebar's foot since 3.0. Every setting is a
+/// row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
@@ -56,9 +56,14 @@ public sealed class GeneralPage : PageBase
     /// <summary>Whether the sync row's buttons are the ones for a folder picked, and with Review… (null before they're made).</summary>
     private (bool Folder, bool Review)? _syncButtonsFor;
 
-    public GeneralPage(SettingsWindow window) : base(SettingsPage.General)
+    /// <summary>Which of the two pages this is: <see cref="SettingsPage.Recording"/> or <see cref="SettingsPage.General"/>.</summary>
+    private readonly SettingsPage _part;
+
+    public GeneralPage(SettingsWindow window, SettingsPage part) : base(part)
     {
         _window = window;
+        _part = part;
+        var recordingPage = part == SettingsPage.Recording;
         var columns = new SheetColumns();
 
         // Permissions (round 11): a row each, "✓ Allowed" at the end, or "Needed for dictation" and Grant…. Keyboard &
@@ -76,7 +81,7 @@ public sealed class GeneralPage : PageBase
                      "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead)."),
             Trailing = Sheet.Status(L("已允许", "Allowed")),
         });
-        columns.Left.Add(_permissions);
+        if (recordingPage) columns.Left.Add(_permissions);
 
         // What happens to the text, then what happens while you talk: one list of ten was a wall of switches.
         var dictation = new CardSection { Title = L("插入文字", "Inserting text") };
@@ -115,7 +120,7 @@ public sealed class GeneralPage : PageBase
                      "Say “new line” or “new paragraph” on its own, with a short pause before and after, for a line break or a blank line; 换行 / 新段落 and the other languages’ words work too. Said within a sentence, the words stay as they are; said on their own in a list (“spaces, new line, tabs”), they become a break too."),
             Trailing = Toggle(_settings.SpokenLayoutCommands, on => _settings.SpokenLayoutCommands = on),
         });
-        columns.Left.Add(dictation);
+        if (recordingPage) columns.Left.Add(dictation);
 
         var recording = new CardSection { Title = L("录音时", "While recording") };
         recording.Body.Add(new CardRow
@@ -144,14 +149,7 @@ public sealed class GeneralPage : PageBase
                      "What other apps' sound does while you record: keep playing, lower the volume to 30%, mute the speakers, or pause the apps that are playing (music, videos and podcasts that show in Windows' media controls). It's put back when you stop: only the apps it paused are resumed, and a volume you changed meanwhile stays."),
             Trailing = otherAudio,
         });
-        recording.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Eye, Title = L("实时预览（测试版）", "Live preview (beta)"),
-            Subtitle = L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
-            Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
-                     "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
-            Trailing = Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
-        });
+        // Live preview is a mode, on Keys & modes since WO-100.
         // Where the capsule sits: a pop-up (round 11, the mockup), as macOS'.
         var positions = HudPositions.All;
         var position = new ComboBox { MinWidth = 0 };
@@ -214,10 +212,13 @@ public sealed class GeneralPage : PageBase
         });
         _tester.Changed += RefreshTester;
         // The right column (WO-54): the microphone, then what happens while you talk.
-        columns.Right.Add(_microphone);
-        columns.Right.Add(recording);
-        RefreshMicrophones();
-        RefreshTester();
+        if (recordingPage)
+        {
+            columns.Right.Add(_microphone);
+            columns.Right.Add(recording);
+            RefreshMicrophones();
+            RefreshTester();
+        }
 
         // Preferences
         _preferences = new CardSection { Title = L("偏好", "Preferences") };
@@ -275,7 +276,8 @@ public sealed class GeneralPage : PageBase
             Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
-        columns.Right.Add(_preferences);
+        // General (WO-100): the app's preferences on the left, its settings file and updates on the right.
+        if (!recordingPage) columns.Left.Add(_preferences);
 
         // Settings file
         _settingsFile.Body.Add(SettingsFileRow());
@@ -283,13 +285,14 @@ public sealed class GeneralPage : PageBase
         _settingsFile.Body.Add(_syncRow);
         _sync.StatusChanged += RefreshSync;
         RefreshSync();
-        // The app itself closes the page (WO-54): under whichever column ends higher, last in one column.
-        columns.Last.Add(_settingsFile);
-
-        // Updates, and diagnostics with them.
-        columns.Last.Add(_updates);
-        _updater.Changed += RefreshUpdates;
-        RefreshUpdates();
+        if (!recordingPage)
+        {
+            columns.Right.Add(_settingsFile);
+            // Updates, and diagnostics with them.
+            columns.Right.Add(_updates);
+            _updater.Changed += RefreshUpdates;
+            RefreshUpdates();
+        }
 
         UseColumns(columns);
 
@@ -299,11 +302,17 @@ public sealed class GeneralPage : PageBase
         _timer.Interval = TimeSpan.FromSeconds(1.5);
         _timer.Tick += (_, _) =>
         {
-            RefreshPermissions();
-            RefreshLaunchState();
-            _ = ReadMicrophones();
-            // "Synced 2 min ago" stays true.
-            RefreshSync();
+            if (_part == SettingsPage.Recording)
+            {
+                RefreshPermissions();
+                _ = ReadMicrophones();
+            }
+            else
+            {
+                RefreshLaunchState();
+                // "Synced 2 min ago" stays true.
+                RefreshSync();
+            }
         };
         _timer.Start();
     }
@@ -702,7 +711,7 @@ public sealed class GeneralPage : PageBase
         }
     }
 
-    private static ToggleSwitch Toggle(bool value, Action<bool> set)
+    internal static ToggleSwitch Toggle(bool value, Action<bool> set)
     {
         var toggle = new ToggleSwitch { IsOn = value, OnContent = "", OffContent = "", MinWidth = 0 };
         toggle.Toggled += (_, _) => set(toggle.IsOn);

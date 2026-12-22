@@ -528,7 +528,7 @@ public sealed class PopoverWindow : Window
         {
             Dismiss();
             if (askKeys is not null) _controller.AskRequested();
-            else _openSettings(SettingsPage.Shortcut);
+            else _openSettings(SettingsPage.Keys);
         };
         Grid.SetColumnSpan(ask, 2);
         grid.Children.Add(ask);

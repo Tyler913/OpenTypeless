@@ -55,7 +55,10 @@ CS_SOURCES = os.path.join(ROOT, "windows", "src", "OpenTypeless")
 
 # WO-37 (round 9, "Ember Stage", design-direction-round9.md §5.1): one hue per settings page, and the muted hues of the
 # providers' and apps' monograms. One colour each, the same in Light and Dark mode.
-PAGE_HUES = tuple(f"hue.{page}" for page in ("history", "general", "shortcut", "style", "apps", "providers", "models"))
+# WO-100 (3.15): Recording & text has a hue of its own; Keys & modes takes Shortcut's, Words the teal of Vocabulary & Style,
+# Style the green Providers had, AI providers the blue of Models.
+PAGE_HUES = tuple(f"hue.{page}" for page in ("history", "general", "shortcut", "style", "apps", "providers", "models",
+                                              "recording"))
 MONOGRAM_HUES = tuple(f"monogram.{n}" for n in range(1, 9))
 # Round 9b judge ("a Dark hue ramp"): each page hue lifted for a glyph on a dark surface, `hue.<page>.dark`.
 PAGE_HUES_DARK = tuple(f"{name}.dark" for name in PAGE_HUES)

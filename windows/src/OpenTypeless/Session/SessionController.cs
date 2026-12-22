@@ -607,7 +607,7 @@ public sealed partial class SessionController
     {
         AppLog.Info("hud", "no-sound notice: Change");
         EscapePressed();
-        LandSettingsRequested?.Invoke("general", L("麦克风", "Microphone"), L("输入设备", "Input device"));
+        LandSettingsRequested?.Invoke("recording", L("麦克风", "Microphone"), L("输入设备", "Input device"));
     }
 
     /// <summary>

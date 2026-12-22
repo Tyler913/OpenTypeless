@@ -465,8 +465,8 @@ internal sealed class AppProfileFold : UserControl
             Children =
             {
                 title,
-                new HelpTip(L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
-                              "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."), heading)
+                new HelpTip(L("加在「风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
+                              "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."), heading)
                 { VerticalAlignment = VerticalAlignment.Center },
             },
         };

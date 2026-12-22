@@ -98,6 +98,8 @@ enum Hue {
     static let apps: UInt32 = 0x8A55D6 // token: hue.apps
     static let providers: UInt32 = 0x2A8055 // token: hue.providers
     static let models: UInt32 = 0x2D6CD8 // token: hue.models
+    /// Recording & text (WO-100): a magenta well clear of amber and crimson.
+    static let recording: UInt32 = 0xA2479B // token: hue.recording
 
     /// The muted hues of a provider's or an app's `Monogram`, by `Monogram.hue(for:)`. The same rules as the page hues.
     static let monogram1: UInt32 = 0x3A76BC // token: monogram.1
@@ -123,6 +125,7 @@ enum HueGlyph {
     static let apps: UInt32 = 0xB493E5 // token: hue.apps.dark
     static let providers: UInt32 = 0x3CB779 // token: hue.providers.dark
     static let models: UInt32 = 0x7FA3E1 // token: hue.models.dark
+    static let recording: UInt32 = 0xD58ACF // token: hue.recording.dark
 
     /// A page hue's lifted twin; a colour that isn't a page hue is its own.
     static func dark(_ hue: UInt32) -> UInt32 {
@@ -134,6 +137,7 @@ enum HueGlyph {
         case Hue.apps: return apps
         case Hue.providers: return providers
         case Hue.models: return models
+        case Hue.recording: return recording
         default: return hue
         }
     }
@@ -196,6 +200,9 @@ enum Sheet {
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
     static let gutter: CGFloat = 24 // metric: sheet.gutter
     static let singleColumnMax: CGFloat = 680 // metric: sheet.singleColumnMax
+    /// A page laid out in one column (WO-101, `PageLayout.single`): at most this wide, centred in the frame, its bounded
+    /// lists at full width. A two-column page below `twoColumnsFrom` keeps `singleColumnMax`.
+    static let singlePageMax: CGFloat = 720 // metric: sheet.singlePageMax
     /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
     static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom

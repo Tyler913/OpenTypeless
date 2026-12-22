@@ -40,7 +40,7 @@ public static class Onboarding
         return true;
     }
 
-    /// <summary>The providers offered, recommended first. Each of them does both steps; the rest are in Settings → Providers.</summary>
+    /// <summary>The providers offered, recommended first. Each of them does both steps; the rest are in Settings → AI providers.</summary>
     public static readonly ProviderId[] Providers = [ProviderId.OpenRouter, ProviderId.OpenAI, ProviderId.Groq, ProviderId.SiliconFlow];
 
     /// <summary>
@@ -598,7 +598,7 @@ public sealed class OnboardingWindow : Window
                 ModelRow(Glyphs.Paragraph, L("文字整理", "Clean-up"), chat, _provider),
             },
         }));
-        var note = Ui.Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
+        var note = Ui.Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."), TextRole.Caption, foreground: Ui.Secondary, wrap: true);
         note.Margin = new Thickness(4, 0, 4, 0);
         models.Children.Add(note);
         panel.Children.Add(models);

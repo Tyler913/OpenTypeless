@@ -175,7 +175,7 @@ public partial class App : Application
             _onboarding.Show();
         }
         // Otherwise ask for what we need up front, so the first dictation just works.
-        else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General, SettingsOpenSource.Launch);
+        else if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.Recording, SettingsOpenSource.Launch);
         else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
         // Started by a link: the link is what was asked for, not Home.
         else if (Program.LaunchLink is { } link) FollowLink(link);
@@ -187,7 +187,7 @@ public partial class App : Application
     /// <summary>Follows an opentypeless:// link (see <see cref="TypelessCore.AppLink"/>); anything else is ignored.</summary>
     private void FollowLink(string text)
     {
-        if (TypelessCore.AppLink.Parse(text) is { } link) _controller.Open(link);
+        if (TypelessCore.AppLink.Parse(text) is { } link) _controller.Open(link, TypelessCore.AppLink.SettingsPage(text));
         else AppLog.Info("links", "unknown link ignored");
     }
 
@@ -222,7 +222,7 @@ public partial class App : Application
     /// <summary>After the guide: the page for whatever is still missing, or Home.</summary>
     private void ShowSetupOrHome()
     {
-        if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.General, SettingsOpenSource.Launch);
+        if (!Permissions.MicrophoneGranted) ShowSettings(SettingsPage.Recording, SettingsOpenSource.Launch);
         else if (SpeechModel.SetupIssue(_settings) is { } issue) ShowSettings(SettingsPageInfo.Parse(issue.Page), SettingsOpenSource.Launch);
         else ShowSettings(SettingsPage.Home, SettingsOpenSource.Launch);
     }

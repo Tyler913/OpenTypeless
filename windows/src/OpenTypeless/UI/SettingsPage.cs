@@ -11,48 +11,72 @@ namespace OpenTypeless.UI;
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextRole)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
-public enum SettingsPage { Home, General, Shortcut, Providers, Models, Style, Apps, History }
+/// <summary>The settings window's pages (WO-100, 3.15): their raw values are <see cref="TypelessCore.SettingsPages.All"/>.</summary>
+public enum SettingsPage { Home, History, Keys, Recording, Words, Style, Apps, AI, General }
+
+/// <summary>How a settings page lays its sections out (WO-101): two columns only where its halves are peers.</summary>
+public enum PageLayout
+{
+    /// <summary>Home and History, which lay out their own content.</summary>
+    Own,
+    /// <summary>Two groups of similar height side by side (<see cref="SheetColumns"/>), one column when the window is narrow.</summary>
+    TwoColumn,
+    /// <summary>One column of at most <see cref="Sheet.SinglePageMax"/>, centred, its bounded lists at full width.</summary>
+    Single,
+}
 
 public static class SettingsPageInfo
 {
     public static readonly SettingsPage[] All =
-        [SettingsPage.Home, SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Providers, SettingsPage.Models, SettingsPage.Style, SettingsPage.Apps,
-         SettingsPage.History];
+        [SettingsPage.Home, SettingsPage.History, SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style,
+         SettingsPage.Apps, SettingsPage.AI, SettingsPage.General];
 
-    /// <summary>The sidebar, top to bottom: what you come back to look at, then how dictation behaves, then the services behind it.</summary>
+    /// <summary>
+    /// The sidebar, top to bottom (WO-100): what you come back to look at; then Dictation, how it behaves; AI, the services
+    /// behind it; and App, the app itself. Each group but the first under its label (<see cref="GroupTitle"/>).
+    /// </summary>
     public static readonly SettingsPage[][] Groups =
     [
         [SettingsPage.Home, SettingsPage.History],
-        [SettingsPage.General, SettingsPage.Shortcut, SettingsPage.Style, SettingsPage.Apps],
-        [SettingsPage.Providers, SettingsPage.Models],
+        [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style, SettingsPage.Apps],
+        [SettingsPage.AI],
+        [SettingsPage.General],
     ];
+
+    /// <summary>The label over the sidebar's group <paramref name="index"/> (<see cref="Groups"/>); null for the first.</summary>
+    public static string? GroupTitle(int index) => index switch
+    {
+        1 => L("听写", "Dictation"),
+        2 => L("AI", "AI"),
+        3 => L("本软件", "App"),
+        _ => null,
+    };
 
     public static string RawValue(this SettingsPage page) => page.ToString().ToLowerInvariant();
 
-    public static SettingsPage? Parse(string? raw) => All.Cast<SettingsPage?>().FirstOrDefault(p => p!.Value.RawValue() == raw);
+    /// <summary>The page <paramref name="raw"/> names: today's raw value, or a name 3.14 and earlier used (<see cref="TypelessCore.SettingsPages.Page"/>).</summary>
+    public static SettingsPage? Parse(string? raw) =>
+        TypelessCore.SettingsPages.Page(raw) is { } page ? All.Cast<SettingsPage?>().FirstOrDefault(p => p!.Value.RawValue() == page) : null;
 
     public static string Title(this SettingsPage page) => page switch
     {
         SettingsPage.Home => L("主页", "Home"),
-        SettingsPage.General => L("通用", "General"),
-        SettingsPage.Shortcut => L("快捷键", "Shortcut"),
-        SettingsPage.Providers => L("服务商", "Providers"),
-        SettingsPage.Models => L("模型", "Models"),
-        SettingsPage.Style => L("词汇与风格", "Vocabulary & Style"),
+        SettingsPage.Keys => L("按键与模式", "Keys & modes"),
+        SettingsPage.Recording => L("录音与文字", "Recording & text"),
+        SettingsPage.Words => L("词汇", "Words"),
+        SettingsPage.Style => L("风格", "Style"),
         SettingsPage.Apps => L("应用", "Apps"),
+        SettingsPage.AI => L("AI 服务商", "AI providers"),
+        SettingsPage.General => L("通用", "General"),
         _ => L("历史记录", "History"),
     };
 
-    public static string Glyph(this SettingsPage page) => page switch
+    /// <summary>How the page lays its sections out (WO-101): Keys &amp; modes, Recording &amp; text and General in two columns, the other settings pages in one.</summary>
+    public static PageLayout Layout(this SettingsPage page) => page switch
     {
-        SettingsPage.Home => Glyphs.Home,
-        SettingsPage.General => Glyphs.Settings,
-        SettingsPage.Shortcut => Glyphs.Keyboard,
-        SettingsPage.Providers => Glyphs.Key,
-        SettingsPage.Models => Glyphs.Component,
-        SettingsPage.Style => Glyphs.Font,
-        SettingsPage.Apps => Glyphs.AllApps,
-        _ => Glyphs.History,
+        SettingsPage.Keys or SettingsPage.Recording or SettingsPage.General => PageLayout.TwoColumn,
+        SettingsPage.Home or SettingsPage.History => PageLayout.Own,
+        _ => PageLayout.Single,
     };
 }
 
@@ -88,6 +112,9 @@ public abstract class PageBase : UserControl
     /// </summary>
     internal const double SheetFrameWidth = Sheet.ColumnMax + 2 * Sheet.Padding;
 
+    /// <summary>A page of one column's frame, margins included (WO-101): <see cref="Sheet.SinglePageMax"/>, centred.</summary>
+    internal const double SinglePageFrameWidth = Sheet.SinglePageMax + 2 * Sheet.Padding;
+
     /// <summary>The content of a page that scrolls: its sections, 24 apart (WO-32), as on macOS.</summary>
     protected readonly StackPanel Body = new() { Spacing = Space.XL };
     /// <summary>The content of a page that doesn't: it's given the height left under the title (a stack would let it grow without end).</summary>
@@ -113,9 +140,15 @@ public abstract class PageBase : UserControl
     /// <param name="formWidth">Whether the content stops at <see cref="FormWidth"/>, rather than filling the window for pages that have use for the room.</param>
     /// <param name="maxWidth">A width of the page's own to stop at, margins included (Home's).</param>
     /// <param name="showsTitle">False for a page that opens on a headline of its own (Home).</param>
+    /// <param name="embedded">
+    /// A part of another page (WO-100: AI providers holds what were the Models and Providers pages): no title and no
+    /// scroller of its own, its sections laid out in the page that holds it (<see cref="DetachAccessory"/>,
+    /// <see cref="RevealPart"/>).
+    /// </param>
     protected PageBase(SettingsPage page, string? help = null, bool scrolls = true, bool formWidth = true, double? maxWidth = null,
-                       bool showsTitle = true)
+                       bool showsTitle = true, bool embedded = false)
     {
+        _embedded = embedded;
         PageId = page;
         // Before the page's controls are made, so their templates find the sheet's brushes.
         if (IsSheet && Sheet.PageResources() is { } resources) Resources.MergedDictionaries.Add(resources);
@@ -141,7 +174,12 @@ public abstract class PageBase : UserControl
         header.Children.Add(title);
         Grid.SetColumn(_accessory, 1);
         header.Children.Add(_accessory);
-        if (scrolls)
+        if (embedded)
+        {
+            // Its sections straight in the page that holds it, which scrolls them and frames them.
+            Content = Body;
+        }
+        else if (scrolls)
         {
             // On a sheet the title 8 under the title bar and 28 over the first section (round 11 §1), 40 in from the
             // sides; Home keeps its own (36 in, its band 16 under the title bar).
@@ -156,10 +194,17 @@ public abstract class PageBase : UserControl
             if (showsTitle) stack.Children.Add(sheetFrame ? Held(header) : header);
             stack.Children.Add(sheetFrame ? Held(Body) : Body);
             if (maxWidth is { } width) stack.MaxWidth = width;
+            else if (sheetFrame && page.Layout() == PageLayout.Single)
+            {
+                // WO-101: a page of one column (its halves weren't peers) is at most SinglePageMax wide and centred, its
+                // title row and its bounded lists as wide as the column.
+                stack.MaxWidth = SinglePageFrameWidth;
+                OneColumn(false);
+            }
             else if (sheetFrame)
             {
-                // One left edge on every page (round 11a): the frame of the two-column pages, this page's one column in
-                // its left part, its title row as wide as the column.
+                // One left edge on every two-column page (round 11a): the frame of the two-column pages, this page's one
+                // column in its left part until its columns are laid out, its title row as wide as the column.
                 stack.MaxWidth = SheetFrameWidth;
                 OneColumn(true);
             }
@@ -168,7 +213,7 @@ public abstract class PageBase : UserControl
             var host = new Grid { Children = { stack } };
             // 3.0: where two columns don't fit, the frame narrows to the one column and centres it, so its margins match
             // on both sides (as macOS' SheetPlacement).
-            if (sheetFrame) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
+            if (sheetFrame && page.Layout() != PageLayout.Single) host.SizeChanged += (_, e) => FitFrame(e.NewSize.Width);
             // The sheet's page colour on the scroller (a UserControl draws no background of its own), so it fills the
             // content area under a short page too.
             Content = new ScrollViewer
@@ -209,12 +254,35 @@ public abstract class PageBase : UserControl
     /// <summary>Controls for the whole page, at the end of the title: one quiet action (round 11 §1).</summary>
     protected UIElement? Accessory { set => _accessory.Content = value; }
 
+    /// <summary>Whether the page is a part of another (see the constructor's <c>embedded</c>).</summary>
+    private readonly bool _embedded;
+
+    /// <summary>
+    /// An embedded page's title controls, taken out of its own (unshown) title row for the page that holds it to show at
+    /// the end of its title; what the part puts there later shows there too.
+    /// </summary>
+    internal UIElement DetachAccessory()
+    {
+        _header.Children.Remove(_accessory);
+        return _accessory;
+    }
+
+    /// <summary>A landing's <see cref="RevealForLanding"/>, asked of an embedded page by the page that holds it.</summary>
+    internal bool RevealPart(string section, string? row) => RevealForLanding(section, row);
+
     /// <summary>
     /// Lays the page's sections out in two columns (<see cref="SheetColumns"/>) on a wide window, and lets the page grow
     /// to <see cref="Sheet.ColumnMax"/> for them. Put after any section already in <see cref="Body"/>.
     /// </summary>
     protected void UseColumns(SheetColumns columns)
     {
+        // WO-101: a page of one column (or a part of one) lays its sections one under the other at its full width.
+        if (_embedded || PageId.Layout() == PageLayout.Single)
+        {
+            columns.Single = true;
+            Body.Children.Add(columns);
+            return;
+        }
         _usesColumns = true;
         if (_stack != null) _stack.MaxWidth = SheetFrameWidth;
         OneColumn(false);
@@ -483,6 +551,13 @@ public sealed class SheetColumns : Panel
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
 
+    /// <summary>
+    /// The two columns' heights as last laid out, closing sections included (WO-101: the snapshots write them to
+    /// layout.txt, and check_snapshots.py fails a page whose taller column is over <see cref="Sheet.ColumnRatioMax"/> its
+    /// shorter); null in one column.
+    /// </summary>
+    public (double Left, double Right)? ColumnHeights { get; private set; }
+
     /// <summary>One column's sections: adding one puts it in the panel too, after the column's others.</summary>
     public sealed class Column
     {
@@ -522,10 +597,18 @@ public sealed class SheetColumns : Panel
         }
     }
 
-    private static bool TwoColumnsAt(double width) => !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
+    /// <summary>
+    /// Never two columns (WO-101): the sections one under the other at the panel's whole width, on a page laid out in one
+    /// column (<see cref="PageLayout.Single"/>), whose frame already holds it to <see cref="Sheet.SinglePageMax"/>.
+    /// </summary>
+    public bool Single { get; set; }
 
-    private static double WidthOfColumn(double width, bool two) =>
-        two ? Math.Max(0, (width - Sheet.Gutter) / 2) : double.IsInfinity(width) ? Sheet.SingleColumnMax : Math.Min(width, Sheet.SingleColumnMax);
+    private bool TwoColumnsAt(double width) => !Single && !double.IsInfinity(width) && width >= Sheet.TwoColumnsFrom;
+
+    private double WidthOfColumn(double width, bool two) =>
+        two ? Math.Max(0, (width - Sheet.Gutter) / 2)
+        : double.IsInfinity(width) ? (Single ? Sheet.SinglePageMax : Sheet.SingleColumnMax)
+        : Single ? width : Math.Min(width, Sheet.SingleColumnMax);
 
     /// <summary>The stack height of <paramref name="items"/> as measured (their desired heights, <see cref="Space.XL"/> between the visible ones).</summary>
     private static double Stack(IEnumerable<UIElement> items)
@@ -601,10 +684,12 @@ public sealed class SheetColumns : Panel
             var (left, right) = SplitLast();
             Lay(left, 0);
             Lay(right, column + Sheet.Gutter);
+            ColumnHeights = (Stack(left), Stack(right));
         }
         else
         {
             Lay(_left.Concat(_right).Concat(_last), 0);
+            ColumnHeights = null;
         }
         return finalSize;
     }

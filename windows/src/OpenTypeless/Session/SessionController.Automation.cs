@@ -286,8 +286,11 @@ public sealed partial class SessionController
 
     // MARK: - Links
 
-    /// <summary>What an opentypeless:// link asks for (see <see cref="AppLink"/>), from a launcher, a script or a web page.</summary>
-    public void Open(AppLink link)
+    /// <summary>
+    /// What an opentypeless:// link asks for (see <see cref="AppLink"/>), from a launcher, a script or a web page.
+    /// <paramref name="settingsPage"/> is the page a settings link names (?page=, old page names too), if any.
+    /// </summary>
+    public void Open(AppLink link, string? settingsPage = null)
     {
         Note($"link → {link}");
         // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
@@ -295,8 +298,8 @@ public sealed partial class SessionController
         if (link.NeedsPermission && !_settings.LinksStartDictation)
         {
             Hud.Show(new HudPhase.Error(link.OpensMicrophone
-                ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
-                : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")), 3);
+                ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
+                : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")), 3);
             return;
         }
         switch (link)
@@ -305,7 +308,7 @@ public sealed partial class SessionController
                 ScratchpadWindow.Open();
                 break;
             case AppLink.Settings:
-                OpenSettingsRequested?.Invoke(null);
+                OpenSettingsRequested?.Invoke(settingsPage);
                 break;
             case AppLink.Cancel:
                 EscapePressed();

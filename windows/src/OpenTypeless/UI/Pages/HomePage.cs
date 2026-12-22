@@ -337,7 +337,7 @@ public sealed class HomePage : PageBase
             if (all.Unpriced > 0)
             {
                 var button = new Button { Content = L("设置价格", "Set prices") };
-                button.Click += (_, _) => _window.Navigate(SettingsPage.Models);
+                button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("花费", "Spending")));
                 body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
                     L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                     button));
@@ -657,10 +657,10 @@ public sealed class HomePage : PageBase
                                            page is null ? SetupChecklist.StepState.Done : SetupChecklist.StepState.Blocking,
                                            step.ActionTitle(), action);
         }
-        SettingsPage? keyIssue = issues.Where(i => i.Page != SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
+        SettingsPage? keyIssue = issues.Where(i => i.Page != SettingsPage.Recording).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
         // The key's step names the provider while it blocks ("No API key for OpenRouter", as 2.14.1 said).
-        var keyText = issues.Where(i => i.Page != SettingsPage.General).Select(i => i.Text).FirstOrDefault();
-        SettingsPage? microphoneIssue = issues.Where(i => i.Page == SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
+        var keyText = issues.Where(i => i.Page != SettingsPage.Recording).Select(i => i.Text).FirstOrDefault();
+        SettingsPage? microphoneIssue = issues.Where(i => i.Page == SettingsPage.Recording).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
         return
         [
             Step(SetupStep.ApiKey, keyIssue, keyText),
@@ -1011,7 +1011,7 @@ public sealed class HomePage : PageBase
             var note = Ui.Text(L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                                TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             var button = new Button { Content = L("设置价格", "Set prices"), VerticalAlignment = VerticalAlignment.Center };
-            button.Click += (_, _) => _window.Navigate(SettingsPage.Models);
+            button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("花费", "Spending")));
             Grid.SetColumn(button, 1);
             var row = new Grid
             {
@@ -1086,7 +1086,7 @@ public sealed class HomePage : PageBase
         });
         var link = new Microsoft.UI.Xaml.Documents.Hyperlink { UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
         link.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = L("用法 ›", "How it works ›") });
-        link.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Shortcut, L("用法", "How it works")));
+        link.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Keys, L("用法", "How it works")));
         text.Inlines.Add(link);
         return text;
     }
@@ -1648,8 +1648,8 @@ public sealed class HomePage : PageBase
     {
         var catalog = _prices.Catalog;
         var updated = catalog.IsEmpty ? L("还没有下载", "not downloaded yet") : Formatting.ShortStamp(catalog.FetchedAt);
-        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「模型」里填写的价格计算。",
-                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under Models.");
+        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「AI 服务商」里填写的价格计算。",
+                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under AI providers.");
     }
 }
 
@@ -1666,29 +1666,29 @@ internal static class SetupIssues
         {
             var name = settings.SttProvider.DisplayName();
             items.Add(settings.SpeechEngine == SpeechEngine.OnDevice
-                          ? (issue.Message, SettingsPage.Models)
-                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.Providers));
+                          ? (issue.Message, SettingsPage.AI)
+                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.AI));
         }
-        if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.General));
+        if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.Recording));
         return items;
     }
 
     /// <summary>
     /// Where the first current issue on <paramref name="page"/> is fixed (WO-22), or null: on-device recognition's model
-    /// row (Models › Speech to text › Speech model), the provider's card (Providers), the microphone's permission row
-    /// (General › Permissions › Microphone). Home's Fix and opening the window on that page land on it.
+    /// row (AI providers › Speech to text › Speech model), the provider's card (AI providers), the microphone's permission
+    /// row (Recording &amp; text › Permissions › Microphone). Home's Fix and opening the window on that page land on it.
     /// </summary>
     public static SettingsAnchor? Anchor(AppSettings settings, SettingsPage page)
     {
         if (SpeechModel.SetupIssue(settings) is not null)
         {
             var anchor = settings.SpeechEngine == SpeechEngine.OnDevice
-                ? new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("语音模型", "Speech model"))
-                : new SettingsAnchor(SettingsPage.Providers, settings.SttProvider.DisplayName());
+                ? new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), L("语音模型", "Speech model"))
+                : new SettingsAnchor(SettingsPage.AI, settings.SttProvider.DisplayName());
             if (anchor.Page == page) return anchor;
         }
-        if (!Permissions.MicrophoneGranted && page == SettingsPage.General)
-            return new SettingsAnchor(SettingsPage.General, L("权限", "Permissions"), L("麦克风", "Microphone"));
+        if (!Permissions.MicrophoneGranted && page == SettingsPage.Recording)
+            return new SettingsAnchor(SettingsPage.Recording, L("权限", "Permissions"), L("麦克风", "Microphone"));
         return null;
     }
 }

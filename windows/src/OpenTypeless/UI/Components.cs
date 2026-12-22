@@ -34,12 +34,15 @@ public static class PageHue
     {
         SettingsPage.Home => null,
         SettingsPage.History => Hue.History,
-        SettingsPage.General => Hue.General,
-        SettingsPage.Shortcut => Hue.Shortcut,
-        SettingsPage.Style => Hue.Style,
+        SettingsPage.Keys => Hue.Shortcut,
+        SettingsPage.Recording => Hue.Recording,
+        // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
+        // providers the blue of Models (WO-100).
+        SettingsPage.Words => Hue.Style,
+        SettingsPage.Style => Hue.Providers,
         SettingsPage.Apps => Hue.Apps,
-        SettingsPage.Providers => Hue.Providers,
-        _ => Hue.Models,
+        SettingsPage.AI => Hue.Models,
+        _ => Hue.General,
     };
 
     /// <summary>The page's hue; Light ink for Home.</summary>
@@ -54,12 +57,13 @@ public static class PageHue
     {
         SettingsPage.Home => Glyphs.Home,
         SettingsPage.History => Glyphs.History,
-        SettingsPage.General => Glyphs.Settings,
-        SettingsPage.Shortcut => Glyphs.Keyboard,
-        SettingsPage.Style => Glyphs.Dictionary,
+        SettingsPage.Keys => Glyphs.Keyboard,
+        SettingsPage.Recording => Glyphs.Microphone,
+        SettingsPage.Words => Glyphs.Dictionary,
+        SettingsPage.Style => Glyphs.Font,
         SettingsPage.Apps => Glyphs.AllApps,
-        SettingsPage.Providers => Glyphs.Key,
-        _ => Glyphs.Component,
+        SettingsPage.AI => Glyphs.Component,
+        _ => Glyphs.Settings,
     };
 
     /// <summary>
@@ -68,12 +72,13 @@ public static class PageHue
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
-        SettingsPage.General => L("文字怎么插入、录音时怎么表现，以及应用本身", "How text lands, what happens while you talk, and the app itself"),
-        SettingsPage.Shortcut => L("按住一个键说话；再加一个键，就能翻译或用语音编辑。", "Hold a key to talk. Add keys to translate or edit by voice."),
-        SettingsPage.Style => L("要拼对的名字、整理的写法，以及翻译", "Names to spell right, how clean-up writes, and translation"),
+        SettingsPage.Keys => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
+        SettingsPage.Recording => L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in"),
+        SettingsPage.Words => L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets"),
+        SettingsPage.Style => L("整理时怎么写你的文字", "How clean-up writes your text"),
         SettingsPage.Apps => L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into"),
-        SettingsPage.Providers => L("录音和文字发给谁，用你自己的 API Key", "Where your audio and text go, with your own API keys"),
-        SettingsPage.Models => L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up"),
+        SettingsPage.AI => L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys"),
+        SettingsPage.General => L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates"),
         _ => "",
     };
 }
@@ -364,9 +369,9 @@ public static class HomeModes
 
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        HomeMode.Translate or HomeMode.LearnStyle => SettingsPage.Style,
-        HomeMode.Dictate or HomeMode.Ask or HomeMode.EditSelection => SettingsPage.Shortcut,
-        _ => SettingsPage.General,
+        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes.
+        HomeMode.LearnStyle => SettingsPage.Style,
+        _ => SettingsPage.Keys,
     };
 
     public static string Glyph(this HomeMode mode) => mode switch
@@ -382,12 +387,12 @@ public static class HomeModes
     /// <summary>The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).</summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
-        HomeMode.Dictate => new SettingsAnchor(SettingsPage.Shortcut, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
-        HomeMode.Ask => new SettingsAnchor(SettingsPage.Shortcut, L("听写快捷键", "Dictation shortcut"), L("提问", "Ask")),
-        HomeMode.Translate => new SettingsAnchor(SettingsPage.Style, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
-        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Shortcut, L("用语音编辑选中的文字", "Edit selected text by voice"),
+        HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
+        HomeMode.Ask => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("提问", "Ask")),
+        HomeMode.Translate => new SettingsAnchor(SettingsPage.Keys, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
+        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Keys, L("用语音编辑选中的文字", "Edit selected text by voice"),
                                                      L("编辑模式", "Command mode")),
-        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.General, L("录音时", "While recording"),
+        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Keys, L("实时预览", "Live preview"),
                                                    L("实时预览（测试版）", "Live preview (beta)")),
         _ => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
     };
@@ -851,15 +856,15 @@ public static class UiLines
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
-    /// <summary>Models' read-only clean-up row (WO-98): the strength, which is set on Vocabulary &amp; Style alone.</summary>
+    /// <summary>AI providers' read-only clean-up row (WO-98): the strength, which is set on Style alone.</summary>
     public static string StrengthSummary(TypelessCore.PolishStrength strength)
     {
         var name = TypelessCore.PolishStrengths.DisplayName(strength);
         return L($"强度：{name} ›", $"Strength: {name} ›");
     }
     /// <summary>Where the strength is set, for that row's tooltip.</summary>
-    public static string StrengthHome => L("在「词汇与风格」页设置", "Set on Vocabulary & Style");
-    /// <summary>The strength's one home: Vocabulary &amp; Style's AI clean-up section.</summary>
+    public static string StrengthHome => L("在「风格」页设置", "Set on Style");
+    /// <summary>The strength's one home: Style's AI clean-up section.</summary>
     public static SettingsAnchor StrengthAnchor => new(SettingsPage.Style, AiCleanUp);
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>

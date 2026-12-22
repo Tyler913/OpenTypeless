@@ -36,6 +36,40 @@ import Testing
         }
     }
 
+    /// WO-152: a mode's context (the selection or the clipboard), byte for byte as on Windows ("context" section).
+    @Test func contextGoldens() throws {
+        let section = try Self.cases()["context"] as! [String: Any]
+        #expect(section["contextLimit"] as! Int == CustomModes.contextLimit)
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 5)
+        for item in cases {
+            let name = item["name"] as! String
+            let vocabulary = item["vocabulary"] as! [String]
+            let misheard = (item["misheard"] as! [[String: String]]).map { Correction(heard: $0["heard"]!, corrected: $0["corrected"]!) }
+            let instruction = item["instruction"] as! String
+            let transcript = item["transcript"] as! String
+            let preferences = item["appPreferences"] as! String
+            let context = item["context"] as! String
+            #expect(CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: vocabulary, misheard: misheard,
+                                                  appPreferences: preferences, context: context) == item["system"] as! String, "\(name)")
+            #expect(CustomModePrompt.userMessage(transcript: transcript) == item["user"] as! String, "\(name)")
+            // Through the request a mode sends: `CustomModes.route` puts it in `PolishOptions.customContext`.
+            let base = PolishRoute(client: APIClient(endpoint: .openRouter(apiKey: "k")),
+                                   options: PolishOptions(model: "m", vocabulary: vocabulary, misheard: misheard))
+            let route = CustomModes.route(base, instruction: instruction, appPreferences: preferences, context: context)
+            let messages = APIClient.polishMessages(transcript: transcript, options: route.options)
+            #expect(messages == [item["system"] as! String, item["user"] as! String], "\(name)")
+            #expect(APIClient.maxTokens(transcript: transcript, options: route.options) == item["maxTokens"] as! Int, "\(name)")
+        }
+        // Without one, the prompt of the cases before it, byte for byte; capping twice changes nothing.
+        let plain = (try Self.cases()["cases"] as! [[String: Any]])[0]
+        #expect(CustomModePrompt.systemPrompt(instruction: plain["instruction"] as! String, vocabulary: [], misheard: [],
+                                              appPreferences: "", context: "") == plain["system"] as! String)
+        let once = CustomModes.cappedContext(String(repeating: "x", count: CustomModes.contextLimit + 10))
+        #expect(CustomModes.cappedContext(once) == once)
+        #expect(once.hasSuffix("…"))
+    }
+
     @Test func withoutPreferencesThePromptIsAsBefore() {
         var options = PolishOptions(model: "m")
         options.customInstruction = "Summarise."

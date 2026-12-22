@@ -14,14 +14,49 @@ namespace TypelessCore;
 /// </summary>
 /// <param name="Id">A UUID string, kept for the mode's life: its slot and its History entries name it.</param>
 /// <param name="Instruction">The speaker's own text, sent with what they say. Never written to the log.</param>
+/// <param name="Context">
+/// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker dictates;
+/// null (as an older settings file has it) is nothing.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("instruction")] string Instruction,
-    [property: JsonPropertyName("isOn")] bool IsOn = true)
+    [property: JsonPropertyName("isOn")] bool IsOn = true,
+    [property: JsonPropertyName("context")] ModeContext? Context = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
+}
+
+/// <summary>What a mode's request takes as context besides what's said (WO-152), saved under "context" as macOS saves it.</summary>
+public enum ModeContext
+{
+    /// <summary>Nothing ("none" in a settings file; kept as null).</summary>
+    None,
+    /// <summary>The text selected in the window in front as the recording starts.</summary>
+    Selection,
+    /// <summary>The clipboard's plain text as the key is let go of.</summary>
+    Clipboard,
+}
+
+/// <summary>A mode's context's names in a settings file, the same as on macOS.</summary>
+public static class ModeContexts
+{
+    public static string RawValue(this ModeContext context) => context switch
+    {
+        ModeContext.Selection => "selection",
+        ModeContext.Clipboard => "clipboard",
+        _ => "none",
+    };
+
+    /// <summary>The context named <paramref name="raw"/>; null for none, and for a name a later version wrote that this one doesn't know.</summary>
+    public static ModeContext? Parse(string? raw) => raw switch
+    {
+        "selection" => ModeContext.Selection,
+        "clipboard" => ModeContext.Clipboard,
+        _ => null,
+    };
 }
 
 /// <summary>Why a name and instruction can't be a mode (see <see cref="CustomModes.Validate"/>).</summary>
@@ -236,7 +271,12 @@ public static class CustomModes
         foreach (var mode in modes)
         {
             if (kept.Any(other => other.Id == mode.Id) || Validate(mode.Name, mode.Instruction, kept) != null) continue;
-            kept.Add(mode with { Name = TrimmedName(mode.Name), Instruction = TrimmedInstruction(mode.Instruction) });
+            kept.Add(mode with
+            {
+                Name = TrimmedName(mode.Name),
+                Instruction = TrimmedInstruction(mode.Instruction),
+                Context = mode.Context == ModeContext.None ? null : mode.Context,
+            });
         }
         return (kept, modes.Count - kept.Count);
     }
@@ -256,7 +296,9 @@ public static class CustomModes
                 && item["name"]?.GetValueKind() == JsonValueKind.String && item["instruction"]?.GetValueKind() == JsonValueKind.String
                 && item["isOn"]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
             {
-                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!));
+                // WO-152: its context, when it has one this version knows.
+                var context = item["context"]?.GetValueKind() == JsonValueKind.String ? ModeContexts.Parse((string)item["context"]!) : null;
+                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context));
             }
             else
             {
@@ -269,12 +311,16 @@ public static class CustomModes
 
     /// <summary><paramref name="modes"/> as Settings and the settings file keep them: a JSON array.</summary>
     public static JsonArray Encode(IEnumerable<CustomMode> modes) =>
-        new(modes.Select(mode => (JsonNode)new JsonObject
+        new(modes.Select(mode =>
         {
-            ["id"] = mode.Id,
-            ["instruction"] = mode.Instruction,
-            ["isOn"] = mode.IsOn,
-            ["name"] = mode.Name,
+            var item = new JsonObject();
+            // WO-152: only when it has one, so a mode without is saved as 3.20.0 saved it; in key order, as macOS.
+            if (mode.Context is { } context && context != ModeContext.None) item["context"] = context.RawValue();
+            item["id"] = mode.Id;
+            item["instruction"] = mode.Instruction;
+            item["isOn"] = mode.IsOn;
+            item["name"] = mode.Name;
+            return (JsonNode)item;
         }).ToArray());
 
     /// <summary>The slots (1 to <see cref="Limit"/>) of <paramref name="slots"/> that name one of <paramref name="modes"/>: a slot whose mode is gone is free.</summary>
@@ -318,12 +364,44 @@ public static class CustomModes
     /// taken over at release is the one release would have sent. <paramref name="appPreferences"/> are the profile's own
     /// preferences for the app it's spoken in (WO-141, "" for none), sent after the instruction as data.
     /// </summary>
-    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "") =>
+    /// <remarks><paramref name="context"/>: the text the mode takes as context (WO-152: the selection or the clipboard, ""
+    /// for none), sent after the instruction and the app's preferences as data.</remarks>
+    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "") =>
         route with { Options = route.Options with
         {
             CustomInstruction = instruction,
             CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
+            CustomContext = string.IsNullOrEmpty(context) ? null : context,
         } };
+
+    /// <summary>
+    /// The text <paramref name="mode"/>'s request takes as context (WO-152): the selection read as its recording started,
+    /// or the clipboard's text, whichever source the mode has turned on, capped (<see cref="CappedContext"/>); "" when it
+    /// has none, or when what it reads was missing or empty (the mode runs all the same). A source the mode doesn't have
+    /// is never used.
+    /// </summary>
+    public static string ContextText(CustomMode mode, string? selection, string? clipboard) => mode.Context switch
+    {
+        ModeContext.Selection => CappedContext(selection ?? ""),
+        ModeContext.Clipboard => CappedContext(clipboard ?? ""),
+        _ => "",
+    };
+
+    /// <summary>A mode's context's most characters (WO-152): a longer one keeps its head, with "…".</summary>
+    public const int ContextLimit = 8_000;
+
+    /// <summary>
+    /// <paramref name="text"/> as a mode's context goes (WO-152): trimmed, and past <see cref="ContextLimit"/> characters
+    /// (text elements, as macOS counts them) its head, trimmed, with "…". "" when there's nothing in it. Capping it again
+    /// changes nothing.
+    /// </summary>
+    public static string CappedContext(string text)
+    {
+        var trimmed = text.Trim();
+        var info = new System.Globalization.StringInfo(trimmed);
+        if (info.LengthInTextElements <= ContextLimit) return trimmed;
+        return info.SubstringByTextElements(0, ContextLimit).TrimEnd() + "…";
+    }
 
     /// <summary>
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
@@ -389,18 +467,20 @@ public enum SpeculationState
 /// <param name="ModeId">The mode's ID; null when no mode runs.</param>
 /// <param name="Instruction">The mode's instruction as it's sent. Compared, never logged.</param>
 /// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
-public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null)
+/// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
+public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "")
 {
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
-    /// instruction, on the same transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and
-    /// billed, if in).
+    /// instruction and context (a selection read only after the pause drops it, WO-152), on the same transcript (ordinal),
+    /// and no translation chord on either. Otherwise it's dropped (and billed, if in).
     /// </summary>
     public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
         speculated.ModeId is { Length: > 0 } id && id == released.ModeId
         && speculated.Translation == null && released.Translation == null
         && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
-        && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal);
+        && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal)
+        && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal);
 
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):

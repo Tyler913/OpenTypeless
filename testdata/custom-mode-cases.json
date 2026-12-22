@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered. WO-155: speculationSpend's started is how many this dictation started ahead of time already: at most speculationLimit (3). WO-149: fileTranscripts give each transcript's tokenEstimate (a CJK character one token, any other run of scalars a quarter token each, rounded up) and whether it fits fileTokenLimit tokens, trimmed; fileTranscriptLimit is that limit in English characters (4 a token). modeTimeout: a mode's request's whole cap, min(300, 30 + maxTokens / 40) seconds. WO-152: speculation compares the context too; modeContext is how a mode's context is saved.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -793,6 +793,60 @@
       "reuses": false,
       "state": "running",
       "adopts": false
+    },
+    {
+      "name": "WO-152: the same context",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "reuses": true
+    },
+    {
+      "name": "WO-152: the context differs (a selection read only after the pause)",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": ""
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Hi Sam, can we meet on Friday?"
+      },
+      "reuses": false
+    },
+    {
+      "name": "WO-152: the clipboard changed meanwhile",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Order 1234"
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null,
+        "context": "Order 1235"
+      },
+      "reuses": false
     }
   ],
   "speculationLimit": 3,
@@ -866,5 +920,53 @@
       "started": 2,
       "speculates": false
     }
-  ]
+  ],
+  "modeContext": {
+    "_comment": "WO-152: a mode's context as Settings and a settings file keep it: under \"context\", \"selection\" or \"clipboard\"; none, an unknown value (a later version's) and no key at all read as none (nil / null), and the mode still loads. Encoded, a mode without one has no \"context\" key, as 3.20.0 wrote it.",
+    "saved": [
+      {
+        "id": "a",
+        "name": "Email reply",
+        "instruction": "Reply.",
+        "isOn": true,
+        "context": "selection"
+      },
+      {
+        "id": "b",
+        "name": "Notes",
+        "instruction": "Notes.",
+        "isOn": true,
+        "context": "clipboard"
+      },
+      {
+        "id": "c",
+        "name": "Formal",
+        "instruction": "Formal.",
+        "isOn": false
+      },
+      {
+        "id": "d",
+        "name": "Later",
+        "instruction": "Later.",
+        "isOn": true,
+        "context": "screen"
+      },
+      {
+        "id": "e",
+        "name": "None",
+        "instruction": "None.",
+        "isOn": true,
+        "context": "none"
+      }
+    ],
+    "contexts": [
+      "selection",
+      "clipboard",
+      null,
+      null,
+      null
+    ],
+    "dropped": 0,
+    "contextLimit": 8000
+  }
 }

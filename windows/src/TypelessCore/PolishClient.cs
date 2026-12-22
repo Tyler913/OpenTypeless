@@ -82,7 +82,13 @@ public sealed record PolishOptions(
     /// <see cref="DictationSettings.AppPreferences"/>), sent in the mode's prompt as data after the instruction; null or ""
     /// sends none. Never logged.
     /// </summary>
-    string? CustomAppPreferences = null);
+    string? CustomAppPreferences = null,
+    /// <summary>
+    /// With <see cref="CustomInstruction"/>, the text the mode takes as context (WO-152: the selection or the clipboard,
+    /// <see cref="CustomMode.Context"/>), sent in the mode's prompt as data after the app's preferences; null or "" sends
+    /// none. Never logged.
+    /// </summary>
+    string? CustomContext = null);
 
 public static class ReasoningConfig
 {
@@ -242,7 +248,8 @@ public sealed partial class ApiClient
         {
             return
             [
-                CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard, options.CustomAppPreferences),
+                CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard, options.CustomAppPreferences,
+                                              options.CustomContext),
                 CustomModePrompt.UserMessage(transcript),
             ];
         }

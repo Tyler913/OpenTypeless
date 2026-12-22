@@ -190,6 +190,34 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
+    /// WO-152: a mode with the clipboard as its context sends it once, in its block after the instruction; a source the
+    /// mode doesn't have is never used, and a selection that couldn't be read still runs the mode, without a context.
+    /// </summary>
+    [Fact]
+    public async Task AModeWithClipboardContextSendsItOnce()
+    {
+        const string clipboard = "Hi Sam, can we move the meeting to Friday at 10?";
+        var server = new Server { Text = "Yes, Friday at 10 works." };
+        var copying = Email with { Context = ModeContext.Clipboard };
+        var context = CustomModes.ContextText(copying, "a selection it doesn't take", clipboard);
+        Assert.Equal(clipboard, context);
+        await CustomModes.Run(Transcript, CustomModes.Route(server.Route(), copying.Instruction, "", context), null);
+        var system = Assert.Single(server.SystemMessages);
+        Assert.Equal(2, system.Split(clipboard).Length);
+        Assert.True(system.IndexOf("</instruction>", StringComparison.Ordinal) < system.IndexOf("<context>", StringComparison.Ordinal));
+        Assert.DoesNotContain("a selection it doesn't take", system);
+        // Without a context turned on, neither is used.
+        Assert.Equal("", CustomModes.ContextText(Email, "selected", clipboard));
+        // The selection couldn't be read: the mode runs, its prompt as without one.
+        var selecting = Email with { Context = ModeContext.Selection };
+        var none = CustomModes.ContextText(selecting, null, clipboard);
+        Assert.Equal("", none);
+        var answer = await CustomModes.Run(Transcript, CustomModes.Route(server.Route(), selecting.Instruction, "", none), null);
+        Assert.Equal("Yes, Friday at 10 works.", answer.Text);
+        Assert.Equal(CustomModePrompt.SystemPrompt(Email.Instruction, []), server.SystemMessages[1]);
+    }
+
+    /// <summary>
     /// WO-141 at the merge: the app's own preferences ride on <see cref="CustomModes.Route"/>, after the instruction, and
     /// a profile with none sends the system message it sent before.
     /// </summary>

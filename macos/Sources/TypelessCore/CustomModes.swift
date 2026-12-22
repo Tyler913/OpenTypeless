@@ -11,13 +11,43 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// The speaker's own text, sent with what they say. Never written to the log.
     public var instruction: String
     public var isOn: Bool
+    /// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker
+    /// dictates; nil (as an older settings file has it) is nothing.
+    public var context: ModeContext?
 
-    public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true) {
+    public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
+                context: ModeContext? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
         self.isOn = isOn
+        self.context = context
     }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, instruction, isOn, context
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        instruction = try container.decode(String.self, forKey: .instruction)
+        isOn = try container.decode(Bool.self, forKey: .isOn)
+        // A value a later version wrote, that this one doesn't know, is nothing: the mode itself still loads.
+        let raw: String? = (try? container.decodeIfPresent(String.self, forKey: .context)) ?? nil
+        context = raw.flatMap { ModeContext(rawValue: $0) }
+    }
+}
+
+/// What a mode's request takes as context besides what's said (WO-152), saved under "context" as Windows saves it.
+public enum ModeContext: String, Codable, CaseIterable, Equatable, Sendable {
+    /// Nothing ("none" in a settings file; kept as nil).
+    case nothing = "none"
+    /// The text selected in the app in front as the recording starts.
+    case selection
+    /// The clipboard's plain text as the key is let go of.
+    case clipboard
 }
 
 public enum CustomModes {
@@ -175,7 +205,7 @@ public enum CustomModes {
             guard !kept.contains(where: { $0.id == mode.id }),
                   validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
             kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
-                                   isOn: mode.isOn))
+                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context))
         }
         return (kept, modes.count - kept.count)
     }
@@ -262,12 +292,37 @@ public enum CustomModes {
     /// `route` as a mode's request goes (WO-144): with the mode's `instruction`. The request started while the speaker
     /// pauses, the one sent at release and a redo's all go through here, so a request taken over at release is the one
     /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
-    /// "" for none), sent after the instruction as data.
-    public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "") -> PolishRoute {
+    /// "" for none), sent after the instruction as data; `context` the text the mode takes as context (WO-152: the
+    /// selection or the clipboard, "" for none), sent after them as data.
+    public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "",
+                             context: String = "") -> PolishRoute {
         var dressed = route
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
+        dressed.options.customContext = context.isEmpty ? nil : context
         return dressed
+    }
+
+    /// The text `mode`'s request takes as context (WO-152): the selection read as its recording started, or the
+    /// clipboard's text, whichever source the mode has turned on, capped (`cappedContext`); "" when it has none, or when
+    /// what it reads was missing or empty (the mode runs all the same). A source the mode doesn't have is never used.
+    public static func contextText(for mode: CustomMode, selection: String?, clipboard: String?) -> String {
+        switch mode.context {
+        case .selection?: return cappedContext(selection ?? "")
+        case .clipboard?: return cappedContext(clipboard ?? "")
+        default: return ""
+        }
+    }
+
+    /// A mode's context's most characters (WO-152): a longer one keeps its head, with "…".
+    public static let contextLimit = 8_000
+
+    /// `text` as a mode's context goes (WO-152): trimmed, and past `contextLimit` characters its head, trimmed, with
+    /// "…". "" when there's nothing in it. Capping it again changes nothing.
+    public static func cappedContext(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count > contextLimit else { return trimmed }
+        return String(trimmed.prefix(contextLimit)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }
 
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
@@ -333,21 +388,26 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var instruction: String
     /// The translation chord's language (`TranslationTarget.id`) when one took the recording from the mode; nil otherwise.
     public var translation: String?
+    /// The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.
+    public var context: String
 
-    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil) {
+    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "") {
         self.transcript = transcript
         self.modeID = modeID
         self.instruction = instruction
         self.translation = translation
+        self.context = context
     }
 
-    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, on the same
-    /// transcript (scalar by scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction and context
+    /// (a selection read only after the pause drops it, WO-152), on the same transcript (scalar by scalar), and no
+    /// translation chord on either. Otherwise it's dropped (and billed, if in).
     public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
         guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
               speculated.translation == nil, released.translation == nil else { return false }
         return speculated.transcript.unicodeScalars.elementsEqual(released.transcript.unicodeScalars)
             && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
+            && speculated.context.unicodeScalars.elementsEqual(released.context.unicodeScalars)
     }
 
     /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the

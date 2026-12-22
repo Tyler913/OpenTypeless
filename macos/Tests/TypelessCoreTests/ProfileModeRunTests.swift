@@ -196,6 +196,40 @@ final class ProfileModeServer: URLProtocol {
         #expect(ProfileModeServer.systemMessages.count == 4)
     }
 
+    /// WO-152: a mode with the clipboard as its context sends it once, in its block after the instruction; a source the
+    /// mode doesn't have is never used, and a selection that couldn't be read still runs the mode, without a context.
+    @Test func aModeWithClipboardContextSendsItOnce() async throws {
+        let clipboard = "Hi Sam, can we move the meeting to Friday at 10?"
+        ProfileModeServer.reset(text: "Yes, Friday at 10 works.")
+        var copying = Self.email
+        copying.context = .clipboard
+        let context = CustomModes.contextText(for: copying, selection: "a selection it doesn't take", clipboard: clipboard)
+        #expect(context == clipboard)
+        _ = try await CustomModes.run(transcript: Self.transcript,
+                                      primary: CustomModes.route(ProfileModeServer.route(), instruction: copying.instruction,
+                                                                 context: context), backup: nil)
+        let system = try #require(ProfileModeServer.systemMessages.first)
+        #expect(system.components(separatedBy: clipboard).count == 2)
+        let closed = try #require(system.range(of: "</instruction>"))
+        let opened = try #require(system.range(of: "<context>"))
+        #expect(closed.lowerBound < opened.lowerBound)
+        #expect(!system.contains("a selection it doesn't take"))
+        // Without a context turned on, neither is used.
+        #expect(CustomModes.contextText(for: Self.email, selection: "selected", clipboard: clipboard).isEmpty)
+        // The selection couldn't be read: the mode runs, its prompt as without one.
+        var selecting = Self.email
+        selecting.context = .selection
+        let none = CustomModes.contextText(for: selecting, selection: nil, clipboard: clipboard)
+        #expect(none.isEmpty)
+        let answer = try await CustomModes.run(transcript: Self.transcript,
+                                               primary: CustomModes.route(ProfileModeServer.route(), instruction: selecting.instruction,
+                                                                          context: none), backup: nil)
+        #expect(answer.text == "Yes, Friday at 10 works.")
+        let messages = ProfileModeServer.systemMessages
+        #expect(messages.count == 2)
+        #expect(messages.last == CustomModePrompt.systemPrompt(instruction: Self.email.instruction, vocabulary: []))
+    }
+
     /// WO-141 at the merge: the app's own preferences ride on `CustomModes.route`, after the instruction, and a profile
     /// with none sends the system message it sent before.
     @Test func theAppsPreferencesGoWithItsMode() async throws {

@@ -52,6 +52,10 @@ public struct PolishOptions: Sendable {
     /// With `customInstruction`, the preferences of the app it's spoken in (WO-141: its profile's, `DictationSettings
     /// .appPreferences`), sent in the mode's prompt as data after the instruction; nil or "" sends none. Never logged.
     public var customAppPreferences: String? = nil
+    /// With `customInstruction`, the text the mode takes as context (WO-152: the selection or the clipboard,
+    /// `CustomMode.context`), sent in the mode's prompt as data after the app's preferences; nil or "" sends none. Never
+    /// logged.
+    public var customContext: String? = nil
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -206,7 +210,8 @@ extension APIClient {
         if let instruction = options.customInstruction {
             return [CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: options.vocabulary,
                                                   misheard: options.misheard,
-                                                  appPreferences: options.customAppPreferences ?? ""),
+                                                  appPreferences: options.customAppPreferences ?? "",
+                                                  context: options.customContext ?? ""),
                     CustomModePrompt.userMessage(transcript: transcript)]
         }
         if options.relayout {

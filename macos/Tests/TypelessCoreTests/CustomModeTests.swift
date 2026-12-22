@@ -86,7 +86,8 @@ import Testing
         func speculation(_ object: Any) -> ModeSpeculation {
             let item = object as! [String: Any]
             return ModeSpeculation(transcript: item["transcript"] as! String, modeID: item["modeID"] as? String,
-                                   instruction: item["instruction"] as! String, translation: item["translation"] as? String)
+                                   instruction: item["instruction"] as! String, translation: item["translation"] as? String,
+                                   context: item["context"] as? String ?? "")
         }
         let items = cases["speculation"] as! [[String: Any]]
         #expect(items.count >= 6)
@@ -138,6 +139,24 @@ import Testing
         for starter in CustomModes.starters {
             #expect(CustomModes.validate(name: starter.name, instruction: starter.instruction, existing: []) == nil)
         }
+    }
+
+    /// WO-152: a mode's context, saved and read back as Windows does (custom-mode-cases.json "modeContext").
+    @Test func aModesContextIsSaved() throws {
+        let section = try Self.file("custom-mode-cases.json")["modeContext"] as! [String: Any]
+        #expect(section["contextLimit"] as! Int == CustomModes.contextLimit)
+        let saved = try JSONSerialization.data(withJSONObject: section["saved"]!)
+        let read = CustomModes.decode(saved)
+        #expect(read.dropped == section["dropped"] as! Int)
+        let expected = (section["contexts"] as! [Any]).map { $0 as? String }
+        #expect(read.modes.map { $0.context?.rawValue } == expected)
+        // Saved again: the same, and a mode without one has no "context" key.
+        let encoded = CustomModes.encode(read.modes)
+        #expect(CustomModes.decode(encoded).modes == read.modes)
+        let objects = try #require(try JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])
+        #expect(objects.filter { $0["context"] != nil }.count == read.modes.filter { $0.context != nil }.count)
+        // A mode with "none" is kept as one without.
+        #expect(CustomModes.kept([CustomMode(id: "x", name: "X", instruction: "x", context: .nothing)]).modes.first?.context == nil)
     }
 
     @Test func promptGoldens() throws {

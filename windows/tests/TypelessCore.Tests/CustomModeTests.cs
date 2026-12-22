@@ -117,7 +117,8 @@ public class CustomModeTests
     {
         var cases = File("custom-mode-cases.json");
         static ModeSpeculation Speculation(JsonNode? node) =>
-            new((string)node!["transcript"]!, Text(node["modeID"]), (string)node["instruction"]!, Text(node["translation"]));
+            new((string)node!["transcript"]!, Text(node["modeID"]), (string)node["instruction"]!, Text(node["translation"]),
+                Text(node["context"]) ?? "");
         var speculation = cases["speculation"]!.AsArray();
         Assert.True(speculation.Count >= 6);
         foreach (var item in speculation)
@@ -139,6 +140,24 @@ public class CustomModeTests
             var started = item["started"] is { } count ? (int)count : 0;
             Assert.True((bool)item["speculates"]! == CustomModes.Speculates(spend, started), (string)item["name"]!);
         }
+    }
+
+    /// <summary>WO-152: a mode's context, saved and read back as macOS does (custom-mode-cases.json "modeContext").</summary>
+    [Fact]
+    public void AModesContextIsSaved()
+    {
+        var section = File("custom-mode-cases.json")["modeContext"]!;
+        Assert.Equal(CustomModes.ContextLimit, (int)section["contextLimit"]!);
+        var (modes, dropped) = CustomModes.Decode(JsonNode.Parse(section["saved"]!.ToJsonString()));
+        Assert.Equal((int)section["dropped"]!, dropped);
+        Assert.Equal(section["contexts"]!.AsArray().Select(Text).ToList(), modes.Select(m => m.Context?.RawValue()).ToList());
+        // Saved again: the same, and a mode without one has no "context" key.
+        var encoded = CustomModes.Encode(modes);
+        Assert.Equal(modes, CustomModes.Decode(JsonNode.Parse(encoded.ToJsonString())).Modes);
+        Assert.Equal(modes.Count(m => m.Context != null), encoded.Count(node => node!.AsObject().ContainsKey("context")));
+        Assert.Equal(["context", "id", "instruction", "isOn", "name"], encoded[0]!.AsObject().Select(pair => pair.Key));
+        // A mode with "none" is kept as one without.
+        Assert.Null(CustomModes.Kept([new CustomMode("x", "X", "x", true, ModeContext.None)]).Modes[0].Context);
     }
 
     [Fact]

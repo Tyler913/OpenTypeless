@@ -14,18 +14,22 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
     /// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker
     /// dictates; nil (as an older settings file has it) is nothing.
     public var context: ModeContext?
+    /// The model the mode's request asks the clean-up provider for (WO-161); nil (as an older settings file has it) is the
+    /// clean-up's own model. Saved under "model" only when set.
+    public var model: String?
 
     public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true,
-                context: ModeContext? = nil) {
+                context: ModeContext? = nil, model: String? = nil) {
         self.id = id
         self.name = name
         self.instruction = instruction
         self.isOn = isOn
         self.context = context
+        self.model = model
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, instruction, isOn, context
+        case id, name, instruction, isOn, context, model
     }
 
     public init(from decoder: Decoder) throws {
@@ -37,6 +41,9 @@ public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
         // A value a later version wrote, that this one doesn't know, is nothing: the mode itself still loads.
         let raw: String? = (try? container.decodeIfPresent(String.self, forKey: .context)) ?? nil
         context = raw.flatMap { ModeContext(rawValue: $0) }
+        // WO-161: a model that isn't a string, or is blank, is none: the clean-up's.
+        let rawModel: String? = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
+        model = CustomModes.keptModel(rawModel)
     }
 }
 
@@ -217,9 +224,16 @@ public enum CustomModes {
             guard !kept.contains(where: { $0.id == mode.id }),
                   validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
             kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
-                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context))
+                                   isOn: mode.isOn, context: mode.context == .nothing ? nil : mode.context,
+                                   model: keptModel(mode.model)))
         }
         return (kept, modes.count - kept.count)
+    }
+
+    /// A mode's model as it's kept (WO-161): trimmed, and nil when that leaves nothing (the clean-up's own model).
+    public static func keptModel(_ model: String?) -> String? {
+        guard let trimmed = model?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else { return nil }
+        return trimmed
     }
 
     /// The modes saved in `data` (a JSON array, as `encode` writes it), as `kept` takes them.
@@ -307,14 +321,33 @@ public enum CustomModes {
     /// pauses, the one sent at release and a redo's all go through here, so a request taken over at release is the one
     /// release would have sent. `appPreferences` are the profile's own preferences for the app it's spoken in (WO-141,
     /// "" for none), sent after the instruction as data; `context` the text the mode takes as context (WO-152: the
-    /// selection or the clipboard, "" for none), sent after them as data.
+    /// selection or the clipboard, "" for none), sent after them as data. `model`: the mode's own model (WO-161), asked
+    /// for instead of the route's; nil (or blank) keeps the route's.
     public static func route(_ route: PolishRoute, instruction: String, appPreferences: String = "",
-                             context: String = "") -> PolishRoute {
+                             context: String = "", model: String? = nil) -> PolishRoute {
         var dressed = route
         dressed.options.customInstruction = instruction
         dressed.options.customAppPreferences = appPreferences.isEmpty ? nil : appPreferences
         dressed.options.customContext = context.isEmpty ? nil : context
+        if let model = keptModel(model), model != dressed.options.model {
+            // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with
+            // the mode's model (and its own), so here they're only dropped.
+            dressed.options.model = model
+            dressed.options.modelInfo = nil
+            dressed.options.host = nil
+        }
         return dressed
+    }
+
+    /// The clean-up's `primary` route and its `backup` as `mode`'s request goes by them (WO-161): both with the
+    /// instruction, the app's preferences and the context (`route`); the primary asks for the mode's own model when it has
+    /// one, and the backup keeps the backup's model.
+    public static func routes(primary: PolishRoute, backup: PolishRoute?, mode: CustomMode, appPreferences: String = "",
+                              context: String = "") -> (primary: PolishRoute, backup: PolishRoute?) {
+        let first = route(primary, instruction: mode.instruction, appPreferences: appPreferences, context: context,
+                          model: mode.model)
+        let second = backup.map { route($0, instruction: mode.instruction, appPreferences: appPreferences, context: context) }
+        return (first, second)
     }
 
     /// The text `mode`'s request takes as context (WO-152): the selection read as its recording started, or the
@@ -405,24 +438,29 @@ public struct ModeSpeculation: Equatable, Sendable {
     public var translation: String?
     /// The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.
     public var context: String
+    /// The mode's own model (WO-161, `CustomMode.model`); "" for the clean-up's.
+    public var model: String
 
-    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "") {
+    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil, context: String = "",
+                model: String = "") {
         self.transcript = transcript
         self.modeID = modeID
         self.instruction = instruction
         self.translation = translation
         self.context = context
+        self.model = model
     }
 
-    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction and context
-    /// (a selection read only after the pause drops it, WO-152), on the same transcript (scalar by scalar), and no
-    /// translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, context
+    /// (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same transcript (scalar by
+    /// scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
         guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
               speculated.translation == nil, released.translation == nil else { return false }
         return speculated.transcript.unicodeScalars.elementsEqual(released.transcript.unicodeScalars)
             && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
             && speculated.context.unicodeScalars.elementsEqual(released.context.unicodeScalars)
+            && speculated.model == released.model
     }
 
     /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the

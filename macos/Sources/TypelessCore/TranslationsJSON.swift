@@ -10121,14 +10121,14 @@ extension Translations {
     "fr": "Presse-papiers",
     "de": "Zwischenablage"
   },
-  "The selected text or the clipboard's text goes to the clean-up provider with the instruction, as reference. It's read as you dictate; a redo sends none.": {
-    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダーに送られます。読み取るのは音声入力のときで、やり直しでは送られません。",
-    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체에 전송됩니다. 받아쓰는 순간에 읽으며, 다시 실행할 때는 보내지 않습니다.",
-    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza con la instrucción, como referencia. Se lee mientras dictas; al rehacer no se envía.",
-    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza com a instrução, como referência. Ele é lido enquanto você dita; ao refazer, não é enviado.",
-    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки вместе с инструкцией, как справка. Он читается, пока вы диктуете; при повторе ничего не отправляется.",
-    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage avec l’instruction, comme référence. Il est lu pendant que vous dictez ; une reprise n’en envoie pas.",
-    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter. Er wird beim Diktieren gelesen; beim Wiederholen wird keiner gesendet."
+  "The selected text or the clipboard's text goes to the clean-up provider (and its backup, when one is set) with the instruction, as reference. It's read as you start dictating; a redo sends none.": {
+    "ja": "選択したテキストまたはクリップボードのテキストは、参考として指示と一緒に整形プロバイダー（バックアップを設定している場合はそちらにも）に送られます。読み取るのは音声入力を始めるときで、やり直しでは送られません。",
+    "ko": "선택한 텍스트나 클립보드의 텍스트가 참고용으로 지시와 함께 다듬기 제공업체(백업을 설정했다면 백업에도)에 전송됩니다. 받아쓰기를 시작할 때 읽으며, 다시 실행할 때는 보내지 않습니다.",
+    "es": "El texto seleccionado o el del portapapeles va al proveedor de limpieza (y a su respaldo, si hay uno) con la instrucción, como referencia. Se lee al empezar a dictar; al rehacer no se envía.",
+    "pt": "O texto selecionado ou o da área de transferência vai para o provedor de limpeza (e para o reserva, se houver um) com a instrução, como referência. Ele é lido quando você começa a ditar; ao refazer, não é enviado.",
+    "ru": "Выделенный текст или текст из буфера обмена отправляется поставщику очистки (и резервному, если он задан) вместе с инструкцией, как справка. Он читается, когда вы начинаете диктовать; при повторе ничего не отправляется.",
+    "fr": "Le texte sélectionné ou celui du presse-papiers va au fournisseur de nettoyage (et à son fournisseur de secours, s’il y en a un) avec l’instruction, comme référence. Il est lu quand vous commencez à dicter ; une reprise n’en envoie pas.",
+    "de": "Der ausgewählte Text oder der Text in der Zwischenablage geht mit der Anweisung als Referenz an deinen Bereinigungsanbieter (und an seinen Ersatz, wenn einer eingerichtet ist). Er wird gelesen, wenn du zu diktieren beginnst; beim Wiederholen wird keiner gesendet."
   },
   "Wait for the redo to finish": {
     "ja": "やり直しが終わるまでお待ちください",
@@ -10183,6 +10183,33 @@ extension Translations {
     "ru": "В {0}: {1}",
     "fr": "Dans {0} : {1}",
     "de": "In {0}: {1}"
+  },
+  "“{0}” took too long to start answering — try again, or choose a faster clean-up model": {
+    "ja": "「{0}」は回答を始めるまでに時間がかかりすぎました。もう一度試すか、より速い整形モデルを選んでください",
+    "ko": "“{0}”이(가) 답을 시작하기까지 너무 오래 걸렸습니다. 다시 시도하거나 더 빠른 다듬기 모델을 선택하세요",
+    "es": "«{0}» tardó demasiado en empezar a responder; inténtalo de nuevo o elige un modelo de limpieza más rápido",
+    "pt": "“{0}” demorou demais para começar a responder; tente de novo ou escolha um modelo de limpeza mais rápido",
+    "ru": "«{0}» слишком долго не начинал отвечать — попробуйте ещё раз или выберите более быструю модель очистки",
+    "fr": "« {0} » a mis trop de temps à commencer à répondre — réessayez ou choisissez un modèle de nettoyage plus rapide",
+    "de": "„{0}“ hat zu lange gebraucht, um mit der Antwort zu beginnen – versuch es noch einmal oder wähle ein schnelleres Bereinigungsmodell"
+  },
+  "Same as clean-up ({0})": {
+    "ja": "整形と同じ（{0}）",
+    "ko": "다듬기와 같음({0})",
+    "es": "Igual que la limpieza ({0})",
+    "pt": "Igual à limpeza ({0})",
+    "ru": "Как у очистки ({0})",
+    "fr": "Comme le nettoyage ({0})",
+    "de": "Wie die Bereinigung ({0})"
+  },
+  "The model this mode's requests use. It must be one the clean-up provider has.": {
+    "ja": "このモードのリクエストが使うモデルです。整形プロバイダーが提供しているモデルである必要があります。",
+    "ko": "이 모드의 요청에 쓰이는 모델입니다. 다듬기 제공업체가 제공하는 모델이어야 합니다.",
+    "es": "El modelo que usan las solicitudes de este modo. Tiene que ser uno que ofrezca el proveedor de limpieza.",
+    "pt": "O modelo que as solicitações deste modo usam. Precisa ser um que o provedor de limpeza ofereça.",
+    "ru": "Модель для запросов этого режима. Она должна быть у поставщика очистки.",
+    "fr": "Le modèle qu’utilisent les requêtes de ce mode. Il doit être proposé par le fournisseur de nettoyage.",
+    "de": "Das Modell, das die Anfragen dieses Modus verwenden. Es muss eines sein, das dein Bereinigungsanbieter anbietet."
   }
 }
 

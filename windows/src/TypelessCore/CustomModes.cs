@@ -18,12 +18,17 @@ namespace TypelessCore;
 /// What the mode's request takes as context (WO-152): the selected text or the clipboard, read as the speaker dictates;
 /// null (as an older settings file has it) is nothing.
 /// </param>
+/// <param name="Model">
+/// The model the mode's request asks the clean-up provider for (WO-161); null (as an older settings file has it) is the
+/// clean-up's own model. Saved under "model" only when set.
+/// </param>
 public sealed record CustomMode(
     [property: JsonPropertyName("id")] string Id,
     [property: JsonPropertyName("name")] string Name,
     [property: JsonPropertyName("instruction")] string Instruction,
     [property: JsonPropertyName("isOn")] bool IsOn = true,
-    [property: JsonPropertyName("context")] ModeContext? Context = null)
+    [property: JsonPropertyName("context")] ModeContext? Context = null,
+    [property: JsonPropertyName("model")] string? Model = null)
 {
     /// <summary>A new mode, with a new ID.</summary>
     public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
@@ -290,10 +295,14 @@ public static class CustomModes
                 Name = TrimmedName(mode.Name),
                 Instruction = TrimmedInstruction(mode.Instruction),
                 Context = mode.Context == ModeContext.None ? null : mode.Context,
+                Model = KeptModel(mode.Model),
             });
         }
         return (kept, modes.Count - kept.Count);
     }
+
+    /// <summary>A mode's model as it's kept (WO-161): trimmed, and null when that leaves nothing (the clean-up's own model).</summary>
+    public static string? KeptModel(string? model) => model?.Trim() is { Length: > 0 } trimmed ? trimmed : null;
 
     /// <summary>
     /// The modes in <paramref name="array"/> (a JSON array, as <see cref="Encode"/> writes it), as <see cref="Kept"/> takes
@@ -312,7 +321,9 @@ public static class CustomModes
             {
                 // WO-152: its context, when it has one this version knows.
                 var context = item["context"]?.GetValueKind() == JsonValueKind.String ? ModeContexts.Parse((string)item["context"]!) : null;
-                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context));
+                // WO-161: its model; one that isn't a string, or is blank, is none (the clean-up's).
+                var model = item["model"]?.GetValueKind() == JsonValueKind.String ? KeptModel((string)item["model"]!) : null;
+                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!, context, model));
             }
             else
             {
@@ -333,6 +344,8 @@ public static class CustomModes
             item["id"] = mode.Id;
             item["instruction"] = mode.Instruction;
             item["isOn"] = mode.IsOn;
+            // WO-161: likewise only when it has one.
+            if (KeptModel(mode.Model) is { } model) item["model"] = model;
             item["name"] = mode.Name;
             return (JsonNode)item;
         }).ToArray());
@@ -379,14 +392,35 @@ public static class CustomModes
     /// preferences for the app it's spoken in (WO-141, "" for none), sent after the instruction as data.
     /// </summary>
     /// <remarks><paramref name="context"/>: the text the mode takes as context (WO-152: the selection or the clipboard, ""
-    /// for none), sent after the instruction and the app's preferences as data.</remarks>
-    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "") =>
-        route with { Options = route.Options with
+    /// for none), sent after the instruction and the app's preferences as data. <paramref name="model"/>: the mode's own
+    /// model (WO-161), asked for instead of the route's; null (or blank) keeps the route's.</remarks>
+    public static PolishRoute Route(PolishRoute route, string instruction, string appPreferences = "", string context = "",
+                                    string? model = null)
+    {
+        var options = route.Options with
         {
             CustomInstruction = instruction,
             CustomAppPreferences = string.IsNullOrEmpty(appPreferences) ? null : appPreferences,
             CustomContext = string.IsNullOrEmpty(context) ? null : context,
-        } };
+        };
+        if (KeptModel(model) is { } own && own != options.Model)
+        {
+            // The route's OpenRouter metadata and host were for its own model: the session builds the mode's route with the
+            // mode's model (and its own), so here they're only dropped.
+            options = options with { Model = own, ModelInfo = null, Host = null };
+        }
+        return route with { Options = options };
+    }
+
+    /// <summary>
+    /// The clean-up's <paramref name="primary"/> route and its <paramref name="backup"/> as <paramref name="mode"/>'s
+    /// request goes by them (WO-161): both with the instruction, the app's preferences and the context (<see cref="Route"/>);
+    /// the primary asks for the mode's own model when it has one, and the backup keeps the backup's model.
+    /// </summary>
+    public static (PolishRoute Primary, PolishRoute? Backup) Routes(PolishRoute primary, PolishRoute? backup, CustomMode mode,
+                                                                    string appPreferences = "", string context = "") =>
+        (Route(primary, mode.Instruction, appPreferences, context, mode.Model),
+         backup is null ? null : Route(backup, mode.Instruction, appPreferences, context));
 
     /// <summary>
     /// The text <paramref name="mode"/>'s request takes as context (WO-152): the selection read as its recording started,
@@ -483,19 +517,22 @@ public enum SpeculationState
 /// <param name="Instruction">The mode's instruction as it's sent. Compared, never logged.</param>
 /// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
 /// <param name="Context">The context it's sent with (WO-152: the selection or the clipboard, capped; "" for none). Compared, never logged.</param>
-public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "")
+/// <param name="Model">The mode's own model (WO-161, <see cref="CustomMode.Model"/>); "" for the clean-up's.</param>
+public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null, string Context = "",
+                                     string Model = "")
 {
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
-    /// instruction and context (a selection read only after the pause drops it, WO-152), on the same transcript (ordinal),
-    /// and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    /// instruction, context (a selection read only after the pause drops it, WO-152) and model (WO-161), on the same
+    /// transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and billed, if in).
     /// </summary>
     public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
         speculated.ModeId is { Length: > 0 } id && id == released.ModeId
         && speculated.Translation == null && released.Translation == null
         && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
         && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal)
-        && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal);
+        && string.Equals(speculated.Context, released.Context, StringComparison.Ordinal)
+        && string.Equals(speculated.Model, released.Model, StringComparison.Ordinal);
 
     /// <summary>
     /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):

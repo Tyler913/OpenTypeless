@@ -1460,7 +1460,10 @@ public sealed partial class SessionController
             var modeContextText = _modeContextRecord == record.Id ? await ReleasedModeContext(custom) : "";
             // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
             // instruction (see ModeSpeculation.Reuses); otherwise it's dropped, and billed if it's in.
-            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText);
+            // WO-161: the mode's own model, when it has one. Its ID isn't secret.
+            if (CustomModes.KeptModel(custom.Model) is { } modeModel) Note($"mode model: {modeModel}");
+            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id, modeContextText,
+                                               CustomModes.KeptModel(custom.Model) ?? "");
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
@@ -2075,11 +2078,12 @@ public sealed partial class SessionController
     }
 
     /// <summary>
-    /// The routes a mode's request goes by: the clean-up's model and its backup, in the dictation's language, with the
-    /// mode's instruction (<see cref="CustomModes.Route"/>). The one function for every mode's request (WO-144): a
-    /// dictation's at release, the one started while the speaker paused, and a redo's, so a request taken over is the one
-    /// release would have sent. What else the request carries for <paramref name="dictation"/> goes on in <c>Dressed</c>,
-    /// for both routes.
+    /// The routes a mode's request goes by: the clean-up's provider with the mode's own model (WO-161) or the clean-up's,
+    /// and the backup with its own, in the dictation's language, with the mode's instruction (<see cref="CustomModes.Routes"/>).
+    /// The one function for every mode's request (WO-144): a dictation's at release, the one started while the speaker
+    /// paused, and a redo's, so a request taken over is the one release would have sent. The mode's model is the clean-up
+    /// provider's, so it needs that provider's key, as the clean-up does; one the provider doesn't have fails as any model
+    /// would, and the clean-up goes in instead (WO-124).
     /// </summary>
     private (PolishRoute Primary, PolishRoute? Backup) CustomRoutes(CustomMode mode, DictationSettings dictation, string context = "")
     {
@@ -2087,12 +2091,12 @@ public sealed partial class SessionController
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
-        PolishRoute Dressed(PolishRoute route) => CustomModes.Route(route, mode.Instruction, dictation.AppPreferences, context);
-        var primary = Dressed(Route(endpoint, _settings.PolishModel, "", null, spokenLanguage: dictation.Language));
+        var model = CustomModes.KeptModel(mode.Model) ?? _settings.PolishModel;
+        var primary = Route(endpoint, model, "", null, spokenLanguage: dictation.Language);
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
-            ? Dressed(Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language))
+            ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
             : null;
-        return (primary, backup);
+        return CustomModes.Routes(primary, backup, mode, dictation.AppPreferences, context);
     }
 
     /// <summary>
@@ -2318,9 +2322,11 @@ public sealed partial class SessionController
             return;
         }
         var upcoming = transcript is null ? null : LaidOutTranscript(transcript);
-        // WO-152: with the context it has by now: one that comes in later makes release send the mode again.
+        // WO-152: with the context it has by now; WO-157: none starts before the context is in (below).
         var modeContextText = SpeculativeModeContext(custom);
-        var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText);
+        var contextReady = ModeContextReady(custom);
+        var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction, Context: modeContextText,
+                                                                Model: CustomModes.KeptModel(custom.Model) ?? "");
         if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
             && ModeSpeculation.Reuses(running.Key, key)) return;
         if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");

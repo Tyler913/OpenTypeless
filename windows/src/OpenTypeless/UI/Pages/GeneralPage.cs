@@ -12,9 +12,9 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// The two pages General became (WO-100), each two columns on a wide window (<see cref="SheetColumns"/>, WO-101):
 /// Recording &amp; text, how dictation reaches your text (Permissions, Inserting text) beside the microphone and how it
-/// behaves while you talk (Microphone, While recording); and General, the app itself (Preferences beside Settings file and
-/// Updates). Live preview is a mode now, on Keys &amp; modes. About is in the sidebar's foot since 3.0. Every setting is a
-/// row the settings search lands on, as on macOS.
+/// behaves while you talk (Microphone, While recording); and General, the App page (WO-105: Preferences and Settings file
+/// beside Updates, Links and About &amp; diagnostics). Press Enter after inserting went to Keys &amp; modes' Finish and send.
+/// Every setting is a row the settings search lands on, as on macOS.
 /// </summary>
 public sealed class GeneralPage : PageBase
 {
@@ -25,6 +25,9 @@ public sealed class GeneralPage : PageBase
     private readonly CardSection _preferences;
     private readonly List<UIElement> _showHomeRow = [];
     private readonly CardSection _updates = new() { Title = L("更新", "Updates") };
+    /// <summary>About &amp; diagnostics (WO-105; diagnostics were under Updates).</summary>
+    private readonly CardSection _diagnostics = new() { Title = L("关于与诊断", "About & diagnostics") };
+    private readonly LinksSection _links = new();
     private readonly Updater _updater = Updater.Shared;
     private readonly DispatcherQueueTimer _timer;
     private string? _launchError;
@@ -105,13 +108,6 @@ public sealed class GeneralPage : PageBase
             Help = L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                      "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
             Trailing = Toggle(_settings.FitToSurroundingText, on => _settings.FitToSurroundingText = on),
-        });
-        dictation.Body.Add(new CardRow
-        {
-            Glyph = Glyphs.Enter, Title = L("插入后自动回车", "Press Enter after inserting"),
-            Help = L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
-                     "Presses Enter once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
-            Trailing = Toggle(_settings.PressEnterAfterInsert, on => _settings.PressEnterAfterInsert = on),
         });
         dictation.Body.Add(new CardRow
         {
@@ -276,7 +272,8 @@ public sealed class GeneralPage : PageBase
             Trailing = Sheet.NumberField(typing, L("字/分钟", "wpm"), NumberWidth),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(typing, L("你的打字速度", "Your typing speed"));
-        // General (WO-100): the app's preferences on the left, its settings file and updates on the right.
+        // General, the App page (WO-105): the preferences and the settings file on the left; updates, the links (from Keys
+        // & modes) and About & diagnostics on the right.
         if (!recordingPage) columns.Left.Add(_preferences);
 
         // Settings file
@@ -287,11 +284,13 @@ public sealed class GeneralPage : PageBase
         RefreshSync();
         if (!recordingPage)
         {
-            columns.Right.Add(_settingsFile);
-            // Updates, and diagnostics with them.
+            columns.Left.Add(_settingsFile);
             columns.Right.Add(_updates);
             _updater.Changed += RefreshUpdates;
             RefreshUpdates();
+            columns.Right.Add(_links.Section());
+            columns.Right.Add(_diagnostics);
+            RefreshDiagnostics();
         }
 
         UseColumns(columns);
@@ -599,21 +598,13 @@ public sealed class GeneralPage : PageBase
     }
 
     /// <summary>
-    /// Current version, update status and the one action that fits it, the automatic-check switch, and diagnostics. The
-    /// footer says why an update must be installed by hand, and whether the app quit unexpectedly last time (until it's
-    /// reported).
+    /// Update status and the one action that fits it, the automatic-check switch, and what's new when there's an update.
+    /// The footer says why an update must be installed by hand.
     /// </summary>
     private void RefreshUpdates()
     {
         _updates.Body.Clear();
-        var manual = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
-        string? unclean = null;
-        if (AppLog.UncleanExit() is { } exit)
-        {
-            var stamp = Formatting.ShortStamp(DateTimeOffset.FromUnixTimeMilliseconds(exit.EpochMilliseconds));
-            unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
-        }
-        _updates.Footer = manual != null && unclean != null ? manual + "\n" + unclean : manual ?? unclean;
+        _updates.Footer = _updater.Phase == Updater.UpdatePhase.Available ? _updater.ManualReason : null;
         // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title, and the action that
         // fits it (Check now, Download…, Restart to update) before the switch (round 11, as macOS).
         var check = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap };
@@ -640,15 +631,35 @@ public sealed class GeneralPage : PageBase
                 Subtitle = update.Notes.Length > 280 ? update.Notes[..280] + "…" : update.Notes, Trailing = buttons,
             });
         }
+    }
+
+    /// <summary>
+    /// About &amp; diagnostics (WO-105, as macOS' <c>DiagnosticsSection</c>): the version, and what to paste into a bug
+    /// report with the app's log. The footer says whether the app quit unexpectedly last time (until it's reported).
+    /// </summary>
+    private void RefreshDiagnostics()
+    {
+        _diagnostics.Body.Clear();
+        string? unclean = null;
+        if (AppLog.UncleanExit() is { } exit)
+        {
+            var stamp = Formatting.ShortStamp(DateTimeOffset.FromUnixTimeMilliseconds(exit.EpochMilliseconds));
+            unclean = L($"OpenTypeless 意外退出：{stamp}", $"OpenTypeless quit unexpectedly: {stamp}");
+        }
+        _diagnostics.Footer = unclean;
+        _diagnostics.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Info, Title = L("版本", "Version"), Subtitle = $"OpenTypeless {_updater.CurrentVersion}",
+        });
         // Show log as a text link beside Copy diagnostics (round 11, as macOS).
         var showLog = Sheet.Link(L("显示日志", "Show log"), AppLog.ShowLog);
         var copy = new Button { Content = L("复制诊断信息", "Copy diagnostics") };
         copy.Click += (_, _) =>
         {
             AppLog.CopyReport();
-            RefreshUpdates();
+            RefreshDiagnostics();
         };
-        _updates.Body.Add(new CardRow
+        _diagnostics.Body.Add(new CardRow
         {
             Glyph = Glyphs.DataUsage, Title = L("诊断信息", "Diagnostics"),
             Help = L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",

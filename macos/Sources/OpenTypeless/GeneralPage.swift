@@ -30,8 +30,9 @@ struct GeneralPage: View {
     var body: some View {
         // Round 11: a quiet sheet in two columns on a wide window, one column below `Sheet.twoColumnsFrom`, left first
         // (WO-101: both pages' halves are peers). Recording & text: what dictation needs and where text goes, then the
-        // microphone and how it behaves while you talk. General: the preferences, then the settings file and updates.
-        // About is in the sidebar's foot since 3.0.
+        // microphone and how it behaves while you talk. General, the App page (WO-105): the preferences and the
+        // settings file, then updates, the links (from Keys & modes) and About & diagnostics. The version is also in the
+        // sidebar's foot.
         Group {
             switch part {
             case .recording:
@@ -48,9 +49,11 @@ struct GeneralPage: View {
                 PageScaffold(page: .general, wide: true) {
                     SheetColumns {
                         preferencesSection
-                    } right: {
                         SettingsFileSection(settings: settings)
+                    } right: {
                         UpdatesSection(settings: settings)
+                        LinksSection(settings: settings)
+                        DiagnosticsSection()
                     }
                 }
             }
@@ -98,11 +101,6 @@ struct GeneralPage: View {
                     help: L("插入到已有文字中间时，按光标前后的文字补上缺的空格、把句中的首字母改成小写、去掉会提前结束句子的句号。读不到光标附近的文字时（比如密码框），按原样插入。",
                             "When you dictate into existing text, adds a missing space, lowercases a capital in mid-sentence and drops a full stop that would end the sentence early, going by the text around the cursor. Where that can't be read (a password field, some apps), the text goes in as it is."),
                     isOn: $settings.fitToSurroundingText)
-            CardDivider()
-            CardRow(icon: "return", title: L("插入后自动回车", "Press Return after inserting"),
-                    help: L("文字粘贴进去后自动按一次回车，在聊天框或给 AI 写提示词时直接发送。文字只复制到剪贴板时不会按。",
-                            "Presses Return once the text is pasted, so a chat message or AI prompt is sent right away. Not pressed when the text only goes to the clipboard."),
-                    isOn: $settings.pressEnterAfterInsert)
             CardDivider()
             CardRow(icon: "paragraphsign", title: L("说“换行”另起一行", "Say “new line” for a line break"),
                     help: L("单独说“换行”或“新段落”（前后稍作停顿），会换成换行或空一行；其他语言的说法也可以，比如 new line、new paragraph。在一句话中间说到这些词时照原样保留；但在列举里单独说出（“空格，换行，制表符”）时也会变成换行。",
@@ -295,30 +293,14 @@ struct GeneralPage: View {
 }
 
 
-/// The update status and the one action that fits it beside the automatic-check switch, what's new when there is an
-/// update, and diagnostics.
-/// Live preview, a mode beside the others on Keys & modes (WO-100; it was under General › While recording).
-struct LivePreviewSection: View {
-    @ObservedObject var settings: AppSettings
-
-    var body: some View {
-        CardSection(title: L("实时预览", "Live preview")) {
-            CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
-                    subtitle: L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
-                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
-                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
-                    isOn: $settings.livePreview)
-        }
-    }
-}
-
+/// The update status and the one action that fits it beside the automatic-check switch, and what's new when there is an
+/// update. Diagnostics are a card of their own since WO-105 (`DiagnosticsSection`).
 private struct UpdatesSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater = Updater.shared
-    @ObservedObject var diagnostics = DiagnosticsState.shared
 
     var body: some View {
-        CardSection(title: L("更新", "Updates"), footer: footer) {
+        CardSection(title: L("更新", "Updates"), footer: updater.manualReason) {
             // The status ("Last checked 14:32", "Version 2.16 is available") under the switch's title; the action that
             // fits it (Check now, Download…, Restart to update) before the switch.
             CardRow(icon: "arrow.triangle.2.circlepath", title: L("自动检查更新", "Check automatically"), subtitle: status,
@@ -341,27 +323,7 @@ private struct UpdatesSection: View {
                     }
                 }
             }
-            CardDivider()
-            CardRow(icon: "waveform.path.ecg", title: L("诊断信息", "Diagnostics"),
-                    help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
-                            "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
-                HStack(spacing: Sheet.controlGap) {
-                    Button(L("显示日志", "Show log")) { diagnostics.showLog() }
-                        .buttonStyle(SheetLinkButtonStyle(style: .body))
-                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }
-                }
-                .fixedSize()
-            }
         }
-        .onAppear { diagnostics.refresh() }
-    }
-
-    /// Why an update must be installed by hand, and whether the app quit unexpectedly last time (until it's reported).
-    private var footer: String? {
-        let lines = [updater.manualReason,
-                     diagnostics.uncleanExit.map { L("OpenTypeless 意外退出：\($0.shortStamp)", "OpenTypeless quit unexpectedly: \($0.shortStamp)") }]
-            .compactMap { $0 }
-        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     private var status: String {
@@ -403,6 +365,36 @@ private struct UpdatesSection: View {
             }
         }
     }
+}
+
+/// About & diagnostics (WO-105; they were under Updates): what to paste into a bug report, and the app's log, with, until
+/// it's reported, whether the app quit unexpectedly last time.
+private struct DiagnosticsSection: View {
+    @ObservedObject var diagnostics = DiagnosticsState.shared
+
+    var body: some View {
+        CardSection(title: L("关于与诊断", "About & diagnostics"),
+                    footer: diagnostics.uncleanExit.map { L("OpenTypeless 意外退出：\($0.shortStamp)", "OpenTypeless quit unexpectedly: \($0.shortStamp)") }) {
+            CardRow(icon: "info.circle", title: L("版本", "Version"), subtitle: Self.version) {
+                EmptyView()
+            }
+            CardDivider()
+            CardRow(icon: "waveform.path.ecg", title: L("诊断信息", "Diagnostics"),
+                    help: L("设置、最近听写的耗时和应用日志，不含听写内容和密钥。可以粘贴到问题报告里",
+                            "Settings, recent timings and the app’s log, with no dictated text and no keys. Paste it into a bug report")) {
+                HStack(spacing: Sheet.controlGap) {
+                    Button(L("显示日志", "Show log")) { diagnostics.showLog() }
+                        .buttonStyle(SheetLinkButtonStyle(style: .body))
+                    Button(L("复制诊断信息", "Copy diagnostics")) { diagnostics.copyReport() }
+                }
+                .fixedSize()
+            }
+        }
+        .onAppear { diagnostics.refresh() }
+    }
+
+    /// "OpenTypeless 3.16.0", as the sidebar's foot says it.
+    private static var version: String { "OpenTypeless " + Updater.shared.currentVersionText }
 }
 
 /// A permission as a plain row (round 11): its title, and at its end "✓ Allowed" in the secondary colour when granted

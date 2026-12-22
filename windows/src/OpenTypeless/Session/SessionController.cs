@@ -90,6 +90,12 @@ public sealed partial class SessionController
     public event Action<string, string, string?>? LandSettingsRequested;
 
     /// <summary>
+    /// Asks for Settings on <paramref name="page"/>, landing on <paramref name="section"/> (and <paramref name="row"/> in
+    /// it): onboarding's "Set them up in Keys &amp; modes ›" (WO-108).
+    /// </summary>
+    public void RequestSettingsLanding(string page, string section, string? row = null) => LandSettingsRequested?.Invoke(page, section, row);
+
+    /// <summary>
     /// Where the dictation stands: whether one is recording or being processed, hands-free or held, in which mode, which
     /// one is current, and whether its text is pasted (see <see cref="DictationSession"/>).
     /// </summary>

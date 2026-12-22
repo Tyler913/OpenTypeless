@@ -1,9 +1,10 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names, the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
   "badgeLimit": 14,
+  "badgeWordMinimum": 6,
   "recordMode": "custom",
   "validate": [
     {
@@ -215,11 +216,11 @@
     },
     {
       "name": "  Notes de réunion  ",
-      "badge": "Notes de réun…"
+      "badge": "Notes de…"
     },
     {
       "name": "Antwort als förmliche E-Mail",
-      "badge": "Antwort als f…"
+      "badge": "Antwort als…"
     },
     {
       "name": "Prompt for an AI",
@@ -236,6 +237,30 @@
     {
       "name": "把会议记录整理成要点并按负责人分组",
       "badge": "把会议记录整理成要点并按负…"
+    },
+    {
+      "name": "Förmliche E-Mail-Antwort",
+      "badge": "Förmliche…"
+    },
+    {
+      "name": "Réponse courriel formelle",
+      "badge": "Réponse…"
+    },
+    {
+      "name": "Besprechungsprotokoll",
+      "badge": "Besprechungsp…"
+    },
+    {
+      "name": "Kundenservice-Antwort",
+      "badge": "Kundenservice…"
+    },
+    {
+      "name": "Kurz-Zusammenfassung",
+      "badge": "Kurz-Zusammen…"
+    },
+    {
+      "name": "请把我说的话整理成正式的会议纪要",
+      "badge": "请把我说的话整理成正式的会…"
     }
   ],
   "freeSlots": [

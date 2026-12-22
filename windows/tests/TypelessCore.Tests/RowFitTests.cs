@@ -54,4 +54,22 @@ public class RowFitTests
             Assert.True((bool)item!["breaks"]! == RowFit.BreaksWord((double)item["word"]!, (double)item["line"]!), (string)item["name"]!);
         Assert.False(RowFit.Stacks(double.PositiveInfinity, 0, 400, 120));
     }
+
+    /// <summary>WO-132: Home's tiles, at most 4 across, full rows first, each a column's share of the whole width.</summary>
+    [Fact]
+    public void TileColumns()
+    {
+        var cases = Cases()["tileColumns"]!.AsArray();
+        Assert.NotEmpty(cases);
+        Assert.Equal(4, RowFit.TileMostColumns);
+        Assert.Equal(16, RowFit.TileGap);
+        Assert.Equal(760, RowFit.TileNarrow);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var columns = RowFit.TileColumns((double)item["width"]!, (int)item["count"]!, (double)item["minTile"]!);
+            Assert.True((int)item["columns"]! == columns, $"{name}: {columns}");
+            Assert.True(Math.Abs(RowFit.TileWidth((double)item["width"]!, columns) - (double)item["tile"]!) < 0.01, name);
+        }
+    }
 }

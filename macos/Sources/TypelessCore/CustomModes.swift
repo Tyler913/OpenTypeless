@@ -29,6 +29,8 @@ public enum CustomModes {
     public static let instructionLimit = 1_500
     /// The capsule's badge's most characters (`badge`).
     public static let badgeLimit = 14
+    /// The fewest characters a badge cut at a word keeps (`badge`): a boundary before this isn't used.
+    public static let badgeWordMinimum = 6
     /// A custom mode's History entry's `mode`: it counts as a dictation (`HistoryKind.of`), and is billed as a clean-up.
     public static let recordMode = "custom"
 
@@ -86,11 +88,23 @@ public enum CustomModes {
     }
 
     /// The capsule's badge for a mode named `name`, as Translate's "→ EN" is: the name, capped at `badgeLimit` characters
-    /// with "…" (Chinese, Japanese and Korean characters count one each).
+    /// with "…" (Chinese, Japanese and Korean characters count one each). A cut keeps whole words (WO-134): it's at the
+    /// last space that leaves at least `badgeWordMinimum` characters, or failing one, the last such hyphen, so
+    /// "Förmliche E-Mail-Antwort" is "Förmliche…". A name with neither (CJK, one long word) is cut at a character.
     public static func badge(_ name: String) -> String {
         let trimmed = trimmedName(name)
         guard trimmed.count > badgeLimit else { return trimmed }
-        return String(trimmed.prefix(badgeLimit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+        let characters = Array(trimmed)
+        // The most characters kept before "…"; a boundary at this index (just past them) counts too.
+        let room = badgeLimit - 1
+        let boundaries: [Character] = [" ", "-"]
+        for boundary in boundaries {
+            if let cut = stride(from: room, through: badgeWordMinimum, by: -1).first(where: { characters[$0] == boundary }) {
+                let kept = String(characters[..<cut]).trimmingCharacters(in: .whitespaces)
+                if kept.count >= badgeWordMinimum { return kept + "…" }
+            }
+        }
+        return String(characters.prefix(room)).trimmingCharacters(in: .whitespaces) + "…"
     }
 
     /// The lowest slot (1 to `limit`) no mode is bound to in `slots`; nil when all are.

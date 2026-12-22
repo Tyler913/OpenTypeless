@@ -27,6 +27,7 @@ public class CustomModeTests
         Assert.Equal(CustomModes.NameLimit, (int)cases["nameLimit"]!);
         Assert.Equal(CustomModes.InstructionLimit, (int)cases["instructionLimit"]!);
         Assert.Equal(CustomModes.BadgeLimit, (int)cases["badgeLimit"]!);
+        Assert.Equal(CustomModes.BadgeWordMinimum, (int)cases["badgeWordMinimum"]!);
         Assert.Equal(CustomModes.RecordMode, (string)cases["recordMode"]!);
         Assert.True(CustomModes.IsCustom("custom"));
         Assert.False(CustomModes.IsCustom(null) || CustomModes.IsCustom("ask"));

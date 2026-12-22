@@ -795,10 +795,12 @@ public sealed class OnboardingWindow : Window
         // The box first: this is where the first dictation lands. Body text (the TextBox's own 14 px).
         _tryBox = new TextBox
         {
-            Text = _tryText,
-            PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
+            Text = _tryText,
+            PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
             Height = 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);
@@ -1092,8 +1094,8 @@ public sealed class OnboardingWindow : Window
 
     /// <summary>
     /// One gesture of the dictation key, on a card about 197 × 120: the key as it's used, its name, a line under it. The
-    /// name and the line are centred across the card's whole width less Space.M a side (WO-119), not shrunk to their
-    /// widest line, so each block is as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured
+    /// name and the line are centred across the card's whole width less Space.M a side (WO-119, WO-134), not shrunk to
+    /// their widest line, so each block is as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured
     /// 140, its widest line, and was listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
     /// </summary>
     private static Border GestureCard(FrameworkElement key, string title, string detail)
@@ -1104,6 +1106,13 @@ public sealed class OnboardingWindow : Window
         line.HorizontalAlignment = HorizontalAlignment.Stretch;
         var picture = new Grid { Height = KeyCapLarge.KeyHeight + Space.M, Children = { key } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        // WO-134: the name and the line carry the card's Space.M a side as their own padding (the card's stack has none at
+        // the sides for them, hence the negative margin), so each block is the card's full inner width.
+        foreach (var block in new[] { name, line })
+        {
+            block.Margin = new Thickness(-Space.M, 0, -Space.M, 0);
+            block.Padding = new Thickness(Space.M, 0, Space.M, 0);
+        }
         var card = Card.Make(new StackPanel
         {
             Spacing = Space.S,
@@ -1118,14 +1127,17 @@ public sealed class OnboardingWindow : Window
         card.MinHeight = 120;
         card.VerticalAlignment = VerticalAlignment.Stretch;
         // WO-119: a stretched TextBlock still measures, and is listed in squeezed.txt, as wide as its widest line. So the
-        // name and the line are given the card's width less its border and Space.M a side: they wrap there, and the
-        // centring is across that whole width. The card's width comes from its grid column, never from the text, so
-        // setting the text's width can't loop.
+        // name and the line are given the card's width less its border: with their Space.M a side of padding they wrap in
+        // the card's width less 12 a side, and the centring is across that whole width. WO-134: the Width alone wasn't
+        // enough. A TextBlock's arranged width is still its widest line's (3.18.0: French's middle line wrapped at 171 and
+        // measured 146, listed in squeezed.txt), so the side room is the block's own padding, which its width keeps: it
+        // measures as the column it wraps in (the widest line plus 24), not as the line. The card's width comes from its
+        // grid column, never from the text, so setting the text's width can't loop.
         card.SizeChanged += (_, e) =>
         {
-            var column = Math.Max(0, Math.Floor(e.NewSize.Width - card.BorderThickness.Left - card.BorderThickness.Right - 2 * Space.M));
-            if (Math.Abs(name.Width - column) > 0.5 || double.IsNaN(name.Width)) name.Width = column;
-            if (Math.Abs(line.Width - column) > 0.5 || double.IsNaN(line.Width)) line.Width = column;
+            var inner = Math.Max(0, Math.Floor(e.NewSize.Width - card.BorderThickness.Left - card.BorderThickness.Right));
+            if (Math.Abs(name.Width - inner) > 0.5 || double.IsNaN(name.Width)) name.Width = inner;
+            if (Math.Abs(line.Width - inner) > 0.5 || double.IsNaN(line.Width)) line.Width = inner;
         };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{title}. {detail}");
         return card;

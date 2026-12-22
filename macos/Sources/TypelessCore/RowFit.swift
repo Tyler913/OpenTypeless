@@ -124,6 +124,35 @@ public enum RowFit {
         lineWidth > 0 && word > lineWidth + 1
     }
 
+    // MARK: Home's tiles (WO-132)
+
+    /// The most tiles Home puts side by side (WO-132): past this width the tiles don't grow narrower apart, there are
+    /// no more of them across, and each is a column's share of the whole width.
+    public static let tileMostColumns = 4
+    /// Between two tiles, across and down (`Space.l`).
+    public static let tileGap: Double = 16
+    /// Under this width the tiles stand two across (macOS' `PageFrame.narrow`, Windows' `HomePage.NarrowWidth`).
+    public static let tileNarrow: Double = 760
+
+    /// How many of `count` tiles stand side by side in `width` (WO-132), each at least `minTile` wide (0 for no floor):
+    /// as many as fit, at most `tileMostColumns`, two under `tileNarrow` (or for one or two tiles, all of them). Of the
+    /// counts that fit, from the most down to 3, the first that fills every row; failing one, the most that fit, with a
+    /// short last row (6 → 3; 8 and 12 → 4; 7 → 4 where four fit, otherwise 3). Each tile is `tileWidth` wide, so
+    /// the grid always spans the whole width. Windows: `RowFit.TileColumns`.
+    public static func tileColumns(width: Double, count: Int, minTile: Double) -> Int {
+        guard count > 2, width >= tileNarrow else { return max(1, min(2, count)) }
+        var most = tileMostColumns
+        while most > 2, minTile > 0, tileWidth(width: width, columns: most) < minTile { most -= 1 }
+        guard most >= 3 else { return 2 }
+        for columns in stride(from: most, through: 3, by: -1) where count % columns == 0 { return columns }
+        return most
+    }
+
+    /// A tile's width with `columns` across `width`, `tileGap` between them.
+    public static func tileWidth(width: Double, columns: Int) -> Double {
+        max(0, (width - tileGap * Double(max(0, columns - 1))) / Double(max(1, columns)))
+    }
+
     private static func isBreakingSpace(_ value: UInt32) -> Bool {
         switch value {
         case 0x00A0, 0x2007, 0x202F: return false // no-break spaces ("0,14 $", "Note :")

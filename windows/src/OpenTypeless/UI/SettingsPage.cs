@@ -542,6 +542,26 @@ public sealed class SheetColumns : Panel
     /// <summary>The sections that close the page, top to bottom: each under the shorter column in two columns, last in one.</summary>
     public Column Last { get; }
 
+    /// <summary>The sections of <see cref="Last"/> that, in one column, come right after the left column's (WO-133).</summary>
+    private readonly HashSet<UIElement> _followsLeft = [];
+
+    /// <summary>
+    /// A section of <see cref="Last"/> that, in one column, comes right after the left column's sections rather than after
+    /// the right column's (WO-133: Keys &amp; modes' Your modes, which belongs with Modes). Two columns place it as any
+    /// closing section.
+    /// </summary>
+    public void FollowsLeftInOneColumn(UIElement section)
+    {
+        _followsLeft.Add(section);
+        Reorder();
+        InvalidateMeasure();
+    }
+
+    /// <summary>The sections in one column, top to bottom: the left column's, the closing ones that follow it, the right
+    /// column's, then the other closing ones.</summary>
+    private IEnumerable<UIElement> OneColumnOrder() =>
+        _left.Concat(_last.Where(_followsLeft.Contains)).Concat(_right).Concat(_last.Where(item => !_followsLeft.Contains(item)));
+
     /// <summary>Whether it's showing two columns (the width it was last laid out at).</summary>
     public bool IsTwoColumns { get; private set; }
 
@@ -578,10 +598,11 @@ public sealed class SheetColumns : Panel
         }
     }
 
-    /// <summary>The children in reading order: the left column's, then the right's, then the closing ones.</summary>
+    /// <summary>The children in reading order: the one-column order (<see cref="OneColumnOrder"/>), which is the left
+    /// column's, then the right's, then the closing ones, unless a closing one follows the left column.</summary>
     private void Reorder()
     {
-        var order = _left.Concat(_right).Concat(_last).ToList();
+        var order = OneColumnOrder().ToList();
         for (var i = 0; i < order.Count; i++)
         {
             var index = Children.IndexOf(order[i]);
@@ -646,7 +667,7 @@ public sealed class SheetColumns : Panel
         }
         else
         {
-            height = Stack(_left.Concat(_right).Concat(_last));
+            height = Stack(OneColumnOrder());
         }
         var width = two ? availableSize.Width : column;
         return new Windows.Foundation.Size(double.IsInfinity(width) ? column : width, height);
@@ -682,7 +703,7 @@ public sealed class SheetColumns : Panel
         }
         else
         {
-            Lay(_left.Concat(_right).Concat(_last), 0);
+            Lay(OneColumnOrder(), 0);
             ColumnHeights = null;
         }
         return finalSize;

@@ -35,7 +35,13 @@ the option, the two files stay report only.
 Both apps also write `squeezed.txt` and `clipped.txt` in every off-screen scenario (WO-113): every wrapped text of 3
 lines or more in a block under 160 px / pt wide, and every text clipped without an ellipsis (narrower than its text, or
 out past the picture's left or right edge). They're listed under "Squeezed text" and "Clipped text"; an off-screen
-scenario that draws its pictures without them fails, and with `--baseline` a new line in either fails as a new cut does.
+scenario that draws its pictures without them fails, and with `--baseline` every line in either that trim-allow.txt
+doesn't allow fails, whether the baseline has it or not (WO-127). An allowance that let nothing through in any
+scenario is listed as stale under "Allowances".
+
+The ink check (WO-127): the pictures whose text must be seen (check_snapshots.py's INK_BANDS: the HUD's answers, the
+custom mode's instruction box) are listed under "Ink" with the share of their band that has ink, blank or inked. Report
+only; with `--ink-gate` a blank band fails its scenario.
 
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
@@ -54,8 +60,9 @@ import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
-from check_snapshots import (NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long, has_links,
-                             inventory, new_cut_errors)
+from check_snapshots import (INK_SHARE, NOT_KEY, check, expected_files, has_bottom, has_crowded, has_history_long,
+                             has_links, ink_errors, ink_results, inventory, new_cut_errors, read_allow,
+                             stale_allowances, unexpected_cuts)
 import flicker_report
 
 # German and French too: their long words and phrases are the first to show text that is cut off or doesn't fit (each
@@ -600,12 +607,42 @@ def gate_report(baseline, new_cuts):
     source = baseline / "SOURCE.txt"
     where = source.read_text(encoding="utf-8").strip() if source.is_file() else f"the folders in {baseline}"
     lines = ["#### New cut lines (WO-91)", "",
-             "Each off-screen scenario's unexpected `trimmed.txt` lines and its `wordbreaks.txt`, `squeezed.txt` and "
-             "`clipped.txt` lines (WO-113; a baseline without the last two counts as empty), against the "
-             f"previous run's: {where}. A new one fails the run unless `scripts/ci/trim-allow.txt` allows it.", ""]
+             "Each off-screen scenario's unexpected `trimmed.txt` lines and its `wordbreaks.txt` lines, against the "
+             f"previous run's: {where}; a new one fails the run unless `scripts/ci/trim-allow.txt` allows it. Every "
+             "`squeezed.txt` and `clipped.txt` line fails unless `trim-allow.txt` allows it, whether the baseline has it "
+             "or not (WO-127).", ""]
     if not new_cuts:
         lines.append("- none")
     lines += [f"- {cut}" for cut in new_cuts]
+    return "\n".join(lines) + "\n"
+
+
+def allowance_report(stale, platform):
+    """The summary's section on trim-allow.txt (WO-127): the allowances that let no line through in this run."""
+    lines = [f"#### Allowances ({platform})", "",
+             "The lines of `scripts/ci/trim-allow.txt` that matched no unexpected `trimmed.txt`, `wordbreaks.txt`, "
+             "`squeezed.txt` or `clipped.txt` line in any off-screen scenario of this run. The file is shared by both "
+             "apps: delete a stale line once the other app's summary lists it as stale too.", ""]
+    if not stale:
+        lines.append("- none stale")
+    for picture, text, reason in stale:
+        lines.append(f"- stale: `{picture}` `{text}` ({reason})")
+    return "\n".join(lines) + "\n"
+
+
+def ink_report(results, platform, gate):
+    """The summary's section on the ink check (WO-127), from [(scenario, [(picture, what, share)])]."""
+    lines = [f"#### Ink ({platform})", "",
+             "The pictures whose text must be seen, and the share of their band with ink (pixels 60 or more from the "
+             f"band's median grey; blank under {INK_SHARE:.1%}). "
+             + ("A blank band fails the run (`--ink-gate`)." if gate else "Report only here (`--ink-gate` is off)."), ""]
+    for scenario, entries in results:
+        if not entries:
+            lines.append(f"- **{scenario}**: none of the pictures")
+            continue
+        found = ", ".join(f"`{picture}` {'blank' if share < INK_SHARE else 'inked'} ({share:.2%})"
+                          for picture, _, share in entries)
+        lines.append(f"- **{scenario}**: {found}")
     return "\n".join(lines) + "\n"
 
 
@@ -657,7 +694,10 @@ def main():
                         help="also record the sidebar as the settings window opens from the menu-bar panel (macOS, WO-36)")
     parser.add_argument("--baseline", type=Path,
                         help="the previous run's cut lines, a folder per scenario (trim_baseline.py): a scenario fails on "
-                             "an unexpected cut its baseline didn't have (WO-91)")
+                             "an unexpected cut its baseline didn't have (WO-91), and on any squeezed or clipped line "
+                             "trim-allow.txt doesn't allow (WO-127)")
+    parser.add_argument("--ink-gate", action="store_true",
+                        help="fail a scenario whose answer or instruction picture has a blank band (WO-127)")
     args = parser.parse_args()
     executable = args.executable.resolve(strict=True)
     output = args.output.resolve()
@@ -675,6 +715,8 @@ def main():
     new_cuts = []  # the cut-line gate's failures (WO-91), also in `errors`
     squeezed = []  # (scenario, entries or None), every off-screen scenario, both platforms (WO-113)
     clipped = []
+    every_cut = set()  # (picture, text): every off-screen scenario's unexpected cuts, for stale allowances (WO-127)
+    inks = []  # (scenario, [(picture, what, share)]), every off-screen scenario (WO-127)
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -751,6 +793,12 @@ def main():
             new_cuts.extend(cuts)
             found.extend(cuts)
         if not live:
+            for cuts in unexpected_cuts(directory).values():
+                every_cut.update(cuts)
+            # WO-127: the answers and the instruction box must have ink; a blank band fails only with --ink-gate.
+            inks.append((scenario, ink_results(directory)))
+            if args.ink_gate:
+                found.extend(f"{scenario}: {error}" for error in ink_errors(directory))
             # WO-113: both apps write both files in every off-screen scenario, empty when nothing is squeezed or clipped.
             for name, found_lines in ((SQUEEZED, squeezed), (CLIPPED, clipped)):
                 entries = read_audit(directory, name)
@@ -787,6 +835,8 @@ def main():
         platform = "Windows" if windows else "macOS"
         text += "\n\n" + audit_report(squeezed, SQUEEZED, platform)
         text += "\n\n" + audit_report(clipped, CLIPPED, platform)
+        text += "\n\n" + allowance_report(stale_allowances(every_cut, read_allow()), platform)
+        text += "\n\n" + ink_report(inks, platform, args.ink_gate)
     if args.flicker:
         try:
             text += "\n\n" + run_flicker(executable, output)

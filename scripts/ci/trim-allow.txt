@@ -1,8 +1,13 @@
-# Cuts the snapshot gate lets through (WO-91, check_snapshots.py `new_cut_errors`): a cut that the previous run's
-# pictures didn't have fails CI, unless a line here allows it. One a line, three columns separated by a tab: the
-# picture, the text (both `fnmatch` patterns: * and ?), and why it may be cut. For example:
+# Cuts the snapshot gate lets through (WO-91, check_snapshots.py `new_cut_errors`):
+# - a `trimmed.txt` or `wordbreaks.txt` cut that the previous run's pictures didn't have fails CI, unless a line here
+#   allows it;
+# - every `squeezed.txt` and `clipped.txt` line fails unless a line here allows it, whether the previous run had it or
+#   not (WO-127).
+# One a line, three columns separated by a tab: the picture, the text (both `fnmatch` patterns: * and ?), and why it may
+# be cut. For example:
 #   general-sync-*-en.png<TAB>iCloud Drive/OpenTypeless · Synced*<TAB>why this cut is meant, or which order removes it
-# Remove a line once its cut is gone. Empty: every cut in the base folder's pictures today (3.9.0) is already there, so
-# none needs allowing.
+# Remove a line once its cut is gone: a line that matches nothing in a run is listed as stale in that run's summary
+# ("Allowances"); the file is both apps', so delete it once both list it.
 narrow-fr-home.png	Voix*Nettoyage*	The month's split under the spend figure in the narrowest stat column (WO-63: ListLine.WrappingBetweenItems wraps it between whole items, "Voix 0,26 $US ·" / "Nettoyage" / "0,15 $US"); it reads whole, and the stat strip keeps four columns at the minimum by design
 settings-fr-home.png	Pour les longues dictées*	Home's three tips at the settings size in French: the hands-free tip is 3 lines at 146, just under the 160 the tips stack at (RowFit.ColumnsFit counts the card's padding, the audit the text's own width); reads whole
+onboarding-fr-4.png	Pour les longues dictées*	Windows onboarding's middle gesture card wraps its line at 146 in a card about 196 wide (3 lines, squeezed.txt). WO-134 removes it: the text block gets the card's width less Space.M a side. Delete this line when merging batch B

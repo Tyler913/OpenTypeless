@@ -5,7 +5,4 @@
 # Remove a line once its cut is gone. Empty: every cut in the base folder's pictures today (3.9.0) is already there, so
 # none needs allowing.
 narrow-fr-home.png	Voix*Nettoyage*	The month's split under the spend figure in the narrowest stat column (WO-63: ListLine.WrappingBetweenItems wraps it between whole items, "Voix 0,26 $US ·" / "Nettoyage" / "0,15 $US"); it reads whole, and the stat strip keeps four columns at the minimum by design
-onboarding-fr-4.png	Maintenez le raccourci*	The last onboarding step's three gesture cards (WO-112) in a 624-wide window: their French lines wrap to 3–4 lines at 140–155 wide, centred and whole; a wider window or two rows would change the step's design (judge 17a to decide)
-onboarding-fr-4.png	Pour les longues dictées*	The last onboarding step's three gesture cards (WO-112) in a 624-wide window: their French lines wrap to 3–4 lines at 140–155 wide, centred and whole; a wider window or two rows would change the step's design (judge 17a to decide)
-onboarding-fr-4.png	Annulez à tout moment*	The last onboarding step's three gesture cards (WO-112) in a 624-wide window: their French lines wrap to 3–4 lines at 140–155 wide, centred and whole; a wider window or two rows would change the step's design (judge 17a to decide)
 settings-fr-home.png	Pour les longues dictées*	Home's three tips at the settings size in French: the hands-free tip is 3 lines at 146, just under the 160 the tips stack at (RowFit.ColumnsFit counts the card's padding, the audit the text's own width); reads whole

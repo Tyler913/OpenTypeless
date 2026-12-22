@@ -272,7 +272,8 @@ public static class UISnapshots
             hud.Show(new HudPhase.Recording());
             hud.Model.ShowFinishing(0.6);
             await Task.Delay(600);
-            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false);
+            // Cut to the window's region (WO-122): the 44-tall capsule and "Finishing…"'s own capsule above it, apart.
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false, hud.Window.ShapeParts);
             hud.Show(new HudPhase.Hidden());
             // WO-125: a custom mode recording, its badge the long German sample name capped (CustomModes.Badge).
             hud.Model.Badge = CustomModes.Badge(SampleModes[2].Name);
@@ -1657,8 +1658,12 @@ public static class UISnapshots
     /// capsule centred, its bottom edge 24 DIPs above the canvas's bottom (its top edge 24 below the top when it
     /// <paramref name="growsDown"/>). Its backdrop (Mica, outside the XAML tree) is drawn as the theme's window colour,
     /// as <see cref="Capture"/> assumes, in the capsule's rounded shape; content drawn opaque over it covers it.
+    /// <paramref name="parts"/>: the window's region (<see cref="HudWindow.ShapeParts"/>). Only when it has
+    /// "Finishing…"'s notice is the picture cut to its two shapes, with the gradient in the gap between them (WO-122);
+    /// otherwise the client area is the one rounded rectangle, as before.
     /// </summary>
-    private static async Task CaptureHud(FrameworkElement content, string path, bool growsDown)
+    private static async Task CaptureHud(FrameworkElement content, string path, bool growsDown,
+                                         (HudShapePart Capsule, HudShapePart? Notice)? parts = null)
     {
         var scale = content.XamlRoot?.RasterizationScale ?? 1;
         var shade = content.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
@@ -1716,7 +1721,9 @@ public static class UISnapshots
             for (var x = Math.Max(0, left); x < Math.Min(canvasWidth, left + capsuleWidth); x++)
             {
                 // Anti-aliased: how much of this pixel the rounded rectangle covers.
-                var coverage = Coverage(x - left + 0.5, y - top + 0.5, capsuleWidth, capsuleHeight, radius);
+                var coverage = parts is { Notice: { } notice } shape
+                    ? Math.Max(PartCoverage(shape.Capsule, x - left + 0.5, y - top + 0.5), PartCoverage(notice, x - left + 0.5, y - top + 0.5))
+                    : Coverage(x - left + 0.5, y - top + 0.5, capsuleWidth, capsuleHeight, radius);
                 if (coverage <= 0) continue;
                 var i = (y * canvasWidth + x) * 4;
                 for (var c = 0; c < 3; c++) canvas[i + c] = (byte)Math.Round(shade * coverage + canvas[i + c] * (1 - coverage));
@@ -1772,6 +1779,10 @@ public static class UISnapshots
 
         static byte Mix(byte a, byte b, double u) => (byte)Math.Round(a + (b - a) * u);
     }
+
+    /// <summary>How much of the client-area pixel centred at (<paramref name="x"/>, <paramref name="y"/>) one part of the HUD's region covers.</summary>
+    private static double PartCoverage(HudShapePart part, double x, double y) =>
+        Coverage(x - part.Left, y - part.Top, part.Width, part.Height, Math.Min(part.Diameter, Math.Min(part.Width, part.Height)) / 2.0);
 
     /// <summary>
     /// How much of the pixel centred at (<paramref name="x"/>, <paramref name="y"/>) a <paramref name="width"/> ×

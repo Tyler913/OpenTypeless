@@ -219,7 +219,7 @@ enum UISnapshots {
                 // width the window opens with (`makeWindow`'s minimumThickness). Only when the window server
                 // couldn't capture the real window.
                 let view = HStack(spacing: 0) {
-                    ScratchpadSidebar(store: store, model: model).frame(width: 220)
+                    ScratchpadSidebar(store: store, model: model).frame(width: ScratchpadMetrics.sidebar)
                     Divider()
                     ScratchpadDetail(store: store, model: model)
                 }

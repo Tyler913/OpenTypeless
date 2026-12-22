@@ -229,6 +229,9 @@ public sealed class HudController
     internal HudWindow Window => _window ??= new HudWindow(Model);
 }
 
+/// <summary>One rounded rectangle of the capsule window's region, in client-area pixels (corners <paramref name="Diameter"/> across).</summary>
+internal readonly record struct HudShapePart(int Left, int Top, int Width, int Height, int Diameter);
+
 /// <summary>
 /// Small Mica capsule, at the bottom of the screen unless the user picked the top or the text cursor (General → Capsule
 /// position): ✕, a waveform and ↑. Never takes focus, so the target text field stays focused for the paste. Clicks go
@@ -923,6 +926,11 @@ public sealed class HudWindow : Window
     /// <summary>Anchored anew: placed even at the same spot, as a capsule shown again always was.</summary>
     private bool _moved;
     private (int Width, int Height, int Diameter, int Notice, bool GrowsDown) _shape;
+    /// <summary>
+    /// The shape <see cref="Shape"/> last cut the window to, in client-area pixels: the capsule, and "Finishing…"'s
+    /// notice while it shows (null otherwise). The snapshots cut their picture to it, as the window region cuts the screen.
+    /// </summary>
+    internal (HudShapePart Capsule, HudShapePart? Notice)? ShapeParts { get; private set; }
 
     /// <summary>
     /// Cuts the window to the capsule: its client area (<paramref name="width"/> × <paramref name="height"/> physical
@@ -935,6 +943,12 @@ public sealed class HudWindow : Window
         var capsuleHeight = notice > 0 ? Math.Min(height, (int)Math.Round(HeightDips * scale)) : height;
         var diameter = Math.Min(capsuleHeight, (int)Math.Round(2 * CornerDips * scale));
         var growsDown = GrowsDown;
+        var capsuleTop = notice > 0 && !growsDown ? height - capsuleHeight : 0;
+        var noticeHeight = notice > 0 ? Math.Min(height - capsuleHeight, (int)Math.Round(FinishingDips * scale)) : 0;
+        var noticeTop = growsDown ? height - noticeHeight : 0;
+        var noticeLeft = (width - notice) / 2;
+        ShapeParts = (new HudShapePart(0, capsuleTop, width, capsuleHeight, diameter),
+                      notice > 0 && noticeHeight > 0 ? new HudShapePart(noticeLeft, noticeTop, notice, noticeHeight, noticeHeight) : null);
         if (_shape == (width, height, diameter, notice, growsDown)) return;
         _shape = (width, height, diameter, notice, growsDown);
         // A window region is in window coordinates, which start at the frame, not the client area.
@@ -943,13 +957,9 @@ public sealed class HudWindow : Window
         Win32.ClientToScreen(Hwnd, ref client);
         var x = client.X - window.Left;
         var y = client.Y - window.Top;
-        var capsuleTop = notice > 0 && !growsDown ? height - capsuleHeight : 0;
         var region = Win32.CreateRoundRectRgn(x, y + capsuleTop, x + width + 1, y + capsuleTop + capsuleHeight + 1, diameter, diameter);
         if (notice > 0 && region != 0)
         {
-            var noticeHeight = Math.Min(height - capsuleHeight, (int)Math.Round(FinishingDips * scale));
-            var noticeTop = growsDown ? height - noticeHeight : 0;
-            var noticeLeft = (width - notice) / 2;
             var noticeRegion = Win32.CreateRoundRectRgn(x + noticeLeft, y + noticeTop, x + noticeLeft + notice + 1, y + noticeTop + noticeHeight + 1,
                                                         noticeHeight, noticeHeight);
             if (noticeRegion != 0)

@@ -36,6 +36,20 @@ public class LocalizationTests
     }
 
     [Fact]
+    public void FrenchJoinsANumberToItsPercentSign()
+    {
+        // WO-113: the capsule's "soit 80 / % de votre plafond" broke at the space.
+        var (amount, percent, cap) = ("8,12 $US", 80, "10,00 $US");
+        var text = Localized("x", $"This month's spend is {amount}, {percent}% of your {cap} limit", AppLanguage.Fr);
+        Assert.Contains("80\u00A0%", text);
+        Assert.Contains("8,12\u00A0$US", text);
+        Assert.DoesNotContain("80 %", text);
+        // Only French, and only between a number and its sign.
+        Assert.Equal("80 % verfügbar", Localized("x", $"{80}% up", AppLanguage.De));
+        Assert.Equal("a % b", Translations.JoiningFigures("a % b"));
+    }
+
+    [Fact]
     public void MissingTranslationsFallBackToEnglish() =>
         Assert.Equal("Not translated 7", Localized("没有翻译", $"Not translated {7}", AppLanguage.Fr));
 

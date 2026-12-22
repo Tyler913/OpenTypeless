@@ -929,6 +929,9 @@ public sealed class OnboardingWindow : Window
     private FrameworkElement DoneStep()
     {
         var panel = StepPanel(Space.XXL);
+        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
+        // under a gesture isn't wrapped into four lines of a 146-wide column (squeezed.txt); the step's text width too.
+        panel.Padding = new Thickness(Space.L, 0, Space.L, 0);
         var header = Header(L("一切就绪", "You're all set"),
             L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
               $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate."));
@@ -939,7 +942,7 @@ public sealed class OnboardingWindow : Window
         // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
         var tap = new HeldKey(caps) { Tapped = true, HorizontalAlignment = HorizontalAlignment.Center };
         var escape = new HeldKey(["Esc"]) { HorizontalAlignment = HorizontalAlignment.Center };
-        var gestures = new Grid { ColumnSpacing = Space.M };
+        var gestures = new Grid { ColumnSpacing = Space.S };
         (FrameworkElement Key, string Title, string Detail)[] cards =
         [
             (new HeldKey(caps) { Held = true, HorizontalAlignment = HorizontalAlignment.Center }, L("按住说话", "Hold to talk"),

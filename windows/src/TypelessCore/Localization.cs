@@ -96,7 +96,7 @@ public static class Localization
         AppLanguage.En or AppLanguage.System => en.Text,
         _ => Translations.Table.TryGetValue(en.Key, out var translations)
              && translations.TryGetValue(language.RawValue(), out var template)
-            ? Translations.Fill(template, en.Arguments)
+            ? language == AppLanguage.Fr ? Translations.JoiningFigures(Translations.Fill(template, en.Arguments)) : Translations.Fill(template, en.Arguments)
             : en.Text,
     };
 }
@@ -157,6 +157,23 @@ internal static class Translations
     {
         using var stream = typeof(Translations).Assembly.GetManifestResourceStream("strings.json");
         return stream is null ? [] : JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string>>>(stream) ?? [];
+    }
+
+    /// <summary>
+    /// French sets a space between a number and its "%" or currency sign ("80 %", "8 €"): there it's a no-break space, so
+    /// a line never ends on the number and starts on the sign (WO-113: "soit 80 / % de votre plafond" in the capsule). The
+    /// translations keep their plain spaces; this joins them when the text is filled. As macOS' <c>joiningFigures</c>.
+    /// </summary>
+    public static string JoiningFigures(string text)
+    {
+        if (!text.Contains(' ')) return text;
+        var result = new StringBuilder(text.Length);
+        for (var i = 0; i < text.Length; i++)
+        {
+            var joins = text[i] == ' ' && i > 0 && i + 1 < text.Length && char.IsDigit(text[i - 1]) && "%‰€$£¥".Contains(text[i + 1]);
+            result.Append(joins ? '\u00A0' : text[i]);
+        }
+        return result.ToString();
     }
 
     /// <summary>Replaces each {n} in the template with the n-th argument.</summary>

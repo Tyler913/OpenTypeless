@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 BRANCH = "ci-screenshots"
-FILES = ("trimmed.txt", "wordbreaks.txt")
+FILES = ("trimmed.txt", "wordbreaks.txt", "squeezed.txt", "clipped.txt")  # WO-113: the squeezed and clipped lines too
 ROOT = Path(__file__).resolve().parents[2]
 
 

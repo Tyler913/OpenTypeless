@@ -132,13 +132,20 @@ public func L(_ zh: LocalizedText, _ en: LocalizedText) -> String {
     localized(zh, en, in: AppLanguage.resolved)
 }
 
+/// `L` in a given language rather than the UI's: for a size that must fit the text in every UI language (WO-113: the
+/// settings sidebar is as wide as its longest page name in any of them).
+public func L(_ zh: LocalizedText, _ en: LocalizedText, in language: AppLanguage) -> String {
+    localized(zh, en, in: language)
+}
+
 func localized(_ zh: LocalizedText, _ en: LocalizedText, in language: AppLanguage) -> String {
     switch language {
     case .zh: return zh.text
     case .en, .system: return en.text
     default:
         guard let template = Translations.table[en.key]?[language.rawValue] else { return en.text }
-        return Translations.fill(template, with: en.arguments)
+        let filled = Translations.fill(template, with: en.arguments)
+        return language == .fr ? Translations.joiningFigures(filled) : filled
     }
 }
 
@@ -146,6 +153,24 @@ enum Translations {
     /// English template → language code → translation, from i18n/strings.json (`json`, in TranslationsJSON.swift).
     static let table: [String: [String: String]] =
         (try? JSONDecoder().decode([String: [String: String]].self, from: Data(json.utf8))) ?? [:]
+
+    /// French sets a space between a number and its "%" or currency sign ("80 %", "8 €"): there it's a no-break space,
+    /// so a line never ends on the number and starts on the sign (WO-113: "soit 80 / % de votre plafond" in the capsule).
+    /// The translations keep their plain spaces; this joins them when the text is filled.
+    static func joiningFigures(_ text: String) -> String {
+        guard text.contains(" ") else { return text }
+        let characters = Array(text)
+        var result = ""
+        for (index, character) in characters.enumerated() {
+            if character == " ", index > 0, index + 1 < characters.count, characters[index - 1].isNumber,
+               "%‰€$£¥".contains(characters[index + 1]) {
+                result.append("\u{00A0}")
+            } else {
+                result.append(character)
+            }
+        }
+        return result
+    }
 
     /// Replaces each {n} in the template with the n-th argument.
     static func fill(_ template: String, with arguments: [String]) -> String {

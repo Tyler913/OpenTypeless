@@ -109,7 +109,7 @@ enum UISnapshots {
                     // dark page is white text over it, and over a transparent image the smoke test (which lays
                     // images on white) sees nothing.
                     let view = HStack(spacing: 0) {
-                        SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                        SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
                         Divider()
                         SettingsDetailView(navigation: navigation, controller: controller)
                     }
@@ -145,7 +145,7 @@ enum UISnapshots {
                     // sidebar, which is the form that section is in.
                     if links && page == .general {
                         let section = HStack(spacing: 0) {
-                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
                             Divider()
                             PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -377,7 +377,7 @@ enum UISnapshots {
     /// The sidebar beside the page, as the settings pictures draw it off screen.
     private static func settingsView(_ navigation: SettingsNavigation, controller: SessionController) -> some View {
         HStack(spacing: 0) {
-            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
             Divider()
             SettingsDetailView(navigation: navigation, controller: controller)
         }
@@ -1296,7 +1296,7 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
-        FitProbe.audit(picture: url.lastPathComponent)
+        FitProbe.audit(picture: url.lastPathComponent, width: view.bounds.width)
         recordSidebar(in: view, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
     }
 

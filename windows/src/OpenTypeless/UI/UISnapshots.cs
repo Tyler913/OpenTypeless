@@ -302,6 +302,12 @@ public static class UISnapshots
             // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
             Console.WriteLine($"{WordBreaks.Count} text(s) broken inside a word in wordbreaks.txt");
+            // WO-113: every wrapped text squeezed into a narrow column ("<picture>\t<text>\t<lines>\t<width>"), and every
+            // text wider than its frame or out past the picture's sides ("<picture>\t<text>\t<why>"); empty when none is.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "squeezed.txt"), Squeezed);
+            Console.WriteLine($"{Squeezed.Count} squeezed text(s) in squeezed.txt");
+            await File.WriteAllLinesAsync(Path.Combine(directory, "clipped.txt"), Clipped);
+            Console.WriteLine($"{Clipped.Count} clipped text(s) in clipped.txt");
             foreach (var line in sizes) Console.WriteLine(line);
             Console.WriteLine($"✓ snapshots in {directory}");
         }
@@ -1142,19 +1148,48 @@ public static class UISnapshots
     private static readonly List<string> WordBreaks = [];
 
     /// <summary>
-    /// Adds each <see cref="TextBlock"/> under <paramref name="root"/> whose text is cut off (<see
-    /// cref="TextBlock.IsTextTrimmed"/>) to <see cref="Trimmed"/>, as in <paramref name="picture"/>. Hidden subtrees
-    /// (collapsed, or fully transparent) are skipped: what they hold isn't in the picture.
+    /// Every wrapped text in the pictures so far squeezed into a narrow column (WO-113: Translate's line one word a line
+    /// beside its controls): at least <see cref="SqueezedLines"/> lines in a block under
+    /// <see cref="SqueezedWidth"/> DIPs wide (the same numbers as macOS' <c>FitProbe</c>), as "&lt;picture&gt;\t&lt;text&gt;\t&lt;lines&gt;\t&lt;width&gt;":
+    /// written to <c>squeezed.txt</c>, which check_snapshots.py fails on when a line is new.
     /// </summary>
-    private static void AuditTrimmed(DependencyObject root, string picture)
+    private static readonly List<string> Squeezed = [];
+
+    /// <summary>A squeezed text (WO-113): this many lines or more, in a block narrower than this.</summary>
+    private const int SqueezedLines = 3;
+    private const double SqueezedWidth = 160;
+    /// <summary>How far past its frame or the picture's edge a text may reach before it counts as clipped: rounding.</summary>
+    private const double ClipSlack = 1;
+
+    /// <summary>
+    /// Every text in the pictures so far that is clipped without an ellipsis (WO-113): a block that doesn't wrap and is
+    /// narrower than its text, or one whose frame runs out past the picture's left or right edge (the onboarding's last
+    /// line, wider than the window). Button labels, sidebar rows and stat units are text blocks too, so they're all
+    /// seen. As "&lt;picture&gt;\t&lt;text&gt;\t&lt;why&gt;": written to <c>clipped.txt</c>, with the same failure rule.
+    /// </summary>
+    private static readonly List<string> Clipped = [];
+
+    /// <summary>
+    /// Adds each <see cref="TextBlock"/> under <paramref name="root"/> whose text is cut off (<see
+    /// cref="TextBlock.IsTextTrimmed"/>) to <see cref="Trimmed"/>, as in <paramref name="picture"/>; each broken inside a
+    /// word to <see cref="WordBreaks"/>; each squeezed to <see cref="Squeezed"/> and each clipped to <see cref="Clipped"/>
+    /// (WO-113). Hidden subtrees (collapsed, or fully transparent) are skipped: what they hold isn't in the picture. So is
+    /// a text field's own text (its placeholder and what's typed scroll inside the field), and a subtree that scrolls
+    /// sideways is never "out past the picture's edge".
+    /// </summary>
+    private static void AuditTrimmed(FrameworkElement root, string picture)
     {
         var seen = new HashSet<string>();
         var broken = new HashSet<string>();
-        Visit(root);
+        var squeezed = new HashSet<string>();
+        var clipped = new HashSet<string>();
+        var width = root.ActualWidth;
+        Visit(root, false);
 
-        void Visit(DependencyObject node)
+        void Visit(DependencyObject node, bool scrollsSideways)
         {
             if (node is UIElement { Visibility: Visibility.Collapsed } or UIElement { Opacity: <= 0.0 }) return;
+            if (node is TextBox or RichEditBox or PasswordBox) return;
             if (node is TextBlock { IsTextTrimmed: true } block)
             {
                 var text = TextOf(block).ReplaceLineEndings(" ").Trim();
@@ -1166,9 +1201,101 @@ public static class UISnapshots
                 var whole = wrapped.Text.ReplaceLineEndings(" ").Trim();
                 if (broken.Add(whole)) WordBreaks.Add($"{picture}\t{whole}\t{word}");
             }
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i));
+            if (node is TextBlock { ActualWidth: > 0, ActualHeight: > 0 } audited && !TrimAudit.IsExpected(audited))
+            {
+                var text = TextOf(audited).ReplaceLineEndings(" ").Trim();
+                if (text.Length > 0)
+                {
+                    if (audited.TextWrapping != TextWrapping.NoWrap && LinesOf(audited) is var lines
+                        && lines >= SqueezedLines && audited.ActualWidth < SqueezedWidth && squeezed.Add(text))
+                    {
+                        Squeezed.Add($"{picture}\t{text}\t{lines}\t{audited.ActualWidth:0}");
+                    }
+                    if (ClipOf(audited, root, width, scrollsSideways) is { } why && clipped.Add(text))
+                    {
+                        Clipped.Add($"{picture}\t{text}\t{why}");
+                    }
+                }
+            }
+            var sideways = scrollsSideways || node is ScrollViewer { HorizontalScrollBarVisibility: not ScrollBarVisibility.Disabled };
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) Visit(VisualTreeHelper.GetChild(node, i), sideways);
         }
     }
+
+    /// <summary>How many lines <paramref name="block"/> shows: its height over one line's, in its font.</summary>
+    private static int LinesOf(TextBlock block)
+    {
+        var line = block.LineHeight > 0 ? block.LineHeight : LineHeightOf(block);
+        var height = block.ActualHeight - block.Padding.Top - block.Padding.Bottom;
+        return line > 0 ? (int)Math.Round(height / line) : 1;
+    }
+
+    private static TextBlock? _lineProbe;
+
+    /// <summary>One line's height in <paramref name="block"/>'s font.</summary>
+    private static double LineHeightOf(TextBlock block)
+    {
+        var probe = _lineProbe ??= new TextBlock { TextWrapping = TextWrapping.NoWrap, Text = "Hg" };
+        probe.FontFamily = block.FontFamily;
+        probe.FontSize = block.FontSize;
+        probe.FontWeight = block.FontWeight;
+        probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        var height = probe.DesiredSize.Height;
+        return height > 0 ? height : block.FontSize * 1.33;
+    }
+
+    /// <summary>
+    /// Why <paramref name="block"/> is clipped (WO-113), or null: a block that doesn't wrap and isn't trimmed but is
+    /// narrower than its text ("ideal 182 > frame 140"), or one whose frame runs past the left or right edge of
+    /// <paramref name="root"/>, <paramref name="width"/> wide ("out of 0…624: −31…655"), unless it's in a subtree that
+    /// scrolls sideways.
+    /// </summary>
+    private static string? ClipOf(TextBlock block, FrameworkElement root, double width, bool scrollsSideways)
+    {
+        if (block.TextWrapping == TextWrapping.NoWrap && !block.IsTextTrimmed && block.MaxLines <= 1)
+        {
+            var ideal = IdealWidth(block) + block.Padding.Left + block.Padding.Right;
+            if (ideal > block.ActualWidth + ClipSlack) return $"ideal {ideal:0} > frame {block.ActualWidth:0}";
+        }
+        if (scrollsSideways || width <= 0 || block.XamlRoot == null) return null;
+        double left;
+        try
+        {
+            left = block.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+        }
+        catch (ArgumentException)
+        {
+            return null; // not under the root (a popup's)
+        }
+        var right = left + block.ActualWidth;
+        return left < -ClipSlack || right > width + ClipSlack ? $"out of 0…{width:0}: {left:0}…{right:0}" : null;
+    }
+
+    /// <summary>
+    /// How wide <paramref name="block"/>'s text is on one line: its <see cref="TextBlock.Text"/> in its font, or, for a
+    /// block built of runs (a figure's number and unit, <see cref="FigureRuns"/>), each run in its own size and weight.
+    /// </summary>
+    private static double IdealWidth(TextBlock block)
+    {
+        if (!string.IsNullOrEmpty(block.Text)) return TextFit.Width(block, block.Text);
+        var probe = _runProbe ??= new TextBlock { TextWrapping = TextWrapping.NoWrap };
+        double total = 0;
+        foreach (var run in block.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>())
+        {
+            if (string.IsNullOrEmpty(run.Text)) continue;
+            probe.FontFamily = block.FontFamily;
+            probe.FontStyle = block.FontStyle;
+            probe.CharacterSpacing = block.CharacterSpacing;
+            probe.FontSize = run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontSizeProperty) == DependencyProperty.UnsetValue ? block.FontSize : run.FontSize;
+            probe.FontWeight = run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontWeightProperty) == DependencyProperty.UnsetValue ? block.FontWeight : run.FontWeight;
+            probe.Text = run.Text;
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            total += probe.DesiredSize.Width;
+        }
+        return total;
+    }
+
+    private static TextBlock? _runProbe;
 
     /// <summary>
     /// The word of a wrapped <paramref name="block"/> wider than the block (so a line broke inside it), measured in the

@@ -13,17 +13,20 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
+    var title: String { title(in: AppLanguage.resolved) }
+
+    /// The page's name in `language` (WO-113: the sidebar is measured from the names in every UI language).
+    func title(in language: AppLanguage) -> String {
         switch self {
-        case .home: return L("主页", "Home")
-        case .history: return L("历史记录", "History")
-        case .keys: return L("按键与模式", "Keys & modes")
-        case .recording: return L("录音与文字", "Recording & text")
-        case .words: return L("词汇", "Words")
-        case .style: return L("风格", "Style")
-        case .apps: return L("应用", "Apps")
-        case .ai: return L("AI 服务商", "AI providers")
-        case .general: return L("通用", "General")
+        case .home: return L("主页", "Home", in: language)
+        case .history: return L("历史记录", "History", in: language)
+        case .keys: return L("按键与模式", "Keys & modes", in: language)
+        case .recording: return L("录音与文字", "Recording & text", in: language)
+        case .words: return L("词汇", "Words", in: language)
+        case .style: return L("风格", "Style", in: language)
+        case .apps: return L("应用", "Apps", in: language)
+        case .ai: return L("AI 服务商", "AI providers", in: language)
+        case .general: return L("通用", "General", in: language)
         }
     }
 
@@ -367,7 +370,8 @@ struct SettingsSidebar: View {
                         // the soft fill. A page that fixes a setup issue has a warning dot at its end.
                         HStack(spacing: Space.s) {
                             HueTile(page: page)
-                            Text(page.title).lineLimit(1)
+                            // WO-113: probed, so a name cut at the minimum is in trimmed.txt and clipped.txt.
+                            Text(page.title).lineLimit(1).fitProbe(page.title, nil)
                             Spacer(minLength: 0)
                             if attention.contains(page) {
                                 Circle()
@@ -544,7 +548,27 @@ struct SidebarProbe: NSViewRepresentable {
 
 /// The sidebar's sizes (round 9 §4.1): its width, the app's header row, the status chip at its foot and the dots.
 enum SidebarMetrics {
-    static let width: CGFloat = 232
+    /// The least the sidebar is wide (round 9 §4.1), and the most it grows to for a long page name.
+    static let minimumWidth: CGFloat = 232
+    static let maximumWidth: CGFloat = 280
+    /// What a page's row takes besides its name: the list's margins and the selection's inset on both sides, the hue
+    /// tile and its gap (3.16.0's snapshots: of a 220 sidebar, the name had 133), and the warning dot with its gap.
+    static let rowChrome: CGFloat = 87 + SidebarMetrics.dot + Space.s
+    /// The sidebar's width (WO-113): wide enough for its longest page name in every UI language, at the sidebar's
+    /// font, so no name is cut at the minimum window ("Enregistrement et te…" in French, at 860). Between
+    /// `minimumWidth` and `maximumWidth`; the page beside it gives the room (`SettingsWindowController.makeWindow`).
+    /// The same in every language, so the window's minimum doesn't change with it.
+    static let width: CGFloat = {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        var widest: CGFloat = 0
+        for language in AppLanguage.supported {
+            for page in SettingsPage.allCases {
+                let name = page.title(in: language) as NSString
+                widest = max(widest, ceil(name.size(withAttributes: [.font: font]).width))
+            }
+        }
+        return min(SidebarMetrics.maximumWidth, max(SidebarMetrics.minimumWidth, widest + SidebarMetrics.rowChrome))
+    }()
     static let header: CGFloat = 52
     static let appTile: CGFloat = 28
     static let chip: CGFloat = 28
@@ -1448,8 +1472,8 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         // The panel reaches the window's top, holding the traffic lights (with the toolbar's tracking separator).
         sidebar.allowsFullHeightLayout = true
         let detail = NSSplitViewItem(viewController: detailHost)
-        // What the minimum window leaves beside the sidebar (860 − 232).
-        detail.minimumThickness = 620
+        // What the minimum window leaves beside the sidebar (860 less its width, WO-113): the page gives the room.
+        detail.minimumThickness = 860 - SidebarMetrics.width
         split.addSplitViewItem(sidebar)
         split.addSplitViewItem(detail)
 

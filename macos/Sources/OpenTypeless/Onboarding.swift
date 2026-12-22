@@ -804,7 +804,7 @@ private struct DoneStep: View {
                        subtitle: L("OpenTypeless 在菜单栏里待命。在任何应用里按住 \(settings.hotkey.displayName) 就能听写。",
                                    "OpenTypeless waits in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
                 .padding(.top, Space.xxl)
-            HStack(alignment: .top, spacing: Space.m) {
+            HStack(alignment: .top, spacing: Space.s) {
                 GestureCard(title: L("按住说话", "Hold to talk"),
                             detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
                                       "Hold the shortcut while you speak; release to clean up and insert")) {
@@ -827,7 +827,9 @@ private struct DoneStep: View {
             .fixedSize(horizontal: false, vertical: true)
             moreModes
         }
-        .padding(.horizontal, 44)
+        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
+        // under a gesture isn't wrapped into four lines of a narrow column (squeezed.txt); the step's text width too.
+        .padding(.horizontal, Space.l)
     }
 
     /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" (WO-112): one line where it fits; where
@@ -840,6 +842,7 @@ private struct DoneStep: View {
                 HStack(spacing: Space.s) {
                     if index == 0 {
                         Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
+                            .fitProbe(L("更多：", "More:"), .caption)
                     } else {
                         Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
                     }
@@ -848,7 +851,7 @@ private struct DoneStep: View {
                             .font(.icon(IconSize.small))
                             .foregroundStyle(PageHue.color(mode.page))
                             .accessibilityHidden(true)
-                        Text(mode.title).textStyle(.caption).lineLimit(1)
+                        Text(mode.title).textStyle(.caption).lineLimit(1).fitProbe(mode.title, .caption)
                     }
                     if index == Self.modes.count - 1 {
                         Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)

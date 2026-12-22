@@ -68,6 +68,13 @@ ci-screenshots branch (the base branch's folder, fetched by trim_baseline.py). A
 the run, naming the picture and the text, unless `trim-allow.txt` allows it (a line each: picture, text and the reason,
 tab-separated; the picture and the text may be `fnmatch` patterns). With no baseline for a scenario, the first run
 passes.
+
+The squeezed and clipped checks (WO-113): both apps also write `squeezed.txt`, every wrapped text of 3 lines or more in a
+block under 160 px / pt wide (`<picture>\t<text>\t<lines>\t<width>`: a line squeezed beside its controls, one word a
+line), and `clipped.txt`, every text clipped without an ellipsis (`<picture>\t<text>\t<why>`): a text that doesn't wrap
+and is narrower than its text, or one whose frame runs out past the picture's left or right edge (button labels, sidebar
+rows and stat units included). The gate fails on a new line in either, as on a new cut; a baseline from before them
+counts as empty, so until one has them every line must be allowed in `trim-allow.txt`.
 """
 import argparse
 import fnmatch
@@ -786,15 +793,34 @@ def sidebar_errors(directory, language, live=False):
 # The cut-line gate (WO-91): the files it compares, and the allowed cuts.
 TRIMMED_FILE = "trimmed.txt"
 WORD_BREAKS_FILE = "wordbreaks.txt"
+# WO-113: every wrapped text of SQUEEZED_LINES lines or more in a block under SQUEEZED_WIDTH px / pt
+# (`<picture>\t<text>\t<lines>\t<width>`), and every text clipped without an ellipsis: narrower than its text, or out
+# past the picture's left or right edge (`<picture>\t<text>\t<why>`). Both apps write both (UISnapshots.cs,
+# FitProbe.swift).
+SQUEEZED_FILE = "squeezed.txt"
+CLIPPED_FILE = "clipped.txt"
+SQUEEZED_LINES = 3
+SQUEEZED_WIDTH = 160
+# The files new in WO-113: a baseline from before them counts as having none of their lines, so each line must be
+# allowed in trim-allow.txt until a baseline has the file (the older files keep WO-91's rule: a baseline without the
+# file isn't compared).
+STRICT_FILES = (SQUEEZED_FILE, CLIPPED_FILE)
+CUT_FILES = (TRIMMED_FILE, WORD_BREAKS_FILE) + STRICT_FILES
 TRIM_ALLOW = Path(__file__).with_name("trim-allow.txt")
+WHAT = {
+    TRIMMED_FILE: "cut off",
+    WORD_BREAKS_FILE: "broken inside a word",
+    SQUEEZED_FILE: f"squeezed ({SQUEEZED_LINES}+ lines under {SQUEEZED_WIDTH})",
+    CLIPPED_FILE: "clipped",
+}
 
 
 def unexpected_cuts(directory):
     """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
-    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt` line counts. A file that isn't there is left out
-    of the result, so it's never compared."""
+    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts.
+    A file that isn't there is left out of the result, so it's never compared."""
     cuts = {}
-    for name in (TRIMMED_FILE, WORD_BREAKS_FILE):
+    for name in CUT_FILES:
         path = Path(directory) / name
         if not path.is_file():
             continue
@@ -855,11 +881,13 @@ def new_cut_errors(directory, baseline, allowed=None):
     allowed = read_allow() if allowed is None else allowed
     before = {name: {(renamed, text) for picture, text in cuts for renamed in baseline_names(picture)}
               for name, cuts in unexpected_cuts(baseline).items()}
+    for name in STRICT_FILES:
+        before.setdefault(name, set())
     errors = []
     for name, cuts in unexpected_cuts(directory).items():
         if name not in before:
             continue
-        what = "cut off" if name == TRIMMED_FILE else "broken inside a word"
+        what = WHAT[name]
         for picture, text in sorted(cuts - before[name]):
             if not is_allowed(picture, text, allowed):
                 errors.append(f"{picture}: new text {what} ({name}; allow it in trim-allow.txt with a reason if "

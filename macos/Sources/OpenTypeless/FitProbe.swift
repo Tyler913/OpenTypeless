@@ -180,7 +180,11 @@ enum FitProbe {
             // (3.17.0's first run: Words' rows in search-de, the next onboarding step in onboarding-en-1). A text that has
             // disappeared, or is under a hidden ancestor, has no frame here; one wholly outside the picture is no clip
             // either (`crossesSide`).
-            let frame = shown[id] == true ? frames[id] : nil
+            // 3.18.0's first run: onAppear/onDisappear didn't tell them apart either (onboarding-en-1 still listed the next
+            // step's texts, narrow-de-history-long the Keys page's), so the sides stay off on macOS until a page can say
+            // which of its views are on screen; Windows checks them. The one-line check below still runs.
+            let frame: CGRect? = nil
+            _ = shown[id]
             if let why = clip(entry, frame: frame, width: width), seenClipped.insert(text).inserted {
                 clipped.append("\(picture)\t\(text)\t\(why)")
             }

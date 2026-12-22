@@ -374,8 +374,9 @@ struct AppMonogram: View {
 
 /// One app's settings, folded open under its row (round 11 §4): set in 16 (`FoldIndent.rows`) with a hairline on top of
 /// each row, as a fold's rows are. The strength, Return and the spoken language as pop-ups that name what Default gives,
-/// the layout as one more (only used while the text is cleaned up), its own clean-up preferences in a field under their
-/// title, and a last row with what the profile matches and Remove. Esc closes it, as clicking its row again does.
+/// the layout as one more (only used while the text is cleaned up), its own preferences in a field under their title (for
+/// the clean-up and the mode, WO-141), and a last row with what the profile matches and Remove. Under a mode that runs,
+/// the strength and the layout say they're for when it can't. Esc closes it, as clicking its row again does.
 private struct AppProfileFold: View {
     @ObservedObject var settings: AppSettings
     let profile: AppProfile
@@ -408,7 +409,8 @@ private struct AppProfileFold: View {
                 }
             }
             CardDivider()
-            CardRow(title: L("用 AI 整理文字", "Clean up with AI")) {
+            // WO-141: under a mode that runs, the strength and the layout are for when it can't, and say so.
+            CardRow(title: L("用 AI 整理文字", "Clean up with AI"), subtitle: fallbackCaption) {
                 SheetPopUp(title: L("用 AI 整理文字", "Clean up with AI"), selection: binding(\.strength),
                            value: current.strength?.displayName ?? defaultStrengthName) {
                     Text(defaultStrengthName).tag(PolishStrength?.none)
@@ -448,7 +450,7 @@ private struct AppProfileFold: View {
             }
             CardDivider()
             // Only used while the text is cleaned up.
-            CardRow(title: L("排版", "Layout"), help: Self.layoutHelp) {
+            CardRow(title: L("排版", "Layout"), subtitle: fallbackCaption, help: Self.layoutHelp) {
                 SheetPopUp(title: L("排版", "Layout"), selection: binding(\.layout),
                            value: current.layout.map(Self.layoutName) ?? defaultLayoutName) {
                     Text(defaultLayoutName).tag(TextLayout?.none)
@@ -461,9 +463,10 @@ private struct AppProfileFold: View {
             .disabled(!cleansUp)
             .opacity(cleansUp ? 1 : 0.5)
             CardDivider()
+            // They go with the clean-up and with a mode that runs (WO-141): dimmed only when neither runs.
             preferences
-                .disabled(!cleansUp)
-                .opacity(cleansUp ? 1 : 0.5)
+                .disabled(!usesPreferences)
+                .opacity(usesPreferences ? 1 : 0.5)
             CardDivider()
             footer
         }
@@ -473,21 +476,20 @@ private struct AppProfileFold: View {
         .onExitCommand(perform: close)
     }
 
-    /// The app's own clean-up preferences: the title with its "?", and a field of a few lines under it.
+    /// The app's own preferences: the title with its "?", and a field of a few lines under it. They go with the clean-up
+    /// and, since WO-141, with the mode that runs here, so the title names neither.
     private var preferences: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.xs) {
-                Text(L("这个应用的整理偏好", "Clean-up preferences for this app"))
+                Text(Self.preferencesTitle)
                     .textStyle(.body)
                     .foregroundStyle(Sheet.primary)
-                HelpTip(text: L("加在「风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
-                                "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
-                        topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
+                HelpTip(text: Self.preferencesHelp, topic: Self.preferencesTitle)
             }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.
             NoteEditor(text: binding(\.instructions), placeholder: L("例如：「语气正式一些」", "e.g. “Use a more formal tone”"),
                        height: AppFoldMetrics.preferencesHeight)
-                .accessibilityLabel(L("这个应用的整理偏好", "Clean-up preferences for this app"))
+                .accessibilityLabel(Self.preferencesTitle)
         }
         .padding(.vertical, Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -577,19 +579,41 @@ private struct AppProfileFold: View {
         )
     }
 
-    /// "Email reply · Clean-up off · Return on · English", or that everything follows the usual settings. The mode first
-    /// (WO-135), by name, "Mode deleted" when it's gone.
+    /// The preferences' title (WO-141: they go with the clean-up and with your modes).
+    static var preferencesTitle: String { L("这个应用的偏好", "Preferences for this app") }
+
+    static var preferencesHelp: String {
+        L("只在这个应用里生效：整理时加在「风格」里的整理偏好之后，在这里用你的模式时也交给模式（模式的说明优先）。例如：「语气正式一些」「落款写 Sam」。",
+          "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.")
+    }
+
+    /// The caption of the strength and the layout under a mode that runs (WO-141): they're for when it can't. nil without.
+    private var fallbackCaption: String? {
+        current.modeChoice(in: settings.customModes).runs.map(Self.cantRunCaption)
+    }
+
+    static func cantRunCaption(_ mode: CustomMode) -> String {
+        L("“\(mode.name)”无法运行时", "If “\(mode.name)” can't run")
+    }
+
+    /// Whether this app's preferences are used: by the clean-up, or by the mode that runs here (WO-141).
+    private var usesPreferences: Bool { cleansUp || current.modeChoice(in: settings.customModes).runs != nil }
+
+    /// "Email reply · English · Own preferences" under a mode that runs (WO-141: what runs, not the strength or the
+    /// layout), else "Clean-up off · Return on · English", or that everything follows the usual settings. The mode first
+    /// (WO-135), by name, "Mode deleted" when it's gone. The parts are `AppProfileSummary`'s, as on Windows.
     static func summary(_ profile: AppProfile, modes: [CustomMode]) -> String {
-        var parts: [String] = []
-        if profile.modeID != nil { parts.append(modeName(profile, modes: modes)) }
-        if let strength = profile.strength {
-            parts.append(L("整理：\(strength.displayName)", "Clean-up: \(strength.displayName)"))
-        }
-        if let enter = profile.pressEnter { parts.append(enter ? L("回车：开", "Return on") : L("回车：关", "Return off")) }
-        if let language = profile.language { parts.append(Self.languageName(language)) }
-        if let layout = profile.layout { parts.append(Self.layoutName(layout)) }
-        if !profile.instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            parts.append(L("自定义整理偏好", "Own clean-up preferences"))
+        let parts = AppProfileSummary.parts(profile, modes: modes).map { part -> String in
+            switch part {
+            case let .mode(mode), let .modeOff(mode): return modeName(mode)
+            case .modeDeleted: return modeDeletedName
+            case let .strength(strength): return L("整理：\(strength.displayName)", "Clean-up: \(strength.displayName)")
+            case let .pressEnter(enter): return enter ? L("回车：开", "Return on") : L("回车：关", "Return off")
+            case let .language(language): return languageName(language)
+            case let .layout(layout): return layoutName(layout)
+            case .cleanUpPreferences: return L("自定义整理偏好", "Own clean-up preferences")
+            case .preferences: return L("自定义偏好", "Own preferences")
+            }
         }
         return parts.isEmpty ? L("全部跟随你平时的设置", "Uses your usual settings") : parts.joined(separator: " · ")
     }

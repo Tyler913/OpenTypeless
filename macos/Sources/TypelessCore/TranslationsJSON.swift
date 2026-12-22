@@ -4820,15 +4820,6 @@ extension Translations {
     "fr": "Votre raccourci de dictée utilise aussi cette touche ; pendant l’enregistrement, elle est d’abord lue comme le raccourci, donc la touche d’envoi ne fonctionnera pas. Choisissez une autre touche d’envoi ou un autre raccourci.",
     "de": "Dein Diktat-Tastenkürzel nutzt diese Taste auch, und während der Aufnahme wird sie zuerst als Tastenkürzel gelesen, sodass die Sendetaste nicht funktioniert. Wähle eine andere Sendetaste oder ein anderes Tastenkürzel."
   },
-  "Clean-up preferences for this app": {
-    "ja": "このアプリでの整形の好み",
-    "ko": "이 앱의 다듬기 선호 설정",
-    "es": "Preferencias de limpieza para esta app",
-    "pt": "Preferências de limpeza para este app",
-    "ru": "Предпочтения очистки для этого приложения",
-    "fr": "Préférences de nettoyage pour cette app",
-    "de": "Vorlieben für die Bereinigung in dieser App"
-  },
   "Remove": {
     "ja": "削除",
     "ko": "제거",
@@ -4891,6 +4882,42 @@ extension Translations {
     "ru": "Свои предпочтения очистки",
     "fr": "Préférences de nettoyage propres",
     "de": "Eigene Vorlieben für die Bereinigung"
+  },
+  "Own preferences": {
+    "ja": "独自の好み",
+    "ko": "자체 선호 설정",
+    "es": "Preferencias propias",
+    "pt": "Preferências próprias",
+    "ru": "Свои предпочтения",
+    "fr": "Préférences propres",
+    "de": "Eigene Vorlieben"
+  },
+  "Preferences for this app": {
+    "ja": "このアプリでの好み",
+    "ko": "이 앱의 선호 설정",
+    "es": "Preferencias para esta app",
+    "pt": "Preferências para este app",
+    "ru": "Предпочтения для этого приложения",
+    "fr": "Préférences pour cette app",
+    "de": "Vorlieben für diese App"
+  },
+  "If “{0}” can't run": {
+    "ja": "「{0}」を実行できないとき",
+    "ko": "‘{0}’ 실행이 안 될 때",
+    "es": "Si «{0}» falla",
+    "pt": "Se “{0}” falhar",
+    "ru": "Если «{0}» не сработает",
+    "fr": "Si « {0} » échoue",
+    "de": "Falls „{0}“ nicht läuft"
+  },
+  "In this app only. They're added after your clean-up preferences under Style, and go with your mode when one runs here (its instruction wins). e.g. “Use a more formal tone”, “Sign off as Sam”.": {
+    "ja": "このアプリでだけ使われます。「スタイル」の整形の好みのあとに加わり、ここでモードを使うときはモードにも渡されます（モードの指示が優先）。例：「よりていねいな口調にする」「署名は Sam にする」。",
+    "ko": "이 앱에서만 적용됩니다. ‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 여기서 모드를 쓸 때는 모드에도 전달됩니다(모드의 지시가 우선). 예: “더 격식 있는 어조로”, “서명은 Sam으로”.",
+    "es": "Solo en esta app. Se añaden tras tus preferencias de limpieza de Estilo y van con tu modo cuando se usa aquí (su instrucción manda). p. ej., «Usa un tono más formal», «Firma como Sam».",
+    "pt": "Só neste app. São adicionadas depois das suas preferências de limpeza em Estilo e vão com o seu modo quando ele é usado aqui (a instrução dele prevalece). ex.: “Use um tom mais formal”, “Assine como Sam”.",
+    "ru": "Только в этом приложении. Добавляются после ваших предпочтений очистки из раздела «Стиль» и передаются вашему режиму, когда он работает здесь (его инструкция важнее). Например: «Пиши более официально», «Подписывайся как Sam».",
+    "fr": "Dans cette app uniquement. Ajoutées après vos préférences de nettoyage de Style, et transmises à votre mode quand il s'exécute ici (son instruction l'emporte). p. ex. « Ton plus formel », « Signer Sam ».",
+    "de": "Nur in dieser App. Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt und gehen an deinen Modus, wenn er hier läuft (seine Anweisung hat Vorrang). z. B. „Förmlicheren Ton verwenden“, „Mit Sam unterschreiben“."
   },
   "Uses your usual settings": {
     "ja": "いつもの設定を使用",
@@ -9274,15 +9301,6 @@ extension Translations {
     "ru": "Используется: сначала выберите другого провайдера выше",
     "fr": "Utilisé : choisissez d’abord un autre fournisseur plus haut",
     "de": "In Verwendung: Wähle zuerst oben einen anderen Anbieter"
-  },
-  "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”.": {
-    "ja": "「スタイル」の整形の好みのあとに加わり、このアプリでだけ使われます。例：「よりていねいな口調にする」「箇条書きは使わない」。",
-    "ko": "‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 이 앱에서만 적용됩니다. 예: “더 격식 있는 어조로”, “글머리 기호 목록 쓰지 않기”.",
-    "es": "Se añaden tras tus preferencias de limpieza de Estilo, solo en esta app. p. ej., «Usa un tono más formal», «Nunca uses listas con viñetas».",
-    "pt": "Adicionadas depois das suas preferências de limpeza em Estilo, só neste app. ex.: “Use um tom mais formal”, “Nunca use listas com marcadores”.",
-    "ru": "Добавляются после ваших предпочтений очистки из раздела «Стиль», только в этом приложении. Например: «Пиши более официально», «Никогда не используй маркированные списки».",
-    "fr": "Ajoutées après vos préférences de nettoyage de Style, dans cette app uniquement. p. ex. « Ton plus formel », « Jamais de listes à puces ».",
-    "de": "Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt, nur in dieser App. z. B. „Förmlicheren Ton verwenden“, „Keine Aufzählungen verwenden“."
   },
   "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.": {
     "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「スタイル」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",

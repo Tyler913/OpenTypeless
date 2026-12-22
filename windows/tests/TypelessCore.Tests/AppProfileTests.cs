@@ -104,6 +104,29 @@ public class AppProfileTests
     }
 
     [Fact]
+    public void SummaryFollowsSharedCases()
+    {
+        // WO-141: under a mode that runs, the summary names what runs; otherwise the clean-up's settings, as before.
+        var section = Cases()["summary"]!;
+        var modes = CustomModes.Decode(section["available"]).Modes;
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var node in cases)
+        {
+            var name = (string)node!["name"]!;
+            var profile = AppProfile.FromJson(node["profile"])!;
+            var parts = AppProfileSummary.Parts(profile, modes);
+            var expected = node["parts"]!.AsArray().Select(p => (string)p!).ToList();
+            Assert.True(expected.SequenceEqual(parts.Select(p => p.Key)), name + ": " + string.Join(", ", parts.Select(p => p.Key)));
+            var running = parts.OfType<AppProfileSummary.Part.Mode>().FirstOrDefault()?.Running.Id;
+            Assert.True(running == (string?)node["runs"], name);
+            // The preferences the mode's prompt gets: the profile's own, trimmed.
+            Assert.True(GlobalSettings("standard", extraInstructions: "Global").Applying(profile).AppPreferences == (string)node["appPreferences"]!, name);
+        }
+        Assert.Equal("", GlobalSettings("standard").Applying(null).AppPreferences);
+    }
+
+    [Fact]
     public void StoredStrengthFollowsSharedCases()
     {
         foreach (var node in Cases()["stored"]!.AsArray())

@@ -76,7 +76,13 @@ public sealed record PolishOptions(
     /// text asks, through <see cref="CustomModePrompt"/>, instead of being cleaned up, answered, used as an edit or
     /// translated. Checked first.
     /// </summary>
-    string? CustomInstruction = null);
+    string? CustomInstruction = null,
+    /// <summary>
+    /// With <see cref="CustomInstruction"/>, the preferences of the app it's spoken in (WO-141: its profile's,
+    /// <see cref="DictationSettings.AppPreferences"/>), sent in the mode's prompt as data after the instruction; null or ""
+    /// sends none. Never logged.
+    /// </summary>
+    string? CustomAppPreferences = null);
 
 public static class ReasoningConfig
 {
@@ -234,7 +240,11 @@ public sealed partial class ApiClient
         // A custom mode's (WO-124): its own prompt, the instruction in it as data; Prompts isn't asked.
         if (options.CustomInstruction is { } instruction)
         {
-            return [CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard), CustomModePrompt.UserMessage(transcript)];
+            return
+            [
+                CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard, options.CustomAppPreferences),
+                CustomModePrompt.UserMessage(transcript),
+            ];
         }
         if (options.Relayout)
         {

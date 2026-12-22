@@ -101,6 +101,30 @@ import Testing
         #expect(globalSettings("standard").applying(nil).customMode(in: modes) == nil)
     }
 
+    @Test func summaryFollowsSharedCases() throws {
+        // WO-141: under a mode that runs, the summary names what runs; otherwise the clean-up's settings, as before.
+        let section = try Self.cases()["summary"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["available"] as! [Any]))
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 6)
+        for item in cases {
+            let name = item["name"] as! String
+            let profile = try decode(item["profile"]!)
+            let parts = AppProfileSummary.parts(profile, modes: modes)
+            #expect(parts.map(\.key) == item["parts"] as! [String], "\(name)")
+            let running = parts.compactMap { part -> String? in
+                if case let .mode(mode) = part { return mode.id }
+                return nil
+            }.first
+            #expect(running == item["runs"] as? String, "\(name)")
+            // The preferences the mode's prompt gets: the profile's own, trimmed.
+            #expect(globalSettings("standard", extraInstructions: "Global").applying(profile).appPreferences
+                    == item["appPreferences"] as! String, "\(name)")
+        }
+        #expect(globalSettings("standard").applying(nil).appPreferences == "")
+    }
+
     @Test func storedStrengthFollowsSharedCases() throws {
         for item in try Self.cases()["stored"] as! [[String: Any]] {
             let actual = PolishStrength.stored(enabled: item["enabled"] as? Bool, level: item["level"] as? String)

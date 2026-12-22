@@ -72,4 +72,24 @@ public class RowFitTests
             Assert.True(Math.Abs(RowFit.TileWidth((double)item["width"]!, columns) - (double)item["tile"]!) < 0.01, name);
         }
     }
+
+    /// <summary>WO-139: Home's activity grid, its weeks from the width, its square from the width and the height, 11 to 16.</summary>
+    [Fact]
+    public void ActivityGrid()
+    {
+        var cases = Cases()["activityGrid"]!.AsArray();
+        Assert.NotEmpty(cases);
+        Assert.Equal(11, RowFit.ActivityMinCell);
+        Assert.Equal(16, RowFit.ActivityMaxCell);
+        Assert.Equal(3, RowFit.ActivityGap);
+        foreach (var item in cases)
+        {
+            var name = (string)item!["name"]!;
+            var (weeks, cell) = RowFit.ActivityGrid((double)item["width"]!, (double)item["height"]!, (double)item["monthRow"]!);
+            Assert.True((int)item["weeks"]! == weeks, $"{name}: {weeks}");
+            Assert.True(Math.Abs(cell - (double)item["cell"]!) < 0.01, $"{name}: {cell}");
+            var ideal = RowFit.ActivityIdealHeight((double)item["width"]!, (double)item["monthRow"]!);
+            Assert.True(Math.Abs(ideal - (double)item["idealHeight"]!) < 0.01, $"{name}: {ideal}");
+        }
+    }
 }

@@ -76,6 +76,16 @@ import Testing
         let tile: Double
     }
 
+    struct ActivityCase: Decodable {
+        let name: String
+        let width: Double
+        let height: Double
+        let monthRow: Double
+        let weeks: Int
+        let cell: Double
+        let idealHeight: Double
+    }
+
     struct File: Decodable {
         let words: [WordCase]
         let need: [NeedCase]
@@ -85,6 +95,7 @@ import Testing
         let columns: [ColumnCase]
         let breaks: [BreakCase]
         let tileColumns: [TileCase]
+        let activityGrid: [ActivityCase]
     }
 
     /// testdata/row-fit-cases.json, shared with the Windows tests.
@@ -147,6 +158,22 @@ import Testing
             let columns = RowFit.tileColumns(width: item.width, count: item.count, minTile: item.minTile)
             #expect(columns == item.columns, "\(item.name)")
             #expect(abs(RowFit.tileWidth(width: item.width, columns: columns) - item.tile) < 0.01, "\(item.name)")
+        }
+    }
+
+    /// WO-139: Home's activity grid, its weeks from the width, its square from the width and the height, 11 to 16.
+    @Test func activityGrid() throws {
+        let file = try Self.cases()
+        #expect(!file.activityGrid.isEmpty)
+        #expect(RowFit.activityMinCell == 11)
+        #expect(RowFit.activityMaxCell == 16)
+        #expect(RowFit.activityGap == 3)
+        for item in file.activityGrid {
+            let fit = RowFit.activityGrid(width: item.width, height: item.height, monthRow: item.monthRow)
+            #expect(fit.weeks == item.weeks, "\(item.name)")
+            #expect(abs(fit.cell - item.cell) < 0.01, "\(item.name): \(fit.cell)")
+            #expect(abs(RowFit.activityIdealHeight(width: item.width, monthRow: item.monthRow) - item.idealHeight) < 0.01,
+                    "\(item.name)")
         }
     }
 }

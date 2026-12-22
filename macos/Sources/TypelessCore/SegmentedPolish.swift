@@ -478,7 +478,9 @@ public enum SegmentedPolish {
             // all when the first answer is used by then, or no slot is free. Nil when it wasn't sent.
             let aloneTask = Task { () async throws -> HedgedPolishResult? in
                 try await Task.sleep(nanoseconds: UInt64(SegmentedPolish.aloneDelay * 1_000_000_000))
-                guard entry.start() else { return nil }
+                // What it is billed at if it's cancelled once sent, worked out here and not when the part's answer is used:
+                // that builds the whole prompt, and the part's answer would wait for it.
+                guard entry.start(estimate: estimateAlone?(text)) else { return nil }
                 do {
                     let reply = try await polish(text, nil, nil)
                     entry.finish(reply)
@@ -498,12 +500,12 @@ public enum SegmentedPolish {
             }
             // The part is done with the request on its own (its first answer stands): cancelled, and billed as it ended.
             @Sendable func settle(_ outcome: PartOutcome) -> PartOutcome {
-                let (second, late) = entry.close()
+                let (second, late, estimate) = entry.close()
                 aloneTask.cancel()
                 var settled = outcome
                 switch RaceBilling.billed(second, usedAlone: false) {
                 case .answer: settled.raced = late
-                case .estimate: settled.racedCancelled = estimateAlone?(text)
+                case .estimate: settled.racedCancelled = estimate
                 case .none, .used: break
                 }
                 return settled
@@ -522,10 +524,10 @@ public enum SegmentedPolish {
                 }
                 // The first one failed: the part on its own, if that was sent and came back, or the first one's error.
                 guard let alone = try? await aloneAnswer() else {
-                    _ = entry.close()
+                    entry.close()
                     throw error
                 }
-                _ = entry.close()
+                entry.close()
                 progress.update(index, alone.result.text)
                 return PartOutcome(result: .success(alone), alone: true)
             }
@@ -534,13 +536,13 @@ public enum SegmentedPolish {
             }
             do {
                 let sent = try await aloneAnswer()
-                _ = entry.close()
+                entry.close()
                 // It found no slot: asked on its own now, as it would have been without the race.
                 guard let alone = sent else { return await again(text, around, index, answer) }
                 progress.update(index, alone.result.text)
                 return PartOutcome(result: .success(alone), alone: true, rejected: answer)
             } catch {
-                _ = entry.close()
+                entry.close()
                 // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
                 if Task.isCancelled || APIError.from(error) == .cancelled {
                     return PartOutcome(result: .failure(error), rejected: answer)

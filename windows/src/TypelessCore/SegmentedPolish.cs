@@ -527,7 +527,9 @@ public static class SegmentedPolish
             var aloneTask = Task.Run(async () =>
             {
                 await Task.Delay(AloneDelay, aloneCancel.Token).ConfigureAwait(false);
-                if (!entry.Start()) return null;
+                // What it is billed at if it's cancelled once sent, worked out here and not when the part's answer is used:
+                // that builds the whole prompt, and the part's answer would wait for it.
+                if (!entry.Start(estimateAlone?.Invoke(text))) return null;
                 try
                 {
                     var reply = await polish(text, null, null, aloneCancel.Token).ConfigureAwait(false);
@@ -588,11 +590,11 @@ public static class SegmentedPolish
                     }
                 }
                 // The first answer stands: the request on its own is billed as it ended.
-                var (second, late) = entry.Close();
+                var (second, late, estimate) = entry.Close();
                 return RaceBilling.BilledAs(second, usedAlone: false) switch
                 {
                     RaceBilling.Billed.Answer => new PartOutcome(answer, null, false, null, Raced: late),
-                    RaceBilling.Billed.Estimate => new PartOutcome(answer, null, false, null, RacedCancelled: estimateAlone?.Invoke(text)),
+                    RaceBilling.Billed.Estimate => new PartOutcome(answer, null, false, null, RacedCancelled: estimate),
                     _ => new PartOutcome(answer, null, false, null),
                 };
             }

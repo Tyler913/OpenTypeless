@@ -86,31 +86,41 @@ import Testing
 
     /// Ten parts against a provider that takes 1 s for every request: at most four requests on their own are out at
     /// once, and the dictation still lands in about one request's time, also when every first answer leans on the parts
-    /// around it and the parts without a slot are asked again after it. The ledger is the answers billed plus the
-    /// estimates.
+    /// around it and the parts without a slot are asked again after it (two requests' time). The ledger is the answers
+    /// billed plus the estimates. Counted in requests, not timed: on CI's Intel runner the whole test process stood still
+    /// for about 30 s while these ran (every test started then, the trivial ones too, took over 32 s), so a wall-clock
+    /// budget measured the runner. The Windows twin also times it (run.under).
     @Test(arguments: [false, true]) func tenPartsRaceAtMostFourAtOnce(leaning: Bool) async throws {
         let run = try #require(try Self.cases().runs.first)
         let transcript = Self.transcript(run.parts)
         #expect(SegmentedPolish.parts(of: transcript).count >= run.parts)
         let raced = RaceCount()
+        let rounds = Rounds()
         let latency = UInt64(run.latency * 1_000_000_000)
-        let start = ProcessInfo.processInfo.systemUptime
         let result = try await SegmentedPolish.runParts(transcript: transcript, polish: { part, surrounding, partial in
-            // Sent with nowhere to stream to: the request on its own a part races.
+            // Sent with nowhere to stream to: the request on its own a part races. On its own with somewhere to stream
+            // to: the part asked again after its first answer.
             let racing = surrounding == nil && partial == nil
+            let again = surrounding == nil && partial != nil
             if racing { raced.enter() }
             defer { if racing { raced.leave() } }
+            rounds.start(again: again)
             try await Task.sleep(nanoseconds: latency)
+            rounds.end(again: again)
             // Leaning on the part after it: the first answer copies its start.
             if leaning, let after = surrounding?.after {
                 return Self.answer(part + "另外，" + String(after.prefix(12)) + "部署脚本也改好了", input: part.utf16.count)
             }
             return Self.answer(part, input: part.utf16.count)
         }, sendsSurrounding: true, estimateAlone: { Self.estimate($0) })
-        let seconds = ProcessInfo.processInfo.systemUptime - start
         #expect(raced.peak <= run.limit, "\(raced.peak) at once")
         #expect(raced.sent <= run.limit, "\(raced.sent) sent")
-        #expect(seconds < run.under, "\(seconds) s")
+        // One request's time: no part is asked again. Leaning: the parts without a slot are, once, and nothing goes out after.
+        if leaning {
+            #expect(rounds.startedAfterAnAgain == 0, "\(rounds.startedAfterAnAgain) sent after a part asked again came back")
+        } else {
+            #expect(rounds.agains == 0, "\(rounds.agains) asked again")
+        }
         #expect(result.fallbacks.isEmpty)
         if !leaning {
             // Every request on its own that went out is billed: its answer, or an estimate once cancelled.
@@ -126,10 +136,18 @@ import Testing
 
     /// A request on its own that came back while the first answer was still on its way is billed, once.
     @Test func unusedSecondAnswerIsBilledOnce() async throws {
+        // The first answer comes back only once the part's request on its own has (and a moment after it), not after a
+        // set time: on a busy runner the one on its own could go out late, and then never at all.
+        let back = Returned()
         let result = try await SegmentedPolish.runParts(transcript: Self.transcript(3), polish: { part, surrounding, _ in
-            // On its own it goes out 0.1 s later and is back 0.05 s after that, well before the first.
-            try await Task.sleep(nanoseconds: surrounding == nil ? 50_000_000 : 600_000_000)
-            return Self.answer(surrounding == nil ? "alone: " + part : part)
+            if surrounding == nil {
+                back.add(part)
+                return Self.answer("alone: " + part)
+            }
+            let came = await back.wait(for: part, seconds: 10)
+            #expect(came, "the request on its own never came back")
+            try await Task.sleep(nanoseconds: 100_000_000)
+            return Self.answer(part)
         }, sendsSurrounding: true, estimateAlone: { Self.estimate($0) })
         #expect(result.fallbacks.isEmpty)
         for part in result.parts {
@@ -176,4 +194,42 @@ private final class RaceCount: @unchecked Sendable {
     func leave() { lock.withLock { now -= 1 } }
     var peak: Int { lock.withLock { most } }
     var sent: Int { lock.withLock { total } }
+}
+
+/// When requests went out and came back, in requests rather than seconds (see `tenPartsRaceAtMostFourAtOnce`): how many
+/// parts were asked again after their first answer, and how many requests went out after one of those came back.
+private final class Rounds: @unchecked Sendable {
+    private let lock = NSLock()
+    private var againsBack = 0
+    private var againsSent = 0
+    private var late = 0
+
+    func start(again: Bool) {
+        lock.withLock {
+            if self.againsBack > 0 { self.late += 1 }
+            if again { self.againsSent += 1 }
+        }
+    }
+    func end(again: Bool) { lock.withLock { if again { self.againsBack += 1 } } }
+    var agains: Int { lock.withLock { self.againsSent } }
+    var startedAfterAnAgain: Int { lock.withLock { self.late } }
+}
+
+/// The parts whose request on its own came back.
+private final class Returned: @unchecked Sendable {
+    private let lock = NSLock()
+    private var parts: Set<String> = []
+
+    func add(_ part: String) { _ = lock.withLock { self.parts.insert(part) } }
+    func contains(_ part: String) -> Bool { lock.withLock { self.parts.contains(part) } }
+
+    /// Whether `part`'s request on its own came back within `seconds`.
+    func wait(for part: String, seconds: Double) async -> Bool {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        while !contains(part) {
+            if ProcessInfo.processInfo.systemUptime > deadline { return false }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
+        return true
+    }
 }

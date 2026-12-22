@@ -111,9 +111,37 @@ public class RaceBillingTests
     }
 
     /// <summary>
+    /// When requests went out and came back, in requests rather than seconds (see <see cref="TenPartsRaceAtMostFourAtOnce"/>):
+    /// how many parts were asked again after their first answer, and how many requests went out after one of those came back.
+    /// </summary>
+    private sealed class Rounds
+    {
+        private readonly object _lock = new();
+        private int _againsBack;
+        private int _againsSent;
+        private int _late;
+        public void Start(bool again)
+        {
+            lock (_lock)
+            {
+                if (_againsBack > 0) _late++;
+                if (again) _againsSent++;
+            }
+        }
+        public void End(bool again)
+        {
+            lock (_lock) if (again) _againsBack++;
+        }
+        public int Agains { get { lock (_lock) return _againsSent; } }
+        public int StartedAfterAnAgain { get { lock (_lock) return _late; } }
+    }
+
+    /// <summary>
     /// Ten parts against a provider that takes 1 s for every request: at most four requests on their own are out at once,
     /// and the dictation still lands in about one request's time, also when every first answer leans on the parts around
-    /// it and the parts without a slot are asked again after it. The ledger is the answers billed plus the estimates.
+    /// it and the parts without a slot are asked again after it (two requests' time). The ledger is the answers billed plus
+    /// the estimates. Counted in requests as on macOS (where a stalled Intel runner made a wall-clock budget measure the
+    /// runner), and here also timed when no first answer leans.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -126,14 +154,20 @@ public class RaceBillingTests
         var transcript = Transcript(count);
         Assert.True(SegmentedPolish.Parts(transcript).Count >= count);
         var raced = new Concurrency();
+        var rounds = new Rounds();
         var clock = Stopwatch.StartNew();
         var result = await SegmentedPolish.RunParts(transcript, async (part, surrounding, partial, token) =>
         {
+            // Sent with nowhere to stream to: the request on its own a part races. On its own with somewhere to stream to:
+            // the part asked again after its first answer.
             var racing = surrounding is null && partial is null;
+            var again = surrounding is null && partial is not null;
             if (racing) raced.Enter();
+            rounds.Start(again);
             try
             {
                 await Task.Delay(latency, token);
+                rounds.End(again);
             }
             finally
             {
@@ -146,7 +180,11 @@ public class RaceBillingTests
         var seconds = clock.Elapsed.TotalSeconds;
         Assert.True(raced.Peak <= (int)run["limit"]!, $"{raced.Peak} at once");
         Assert.True(raced.Sent <= (int)run["limit"]!, $"{raced.Sent} sent");
-        Assert.True(seconds < (double)run["under"]!, $"{seconds:0.00} s");
+        // One request's time: no part is asked again. Leaning: the parts without a slot are, once, and nothing goes out after.
+        if (leaning) Assert.True(rounds.StartedAfterAnAgain == 0, $"{rounds.StartedAfterAnAgain} sent after a part asked again came back");
+        else Assert.True(rounds.Agains == 0, $"{rounds.Agains} asked again");
+        // Timed only in one request's time: two requests' time (about 2.0 s) took up to 2.7 s here beside the other tests.
+        if (!leaning) Assert.True(seconds < (double)run["under"]!, $"{seconds:0.00} s");
         Assert.Empty(result.Fallbacks);
         if (!leaning)
         {
@@ -166,11 +204,21 @@ public class RaceBillingTests
     public async Task UnusedSecondAnswerIsBilledOnce()
     {
         var transcript = Transcript(3);
+        // The first answer comes back only once the part's request on its own has (and a moment after it), not after a set
+        // time: on a busy runner the one on its own could go out late, and then never at all. As macOS.
+        var back = new ConcurrentDictionary<string, bool>();
         var result = await SegmentedPolish.RunParts(transcript, async (part, surrounding, _, token) =>
         {
-            // On its own it goes out 0.1 s later and is back 0.05 s after that, well before the first.
-            await Task.Delay(TimeSpan.FromSeconds(surrounding is null ? 0.05 : 0.6), token);
-            return Answer(surrounding is null ? "alone: " + part : part);
+            if (surrounding is null)
+            {
+                back[part] = true;
+                return Answer("alone: " + part);
+            }
+            var deadline = Stopwatch.StartNew();
+            while (!back.ContainsKey(part) && deadline.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(10, token);
+            Assert.True(back.ContainsKey(part), "the request on its own never came back");
+            await Task.Delay(TimeSpan.FromSeconds(0.1), token);
+            return Answer(part);
         }, sendsSurrounding: true, estimateAlone: Estimate);
         Assert.Empty(result.Fallbacks);
         Assert.All(result.Parts, p =>

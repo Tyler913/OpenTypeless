@@ -97,9 +97,9 @@ public final class RaceSlots: @unchecked Sendable {
     public var peak: Int { lock.withLock { most } }
 }
 
-/// A part's second request, as the part sees it: whether it went out, what came back, and, once the part is done with
-/// it (`close`), what becomes of it. Nothing is sent after `close`, and an answer that comes back after it is not the
-/// part's to bill: it was billed at the estimate.
+/// A part's second request, as the part sees it: whether it went out (with what it is billed at if it is cancelled), what
+/// came back, and, once the part is done with it (`close`), what becomes of it. Nothing is sent after `close`, and an
+/// answer that comes back after it is not the part's to bill: it was billed at the estimate.
 final class RaceEntry: @unchecked Sendable {
     private let lock = NSLock()
     private let slots: RaceSlots?
@@ -107,15 +107,18 @@ final class RaceEntry: @unchecked Sendable {
     private var sent = false
     private var finished = false
     private var answer: HedgedPolishResult?
+    private var estimate: CancelledPolish?
 
     init(slots: RaceSlots?) { self.slots = slots }
 
     /// Whether the request may go out now: the part isn't done with it, and a slot is free (which it then holds until
-    /// `finish`).
-    func start() -> Bool {
+    /// `finish`). `estimate`: what it is billed at if it is cancelled, worked out by the request's own task before it goes
+    /// out, so the part's answer never waits for it.
+    func start(estimate: CancelledPolish? = nil) -> Bool {
         lock.withLock {
             guard !closed, slots?.take() ?? true else { return false }
             sent = true
+            self.estimate = estimate
             return true
         }
     }
@@ -129,13 +132,15 @@ final class RaceEntry: @unchecked Sendable {
         slots?.release()
     }
 
-    /// The part is done with it: what became of it, with its answer when one came back.
-    func close() -> (second: RaceBilling.Second, answer: HedgedPolishResult?) {
+    /// The part is done with it: what became of it, with its answer when one came back, and its estimate when it was
+    /// still out.
+    @discardableResult
+    func close() -> (second: RaceBilling.Second, answer: HedgedPolishResult?, estimate: CancelledPolish?) {
         lock.withLock {
             closed = true
-            if let answer { return (.answered, answer) }
-            if !sent { return (.notSent, nil) }
-            return (finished ? .failed : .inFlight, nil)
+            if let answer { return (.answered, answer, nil) }
+            if !sent { return (.notSent, nil, nil) }
+            return finished ? (.failed, nil, nil) : (.inFlight, nil, estimate)
         }
     }
 }

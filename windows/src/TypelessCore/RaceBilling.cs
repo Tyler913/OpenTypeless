@@ -126,14 +126,20 @@ internal sealed class RaceEntry(RaceSlots? slots)
     private bool _sent;
     private bool _finished;
     private HedgedPolishResult? _answer;
+    private CancelledPolish? _estimate;
 
-    /// <summary>Whether the request may go out now: the part isn't done with it, and a slot is free (held until <see cref="Finish"/>).</summary>
-    public bool Start()
+    /// <summary>
+    /// Whether the request may go out now: the part isn't done with it, and a slot is free (held until <see cref="Finish"/>).
+    /// <paramref name="estimate"/>: what it is billed at if it is cancelled, worked out by the request's own task before it
+    /// goes out, so the part's answer never waits for it.
+    /// </summary>
+    public bool Start(CancelledPolish? estimate = null)
     {
         lock (_lock)
         {
             if (_closed || !(slots?.Take() ?? true)) return false;
             _sent = true;
+            _estimate = estimate;
             return true;
         }
     }
@@ -149,15 +155,15 @@ internal sealed class RaceEntry(RaceSlots? slots)
         slots?.Release();
     }
 
-    /// <summary>The part is done with it: what became of it, with its answer when one came back.</summary>
-    public (RaceBilling.Second Second, HedgedPolishResult? Answer) Close()
+    /// <summary>The part is done with it: what became of it, with its answer when one came back, and its estimate when it was still out.</summary>
+    public (RaceBilling.Second Second, HedgedPolishResult? Answer, CancelledPolish? Estimate) Close()
     {
         lock (_lock)
         {
             _closed = true;
-            if (_answer != null) return (RaceBilling.Second.Answered, _answer);
-            if (!_sent) return (RaceBilling.Second.NotSent, null);
-            return (_finished ? RaceBilling.Second.Failed : RaceBilling.Second.InFlight, null);
+            if (_answer != null) return (RaceBilling.Second.Answered, _answer, null);
+            if (!_sent) return (RaceBilling.Second.NotSent, null, null);
+            return _finished ? (RaceBilling.Second.Failed, null, null) : (RaceBilling.Second.InFlight, null, _estimate);
         }
     }
 }

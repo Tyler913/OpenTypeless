@@ -67,6 +67,15 @@ import Testing
         let breaks: Bool
     }
 
+    struct TileCase: Decodable {
+        let name: String
+        let width: Double
+        let count: Int
+        let minTile: Double
+        let columns: Int
+        let tile: Double
+    }
+
     struct File: Decodable {
         let words: [WordCase]
         let need: [NeedCase]
@@ -75,6 +84,7 @@ import Testing
         let familyStacks: [FamilyCase]
         let columns: [ColumnCase]
         let breaks: [BreakCase]
+        let tileColumns: [TileCase]
     }
 
     /// testdata/row-fit-cases.json, shared with the Windows tests.
@@ -124,5 +134,19 @@ import Testing
             #expect(RowFit.breaksWord(word: item.word, lineWidth: item.line) == item.breaks, "\(item.name)")
         }
         #expect(!RowFit.stacks(width: .infinity, lead: 0, trailing: 400, need: 120))
+    }
+
+    /// WO-132: Home's tiles, at most 4 across, full rows first, each a column's share of the whole width.
+    @Test func tileColumns() throws {
+        let file = try Self.cases()
+        #expect(!file.tileColumns.isEmpty)
+        #expect(RowFit.tileMostColumns == 4)
+        #expect(RowFit.tileGap == 16)
+        #expect(RowFit.tileNarrow == 760)
+        for item in file.tileColumns {
+            let columns = RowFit.tileColumns(width: item.width, count: item.count, minTile: item.minTile)
+            #expect(columns == item.columns, "\(item.name)")
+            #expect(abs(RowFit.tileWidth(width: item.width, columns: columns) - item.tile) < 0.01, "\(item.name)")
+        }
     }
 }

@@ -501,50 +501,22 @@ struct GoldenRow: Layout {
     }
 }
 
-/// The tiles all side by side, or in fewer columns that fill every row (six: 6, 3, then 2 across; WO-98) when all across
-/// would make a tile narrower than `minCell` (WO-63: a mode title that two lines can't hold), two across under
-/// `PageFrame.narrow`; each row as tall as its tallest, 16 apart. Windows: `HomePage.TileColumns`.
+/// The tiles side by side in as many columns as fit, at most `RowFit.tileMostColumns` (WO-132), full rows first (six:
+/// 3 across; eight or twelve: 4), none narrower than `minCell` more than two across (WO-63: a mode title that two lines
+/// can't hold), two across under `PageFrame.narrow`; each row as tall as its tallest, 16 apart. The columns share the whole
+/// width, so the grid always runs to the column's right edge, as the cards above it do (3.18.0 capped the tiles at 320
+/// and left a hole at wide). Windows: `HomePage.TileGrid`, and both count with `RowFit.tileColumns`.
 private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
     /// The narrowest a tile may be more than two across; 0 for no floor.
     var minCell: CGFloat = 0
-    /// The widest a tile may be (WO-125, 16b's item 7): past it, the grid keeps its tiles at this width, from the
-    /// column's left edge. Infinity for no cap.
-    var maxCell: CGFloat = .infinity
-
-    /// Home's cap on a mode tile's width (WO-125); Windows: `HomePage.TileMaxWidth`.
-    static let widest: CGFloat = 320
 
     private func columns(_ width: CGFloat, count: Int) -> Int {
-        guard count > 2, width >= PageFrame.narrow else { return max(1, min(2, count)) }
-        // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
-        if count <= 6 {
-            for columns in stride(from: count, through: 3, by: -1) where count % columns == 0 {
-                if minCell <= 0 || rawCell(width, columns: columns) >= minCell { return columns }
-            }
-            return 2
-        }
-        // With the speaker's own modes (WO-125: 7 to 12 tiles), 6, 4 or 3 across, a row short only at three: 12 → 6, 4,
-        // 3; 8 → 4, 3; the others 3.
-        for columns in [6, 4, 3] where count % columns == 0 || columns == 3 {
-            if minCell <= 0 || rawCell(width, columns: columns) >= minCell { return columns }
-        }
-        return 2
-    }
-
-    /// The width a tile would have with `columns` across the whole width.
-    private func rawCell(_ width: CGFloat, columns: Int) -> CGFloat {
-        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
+        RowFit.tileColumns(width: Double(width), count: count, minTile: Double(minCell))
     }
 
     private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
-        min(maxCell, rawCell(width, columns: columns))
-    }
-
-    /// Where the first column starts: the column's left edge, under the "Modes" header, also once the tiles are capped
-    /// (3.18.0's first pictures: centred, the grid stood apart from its header and the cards above).
-    private func inset(_ width: CGFloat, columns: Int) -> CGFloat {
-        0
+        max(0, (width - spacing * CGFloat(columns - 1)) / CGFloat(columns))
     }
 
     private func rowHeights(width: CGFloat, subviews: Subviews) -> [CGFloat] {
@@ -571,7 +543,7 @@ private struct TileGrid: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let count = columns(bounds.width, count: subviews.count)
         let cell = cellWidth(bounds.width, columns: count)
-        let left = bounds.minX + inset(bounds.width, columns: count)
+        let left = bounds.minX
         let heights = rowHeights(width: bounds.width, subviews: subviews)
         var y = bounds.minY
         for index in subviews.indices {
@@ -909,7 +881,7 @@ private struct ModesRow: View {
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid(minCell: minCell, maxCell: max(TileGrid.widest, minCell)) {
+            TileGrid(minCell: minCell) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {

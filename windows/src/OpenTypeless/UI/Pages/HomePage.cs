@@ -713,39 +713,21 @@ public sealed class HomePage : PageBase
     // MARK: Stat tiles
 
     /// <summary>
-    /// The tiles all side by side, or in fewer columns that fill every row (six: 6, 3, then 2 across; WO-98) when all
-    /// across would make a tile narrower than <paramref name="minCell"/> (WO-63: a mode title two lines can't hold), two
-    /// across where the page is narrower than <see cref="NarrowWidth"/>; 16 apart, each row as tall as its tallest. As
-    /// macOS' TileGrid.
+    /// The tiles side by side in as many columns as fit, at most <see cref="RowFit.TileMostColumns"/> (WO-132), full rows
+    /// first (six: 3 across; eight or twelve: 4), none narrower than <paramref name="minCell"/> more than two across (WO-63:
+    /// a mode title two lines can't hold), two across where the page is narrower than <see cref="NarrowWidth"/>; 16
+    /// apart, each row as tall as its tallest. As macOS' TileGrid; both count with <see cref="RowFit.TileColumns"/>.
     /// </summary>
-    internal static int TileColumns(int count, double width, double minCell)
-    {
-        if (count <= 2 || width < NarrowWidth) return Math.Max(1, Math.Min(2, count));
-        if (count <= 6)
-        {
-            // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
-            for (var columns = count; columns >= 3; columns--)
-            {
-                if (count % columns != 0) continue;
-                if (minCell <= 0 || (width - Space.L * (columns - 1)) / columns >= minCell) return columns;
-            }
-            return 2;
-        }
-        // With the speaker's own modes (WO-125: 7 to 12 tiles), 6, 4 or 3 across, a row short only at three: 12 → 6, 4, 3;
-        // 8 → 4, 3; the others 3. As macOS' TileGrid.
-        foreach (var columns in new[] { 6, 4, 3 })
-        {
-            if (count % columns != 0 && columns != 3) continue;
-            if (minCell <= 0 || (width - Space.L * (columns - 1)) / columns >= minCell) return columns;
-        }
-        return 2;
-    }
+    internal static int TileColumns(int count, double width, double minCell) => RowFit.TileColumns(width, count, minCell);
 
-    /// <summary>The tiles in <see cref="TileColumns"/> columns, laid out again as the page's width changes.</summary>
-    /// <summary>Home's cap on a mode tile's width (WO-125, 16b's item 7): past it, the grid keeps to the column's left edge. As macOS' <c>TileGrid.widest</c>.</summary>
-    internal const double TileMaxWidth = 320;
-
-    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0, double maxCell = double.PositiveInfinity)
+    /// <summary>
+    /// The tiles in <see cref="TileColumns"/> equal star columns, laid out again as the page's width changes. The columns
+    /// share the whole width, so the grid always runs to the column's right edge, as the cards above it do (3.18.0 capped
+    /// the tiles at 320 and left a hole at wide). With a <paramref name="holder"/> (the panel the grid is put in), the
+    /// grid's Width is the holder's and its columns are counted from it (WO-132): a grid measured from its own width took
+    /// its star columns' content widths (237, 250 and 304 in 3.18.0).
+    /// </summary>
+    private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0, FrameworkElement? holder = null)
     {
         var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L };
         foreach (var tile in tiles) grid.Children.Add(tile);
@@ -756,13 +738,6 @@ public sealed class HomePage : PageBase
             var columns = TileColumns(tiles.Count, width, minCell);
             if (columns == shown) return;
             shown = columns;
-            if (!double.IsPositiveInfinity(maxCell))
-            {
-                // The tiles at most maxCell wide, the grid on the column's left edge under the "Modes" header where the
-                // column is wider (3.18.0's first pictures: centred, it stood apart from its header and the cards).
-                grid.MaxWidth = maxCell * columns + Space.L * (columns - 1);
-                grid.HorizontalAlignment = HorizontalAlignment.Left;
-            }
             grid.ColumnDefinitions.Clear();
             grid.RowDefinitions.Clear();
             for (var c = 0; c < columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -774,7 +749,22 @@ public sealed class HomePage : PageBase
             }
         }
         Lay(startWidth > 0 ? startWidth : NarrowWidth);
-        grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+        if (holder is null)
+        {
+            grid.SizeChanged += (_, e) => Lay(e.NewSize.Width);
+            return grid;
+        }
+        // The holder is stretched across the page's column, so its width is the column's, never the grid's content's:
+        // setting the grid's Width from it can't loop.
+        void Hold(double width)
+        {
+            if (width <= 0) return;
+            var inner = Math.Max(0, width - grid.Margin.Left - grid.Margin.Right);
+            if (double.IsNaN(grid.Width) || Math.Abs(grid.Width - inner) > 0.5) grid.Width = inner;
+            Lay(inner);
+        }
+        holder.SizeChanged += (_, e) => Hold(e.NewSize.Width);
+        if (startWidth > 0) Hold(startWidth);
         return grid;
     }
 
@@ -1123,11 +1113,9 @@ public sealed class HomePage : PageBase
         }
         var minCell = ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()).Concat(custom.Select(m => m.Name)),
                                         HomeModes.All.Select(ModeCaption).Concat(custom.Select(CustomCaption)));
-        var row = new StackPanel
-        {
-            Spacing = Space.S,
-            Children = { caption, TileGrid(tiles, Body.ActualWidth, minCell, Math.Max(TileMaxWidth, minCell)) },
-        };
+        var row = new StackPanel { Spacing = Space.S };
+        row.Children.Add(caption);
+        row.Children.Add(TileGrid(tiles, Body.ActualWidth, minCell, holder: row));
         if (legend) row.Children.Add(LegendLine());
         return row;
     }

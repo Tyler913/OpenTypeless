@@ -34,7 +34,7 @@ enum Onboarding {
         }
     }
 
-    /// The providers offered, recommended first. Each of them does both steps; the rest are in Settings → Providers.
+    /// The providers offered, recommended first. Each of them does both steps; the rest are in Settings → AI providers.
     static let providers: [ProviderID] = [.openrouter, .openai, .groq, .siliconflow]
 
     /// The provider's own defaults, the same ones Settings starts from (with an OpenRouter key: Microsoft
@@ -605,7 +605,7 @@ private struct ModelSummary: View {
                 CardDivider(inset: Self.textInset)
                 row(icon: "text.badge.checkmark", title: L("文字整理", "Clean-up"), model: models.chat)
             }
-            Text(L("之后可以随时在「设置 → 模型」里更换。", "You can change them any time in Settings → Models."))
+            Text(L("之后可以随时在「设置 → AI 服务商」里更换。", "You can change them any time in Settings → AI providers."))
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, Space.xs)

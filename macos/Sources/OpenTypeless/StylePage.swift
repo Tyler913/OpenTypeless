@@ -8,8 +8,13 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
+/// Two pages (WO-100; one Vocabulary & Style page before): Words, the names to spell right, what it learned and the
+/// snippets; and Style, how clean-up writes. One column each (WO-101). As Windows' `StylePage`.
 struct StylePage: View {
+    enum Part { case words, style }
+
     @ObservedObject var settings: AppSettings
+    let part: Part
     /// An imported file's terms (and, from another app, snippets), waiting for the user to confirm what it adds.
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
@@ -18,9 +23,10 @@ struct StylePage: View {
     /// It outlives the page: leaving it doesn't end an Undo, only its time does (`UndoFootModel`).
     @ObservedObject private var undo: UndoFootModel
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, part: Part) {
         self.settings = settings
-        // The `crowded-<lang>-style-undo.png` snapshot shows the foot after one removal.
+        self.part = part
+        // The `crowded-<lang>-words-undo.png` snapshot shows the foot after one removal.
         undo = UISnapshots.undoSample.map { UndoFootModel(sample: UndoNotes.removed($0.name), in: $0.list) } ?? .style
     }
 
@@ -38,12 +44,13 @@ struct StylePage: View {
     }
 
     var body: some View {
-        // Round 11: a quiet sheet in two columns. Left, the words: Vocabulary (an add field at the top, the terms as rows,
-        // import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up strength with
-        // what it does to one sentence, Writing style, Clean-up preferences, Translation. One column below
-        // `Sheet.twoColumnsFrom`, left first.
-        PageScaffold(page: .style, wide: true) {
-            SheetColumns {
+        // WO-100/101: one column each. Words: Vocabulary (an add field at the top, the terms as rows, import and export),
+        // Spelling and what it learned, Snippets. Style: the clean-up strength with what it does to one sentence, Writing
+        // style, Clean-up preferences. Translation is a mode on Keys & modes.
+        Group {
+            switch part {
+            case .words:
+                PageScaffold(page: .words) {
                 CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                     "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
@@ -55,7 +62,9 @@ struct StylePage: View {
                                     "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident.")) {
                     SnippetList(settings: settings, undo: undo)
                 }
-            } right: {
+                }
+            case .style:
+                PageScaffold(page: .style) {
                 StrengthSection(settings: settings)
                 StyleSection(settings: settings)
                 CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
@@ -69,7 +78,7 @@ struct StylePage: View {
                     }
                     .padding(.vertical, Space.m)
                 }
-                TranslationSection(settings: settings)
+                }
             }
         }
         .undoFootKeys(undo)
@@ -422,7 +431,7 @@ private struct StrengthSection: View {
 
 /// Translation mode: on or off, the language dictations are translated into, and the key that switches a recording to
 /// translation while the dictation shortcut is held.
-private struct TranslationSection: View {
+struct TranslationSection: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {

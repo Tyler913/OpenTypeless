@@ -8,11 +8,12 @@ import UniformTypeIdentifiers
 
 // MARK: - Models
 
-/// The Models page as a quiet sheet of one column (round 11 §4): a section for each step of the pipeline, speech to text
-/// then clean-up, each led by the model it uses (the provider's mark, the model's short name, the provider and its price
+/// The two steps on top of AI providers (WO-100; the Models page before), in one column (round 11 §4): a section for each
+/// step of the pipeline, speech to text then clean-up, each led by the model it uses (the provider's mark, the model's short name, the provider and its price
 /// under it, Change opening the picker), then the step's few everyday settings, and everything else (hosts, prices to
 /// enter, backups, offline recognition) folded under the step's More options. The providers the steps use without a key
-/// are one flat warning above the steps, with Add key; spending is the last section.
+/// are one flat warning above the steps, with Add key. Spending (`SpendLimitSection`) is the page's last section, after the
+/// providers (`AIProvidersPage`).
 struct ModelsPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
@@ -37,30 +38,19 @@ struct ModelsPage: View {
     private var polishMoreShown: Bool { polishMoreOpen ?? false }
 
     var body: some View {
-        // 3.0: two columns on a wide window, speech to text and the spending limit on the left, clean-up on the right;
-        // one column, in that order with clean-up second, below `Sheet.twoColumnsFrom`.
-        PageScaffold(page: .models, wide: true) {
-            // The page's one quiet action (round 11 §1): the keys are another page's.
-            Button(Self.keysLink) { navigation.page = .providers }
-                .buttonStyle(SheetLinkButtonStyle(style: .body))
-        } content: {
+        // WO-100/101: one column, speech to text then clean-up, on AI providers above the providers themselves.
+        VStack(alignment: .leading, spacing: Space.xl) {
             // The providers the steps use with no key yet: one flat warning naming them all, above the steps, its Add key
             // landing on the first (round 11a M6: one hairline box, not one per provider).
             if let first = missingKeys.first {
                 Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: Self.missingKeysLine(missingKeys)) {
                     Button(missingKeys.count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key")) {
-                        navigation.land(on: SettingsAnchor(page: .providers, section: first.displayName, scrollID: first.id))
+                        navigation.land(on: SettingsAnchor(page: .ai, section: first.displayName, scrollID: first.id))
                     }
                 }
             }
-            // Spending under Clean-up, its natural home, on both apps (WO-63: balanced by measured height it closed
-            // under Clean-up here and under Speech to text on Windows).
-            SheetColumns {
-                speechSection
-            } right: {
-                cleanUpSection
-                SpendLimitSection(settings: settings)
-            }
+            speechSection
+            cleanUpSection
         }
         .task(id: "\(settings.sttProvider.rawValue)|\(settings.apiKey(for: settings.sttProvider).count)") {
             sttModels = await loadModels(settings.sttProvider, speech: true)
@@ -233,8 +223,8 @@ struct ModelsPage: View {
     private var cleanUpSection: some View {
         // What clean-up does and where its strength lives, as Speech to text's ⓘ says how it transcribes (round 13a).
         CardSection(title: Self.cleanUpTitle,
-                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「词汇与风格」页设置；某个应用还可以在「应用」页单独设置。",
-                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Vocabulary & Style; an app can have its own on the Apps page.")) {
+                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「风格」页设置；某个应用还可以在「应用」页单独设置。",
+                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.")) {
             // The model stays in view while clean-up is off (keeping its value), and says so under its name.
             StepRow(landingRow: Self.modelTitle,
                     name: Self.shortName(settings.polishModel, settings.polishProvider),
@@ -321,7 +311,6 @@ struct ModelsPage: View {
     static var modelTitle: String { L("模型", "Model") }
     static var moreTitle: String { L("更多选项", "More options") }
     static var backupTitle: String { L("太慢或失败时用备用", "Backup when slow or failing") }
-    static var keysLink: String { L("API Key 在「服务商」页", "API keys are in Providers") }
 
     /// Under a step's model: its provider, then its price when one is known (OpenRouter's live one for a clean-up model,
     /// or the one entered for another provider's).
@@ -421,7 +410,7 @@ struct ModelsPage: View {
 
     /// Opens the fold a landing's row is in: a search result inside a closed fold shows its row.
     private func openForLanding() {
-        guard let anchor = navigation.landing?.anchor, anchor.page == .models, let row = anchor.row else { return }
+        guard let anchor = navigation.landing?.anchor, anchor.page == .ai, let row = anchor.row else { return }
         if anchor.section == Self.speechTitle, Self.sttMoreRows.contains(row) { sttMoreOpen = true }
         if anchor.section == Self.cleanUpTitle, Self.polishMoreRows.contains(row) { polishMoreOpen = true }
     }
@@ -884,7 +873,7 @@ private struct PriceRow: View {
 
 /// The monthly spending limit: off by default; when on, a reminder in the capsule as this month's spend nears it and
 /// when it reaches it (see `SpendLimit`). It never stops a dictation.
-private struct SpendLimitSection: View {
+struct SpendLimitSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var usage = UsageStore.shared
 

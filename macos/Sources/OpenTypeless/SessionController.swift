@@ -541,12 +541,12 @@ final class SessionController: ObservableObject {
     }
 
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
-    /// opens on General › Microphone.
+    /// opens on Recording & text › Microphone.
     private func changeMicrophone() {
         AppLog.info("hud", "no-sound notice: Change")
         escapePressed()
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
-            "page": "general", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
+            "page": "recording", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
         ])
     }
 
@@ -622,7 +622,7 @@ final class SessionController: ObservableObject {
         guard settings.speechReady else {
             note("not started — speech-to-text provider not configured")
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
-            NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "providers"])
+            NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "ai"])
             return
         }
         guard Permissions.microphoneGranted else {
@@ -2479,14 +2479,15 @@ final class SessionController: ObservableObject {
     // MARK: - Links
 
     /// What an opentypeless:// link asks for (see `AppLink`), from Shortcuts, a launcher, a script or a web page.
-    func open(_ link: AppLink) {
+    /// `settingsPage` is the page a settings link names (?page=, old page names too), if any.
+    func open(_ link: AppLink, settingsPage: String? = nil) {
         note("link → \(link)")
         // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
         // any web page can offer a link, and paste-last would put the last dictation into that page.
         if link.needsPermission, !settings.linksStartDictation {
             hud.show(.error(link.opensMicrophone
-                            ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
-                            : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")),
+                            ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
+                            : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")),
                      autoHideAfter: 3)
             return
         }
@@ -2494,7 +2495,8 @@ final class SessionController: ObservableObject {
         case .scratchpad:
             ScratchpadWindowController.shared.show()
         case .settings:
-            NotificationCenter.default.post(name: .openSettings, object: nil)
+            NotificationCenter.default.post(name: .openSettings, object: nil,
+                                            userInfo: settingsPage.map { ["page": $0] as [AnyHashable: Any] })
         case .cancel:
             escapePressed()
         case .stop:

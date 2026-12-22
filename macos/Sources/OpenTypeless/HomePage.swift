@@ -97,7 +97,7 @@ struct HomePage: View {
             Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning,
                    text: L("有 \(all.unpriced) 次请求的模型没有价格，没有计入花费。",
                            "\(all.unpriced) requests used a model with no price, so they aren't in the spend.")) {
-                Button(L("设置价格", "Set prices")) { navigation.page = .models }.controlSize(.small)
+                Button(L("设置价格", "Set prices")) { navigation.page = .ai }.controlSize(.small)
             }
         }
     }
@@ -137,8 +137,8 @@ struct HomePage: View {
     private var spendHelp: String {
         let catalog = prices.catalog
         let updated = catalog.isEmpty ? L("还没有下载", "not downloaded yet") : catalog.fetchedAt.shortStamp
-        return L("OpenRouter 按每次请求实际扣费计算（价格表更新于 \(updated)）。其他服务商按你在「模型」里填写的价格计算。",
-                 "OpenRouter requests count what OpenRouter billed for them (price list updated \(updated)). Other providers use the prices you set under Models.")
+        return L("OpenRouter 按每次请求实际扣费计算（价格表更新于 \(updated)）。其他服务商按你在「AI 服务商」里填写的价格计算。",
+                 "OpenRouter requests count what OpenRouter billed for them (price list updated \(updated)). Other providers use the prices you set under AI providers.")
     }
 }
 
@@ -170,21 +170,21 @@ struct SetupIssue: Identifiable {
         if !settings.speechReady {
             let provider = settings.sttProvider
             issues.append(SetupIssue(text: L("还没有配置 \(provider.displayName) 的 API Key", "No API key for \(provider.displayName)"),
-                                     page: .providers,
-                                     // The card, by the identity Providers lists it with (`ProviderID.id`).
-                                     anchor: SettingsAnchor(page: .providers, section: provider.displayName, scrollID: provider.id),
+                                     page: .ai,
+                                     // The card, by the identity AI providers lists it with (`ProviderID.id`).
+                                     anchor: SettingsAnchor(page: .ai, section: provider.displayName, scrollID: provider.id),
                                      kind: .apiKey))
         }
         let permissionsSection = L("权限", "Permissions")
         if !permissions.accessibilityGranted {
-            issues.append(SetupIssue(text: L("需要辅助功能权限", "Accessibility permission needed"), page: .general,
-                                     anchor: SettingsAnchor(page: .general, section: permissionsSection,
+            issues.append(SetupIssue(text: L("需要辅助功能权限", "Accessibility permission needed"), page: .recording,
+                                     anchor: SettingsAnchor(page: .recording, section: permissionsSection,
                                                             row: L("辅助功能", "Accessibility")),
                                      kind: .accessibility))
         }
         if !permissions.microphoneGranted {
-            issues.append(SetupIssue(text: L("需要麦克风权限", "Microphone permission needed"), page: .general,
-                                     anchor: SettingsAnchor(page: .general, section: permissionsSection,
+            issues.append(SetupIssue(text: L("需要麦克风权限", "Microphone permission needed"), page: .recording,
+                                     anchor: SettingsAnchor(page: .recording, section: permissionsSection,
                                                             row: L("麦克风", "Microphone")),
                                      kind: .microphone))
         }
@@ -619,7 +619,7 @@ private struct StatTiles: View {
         .popover(isPresented: $showsSpend, arrowEdge: .bottom) {
             SpendDetails(today: todayTotals, month: month, all: all, limit: settings.activeSpendLimit, help: spendHelp) {
                 showsSpend = false
-                navigation.page = .models
+                navigation.page = .ai
             }
         }
     }
@@ -827,7 +827,7 @@ private struct ModesRow: View {
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(L("用法 ›", "How it works ›")) {
-                navigation.land(on: SettingsAnchor(page: .shortcut, section: L("用法", "How it works")))
+                navigation.land(on: SettingsAnchor(page: .keys, section: L("用法", "How it works")))
             }
             .buttonStyle(.link)
             .font(TextStyle.caption.font())
@@ -888,17 +888,17 @@ extension HomeMode {
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate:
-            return SettingsAnchor(page: .shortcut, section: L("听写快捷键", "Dictation shortcut"),
+            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
                                   row: L("开始听写", "Start dictating"))
         case .ask:
-            return SettingsAnchor(page: .shortcut, section: L("听写快捷键", "Dictation shortcut"), row: ShortcutAction.ask.title)
+            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"), row: ShortcutAction.ask.title)
         case .translate:
-            return SettingsAnchor(page: .style, section: L("翻译", "Translation"), row: L("翻译模式", "Translation mode"))
+            return SettingsAnchor(page: .keys, section: L("翻译", "Translation"), row: L("翻译模式", "Translation mode"))
         case .editSelection:
-            return SettingsAnchor(page: .shortcut, section: L("用语音编辑选中的文字", "Edit selected text by voice"),
+            return SettingsAnchor(page: .keys, section: L("用语音编辑选中的文字", "Edit selected text by voice"),
                                   row: L("编辑模式", "Command mode"))
         case .livePreview:
-            return SettingsAnchor(page: .general, section: L("录音时", "While recording"),
+            return SettingsAnchor(page: .keys, section: L("实时预览", "Live preview"),
                                   row: L("实时预览（测试版）", "Live preview (beta)"))
         case .learnStyle:
             return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),

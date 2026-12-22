@@ -337,7 +337,7 @@ public sealed class HomePage : PageBase
             if (all.Unpriced > 0)
             {
                 var button = new Button { Content = L("设置价格", "Set prices") };
-                button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("花费", "Spending")));
+                button.Click += (_, _) => _window.Navigate(SettingsPage.AI);
                 body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
                     L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                     button));
@@ -1011,7 +1011,7 @@ public sealed class HomePage : PageBase
             var note = Ui.Text(L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                                TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             var button = new Button { Content = L("设置价格", "Set prices"), VerticalAlignment = VerticalAlignment.Center };
-            button.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, L("花费", "Spending")));
+            button.Click += (_, _) => _window.Navigate(SettingsPage.AI);
             Grid.SetColumn(button, 1);
             var row = new Grid
             {

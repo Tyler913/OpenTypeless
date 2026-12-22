@@ -157,7 +157,7 @@ struct MenuPopoverView: View {
                 close()
                 controller.askRequested()
             } else {
-                openSettings(.shortcut)
+                openSettings(.keys)
             }
         }
         .disabled(keys != nil && state != .idle)

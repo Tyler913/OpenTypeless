@@ -139,8 +139,9 @@ struct ShortcutPage: View {
     var body: some View {
         // Round 11: a quiet sheet in two columns. Left, the shortcuts: a row for each, its keys as a chip at the end and
         // Record / Reset / Clear as quiet text before it; the edit-by-voice key under them. Right, how the key works and
-        // the options. One column below `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
-        PageScaffold(page: .shortcut, wide: true) {
+        // the options. Then the other modes (WO-100): Translation and Live preview, each under the column that ends
+        // higher. One column below `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
+        PageScaffold(page: .keys, wide: true) {
             SheetColumns {
                 dictationSection
                 if let message = recorder.message { warning(message) }
@@ -156,6 +157,9 @@ struct ShortcutPage: View {
                 usageSection
                 sendSection
                 LinksSection(settings: settings)
+            } last: {
+                TranslationSection(settings: settings)
+                LivePreviewSection(settings: settings)
             }
         }
         .onAppear {

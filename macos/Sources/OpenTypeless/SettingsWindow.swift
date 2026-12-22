@@ -13,21 +13,23 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String { title(in: AppLanguage.resolved) }
+    var title: String {
+        switch self {
+        case .home: return L("主页", "Home")
+        case .history: return L("历史记录", "History")
+        case .keys: return L("按键与模式", "Keys & modes")
+        case .recording: return L("录音与文字", "Recording & text")
+        case .words: return L("词汇", "Words")
+        case .style: return L("风格", "Style")
+        case .apps: return L("应用", "Apps")
+        case .ai: return L("AI 服务商", "AI providers")
+        case .general: return L("通用", "General")
+        }
+    }
 
     /// The page's name in `language` (WO-113: the sidebar is measured from the names in every UI language).
     func title(in language: AppLanguage) -> String {
-        switch self {
-        case .home: return L("主页", "Home", in: language)
-        case .history: return L("历史记录", "History", in: language)
-        case .keys: return L("按键与模式", "Keys & modes", in: language)
-        case .recording: return L("录音与文字", "Recording & text", in: language)
-        case .words: return L("词汇", "Words", in: language)
-        case .style: return L("风格", "Style", in: language)
-        case .apps: return L("应用", "Apps", in: language)
-        case .ai: return L("AI 服务商", "AI providers", in: language)
-        case .general: return L("通用", "General", in: language)
-        }
+        inLanguage(language) { self.title }
     }
 
     var symbol: String {

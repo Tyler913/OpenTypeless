@@ -129,13 +129,18 @@ public struct LocalizedText: ExpressibleByStringInterpolation, Sendable {
 }
 
 public func L(_ zh: LocalizedText, _ en: LocalizedText) -> String {
-    localized(zh, en, in: AppLanguage.resolved)
+    localized(zh, en, in: AppLanguage.speaking ?? AppLanguage.resolved)
 }
 
-/// `L` in a given language rather than the UI's: for a size that must fit the text in every UI language (WO-113: the
-/// settings sidebar is as wide as its longest page name in any of them).
-public func L(_ zh: LocalizedText, _ en: LocalizedText, in language: AppLanguage) -> String {
-    localized(zh, en, in: language)
+extension AppLanguage {
+    /// The language `L` uses inside `inLanguage`, instead of the UI's.
+    @TaskLocal static var speaking: AppLanguage?
+}
+
+/// `body`'s `L(…)` calls in `language` rather than the UI's: for a size that must fit the text in every UI language
+/// (WO-113: the settings sidebar is as wide as its longest page name in any of them).
+public func inLanguage<T>(_ language: AppLanguage, _ body: () throws -> T) rethrows -> T {
+    try AppLanguage.$speaking.withValue(language, operation: body)
 }
 
 func localized(_ zh: LocalizedText, _ en: LocalizedText, in language: AppLanguage) -> String {

@@ -283,10 +283,15 @@ public sealed class ShortcutPage : PageBase
         if (fold != null)
         {
             fold.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-            // Translate's fold is kept across renders (TranslationSection.Fold): it leaves the last render's row first, as
-            // a XAML element has one parent and adding it to a second throws (0x800F1000, a crash at the first re-render).
-            if (fold.Parent is Panel previous) previous.Children.Remove(fold);
+            // Translate's fold is kept across renders (TranslationSection.Fold): it leaves the row it was last put in first,
+            // as a XAML element has one parent and adding it to a second throws (0x800F1000, the app's crash in CI). That
+            // row is remembered rather than read from FrameworkElement.Parent, which is null until the page is in a window's
+            // tree (the page renders before that, and the crash outlived a Parent check); the visual parent is asked too.
+            if (_foldHolders.TryGetValue(fold, out var previous)) previous.Children.Remove(fold);
+            if (Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(fold) is Panel visual) visual.Children.Remove(fold);
+            if (fold.Parent is Panel logical) logical.Children.Remove(fold);
             holder.Children.Add(fold);
+            if (fold == _translation.Fold) _foldHolders[fold] = holder;
             _foldPanels[mode] = fold;
         }
         return holder;
@@ -342,6 +347,9 @@ public sealed class ShortcutPage : PageBase
 
     /// <summary>The folds as drawn last, by mode, so a landing finds its row in one.</summary>
     private readonly Dictionary<HomeMode, StackPanel> _foldPanels = [];
+
+    /// <summary>The row each fold was last put in, so a fold kept across renders can leave it first (see <see cref="ModeRow"/>).</summary>
+    private readonly Dictionary<StackPanel, StackPanel> _foldHolders = [];
 
     /// <summary>
     /// A landing on a row in a fold (search, a deep link), which names the mode as the row's section (the settings index's

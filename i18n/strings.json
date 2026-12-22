@@ -9997,5 +9997,41 @@
     "ru": "До повторной обработки",
     "fr": "Avant de refaire",
     "de": "Vor der Neubearbeitung"
+  },
+  "Translated · {0}": {
+    "ja": "翻訳 · {0}",
+    "ko": "번역 · {0}",
+    "es": "Traducido · {0}",
+    "pt": "Traduzido · {0}",
+    "ru": "Перевод · {0}",
+    "fr": "Traduit · {0}",
+    "de": "Übersetzt · {0}"
+  },
+  "As said": {
+    "ja": "話したまま",
+    "ko": "말한 그대로",
+    "es": "Tal como se dijo",
+    "pt": "Como foi dito",
+    "ru": "Как сказано",
+    "fr": "Tel que dit",
+    "de": "Wie gesagt"
+  },
+  "Clean-up · {0}": {
+    "ja": "整形 · {0}",
+    "ko": "다듬기 · {0}",
+    "es": "Limpieza · {0}",
+    "pt": "Limpeza · {0}",
+    "ru": "Очистка · {0}",
+    "fr": "Nettoyage · {0}",
+    "de": "Bereinigung · {0}"
+  },
+  "This transcript is too long for a mode (about 60,000 characters at most)": {
+    "ja": "この文字起こしはモードには長すぎます（最大約 60,000 文字）",
+    "ko": "이 전사는 모드로 처리하기에 너무 깁니다(최대 약 60,000자)",
+    "es": "Esta transcripción es demasiado larga para un modo (unos 60.000 caracteres como máximo)",
+    "pt": "Esta transcrição é longa demais para um modo (cerca de 60.000 caracteres no máximo)",
+    "ru": "Эта расшифровка слишком длинная для режима (не больше примерно 60 000 символов)",
+    "fr": "Cette transcription est trop longue pour un mode (environ 60 000 caractères au maximum)",
+    "de": "Dieses Transkript ist zu lang für einen Modus (höchstens etwa 60.000 Zeichen)"
   }
 }

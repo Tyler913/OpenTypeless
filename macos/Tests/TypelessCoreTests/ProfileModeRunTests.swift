@@ -113,6 +113,76 @@ final class ProfileModeServer: URLProtocol {
         #expect(ProfileModeServer.systemMessages.allSatisfy { !$0.contains("<instruction>") })
     }
 
+    /// WO-144: a mode's request started while the speaker paused and the one release would send go through
+    /// `CustomModes.route` alike, so the one taken over sends the system message release would have. (After WO-141's
+    /// merge the app's preferences ride on the same route, and this covers them too.)
+    @Test func theRequestStartedAtThePauseIsTheOneReleaseSends() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.")
+        let plain = ProfileModeServer.route()
+        let speculated = try await CustomModes.run(transcript: Self.transcript,
+                                                   primary: CustomModes.route(plain, instruction: Self.email.instruction), backup: nil)
+        let released = try await CustomModes.run(transcript: Self.transcript,
+                                                 primary: CustomModes.route(plain, instruction: Self.email.instruction), backup: nil)
+        #expect(speculated.text == released.text)
+        let messages = ProfileModeServer.systemMessages
+        #expect(messages.count == 2)
+        #expect(messages.first == messages.last)
+        #expect(messages.first?.contains("<instruction>\n\(Self.email.instruction)\n</instruction>") == true)
+        // Taken over only for the same transcript, mode and instruction (see custom-mode-cases.json "speculation").
+        let at = ModeSpeculation(transcript: Self.transcript, modeID: Self.email.id, instruction: Self.email.instruction)
+        #expect(ModeSpeculation.reuses(speculated: at, released: at))
+        var went = at
+        went.transcript += " and friday"
+        #expect(!ModeSpeculation.reuses(speculated: at, released: went))
+    }
+
+    /// WO-145: a transcribed file's record redone as slot 1's mode sends the instruction once, its text is the answer, and
+    /// its transcript stays as it was.
+    @Test func aFileRedoneAsSlotOnesMode() async throws {
+        let transcript = Array(repeating: Self.transcript, count: 200).joined(separator: " ")
+        #expect(CustomModes.fitsFile(transcript))
+        let choice = RedoChoice.mode(Self.email.id)
+        let custom = try #require(choice.customMode(in: [Self.email]))
+        ProfileModeServer.reset(text: "Notes: the meeting moved to Thursday.")
+        let outcome = try await CustomModes.run(transcript: transcript,
+                                                primary: CustomModes.route(ProfileModeServer.route(), instruction: custom.instruction),
+                                                backup: nil)
+        #expect(outcome.text == "Notes: the meeting moved to Thursday.")
+        let messages = ProfileModeServer.systemMessages
+        #expect(messages.count == 1)
+        #expect(messages.first?.contains("<instruction>") == true)
+        #expect(outcome.parts.count == 1 && outcome.parts.first?.transcript == transcript)
+        // The text it had goes in as a version (WO-142).
+        let versions = RedoVersions.push(EarlierVersion(text: "Tell Sam the meeting moved.", label: "Clean-up · Standard"),
+                                         into: [], current: outcome.text)
+        #expect(versions.map(\.text) == ["Tell Sam the meeting moved."])
+        // Past the limit, the menu says why and nothing runs.
+        #expect(!CustomModes.fitsFile(String(repeating: "x", count: CustomModes.fileTranscriptLimit + 1)))
+    }
+
+    /// WO-142: redone twice (a clean-up again, then as a mode), the dictation's original output is still the second
+    /// version, and Use this version puts it back, with the mode's text kept in its place.
+    @Test func redoTwiceAndUseTheOriginal() throws {
+        var versions: [EarlierVersion] = []
+        let original = EarlierVersion(text: "Tell Sam the meeting moved to Thursday.", label: "Clean-up · Standard",
+                                      polishedText: "Tell Sam the meeting moved to Thursday.")
+        var current = original
+        // Clean up again, polished.
+        let polished = EarlierVersion(text: "Please tell Sam that the meeting has moved to Thursday.", label: "Clean-up · Polished")
+        versions = RedoVersions.push(current, into: versions, current: polished.text)
+        current = polished
+        // Then as a mode.
+        let mode = EarlierVersion(text: "Hi Sam,\n\nThe meeting has moved to Thursday.", label: "Email reply",
+                                  mode: CustomModes.recordMode)
+        versions = RedoVersions.push(current, into: versions, current: mode.text)
+        current = mode
+        #expect(versions.map(\.label) == ["Clean-up · Polished", "Clean-up · Standard"])
+        #expect(versions.last == original)
+        let used = try #require(RedoVersions.use(1, of: versions, current: current))
+        #expect(used.chosen == original)
+        #expect(used.versions.map(\.label) == ["Email reply", "Clean-up · Polished"])
+    }
+
     @Test func aPastDictationRedoneAsSlotOnesMode() async throws {
         let choice = RedoChoice.mode(Self.email.id)
         let custom = try #require(choice.customMode(in: [Self.email]))

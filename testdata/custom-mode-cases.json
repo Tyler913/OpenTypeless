@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -395,6 +395,258 @@
       "modes": [],
       "kept": [],
       "dropped": 0
+    }
+  ],
+  "fileTranscriptLimit": 60000,
+  "fileTranscripts": [
+    {
+      "name": "under the limit",
+      "before": "",
+      "unit": "a",
+      "count": 59999,
+      "after": "",
+      "fits": true
+    },
+    {
+      "name": "at the limit",
+      "before": "",
+      "unit": "a",
+      "count": 60000,
+      "after": "",
+      "fits": true
+    },
+    {
+      "name": "over the limit",
+      "before": "",
+      "unit": "a",
+      "count": 60001,
+      "after": "",
+      "fits": false
+    },
+    {
+      "name": "white space at the ends isn't counted",
+      "before": "  ",
+      "unit": "a",
+      "count": 60000,
+      "after": "\n",
+      "fits": true
+    },
+    {
+      "name": "CJK at the limit, by characters",
+      "before": "",
+      "unit": "会",
+      "count": 60000,
+      "after": "",
+      "fits": true
+    },
+    {
+      "name": "CJK over the limit",
+      "before": "",
+      "unit": "会",
+      "count": 60001,
+      "after": "",
+      "fits": false
+    },
+    {
+      "name": "emoji count one each",
+      "before": "",
+      "unit": "👍",
+      "count": 60000,
+      "after": "",
+      "fits": true
+    },
+    {
+      "name": "an accented letter written as two scalars is one",
+      "before": "",
+      "unit": "é",
+      "count": 60000,
+      "after": "",
+      "fits": true
+    },
+    {
+      "name": "blank",
+      "before": "",
+      "unit": " ",
+      "count": 3,
+      "after": "\n",
+      "fits": false
+    }
+  ],
+  "speculation": [
+    {
+      "name": "the same transcript, mode and instruction",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true
+    },
+    {
+      "name": "the speaker went on",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved to thursday\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "a line break said at the end",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "another mode",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-notes",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "the instruction edited meanwhile",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a short reply email.",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "the translation chord pressed",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": "de"
+      },
+      "reuses": false
+    },
+    {
+      "name": "no mode at release",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "nothing was speculated for a mode",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": null,
+        "instruction": "",
+        "translation": null
+      },
+      "reuses": false
+    },
+    {
+      "name": "scalar by scalar",
+      "speculated": {
+        "transcript": "café",
+        "modeID": "snapshot-mode-email",
+        "instruction": "x",
+        "translation": null
+      },
+      "released": {
+        "transcript": "café",
+        "modeID": "snapshot-mode-email",
+        "instruction": "x",
+        "translation": null
+      },
+      "reuses": false
+    }
+  ],
+  "speculationSpend": [
+    {
+      "name": "no limit",
+      "spend": null,
+      "speculates": true
+    },
+    {
+      "name": "well under the limit",
+      "spend": {
+        "spent": 2.0,
+        "limit": 10.0
+      },
+      "speculates": true
+    },
+    {
+      "name": "near the limit",
+      "spend": {
+        "spent": 8.5,
+        "limit": 10.0
+      },
+      "speculates": false
+    },
+    {
+      "name": "past the limit",
+      "spend": {
+        "spent": 12.0,
+        "limit": 10.0
+      },
+      "speculates": false
     }
   ]
 }

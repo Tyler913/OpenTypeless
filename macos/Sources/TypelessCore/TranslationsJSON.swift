@@ -2750,15 +2750,6 @@ extension Translations {
     "fr": "L'enregistrement démarre dès que vous appuyez sur la touche et inclut l'instant qui précède, pour que le premier mot ne soit pas coupé (sensible avec les casques Bluetooth). Le micro reste allumé et les écouteurs Bluetooth passent en mode appel, ce qui dégrade la qualité de la musique.",
     "de": "Die Aufnahme beginnt, sobald du die Taste drückst, und enthält den Moment davor, damit das erste Wort nicht abgeschnitten wird (merklich bei Bluetooth-Headsets). Das Mikrofon bleibt an, und Bluetooth-Kopfhörer wechseln in den Anrufmodus, was die Musikqualität senkt."
   },
-  "Live preview (beta)": {
-    "ja": "ライブプレビュー（ベータ）",
-    "ko": "실시간 미리보기(베타)",
-    "es": "Vista previa en directo (beta)",
-    "pt": "Prévia ao vivo (beta)",
-    "ru": "Предпросмотр в реальном времени (бета)",
-    "fr": "Aperçu en direct (bêta)",
-    "de": "Live-Vorschau (Beta)"
-  },
   "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language.": {
     "ja": "話している内容をカプセルの上に表示します。認識はこの Mac 上で行われます。あくまでプレビューで、挿入されるテキストは引き続き音声認識プロバイダから届きます。初回は macOS がその言語の音声モデルをダウンロードします。",
     "ko": "말하는 동안 캡슐 위에 인식된 내용을 보여 줍니다. 인식은 이 Mac에서 이루어집니다. 미리보기일 뿐이며 입력되는 텍스트는 여전히 음성 인식 제공업체에서 옵니다. 처음 사용할 때 macOS가 해당 언어의 음성 모델을 다운로드합니다.",
@@ -4316,24 +4307,6 @@ extension Translations {
     "fr": "Terminer et envoyer",
     "de": "Beenden und senden"
   },
-  "Translation": {
-    "ja": "翻訳",
-    "ko": "번역",
-    "es": "Traducción",
-    "pt": "Tradução",
-    "ru": "Перевод",
-    "fr": "Traduction",
-    "de": "Übersetzung"
-  },
-  "Translation mode": {
-    "ja": "翻訳モード",
-    "ko": "번역 모드",
-    "es": "Modo de traducción",
-    "pt": "Modo de tradução",
-    "ru": "Режим перевода",
-    "fr": "Mode traduction",
-    "de": "Übersetzungsmodus"
-  },
   "Translate into": {
     "ja": "翻訳先",
     "ko": "번역할 언어",
@@ -4505,15 +4478,6 @@ extension Translations {
     "fr": "Impossible de lire la sélection dans cet éditeur",
     "de": "Die Auswahl in diesem Editor kann nicht gelesen werden"
   },
-  "Command mode": {
-    "ja": "編集モード",
-    "ko": "편집 모드",
-    "es": "Modo de edición",
-    "pt": "Modo de edição",
-    "ru": "Режим правки",
-    "fr": "Mode édition",
-    "de": "Bearbeitungsmodus"
-  },
   "Couldn't edit the selection: ": {
     "ja": "選択範囲を編集できませんでした：",
     "ko": "선택한 텍스트를 편집하지 못했습니다: ",
@@ -4549,15 +4513,6 @@ extension Translations {
     "ru": "Не удалось изменить: {0}. Ваш текст не изменён",
     "fr": "Modification impossible : {0}. Votre texte est inchangé",
     "de": "Bearbeiten fehlgeschlagen: {0}. Dein Text ist unverändert"
-  },
-  "Edit selected text by voice": {
-    "ja": "選択したテキストを音声で編集",
-    "ko": "선택한 텍스트를 음성으로 편집",
-    "es": "Editar el texto seleccionado con la voz",
-    "pt": "Editar o texto selecionado por voz",
-    "ru": "Правка выделенного текста голосом",
-    "fr": "Modifier le texte sélectionné à la voix",
-    "de": "Ausgewählten Text per Sprache bearbeiten"
   },
   "Edited a selection ({0} characters)": {
     "ja": "選択範囲を編集（{0} 文字）",
@@ -4648,15 +4603,6 @@ extension Translations {
     "ru": "Не удалось распознать речь — ваш текст не изменён",
     "fr": "La transcription a échoué — votre texte est inchangé",
     "de": "Transkription fehlgeschlagen – dein Text ist unverändert"
-  },
-  "Translation mode uses this key too — pick another": {
-    "ja": "翻訳モードもこのキーを使っています — 別のキーを選んでください",
-    "ko": "번역 모드도 이 키를 씁니다 — 다른 키를 고르세요",
-    "es": "El modo de traducción también usa esta tecla: elige otra",
-    "pt": "O modo de tradução também usa esta tecla — escolha outra",
-    "ru": "Эту клавишу использует и режим перевода — выберите другую",
-    "fr": "Le mode traduction utilise aussi cette touche — choisissez-en une autre",
-    "de": "Der Übersetzungsmodus nutzt diese Taste auch – wähle eine andere"
   },
   "You moved to another window — the edited text is on the clipboard": {
     "ja": "別のウインドウに移動しました — 編集後のテキストはクリップボードにあります",
@@ -7277,15 +7223,6 @@ extension Translations {
     "fr": "Actuel : {0}",
     "de": "Aktuell: {0}"
   },
-  "Hold the dictation shortcut and press {0} too to translate that dictation": {
-    "ja": "音声入力のショートカットを押したまま {0} も押すと、その音声入力を翻訳します",
-    "ko": "받아쓰기 단축키를 누른 채 {0}도 누르면 그 받아쓰기를 번역합니다",
-    "es": "Mantén pulsado el atajo de dictado y pulsa también {0} para traducir ese dictado",
-    "pt": "Mantenha o atalho de ditado pressionado e pressione também {0} para traduzir esse ditado",
-    "ru": "Удерживая сочетание клавиш для диктовки, нажмите ещё {0}, чтобы перевести эту диктовку",
-    "fr": "Maintenez le raccourci de dictée et appuyez aussi sur {0} pour traduire cette dictée",
-    "de": "Halte das Diktier-Tastenkürzel und drücke zusätzlich {0}, um dieses Diktat zu übersetzen"
-  },
   "Your own rules for clean-up, one per line": {
     "ja": "整形のための自分のルールを1行に1つずつ",
     "ko": "다듬기에 쓸 나만의 규칙을 한 줄에 하나씩",
@@ -7510,15 +7447,6 @@ extension Translations {
     "ru": "Подгоняет пробелы, заглавные буквы и знаки препинания",
     "fr": "Ajuste espaces, majuscules et ponctuation",
     "de": "Passt Leerzeichen, Großschreibung und Satzzeichen an"
-  },
-  "Show words in the capsule as you speak": {
-    "ja": "話している間、カプセルに言葉を表示",
-    "ko": "말하는 동안 캡슐에 단어 표시",
-    "es": "Muestra las palabras en la cápsula mientras hablas",
-    "pt": "Mostra as palavras na cápsula enquanto você fala",
-    "ru": "Показывает слова в капсуле, пока вы говорите",
-    "fr": "Affiche les mots dans la capsule pendant que vous parlez",
-    "de": "Zeigt die Wörter in der Kapsel, während du sprichst"
   },
   "Starts recording faster": {
     "ja": "録音がすぐに始まります",
@@ -9436,6 +9364,105 @@ extension Translations {
     "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Клавиши и режимы»",
     "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Touches et modes",
     "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tasten & Modi ein"
+  },
+  "About & diagnostics": {
+    "ja": "情報と診断",
+    "ko": "정보 및 진단",
+    "es": "Acerca de y diagnóstico",
+    "pt": "Sobre e diagnóstico",
+    "ru": "О программе и диагностика",
+    "fr": "À propos et diagnostic",
+    "de": "Info & Diagnose"
+  },
+  "Beta: show words in the capsule as you speak": {
+    "ja": "ベータ：話している間、カプセルに言葉を表示",
+    "ko": "베타: 말하는 동안 캡슐에 단어 표시",
+    "es": "Beta: muestra las palabras en la cápsula mientras hablas",
+    "pt": "Beta: mostra as palavras na cápsula enquanto você fala",
+    "ru": "Бета: слова в капсуле, пока вы говорите",
+    "fr": "Bêta : affiche les mots dans la capsule pendant que vous parlez",
+    "de": "Beta: zeigt die Wörter in der Kapsel, während du sprichst"
+  },
+  "More:": {
+    "ja": "ほかにも：",
+    "ko": "더 보기:",
+    "es": "Más:",
+    "pt": "Mais:",
+    "ru": "Ещё:",
+    "fr": "Plus :",
+    "de": "Mehr:"
+  },
+  "On Style ›": {
+    "ja": "スタイルで ›",
+    "ko": "스타일에서 ›",
+    "es": "En Estilo ›",
+    "pt": "Em Estilo ›",
+    "ru": "В «Стиле» ›",
+    "fr": "Dans Style ›",
+    "de": "Unter Stil ›"
+  },
+  "Select text, hold the keys and say how to change it": {
+    "ja": "テキストを選択し、キーを押したまま変更内容を話す",
+    "ko": "텍스트를 선택하고 키를 누른 채 바꿀 내용을 말하기",
+    "es": "Selecciona texto, mantén las teclas y di cómo cambiarlo",
+    "pt": "Selecione o texto, segure as teclas e diga como mudá-lo",
+    "ru": "Выделите текст, удерживайте клавиши и скажите, что изменить",
+    "fr": "Sélectionnez du texte, maintenez les touches et dites quoi changer",
+    "de": "Text markieren, Tasten halten und sagen, was sich ändern soll"
+  },
+  "Set them up in Keys & modes ›": {
+    "ja": "「キーとモード」で設定 ›",
+    "ko": "「키와 모드」에서 설정 ›",
+    "es": "Configúralos en Teclas y modos ›",
+    "pt": "Configure em Teclas e modos ›",
+    "ru": "Настройте в «Клавишах и режимах» ›",
+    "fr": "À régler dans Touches et modes ›",
+    "de": "In Tasten & Modi einrichten ›"
+  },
+  "Speak any language; the translation goes in": {
+    "ja": "どの言語で話しても、翻訳が入力されます",
+    "ko": "어떤 언어로 말해도 번역이 입력됩니다",
+    "es": "Habla en cualquier idioma; se inserta la traducción",
+    "pt": "Fale em qualquer idioma; a tradução é inserida",
+    "ru": "Говорите на любом языке — вставится перевод",
+    "fr": "Parlez n’importe quelle langue ; la traduction est insérée",
+    "de": "Sprich in jeder Sprache; die Übersetzung wird eingefügt"
+  },
+  "Translate uses this key too — pick another": {
+    "ja": "「翻訳」もこのキーを使っています — 別のキーを選んでください",
+    "ko": "「번역」도 이 키를 사용합니다 — 다른 키를 고르세요",
+    "es": "Traducir también usa esta tecla: elige otra",
+    "pt": "Traduzir também usa esta tecla — escolha outra",
+    "ru": "Эту клавишу использует и «Перевод» — выберите другую",
+    "fr": "Traduire utilise aussi cette touche — choisissez-en une autre",
+    "de": "Übersetzen nutzt diese Taste auch – wähl eine andere"
+  },
+  "Version": {
+    "ja": "バージョン",
+    "ko": "버전",
+    "es": "Versión",
+    "pt": "Versão",
+    "ru": "Версия",
+    "fr": "Version",
+    "de": "Version"
+  },
+  "When you end with the send key, it's pressed instead": {
+    "ja": "送信キーで終えたときは、代わりに送信キーを押します",
+    "ko": "보내기 키로 끝내면 대신 보내기 키를 누릅니다",
+    "es": "Si terminas con la tecla de envío, se pulsa esa en su lugar",
+    "pt": "Se você terminar com a tecla de envio, ela é pressionada no lugar",
+    "ru": "Если закончить клавишей отправки, нажимается она",
+    "fr": "Si vous terminez avec la touche d’envoi, c’est elle qui est pressée",
+    "de": "Endest du mit der Sendetaste, wird stattdessen sie gedrückt"
+  },
+  "{0} options": {
+    "ja": "{0} のオプション",
+    "ko": "{0} 옵션",
+    "es": "Opciones de {0}",
+    "pt": "Opções de {0}",
+    "ru": "Параметры: {0}",
+    "fr": "Options de {0}",
+    "de": "Optionen für {0}"
   }
 }
 

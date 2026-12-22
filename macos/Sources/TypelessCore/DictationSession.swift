@@ -176,6 +176,14 @@ public struct DictationSession: Sendable {
         return [.finishRecording]
     }
 
+    /// Another key went down at `time` while the Ask shortcut, a modifier on its own (right ⌘…, WO-105), is held: soon
+    /// after its press it makes a key combination (right ⌘ + Tab), which isn't a question, and the recording stops as if
+    /// it never started, as with the dictation key (`HotkeyPress.isCombo`). Not once the question is recorded hands-free.
+    public func askOtherKey(at time: TimeInterval) -> [SessionEffect] {
+        guard phase == .recording, mode == .ask, !handsFree, let pressedAt else { return [] }
+        return HotkeyPress.isCombo(pressedAt: pressedAt, otherKeyAt: time) ? [.cancel(silently: true)] : []
+    }
+
     /// A question was asked for with no key to let go of (the menu-bar panel's Ask tile): between dictations one starts,
     /// hands-free. Not while the screen is locked, nor while one is under way.
     public mutating func askRequested() -> [SessionEffect] {

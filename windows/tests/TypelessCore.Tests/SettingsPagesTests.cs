@@ -51,10 +51,15 @@ public class SettingsPagesTests
             var oldPage = old.Split('/')[0];
             var newPage = moved.Split('/')[0];
             Assert.True(SettingsPages.All.Contains(oldPage) || SettingsPages.Renamed.ContainsKey(oldPage), old);
-            if (old.Contains('/')) Assert.Equal(old[(oldPage.Length + 1)..], moved[(newPage.Length + 1)..].Replace("Live preview/", "While recording/"));
+            // Only the page changed, unless the case says the row is under another title now (WO-105: the modes' rows).
+            if (old.Contains('/') && node["renamed"] is null)
+            {
+                Assert.Equal(old[(oldPage.Length + 1)..], moved[(newPage.Length + 1)..].Replace("Live preview/", "While recording/"));
+            }
         }
-        // Each entry is listed once, and every 3.14 entry is accounted for (the new index only adds).
+        // Each entry is listed once (the 3.14 index's, then the 3.15 rows WO-105 moved), and the places they went are
+        // entries of the index, each counted once.
         Assert.Equal(moves.Count, moves.Select(n => (string)n!["old"]! + "|" + (string)n["platform"]!).Distinct().Count());
-        Assert.True(SettingsIndex.Entries.Count >= moves.Count);
+        Assert.True(SettingsIndex.Entries.Count >= moves.Select(n => (string)n!["new"]! + "|" + (string)n["platform"]!).Distinct().Count());
     }
 }

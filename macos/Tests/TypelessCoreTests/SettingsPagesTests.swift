@@ -14,6 +14,8 @@ import Testing
         let old: String
         let new: String
         let platform: String
+        /// The row or section is under another title now (WO-105); otherwise only its page changed.
+        let renamed: Bool?
     }
 
     struct Cases: Decodable {
@@ -52,9 +54,16 @@ import Testing
             // The old page, if it's gone, is one of the renamed ones.
             let oldPage = String(move.old.split(separator: "/").first ?? "")
             #expect(SettingsPages.all.contains(oldPage) || SettingsPages.renamed[oldPage] != nil, "\(move.old)")
+            // Only the page changed, unless the case says the row is under another title now (as SettingsPagesTests.cs).
+            if move.old.contains("/"), move.renamed == nil {
+                let tail = { (key: String) in key.split(separator: "/", maxSplits: 1).dropFirst().first.map(String.init) ?? "" }
+                #expect(tail(move.old) == tail(move.new).replacingOccurrences(of: "Live preview/", with: "While recording/"),
+                        "\(move.old) → \(move.new)")
+            }
         }
-        // Each entry is listed once, and the new index only adds.
+        // Each entry is listed once (the 3.14 index's, then the 3.15 rows WO-105 moved), and the places they went are
+        // entries of the index, each counted once.
         #expect(Set(moves.map { "\($0.old)|\($0.platform)" }).count == moves.count)
-        #expect(SettingsIndex.entries.count >= moves.count)
+        #expect(SettingsIndex.entries.count >= Set(moves.map { "\($0.new)|\($0.platform)" }).count)
     }
 }

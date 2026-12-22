@@ -364,6 +364,14 @@ final class SessionController: ObservableObject {
         carryOut(session.askUp(at: time))
     }
 
+    /// Another key went down with Ask's key, a modifier on its own, held (WO-105): soon after its press a key combination
+    /// (right ⌘ + Tab), and the question stops as if it never started.
+    func askOtherKeyPressed(at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        let effects = session.askOtherKey(at: time)
+        if !effects.isEmpty { note("question cancelled — another key was pressed with Ask's key (treated as a key combo)") }
+        carryOut(effects)
+    }
+
     /// The menu-bar panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.
     func askRequested() {
         carryOut(session.askRequested(), because: "a question started")

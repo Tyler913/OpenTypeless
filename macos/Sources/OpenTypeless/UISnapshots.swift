@@ -4,7 +4,7 @@ import TypelessCore
 
 /// Whether the settings pages' folds are open in a snapshot (WO-104): closed in every picture, and in layout.txt, as a
 /// user first sees them, but in the ones taken to show what's inside, a long page scrolled to its end (`bottom-*`) and
-/// the links at the minimum size (`links-*`). The folds that follow it: Keys & modes' Links (`LinksSection`).
+/// the links at the minimum size (`links-*`). The folds that follow it: General's Links (`LinksSection`, WO-105).
 @MainActor
 final class SnapshotFolds: ObservableObject {
     static let shared = SnapshotFolds()
@@ -137,15 +137,16 @@ enum UISnapshots {
                         (settingsDefault, url),
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
-                    // `--links`: the Shortcut page's links at the minimum size, the disclosure's header (with its count)
-                    // at the top and its rows under it, opened for this picture (WO-19 R3, WO-104). The grouped form lays out
-                    // only what it shows, so the page isn't scrolled to them: the page's scaffold holds the Links section
-                    // alone, at the page's own width beside the sidebar, which is the form that section is in.
-                    if links && page == .keys {
+                    // `--links`: General's links (WO-105; they were on Keys & modes) at the minimum size, the
+                    // disclosure's header (with its count) at the top and its rows under it, opened for this picture
+                    // (WO-19 R3, WO-104). The grouped form lays out only what it shows, so the page isn't scrolled to
+                    // them: the page's scaffold holds the Links section alone, at the page's own width beside the
+                    // sidebar, which is the form that section is in.
+                    if links && page == .general {
                         let section = HStack(spacing: 0) {
                             SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
                             Divider()
-                            PageScaffold(page: .keys) { LinksSection(settings: AppSettings.shared) }
+                            PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .background(Color(nsColor: .windowBackgroundColor))
@@ -525,7 +526,7 @@ enum UISnapshots {
     /// the default size scrolled to their end, as `bottom-<lang>-<page>.png`. Not in a `--live` run.
     static var bottom: Bool { CommandLine.arguments.contains("--bottom") && !live }
 
-    /// `--links` (run_snapshots.py passes it in the German and French scenarios): the Shortcut page's links are also
+    /// `--links` (run_snapshots.py passes it in the German and French scenarios): General's links (WO-105) are also
     /// captured at the minimum size, as `links-<lang>.png`. Not in a `--live` run.
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
@@ -822,21 +823,29 @@ enum UISnapshots {
 
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// - `shortcut-ask-set-<lang>.png`: the Shortcut page with Ask on ⌃⌥Space, its line under the title.
+    /// - `shortcut-ask-set-<lang>.png`: Keys & modes with Ask on right ⌥, set as Common keys sets it (WO-105).
+    /// - `keys-modes-open-<lang>.png` (English): Keys & modes with Translate's fold open (WO-105), its language and key.
     /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let previous = settings.shortcut(for: .ask)
-        let space: Int64 = 49
-        let modifiers = CGEventFlags([.maskControl, .maskAlternate]).rawValue
-        settings.setShortcut(Hotkey(keyCode: space, modifiers: modifiers, isModifierOnly: false, keyLabel: "Space"), for: .ask)
+        // One of Ask's Common keys (WO-105), as a click on it sets it.
+        settings.setShortcut(.rightOption, for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
         let shortcut = SettingsNavigation()
         shortcut.page = .keys
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
+        if language == .en {
+            ModeRowMetrics.openInSnapshots = .translate
+            defer { ModeRowMetrics.openInSnapshots = nil }
+            let modes = SettingsNavigation()
+            modes.page = .keys
+            try save(NSHostingView(rootView: settingsView(modes, controller: controller)), size: settingsWide,
+                     to: dir.appendingPathComponent("keys-modes-open-\(language.rawValue).png"))
+        }
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
             .background(Color(nsColor: .windowBackgroundColor))
         let host = NSHostingView(rootView: activeLook(popover))

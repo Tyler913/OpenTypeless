@@ -384,17 +384,15 @@ public static class HomeModes
         _ => Glyphs.Wand,
     };
 
-    /// <summary>The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).</summary>
+    /// <summary>
+    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys &amp; modes'
+    /// Modes (WO-105), under the name the tile shows; Dictate's is Start dictating.
+    /// </summary>
     public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
     {
         HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
-        HomeMode.Ask => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("提问", "Ask")),
-        HomeMode.Translate => new SettingsAnchor(SettingsPage.Keys, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
-        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Keys, L("用语音编辑选中的文字", "Edit selected text by voice"),
-                                                     L("编辑模式", "Command mode")),
-        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Keys, L("实时预览", "Live preview"),
-                                                   L("实时预览（测试版）", "Live preview (beta)")),
-        _ => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
+        HomeMode.LearnStyle => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
+        _ => new SettingsAnchor(SettingsPage.Keys, SectionTitle, mode.Title()),
     };
 }
 

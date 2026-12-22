@@ -63,6 +63,7 @@ public class DictationSessionTests
             case "selectionRefused": effects = session.SelectionRefused((int)step["generation"]!); break;
             case "askDown": effects = session.AskDown(); break;
             case "askUp": effects = session.AskUp(Time()); break;
+            case "askOtherKey": effects = session.AskOtherKey(Time()); break;
             case "askRequested": effects = session.AskRequested(); break;
             case "startRequested": effects = session.StartRequested(); break;
             case "unlocked":

@@ -884,22 +884,15 @@ private struct ModesRow: View {
 }
 
 extension HomeMode {
-    /// The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).
+    /// The settings row a mode's tile lands on (the settings index's titles): each mode's own row in Keys & modes' Modes
+    /// (WO-105), under the name the tile shows; Dictate's is Start dictating.
     static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
         case .dictate:
             return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"),
                                   row: L("开始听写", "Start dictating"))
-        case .ask:
-            return SettingsAnchor(page: .keys, section: L("听写快捷键", "Dictation shortcut"), row: ShortcutAction.ask.title)
-        case .translate:
-            return SettingsAnchor(page: .keys, section: L("翻译", "Translation"), row: L("翻译模式", "Translation mode"))
-        case .editSelection:
-            return SettingsAnchor(page: .keys, section: L("用语音编辑选中的文字", "Edit selected text by voice"),
-                                  row: L("编辑模式", "Command mode"))
-        case .livePreview:
-            return SettingsAnchor(page: .keys, section: L("实时预览", "Live preview"),
-                                  row: L("实时预览（测试版）", "Live preview (beta)"))
+        case .ask, .editSelection, .translate, .livePreview:
+            return SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: mode.title)
         case .learnStyle:
             return SettingsAnchor(page: .style, section: L("写作风格", "Writing style"),
                                   row: L("学习我的写作风格", "Learn my writing style"))

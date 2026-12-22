@@ -16,7 +16,7 @@ namespace OpenTypeless.UI;
 /// <summary>
 /// <c>OpenTypeless.exe --snapshot-ui &lt;dir&gt;</c> shows every settings page (in Chinese and English) wide, at the
 /// size the window opens at (1180 × 760, WO-55), at the one-column size (with <c>--bottom</c>, the long ones scrolled
-/// to their end too) and at the minimum (with <c>--links</c>, the Shortcut page scrolled to its links there too), the
+/// to their end too) and at the minimum (with <c>--links</c>, General scrolled to its links there too), the
 /// onboarding,
 /// the tray popover, the Scratchpad and each HUD state, and saves them as PNGs, for checking the UI without clicking through it.
 /// <c>--lang en|zh|ja|…</c> renders one language only; <c>--demo</c> treats permissions as granted (pair it with
@@ -120,7 +120,8 @@ public static class UISnapshots
                         {
                             await CaptureScrolledToEnd(window, Path.Combine(directory, $"bottom-{name}.png"), sizes);
                         }
-                        if (prefix == "narrow" && links && page == SettingsPage.Keys)
+                        // General's links (WO-105; they were on Keys & modes).
+                        if (prefix == "narrow" && links && page == SettingsPage.General)
                         {
                             await CaptureLinks(window, Path.Combine(directory, $"links-{language.RawValue()}.png"), sizes);
                         }
@@ -349,12 +350,12 @@ public static class UISnapshots
 
     /// <summary>
     /// Opens the page's folds that the snapshots keep closed but for the pictures taken to show what's inside (WO-104:
-    /// every other picture, and layout.txt, has them closed, as a user first sees them): Keys &amp; modes' Links. Closed
+    /// every other picture, and layout.txt, has them closed, as a user first sees them): General's Links (WO-105). Closed
     /// again when the result is disposed. As macOS's <c>SnapshotFolds</c>.
     /// </summary>
     private static async Task<IDisposable> OpenFolds(FrameworkElement root)
     {
-        if (Descendant<ShortcutPage>(root)?.LinksFold is not { IsOpen: false } fold) return new Closer(null);
+        if (Descendant<GeneralPage>(root)?.LinksFold is not { IsOpen: false } fold) return new Closer(null);
         fold.IsOpen = true;
         root.UpdateLayout();
         await Task.Delay(200);
@@ -370,7 +371,7 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): the Shortcut page at the minimum
+    /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): General (WO-105) at the minimum
     /// size, scrolled so the links' Expander (its header with the count, then the first rows) is at the top, captured to
     /// <paramref name="path"/> (WO-19 R3: the header and a row at the narrowest width, in the longest languages), then
     /// scrolled back. check_snapshots.py checks it differs from the page's <c>narrow-*</c> picture.
@@ -382,8 +383,9 @@ public static class UISnapshots
         using var folds = await OpenFolds(root);
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
         // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
+        // General's own Links fold first (WO-105: the page may hold other folds above it).
         FrameworkElement? expander = scroller == null ? null
-            : (FrameworkElement?)Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
+            : (FrameworkElement?)Descendant<GeneralPage>(root)?.LinksFold ?? Descendant<FoldGroup>(scroller) ?? Descendant<Expander>(scroller);
         if (scroller?.Content is UIElement content && expander != null)
         {
             // Where the Expander starts in the scrolled content, less a little room above it, as far as the page scrolls.
@@ -676,9 +678,8 @@ public static class UISnapshots
                 + $"{focused?.GetType().Name ?? "nothing"} “{focusedName}”, {verdict} (“{expected}”)");
     }
 
-    /// <summary>The Ask shortcut the WO-84 pictures set: Ctrl + Alt + Space.</summary>
-    private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut =
-        new(0x20, OpenTypeless.Input.HotkeyModifiers.Control | OpenTypeless.Input.HotkeyModifiers.Alt, false, "Space");
+    /// <summary>The Ask shortcut the WO-84 pictures set: Right Ctrl, one of Ask's Common keys (WO-105), as a click on it sets it.</summary>
+    private static readonly OpenTypeless.Input.Hotkey SampleAskShortcut = OpenTypeless.Input.Hotkey.RightControl;
 
     /// <summary>
     /// The sync row's folder and status in <c>general-sync-on-&lt;lang&gt;.png</c> (WO-84), in place of
@@ -690,7 +691,8 @@ public static class UISnapshots
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
-    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: the Shortcut page with Ask on Ctrl + Alt + Space, its line under the title.
+    /// <c>shortcut-ask-set-&lt;lang&gt;.png</c>: Keys &amp; modes with Ask on Right Ctrl, set as Common keys sets it (WO-105).
+    /// <c>keys-modes-open-&lt;lang&gt;.png</c> (English): Keys &amp; modes with Translate's fold open (WO-105).
     /// <c>history-question-&lt;lang&gt;.png</c>: History on a sample question (never saved), its badge and Answer section.
     /// <c>general-sync-on-&lt;lang&gt;.png</c>: General with the sync row on a sample OneDrive folder, synced 2 min ago.
     /// (The panel's Ask tile, <c>popover-&lt;lang&gt;-ask.png</c>, is taken with the other panels.)
@@ -713,6 +715,24 @@ public static class UISnapshots
         finally
         {
             settings.SetShortcut(ShortcutAction.Ask, askBefore);
+        }
+        if (language == AppLanguage.En)
+        {
+            ShortcutPage.OpenModeInSnapshots = HomeMode.Translate;
+            try
+            {
+                window.Navigate(SettingsPage.Home);
+                await Task.Delay(300);
+                window.Navigate(SettingsPage.Keys);
+                await Task.Delay(900);
+                var modesName = $"keys-modes-open-{language.RawValue()}.png";
+                log.Add($"{modesName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+                await Capture((FrameworkElement)window.Content, Path.Combine(directory, modesName));
+            }
+            finally
+            {
+                ShortcutPage.OpenModeInSnapshots = null;
+            }
         }
 
         // A made-up question and answer, as the card showed it (no request), first in History and never saved.

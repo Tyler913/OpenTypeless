@@ -234,9 +234,9 @@ class SnapshotChecks(unittest.TestCase):
         # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
         # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
-        # Style in two, Providers and Models in one).
-        self.assertEqual(len(expected_files("en")), 76)
-        switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
+        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105).
+        self.assertEqual(len(expected_files("en")), 77)
+        switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
@@ -381,7 +381,7 @@ class SnapshotChecks(unittest.TestCase):
     def test_every_page_at_the_minimum_and_home_and_history_wide_right_after_their_page(self):
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
-            # The Shortcut page's links picture sits between its minimum and its wide one (see the links test).
+            # General's links picture sits between its minimum and its wide one (see the links test).
             names = [n for n in names if not n.startswith("links-")]
             for page in PAGES:
                 at = names.index(f"settings-{language}-{page}.png")
@@ -569,7 +569,7 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(bottom_errors(self.directory, "en", live=True), [])
 
     def test_the_links_at_the_minimum_must_be_the_page_scrolled_to_them(self):
-        # WO-19 R3: the Shortcut page's links at the minimum size, right after its `narrow-*` picture, in German and
+        # WO-19 R3: General's links (WO-105; they were on Keys & modes) at the minimum size, right after its `narrow-*` picture, in German and
         # French off screen only.
         self.assertEqual(LINKS_LANGUAGES, ("de", "fr"))
         for language in ("en", "zh", "de", "fr"):
@@ -577,7 +577,7 @@ class SnapshotChecks(unittest.TestCase):
             links = [n for n in names if n.startswith("links-")]
             self.assertEqual(links, [f"links-{language}.png"] if language in LINKS_LANGUAGES else [], language)
             if links:
-                self.assertEqual(names[names.index(f"narrow-{language}-keys.png") + 1], links[0])
+                self.assertEqual(names[names.index(f"narrow-{language}-general.png") + 1], links[0])
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("links-")], language)
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
@@ -591,16 +591,16 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(links_errors(directory, "fr"), [])
             links = directory / "links-fr.png"
             # The same picture as the page at its minimum: the capture didn't scroll.
-            picture("narrow-fr-keys.png").save(links)
+            picture("narrow-fr-general.png").save(links)
             errors = check(directory, "fr")
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-keys.png by 0.00"), errors)
+            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-general.png by 0.00"), errors)
             # Another size than the page at its minimum (the default size): the width check and the pair check say so.
-            picture("settings-fr-keys.png").save(links)
+            picture("settings-fr-general.png").save(links)
             errors = check(directory, "fr", platform="windows")
             self.assertEqual(len(errors), 2, errors)
             self.assertTrue(errors[0].startswith("links-fr.png: 960 px wide, not the minimum"), errors)
-            self.assertIn("not the size of narrow-fr-keys.png", errors[1])
+            self.assertIn("not the size of narrow-fr-general.png", errors[1])
             # macOS: as tall as the minimum window too.
             picture("links-fr.png", height=660).save(links)
             self.assertIn("links-fr.png: 660 px tall, not 540 ", " ".join(check(directory, "fr", platform="macos")))

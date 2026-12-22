@@ -154,15 +154,15 @@
       "name": "A prefix in German",
       "query": "Diagnose",
       "language": "de",
-      "first": "general/Updates/Diagnostics",
-      "count": 1
+      "first": "general/About & diagnostics/Diagnostics",
+      "count": 2
     },
     {
       "name": "Leading and trailing spaces",
       "query": "  diag  ",
       "language": "en",
-      "first": "general/Updates/Diagnostics",
-      "count": 1
+      "first": "general/About & diagnostics/Diagnostics",
+      "count": 2
     },
     {
       "name": "macOS' Accessibility row",
@@ -187,7 +187,7 @@
       "query": "press enter",
       "language": "en",
       "platform": "macOS",
-      "first": "recording/Inserting text/Press Return after inserting",
+      "first": "keys/Finish and send/Press Return after inserting",
       "count": 1
     },
     {
@@ -195,7 +195,7 @@
       "query": "press enter",
       "language": "en",
       "platform": "windows",
-      "first": "recording/Inserting text/Press Enter after inserting",
+      "first": "keys/Finish and send/Press Enter after inserting",
       "count": 1
     },
     {
@@ -297,18 +297,18 @@
       "count": 2
     },
     {
-      "name": "Live preview moved to Keys & modes",
+      "name": "Live preview is a mode on Keys & modes",
       "query": "live preview",
       "language": "en",
-      "first": "keys/Live preview/Live preview (beta)",
+      "first": "keys/Modes/Live preview",
       "count": 3
     },
     {
-      "name": "Translation moved to Keys & modes",
+      "name": "Translation mode's old title lands on Translate's row",
       "query": "translation mode",
       "language": "en",
-      "first": "keys/Translation/Translation mode",
-      "count": 1
+      "first": "keys/Modes/Translate",
+      "count": 2
     },
     {
       "name": "Permissions moved to Recording & text",
@@ -350,6 +350,55 @@
       "query": "add a provider",
       "language": "en",
       "first": "ai/Add a provider",
+      "count": 1
+    },
+    {
+      "name": "Command mode's old title lands on Edit selection's row",
+      "query": "command mode",
+      "language": "en",
+      "first": "keys/Modes/Edit selection",
+      "count": 2
+    },
+    {
+      "name": "The old section title too",
+      "query": "edit selected text by voice",
+      "language": "en",
+      "first": "keys/Modes/Edit selection",
+      "count": 1
+    },
+    {
+      "name": "A mode by its name on Home",
+      "query": "edit selection",
+      "language": "en",
+      "first": "keys/Modes/Edit selection",
+      "count": 4
+    },
+    {
+      "name": "A fold's row, under its mode",
+      "query": "translate into",
+      "language": "en",
+      "first": "keys/Translate/Translate into",
+      "count": 1
+    },
+    {
+      "name": "Links moved to General",
+      "query": "links",
+      "language": "en",
+      "first": "general/Links/Let links start dictation",
+      "count": 2
+    },
+    {
+      "name": "About and diagnostics on General",
+      "query": "about",
+      "language": "en",
+      "first": "general/About & diagnostics",
+      "count": 1
+    },
+    {
+      "name": "The old Chinese title of command mode",
+      "query": "编辑模式",
+      "language": "zh",
+      "first": "keys/Modes/Edit selection",
       "count": 1
     }
   ]

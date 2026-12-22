@@ -296,7 +296,7 @@ struct SettingsDetailView: View {
     @ViewBuilder private var page: some View {
         switch navigation.page {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
-        case .keys: ShortcutPage(settings: settings)
+        case .keys: ShortcutPage(settings: settings, navigation: navigation)
         case .recording: GeneralPage(settings: settings, part: .recording)
         case .words: StylePage(settings: settings, part: .words)
         case .style: StylePage(settings: settings, part: .style)

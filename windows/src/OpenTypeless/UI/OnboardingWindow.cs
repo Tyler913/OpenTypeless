@@ -795,10 +795,12 @@ public sealed class OnboardingWindow : Window
         // The box first: this is where the first dictation lands. Body text (the TextBox's own 14 px).
         _tryBox = new TextBox
         {
-            Text = _tryText,
-            PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
+            Text = _tryText,
+            PlaceholderText = L("你说的话会出现在这里…", "Your words will appear here…"),
             Height = 120,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(_tryBox, ScrollBarVisibility.Auto);

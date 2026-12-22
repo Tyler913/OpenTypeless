@@ -307,10 +307,12 @@ public sealed class ShortcutPage : PageBase
         var instructionCount = Ui.Text("", TextRole.Detail, Sheet.SecondaryBrush);
         var instructionBox = new TextBox
         {
-            Text = custom.Instruction,
-            PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
+            // AcceptsReturn and TextWrapping before Text (WO-131): a TextBox that is single-line when its Text is set keeps
+            // only the first line.
             AcceptsReturn = true,
             TextWrapping = TextWrapping.Wrap,
+            Text = custom.Instruction,
+            PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(instructionBox, ScrollBarVisibility.Auto);
@@ -331,6 +333,9 @@ public sealed class ShortcutPage : PageBase
             problem.Text = reason?.Message() ?? "";
             problem.Visibility = reason is null ? Visibility.Collapsed : Visibility.Visible;
             if (reason is not null || _settings.CustomModeById(id) is not { } current) return;
+            // The boxes' own first TextChanged, as they load, carries the mode's text back (WO-131): a fold that's only
+            // opened never writes.
+            if (name == current.Name && instruction == current.Instruction) return;
             _savingMode = true;
             try
             {

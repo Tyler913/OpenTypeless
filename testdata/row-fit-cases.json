@@ -1,5 +1,5 @@
 {
-  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; 3.17.0 (columns): whether texts side by side keep RowFit.columnMin each; the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
+  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; WO-123 (familyStacks): one answer for the rows of a family, stacked if any one would; 3.17.0 (columns): whether texts side by side keep RowFit.columnMin each; the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
   "words": [
     {"text": "Send key", "words": ["Send", "key"], "widest": "Send"},
     {"text": "Nettoyer avec l'IA", "words": ["Nettoyer", "avec", "l'IA"], "widest": "Nettoyer"},
@@ -45,6 +45,25 @@
     {"name": "no line, and the title alone stacks", "width": 348, "lead": 0, "trailing": 300, "need": 60, "lineNeed": 0, "stacks": true},
     {"name": "no control", "width": 348, "lead": 0, "trailing": 0, "need": 60, "lineNeed": 330, "stacks": false},
     {"name": "no width given", "width": -1, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 330, "stacks": false}
+  ],
+  "familyStacks": [
+    {"name": "WO-123 Windows de minimum: Ask fits beside, Translate doesn't, so both stack", "rows": [
+      {"width": 465, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330},
+      {"width": 465, "lead": 0, "trailing": 273, "need": 70, "lineNeed": 330}], "stacks": true},
+    {"name": "WO-123 macOS en default: Edit selection inline alone, Translate stacked alone", "rows": [
+      {"width": 364, "lead": 0, "trailing": 110, "need": 90, "lineNeed": 240},
+      {"width": 364, "lead": 0, "trailing": 217, "need": 58, "lineNeed": 250}], "stacks": true},
+    {"name": "every row fits beside its keys: all inline", "rows": [
+      {"width": 700, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330},
+      {"width": 700, "lead": 0, "trailing": 273, "need": 70, "lineNeed": 330},
+      {"width": 700, "lead": 0, "trailing": 240, "need": 60, "lineNeed": 300}], "stacks": false},
+    {"name": "a custom mode's long name stacks the whole family", "rows": [
+      {"width": 600, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330},
+      {"width": 600, "lead": 0, "trailing": 230, "need": 400, "lineNeed": 0}], "stacks": true},
+    {"name": "a row with no control never decides for the family", "rows": [
+      {"width": 300, "lead": 0, "trailing": 0, "need": 400, "lineNeed": 330},
+      {"width": 600, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330}], "stacks": false},
+    {"name": "no rows", "rows": [], "stacks": false}
   ],
   "columns": [
     {"name": "3.17.0 Windows en minimum: Home's three tips, 145 a line", "width": 538, "count": 3, "inset": 16, "divider": 1, "fits": false},

@@ -221,7 +221,8 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         sidebarHost.sizingOptions = []
         detailHost.sizingOptions = []
         let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
-        // 240 (round 9 §4.12), the system's glass sidebar, to the window's top (the toolbar's tracking separator).
+        // 256 (round 9 §4.12's 240, WO-122), the system's glass sidebar, to the window's top (the toolbar's tracking
+        // separator).
         sidebar.minimumThickness = ScratchpadMetrics.sidebar
         sidebar.maximumThickness = 320
         sidebar.canCollapse = false
@@ -249,7 +250,8 @@ final class ScratchpadWindowController: NSObject, NSWindowDelegate {
         window.toolbarStyle = .unified
         window.contentViewController = split
         window.setContentSize(NSSize(width: 780, height: 520))
-        window.contentMinSize = NSSize(width: 600, height: 360)
+        // The sidebar's least and the editor's least side by side (WO-122: 256 + 360).
+        window.contentMinSize = NSSize(width: ScratchpadMetrics.sidebar + 360, height: 360)
         window.isReleasedWhenClosed = false
         return window
     }
@@ -544,7 +546,11 @@ struct ScratchpadEditor: NSViewRepresentable {
 
 /// The Scratchpad's sizes (round 9 §4.12).
 enum ScratchpadMetrics {
-    static let sidebar: CGFloat = 240
+    /// The sidebar's width (round 9 §4.12's 240). WO-122: a note's title wraps at the row's whole width less its padding,
+    /// and at 240 that was about 199, so "Call Sam back about the contract." (about 210 in headline) took two lines,
+    /// "Call Sam back about / the contract.", the system moving "the" down so "contract." wasn't alone. At 256 it's
+    /// about 215: one line, as on Windows (also 256).
+    static let sidebar: CGFloat = 256
     static let row: CGFloat = 56
 }
 

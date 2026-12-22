@@ -27,6 +27,9 @@ public sealed partial class SettingsWindow : Window
 {
     private readonly SessionController _controller;
     private readonly AppSettings _settings = AppSettings.Shared;
+
+    /// <summary>The speaker's own modes' names, which settings search finds too (WO-125).</summary>
+    private List<string> ModeNames() => _settings.CustomModes.Select(mode => mode.Name).ToList();
     private readonly DispatcherQueueTimer _refresh;
     /// <summary>The result count's announcement, waiting for typing to pause (<see cref="AnnounceDelay"/>).</summary>
     private readonly DispatcherQueueTimer _announce;
@@ -250,7 +253,7 @@ public sealed partial class SettingsWindow : Window
             _search.IsSuggestionListOpen = false;
             return;
         }
-        var results = SettingsIndex.Search(text, Localization.Resolved);
+        var results = SettingsIndex.Search(text, Localization.Resolved, modes: ModeNames());
         var items = new List<object>();
         if (results.Count == 0)
         {
@@ -274,7 +277,7 @@ public sealed partial class SettingsWindow : Window
     {
         var query = _search.Text.Trim();
         if (query.Length == 0 || UISnapshots.Active) return;
-        var count = SettingsIndex.Search(_search.Text, Localization.Resolved).Count;
+        var count = SettingsIndex.Search(_search.Text, Localization.Resolved, modes: ModeNames()).Count;
         PageBase.Announce(_search, count switch
         {
             0 => L($"没有符合「{query}」的设置", $"No settings match “{query}”"),
@@ -350,7 +353,7 @@ public sealed partial class SettingsWindow : Window
     private void OnSearchSubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
     {
         var result = (args.ChosenSuggestion as FrameworkElement)?.Tag as SettingsIndex.Result
-                     ?? SettingsIndex.Search(args.QueryText, Localization.Resolved).FirstOrDefault();
+                     ?? SettingsIndex.Search(args.QueryText, Localization.Resolved, modes: ModeNames()).FirstOrDefault();
         if (result == null || SettingsPageInfo.Parse(result.Entry.Page) is not { } page) return;
         ClearSearch();
         if (result.SectionTitle is { } section) Land(new SettingsAnchor(page, section, result.RowTitle));

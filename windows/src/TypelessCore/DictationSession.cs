@@ -5,9 +5,10 @@ namespace TypelessCore;
 /// selected in the app in front (see <see cref="SelectionCommand"/>), which the translation and command chords (see
 /// <see cref="ModeChords{TMode}"/>) switch it to while recording; or a question asked by voice (see
 /// <see cref="AskCommand"/>), which only the Ask shortcut starts (see <see cref="DictationSession.AskDown"/>), and nothing
-/// switches a recording to or from.
+/// switches a recording to or from; or one of the speaker's own modes (WO-124, see <see cref="CustomModes"/>), which only its
+/// key starts (<see cref="DictationSession.ModeDown"/>), its slot in <see cref="DictationSession.CustomSlot"/>.
 /// </summary>
-public enum RecordingMode { Dictation, Translate, Command, Ask }
+public enum RecordingMode { Dictation, Translate, Command, Ask, Custom }
 
 public static class RecordingModes
 {
@@ -19,8 +20,15 @@ public static class RecordingModes
         RecordingMode.Translate => "translate",
         RecordingMode.Command => "command",
         RecordingMode.Ask => "ask",
+        RecordingMode.Custom => "custom",
         _ => "dictation",
     };
+
+    /// <summary>
+    /// Recorded while a key of its own is held, not the dictation key: a question's or a custom mode's. No chord switches
+    /// it, and the dictation key's release doesn't end it.
+    /// </summary>
+    public static bool IsHeldMode(this RecordingMode mode) => mode is RecordingMode.Ask or RecordingMode.Custom;
 }
 
 /// <summary>Where a dictation stands (see <see cref="DictationSession"/>).</summary>
@@ -119,6 +127,10 @@ public sealed class DictationSession
     private bool _startsHandsFree;
     /// <summary>The next recording is a question (see <see cref="AskDown"/>, <see cref="AskRequested"/>).</summary>
     private bool _startsAsk;
+    /// <summary>The next recording is the custom mode of this slot's (see <see cref="ModeDown"/>).</summary>
+    private int? _startsCustom;
+    /// <summary>The slot (1 to 6) of the custom mode the running recording is for (WO-124); null for any other.</summary>
+    public int? CustomSlot { get; private set; }
     /// <summary>What the running recording is for; plain dictation at every start.</summary>
     public RecordingMode Mode { get; private set; } = RecordingMode.Dictation;
     /// <summary>
@@ -163,6 +175,7 @@ public sealed class DictationSession
                 IsLocked = false;
                 _startsHandsFree = false;
                 _startsAsk = false;
+                _startsCustom = null;
                 var effects = new List<SessionEffect>(DropPasteLast());
                 effects.Add(new SessionEffect.StartRecording());
                 return effects;
@@ -179,7 +192,7 @@ public sealed class DictationSession
     /// </summary>
     public IReadOnlyList<SessionEffect> HotkeyUp(double at)
     {
-        if (Phase != SessionPhase.Recording || Mode == RecordingMode.Ask || HandsFree || PressedAt is not { } pressedAt) return Nothing;
+        if (Phase != SessionPhase.Recording || Mode.IsHeldMode() || HandsFree || PressedAt is not { } pressedAt) return Nothing;
         if (HotkeyPress.IsTap(pressedAt, at))
         {
             HandsFree = true;
@@ -196,7 +209,7 @@ public sealed class DictationSession
     public IReadOnlyList<SessionEffect> OtherKey(int keyCode, double at)
     {
         // A question is asked on its own shortcut, not with the hotkey held: there's no chord, nor a combination with it.
-        if (Phase != SessionPhase.Recording || Mode == RecordingMode.Ask || PressedAt is not { } pressedAt) return Nothing;
+        if (Phase != SessionPhase.Recording || Mode.IsHeldMode() || PressedAt is not { } pressedAt) return Nothing;
         switch (Chords.OtherKey(keyCode, pressedAt, at, HandsFree))
         {
             case OtherKeyOutcome<RecordingMode>.SwitchMode chord when chord.Mode != Mode:
@@ -217,6 +230,7 @@ public sealed class DictationSession
         if (Phase != SessionPhase.Idle || IsLocked) return Nothing;
         _startsHandsFree = true;
         _startsAsk = false;
+        _startsCustom = null;
         var effects = new List<SessionEffect>(DropPasteLast());
         effects.Add(new SessionEffect.StartRecording());
         return effects;
@@ -238,6 +252,7 @@ public sealed class DictationSession
                 IsLocked = false;
                 _startsHandsFree = false;
                 _startsAsk = true;
+                _startsCustom = null;
                 var started = new List<SessionEffect>(DropPasteLast());
                 started.Add(new SessionEffect.StartRecording());
                 return started;
@@ -281,9 +296,50 @@ public sealed class DictationSession
         if (Phase != SessionPhase.Idle || IsLocked) return Nothing;
         _startsHandsFree = true;
         _startsAsk = true;
+        _startsCustom = null;
         var requested = new List<SessionEffect>(DropPasteLast());
         requested.Add(new SessionEffect.StartRecording());
         return requested;
+    }
+
+    // MARK: - The speaker's own modes
+
+    /// <summary>
+    /// The key of the custom mode in <paramref name="slot"/> went down (WO-124): as Ask's does, between dictations it starts
+    /// a recording, which is that mode's once it records (see <see cref="Began"/>). Otherwise nothing: not while anything is
+    /// recorded or processed. A custom mode is never hands-free: it's held while speaking, as its release sends it.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> ModeDown(int slot)
+    {
+        if (Phase != SessionPhase.Idle) return Nothing;
+        IsLocked = false;
+        _startsHandsFree = false;
+        _startsAsk = false;
+        _startsCustom = slot;
+        var started = new List<SessionEffect>(DropPasteLast());
+        started.Add(new SessionEffect.StartRecording());
+        return started;
+    }
+
+    /// <summary>
+    /// The key of the custom mode in <paramref name="slot"/> was let go of: the recording ends, and goes to the model with
+    /// the mode's instruction (one too short is thrown away as an accidental tap, <see cref="IsAccidental"/>). Another
+    /// slot's key, nothing.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> ModeUp(int slot) =>
+        Phase == SessionPhase.Recording && Mode == RecordingMode.Custom && CustomSlot == slot
+            ? Only(new SessionEffect.FinishRecording())
+            : Nothing;
+
+    /// <summary>
+    /// Another key went down <paramref name="at"/> while the custom mode's key in <paramref name="slot"/>, a modifier on
+    /// its own, is held: soon after its press it makes a key combination, and the recording stops as if it never started,
+    /// as with Ask's key.
+    /// </summary>
+    public IReadOnlyList<SessionEffect> ModeOtherKey(int slot, double at)
+    {
+        if (Phase != SessionPhase.Recording || Mode != RecordingMode.Custom || CustomSlot != slot || PressedAt is not { } pressedAt) return Nothing;
+        return HotkeyPress.IsCombo(pressedAt, at) ? Only(new SessionEffect.Cancel(true)) : Nothing;
     }
 
     /// <summary>
@@ -353,7 +409,7 @@ public sealed class DictationSession
     /// (see <see cref="AskDown"/>): nothing here.
     /// </summary>
     public IReadOnlyList<SessionEffect> ActionPressed(ShortcutAction action) =>
-        Phase == SessionPhase.Idle && action != ShortcutAction.Ask ? Only(new SessionEffect.Perform(action)) : Nothing;
+        Phase == SessionPhase.Idle && !action.IsHeld() ? Only(new SessionEffect.Perform(action)) : Nothing;
 
     /// <summary>
     /// Command mode found the selection can't be edited, for the dictation that was <paramref name="generation"/>: while
@@ -373,8 +429,10 @@ public sealed class DictationSession
         HandsFree = _startsHandsFree;
         _startsHandsFree = false;
         SendKey = SendKey.Off;
-        Mode = _startsAsk ? RecordingMode.Ask : RecordingMode.Dictation;
+        Mode = _startsAsk ? RecordingMode.Ask : _startsCustom != null ? RecordingMode.Custom : RecordingMode.Dictation;
+        CustomSlot = _startsAsk ? null : _startsCustom;
         _startsAsk = false;
+        _startsCustom = null;
         DeliversByPaste = true;
         Enter(SessionPhase.Recording);
     }
@@ -410,6 +468,8 @@ public sealed class DictationSession
         HandsFree = false;
         _startsHandsFree = false;
         _startsAsk = false;
+        _startsCustom = null;
+        CustomSlot = null;
         SendKey = SendKey.Off;
         Mode = RecordingMode.Dictation;
         Enter(SessionPhase.Idle);

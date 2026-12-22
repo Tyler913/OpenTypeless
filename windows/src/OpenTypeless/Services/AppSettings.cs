@@ -921,18 +921,182 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
         Raise(nameof(Shortcuts));
     }
 
-    /// <summary>The actions' shortcuts, as the hotkey hook matches keys against them.</summary>
-    public ShortcutMap Shortcuts
+    /// <summary>
+    /// The actions' shortcuts, as the hotkey hook matches keys against them. A custom mode's slot only while a mode that's
+    /// on is bound to it (WO-124): an off mode's keys go to the app in front as they did before.
+    /// </summary>
+    public ShortcutMap Shortcuts => MapOfShortcuts(onModesOnly: true);
+
+    /// <summary>
+    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Keys &amp; modes checks a new key
+    /// against, so turning a mode on never finds its key taken.
+    /// </summary>
+    public ShortcutMap RecordedShortcuts => MapOfShortcuts(onModesOnly: false);
+
+    private ShortcutMap MapOfShortcuts(bool onModesOnly)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        var chords = new Dictionary<ShortcutAction, KeyChord>();
+        foreach (var action in ShortcutActions.All)
+        {
+            if (action.CustomSlot() is { } slot)
+            {
+                var bound = slots.TryGetValue(slot, out var id) ? modes.Find(m => m.Id == id) : null;
+                if (bound is null || (onModesOnly && !bound.IsOn)) continue;
+            }
+            if (Shortcut(action) is { } hotkey) chords[action] = hotkey.Chord;
+        }
+        return new ShortcutMap(chords);
+    }
+
+    // MARK: Custom modes (WO-124)
+
+    /// <summary>The speaker's own modes (see <see cref="TypelessCore.CustomModes"/>), in the order they were made; at most 6.</summary>
+    public List<CustomMode> CustomModes
     {
         get
         {
-            var chords = new Dictionary<ShortcutAction, KeyChord>();
-            foreach (var action in ShortcutActions.All)
-            {
-                if (Shortcut(action) is { } hotkey) chords[action] = hotkey.Chord;
-            }
-            return new ShortcutMap(chords);
+            lock (_lock) return TypelessCore.CustomModes.Decode(_store["customModes"]).Modes;
         }
+    }
+
+    /// <summary>
+    /// Which mode each key slot (1 to 6, <see cref="ShortcutAction.CustomMode1"/> …) is bound to, by the mode's ID. The
+    /// keys themselves are the slots' shortcuts, under "shortcuts".
+    /// </summary>
+    public Dictionary<int, string> CustomModeSlots
+    {
+        get
+        {
+            var slots = new Dictionary<int, string>();
+            lock (_lock)
+            {
+                if (_store["customModeSlots"] is JsonObject stored)
+                {
+                    foreach (var (key, value) in stored)
+                    {
+                        if (int.TryParse(key, out var slot) && value is JsonValue v && v.TryGetValue<string>(out var id)) slots[slot] = id;
+                    }
+                }
+            }
+            return TypelessCore.CustomModes.BoundSlots(slots, CustomModes);
+        }
+    }
+
+    /// <summary>The mode bound to key slot <paramref name="slot"/>, on or off; null when none is.</summary>
+    public CustomMode? CustomModeIn(int slot) =>
+        CustomModeSlots.TryGetValue(slot, out var id) ? CustomModes.Find(m => m.Id == id) : null;
+
+    /// <summary>The mode with this ID; null once it's deleted.</summary>
+    public CustomMode? CustomModeById(string? id) => id is null ? null : CustomModes.Find(m => m.Id == id);
+
+    /// <summary>The key slot of the mode with this ID; null for none.</summary>
+    public int? SlotOf(string id)
+    {
+        foreach (var (slot, bound) in CustomModeSlots)
+        {
+            if (bound == id) return slot;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Adds a mode, on and bound to the first free slot (its key still to be recorded). Null, and nothing added, when it
+    /// can't be one (see <see cref="TypelessCore.CustomModes.Validate"/>).
+    /// </summary>
+    public CustomMode? AddCustomMode(string name, string instruction)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        if (TypelessCore.CustomModes.Validate(name, instruction, modes) is not null
+            || TypelessCore.CustomModes.FreeSlot(slots) is not { } slot) return null;
+        var mode = CustomMode.New(TypelessCore.CustomModes.TrimmedName(name), TypelessCore.CustomModes.TrimmedInstruction(instruction));
+        modes.Add(mode);
+        slots[slot] = mode.Id;
+        // A key left on the free slot by a mode deleted long ago isn't this one's.
+        if (ShortcutActions.CustomMode(slot) is { } action) SetShortcut(action, null);
+        SaveCustomModes(modes, slots);
+        return mode;
+    }
+
+    /// <summary>Changes the mode with <paramref name="mode"/>'s ID to it, trimmed; false, and nothing changed, when it can't be one.</summary>
+    public bool UpdateCustomMode(CustomMode mode)
+    {
+        var modes = CustomModes;
+        var index = modes.FindIndex(m => m.Id == mode.Id);
+        if (index < 0 || TypelessCore.CustomModes.Validate(mode.Name, mode.Instruction, modes, mode.Id) is not null) return false;
+        modes[index] = mode with
+        {
+            Name = TypelessCore.CustomModes.TrimmedName(mode.Name),
+            Instruction = TypelessCore.CustomModes.TrimmedInstruction(mode.Instruction),
+        };
+        SaveCustomModes(modes, CustomModeSlots);
+        return true;
+    }
+
+    /// <summary>Turns the mode with this ID on or off.</summary>
+    public void SetCustomModeOn(string id, bool on)
+    {
+        var modes = CustomModes;
+        var index = modes.FindIndex(m => m.Id == id);
+        if (index < 0 || modes[index].IsOn == on) return;
+        modes[index] = modes[index] with { IsOn = on };
+        SaveCustomModes(modes, CustomModeSlots);
+    }
+
+    /// <summary>A deleted mode, with its slot and key, for Undo (see <see cref="RestoreCustomMode"/>).</summary>
+    public sealed record CustomModeRemoval(UndoableRemoval<CustomMode> Removal, int? Slot, Hotkey? Key);
+
+    /// <summary>Deletes the mode with this ID, freeing its slot and its key; what it returns puts them back.</summary>
+    public CustomModeRemoval? DeleteCustomMode(string id)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        var bound = SlotOf(id);
+        var action = bound is { } b ? ShortcutActions.CustomMode(b) : null;
+        var key = action is { } a ? Shortcut(a) : null;
+        if (UndoableRemoval<CustomMode>.RemoveFirst(modes, m => m.Id == id, DateTimeOffset.Now) is not { } removal) return null;
+        if (bound is { } freed) slots.Remove(freed);
+        if (action is { } cleared) SetShortcut(cleared, null);
+        SaveCustomModes(modes, slots);
+        return new CustomModeRemoval(removal, bound, key);
+    }
+
+    /// <summary>
+    /// Undo for <see cref="DeleteCustomMode"/>: the mode back at its place, on its slot with its key while they're free;
+    /// false when Undo ran out, or it can't go back (6 modes again, or its name taken).
+    /// </summary>
+    public bool RestoreCustomMode(CustomModeRemoval removed)
+    {
+        var modes = CustomModes;
+        var slots = CustomModeSlots;
+        var mode = removed.Removal.Item;
+        if (TypelessCore.CustomModes.Validate(mode.Name, mode.Instruction, modes) is not null) return false;
+        if (removed.Removal.Restore(modes, DateTimeOffset.Now, (x, y) => x.Id == y.Id) is null) return false;
+        var ownSlot = removed.Slot is { } old && !slots.ContainsKey(old) ? old : (int?)null;
+        if ((ownSlot ?? TypelessCore.CustomModes.FreeSlot(slots)) is not { } slot) return false;
+        slots[slot] = mode.Id;
+        SaveCustomModes(modes, slots);
+        if (ShortcutActions.CustomMode(slot) is { } action)
+        {
+            Hotkey? key = null;
+            if (removed.Slot == slot && removed.Key is { } saved
+                && RecordedShortcuts.Conflict(saved.Chord, action, Hotkey.Chord, Hotkey.VK_ESCAPE) is null) key = saved;
+            SetShortcut(action, key);
+        }
+        return true;
+    }
+
+    private void SaveCustomModes(List<CustomMode> modes, Dictionary<int, string> slots)
+    {
+        var bound = TypelessCore.CustomModes.BoundSlots(slots, modes);
+        var stored = new JsonObject();
+        foreach (var (slot, id) in bound.OrderBy(pair => pair.Key)) stored[slot.ToString(System.Globalization.CultureInfo.InvariantCulture)] = id;
+        SetNode("customModes", TypelessCore.CustomModes.Encode(modes), nameof(CustomModes));
+        SetNode("customModeSlots", stored, nameof(CustomModeSlots));
+        // The hook's map leaves out the slots of modes that are off or gone.
+        Raise(nameof(Shortcuts));
     }
 
     // MARK: OpenRouter hosts
@@ -989,6 +1153,30 @@ public sealed class AppSettings : INotifyPropertyChanged, IProviderForgetter
 
     /// <summary>For the UI snapshots: shows these profiles in place of the saved ones, which stay as they are.</summary>
     public void ShowSampleAppProfiles(IEnumerable<AppProfile> profiles) => _sampleProfiles = profiles.ToList();
+
+    /// <summary>
+    /// For the UI snapshots (WO-125): these modes in place of the speaker's, bound to slots 1, 2, … with
+    /// <paramref name="keys"/> (null: no key). They're stored settings (in the scenario's own data folder), so the action
+    /// returned puts the modes, their slots and the slots' keys back. As macOS' <c>showSnapshotModes</c>.
+    /// </summary>
+    public Action ShowSnapshotModes(IReadOnlyList<CustomMode> modes, IReadOnlyList<Hotkey?> keys)
+    {
+        var savedModes = CustomModes;
+        var savedSlots = CustomModeSlots;
+        var actions = Enumerable.Range(1, TypelessCore.CustomModes.Limit)
+            .Select(slot => ShortcutActions.CustomMode(slot)).OfType<ShortcutAction>().ToList();
+        var savedKeys = actions.Select(Shortcut).ToList();
+        var shown = modes.Take(TypelessCore.CustomModes.Limit).ToList();
+        var slots = new Dictionary<int, string>();
+        for (var index = 0; index < shown.Count; index++) slots[index + 1] = shown[index].Id;
+        SaveCustomModes(shown, slots);
+        for (var index = 0; index < actions.Count; index++) SetShortcut(actions[index], index < keys.Count ? keys[index] : null);
+        return () =>
+        {
+            SaveCustomModes(savedModes, savedSlots);
+            for (var index = 0; index < actions.Count; index++) SetShortcut(actions[index], savedKeys[index]);
+        };
+    }
 
     /// <summary>
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts

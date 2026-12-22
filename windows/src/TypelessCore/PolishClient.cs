@@ -70,7 +70,13 @@ public sealed record PolishOptions(
     /// A follow-up's earlier questions and their answers, oldest first (see <see cref="AskCommand.EarlierTurns"/>), sent
     /// before the question as the conversation so far; a question's only.
     /// </summary>
-    IReadOnlyList<AskTurn>? Earlier = null);
+    IReadOnlyList<AskTurn>? Earlier = null,
+    /// <summary>
+    /// A custom mode's instruction (WO-124, see <see cref="CustomModes"/>): the transcript is rewritten as the speaker's own
+    /// text asks, through <see cref="CustomModePrompt"/>, instead of being cleaned up, answered, used as an edit or
+    /// translated. Checked first.
+    /// </summary>
+    string? CustomInstruction = null);
 
 public static class ReasoningConfig
 {
@@ -225,6 +231,11 @@ public sealed partial class ApiClient
     /// </summary>
     internal static string[] PolishMessages(string transcript, PolishOptions options)
     {
+        // A custom mode's (WO-124): its own prompt, the instruction in it as data; Prompts isn't asked.
+        if (options.CustomInstruction is { } instruction)
+        {
+            return [CustomModePrompt.SystemPrompt(instruction, options.Vocabulary ?? [], options.Misheard), CustomModePrompt.UserMessage(transcript)];
+        }
         if (options.Relayout)
         {
             return [Prompts.RelayoutSystemPrompt(options.Layout), Prompts.RelayoutUserMessage(transcript)];
@@ -322,6 +333,7 @@ public sealed partial class ApiClient
 
     internal static int MaxTokens(string transcript, PolishOptions options)
     {
+        if (options.CustomInstruction != null) return CustomModePrompt.MaxTokens(transcript);
         // An answer is short unless asked for more ("write an email"), but never in proportion to the question.
         if (options.Ask) return AskCommand.MaxTokens;
         if (options.Selection is not { } selection) return Math.Max(1024, TextMetrics.CharacterCount(transcript) * 3);

@@ -64,6 +64,13 @@ public sealed class HotkeyMonitor
     /// with it (Right Ctrl + C), by the key event's own time (see <see cref="DictationSession.AskOtherKey"/>).
     /// </summary>
     public Action<double>? OnAskOtherKey;
+    /// <summary>
+    /// A custom mode's key went down, and was let go of, by its slot (1 to 6) and the key event's own time; another key
+    /// went down while it, a modifier on its own, was held (WO-124: held as Ask's is).
+    /// </summary>
+    public Action<int, double>? OnModePress;
+    public Action<int, double>? OnModeRelease;
+    public Action<int, double>? OnModeOtherKey;
     /// <summary>The send key went down while recording (see <see cref="RecordingSendKey"/>).</summary>
     public Action? OnSendKey;
 
@@ -91,6 +98,10 @@ public sealed class HotkeyMonitor
 
     /// <summary>The key of the Ask shortcut while it's held, -1 otherwise: its release ends the question's recording. Hook thread only.</summary>
     private int _askHeldKey = -1;
+
+    /// <summary>The key of a custom mode's shortcut while it's held, -1 otherwise, and its slot (WO-124). Hook thread only.</summary>
+    private int _modeHeldKey = -1;
+    private int _modeHeldSlot;
 
     /// <summary>
     /// The keys physically down, from every key event the hook sees, the ones it swallows too. Noted on the hook thread,
@@ -412,6 +423,12 @@ public sealed class HotkeyMonitor
             Services.AppLog.Info("hotkey", "ask release");
             Fire(OnAskRelease, HotkeyPress.TickTime(info.time, Environment.TickCount64), "shortcut.ask.release");
         }
+        if (up && vk == _modeHeldKey)
+        {
+            _modeHeldKey = -1;
+            Services.AppLog.Info("hotkey", $"mode {_modeHeldSlot} release");
+            Fire(OnModeRelease, _modeHeldSlot, HotkeyPress.TickTime(info.time, Environment.TickCount64), "shortcut.mode.release");
+        }
 
         if (Recorder is { } recorder) return recorder(new KeyEvent(vk, down, injected));
 
@@ -454,6 +471,31 @@ public sealed class HotkeyMonitor
                 SendMenuMask();
             }
             return false;
+        }
+        // A custom mode's key, a modifier on its own (WO-124), read as Ask's is.
+        if (Shortcuts.ModeModifierKeys.TryGetValue(vk, out var modeSlot) && vk != hotkey.KeyCode
+            && !(_isDown && ModeChordKeys.Contains(vk)) && info.scanCode != AltGrControlScanCode)
+        {
+            var modeHotkey = new Hotkey(vk, HotkeyModifiers.None, true);
+            if (down && _modeHeldKey != vk)
+            {
+                _modeHeldKey = vk;
+                _modeHeldSlot = modeSlot;
+                Services.AppLog.Info("hotkey", $"mode {modeSlot} press");
+                if (modeHotkey.NeedsMenuMask) Win32.PostThreadMessage(_threadId, WM_SEND_MENU_MASK, 0, 0);
+                Fire(OnModePress, modeSlot, time, "shortcut.mode.press");
+            }
+            else if (up && modeHotkey.NeedsMenuMask)
+            {
+                SendMenuMask();
+            }
+            return false;
+        }
+        if (down && !repeat && !injected && _modeHeldKey >= 0 && vk != _modeHeldKey && IsModifier(_modeHeldKey) && !IsModifier(vk)
+            && info.scanCode != AltGrControlScanCode)
+        {
+            Services.AppLog.Info("hotkey", $"other key with mode {_modeHeldSlot}'s key held");
+            Fire(OnModeOtherKey, _modeHeldSlot, time, "shortcut.mode.other");
         }
         // Ask's key, a modifier on its own, held: another key from the keyboard makes a combination with it, not a question.
         if (down && !repeat && !injected && _askHeldKey >= 0 && vk != _askHeldKey && IsModifier(_askHeldKey) && !IsModifier(vk)
@@ -612,6 +654,13 @@ public sealed class HotkeyMonitor
                 _askHeldKey = vk;
                 Fire(OnAskPress, time, "shortcut.ask.press");
             }
+            else if (action.CustomSlot() is { } slot)
+            {
+                // A custom mode's key: held as Ask's is (WO-124).
+                _modeHeldKey = vk;
+                _modeHeldSlot = slot;
+                Fire(OnModePress, slot, time, "shortcut.mode.press");
+            }
             else
             {
                 Fire(OnAction, action);
@@ -743,6 +792,15 @@ public sealed class HotkeyMonitor
         _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
         {
             using (Services.AppLog.During("hotkey.other-key")) callback(key, time);
+        });
+    }
+
+    private void Fire(Action<int, double>? callback, int slot, double time, string step)
+    {
+        if (callback == null) return;
+        _dispatcher?.TryEnqueue(DispatcherQueuePriority.High, () =>
+        {
+            using (Services.AppLog.During(step)) callback(slot, time);
         });
     }
 

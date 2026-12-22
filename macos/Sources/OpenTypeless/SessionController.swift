@@ -376,6 +376,30 @@ final class SessionController: ObservableObject {
         carryOut(effects)
     }
 
+    /// A custom mode's key went down at `time` (WO-124, see `CustomModes`): held, it records until it's let go of, and
+    /// what was said goes to the model with the mode's instruction. A slot with no mode that's on does nothing.
+    func modePressed(_ slot: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard let custom = settings.customMode(slot: slot), custom.isOn else { return }
+        switch state {
+        case .idle: note("start mode \(slot)")
+        default: note("mode \(slot) ignored — a dictation is under way")
+        }
+        carryOut(session.modeDown(slot), pressedAt: time, because: "a mode started")
+    }
+
+    func modeReleased(_ slot: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard state == .recording, mode == .custom else { return }
+        carryOut(session.modeUp(slot))
+    }
+
+    /// Another key went down with a custom mode's key, a modifier on its own, held: soon after its press a key
+    /// combination, and the recording stops as if it never started, as with Ask's key.
+    func modeOtherKeyPressed(_ slot: Int, at time: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        let effects = session.modeOtherKey(slot, at: time)
+        if !effects.isEmpty { note("mode cancelled — another key was pressed with its key (treated as a key combo)") }
+        carryOut(effects)
+    }
+
     /// The menu-bar panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.
     func askRequested() {
         carryOut(session.askRequested(), because: "a question started")
@@ -437,6 +461,8 @@ final class SessionController: ObservableObject {
         case .command: guard settings.commandModeEnabled else { return }
         // A question is asked on its own shortcut: nothing switches a recording to it (see `DictationSession`).
         case .ask: return
+        // Nor to a custom mode, which only its own key starts (WO-124).
+        case .custom: return
         }
         if mode == .command { dropSelection() }
         session.switched(to: newMode)
@@ -782,6 +808,9 @@ final class SessionController: ObservableObject {
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
         let asks = mode == .ask
+        // A custom mode's (WO-124): the mode its key is bound to now. Its instruction is read again once the key is let
+        // go of, and is never written to the log or History; only its name is.
+        let custom = mode == .custom ? session.customSlot.flatMap { self.settings.customMode(slot: $0) } : nil
         // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
         // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
         // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
@@ -799,9 +828,16 @@ final class SessionController: ObservableObject {
             self.record?.askThread = askFollowsUp?.firstID
             if let asked = self.record { history.update(asked) }
         }
+        if let custom {
+            self.record?.mode = CustomModes.recordMode
+            self.record?.customModeName = custom.name
+            self.record?.customModeID = custom.id
+            if let started = self.record { history.update(started) }
+            note("mode “\(custom.name)” (custom)")
+        }
         lastError = nil
         hud.model.resetLevels()
-        hud.model.badge = asks ? L("? 提问", "? Ask") : nil
+        hud.model.badge = asks ? L("? 提问", "? Ask") : custom.map { CustomModes.badge($0.name) }
         hud.show(.recording)
         // The selection the question may be about, read while the app it's in is in front (see `readAskSelection`).
         if asks { readAskSelection() }
@@ -810,7 +846,8 @@ final class SessionController: ObservableObject {
         if settings.speechEngine == .onDevice { watchSpeechModel(language: dictation.language) }
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
         // request never carries it.
-        if !asks, dictation.polishEnabled, settings.useCursorContext { startCursorContextRead() }
+        // Nor a custom mode's: its request is the transcript and the speaker's instruction only.
+        if !asks, custom == nil, dictation.polishEnabled, settings.useCursorContext { startCursorContextRead() }
         // After the start sound, which lowering or muting would cut off.
         outputMute.start(settings.otherAudio, after: .milliseconds(settings.playSounds ? 300 : 0))
 
@@ -1009,7 +1046,7 @@ final class SessionController: ObservableObject {
             note("released in \(frontmostID), which has other settings than the app the recording started in → clipboard")
             session.deliverToClipboard(because: .movedAway)
         }
-        hud.showWorking(polishes: dictation.polishEnabled || record.translation != nil || record.isRequest)
+        hud.showWorking(polishes: dictation.polishEnabled || record.translation != nil || record.isRequest || record.isCustom)
 
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
@@ -1172,8 +1209,54 @@ final class SessionController: ObservableObject {
         var translated = false
         let translation = record.translation
 
-        // Nothing to clean up when all that was said was "new line".
-        if dictation.polishEnabled || translation != nil, !layout.body.allSatisfy(\.isWhitespace) {
+        // A custom mode's (WO-124): one request with the mode's instruction. When it fails, or the mode is gone (a retry),
+        // the ordinary clean-up below goes in instead, as a translation falls back.
+        let custom = record.isCustom ? settings.customMode(id: record.customModeID) : nil
+        let customName = record.customModeName ?? custom?.name ?? ""
+        var customFailed = record.isCustom && custom == nil
+        if let custom, !layout.body.allSatisfy(\.isWhitespace) {
+            stopCursorContextRead()
+            dropSpeculativePolish()
+            dropEarlyPolish()
+            // Saved while the request runs, so the transcript survives a crash.
+            history.update(record)
+            do {
+                let outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation,
+                                                     onPartial: onPolishPartial(expected: layout.body))
+                ledger.add(outcome)
+                if outcome.fallbacks.isEmpty {
+                    polished = outcome
+                    noteTiming(of: outcome, ahead: 0, in: &record, what: "custom mode")
+                    text = outcome.text
+                    record.polishedText = layout.around(outcome.text)
+                    record.status = .done
+                    // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
+                    translated = true
+                } else {
+                    setAside = outcome
+                    customFailed = true
+                    note("custom mode unusable (\(outcome.fallbacks.first?.fallback?.rawValue ?? "failed")) → clean-up")
+                }
+            } catch {
+                if APIError.from(error) == .cancelled {
+                    let billed = ledger.all
+                    guard !billed.isEmpty else { return }
+                    record.status = .cancelled
+                    account(&record, pipeline: pipeline, polished: nil, discarded: billed, context: sent)
+                    history.update(record)
+                    return
+                }
+                AppLog.info("session", "\(record.id) custom mode failed: \(AppLog.kind(of: error))")
+                customFailed = true
+            }
+        }
+        if customFailed {
+            record.error = L("未能运行“\(customName)”", "Couldn't run “\(customName)”")
+        }
+
+        // Nothing to clean up when all that was said was "new line". A custom mode's that went in has nothing left to do.
+        if custom == nil || customFailed, dictation.polishEnabled || translation != nil,
+           !layout.body.allSatisfy(\.isWhitespace) {
             // When the speaker paused before letting go and said nothing more, the clean-up (or translation) of this very
             // transcript started while they were still holding the key: take it over (often it's already done).
             let polishing: Task<SegmentedPolishResult, Error>
@@ -1302,6 +1385,15 @@ final class SessionController: ObservableObject {
             }
         } else {
             record.status = .done
+        }
+        if customFailed {
+            // The clean-up went in in the mode's place, or the transcript as spoken.
+            notice = record.status == .done && record.polishedText != nil
+                ? L("未能运行“\(customName)”，已插入整理后的文字", "Couldn't run “\(customName)” — inserted the clean-up")
+                : L("未能运行“\(customName)”，已插入原文", "Couldn't run “\(customName)” — inserted as spoken")
+            if record.status == .done, record.error == nil {
+                record.error = L("未能运行“\(customName)”", "Couldn't run “\(customName)”")
+            }
         }
         if record.status == .polishFailed { record.polishedText = nil }
         // WO-60: the vocabulary's "heard → written" pairs, in code, on the clean-up (or the transcript when it's off). The
@@ -1630,6 +1722,27 @@ final class SessionController: ObservableObject {
         return try await AskCommand.run(question: question, primary: primary, backup: backup, onPartial: onPartial)
     }
 
+    /// The answer to `body` by custom mode `mode` (WO-124, see `CustomModes.run`): one request, hedged with the backup
+    /// route, the instruction in its own prompt (`CustomModePrompt`). Neither the cursor's surroundings nor the speaker's
+    /// style preferences go with it: the instruction is the speaker's own.
+    private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings,
+                              onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+        guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
+            throw APIError.missingAPIKey(settings.polishProvider.displayName)
+        }
+        let instruction = mode.instruction
+        var primary = route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
+                            spokenLanguage: dictation.language)
+        primary.options.customInstruction = instruction
+        let backup = settings.polishBackupEndpoint.map {
+            var backup = self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
+                                    spokenLanguage: dictation.language)
+            backup.options.customInstruction = instruction
+            return backup
+        }
+        return try await CustomModes.run(transcript: body, primary: primary, backup: backup, onPartial: onPartial)
+    }
+
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can
     /// go over that very selection (see `SelectionCommand.delivery`: the same app, window, tab and element in front, the
     /// same text still selected where Accessibility can tell, or else no click or key since it was read (`mark`),
@@ -1776,7 +1889,8 @@ final class SessionController: ObservableObject {
     /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), so the text
     /// can be ready when the key is released.
     private func speculationChanged(_ transcript: String?) {
-        guard state == .recording, mode != .command, mode != .ask, let dictation = dictationSettings,
+        // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
+        guard state == .recording, mode != .command, mode != .ask, mode != .custom, let dictation = dictationSettings,
               dictation.polishEnabled || mode == .translate else { return }
         // As the clean-up would be given it once the key is released (see `process`).
         let next = transcript.map { laidOutTranscript($0) }
@@ -2198,6 +2312,8 @@ final class SessionController: ObservableObject {
         case .undoLastInsertion: undoLastInsertion(releasing: shortcut)
         // Held like the hotkey (see `askPressed`), never carried out here.
         case .ask: break
+        // A custom mode's key is held like Ask's (see `modePressed`).
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: break
         }
     }
 
@@ -2483,6 +2599,9 @@ final class SessionController: ObservableObject {
         text = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text
         record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
         record.translation = choice.translationTarget
+        // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
+        record.customModeName = nil
+        record.customModeID = nil
         record.status = .done
         record.error = nil
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
@@ -2627,8 +2746,9 @@ final class SessionController: ObservableObject {
         accountedRuns.remove(saved.id)
         // A translation dictation is translated again, into the language it was translated into then.
         session.retrying(paste: paste, mode: saved.translation == nil ? .dictation : .translate)
-        hud.model.badge = saved.translation?.badge
-        hud.showWorking(polishes: dictation.polishEnabled || saved.translation != nil)
+        // A custom mode's runs that mode again while it's there (WO-124), and is cleaned up otherwise.
+        hud.model.badge = saved.translation?.badge ?? (saved.isCustom ? saved.customModeName.map { CustomModes.badge($0) } : nil)
+        hud.showWorking(polishes: dictation.polishEnabled || saved.translation != nil || saved.isCustom)
 
         let generation = self.generation
         let audioURL = saved.audioURL

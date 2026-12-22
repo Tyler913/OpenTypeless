@@ -11,7 +11,7 @@ enum SettingsFile {
     /// The settings kept as JSON data in UserDefaults; the others are kept as they read in JSON (a dictionary, a list, a
     /// string, a number).
     private static let dataKeys: Set<String> = ["learnedVocabulary", "snippets", "modelPrices", "shortcuts", "appProfiles",
-                                                "hotkeyV2"]
+                                                "hotkeyV2", "customModes"]
 
     /// The file for what's set now. Settings still at their default aren't stored, so they aren't in it either: reading
     /// it leaves those as they are wherever it's read.
@@ -75,6 +75,8 @@ enum SettingsFile {
         case "shortcuts": return (try? JSONSerialization.jsonObject(with: data)) is [String: Any]
         case "appProfiles": return AppProfile.list(from: data) != nil
         case "hotkeyV2": return (try? decoder.decode(Hotkey.self, from: data)) != nil
+        // Already kept to `CustomModes.limit` by `SettingsTransfer.read`.
+        case "customModes": return (try? JSONSerialization.jsonObject(with: data)) is [Any]
         default: return false
         }
     }
@@ -182,7 +184,14 @@ struct SettingsFileSection: View {
             lines.append(L("这个文件来自 \(plan.platform)：快捷键和应用设置保持不变。",
                            "This file is from \(plan.platform): shortcuts and app settings stay as they are."))
         }
+        if plan.droppedModes > 0 { lines.append(Self.droppedModesLine(plan.droppedModes)) }
         return lines.joined(separator: "\n\n")
+    }
+
+    /// The import's line for the file's custom modes left out (WO-124): past the 6 a Mac keeps, or not a mode.
+    static func droppedModesLine(_ count: Int) -> String {
+        L("文件里有 \(count) 个自定义模式没有导入：最多只能有 \(CustomModes.limit) 个。",
+          "\(count) of the file's own modes weren't imported: you can have \(CustomModes.limit) at most.")
     }
 
     private func apply(_ plan: SettingsTransfer.Plan) {
@@ -192,6 +201,7 @@ struct SettingsFileSection: View {
             ? L("已导入 \(plan.values.count) 项设置。", "Imported \(plan.values.count) settings.")
             : L("已导入 \(plan.values.count - refused.count) 项设置，\(skipped) 项读不懂，保持不变。",
                 "Imported \(plan.values.count - refused.count) settings; \(skipped) couldn't be read and stay as they are.")
+        if plan.droppedModes > 0 { message = (message ?? "") + " " + Self.droppedModesLine(plan.droppedModes) }
     }
 }
 

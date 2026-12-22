@@ -14,11 +14,45 @@ public enum ShortcutAction: String, CaseIterable, Sendable {
     /// the others it isn't carried out as its keys go down: the session starts a recording (`DictationSession.askDown`)
     /// and ends it as they're let go of (`DictationSession.askUp`).
     case ask
+    /// The six keys of the speaker's own modes (WO-124, see `CustomModes`), each bound to a mode in Settings by its slot:
+    /// held like Ask's, they record what's said, and on release it goes to the clean-up model with the mode's instruction
+    /// (`DictationSession.modeDown`, `modeUp`).
+    case customMode1 = "mode1"
+    case customMode2 = "mode2"
+    case customMode3 = "mode3"
+    case customMode4 = "mode4"
+    case customMode5 = "mode5"
+    case customMode6 = "mode6"
 
-    /// Whether a modifier on its own can be this action's shortcut: only Ask's (WO-105), which is held like the dictation
-    /// key, so a combination made with it (right ⌘ + Tab) is told apart as the dictation key's is (`DictationSession.askOtherKey`).
-    /// The others fire as their keys go down, with every other shortcut that uses the modifier.
-    public var allowsModifierOnly: Bool { self == .ask }
+    /// Whether a modifier on its own can be this action's shortcut: Ask's (WO-105) and a custom mode's (WO-124), which are
+    /// held like the dictation key, so a combination made with one (right ⌘ + Tab) is told apart as the dictation key's is
+    /// (`DictationSession.askOtherKey`, `modeOtherKey`). The others fire as their keys go down, with every other shortcut
+    /// that uses the modifier.
+    public var allowsModifierOnly: Bool { self == .ask || customSlot != nil }
+
+    /// The custom mode's slot this action is the key of, 1 to `CustomModes.limit`; nil for any other action.
+    public var customSlot: Int? {
+        switch self {
+        case .customMode1: return 1
+        case .customMode2: return 2
+        case .customMode3: return 3
+        case .customMode4: return 4
+        case .customMode5: return 5
+        case .customMode6: return 6
+        case .pasteLastDictation, .openScratchpad, .undoLastInsertion, .ask: return nil
+        }
+    }
+
+    /// The key of custom mode slot `slot` (1 to 6); nil for any other number.
+    public static func customMode(_ slot: Int) -> ShortcutAction? {
+        allCases.first { $0.customSlot == slot }
+    }
+
+    /// Held like the dictation key rather than carried out as its keys go down: Ask's and a custom mode's.
+    public var isHeld: Bool { allowsModifierOnly }
+
+    /// The actions listed under More shortcuts, carried out as their keys go down: every one but those held.
+    public static var oneShot: [ShortcutAction] { allCases.filter { !$0.isHeld } }
 }
 
 /// A key and the modifiers held with it, in the platform's own codes (macOS: a virtual key code and `CGEventFlags` bits;
@@ -63,6 +97,25 @@ public struct ShortcutMap: Equatable, Sendable {
     public var askModifierKey: Int64? {
         guard let chord = chords[.ask], chord.isModifierOnly else { return nil }
         return chord.keyCode
+    }
+
+    /// The custom modes' keys that are a modifier on their own (right ⌥…, WO-124), by key code, with their slot: read from
+    /// the modifiers' own events, as Ask's is. Empty when there are none.
+    public var modeModifierKeys: [Int64: Int] {
+        var keys: [Int64: Int] = [:]
+        for action in ShortcutAction.allCases {
+            guard let slot = action.customSlot, let chord = chords[action], chord.isModifierOnly else { continue }
+            keys[chord.keyCode] = slot
+        }
+        return keys
+    }
+
+    /// The held action (Ask, or a custom mode) whose key is the modifier `keyCode` on its own; nil for none.
+    public func heldModifierAction(_ keyCode: Int64) -> ShortcutAction? {
+        ShortcutAction.allCases.first { action in
+            guard action.isHeld, let chord = chords[action] else { return false }
+            return chord.isModifierOnly && chord.keyCode == keyCode
+        }
     }
 
     public var isEmpty: Bool { chords.isEmpty }

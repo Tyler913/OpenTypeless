@@ -106,7 +106,7 @@ BASELINE_RENAMES = {
 # `opening-<lang>-models.png`): the live run also captures the page under its old name.
 README_ALIASES = {"ai": "models"}
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long", "answer-followup", "answer-followup-listening", "finishing")
+              "answer-long", "answer-followup", "answer-followup-listening", "finishing", "custom")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.
@@ -200,6 +200,9 @@ HISTORY_LONG_NARROW_PICTURE = "narrow-de-history-long.png"
 # Then History wide on a made-up three-turn Ask conversation, its "Conversation" under the answer, and with the
 # Questions chip on (WO-99): the size of `wide-<lang>-history`.
 HISTORY_THREAD_PICTURES = ("history-conversation", "history-filter-questions")
+# Then History wide on a made-up dictation in a custom mode, its chip with the mode's name, and History's list at the
+# minimum (WO-125: `history-custom-<lang>.png`, `narrow-<lang>-history-list.png`), which opens on the list, not the detail.
+HISTORY_CUSTOM_PICTURES = ("history-custom-{language}.png", "narrow-{language}-history-list.png")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -213,6 +216,11 @@ POPOVER_ASK = "ask"
 # Then, in English, Keys & modes wide with Translate's options open under its row in Modes (WO-105).
 MODES_OPEN_PAGE = "keys"
 MODES_OPEN_PICTURE = "keys-modes-open-en.png"
+# Then the speaker's own modes in Modes (WO-125), sample modes landed on, in every off-screen scenario: at the size the
+# window opens at (`keys-custom-modes-<lang>.png`) and at the minimum (`narrow-<lang>-keys-custom-modes.png`); in English
+# also a mode's fold open on a long instruction and six modes, "6 of 6 modes".
+CUSTOM_MODES_PICTURES = ("keys-custom-modes-{language}.png", "narrow-{language}-keys-custom-modes.png")
+CUSTOM_MODES_ENGLISH = ("keys-custom-mode-edit-en.png", "keys-custom-modes-full-en.png")
 # Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
 # variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
 SNIPPETS_PAGE = "words"
@@ -278,10 +286,15 @@ def settings_pictures(language, page, live=False, used=False):
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
         names.append(HISTORY_LONG_NARROW_PICTURE)
         names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
+        names += [name.format(language=language) for name in HISTORY_CUSTOM_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
         if page == MODES_OPEN_PAGE and language == "en":
             names.append(MODES_OPEN_PICTURE)
+        if page == MODES_OPEN_PAGE:
+            names += [name.format(language=language) for name in CUSTOM_MODES_PICTURES]
+            if language == "en":
+                names += list(CUSTOM_MODES_ENGLISH)
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:
@@ -815,10 +828,47 @@ WHAT = {
 }
 
 
+# How far past the picture's edge a frame may reach before it's clipped: rounding (FitProbe.clipSlack, UISnapshots.cs'
+# ClipSlack).
+CLIP_SLACK = 1
+# A side clip's reason in clipped.txt: "out of 0…624: -31…12" (the picture's width, then the frame's left and right).
+# Windows may write a minus sign (U+2212) for the hyphen.
+OUT_OF = re.compile(r"out of 0…(-?\d+): ([-−]?\d+)…([-−]?\d+)")
+
+
+def side_frame(why):
+    """The (width, left, right) of a side clip's reason ("out of 0…624: -31…12"), or None for another reason."""
+    match = OUT_OF.fullmatch(why.strip())
+    if not match:
+        return None
+    width, left, right = (int(value.replace("−", "-")) for value in match.groups())
+    return width, left, right
+
+
+def crosses_side(left, right, width, slack=CLIP_SLACK):
+    """WO-118, the rule of FitProbe.crossesSide: a frame from `left` to `right` is cut by a side of a picture `width`
+    wide when some of it is in the picture and it reaches past an edge by more than `slack`. A frame wholly outside
+    belongs to something not drawn there (a step sliding away, a page kept laid out at its last size)."""
+    if width <= 0 or right <= left:
+        return False
+    in_picture = right > 0 and left < width
+    return in_picture and (left < -slack or right > width + slack)
+
+
+def wholly_outside(why):
+    """Whether a clipped.txt reason is a side clip whose frame is wholly outside the picture: not a clip (WO-118)."""
+    frame = side_frame(why)
+    if frame is None:
+        return False
+    width, left, right = frame
+    return not (right > 0 and left < width)
+
+
 def unexpected_cuts(directory):
     """A scenario's cuts nobody meant, by file: {file name: {(picture, text)}}. `trimmed.txt` lines tagged `expected`
-    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts.
-    A file that isn't there is left out of the result, so it's never compared."""
+    (a dictation's preview, WO-72) are left out; every `wordbreaks.txt`, `squeezed.txt` and `clipped.txt` line counts,
+    except a side clip whose frame is wholly outside the picture (WO-118: something not drawn there). A file that isn't
+    there is left out of the result, so it's never compared."""
     cuts = {}
     for name in CUT_FILES:
         path = Path(directory) / name
@@ -831,6 +881,8 @@ def unexpected_cuts(directory):
             columns = [column.strip() for column in line.split("\t")]
             picture, text = columns[0], columns[1] if len(columns) > 1 else ""
             if name == TRIMMED_FILE and len(columns) > 2 and columns[2] == "expected":
+                continue
+            if name == CLIPPED_FILE and len(columns) > 2 and wholly_outside(columns[2]):
                 continue
             found.add((picture, text))
         cuts[name] = found

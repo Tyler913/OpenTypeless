@@ -355,3 +355,27 @@ Merged with Home's Translate tile naming its target as the panel does (`chordCap
 WO-113's temporary `trim-allow.txt` lines for WO-110 removed now that WO-110 is in.
 
 Version: **3.17.0** (new feature: hands-free ends itself after a pause; UI fixes).
+
+## 3.18.0: Your own modes, and judge 17a fixes
+
+3.17.0 merged as PR 120 (Dec 22). Judge 17a scored 3.17.0 at macOS 9.20 / Windows 8.96 (`reviews/round-17a-judge.md`,
+orders in `work-orders/round-20.md`, batches A, B and C shipped together as one release).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-116 | `sharedReuseCases` counts the parts sent early (by route), waits until the fake server is quiet, and fails on a timeout | fix (CI) |
+| WO-117 | The macOS performance budgets are their own test target (`TypelessCorePerfTests`); only it and TypelessCore are optimised, and the build is timed | fix (CI) |
+| WO-118 | macOS checks a probed text against the picture's sides again, only for probes that are shown and frames in the picture | fix (CI) |
+| WO-119 | Windows onboarding: the link in the system's link colour, the gesture lines as wide as their card | fix |
+| WO-120 | Apps names a spoken language in the app's language ("英语", "Englisch"), native names in the list | fix |
+| WO-121 | Windows: AI providers' title gap (the empty spend line collapsed), Maximum recording's compact number box | fix |
+| WO-122 | Scratchpad's list 256 wide; the long answer fades at its scrolled edges; Windows' "Finishing…" a notice of its own; the finishing ring in the level bars' colour | UI |
+| WO-123 | The modes family has one layout: its rows stack together or not at all, every switch in one column | UI |
+| WO-124 | Your own modes, the engine: up to 6 named instructions on keys ⌃⌥1–6 (Ctrl+Alt), sent as data, falling back to the clean-up | feature |
+| WO-125 | Your own modes, the screens: Keys & modes rows and "+ New mode" with starters, Home tiles, the panel's "Your modes · N", History's chip, search | feature + UI |
+
+Merged with A's WO-118 self-test reverted, the three stale `onboarding-fr-4.png` lines in `trim-allow.txt` removed
+(WO-119 fixes them), Windows' `hud-finishing.png` cut to the window's region (the capsule and "Finishing…" apart, as on
+screen; the other HUD pictures unchanged), and the macOS Scratchpad snapshot fallback at the new sidebar width.
+
+Version: **3.18.0** (new feature: your own modes; UI fixes).

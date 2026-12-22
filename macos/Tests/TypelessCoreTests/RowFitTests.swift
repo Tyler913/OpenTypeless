@@ -37,6 +37,20 @@ import Testing
         let stacks: Bool
     }
 
+    struct FamilyCase: Decodable {
+        struct Row: Decodable {
+            let width: Double
+            let lead: Double
+            let trailing: Double
+            let need: Double
+            let lineNeed: Double
+        }
+
+        let name: String
+        let rows: [Row]
+        let stacks: Bool
+    }
+
     struct ColumnCase: Decodable {
         let name: String
         let width: Double
@@ -58,6 +72,7 @@ import Testing
         let need: [NeedCase]
         let stacks: [StackCase]
         let lineStacks: [LineStackCase]
+        let familyStacks: [FamilyCase]
         let columns: [ColumnCase]
         let breaks: [BreakCase]
     }
@@ -93,6 +108,13 @@ import Testing
                                   lineNeed: item.lineNeed) == item.stacks, "\(item.name)")
         }
         #expect(RowFit.lineMin == 240)
+        #expect(!file.familyStacks.isEmpty)
+        for item in file.familyStacks {
+            let rows = item.rows.map {
+                RowFit.FamilyRow(width: $0.width, lead: $0.lead, trailing: $0.trailing, need: $0.need, lineNeed: $0.lineNeed)
+            }
+            #expect(RowFit.familyStacks(rows: rows) == item.stacks, "\(item.name)")
+        }
         for item in file.columns {
             #expect(RowFit.columnsFit(width: item.width, count: item.count, inset: item.inset, divider: item.divider) == item.fits,
                     "\(item.name)")

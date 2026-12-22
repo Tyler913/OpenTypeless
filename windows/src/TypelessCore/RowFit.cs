@@ -104,6 +104,20 @@ public static class RowFit
     }
 
     /// <summary>
+    /// What a row of a family (WO-123: the chord rows of Keys &amp; modes' Modes card) is measured by: its width, what comes
+    /// before its text (lead), its control with the gap before it (trailing), what its title asks for (need) and its line
+    /// on one line (lineNeed, 0 for none), as <see cref="Stacks(double, double, double, double, double)"/> takes them.
+    /// </summary>
+    public readonly record struct FamilyRow(double Width, double Lead, double Trailing, double Need, double LineNeed);
+
+    /// <summary>
+    /// Whether a family's rows stack their controls (WO-123): one answer for all of them, so a card never holds an inline
+    /// row beside a stacked one. Each row is measured as on its own, and if any would stack, they all do. No rows, none.
+    /// </summary>
+    public static bool FamilyStacks(IEnumerable<FamilyRow> rows) =>
+        rows.Any(row => Stacks(row.Width, row.Lead, row.Trailing, row.Need, row.LineNeed));
+
+    /// <summary>
     /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
     /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In DIP (points on macOS),
     /// the same number on both apps.

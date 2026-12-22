@@ -578,6 +578,22 @@ public sealed class PopoverWindow : Window
             Grid.SetRow(tiles[i], 1 + i / 2);
             grid.Children.Add(tiles[i]);
         }
+
+        // The speaker's own modes in one tile across the panel (WO-125), "Your modes · 3", opening Keys & modes › Modes:
+        // one tile, not one a mode, so the panel is as tall with none as with six. As macOS' yourModesTile.
+        var count = _settings.CustomModes.Count;
+        var yours = ModeTile(L("你的模式", "Your modes") + " · " + LocalNumbers.Current.Count(count),
+                             count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes"),
+                             Glyphs.Sparkle, SettingsPage.Keys, false, toggles: false);
+        yours.Click += (_, _) =>
+        {
+            Dismiss();
+            OpenLanded(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes")));
+        };
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Grid.SetColumnSpan(yours, 2);
+        Grid.SetRow(yours, grid.RowDefinitions.Count - 1);
+        grid.Children.Add(yours);
         return grid;
     }
 

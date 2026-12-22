@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using OpenTypeless.Input;
 using OpenTypeless.Native;
 using OpenTypeless.Services;
 using OpenTypeless.Session;
@@ -62,6 +63,10 @@ public static class UISnapshots
     {
         Active = true;
         AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        // WO-125: the seeded scenarios (dark, en-light-used: the ones with a key) have the sample modes on every page
+        // (Keys & modes, Home's tiles, the panel's "Your modes · 3"); the first-run ones have none but in their own
+        // pictures (CaptureCustomModes). Put back as the run ends. As macOS.
+        var restoreModes = SeededRun ? AppSettings.Shared.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
         var args = Environment.GetCommandLineArgs();
         Permissions.AssumeGranted = args.Contains("--demo");
         var bottom = args.Contains("--bottom");
@@ -153,6 +158,8 @@ public static class UISnapshots
                     window.AppWindow.Move(new Windows.Graphics.PointInt32(area.X, area.Y));
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(longWidth * scale), (int)Math.Round(longHeight * scale)));
                     await CaptureHistoryConversation(window, directory, language, sizes);
+                    // WO-125: a custom mode's chip, wide, then History's list at the minimum.
+                    await CaptureHistoryCustom(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -163,6 +170,8 @@ public static class UISnapshots
                     // WO-94: snippets with variables, wide too.
                     await CaptureSnippetVariables(window, directory, language, sizes);
                 }
+                // WO-125: the speaker's own modes in Keys & modes, at the size the window opens at and at the minimum.
+                await CaptureCustomModes(window, directory, language, sizes);
                 window.CloseForExit();
 
                 foreach (var step in Enum.GetValues<OnboardingStep>())
@@ -263,8 +272,16 @@ public static class UISnapshots
             hud.Show(new HudPhase.Recording());
             hud.Model.ShowFinishing(0.6);
             await Task.Delay(600);
-            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false);
+            // Cut to the window's region (WO-122): the 44-tall capsule and "Finishing…"'s own capsule above it, apart.
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-finishing" + ".png"), false, hud.Window.ShapeParts);
             hud.Show(new HudPhase.Hidden());
+            // WO-125: a custom mode recording, its badge the long German sample name capped (CustomModes.Badge).
+            hud.Model.Badge = CustomModes.Badge(SampleModes[2].Name);
+            hud.Show(new HudPhase.Recording());
+            await Task.Delay(600);
+            await CaptureHud((FrameworkElement)hud.Window.Content, Path.Combine(directory, "hud-custom" + ".png"), false);
+            hud.Show(new HudPhase.Hidden());
+            hud.Model.Badge = null;
             // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
             var ask = controller.AskCard;
             ask.Begin("What's the git command to undo the last commit?", null, null);
@@ -325,6 +342,7 @@ public static class UISnapshots
         finally
         {
             settings.AppLanguage = original;
+            restoreModes?.Invoke();
             Application.Current.Exit();
         }
     }
@@ -699,6 +717,161 @@ public static class UISnapshots
     /// 1 updated". Null otherwise. Set and read on the UI thread.
     /// </summary>
     public static (string Folder, DateTimeOffset At, SyncFolder.Changes Changes)? SyncSample { get; private set; }
+
+    /// <summary>
+    /// The sample modes (WO-125): what a speaker might make, in their own languages (data, so not translated). The third
+    /// has the longest name a mode can have, 24 characters, so the HUD's badge is capped. The same as macOS'.
+    /// </summary>
+    internal static readonly CustomMode[] SampleModes =
+    [
+        new("snapshot-mode-email", "Email reply",
+            "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.\n"
+            + "Keep my points in their order, in a friendly, professional tone. Don't add facts I didn't say, and keep every name, date and number exactly as I said them.\n"
+            + "If I mention an attachment, say it's attached. If I ask a question, put it in its own paragraph near the end.\n"
+            + "Sign off with “Best,” and my first name."),
+        new("snapshot-mode-notes", "Notes de réunion",
+            "Transforme ce que j’ai dit en notes de réunion : résumé, décisions, puis actions (qui, quoi, quand)."),
+        new("snapshot-mode-formal", "Förmliche E-Mail-Antwort",
+            "Schreib das Gesagte als förmliche E-Mail-Antwort: Anrede, kurze Absätze, Grußformel. Behalte jeden Punkt."),
+    ];
+
+    /// <summary>The sample modes' keys: Ctrl+Alt+1, Ctrl+Alt+2 and Ctrl+Alt+3.</summary>
+    private static readonly Hotkey?[] SampleModeKeys =
+    [
+        new Hotkey(0x31, HotkeyModifiers.Control | HotkeyModifiers.Alt, false, "1"),
+        new Hotkey(0x32, HotkeyModifiers.Control | HotkeyModifiers.Alt, false, "2"),
+        new Hotkey(0x33, HotkeyModifiers.Control | HotkeyModifiers.Alt, false, "3"),
+    ];
+
+    /// <summary>Six modes, the most there can be (<c>keys-custom-modes-full-en.png</c>): the samples and three more, without keys.</summary>
+    private static readonly CustomMode[] FullModes =
+    [
+        .. SampleModes,
+        new("snapshot-mode-bullets", "Bullet notes", "Turn what I said into short bullet points, one a line, each starting with “- ”."),
+        new("snapshot-mode-commit", "Commit message", "Turn what I said into a Git commit message: a summary line, a blank line, then the body."),
+        new("snapshot-mode-prompt", "Prompt for an AI", "Turn what I said into a clear prompt for an AI assistant. Don't answer it.", false),
+    ];
+
+    /// <summary>A run with sample data and a key (run_snapshots.py's seeded scenarios: dark, and en-light-used).</summary>
+    private static bool SeededRun => Environment.GetEnvironmentVariable("OPENROUTER_API_KEY") is { Length: > 0 };
+
+    /// <summary>
+    /// WO-125: the speaker's own modes in Keys &amp; modes › Modes, landed on as a search lands, with the sample modes
+    /// where the scenario has none of its own. <c>keys-custom-modes-&lt;lang&gt;.png</c> at the size the window opens at
+    /// and <c>narrow-&lt;lang&gt;-keys-custom-modes.png</c> at the minimum: the modes' rows (each instruction's first line
+    /// cut to one line) and New mode, landed on. English: <c>keys-custom-mode-edit-en.png</c>, Email reply's fold open on
+    /// its long instruction, and <c>keys-custom-modes-full-en.png</c>, six modes and "6 of 6 modes". As macOS.
+    /// </summary>
+    private static async Task CaptureCustomModes(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var restore = settings.CustomModes.Count == 0 ? settings.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
+        var scale = WindowHelpers.Scale(window.Hwnd);
+        var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
+        var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
+        var yours = new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, L("你的模式", "Your modes"));
+        async Task Landed(SettingsAnchor anchor, double width, double height, string name)
+        {
+            // Away and back, so the page is built again with the modes shown, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale)));
+            await Task.Delay(300);
+            window.Land(anchor);
+            await Task.Delay(1200);
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        try
+        {
+            await Landed(yours, openWidth, openHeight, $"keys-custom-modes-{language.RawValue()}.png");
+            await Landed(yours, narrowWidth, narrowHeight, $"narrow-{language.RawValue()}-keys-custom-modes.png");
+            if (language != AppLanguage.En) return;
+            var email = SampleModes[0];
+            var restoreEmail = settings.CustomModeById(email.Id) == null ? settings.ShowSnapshotModes(SampleModes, SampleModeKeys) : null;
+            ShortcutPage.OpenCustomInSnapshots = email.Name;
+            try
+            {
+                await Landed(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name), openWidth, openHeight,
+                             $"keys-custom-mode-edit-{language.RawValue()}.png");
+            }
+            finally
+            {
+                ShortcutPage.OpenCustomInSnapshots = null;
+                restoreEmail?.Invoke();
+            }
+            var restoreFull = settings.ShowSnapshotModes(FullModes, SampleModeKeys);
+            try
+            {
+                await Landed(yours, openWidth, openHeight, $"keys-custom-modes-full-{language.RawValue()}.png");
+            }
+            finally
+            {
+                restoreFull();
+            }
+        }
+        finally
+        {
+            restore?.Invoke();
+        }
+    }
+
+    /// <summary>Set for <c>narrow-en-history-list.png</c> (WO-125): History at its minimum opens on its list, not on the detail.</summary>
+    public static bool HistoryListAlone { get; private set; }
+
+    /// <summary>
+    /// WO-125 (with <c>--history-long</c>, en-light-used): <c>history-custom-&lt;lang&gt;.png</c>, History wide on a
+    /// made-up dictation in the sample mode Email reply, its chip with the mode's name; then
+    /// <c>narrow-&lt;lang&gt;-history-list.png</c>, History at its minimum on its list (17a issue 7). Nothing is run or
+    /// saved. As macOS.
+    /// </summary>
+    private static async Task CaptureHistoryCustom(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var record = new DictationRecord
+        {
+            Id = "snapshot-custom",
+            Date = DateTimeOffset.Now.AddSeconds(-60),
+            Status = DictationStatus.Done,
+            Duration = 6.2,
+            Mode = CustomModes.RecordMode,
+            CustomModeName = SampleModes[0].Name,
+            CustomModeId = SampleModes[0].Id,
+            RawText = "tell Dana thanks for the draft I'll send comments by Friday and can we move the call to Monday",
+            PolishedText = "Hi Dana,\n\nThanks for the draft. I'll send my comments by Friday.\n\nCould we move our call to Monday?\n\nBest,\nSam",
+        };
+        var removeRecord = HistoryStore.Shared.ShowSnapshotSample(record);
+        HistorySelection = record.Id;
+        try
+        {
+            window.Navigate(SettingsPage.Home);
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1200);
+            var chipName = $"history-custom-{language.RawValue()}.png";
+            log.Add($"{chipName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, chipName));
+            HistorySelection = null;
+            HistoryListAlone = true;
+            var scale = WindowHelpers.Scale(window.Hwnd);
+            var (_, narrowWidth, narrowHeight) = SettingsSizes.First(size => size.Prefix == "narrow");
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(narrowWidth * scale), (int)Math.Round(narrowHeight * scale)));
+            await Task.Delay(300);
+            window.Navigate(SettingsPage.History);
+            await Task.Delay(1500);
+            var listName = $"narrow-{language.RawValue()}-history-list.png";
+            log.Add($"{listName}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"client {window.AppWindow.ClientSize.Width} × {window.AppWindow.ClientSize.Height} px");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, listName));
+        }
+        finally
+        {
+            HistoryListAlone = false;
+            HistorySelection = null;
+            removeRecord();
+        }
+    }
 
     /// <summary>
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
@@ -1485,8 +1658,12 @@ public static class UISnapshots
     /// capsule centred, its bottom edge 24 DIPs above the canvas's bottom (its top edge 24 below the top when it
     /// <paramref name="growsDown"/>). Its backdrop (Mica, outside the XAML tree) is drawn as the theme's window colour,
     /// as <see cref="Capture"/> assumes, in the capsule's rounded shape; content drawn opaque over it covers it.
+    /// <paramref name="parts"/>: the window's region (<see cref="HudWindow.ShapeParts"/>). Only when it has
+    /// "Finishing…"'s notice is the picture cut to its two shapes, with the gradient in the gap between them (WO-122);
+    /// otherwise the client area is the one rounded rectangle, as before.
     /// </summary>
-    private static async Task CaptureHud(FrameworkElement content, string path, bool growsDown)
+    private static async Task CaptureHud(FrameworkElement content, string path, bool growsDown,
+                                         (HudShapePart Capsule, HudShapePart? Notice)? parts = null)
     {
         var scale = content.XamlRoot?.RasterizationScale ?? 1;
         var shade = content.ActualTheme == ElementTheme.Dark ? (byte)32 : (byte)243;
@@ -1544,7 +1721,9 @@ public static class UISnapshots
             for (var x = Math.Max(0, left); x < Math.Min(canvasWidth, left + capsuleWidth); x++)
             {
                 // Anti-aliased: how much of this pixel the rounded rectangle covers.
-                var coverage = Coverage(x - left + 0.5, y - top + 0.5, capsuleWidth, capsuleHeight, radius);
+                var coverage = parts is { Notice: { } notice } shape
+                    ? Math.Max(PartCoverage(shape.Capsule, x - left + 0.5, y - top + 0.5), PartCoverage(notice, x - left + 0.5, y - top + 0.5))
+                    : Coverage(x - left + 0.5, y - top + 0.5, capsuleWidth, capsuleHeight, radius);
                 if (coverage <= 0) continue;
                 var i = (y * canvasWidth + x) * 4;
                 for (var c = 0; c < 3; c++) canvas[i + c] = (byte)Math.Round(shade * coverage + canvas[i + c] * (1 - coverage));
@@ -1600,6 +1779,10 @@ public static class UISnapshots
 
         static byte Mix(byte a, byte b, double u) => (byte)Math.Round(a + (b - a) * u);
     }
+
+    /// <summary>How much of the client-area pixel centred at (<paramref name="x"/>, <paramref name="y"/>) one part of the HUD's region covers.</summary>
+    private static double PartCoverage(HudShapePart part, double x, double y) =>
+        Coverage(x - part.Left, y - part.Top, part.Width, part.Height, Math.Min(part.Diameter, Math.Min(part.Width, part.Height)) / 2.0);
 
     /// <summary>
     /// How much of the pixel centred at (<paramref name="x"/>, <paramref name="y"/>) a <paramref name="width"/> ×

@@ -1,5 +1,5 @@
 {
-  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), the title it shows where the case names one (title), and the number of results (count) or the least (minCount).",
+  "_comment": "Settings search (SettingsIndex.search / SettingsIndex.Search), shared by the macOS and Windows core tests. Each case: the query, the UI language, the platform where it matters (otherwise both), the expected first result as page/Section/Row in English (null: nothing found), the title it shows where the case names one (title), and the number of results (count) or the least (minCount). WO-125: a case may name the speaker's own modes (modes), each found by its name as a row of Keys & modes › Modes.",
   "cases": [
     {
       "name": "A prefix of a row's title",
@@ -420,6 +420,57 @@
       "query": "停顿",
       "language": "zh",
       "first": "recording/While recording/End hands-free after a pause",
+      "count": 1
+    },
+    {
+      "name": "Your modes lands on the Modes card's own modes",
+      "query": "your modes",
+      "language": "en",
+      "first": "keys/Modes/Your modes",
+      "count": 1
+    },
+    {
+      "name": "New mode lands on its row",
+      "query": "new mode",
+      "language": "en",
+      "first": "keys/Modes/New mode",
+      "count": 1
+    },
+    {
+      "name": "A mode is found by its name",
+      "query": "email rep",
+      "language": "en",
+      "modes": [
+        "Email reply",
+        "Notes de réunion",
+        "Förmliche E-Mail-Antwort"
+      ],
+      "first": "keys/Modes/Email reply",
+      "title": "Email reply"
+    },
+    {
+      "name": "A mode's name is shown as written in any language",
+      "query": "notes de r",
+      "language": "fr",
+      "modes": [
+        "Email reply",
+        "Notes de réunion",
+        "Förmliche E-Mail-Antwort"
+      ],
+      "first": "keys/Modes/Notes de réunion",
+      "title": "Notes de réunion",
+      "count": 1
+    },
+    {
+      "name": "A long German mode name, by a later word",
+      "query": "förmliche",
+      "language": "de",
+      "modes": [
+        "Email reply",
+        "Notes de réunion",
+        "Förmliche E-Mail-Antwort"
+      ],
+      "first": "keys/Modes/Förmliche E-Mail-Antwort",
       "count": 1
     }
   ]

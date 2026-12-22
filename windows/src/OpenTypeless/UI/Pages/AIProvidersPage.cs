@@ -24,7 +24,9 @@ public sealed class AIProvidersPage : PageBase
     private readonly ProvidersPage _providers;
     private readonly AppSettings _settings = AppSettings.Shared;
     /// <summary>Where the spend line goes, empty before the first priced dictation.</summary>
-    private readonly ContentControl _spend = new() { HorizontalContentAlignment = HorizontalAlignment.Left };
+    /// Collapsed until it has a line (WO-121): a visible empty one took the body's 24 of spacing, so the banner or first
+    /// section sat 48 under the title rather than Sheet.TitleBottom, as on the other pages.
+    private readonly ContentControl _spend = new() { HorizontalContentAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
     private string? _spendShown;
 
     public AIProvidersPage(SettingsWindow window, SessionController controller) : base(SettingsPage.AI, help: ProvidersPage.Help)

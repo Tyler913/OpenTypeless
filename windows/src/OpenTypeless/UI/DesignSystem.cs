@@ -2002,6 +2002,23 @@ public sealed class CardRow : UserControl
     /// <summary>How many lines the line under the title and the control may take (<see cref="DetailBelow"/>, WO-89).</summary>
     public const int DetailBelowLines = 3;
 
+    /// <summary>
+    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125), a cut the trim audit
+    /// expects (<see cref="TrimAudit.Expected"/>). Set once, when the row is made.
+    /// </summary>
+    public bool CutsLine
+    {
+        get => _subtitle.MaxLines == 1;
+        init
+        {
+            if (!value) return;
+            _subtitle.TextWrapping = TextWrapping.NoWrap;
+            _subtitle.MaxLines = 1;
+            _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
+            TrimAudit.Expected(_subtitle);
+        }
+    }
+
     private bool _detailBelow;
 
     /// <summary>
@@ -2155,7 +2172,10 @@ public sealed class CardRow : UserControl
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
             if (trailing > 0) trailing += TrailingGap;
             var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
-            stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
+            var measured = new TypelessCore.RowFit.FamilyRow(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
+            stack = TypelessCore.RowFit.FamilyStacks([measured]);
+            // A row of a family (WO-123) stacks as the family does: if any of its rows would, they all do.
+            if (Family is { } family) stack = family.Report(this, measured) && trailing > 0;
         }
         if (stack != _stacked)
         {
@@ -2163,7 +2183,9 @@ public sealed class CardRow : UserControl
             Grid.SetRow(_trailing, stack ? 1 : 0);
             Grid.SetColumn(_trailing, stack ? 1 : 2);
             Grid.SetColumnSpan(_trailing, stack ? 2 : 1);
-            _trailing.HorizontalAlignment = stack ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+            // A family row's controls take the whole line under the text, so its spread (ControlSpread) puts the switch
+            // and chevron at the row's trailing edge (WO-123); any other row's stay at the text's leading edge.
+            _trailing.HorizontalAlignment = stack && Family == null ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
             _trailing.Margin = stack ? new Thickness(0, Space.S, 0, 0) : new Thickness(TrailingGap, 0, 0, 0);
             UpdateHelpHang();
         }
@@ -2226,8 +2248,17 @@ public sealed class CardRow : UserControl
     /// <summary>Whether the control stands under the title (and its line) rather than beside them (WO-63, WO-110).</summary>
     public bool IsStacked => _stacked;
 
+    /// <summary>
+    /// The rows this one decides with whether their controls stack (WO-123: the chord rows of Keys &amp; modes' Modes
+    /// card); null for a row on its own. Set once, when the row is made.
+    /// </summary>
+    public RowFamily? Family { get; init; }
+
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
-    public Control? TrailingControl => _trailing.Content as Control ?? (_trailing.Content as Panel)?.Children.OfType<Control>().FirstOrDefault();
+    public Control? TrailingControl => _trailing.Content as Control
+        ?? (_trailing.Content as Panel)?.Children.OfType<Control>().FirstOrDefault()
+        // A family row's spread (WO-123): its keys' panel, then the switch's.
+        ?? (_trailing.Content as ControlSpread)?.Children.OfType<Panel>().SelectMany(panel => panel.Children.OfType<Control>()).FirstOrDefault();
 
     /// <summary>Lights the row with the soft selection; it fades after a moment unless <paramref name="hold"/>.</summary>
     public void Land(bool hold = false) => _highlight.Light(hold);
@@ -2247,6 +2278,60 @@ public sealed class CardRow : UserControl
         if (!string.IsNullOrEmpty(name) && name != _givenName) return;
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(control, _title.Label.Text);
         _givenName = _title.Label.Text;
+    }
+}
+
+/// <summary>
+/// Rows that decide together whether their controls stack under their text (WO-123: the chord rows of Keys &amp; modes'
+/// Modes card, Ask's, Edit selection's, Translate's and the custom modes'), so one card never holds two designs. Each row
+/// reports what it's measured by as it's measured (<see cref="CardRow"/>); the answer is <c>RowFit.FamilyStacks</c> of
+/// them all, and when it changes the other rows are measured again. A page that draws itself again makes a new family,
+/// so a row that's gone (a deleted mode) has no say. As macOS' <c>RowFamily</c>.
+/// </summary>
+public sealed class RowFamily
+{
+    private readonly Dictionary<CardRow, TypelessCore.RowFit.FamilyRow> _rows = [];
+
+    /// <summary>The family's answer now.</summary>
+    public bool Stacks { get; private set; }
+
+    /// <summary>What <paramref name="row"/> is measured by now; the family's answer, with it.</summary>
+    internal bool Report(CardRow row, TypelessCore.RowFit.FamilyRow measured)
+    {
+        if (_rows.TryGetValue(row, out var known) && known == measured) return Stacks;
+        _rows[row] = measured;
+        var stacks = TypelessCore.RowFit.FamilyStacks(_rows.Values);
+        if (stacks == Stacks) return Stacks;
+        Stacks = stacks;
+        foreach (var other in _rows.Keys)
+        {
+            if (other != row) other.InvalidateMeasure();
+        }
+        return Stacks;
+    }
+}
+
+/// <summary>
+/// A family row's controls (WO-123): the keys, then the switch and the chevron, side by side at their own width; given
+/// the whole line under the text (a stacked <see cref="CardRow"/> of a <see cref="RowFamily"/>), the keys stay at the
+/// leading edge and the switch and chevron go to the trailing edge, in the column of every other switch. As macOS'
+/// <c>ControlsSpread</c>.
+/// </summary>
+public sealed class ControlSpread : Grid
+{
+    public ControlSpread(FrameworkElement keys, FrameworkElement end)
+    {
+        VerticalAlignment = VerticalAlignment.Center;
+        // No gap after the keys when nothing stands at the end (Ask's row: its keys end on the row's edge).
+        ColumnSpacing = end is Panel { Children.Count: 0 } ? 0 : Sheet.ControlGap;
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        keys.HorizontalAlignment = HorizontalAlignment.Left;
+        keys.VerticalAlignment = VerticalAlignment.Center;
+        end.VerticalAlignment = VerticalAlignment.Center;
+        Children.Add(keys);
+        SetColumn(end, 1);
+        Children.Add(end);
     }
 }
 

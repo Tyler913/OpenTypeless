@@ -31,8 +31,14 @@ public static class SettingsIndex
     /// <summary>A title as the pages write it: its Chinese and English text, the other languages from i18n/strings.json.</summary>
     public sealed record Title(string Zh, string En)
     {
+        /// <summary>Shown as written in every language, never through the translation table: a custom mode's name (WO-125).</summary>
+        public bool Verbatim { get; init; }
+
+        /// <summary>A title shown as written: <see cref="Verbatim"/>.</summary>
+        public static Title AsWritten(string text) => new(text, text) { Verbatim = true };
+
         /// <summary>The title in <paramref name="language"/>, as <c>L(…)</c> shows it.</summary>
-        public string Text(AppLanguage language) => Localization.Localized(Zh, En, language);
+        public string Text(AppLanguage language) => Verbatim ? En : Localization.Localized(Zh, En, language);
     }
 
     /// <param name="Kind">A page, a section or a row.</param>
@@ -103,6 +109,8 @@ public static class SettingsIndex
         Row("keys", ("翻译", "Translate"), ("语言", "Language"), "translation language, 语言", Platform.Both),
         Row("keys", ("翻译", "Translate"), ("切换键", "Switch key"), "modifier, key, translation mode, 切换", Platform.Both),
         Row("keys", ("模式", "Modes"), ("实时预览", "Live preview"), "preview, live text, capsule, beta, 预览", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("你的模式", "Your modes"), "custom modes, my modes, own modes, instruction, 自定义模式, 我的模式", Platform.Both),
+        Row("keys", ("模式", "Modes"), ("新建模式", "New mode"), "add mode, create mode, custom mode, starter, 添加模式, 自定义模式", Platform.Both),
         Section("keys", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", Platform.Both),
         Section("keys", ("说完即发送", "Finish and send"), "send, enter, return, submit, 发送, 回车", Platform.Both),
         Row("keys", ("说完即发送", "Finish and send"), ("发送键", "Send key"), "send, enter, submit, 发送", Platform.Both),
@@ -199,24 +207,35 @@ public static class SettingsIndex
     /// Korean in it matches anywhere in a title; any other at the start of a word. Ranked: a row whose title starts with
     /// the query, then one with a word that does, a section, an extra word, a page; ties in the index's order.
     /// </remarks>
-    public static List<Result> Search(string query, AppLanguage language, Platform platform = Platform.Windows)
+    /// <param name="modes">
+    /// The names of the speaker's own modes (WO-125), each a row of Keys &amp; modes › Modes found by its name, after the
+    /// index's own entries.
+    /// </param>
+    public static List<Result> Search(string query, AppLanguage language, Platform platform = Platform.Windows,
+                                      IReadOnlyList<string>? modes = null)
     {
         var needle = Normalized(query.Trim());
         if (needle.Length == 0) return [];
         var anywhere = needle.Any(IsCjk);
+        var all = Entries.Concat(ModeEntries(modes ?? [])).ToList();
         var ranked = new List<(int Rank, int Index)>();
-        for (var index = 0; index < Entries.Count; index++)
+        for (var index = 0; index < all.Count; index++)
         {
-            var entry = Entries[index];
+            var entry = all[index];
             if (entry.Platform != Platform.Both && entry.Platform != platform) continue;
             if (Rank(entry, needle, anywhere, language) is { } rank) ranked.Add((rank, index));
         }
         return ranked
             .OrderBy(r => r.Rank).ThenBy(r => r.Index)
             .Take(Limit)
-            .Select(r => ResultFor(Entries[r.Index], language))
+            .Select(r => ResultFor(all[r.Index], language))
             .ToList();
     }
+
+    /// <summary>A row of Keys &amp; modes › Modes for each custom mode (WO-125), its title the name as written.</summary>
+    public static List<Entry> ModeEntries(IEnumerable<string> names) =>
+        names.Select(name => new Entry(Kind.Row, "keys", new Title("模式", "Modes"), Title.AsWritten(name), null,
+                                       ["custom mode", "自定义模式"], Platform.Both)).ToList();
 
     /// <summary>The page entry's title for <paramref name="page"/> (its raw value).</summary>
     public static Title? PageTitleOf(string page) =>

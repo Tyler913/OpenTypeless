@@ -253,7 +253,9 @@ public class CleanupDiffTests
         watch.Stop();
         Assert.NotNull(segments);
         AssertProperties("4,000 characters", raw, cleaned, segments);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"took {watch.Elapsed.TotalMilliseconds:F0} ms");
+        // 30 s: it catches a diff that blows up (the full table would take minutes), not a slow runner (3.18.0's en-US
+        // run took 10.6 s against the old 10).
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), $"took {watch.Elapsed.TotalMilliseconds:F0} ms");
     }
 
     [Fact]

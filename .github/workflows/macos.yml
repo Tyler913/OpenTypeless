@@ -72,14 +72,17 @@ jobs:
           if-no-files-found: warn
 
       # Time budgets for the work that runs while you dictate and on the main thread, in a release build like the
-      # app's (Tests/TypelessCoreTests/PerformanceTests.swift). The timings are on the run's summary page.
+      # app's (Tests/TypelessCorePerfTests/PerformanceTests.swift). The timings and the build's time are on the run's
+      # summary page.
       # Once is enough, on the Apple silicon runner (the Intel one is slower hardware, not slower code). Not for a
       # release tag: the pull request that changed the code already met them, and a timing flake mustn't block a
       # release.
       - name: Performance
         if: matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/')
-        # The release build of the tests it runs takes 4-5 minutes alone now (3.16.0: 265 s; 3.17.0: 304 s, past the old
-        # 5-minute limit before a measurement ran), then about a minute of measuring.
+        # WO-117: the budgets are their own test target, and only it and TypelessCore are optimised, so the release build
+        # ("release build: … s" in the log) is expected under 150 s (it was 265 s in 3.16.0 and 304 s in 3.17.0, when it
+        # optimised every test file), then about a minute of measuring.
+        # 10, not 6, until a run shows the new build time: the old build alone took 5 minutes.
         timeout-minutes: 10
         run: scripts/perf.sh
 

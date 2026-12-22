@@ -896,10 +896,14 @@ struct CardRow<Trailing: View>: View {
     /// The line under the title wraps to as many lines as it takes, never cut (a mode's line on Keys & modes, 3.16.0),
     /// rather than two with the rest in its tooltip.
     var wrapsDetail = false
+    /// The line under the title is one line, cut with "…" (a custom mode's instruction, WO-125): a cut the probes expect.
+    var cutsDetail = false
     @ViewBuilder var trailing: Trailing
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
     @Environment(\.landingSection) private var section
+    /// The family this row decides with whether its controls stack (WO-123: the chord rows of Keys & modes' Modes).
+    @Environment(\.rowFamily) private var family
     @State private var hovering = false
 
     /// A landing on this row: its section's title and its own, as the page shows them.
@@ -931,10 +935,10 @@ struct CardRow<Trailing: View>: View {
         Text(subtitle)
             .textStyle(.detail)
             .foregroundStyle(Sheet.secondary)
-            .lineLimit(wrapsDetail ? nil : (detailBelow ? Self.detailBelowLines : 2))
+            .lineLimit(cutsDetail ? 1 : wrapsDetail ? nil : (detailBelow ? Self.detailBelowLines : 2))
             .truncationMode(.tail)
             .fixedSize(horizontal: false, vertical: true)
-            .fitProbe(subtitle, .detail)
+            .fitProbe(subtitle, .detail, expected: cutsDetail)
             .help(detailHelp ?? subtitle)
     }
 
@@ -945,7 +949,7 @@ struct CardRow<Trailing: View>: View {
     /// The title (with its line, unless it goes below) and the control.
     private var sheetLine: some View {
         RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing,
-                  hasLine: lineBeside != nil) {
+                  hasLine: lineBeside != nil, family: family) {
             RowLayout.titleProbe(title, style: .rowTitle)
             RowLayout.wordProbe(title, style: .rowTitle)
             RowLayout.lineProbe(lineBeside, style: .detail)
@@ -980,7 +984,7 @@ struct CardRow<Trailing: View>: View {
     /// The title (with its line, unless it goes below) and the control.
     private var cardLine: some View {
         RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing,
-                  hasLine: lineBeside != nil) {
+                  hasLine: lineBeside != nil, family: family) {
             RowLayout.titleProbe(title, style: .body)
             RowLayout.wordProbe(title, style: .body)
             RowLayout.lineProbe(lineBeside, style: .caption)
@@ -1048,6 +1052,11 @@ struct CardRow<Trailing: View>: View {
 /// word, and the line on one line, each in its style), the text, and the control (one view: `CardRow` wraps its
 /// trailing in an `HStack`). The text carries `VerticalAlignment.rowText`, so a glyph beside the row (a mode's) can
 /// centre on the title and line rather than on the whole stacked row. The same on Windows (`CardRow.MeasureOverride`).
+///
+/// A row of a family (WO-123, `family`: the chord rows of Keys & modes' Modes card) stacks when any row of the family
+/// would (`RowFit.familyStacks`), so the card holds one layout; each row reports what it's measured by as it's placed.
+/// Stacked, a family row's control is offered the whole width, so a `ControlsSpread` puts its keys at the text's edge and
+/// its switch and chevron at the row's trailing edge, in the column of every other switch.
 struct RowLayout: Layout {
     /// Between the title and the control beside it.
     var gap: CGFloat
@@ -1057,6 +1066,8 @@ struct RowLayout: Layout {
     var growsTrailing = false
     /// Whether the text holds a line under the title (measured by `lineProbe`); a row without one stacks only for its title.
     var hasLine = false
+    /// The family the row decides with (WO-123); nil for a row on its own.
+    var family: RowFamilyMember? = nil
     /// Between the title and the control under it.
     var stackedGap: CGFloat = Space.s
 
@@ -1102,10 +1113,22 @@ struct RowLayout: Layout {
         return CGFloat(RowFit.titleNeed(title: Double(title), word: Double(subviews[1].sizeThatFits(.unspecified).width))) + helpRoom
     }
 
+    /// What the row is measured by at `width`, as `RowFit` takes it.
+    private func measured(_ width: CGFloat, _ subviews: Subviews) -> RowFit.FamilyRow {
+        RowFit.FamilyRow(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)),
+                         lineNeed: Double(lineNeed(subviews)))
+    }
+
+    /// Whether the control goes under the text: as the row needs on its own, or as its family has decided (WO-123).
     private func stacked(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
         guard let width else { return false }
-        return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)),
-                             lineNeed: Double(lineNeed(subviews)))
+        if family?.stacks == true, trailingRoom(subviews) > 0 { return true }
+        return RowFit.familyStacks(rows: [measured(width, subviews)])
+    }
+
+    /// The width the control is offered under the text: its own, or a family row's whole width (its `ControlsSpread`).
+    private func stackedControlWidth(_ width: CGFloat, _ subviews: Subviews) -> CGFloat {
+        family != nil ? width : min(subviews[4].sizeThatFits(.unspecified).width, width)
     }
 
     /// Side by side: the control's width (its ideal, or with `growsTrailing` as much as it takes of what the title
@@ -1128,8 +1151,7 @@ struct RowLayout: Layout {
         }
         if stacked(width, subviews) {
             let title = text.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            let ideal = trailing.sizeThatFits(.unspecified)
-            let control = trailing.sizeThatFits(ProposedViewSize(width: min(ideal.width, width), height: nil))
+            let control = trailing.sizeThatFits(ProposedViewSize(width: stackedControlWidth(width, subviews), height: nil))
             return CGSize(width: width, height: title.height + stackedGap + control.height)
         }
         let widths = sideBySide(width, subviews)
@@ -1144,13 +1166,16 @@ struct RowLayout: Layout {
             probe.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
         }
         let text = subviews[3], trailing = subviews[4]
+        // The family hears what this row needs at the width it's given (WO-123); it answers on the next pass.
+        if let family, bounds.width.isFinite, bounds.width > 0 {
+            family.family.report(family.id, measured(bounds.width, subviews))
+        }
         if stacked(bounds.width, subviews) {
             let titleProposal = ProposedViewSize(width: bounds.width, height: nil)
             let title = text.sizeThatFits(titleProposal)
             text.place(at: bounds.origin, anchor: .topLeading, proposal: titleProposal)
-            let ideal = trailing.sizeThatFits(.unspecified)
             trailing.place(at: CGPoint(x: bounds.minX, y: bounds.minY + title.height + stackedGap), anchor: .topLeading,
-                           proposal: ProposedViewSize(width: min(ideal.width, bounds.width), height: nil))
+                           proposal: ProposedViewSize(width: stackedControlWidth(bounds.width, subviews), height: nil))
             return
         }
         let widths = sideBySide(bounds.width, subviews)
@@ -1158,6 +1183,110 @@ struct RowLayout: Layout {
                    proposal: ProposedViewSize(width: widths.text, height: nil))
         trailing.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
                        proposal: ProposedViewSize(width: widths.trailing, height: nil))
+    }
+}
+
+/// Rows that decide together whether their controls stack under their text (WO-123: the chord rows of Keys & modes'
+/// Modes card, Ask's, Edit selection's, Translate's and the custom modes'), so one card never holds two designs. Each
+/// row reports what it's measured by as it's placed (`RowLayout`); the answer is `RowFit.familyStacks` of them all,
+/// published on the next turn of the main loop (never during a layout), and every row of the family follows it. A row
+/// that leaves (a deleted mode) is taken out.
+final class RowFamily: ObservableObject {
+    @Published private(set) var stacks = false
+    private var rows: [String: RowFit.FamilyRow] = [:]
+    private var settling = false
+
+    /// What the row `id` is measured by now.
+    func report(_ id: String, _ row: RowFit.FamilyRow) {
+        guard rows[id] != row else { return }
+        rows[id] = row
+        settle()
+    }
+
+    /// The row `id` is gone.
+    func remove(_ id: String) {
+        guard rows.removeValue(forKey: id) != nil else { return }
+        settle()
+    }
+
+    /// A member of the family for the row `id`, carrying the answer now, so the row is drawn again when it changes.
+    func member(_ id: String) -> RowFamilyMember {
+        RowFamilyMember(family: self, id: id, stacks: stacks)
+    }
+
+    private func settle() {
+        guard !settling else { return }
+        settling = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.settling = false
+            let stacks = RowFit.familyStacks(rows: Array(self.rows.values))
+            if self.stacks != stacks { self.stacks = stacks }
+        }
+    }
+}
+
+/// A row's place in a `RowFamily` (WO-123): the family, the row's id in it, and the family's answer as it was when the
+/// row was drawn.
+struct RowFamilyMember: Equatable {
+    let family: RowFamily
+    let id: String
+    let stacks: Bool
+
+    static func == (lhs: RowFamilyMember, rhs: RowFamilyMember) -> Bool {
+        lhs.family === rhs.family && lhs.id == rhs.id && lhs.stacks == rhs.stacks
+    }
+}
+
+private struct RowFamilyKey: EnvironmentKey {
+    static let defaultValue: RowFamilyMember? = nil
+}
+
+extension EnvironmentValues {
+    /// The family the `CardRow`s here decide with whether their controls stack (WO-123); nil: each row on its own.
+    var rowFamily: RowFamilyMember? {
+        get { self[RowFamilyKey.self] }
+        set { self[RowFamilyKey.self] = newValue }
+    }
+}
+
+/// Marks the group of a `ControlsSpread` that stands at its trailing edge.
+struct SpreadEnd: LayoutValueKey {
+    static let defaultValue = false
+}
+
+/// A family row's controls (WO-123): side by side, `gap` apart, at their own width; given more (stacked under the text,
+/// `RowLayout`), the groups marked `SpreadEnd` (the switch and the chevron) go to the trailing edge and the rest (the keys)
+/// stay at the leading edge, on one line.
+struct ControlsSpread: Layout {
+    var gap: CGFloat
+
+    private func ideal(_ subviews: Subviews) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let shown = sizes.filter { $0.width > 0 }
+        let width = shown.reduce(CGFloat(0)) { $0 + $1.width } + gap * CGFloat(max(0, shown.count - 1))
+        return CGSize(width: width, height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = ideal(subviews)
+        guard let width = proposal.width, width.isFinite, width > size.width else { return size }
+        return CGSize(width: width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var leading = bounds.minX
+        for subview in subviews where !subview[SpreadEnd.self] {
+            let width = subview.sizeThatFits(.unspecified).width
+            subview.place(at: CGPoint(x: leading, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+            if width > 0 { leading += width + gap }
+        }
+        var trailing = bounds.maxX
+        for subview in subviews.reversed() where subview[SpreadEnd.self] {
+            let width = subview.sizeThatFits(.unspecified).width
+            subview.place(at: CGPoint(x: trailing, y: bounds.midY), anchor: .trailing, proposal: .unspecified)
+            if width > 0 { trailing -= width + gap }
+        }
     }
 }
 

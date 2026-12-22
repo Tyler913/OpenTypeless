@@ -29,14 +29,24 @@ public enum SettingsIndex {
         public let zh: String
         public let en: String
 
+        /// Shown as written in every language, never through the translation table: a custom mode's name (WO-125).
+        public let verbatim: Bool
+
         public init(_ zh: String, _ en: String) {
             self.zh = zh
             self.en = en
+            verbatim = false
+        }
+
+        public init(verbatim text: String) {
+            zh = text
+            en = text
+            verbatim = true
         }
 
         /// The title in `language`, as `L(…)` shows it.
         public func text(in language: AppLanguage) -> String {
-            localized(LocalizedText(stringLiteral: zh), LocalizedText(stringLiteral: en), in: language)
+            verbatim ? en : localized(LocalizedText(stringLiteral: zh), LocalizedText(stringLiteral: en), in: language)
         }
     }
 
@@ -127,6 +137,8 @@ public enum SettingsIndex {
         row("keys", ("翻译", "Translate"), ("语言", "Language"), "translation language, 语言", .both),
         row("keys", ("翻译", "Translate"), ("切换键", "Switch key"), "modifier, key, translation mode, 切换", .both),
         row("keys", ("模式", "Modes"), ("实时预览", "Live preview"), "preview, live text, capsule, beta, 预览", .both),
+        row("keys", ("模式", "Modes"), ("你的模式", "Your modes"), "custom modes, my modes, own modes, instruction, 自定义模式, 我的模式", .both),
+        row("keys", ("模式", "Modes"), ("新建模式", "New mode"), "add mode, create mode, custom mode, starter, 添加模式, 自定义模式", .both),
         section("keys", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", .both),
         section("keys", ("说完即发送", "Finish and send"), "send, enter, return, submit, 发送, 回车", .both),
         row("keys", ("说完即发送", "Finish and send"), ("发送键", "Send key"), "send, enter, submit, 发送", .both),
@@ -219,12 +231,17 @@ public enum SettingsIndex {
     /// and in English, so an English word works in any UI language. A query with Chinese, Japanese or Korean in it
     /// matches anywhere in a title; any other at the start of a word. Ranked: a row whose title starts with the query,
     /// then one with a word that does, a section, an extra word, a page; ties in the index's order.
-    public static func search(_ query: String, language: AppLanguage, platform: Platform = .macOS) -> [Result] {
+    ///
+    /// `modes`: the names of the speaker's own modes (WO-125), each a row of Keys & modes › Modes found by its name, after
+    /// the index's own entries.
+    public static func search(_ query: String, language: AppLanguage, platform: Platform = .macOS,
+                              modes: [String] = []) -> [Result] {
         let needle = normalized(query.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !needle.isEmpty else { return [] }
         let anywhere = needle.contains(where: isCJK)
+        let all = entries + modeEntries(modes)
         var ranked: [(rank: Int, index: Int)] = []
-        for (index, entry) in entries.enumerated() where entry.platform == .both || entry.platform == platform {
+        for (index, entry) in all.enumerated() where entry.platform == .both || entry.platform == platform {
             if let rank = rank(of: entry, needle: needle, anywhere: anywhere, language: language) {
                 ranked.append((rank, index))
             }
@@ -232,7 +249,15 @@ public enum SettingsIndex {
         return ranked
             .sorted { $0.rank != $1.rank ? $0.rank < $1.rank : $0.index < $1.index }
             .prefix(limit)
-            .map { result(entries[$0.index], language: language) }
+            .map { result(all[$0.index], language: language) }
+    }
+
+    /// A row of Keys & modes › Modes for each custom mode (WO-125), its title the name as written.
+    public static func modeEntries(_ names: [String]) -> [Entry] {
+        names.map { name in
+            Entry(kind: .row, page: "keys", section: Title("模式", "Modes"), row: Title(verbatim: name), pageTitle: nil,
+                  keywords: ["custom mode", "自定义模式"], platform: .both)
+        }
     }
 
     /// The page entry's title for `page` (its raw value).

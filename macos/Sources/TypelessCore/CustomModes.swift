@@ -1,0 +1,213 @@
+import Foundation
+
+/// A mode of the speaker's own (WO-124): a name, an instruction, a key held like Ask's (bound by its slot in Settings,
+/// `ShortcutAction.customMode1` … `customMode6`) and on or off. Held, it records what's said; let go of, the transcript
+/// and the instruction go to the clean-up model in one request (`CustomModePrompt`), and the answer goes in at the cursor,
+/// as a dictation's text does. The same as the Windows app's, checked by `testdata/custom-mode-cases.json`.
+public struct CustomMode: Codable, Equatable, Sendable, Identifiable {
+    /// A UUID string, kept for the mode's life: its slot and its History entries name it.
+    public var id: String
+    public var name: String
+    /// The speaker's own text, sent with what they say. Never written to the log.
+    public var instruction: String
+    public var isOn: Bool
+
+    public init(id: String = UUID().uuidString, name: String, instruction: String, isOn: Bool = true) {
+        self.id = id
+        self.name = name
+        self.instruction = instruction
+        self.isOn = isOn
+    }
+}
+
+public enum CustomModes {
+    /// At most this many modes (one per key slot).
+    public static let limit = 6
+    /// A name's most characters, trimmed.
+    public static let nameLimit = 24
+    /// An instruction's most characters, trimmed.
+    public static let instructionLimit = 1_500
+    /// The capsule's badge's most characters (`badge`).
+    public static let badgeLimit = 14
+    /// A custom mode's History entry's `mode`: it counts as a dictation (`HistoryKind.of`), and is billed as a clean-up.
+    public static let recordMode = "custom"
+
+    /// Whether a History entry's `mode` is a custom mode's.
+    public static func isCustom(mode: String?) -> Bool { mode == recordMode }
+
+    /// Why a name and instruction can't be a mode.
+    public enum Problem: String, CaseIterable, Equatable, Sendable {
+        /// There are `limit` modes already.
+        case full
+        case noName
+        case nameTooLong
+        /// Another mode has this name, whatever the case of its letters.
+        case duplicate
+        case noInstruction
+        case instructionTooLong
+
+        /// What the editor says, in a line.
+        public var message: String {
+            switch self {
+            case .full: return L("已有 6 个模式，删掉一个才能再添加", "Delete one to add another")
+            case .noName: return L("给这个模式起个名字", "Give the mode a name")
+            case .nameTooLong: return L("名字最多 24 个字", "A name has at most 24 characters")
+            case .duplicate: return L("已经有同名的模式", "Another mode has this name")
+            case .noInstruction: return L("写下这个模式要做什么", "Say what the mode does")
+            case .instructionTooLong: return L("说明最多 1,500 个字", "An instruction has at most 1,500 characters")
+            }
+        }
+    }
+
+    /// `name` as it's kept: without white space at its ends.
+    public static func trimmedName(_ name: String) -> String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// `instruction` as it's kept: without white space at its ends.
+    public static func trimmedInstruction(_ instruction: String) -> String {
+        instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Why `name` and `instruction` can't be a mode beside `existing`, or nil when they can. `editing`: the ID of the mode
+    /// being changed, which is in `existing` and neither fills the list nor clashes with itself; nil for a new one.
+    public static func validate(name: String, instruction: String, existing: [CustomMode], editing: String? = nil) -> Problem? {
+        let others = existing.filter { $0.id != editing }
+        if editing == nil, others.count >= limit { return .full }
+        let trimmed = trimmedName(name)
+        if trimmed.isEmpty { return .noName }
+        if trimmed.count > nameLimit { return .nameTooLong }
+        let lowered = trimmed.lowercased()
+        if others.contains(where: { trimmedName($0.name).lowercased() == lowered }) { return .duplicate }
+        let text = trimmedInstruction(instruction)
+        if text.isEmpty { return .noInstruction }
+        if text.count > instructionLimit { return .instructionTooLong }
+        return nil
+    }
+
+    /// The capsule's badge for a mode named `name`, as Translate's "→ EN" is: the name, capped at `badgeLimit` characters
+    /// with "…" (Chinese, Japanese and Korean characters count one each).
+    public static func badge(_ name: String) -> String {
+        let trimmed = trimmedName(name)
+        guard trimmed.count > badgeLimit else { return trimmed }
+        return String(trimmed.prefix(badgeLimit - 1)).trimmingCharacters(in: .whitespaces) + "…"
+    }
+
+    /// The lowest slot (1 to `limit`) no mode is bound to in `slots`; nil when all are.
+    public static func freeSlot(_ slots: [Int: String]) -> Int? {
+        (1...limit).first { slots[$0] == nil }
+    }
+
+    /// The modes of a list read from Settings or a settings file, in order: those that make a mode (each checked as
+    /// `validate` would, against the ones kept before it), at most `limit`; and how many were left out. An entry this
+    /// version can't read is left out too.
+    public static func kept(_ modes: [CustomMode]) -> (modes: [CustomMode], dropped: Int) {
+        var kept: [CustomMode] = []
+        for mode in modes {
+            guard !kept.contains(where: { $0.id == mode.id }),
+                  validate(name: mode.name, instruction: mode.instruction, existing: kept) == nil else { continue }
+            kept.append(CustomMode(id: mode.id, name: trimmedName(mode.name), instruction: trimmedInstruction(mode.instruction),
+                                   isOn: mode.isOn))
+        }
+        return (kept, modes.count - kept.count)
+    }
+
+    /// The modes saved in `data` (a JSON array, as `encode` writes it), as `kept` takes them.
+    public static func decode(_ data: Data?) -> (modes: [CustomMode], dropped: Int) {
+        guard let data, let array = try? JSONSerialization.jsonObject(with: data) as? [Any] else { return ([], 0) }
+        var modes: [CustomMode] = []
+        var unreadable = 0
+        for entry in array {
+            guard JSONSerialization.isValidJSONObject(entry),
+                  let item = try? JSONSerialization.data(withJSONObject: entry),
+                  let mode = try? JSONDecoder().decode(CustomMode.self, from: item) else {
+                unreadable += 1
+                continue
+            }
+            modes.append(mode)
+        }
+        let result = kept(modes)
+        return (result.modes, result.dropped + unreadable)
+    }
+
+    /// `modes` as Settings and the settings file keep them: a JSON array.
+    public static func encode(_ modes: [CustomMode]) -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return (try? encoder.encode(modes)) ?? Data("[]".utf8)
+    }
+
+    /// The slots (1 to `limit`) of `slots` that name one of `modes`, by slot: a slot whose mode is gone is free.
+    public static func boundSlots(_ slots: [Int: String], modes: [CustomMode]) -> [Int: String] {
+        slots.filter { entry in (1...limit).contains(entry.key) && modes.contains(where: { $0.id == entry.value }) }
+    }
+
+    // MARK: Starters
+
+    /// A ready-made mode, offered in the editor (WO-125); none is made by default.
+    public struct Starter: Equatable, Sendable {
+        public let name: String
+        public let instruction: String
+    }
+
+    /// The ready-made modes, in the app's language.
+    public static var starters: [Starter] {
+        [
+            Starter(name: L("邮件回复", "Email reply"),
+                    instruction: L("把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+                                   "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.")),
+            Starter(name: L("要点笔记", "Bullet notes"),
+                    instruction: L("把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+                                   "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.")),
+            Starter(name: L("会议纪要", "Meeting notes"),
+                    instruction: L("把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。",
+                                   "Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).")),
+            Starter(name: L("更正式", "More formal"),
+                    instruction: L("把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+                                   "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.")),
+            Starter(name: L("给 AI 的提示词", "Prompt for an AI"),
+                    instruction: L("把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
+                                   "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.")),
+            Starter(name: L("提交说明", "Commit message"),
+                    instruction: L("把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
+                                   "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.")),
+        ]
+    }
+
+    // MARK: Running a mode
+
+    /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
+    /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
+    public static func fallback(_ result: APIClient.PolishResult) -> PolishFallback? {
+        if result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .failed }
+        return result.truncated ? .truncated : nil
+    }
+
+    /// The answer to `transcript` with the routes' instruction (their options' `customInstruction`, which must be set):
+    /// one request on the whole transcript, never in parts (the instruction may restructure it), hedged between the routes
+    /// and sent a second time after a transient failure, as a clean-up is. The result has one part; its text is empty and
+    /// its fallback says why when the answer can't go in. Throws when no answer came back.
+    public static func run(
+        transcript: String,
+        primary: PolishRoute,
+        backup: PolishRoute?,
+        onPartial: (@Sendable (String) -> Void)? = nil
+    ) async throws -> SegmentedPolishResult {
+        let start = ProcessInfo.processInfo.systemUptime
+        let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
+        let answer: HedgedPolishResult
+        do {
+            answer = try await policy.run { _ in
+                try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, onPartial: onPartial)
+            }
+        } catch {
+            throw APIError.from(error)
+        }
+        if Task.isCancelled { throw APIError.cancelled }
+        let unusable = fallback(answer.result)
+        let text = unusable == nil ? answer.result.text.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
+        return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
+                                     totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}

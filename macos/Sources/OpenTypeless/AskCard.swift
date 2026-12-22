@@ -449,11 +449,15 @@ struct AskCardView: View {
                     .scrollIndicators(.automatic)
                     .defaultScrollAnchor(model.showsEnd ? .bottom : .top)
                     .scrollPosition($position)
+                    // WO-122: a line half out of view fades rather than being cut flat.
+                    .mask { self.answerFade }
                     .onScrollGeometryChange(for: AnswerScroll.self) { geometry in
                         AnswerScroll(offset: geometry.contentOffset.y, contentHeight: geometry.contentSize.height,
                                      visibleHeight: geometry.containerSize.height)
                     } action: { old, new in
-                        followScrolled(from: old, to: new)
+                        self.followScrolled(from: old, to: new)
+                        let edges = AnswerEdges(top: !new.atStart, bottom: !new.atEnd)
+                        if self.answerEdges != edges { self.answerEdges = edges }
                     }
                     .onChange(of: model.answer) { old, _ in
                         // A new chunk (or the last one) of an answer that was already streaming: keep its end in
@@ -467,6 +471,26 @@ struct AskCardView: View {
     /// Where the answer's scroll view is: followed to the end while it streams (WO-90). Nothing set at first, so
     /// `defaultScrollAnchor` decides where an answer starts.
     @State private var position = ScrollPosition(idType: Int.self)
+
+    /// Which edges of the answer's scroll view fade (WO-122): the top while it's scrolled away from its start, the bottom
+    /// while there's more below. Neither on an answer that fits.
+    @State private var answerEdges = AnswerEdges()
+
+    /// How far a fading edge fades (WO-122).
+    static let fadeHeight: CGFloat = Space.m
+
+    /// The answer's mask (WO-122): opaque, with `fadeHeight` running out to clear at each edge that fades.
+    private var answerFade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [self.answerEdges.top ? Color.clear : Color.black, Color.black],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fadeHeight)
+            Color.black
+            LinearGradient(colors: [Color.black, self.answerEdges.bottom ? Color.clear : Color.black],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fadeHeight)
+        }
+    }
 
     /// The answer's scroll view moved: the user scrolled up (the offset went back, with the content and the box the same height),
     /// which stops following the end, or came back to the end, which starts it again. A chunk only ever grows the
@@ -537,6 +561,16 @@ private struct AnswerScroll: Equatable {
 
     /// Showing the end of the answer, give or take a point (or all of it).
     var atEnd: Bool { offset + visibleHeight >= contentHeight - 1 }
+
+    /// Showing the start of the answer, give or take a point.
+    var atStart: Bool { offset <= 1 }
+}
+
+/// The answer's edges that fade (WO-122): the top while it's scrolled away from its start, the bottom while there's more
+/// below.
+private struct AnswerEdges: Equatable {
+    var top = false
+    var bottom = false
 }
 
 /// The answer's place in the card: as tall as the whole answer at the width it gets (its first subview, measured and

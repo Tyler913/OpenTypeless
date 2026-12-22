@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+@testable import TypelessCore
+
+/// WO-124: the speaker's own modes and their request, the same on both platforms (testdata/custom-mode-cases.json and
+/// testdata/custom-mode-prompt-cases.json).
+@Suite struct CustomModeTests {
+    static func file(_ name: String) throws -> [String: Any] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/" + name))
+        return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    }
+
+    /// A mode as the cases write it.
+    static func mode(_ object: Any) -> CustomMode {
+        let item = object as! [String: Any]
+        return CustomMode(id: item["id"] as! String, name: item["name"] as! String, instruction: item["instruction"] as! String,
+                          isOn: item["isOn"] as! Bool)
+    }
+
+    @Test func limits() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        #expect(cases["limit"] as! Int == CustomModes.limit)
+        #expect(cases["nameLimit"] as! Int == CustomModes.nameLimit)
+        #expect(cases["instructionLimit"] as! Int == CustomModes.instructionLimit)
+        #expect(cases["badgeLimit"] as! Int == CustomModes.badgeLimit)
+        #expect(cases["recordMode"] as! String == CustomModes.recordMode)
+        #expect(CustomModes.isCustom(mode: "custom"))
+        #expect(!CustomModes.isCustom(mode: nil) && !CustomModes.isCustom(mode: "ask"))
+        #expect(HistoryKind.of(mode: CustomModes.recordMode, isFile: false) == .dictation)
+    }
+
+    @Test func validation() throws {
+        let cases = try Self.file("custom-mode-cases.json")["validate"] as! [[String: Any]]
+        #expect(!cases.isEmpty)
+        for item in cases {
+            let name = item["name"] as! String
+            let existing = (item["existing"] as! [Any]).map(Self.mode)
+            let editing = item["editing"] as? String
+            let problem = CustomModes.validate(name: item["modeName"] as! String, instruction: item["instruction"] as! String,
+                                               existing: existing, editing: editing)
+            #expect(problem?.rawValue == item["problem"] as? String, "\(name)")
+            if let trimmed = item["trimmedName"] as? String {
+                #expect(CustomModes.trimmedName(item["modeName"] as! String) == trimmed, "\(name)")
+            }
+            if let trimmed = item["trimmedInstruction"] as? String {
+                #expect(CustomModes.trimmedInstruction(item["instruction"] as! String) == trimmed, "\(name)")
+            }
+        }
+        for problem in CustomModes.Problem.allCases { #expect(!problem.message.isEmpty) }
+    }
+
+    @Test func badgesSlotsAndKept() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        for item in cases["badges"] as! [[String: Any]] {
+            #expect(CustomModes.badge(item["name"] as! String) == item["badge"] as! String, "\(item["name"] as! String)")
+        }
+        for item in cases["freeSlots"] as! [[String: Any]] {
+            var slots: [Int: String] = [:]
+            for slot in item["taken"] as! [Int] { slots[slot] = "id\(slot)" }
+            #expect(CustomModes.freeSlot(slots) == item["free"] as? Int, "\(item["taken"] as! [Int])")
+        }
+        for item in cases["kept"] as! [[String: Any]] {
+            let modes = (item["modes"] as! [Any]).map(Self.mode)
+            let result = CustomModes.kept(modes)
+            #expect(result.modes.map(\.name) == item["kept"] as! [String], "\(item["name"] as! String)")
+            #expect(result.dropped == item["dropped"] as! Int, "\(item["name"] as! String)")
+            // Saved and read back, the same.
+            let decoded = CustomModes.decode(CustomModes.encode(modes))
+            #expect(decoded.modes == result.modes, "\(item["name"] as! String)")
+            #expect(decoded.dropped == result.dropped, "\(item["name"] as! String)")
+        }
+        #expect(CustomModes.decode(Data("[1, {\"id\": \"a\"}]".utf8)).dropped == 2)
+        #expect(CustomModes.decode(nil).modes.isEmpty)
+        #expect(CustomModes.starters.count == 6)
+        for starter in CustomModes.starters {
+            #expect(CustomModes.validate(name: starter.name, instruction: starter.instruction, existing: []) == nil)
+        }
+    }
+
+    @Test func promptGoldens() throws {
+        let cases = try Self.file("custom-mode-prompt-cases.json")["cases"] as! [[String: Any]]
+        #expect(cases.count >= 6)
+        for item in cases {
+            let name = item["name"] as! String
+            let vocabulary = item["vocabulary"] as! [String]
+            let misheard = (item["misheard"] as! [[String: String]]).map { Correction(heard: $0["heard"]!, corrected: $0["corrected"]!) }
+            let instruction = item["instruction"] as! String
+            let transcript = item["transcript"] as! String
+            #expect(CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: vocabulary, misheard: misheard)
+                    == item["system"] as! String, "\(name)")
+            #expect(CustomModePrompt.userMessage(transcript: transcript) == item["user"] as! String, "\(name)")
+            // Through the clean-up's request: the instruction comes first, before Ask, an edit and a translation.
+            var options = PolishOptions(model: "m", vocabulary: vocabulary, misheard: misheard,
+                                        translation: TranslationTarget(.english), selection: "A selection.", ask: true)
+            options.customInstruction = instruction
+            let messages = APIClient.polishMessages(transcript: transcript, options: options)
+            #expect(messages == [item["system"] as! String, item["user"] as! String], "\(name)")
+            #expect(APIClient.maxTokens(transcript: transcript, options: options) == item["maxTokens"] as! Int, "\(name)")
+        }
+        // Without one, the clean-up's own prompt, as before.
+        let plain = APIClient.polishMessages(transcript: "x", options: PolishOptions(model: "m"))
+        #expect(!plain[0].contains("<instruction>"))
+    }
+}

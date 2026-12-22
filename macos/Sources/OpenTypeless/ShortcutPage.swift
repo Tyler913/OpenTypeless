@@ -124,6 +124,8 @@ struct ShortcutPage: View {
     /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
     /// together or not at all (WO-123).
     @StateObject private var modeFamily = RowFamily()
+    /// Your modes' rows (WO-133): a family of their own, so their switches line up with each other.
+    @StateObject private var customFamily = RowFamily()
     /// Undo for a deleted mode of the speaker's own (WO-125), in the Modes card's foot.
     @ObservedObject private var undo = UndoFootModel.keys
     /// The mode just made: its row opens its fold (WO-125).
@@ -151,6 +153,9 @@ struct ShortcutPage: View {
         // its keys and its switch, its options folded under it. The right column is how the key works, Finish and send
         // (the send key and Press Return together) and the other shortcuts. Links went to General. One column below
         // `Sheet.twoColumnsFrom`, left first. No hero: the dictation key is the first row.
+        // WO-133: Your modes and More shortcuts close the page, each under the column that ends higher
+        // (`ColumnBalance`), so the two columns end together however many modes there are; in one column Your modes
+        // follows Modes, and More shortcuts ends the page, as before.
         PageScaffold(page: .keys, wide: true) {
             SheetColumns {
                 dictationSection
@@ -165,8 +170,13 @@ struct ShortcutPage: View {
             } right: {
                 usageSection
                 sendSection
-                actionsSection
-                if recordingAction?.isHeld != true, let message = actionRecorder.message { warning(message) }
+            } last: {
+                yourModesSection
+                    .followsLeftInOneColumn()
+                VStack(alignment: .leading, spacing: Space.xl) {
+                    actionsSection
+                    if recordingAction?.isHeld != true, let message = actionRecorder.message { warning(message) }
+                }
             }
         }
         .undoFootKeys(undo)
@@ -340,9 +350,7 @@ struct ShortcutPage: View {
     /// folded under its row.
     private var modesSection: some View {
         let hotkey = settings.hotkey
-        return CardSection(title: HomeMode.sectionTitle,
-                           help: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
-                                   "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model.")) {
+        return CardSection(title: HomeMode.sectionTitle) {
             askRow
             CardDivider()
             // One click to a key for Ask, as for the dictation key (WO-105), set in under Ask's name.
@@ -386,18 +394,30 @@ struct ShortcutPage: View {
             } fold: {
                 EmptyView()
             }
-            // WO-125: the speaker's own modes, after the built-ins, in the order they were made; then New mode.
-            ForEach(settings.customModes) { custom in
-                CardDivider()
-                customModeRow(custom)
-            }
-            CardDivider()
-            newModeRow
-            UndoFoot(model: undo, list: Self.modesUndoList)
         }
     }
 
     // MARK: The speaker's own modes (WO-125)
+
+    /// Your modes (WO-133): a section of their own after Modes, "Your modes · 3 of 6" with the help WO-125 wrote, the
+    /// speaker's modes in the order they were made, then New mode and the foot that undoes a deleted one. With no modes,
+    /// "Your modes" over New mode alone. Its rows are landed on under Modes, as the settings index has them.
+    private var yourModesSection: some View {
+        let count = settings.customModes.count
+        let title = count == 0 ? L("你的模式", "Your modes")
+            : L("你的模式 · \(count) / \(CustomModes.limit)", "Your modes · \(count) of \(CustomModes.limit)")
+        return CardSection(title: title,
+                           help: L("你自己的模式按你写的指令改写你说的话：按住它的按键说话，松开后结果插入到光标处。指令会和你说的话一起发给整理模型。",
+                                   "A mode of your own rewrites what you say as your instruction asks: hold its key and speak, and the result goes in at the cursor. The instruction is sent with what you say to the clean-up model."),
+                           landingSection: HomeMode.sectionTitle) {
+            ForEach(settings.customModes) { custom in
+                customModeRow(custom)
+                CardDivider()
+            }
+            newModeRow
+            UndoFoot(model: undo, list: Self.modesUndoList)
+        }
+    }
 
     /// The name of the modes' list for its Undo foot.
     private static let modesUndoList = "modes"
@@ -414,7 +434,7 @@ struct ShortcutPage: View {
         return ModeRow(title: custom.name, symbol: "sparkles", page: .keys, line: CustomModeText.firstLine(custom.instruction),
                        cutsLine: true, isOn: isOn,
                        foldRows: [L("名称", "Name"), L("指令", "Instruction"), L("按键", "Key")],
-                       family: modeFamily.member(custom.id), opens: madeModeID == custom.id || ModeRowMetrics.openCustomInSnapshots == custom.name) {
+                       family: customFamily.member(custom.id), opens: madeModeID == custom.id || ModeRowMetrics.openCustomInSnapshots == custom.name) {
             ShortcutChip(caps: shortcut?.keyCaps, recording: recording) {
                 if recording { self.actionRecorder.stop() } else if let action { self.record(action) }
             }
@@ -1016,6 +1036,8 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                     .foregroundStyle(PageHue.color(page))
                     .frame(width: IconSize.large)
                     .accessibilityHidden(true)
+                    // Over the row's landing selection, which reaches back over it (`landingLead`, WO-133).
+                    .zIndex(1)
                 // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
                 // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
                 // or the line would get less than `RowFit.lineMin` (WO-110), they go under the line, at the text's
@@ -1042,6 +1064,8 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                     }
                 }
                 .environment(\.rowFamily, family)
+                // WO-133: a landing's selection starts at the card's inner edge, the glyph inside it.
+                .environment(\.landingLead, ModeRowMetrics.textInset)
             }
             if open, foldRows != nil {
                 CardDivider()
@@ -1287,9 +1311,10 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
                 }
+                // WO-133: the text fades at the edges it's scrolled past, as the HUD's long answer does.
                 NoteEditor(text: $instruction,
                            placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
-                           height: CGFloat(CustomModeText.editorLines(instruction)) * 17 + 2 * Space.s)
+                           height: CGFloat(CustomModeText.editorLines(instruction)) * 17 + 2 * Space.s, fadesEdges: true)
                     .accessibilityLabel(L("指令", "Instruction"))
                     .onChange(of: instruction) { self.save() }
                 if let problem {

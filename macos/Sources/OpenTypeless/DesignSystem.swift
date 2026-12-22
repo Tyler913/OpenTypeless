@@ -818,6 +818,9 @@ struct CardSection<Content: View>: View {
     let title: String
     var help: String? = nil
     var footer: String? = nil
+    /// The section name its rows are landed on under, when it isn't the title (WO-133: "Your modes · 3 of 6", whose
+    /// rows the settings index still finds under "Modes"). A landing on the section alone still needs the title.
+    var landingSection: String? = nil
     @ViewBuilder var content: Content
     @Environment(\.settingsCards) private var onSheet
     @Environment(\.settingsLanding) private var landing
@@ -856,7 +859,7 @@ struct CardSection<Content: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .environment(\.landingSection, title)
+            .environment(\.landingSection, landingSection ?? title)
         } else {
             VStack(alignment: .leading, spacing: Space.s) {
                 heading
@@ -869,7 +872,7 @@ struct CardSection<Content: View>: View {
                         .padding(.horizontal, RowMetrics.inset)
                 }
             }
-            .environment(\.landingSection, title)
+            .environment(\.landingSection, landingSection ?? title)
         }
     }
 }
@@ -1331,6 +1334,17 @@ extension EnvironmentValues {
         get { self[LandingSectionKey.self] }
         set { self[LandingSectionKey.self] = newValue }
     }
+
+    /// How far before a row its landing's soft selection starts (WO-133): a mode row's glyph stands before its
+    /// `CardRow`, and the selection takes it in, from the card's inner edge as every other row's does. 0 elsewhere.
+    var landingLead: CGFloat {
+        get { self[LandingLeadKey.self] }
+        set { self[LandingLeadKey.self] = newValue }
+    }
+}
+
+private struct LandingLeadKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
 }
 
 /// What a section's title or a row draws for a landing: the soft selection behind it while a landing on it is lit (edge
@@ -1345,6 +1359,7 @@ struct LandingTarget: ViewModifier {
     let landing: SettingsLanding?
     let scrollID: String
     @Environment(\.settingsCards) private var onSheet
+    @Environment(\.landingLead) private var lead
     @AccessibilityFocusState private var voiceOverFocus: Bool
 
     /// The last landing whose row or section took VoiceOver's focus: `SettingsNavigation.land(on:)` announces a
@@ -1359,8 +1374,10 @@ struct LandingTarget: ViewModifier {
             .background {
                 RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                     .fill(Brand.selection)
-                    // On a sheet the rows have no inset: the soft selection reaches 8 past their ends.
-                    .padding(.horizontal, onSheet ? -Space.s : 0)
+                    // On a sheet the rows have no inset: the soft selection reaches 8 past their ends. A mode row's
+                    // reaches back over its glyph too (`landingLead`, WO-133).
+                    .padding(.leading, (onSheet ? -Space.s : 0) - lead)
+                    .padding(.trailing, onSheet ? -Space.s : 0)
                     .opacity(landing?.lit == true ? 1 : 0)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -1948,7 +1965,8 @@ struct SheetStatus: View {
 /// `last` (optional) holds sections that close the page: when two columns stand, each goes under whichever column ends
 /// higher, measured (the left on a tie; `ColumnBalance`, WO-54), so the columns end together rather than one leaving a
 /// hole; in one column they come after the right column's sections, so they end the page rather than its middle (round
-/// 11a). Each section of `last` is placed on its own.
+/// 11a). Each section of `last` is placed on its own. One marked `.followsLeftInOneColumn()` (WO-133: Keys & modes'
+/// Your modes, which belongs with Modes) comes right after the left column's sections in one column instead.
 ///
 ///     SheetColumns {
 ///         CardSection(title: …) { … }      // left
@@ -1987,9 +2005,23 @@ extension SheetColumns where Last == EmptyView {
     }
 }
 
+/// Marks a section of `SheetColumns`' `last` that, in one column, comes right after the left column's sections rather
+/// than after the right column's (WO-133).
+private struct FollowsLeftInOneColumn: LayoutValueKey {
+    static let defaultValue = false
+}
+
+extension View {
+    /// In `SheetColumns`' `last`: in one column, right after the left column's sections (WO-133). Two columns place it
+    /// as any closing section.
+    func followsLeftInOneColumn() -> some View {
+        layoutValue(key: FollowsLeftInOneColumn.self, value: true)
+    }
+}
+
 /// `SheetColumns`' layout: the left column, the right one, then each section that closes the page (`last`): under the
-/// column that ends higher when two stand (`ColumnBalance`), after the right one in one column. An empty one takes no
-/// room and no gap.
+/// column that ends higher when two stand (`ColumnBalance`), after the right one in one column (or after the left one,
+/// marked `followsLeftInOneColumn`). An empty one takes no room and no gap.
 struct SheetColumnsLayout: Layout {
     /// A page of one column's (WO-101): one column at the full width offered.
     var single = false
@@ -2036,6 +2068,16 @@ struct SheetColumnsLayout: Layout {
         let size = ProposedViewSize(width: column, height: nil)
         let heights = subviews.map { $0.sizeThatFits(size).height }
         let lanes = sideBySide ? Self.lanes(heights) : Array(repeating: 0, count: subviews.count)
+        // In one column, the order they stand in: the left column, the closing sections that follow it, the right
+        // column, then the other closing sections (WO-133). Two columns place each in its lane in order.
+        let order: [Int]
+        if sideBySide || subviews.count <= 2 {
+            order = Array(subviews.indices)
+        } else {
+            let closing = Array(subviews.indices.dropFirst(2))
+            let follows = closing.filter { subviews[$0][FollowsLeftInOneColumn.self] }
+            order = [0] + follows + [1] + closing.filter { !subviews[$0][FollowsLeftInOneColumn.self] }
+        }
         // Kept only from a side-by-side placing: another sheet in one column (a narrower pass, a sheet elsewhere in the
         // window) placed after the page's two columns must not wipe them (the snapshots reset this before each picture).
         if UISnapshots.active, sideBySide {
@@ -2044,7 +2086,8 @@ struct SheetColumnsLayout: Layout {
         }
         // Where the next subview goes in each column: one column uses the first.
         var y: [CGFloat] = [bounds.minY, bounds.minY]
-        for (index, subview) in subviews.enumerated() {
+        for index in order {
+            let subview = subviews[index]
             let lane = lanes[index]
             let x = bounds.minX + CGFloat(lane) * (column + Sheet.gutter)
             subview.place(at: CGPoint(x: x, y: y[lane]), anchor: .topLeading, proposal: size)
@@ -2300,5 +2343,137 @@ struct LevelMeter: View {
         }
         .frame(height: 8)
         .animation(.linear(duration: 0.08), value: level)
+    }
+}
+
+// MARK: A text editor's faded edges (WO-133)
+
+/// The edges of a text editor's scroll view that have more text past them: the top once it's scrolled from its start,
+/// the bottom while there's more below.
+struct ScrollEdges: Equatable {
+    var top = false
+    var bottom = false
+}
+
+/// A text editor's text fades over `AskCardView.fadeHeight` at each edge it's scrolled past (WO-133), as the HUD's long
+/// answer does (WO-122), rather than being cut flat. On the editor itself (the `TextEditor`, inside any padding, fill or
+/// border), so only the text fades. Which edges fade is read from the editor's own scroll view (`ScrollEdgeProbe`); an
+/// editor whose text fits fades nowhere.
+struct EditorEdgeFade: ViewModifier {
+    /// Off: the editor as it was, nothing added (Style's editors).
+    var enabled = true
+    @State private var edges = ScrollEdges()
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if enabled { faded(content) } else { content }
+    }
+
+    private func faded(_ content: Content) -> some View {
+        content
+            .background(ScrollEdgeProbe { found in
+                if self.edges != found { self.edges = found }
+            }
+            .accessibilityHidden(true))
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [self.edges.top ? Color.clear : Color.black, Color.black],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: AskCardView.fadeHeight)
+                    Color.black
+                    LinearGradient(colors: [Color.black, self.edges.bottom ? Color.clear : Color.black],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: AskCardView.fadeHeight)
+                }
+            }
+    }
+}
+
+/// Finds the scroll view of the text view whose frame holds the probe's middle (a `TextEditor`'s), and says which of its
+/// edges have more text past them whenever it scrolls, resizes or its text grows (`EditorEdgeFade`).
+struct ScrollEdgeProbe: NSViewRepresentable {
+    let changed: (ScrollEdges) -> Void
+
+    func makeNSView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.changed = changed
+        return probe
+    }
+
+    func updateNSView(_ probe: Probe, context: Context) {
+        probe.changed = changed
+        probe.attachSoon()
+    }
+
+    final class Probe: NSView {
+        var changed: ((ScrollEdges) -> Void)?
+        private weak var scroll: NSScrollView?
+        private var last: ScrollEdges?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            attachSoon()
+        }
+
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            attachSoon()
+        }
+
+        /// On the next turn of the run loop, once the editor is laid out: finds its scroll view (once) and reports.
+        func attachSoon() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, self.bounds.width > 0, self.bounds.height > 0 else { return }
+                if self.scroll == nil {
+                    let frame = self.convert(self.bounds, to: nil)
+                    guard let found = Self.textScrollView(in: window.contentView, at: NSPoint(x: frame.midX, y: frame.midY))
+                    else { return }
+                    self.scroll = found
+                    found.contentView.postsBoundsChangedNotifications = true
+                    NotificationCenter.default.addObserver(self, selector: #selector(self.moved),
+                                                           name: NSView.boundsDidChangeNotification, object: found.contentView)
+                    NotificationCenter.default.addObserver(self, selector: #selector(self.moved),
+                                                           name: NSView.frameDidChangeNotification, object: found.contentView)
+                    if let text = found.documentView {
+                        text.postsFrameChangedNotifications = true
+                        NotificationCenter.default.addObserver(self, selector: #selector(self.moved),
+                                                               name: NSView.frameDidChangeNotification, object: text)
+                    }
+                }
+                self.report()
+            }
+        }
+
+        @objc private func moved(_ note: Notification) {
+            report()
+        }
+
+        /// Which edges have text past them now; said only when it changed.
+        private func report() {
+            guard let scroll, let text = scroll.documentView else { return }
+            let visible = scroll.contentView.bounds
+            let offset = text.isFlipped ? visible.minY : text.frame.height - visible.maxY
+            let edges = ScrollEdges(top: offset > 1, bottom: offset + visible.height < text.frame.height - 1)
+            guard edges != last else { return }
+            last = edges
+            changed?(edges)
+        }
+
+        /// The first scroll view of a text view whose frame holds `point` (in window coordinates).
+        private static func textScrollView(in view: NSView?, at point: NSPoint) -> NSScrollView? {
+            guard let view else { return nil }
+            for subview in view.subviews where !subview.isHidden {
+                if let scroll = subview as? NSScrollView, scroll.documentView is NSTextView,
+                   scroll.convert(scroll.bounds, to: nil).contains(point) {
+                    return scroll
+                }
+                if let found = textScrollView(in: subview, at: point) { return found }
+            }
+            return nil
+        }
+
+        deinit {
+            NotificationCenter.default.removeObserver(self)
+        }
     }
 }

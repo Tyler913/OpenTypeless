@@ -1918,7 +1918,7 @@ public sealed class CardRow : UserControl
             Ui.Style(_subtitle, TextRole.Detail);
             _subtitle.Foreground = Sheet.SecondaryBrush;
             _textStack.Spacing = 0;
-            _highlight.Fill.Margin = new Thickness(-Space.S, 0, -Space.S, 0);
+            _highlight.Fill.Margin = new Thickness(-Space.S - _highlightLead, 0, -Space.S, 0);
             _highlight.Fill.CornerRadius = Card.Radius;
             if (!_stacked) _trailing.Margin = new Thickness(TrailingGap, 0, 0, 0);
             UpdateHelpHang();
@@ -2253,6 +2253,23 @@ public sealed class CardRow : UserControl
     /// card); null for a row on its own. Set once, when the row is made.
     /// </summary>
     public RowFamily? Family { get; init; }
+
+    private double _highlightLead;
+
+    /// <summary>
+    /// How far before the row its landing's soft selection starts (WO-133): a mode row's glyph stands before the row
+    /// (Keys &amp; modes), and the selection takes it in, from the card's inner edge as every other row's does. 0 elsewhere.
+    /// </summary>
+    public double HighlightLead
+    {
+        get => _highlightLead;
+        set
+        {
+            var bleed = _highlight.Fill.Margin;
+            _highlight.Fill.Margin = new Thickness(bleed.Left + _highlightLead - value, bleed.Top, bleed.Right, bleed.Bottom);
+            _highlightLead = value;
+        }
+    }
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
     public Control? TrailingControl => _trailing.Content as Control

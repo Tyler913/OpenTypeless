@@ -9878,6 +9878,15 @@ extension Translations {
     "fr": "Vos modes",
     "de": "Deine Modi"
   },
+  "Your modes · {0} of {1}": {
+    "ja": "自分のモード · {1} 個中 {0} 個",
+    "ko": "내 모드 · {1}개 중 {0}개",
+    "es": "Tus modos · {0} de {1}",
+    "pt": "Seus modos · {0} de {1}",
+    "ru": "Ваши режимы · {0} из {1}",
+    "fr": "Vos modes · {0} sur {1}",
+    "de": "Deine Modi · {0} von {1}"
+  },
   "{0} of {1} modes": {
     "ja": "{1} 個中 {0} 個のモード",
     "ko": "모드 {1}개 중 {0}개",

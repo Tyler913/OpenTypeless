@@ -1189,12 +1189,13 @@ class CutGateChecks(unittest.TestCase):
                          [("settings-fr-home.png", "Pour les longues dictées*", "the tips")])
         self.assertEqual(check_snapshots.stale_allowances(set(), allowed), allowed)
 
-    def test_the_repositorys_allow_list_has_the_windows_onboarding_line_until_wo_134(self):
-        # The merge note: Windows' onboarding-fr-4.png line has no allowance today, so A allows it until B's WO-134.
+    def test_the_repositorys_allow_list_no_longer_has_the_windows_onboarding_line(self):
+        # WO-134 fixed Windows' onboarding-fr-4.png line (3.19.0's run listed its allowance as stale on both apps), so
+        # the temporary allowance is gone and the line, if it came back, would fail the gate.
         allowed = check_snapshots.read_allow()
         line = "Pour les longues dictées — appuyez à nouveau pour terminer"
-        self.assertTrue(check_snapshots.is_allowed("onboarding-fr-4.png", line, allowed))
-        self.assertTrue(any("WO-134" in reason for picture, _, reason in allowed if picture == "onboarding-fr-4.png"))
+        self.assertFalse(check_snapshots.is_allowed("onboarding-fr-4.png", line, allowed))
+        self.assertFalse(any(picture == "onboarding-fr-4.png" for picture, _, _ in allowed))
 
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()

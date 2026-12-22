@@ -303,4 +303,10 @@ Tyler (Dec 22): keep the loop going, batch changes into fewer CI runs. Judge 15b
 | WO-96 | Pressing Ask for a follow-up keeps the card ("Listening…", earlier answer dimmed); a follow-up that ends without an answer brings the card back as it was; "Following up · question N"; `hud-answer-followup-listening.png` | UI fix |
 | WO-97 | History Copy / ⌘C on a question copies the answer; footer "6 dictations · 1 question"; the follow-up chip selects the first question; Windows chip cut emoji-safe; Windows Get started ring has a track; snippet previews never cut inside a `{token}`; Variables list inserts at the caret | UI fix |
 
-Version: **3.14.0** (UI fixes; WO-95 alone would have been a patch).
+| WO-98 | Each setting has one home: clean-up strength only on Vocabulary & Style (Models links to it); the modes are one family on Home (Dictate, Ask, Edit selection, Translate, Live preview, Learn style, each with "›" to its settings); Ask tile in the popover/tray; Ask moved next to the dictation shortcut; Home's "How it works" shown once as one line after the first dictation | UI |
+| WO-99 | History: filter chips by kind (All · Dictations · Questions · Edits · Translations · Files) with counts, Ask conversations shown as one thread under the answer, the page uses the window's width above 1300 pt; `history-conversation-en.png`, `history-filter-questions-en.png` | UI |
+
+Batches A and B ship together in one CI run (Tyler asked for fewer, bigger runs). Race-billing tests were made
+independent of runner speed after the first CI run (macOS x64 freezes ~28 s; the tests now count requests, not seconds).
+
+Version: **3.14.0** (UI changes and fixes).

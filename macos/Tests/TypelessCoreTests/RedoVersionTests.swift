@@ -72,6 +72,61 @@ import Testing
         }
     }
 
+    @Test func keptBeforeARetranscribe() throws {
+        let items = try Self.file()["retranscribe"] as! [[String: Any]]
+        #expect(items.count >= 4)
+        for item in items {
+            let name = item["name"] as! String
+            let current = Self.version(item["current"]!)
+            let transcript = item["newTranscript"] as! String
+            let kept = RedoVersions.keptBeforeRetranscribe(current: current.text, newTranscript: transcript)
+            #expect(kept == item["kept"] as! Bool, "\(name)")
+            let versions = Self.versions(item["versions"])!
+            // As FileTranscriber does it: kept with the new transcript as the entry's text.
+            let result = kept ? RedoVersions.push(current, into: versions, current: transcript) : versions
+            #expect(Self.shown(result) == Self.shown(Self.versions(item["expected"])!), "\(name)")
+        }
+    }
+
+    @Test func aModesTextIsVersionOneAfterARetranscribe() throws {
+        // A file run as a mode, then transcribed again: the mode's text is version 1, and Use this version puts it back
+        // with the mode's fields, so its chip shows again.
+        let notes = EarlierVersion(text: "Meeting notes\n- Budget approved", label: "Meeting notes",
+                                   at: Date(timeIntervalSince1970: 1_798_000_000), polishedText: "Meeting notes\n- Budget approved",
+                                   mode: CustomModes.recordMode, customModeName: "Meeting notes", customModeID: "mode-notes")
+        let transcript = "so the budget is approved"
+        #expect(RedoVersions.keptBeforeRetranscribe(current: notes.text, newTranscript: transcript))
+        let versions = RedoVersions.push(notes, into: [], current: transcript)
+        #expect(versions == [notes])
+        let asSaid = EarlierVersion(text: transcript, label: "As said", at: Date(timeIntervalSince1970: 1_798_003_600))
+        let used = try #require(RedoVersions.use(0, of: versions, current: asSaid))
+        #expect(used.chosen == notes)
+        #expect(used.chosen.mode == CustomModes.recordMode)
+        #expect(used.chosen.customModeName == "Meeting notes")
+        #expect(used.versions == [asSaid])
+    }
+
+    @Test func unfoldedByTimeAndText() throws {
+        let formatter = ISO8601DateFormatter()
+        func dated(_ object: Any?) -> EarlierVersion {
+            let item = object as! [String: Any]
+            let at = (item["at"] as? String).flatMap { formatter.date(from: $0) }
+            return EarlierVersion(text: item["text"] as! String, label: "", at: at)
+        }
+        for item in try Self.file()["unfold"] as! [[String: Any]] {
+            let same = RedoVersions.unfoldKey(dated(item["a"])) == RedoVersions.unfoldKey(dated(item["b"]))
+            #expect(same == item["same"] as! Bool, "\(item["name"] as! String)")
+        }
+    }
+
+    @Test func scrollsPastSixteenLines() throws {
+        let cases = try Self.file()
+        #expect(cases["scrollLines"] as! Int == RedoVersions.scrollLines)
+        for item in cases["scrolls"] as! [[String: Any]] {
+            #expect(RedoVersions.scrolls(item["text"] as! String) == item["scrolls"] as! Bool, "\(item["name"] as! String)")
+        }
+    }
+
     @Test func labels() {
         let german = TranslationTarget(.german)
         inLanguage(.en) {

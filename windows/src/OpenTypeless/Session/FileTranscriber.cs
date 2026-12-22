@@ -258,6 +258,8 @@ public sealed class FileTranscriber
         catch (Exception error)
         {
             watch.Cancel();
+            // The text it had, kept before the partial transcript replaces the transcript (WO-147).
+            var replaced = CurrentVersion(record);
             record.ChunkTexts = pipeline.CompletedTranscripts();
             record.Status = DictationStatus.Failed;
             if (error is PipelineFailure failure)
@@ -272,6 +274,7 @@ public sealed class FileTranscriber
                     ? L("已取消（音频已保存，可重新转写）", "Cancelled (audio saved — you can re-transcribe it)")
                     : error.Message;
             }
+            KeepBeforeTranscript(replaced, record);
             AppLog.Debug("files", "transcription stopped: " + record.Error);
             _controller.Account(record, pipeline, null, []);
             Store(record);
@@ -281,11 +284,15 @@ public sealed class FileTranscriber
         var timing = new DictationTiming { Transcription = started.Elapsed.TotalSeconds };
         record.Timing = timing;
         if (pipeline.BackupChunkCount() is var backupChunks and > 0) timing.TranscriptionBackupChunks = backupChunks;
+        // The text it had, a mode's notes say, kept as its newest earlier version before the new transcript replaces it
+        // (WO-147), as a redo keeps it: "Use this version" brings it back with its mode's chip.
+        var earlier = CurrentVersion(record);
         record.ChunkTexts = pipeline.CompletedTranscripts();
         record.RawText = raw;
         // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
-        // file's own again, its chip no longer the mode's. Its earlier versions stay.
+        // file's own again, its chip no longer the mode's. The text it had is its newest earlier version.
         record.PolishedText = null;
+        record.InsertedText = null;
         if (record.IsCustom)
         {
             record.Mode = null;
@@ -294,6 +301,7 @@ public sealed class FileTranscriber
         }
         record.VersionLabel = null;
         record.Error = null;
+        KeepBeforeTranscript(earlier, record);
 
         SegmentedPolishResult? polished = null;
         if (raw.Trim().Length == 0)
@@ -357,6 +365,22 @@ public sealed class FileTranscriber
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// The text <paramref name="record"/> has now as a version (WO-147), labelled with what made it: the mode's name under a
+    /// mode, else the clean-up's label ("As said" for a transcript).
+    /// </summary>
+    private EarlierVersion CurrentVersion(DictationRecord record) =>
+        record.CurrentVersion(record.CurrentLabel(_settings.DictationSettingsForProfile(record.ProfileId, record.Recommendation).EffectiveStrength));
+
+    /// <summary>
+    /// Keeps <paramref name="earlier"/>, the text the record had before this transcript, as its newest earlier version when
+    /// <see cref="RedoVersions.KeptBeforeRetranscribe"/> says so (WO-147): not blank, and not the new transcript itself.
+    /// </summary>
+    private static void KeepBeforeTranscript(EarlierVersion earlier, DictationRecord record)
+    {
+        if (RedoVersions.KeptBeforeRetranscribe(earlier.Text, record.RawText)) record.Keep(earlier);
     }
 
     // MARK: - Off the UI thread

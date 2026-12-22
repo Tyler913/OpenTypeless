@@ -46,16 +46,50 @@ public static class RedoVersions
     /// each counted as the lines it wraps to at <see cref="CharactersPerLine"/>, are more than <see cref="FoldedLines"/>.
     /// An estimate on the long side; a text it leaves whole is never cut.
     /// </summary>
-    public static bool Folds(string text)
+    public static bool Folds(string text) => Lines(text, FoldedLines);
+
+    /// <summary>
+    /// History shows a version's whole text ("Show all") in a box this many lines high at most, which then scrolls inside
+    /// (<see cref="Scrolls"/>, WO-150): a file's version can be 60,000 characters.
+    /// </summary>
+    public const int ScrollLines = 16;
+
+    /// <summary>
+    /// Whether History shows <paramref name="text"/>, unfolded, in a box of <see cref="ScrollLines"/> that scrolls
+    /// (WO-150): it's estimated at more lines than that, as <see cref="Folds"/> counts them. Below that, "Show all" just
+    /// unfolds it.
+    /// </summary>
+    public static bool Scrolls(string text) => Lines(text, ScrollLines);
+
+    /// <summary>
+    /// Whether <paramref name="text"/> is estimated at more than <paramref name="limit"/> lines, each paragraph counted as
+    /// the lines it wraps to at <see cref="CharactersPerLine"/>.
+    /// </summary>
+    private static bool Lines(string text, int limit)
     {
         var lines = 0;
         foreach (var paragraph in text.Split('\n'))
         {
             lines += Math.Max(1, (TextMetrics.CharacterCount(paragraph) + CharactersPerLine - 1) / CharactersPerLine);
-            if (lines > FoldedLines) return true;
+            if (lines > limit) return true;
         }
         return false;
     }
+
+    /// <summary>
+    /// What History keys an unfolded version by (WO-150): when it was replaced and its text, so a redo, which moves every
+    /// version down one, never unfolds another one. The same text kept at two times gives two keys.
+    /// </summary>
+    public static string UnfoldKey(EarlierVersion version) =>
+        (version.At is { } at ? at.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture) : "-") + "\n" + version.Text;
+
+    /// <summary>
+    /// Whether re-transcribing a file keeps the text it has, <paramref name="current"/>, as its newest earlier version
+    /// before the new transcript replaces it (WO-147): when it isn't blank and isn't the new transcript itself (ordinal). A
+    /// mode's notes from an hour of audio are kept so; a plain transcript the same as the new one isn't.
+    /// </summary>
+    public static bool KeptBeforeRetranscribe(string current, string newTranscript) =>
+        !string.IsNullOrWhiteSpace(current) && !Same(current, newTranscript);
 
     /// <summary>
     /// <paramref name="versions"/> with <paramref name="earlier"/> put first: a version with the same text (ordinal) goes,

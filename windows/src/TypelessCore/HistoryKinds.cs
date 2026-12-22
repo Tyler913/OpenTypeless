@@ -86,3 +86,91 @@ public static class AskThreads
         return turns.Select(t => t.Record).ToList();
     }
 }
+
+/// <summary>
+/// History's list as shown (WO-109): the kinds counted, the chip in force and the records shown, with an index of them by
+/// ID for the selection. Worked out again only when the records, the search's finds or the chosen chip change, never on a
+/// refresh that changes none of them. Keyed on the store's revision and the search's finds (a new set for each search),
+/// so a refresh compares three values instead of 10,000 records. The kinds are counted only when the records change. As
+/// macOS (<c>HistoryListMemo</c>).
+/// </summary>
+public sealed class HistoryListMemo<T>
+{
+    /// <summary>What the list shows.</summary>
+    public sealed class Shown
+    {
+        internal Shown(Dictionary<HistoryKind, int> counts, HistoryKind? kind, List<T> records,
+                       Dictionary<HistoryKind, int> shownCounts, bool searching, Dictionary<string, int> positions)
+        {
+            Counts = counts;
+            Kind = kind;
+            Records = records;
+            ShownCounts = shownCounts;
+            IsFiltered = kind != null || searching;
+            _positions = positions;
+        }
+
+        /// <summary>How many records there are of each kind, for the chips.</summary>
+        public Dictionary<HistoryKind, int> Counts { get; }
+        /// <summary>The chip in force (<see cref="HistoryKinds.Effective"/>): null for All.</summary>
+        public HistoryKind? Kind { get; }
+        /// <summary>The records shown, in History's order. Not to be changed: the next refresh may hand it out again.</summary>
+        public List<T> Records { get; }
+        /// <summary>How many of the records shown there are of each kind, for the list's foot ("6 dictations · 1 question").</summary>
+        public Dictionary<HistoryKind, int> ShownCounts { get; }
+        /// <summary>Whether the list shows fewer than all: a chip or a search is on.</summary>
+        public bool IsFiltered { get; }
+        private readonly Dictionary<string, int> _positions;
+
+        public bool Contains(string id) => _positions.ContainsKey(id);
+        public T? Record(string id) => _positions.TryGetValue(id, out var index) ? Records[index] : default;
+        /// <summary>The record's place in <see cref="Records"/>, or -1.</summary>
+        public int PositionOf(string id) => _positions.TryGetValue(id, out var index) ? index : -1;
+    }
+
+    /// <summary>How often the kinds were counted, and the list filtered: for the tests.</summary>
+    public int Countings { get; private set; }
+    public int Filterings { get; private set; }
+
+    private readonly Func<T, string> _id;
+    private readonly Func<T, HistoryKind> _kind;
+    private int? _countedRevision;
+    private Dictionary<HistoryKind, int> _counts = [];
+    private (int Revision, ISet<string>? Matches, HistoryKind? Kind, Shown Shown)? _filtered;
+
+    public HistoryListMemo(Func<T, string> id, Func<T, HistoryKind> kind)
+    {
+        _id = id;
+        _kind = kind;
+    }
+
+    /// <summary>
+    /// The list for <paramref name="records"/> at <paramref name="revision"/> (which changes whenever they do), filtered to
+    /// <paramref name="matches"/> (null: no search; a new set for each search) and to <paramref name="chosen"/> while that
+    /// kind still has records.
+    /// </summary>
+    public Shown Update(IReadOnlyList<T> records, int revision, ISet<string>? matches, HistoryKind? chosen)
+    {
+        if (_countedRevision != revision)
+        {
+            _counts = HistoryKinds.Counts(records.Select(_kind));
+            _countedRevision = revision;
+            Countings++;
+        }
+        var kind = HistoryKinds.Effective(chosen, _counts);
+        if (_filtered is { } last && last.Revision == revision && ReferenceEquals(last.Matches, matches) && last.Kind == kind)
+        {
+            return last.Shown;
+        }
+        var list = matches == null && kind == null
+            ? records.ToList()
+            : records.Where(r => (kind == null || _kind(r) == kind) && (matches == null || matches.Contains(_id(r)))).ToList();
+        var positions = new Dictionary<string, int>(list.Count, StringComparer.Ordinal);
+        for (var i = 0; i < list.Count; i++) positions.TryAdd(_id(list[i]), i);
+        var shownCounts = matches == null && kind == null ? _counts : HistoryKinds.Counts(list.Select(_kind));
+        var shown = new Shown(_counts, kind, list, shownCounts, matches != null, positions);
+        _filtered = (revision, matches, kind, shown);
+        Filterings++;
+        return shown;
+    }
+}

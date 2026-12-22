@@ -241,7 +241,11 @@ enum DeletedDictations {
 final class HistoryStore: ObservableObject {
     static let shared = HistoryStore()
 
-    @Published private(set) var records: [DictationRecord] = []
+    @Published private(set) var records: [DictationRecord] = [] {
+        didSet { revision &+= 1 }
+    }
+    /// Bumped whenever `records` changes at all, so History's list is worked out again only then (WO-109).
+    private(set) var revision = 0
     /// Bumped whenever files are written or removed, so views can refresh the storage figure.
     @Published private(set) var changeCount = 0
 

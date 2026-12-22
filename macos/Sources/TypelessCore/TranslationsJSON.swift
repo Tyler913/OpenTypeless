@@ -5162,6 +5162,33 @@ extension Translations {
     "fr": "{0} dépensés ce mois-ci",
     "de": "{0} diesen Monat ausgegeben"
   },
+  "This month {0} · No limit ›": {
+    "ja": "今月 {0} · 上限なし ›",
+    "ko": "이번 달 {0} · 한도 없음 ›",
+    "es": "Este mes {0} · Sin límite ›",
+    "pt": "Este mês {0} · Sem limite ›",
+    "ru": "В этом месяце {0} · Без лимита ›",
+    "fr": "Ce mois-ci {0} · Sans plafond ›",
+    "de": "Diesen Monat {0} · Kein Limit ›"
+  },
+  "This month · Limit {0}, {1} used ›": {
+    "ja": "今月 · 上限 {0}、{1} 使用済み ›",
+    "ko": "이번 달 · 한도 {0}, {1} 사용 ›",
+    "es": "Este mes · Límite {0}, {1} usados ›",
+    "pt": "Este mês · Limite {0}, {1} usados ›",
+    "ru": "В этом месяце · Лимит {0}, потрачено {1} ›",
+    "fr": "Ce mois-ci · Plafond {0}, {1} utilisés ›",
+    "de": "Diesen Monat · Limit {0}, {1} verbraucht ›"
+  },
+  "See the spending and the monthly limit": {
+    "ja": "費用と月の上限を表示",
+    "ko": "비용과 월 한도 보기",
+    "es": "Ver el gasto y el límite mensual",
+    "pt": "Ver os gastos e o limite mensal",
+    "ru": "Показать расходы и месячный лимит",
+    "fr": "Voir les dépenses et le plafond mensuel",
+    "de": "Kosten und Monatslimit ansehen"
+  },
   "{0}% of your {1} limit": {
     "ja": "上限 {1} の {0}%",
     "ko": "한도 {1}의 {0}%",
@@ -5620,6 +5647,15 @@ extension Translations {
     "ru": "Всего {0}; распознаётся бесплатно на этом ПК. Тишина пропускается.",
     "fr": "{0} au total, reconnu gratuitement sur ce PC. Les silences sont ignorés.",
     "de": "Insgesamt {0}, kostenlos auf diesem PC erkannt. Stille wird übersprungen."
+  },
+  "{0} in all": {
+    "ja": "合計 {0}",
+    "ko": "전체 {0}",
+    "es": "{0} en total",
+    "pt": "{0} no total",
+    "ru": "всего {0}",
+    "fr": "{0} au total",
+    "de": "{0} insgesamt"
   },
   "Used for speech to text and clean-up": {
     "ja": "音声認識と整形に使用中",
@@ -6925,6 +6961,24 @@ extension Translations {
     "ru": "Добавить провайдера",
     "fr": "Ajouter un fournisseur",
     "de": "Anbieter hinzufügen"
+  },
+  "1 more provider": {
+    "ja": "他 1 件のプロバイダ",
+    "ko": "다른 제공업체 1개",
+    "es": "1 proveedor más",
+    "pt": "Mais 1 provedor",
+    "ru": "Ещё 1 провайдер",
+    "fr": "1 autre fournisseur",
+    "de": "1 weiterer Anbieter"
+  },
+  "{0} more providers": {
+    "ja": "他 {0} 件のプロバイダ",
+    "ko": "다른 제공업체 {0}개",
+    "es": "{0} proveedores más",
+    "pt": "Mais {0} provedores",
+    "ru": "Ещё провайдеров: {0}",
+    "fr": "{0} autres fournisseurs",
+    "de": "{0} weitere Anbieter"
   },
   "Failing": {
     "ja": "接続エラー",

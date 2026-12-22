@@ -10078,5 +10078,14 @@
     "ru": "Показать всё",
     "fr": "Tout afficher",
     "de": "Alles anzeigen"
+  },
+  "Wait for the redo to finish": {
+    "ja": "やり直しが終わるまでお待ちください",
+    "ko": "다시 하기가 끝날 때까지 기다리세요",
+    "es": "Espera a que termine de rehacerse",
+    "pt": "Aguarde o refazer terminar",
+    "ru": "Дождитесь окончания повторной обработки",
+    "fr": "Attendez la fin de la reprise",
+    "de": "Warte, bis die Neubearbeitung fertig ist"
   }
 }

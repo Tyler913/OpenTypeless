@@ -1069,8 +1069,12 @@ private struct HistoryDetail: View {
     @State private var showRaw = false
     /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
     @State private var showVersions = UISnapshots.active
-    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by their place in the list.
-    @State private var unfoldedVersions: Set<Int> = []
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by `RedoVersions.unfoldKey` (WO-150): when
+    /// each was replaced and its text, so a redo, which moves every version down one, never unfolds another one.
+    @State private var unfoldedVersions: Set<String> = []
+    /// A redo is running (`SessionController.redoing`): Use this version is dimmed until it's done (WO-150), as it would
+    /// do nothing.
+    @State private var redoRunning = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1372,7 +1376,7 @@ private struct HistoryDetail: View {
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) || RedoMenu.appliesAsMode(to: record) || record.hasAudio {
+            if RedoMenu.showsMore(record, modesOn: AppSettings.shared.customModes.contains(where: \.isOn)) {
                 moreMenu
             }
         }
@@ -1512,10 +1516,21 @@ private struct HistoryDetail: View {
                 earlierVersion(version, index: index)
             }
         }
+        // A redo or Use this version changes the list: nothing stays unfolded (WO-150).
+        .onChange(of: versions.count) { unfoldedVersions = [] }
+        .onReceive(controller.$redoing) { redoRunning = $0 }
     }
 
+    /// How high a version's whole text sits at most before it scrolls inside its box (WO-150): `RedoVersions.scrollLines`
+    /// lines of body text.
+    private static let versionScrollHeight: CGFloat = 17 * CGFloat(RedoVersions.scrollLines)
+
     private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
-        let folded = RedoVersions.folds(version.text) && !unfoldedVersions.contains(index)
+        let key = RedoVersions.unfoldKey(version)
+        let unfolded = unfoldedVersions.contains(key)
+        let folded = RedoVersions.folds(version.text) && !unfolded
+        // Shown in full, a long version scrolls in a box of its own rather than growing the detail by its whole text.
+        let scrolls = unfolded && RedoVersions.scrolls(version.text)
         return VStack(alignment: .leading, spacing: Space.xs) {
             // The label and the time it was replaced, as one line that wraps whole if it must.
             Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
@@ -1523,13 +1538,14 @@ private struct HistoryDetail: View {
                 .foregroundStyle(Sheet.secondary)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
-            Text(version.text)
-                .textStyle(.body)
-                .foregroundStyle(Sheet.primary)
-                .textSelection(.enabled)
-                .lineLimit(folded ? RedoVersions.foldedLines : nil)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if scrolls {
+                ScrollView(.vertical) {
+                    versionText(version.text, folded: false)
+                }
+                .frame(height: Self.versionScrollHeight)
+            } else {
+                versionText(version.text, folded: folded)
+            }
             HStack(spacing: Space.m) {
                 Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }
                     .buttonStyle(SheetLinkButtonStyle())
@@ -1539,8 +1555,11 @@ private struct HistoryDetail: View {
                     controller.useVersion(index, of: record)
                 }
                 .buttonStyle(SheetLinkButtonStyle())
+                // A redo still out would write over it, so it would do nothing (WO-150): dimmed, and the tooltip says why.
+                .disabled(redoRunning)
+                .help(redoRunning ? L("请等重新整理完成", "Wait for the redo to finish") : "")
                 if folded {
-                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(index) }
+                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(key) }
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
@@ -1549,6 +1568,17 @@ private struct HistoryDetail: View {
         .padding(Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
+    }
+
+    /// A version's text: selectable, folded at `RedoVersions.foldedLines` when `folded`.
+    private func versionText(_ text: String, folded: Bool) -> some View {
+        Text(text)
+            .textStyle(.body)
+            .foregroundStyle(Sheet.primary)
+            .textSelection(.enabled)
+            .lineLimit(folded ? RedoVersions.foldedLines : nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.
@@ -2486,6 +2516,13 @@ enum RedoMenu {
     static func applies(to record: DictationRecord) -> Bool {
         (record.status == .done || record.status == .polishFailed) && !record.isFile && !record.isRequest
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Whether History's More menu (⋯) shows for the record (WO-150): a dictation's redo choices, a transcribed file's
+    /// As a mode › while one of the speaker's modes is on (`modesOn`), or the recording's items. Never an empty menu: a
+    /// file with no saved audio while no mode is on has none. As Windows' (`fileModes.Count > 0 || HasAudio`).
+    static func showsMore(_ record: DictationRecord, modesOn: Bool) -> Bool {
+        applies(to: record) || (appliesAsMode(to: record) && modesOn) || record.hasAudio
     }
 
     /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.

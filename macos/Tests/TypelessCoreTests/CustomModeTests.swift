@@ -52,6 +52,40 @@ import Testing
         for problem in CustomModes.Problem.allCases { #expect(!problem.message.isEmpty) }
     }
 
+    @Test func aModeOnAFile() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        #expect(cases["fileTranscriptLimit"] as! Int == CustomModes.fileTranscriptLimit)
+        for item in cases["fileTranscripts"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let text = (item["before"] as! String) + String(repeating: item["unit"] as! String, count: item["count"] as! Int)
+                + (item["after"] as! String)
+            #expect(CustomModes.fitsFile(text) == item["fits"] as! Bool, "\(name)")
+        }
+        // Its answer is capped as any mode's is.
+        #expect(CustomModePrompt.maxTokens(transcript: String(repeating: "a", count: CustomModes.fileTranscriptLimit)) == 8_192)
+    }
+
+    @Test func aModeStartedAheadOfTime() throws {
+        let cases = try Self.file("custom-mode-cases.json")
+        func speculation(_ object: Any) -> ModeSpeculation {
+            let item = object as! [String: Any]
+            return ModeSpeculation(transcript: item["transcript"] as! String, modeID: item["modeID"] as? String,
+                                   instruction: item["instruction"] as! String, translation: item["translation"] as? String)
+        }
+        let items = cases["speculation"] as! [[String: Any]]
+        #expect(items.count >= 6)
+        for item in items {
+            let name = item["name"] as! String
+            let reuses = ModeSpeculation.reuses(speculated: speculation(item["speculated"]!), released: speculation(item["released"]!))
+            #expect(reuses == item["reuses"] as! Bool, "\(name)")
+        }
+        for item in cases["speculationSpend"] as! [[String: Any]] {
+            let month = item["spend"] as? [String: Any]
+            let spend = month.map { (spent: ($0["spent"] as! NSNumber).doubleValue, limit: ($0["limit"] as! NSNumber).doubleValue) }
+            #expect(CustomModes.speculates(spend: spend) == item["speculates"] as! Bool, "\(item["name"] as! String)")
+        }
+    }
+
     @Test func badgesSlotsAndKept() throws {
         let cases = try Self.file("custom-mode-cases.json")
         for item in cases["badges"] as! [[String: Any]] {

@@ -182,6 +182,8 @@ enum UISnapshots {
                 try captureHistoryLongNarrow(controller: controller, dir: dir)
                 try captureHistoryConversation(language: language, controller: controller, dir: dir)
                 try captureHistoryCustom(language: language, controller: controller, dir: dir)
+                try captureHistoryRedone(language: language, controller: controller, dir: dir)
+                try captureAppsMode(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -956,6 +958,55 @@ enum UISnapshots {
         list.page = .history
         try save(NSHostingView(rootView: settingsView(list, controller: controller)),
                  sizes: [(settingsMinimum, nil), (settingsMinimum, dir.appendingPathComponent("narrow-\(language.rawValue)-history-list.png"))])
+    }
+
+    /// WO-146 (with `--history-long`, en-light-used): `history-redone-<lang>.png`, History wide on a made-up dictation
+    /// redone twice, a clean-up again and then Email reply over it, with "Earlier versions · 2" open (WO-142): each with
+    /// its label, its time, Copy and Use this version. Nothing is run or saved. As Windows.
+    private static func captureHistoryRedone(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let now = Date()
+        var record = DictationRecord(id: "snapshot-redone", date: now.addingTimeInterval(-300))
+        record.status = .done
+        record.duration = 5.4
+        record.mode = CustomModes.recordMode
+        record.customModeName = sampleModes[0].name
+        record.customModeID = sampleModes[0].id
+        record.rawText = "tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday"
+        record.polishedText = "Hi Sam,\n\nThe launch has moved to Thursday. Could the slides be ready by Wednesday?\n\nBest,\nDana"
+        record.versionLabel = sampleModes[0].name
+        let light = "Tell Sam the launch moved to Thursday, and ask whether the slides can be ready by Wednesday."
+        let standard = "Tell Sam the launch moved to Thursday and ask if the slides can be ready by Wednesday."
+        record.earlierVersions = [
+            EarlierVersion(text: light, label: RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .light),
+                           at: now.addingTimeInterval(-60), polishedText: light),
+            EarlierVersion(text: standard,
+                           label: RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .standard),
+                           at: now.addingTimeInterval(-120), polishedText: standard),
+        ]
+        let removeRecord = HistoryStore.shared.showSnapshotSample(record)
+        historySelection = record.id
+        defer {
+            historySelection = nil
+            removeRecord()
+        }
+        let history = SettingsNavigation()
+        history.page = .history
+        try save(NSHostingView(rootView: settingsView(history, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-redone-\(language.rawValue).png"))
+    }
+
+    /// WO-146 (with `--history-long`, en-light-used): `apps-mode-<lang>.png`, the Apps page at the size the window opens
+    /// at with Mail first and open, its Mode on Email reply (WO-135), so the fold under a mode shows. The sample profiles
+    /// in another order for this picture alone.
+    private static func captureAppsMode(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let samples = sampleAppProfiles
+        let mailFirst = samples.filter { $0.id == "sample-mail" } + samples.filter { $0.id != "sample-mail" }
+        AppSettings.shared.showSampleAppProfiles(mailFirst)
+        defer { AppSettings.shared.showSampleAppProfiles(samples) }
+        let apps = SettingsNavigation()
+        apps.page = .apps
+        try save(NSHostingView(rootView: settingsView(apps, controller: controller)), size: settingsOpening,
+                 to: dir.appendingPathComponent("apps-mode-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

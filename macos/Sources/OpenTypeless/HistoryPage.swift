@@ -1067,7 +1067,10 @@ private struct HistoryDetail: View {
     var docked = false
     @State private var showSpoken = false
     @State private var showRaw = false
-    @State private var showRedone = false
+    /// The earlier versions a Redo kept (WO-142): open from the start in the snapshots, so they show them.
+    @State private var showVersions = UISnapshots.active
+    /// The versions whose whole text shows, past `RedoVersions.foldedLines`, by their place in the list.
+    @State private var unfoldedVersions: Set<Int> = []
     /// Open from the start in the snapshots, so they show what clean-up changed.
     @State private var showChanges = UISnapshots.active
     @State private var cleanupView = CleanupView.changes
@@ -1222,9 +1225,11 @@ private struct HistoryDetail: View {
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
                             }
-                            // The version a Redo replaced (WO-136).
-                            if let earlier = record.redoneFrom, !earlier.isEmpty {
-                                disclosure(L("重新整理前", "Before the redo"), text: earlier, isExpanded: $showRedone)
+                            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first.
+                            let versions = record.versions
+                            if !versions.isEmpty {
+                                disclosure(L("较早的版本 · \(versions.count)", "Earlier versions · \(versions.count)"),
+                                           isExpanded: $showVersions) { earlierVersions(versions) }
                             }
                             if CleanupComparisons.applies(to: record) {
                                 disclosure(RedoMenu.changesTitle(record), isExpanded: $showChanges) { cleanupChanges(proxy) }
@@ -1367,7 +1372,7 @@ private struct HistoryDetail: View {
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) || record.hasAudio {
+            if RedoMenu.applies(to: record) || RedoMenu.appliesAsMode(to: record) || record.hasAudio {
                 moreMenu
             }
         }
@@ -1383,8 +1388,12 @@ private struct HistoryDetail: View {
         Menu {
             if RedoMenu.applies(to: record) {
                 RedoSubmenus(record: record, controller: controller)
+            } else if RedoMenu.appliesAsMode(to: record) {
+                // A transcribed file: As a mode › only (WO-145).
+                RedoModeChoices(record: record, controller: controller)
             }
-            if RedoMenu.applies(to: record) && record.hasAudio {
+            if record.hasAudio && (RedoMenu.applies(to: record)
+                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))) {
                 Divider()
             }
             if record.hasAudio {
@@ -1492,6 +1501,54 @@ private struct HistoryDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// `RedoVersions.foldedLines` behind "Show all"), and Copy and Use this version under it. Use this version swaps it
+    /// with the text the entry has, and copies it; nothing is pasted or sent.
+    private func earlierVersions(_ versions: [EarlierVersion]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            ForEach(Array(versions.enumerated()), id: \.offset) { index, version in
+                earlierVersion(version, index: index)
+            }
+        }
+    }
+
+    private func earlierVersion(_ version: EarlierVersion, index: Int) -> some View {
+        let folded = RedoVersions.folds(version.text) && !unfoldedVersions.contains(index)
+        return VStack(alignment: .leading, spacing: Space.xs) {
+            // The label and the time it was replaced, as one line that wraps whole if it must.
+            Text(version.at.map { version.label + " · " + $0.shortStamp } ?? version.label)
+                .textStyle(.headline)
+                .foregroundStyle(Sheet.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(version.text)
+                .textStyle(.body)
+                .foregroundStyle(Sheet.primary)
+                .textSelection(.enabled)
+                .lineLimit(folded ? RedoVersions.foldedLines : nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: Space.m) {
+                Button(L("复制", "Copy")) { TextInserter.copyToClipboard(version.text) }
+                    .buttonStyle(SheetLinkButtonStyle())
+                    .disabled(version.text.isEmpty)
+                Button(L("使用这个版本", "Use this version")) {
+                    unfoldedVersions = []
+                    controller.useVersion(index, of: record)
+                }
+                .buttonStyle(SheetLinkButtonStyle())
+                if folded {
+                    Button(L("显示全部", "Show all")) { unfoldedVersions.insert(index) }
+                        .buttonStyle(SheetLinkButtonStyle())
+                }
+            }
+            .padding(.top, Space.xs)
+        }
+        .padding(Space.m)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
     }
 
     /// A form of the text in a light box: selectable, and secondary to the text that went in.
@@ -2431,9 +2488,22 @@ enum RedoMenu {
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Whether the record has a raw transcript a mode can run on (WO-136).
+    /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.
+    static func appliesAsMode(to record: DictationRecord) -> Bool {
+        (record.status == .done || record.status == .polishFailed) && record.isFile && !record.isRequest
+            && hasTranscript(record)
+    }
+
+    /// Whether the record has a raw transcript a mode can run on (WO-136); a file's, one at most
+    /// `CustomModes.fileTranscriptLimit` characters long (WO-145).
     static func hasTranscript(_ record: DictationRecord) -> Bool {
         !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Why a mode can't run on the record: a file's transcript past `CustomModes.fileTranscriptLimit` (WO-145); nil
+    /// when it can.
+    static func modeBlocked(_ record: DictationRecord) -> String? {
+        record.isFile && hasTranscript(record) && !CustomModes.fitsFile(record.rawText) ? CustomModes.fileTooLong : nil
     }
 
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -2447,7 +2517,8 @@ enum RedoMenu {
 }
 
 /// "As a mode ›" (WO-136): each of the speaker's modes that's on, by name; the record's raw transcript goes through it.
-/// Hidden while no mode is on, disabled for a record with no transcript.
+/// Hidden while no mode is on, disabled for a record with no transcript, and for a file whose transcript is too long
+/// (WO-145), with the reason under it.
 private struct RedoModeChoices: View {
     let record: DictationRecord
     let controller: SessionController
@@ -2470,15 +2541,23 @@ private struct RedoModeChoices: View {
                 Section(L("用模式", "As a mode")) { items }
             } else {
                 Menu(L("用模式", "As a mode")) { items }
-                    .disabled(!RedoMenu.hasTranscript(record))
+                    .disabled(!runs)
+                // A file's transcript too long for a mode (WO-145): the submenu is off, and this says why.
+                if let blocked = RedoMenu.modeBlocked(record) {
+                    Button(blocked) {}
+                        .disabled(true)
+                }
             }
         }
     }
 
+    /// Whether a mode can run on the record now: it has a transcript, and a file's isn't too long.
+    private var runs: Bool { RedoMenu.hasTranscript(record) && RedoMenu.modeBlocked(record) == nil }
+
     @ViewBuilder private var items: some View {
         ForEach(modes) { mode in
             Button(mode.name) { controller.redo(record, as: .mode(mode.id)) }
-                .disabled(!RedoMenu.hasTranscript(record))
+                .disabled(!runs)
         }
     }
 }

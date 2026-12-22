@@ -1502,6 +1502,52 @@ public sealed class HistoryPage : PageBase
         return new StackPanel { Children = { toggle, content } };
     }
 
+    /// <summary>
+    /// The earlier versions (WO-142), each in a light box: what made it and when, its text (folded at
+    /// <see cref="RedoVersions.FoldedLines"/> behind "Show all"), and Copy and Use this version under it. Use this version
+    /// swaps it with the text the entry has, and copies it; nothing is pasted or sent.
+    /// </summary>
+    private StackPanel EarlierVersions(DictationRecord record, List<EarlierVersion> versions)
+    {
+        var list = new StackPanel { Spacing = Space.S };
+        for (var i = 0; i < versions.Count; i++)
+        {
+            var version = versions[i];
+            var index = i;
+            var heading = Ui.Text(version.At is { } at ? version.Label + " · " + Formatting.ShortStamp(at) : version.Label,
+                                  TextRole.Headline, Sheet.SecondaryBrush, wrap: true);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level4);
+            var folds = RedoVersions.Folds(version.Text);
+            var content = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = folds ? RedoVersions.FoldedLines : 0,
+                TextTrimming = folds ? TextTrimming.CharacterEllipsis : TextTrimming.None,
+            };
+            Ui.Style(content, TextRole.Body);
+            content.Foreground = Sheet.PrimaryBrush;
+            content.Text = version.Text;
+            content.IsTextSelectionEnabled = true;
+            var copy = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(version.Text));
+            copy.IsEnabled = version.Text.Length > 0;
+            var use = Sheet.Link(L("使用这个版本", "Use this version"), () => _controller.UseVersion(index, record));
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.M, Margin = new Thickness(0, Space.XS, 0, 0), Children = { copy, use } };
+            if (folds)
+            {
+                Button? showAll = null;
+                showAll = Sheet.Link(L("显示全部", "Show all"), () =>
+                {
+                    content.MaxLines = 0;
+                    content.TextTrimming = TextTrimming.None;
+                    if (showAll != null) showAll.Visibility = Visibility.Collapsed;
+                });
+                actions.Children.Add(showAll);
+            }
+            list.Children.Add(Box(new StackPanel { Spacing = Space.XS, Children = { heading, content, actions } }));
+        }
+        return list;
+    }
+
     /// <summary>A form of the text in a light box: selectable, and secondary to the text that went in.</summary>
     private static Border EarlierText(string text)
     {
@@ -2559,8 +2605,14 @@ public sealed class HistoryPage : PageBase
             if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
-            // The version a Redo replaced (WO-136).
-            if (record.RedoneFrom is { Length: > 0 } earlier) body.Children.Add(Disclosure(L("重新整理前", "Before the redo"), EarlierText(earlier)));
+            // The texts Redo replaced (WO-142, WO-136's "Before the redo" among them), newest first. Open from the start in
+            // the snapshots, so they show them.
+            var versions = record.Versions;
+            if (versions.Count > 0)
+            {
+                body.Children.Add(Disclosure(L($"较早的版本 · {versions.Count}", $"Earlier versions · {versions.Count}"),
+                                             EarlierVersions(record, versions), expanded: UISnapshots.Active));
+            }
             if (ShowsCleanupChanges(record))
             {
                 // Open from the start in the snapshots, so they show what clean-up changed.
@@ -2651,7 +2703,10 @@ public sealed class HistoryPage : PageBase
             leading.Children.Add(retry);
         }
         var redoes = !active && RedoMenu.AppliesTo(record);
-        if (redoes || record.HasAudio)
+        // A transcribed file: As a mode › only (WO-145), while one of the speaker's modes is on.
+        var fileModes = !active && !redoes && RedoMenu.AppliesAsMode(record)
+            ? RedoMenu.ModeItems(record, _controller).ToList() : [];
+        if (redoes || fileModes.Count > 0 || record.HasAudio)
         {
             // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
             // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
@@ -2666,7 +2721,8 @@ public sealed class HistoryPage : PageBase
             {
                 foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
             }
-            if (redoes && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
+            foreach (var item in fileModes) menu.Items.Add(item);
+            if ((redoes || fileModes.Count > 0) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
             if (record.HasAudio)
             {
                 var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };

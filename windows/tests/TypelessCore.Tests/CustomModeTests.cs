@@ -81,6 +81,41 @@ public class CustomModeTests
     }
 
     [Fact]
+    public void AModeOnAFile()
+    {
+        var cases = File("custom-mode-cases.json");
+        Assert.Equal(CustomModes.FileTranscriptLimit, (int)cases["fileTranscriptLimit"]!);
+        foreach (var item in cases["fileTranscripts"]!.AsArray())
+        {
+            var name = (string)item!["name"]!;
+            var text = (string)item["before"]! + string.Concat(Enumerable.Repeat((string)item["unit"]!, (int)item["count"]!)) + (string)item["after"]!;
+            Assert.True((bool)item["fits"]! == CustomModes.FitsFile(text), name);
+        }
+        // Its answer is capped as any mode's is.
+        Assert.Equal(8_192, CustomModePrompt.MaxTokens(new string('a', CustomModes.FileTranscriptLimit)));
+    }
+
+    [Fact]
+    public void AModeStartedAheadOfTime()
+    {
+        var cases = File("custom-mode-cases.json");
+        static ModeSpeculation Speculation(JsonNode? node) =>
+            new((string)node!["transcript"]!, Text(node["modeID"]), (string)node["instruction"]!, Text(node["translation"]));
+        var speculation = cases["speculation"]!.AsArray();
+        Assert.True(speculation.Count >= 6);
+        foreach (var item in speculation)
+        {
+            var name = (string)item!["name"]!;
+            Assert.True((bool)item["reuses"]! == ModeSpeculation.Reuses(Speculation(item["speculated"]), Speculation(item["released"])), name);
+        }
+        foreach (var item in cases["speculationSpend"]!.AsArray())
+        {
+            var spend = item!["spend"] is { } month ? ((double)month["spent"]!, (double)month["limit"]!) : ((double, double)?)null;
+            Assert.True((bool)item["speculates"]! == CustomModes.Speculates(spend), (string)item["name"]!);
+        }
+    }
+
+    [Fact]
     public void PromptGoldens()
     {
         var cases = File("custom-mode-prompt-cases.json")["cases"]!.AsArray();

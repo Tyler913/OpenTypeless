@@ -54,6 +54,33 @@ public static class CustomModes
     /// clean-up.
     /// </summary>
     public const string RecordMode = "custom";
+    /// <summary>
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many characters (about an hour of speech):
+    /// one request on the whole of it, whose answer <see cref="CustomModePrompt.MaxTokens"/> still caps.
+    /// </summary>
+    public const int FileTranscriptLimit = 60_000;
+
+    /// <summary>
+    /// Whether a mode can run on a transcribed file's <paramref name="transcript"/> (WO-145): one with some text and at most
+    /// <see cref="FileTranscriptLimit"/> characters, counted as the speaker reads them (a Chinese character, an emoji or an
+    /// accented letter is one), trimmed.
+    /// </summary>
+    public static bool FitsFile(string transcript)
+    {
+        var trimmed = transcript.Trim();
+        return trimmed.Length > 0 && (trimmed.Length <= FileTranscriptLimit || TextMetrics.CharacterCount(trimmed) <= FileTranscriptLimit);
+    }
+
+    /// <summary>Why a mode can't run on a file's transcript that's too long, as the menu says it.</summary>
+    public static string FileTooLong => L("这段转写太长，模式最多处理约 60,000 个字", "This transcript is too long for a mode (about 60,000 characters at most)");
+
+    /// <summary>
+    /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
+    /// monthly limit or past it (<paramref name="spend"/>: the month's spend and the limit, null without one), as
+    /// <see cref="EarlyPolish.Allowed"/>.
+    /// </summary>
+    public static bool Speculates((double Spent, double Limit)? spend) =>
+        spend is not { } month || SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.None;
 
     /// <summary>Whether a History entry's mode is a custom mode's.</summary>
     public static bool IsCustom(string? mode) => mode == RecordMode;
@@ -231,6 +258,14 @@ public static class CustomModes
     // MARK: - Running a mode
 
     /// <summary>
+    /// <paramref name="route"/> as a mode's request goes (WO-144): with the mode's <paramref name="instruction"/>. The
+    /// request started while the speaker pauses, the one sent at release and a redo's all go through here, so a request
+    /// taken over at release is the one release would have sent.
+    /// </summary>
+    public static PolishRoute Route(PolishRoute route, string instruction) =>
+        route with { Options = route.Options with { CustomInstruction = instruction } };
+
+    /// <summary>
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
     /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
     /// </summary>
@@ -268,4 +303,26 @@ public static class CustomModes
         return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
                                          clock.Elapsed.TotalSeconds);
     }
+}
+
+/// <summary>
+/// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
+/// runs on and with. <see cref="Reuses"/> says whether release takes the one started over or drops it. As macOS'.
+/// </summary>
+/// <param name="Transcript">The laid-out transcript, line breaks said at its ends included (<see cref="SpokenLayout.LaidOut.Text"/>).</param>
+/// <param name="ModeId">The mode's ID; null when no mode runs.</param>
+/// <param name="Instruction">The mode's instruction as it's sent. Compared, never logged.</param>
+/// <param name="Translation">The translation chord's language (<see cref="TranslationTarget.Id"/>) when one took the recording from the mode; null otherwise.</param>
+public sealed record ModeSpeculation(string Transcript, string? ModeId, string Instruction, string? Translation = null)
+{
+    /// <summary>
+    /// Whether release takes over the request <paramref name="speculated"/> started: the same mode, with the same
+    /// instruction, on the same transcript (ordinal), and no translation chord on either. Otherwise it's dropped (and
+    /// billed, if in).
+    /// </summary>
+    public static bool Reuses(ModeSpeculation speculated, ModeSpeculation released) =>
+        speculated.ModeId is { Length: > 0 } id && id == released.ModeId
+        && speculated.Translation == null && released.Translation == null
+        && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
+        && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal);
 }

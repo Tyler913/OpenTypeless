@@ -49,15 +49,15 @@ def key_window(image, colour=(255, 95, 87), scale=1):
 
 WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded",
                    "opening", "history-long", "history-long-end", "history-long-next", "providers-removed",
-                   "history-conversation", "history-filter-questions")
+                   "history-conversation", "history-filter-questions", "history-redone")
 WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
                  "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180, "history-long": 1600,
                  "history-long-end": 1600, "history-long-next": 1600, "providers-removed": 1600,
-                 "history-conversation": 1600, "history-filter-questions": 1600}
+                 "history-conversation": 1600, "history-filter-questions": 1600, "history-redone": 1600}
 WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
                   "landed": 660, "warning": 660, "crowded": 1000, "opening": 760, "history-long": 1000,
                   "history-long-end": 1000, "history-long-next": 1000, "providers-removed": 1000,
-                  "history-conversation": 1000, "history-filter-questions": 1000}
+                  "history-conversation": 1000, "history-filter-questions": 1000, "history-redone": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
@@ -78,7 +78,7 @@ def picture(name, width=None, height=None, scale=1):
                 else "history-long-next" if name.startswith("history-long-next-") else "history-long")
     if name.startswith("providers-removed-"):
         kind = "providers-removed"
-    if name.startswith(("history-conversation-", "history-filter-questions-")):
+    if name.startswith(("history-conversation-", "history-filter-questions-", "history-redone-")):
         kind = name.rsplit("-", 1)[0]
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
@@ -171,7 +171,8 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
-                          "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png"})
+                          "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
+                          "history-redone-en.png", "apps-mode-en.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -182,7 +183,7 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "en", used=True))
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
-                     "history-custom-en.png", "narrow-en-history-list.png"):
+                     "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -856,6 +857,31 @@ class SnapshotChecks(unittest.TestCase):
                          "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
                          '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
                 self.assertIn(name, text, path)
+
+    def test_redone_record_and_apps_mode_are_pictured_by_both_apps(self):
+        # WO-146: History on a record redone twice with its earlier versions open, and Apps with a mode chosen in the
+        # open fold, in en-light-used only, from both apps; the redone record's versions are in the ink check.
+        names = inventory("en", used=True)
+        self.assertIn("history-redone-en.png", names)
+        self.assertIn("apps-mode-en.png", names)
+        # Listed with their pages: the redone record after History's custom-mode pictures, the fold with the Apps page's.
+        self.assertEqual(names.index("history-redone-en.png"), names.index("narrow-en-history-list.png") + 1)
+        self.assertLess(names.index("wide-en-apps.png"), names.index("apps-mode-en.png"))
+        for language in ("zh", "de"):
+            self.assertFalse({f"history-redone-{language}.png", f"apps-mode-{language}.png"} & expected_files(language, used=True))
+        self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en"))
+        self.assertFalse({"history-redone-en.png", "apps-mode-en.png"} & expected_files("en", live=True, used=True))
+        self.assertIn("history-redone-en.png", check_snapshots.INK_BANDS)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            for name in ("history-redone-", "apps-mode-", "earlierVersions" if path.endswith(".swift") else "EarlierVersions"):
+                self.assertIn(name, text, path)
+        # The redone record at another size than History's wide window fails.
+        for name in expected_files("en", used=True):
+            picture(name).save(self.directory / name)
+        self.assertEqual(check(self.directory, "en", used=True), [])
+        picture("history-redone-en.png", width=960, height=660).save(self.directory / "history-redone-en.png")
+        self.assertIn("history-redone-en.png: 960×660", " ".join(check(self.directory, "en", used=True)))
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every

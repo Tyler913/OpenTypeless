@@ -83,9 +83,64 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var customModeName: String?
     /// The custom mode's `id`, so a retry runs the same mode again while it's there (and cleans up otherwise).
     var customModeID: String?
-    /// What went in before the last Redo replaced it (WO-136), kept so History can show it: the earlier version; nil when
-    /// the record was never redone, or the redo gave the same text.
+    /// What went in before the last Redo replaced it, as 3.19.0 kept it (WO-136): read, never written any more. An entry
+    /// that has it reads it as its one earlier version (`versions`), and loses it the first time it's redone again.
     var redoneFrom: String?
+    /// The texts Redo and Use this version replaced (WO-142, see `RedoVersions`): newest first, at most three; nil when it
+    /// was never redone. Read through `versions`, which takes in an older entry's `redoneFrom`.
+    var earlierVersions: [EarlierVersion]?
+    /// What made the text it has now, as its version's label (WO-142): set by a redo and by Use this version; nil for the
+    /// dictation's own text, whose label `currentLabel` works out.
+    var versionLabel: String?
+
+    /// Its earlier versions (WO-142), newest first: those kept, or the one an older version kept as `redoneFrom`.
+    var versions: [EarlierVersion] {
+        RedoVersions.loaded(earlierVersions, redoneFrom: redoneFrom, label: L("重新整理前", "Before the redo"))
+    }
+
+    /// What made the text it has now: a redo's label, else the mode's name, the translation, "As said" or the clean-up at
+    /// `strength` (the strength it was dictated with).
+    func currentLabel(strength: PolishStrength) -> String {
+        versionLabel ?? RedoVersions.label(modeName: isCustom ? customModeName : nil, translation: translation,
+                                          asSaid: polishedText == nil, strength: strength)
+    }
+
+    /// The text it has now as a version, labelled `label`, kept at `date`: what a redo or Use this version keeps when it
+    /// replaces it, with the fields that put it back as it was.
+    func currentVersion(label: String, at date: Date = Date()) -> EarlierVersion {
+        EarlierVersion(text: outputText, label: label, at: date, polishedText: polishedText, insertedText: insertedText,
+                       mode: mode, targetLanguage: targetLanguage, customModeName: customModeName, customModeID: customModeID)
+    }
+
+    /// Keeps `earlier`, the text a redo just replaced, as its newest earlier version (WO-142); `redoneFrom` goes with it.
+    mutating func keep(_ earlier: EarlierVersion) {
+        earlierVersions = RedoVersions.push(earlier, into: versions, current: outputText)
+        redoneFrom = nil
+    }
+
+    /// Makes `version` its text again, as it was made (Use this version, WO-142): its clean-up, what went in, its mode
+    /// and its mode's name. One an older version kept knows only its text, which comes back as the clean-up's (or as said,
+    /// when it's the transcript) of a plain dictation.
+    mutating func restore(_ version: EarlierVersion) {
+        if version.at == nil, version.polishedText == nil, version.mode == nil {
+            polishedText = version.text.unicodeScalars.elementsEqual(rawText.unicodeScalars) ? nil : version.text
+            insertedText = nil
+            mode = nil
+            targetLanguage = nil
+            customModeName = nil
+            customModeID = nil
+        } else {
+            polishedText = version.polishedText
+            insertedText = version.insertedText
+            mode = version.mode
+            targetLanguage = version.targetLanguage
+            customModeName = version.customModeName
+            customModeID = version.customModeID
+        }
+        versionLabel = version.label
+        status = .done
+        error = nil
+    }
 
     /// What a translation dictation is translated into; nil for plain dictation. A retry translates it again.
     var translation: TranslationTarget? {

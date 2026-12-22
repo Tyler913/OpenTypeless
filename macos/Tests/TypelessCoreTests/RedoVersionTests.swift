@@ -1,0 +1,105 @@
+import Foundation
+import Testing
+@testable import TypelessCore
+
+/// WO-142: the earlier versions a Redo keeps, the same on both platforms (testdata/redo-version-cases.json).
+@Suite struct RedoVersionTests {
+    static func file() throws -> [String: Any] {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/redo-version-cases.json"))
+        return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+    }
+
+    static func version(_ object: Any) -> EarlierVersion {
+        let item = object as! [String: Any]
+        return EarlierVersion(text: item["text"] as! String, label: item["label"] as! String)
+    }
+
+    static func versions(_ object: Any?) -> [EarlierVersion]? {
+        (object as? [Any]).map { $0.map(version) }
+    }
+
+    /// Text and label, as the cases compare them (scalar by scalar).
+    static func shown(_ versions: [EarlierVersion]) -> [[String]] {
+        versions.map { version in [version.text.unicodeScalars.map { String($0.value) }.joined(separator: " "), version.label] }
+    }
+
+    @Test func push() throws {
+        let cases = try Self.file()
+        #expect(cases["limit"] as! Int == RedoVersions.limit)
+        let items = cases["push"] as! [[String: Any]]
+        #expect(items.count >= 6)
+        for item in items {
+            let name = item["name"] as! String
+            let result = RedoVersions.push(Self.version(item["earlier"]!), into: Self.versions(item["versions"])!,
+                                           current: item["current"] as? String)
+            #expect(Self.shown(result) == Self.shown(Self.versions(item["expected"])!), "\(name)")
+        }
+    }
+
+    @Test func loadedFromAnOlderVersion() throws {
+        for item in try Self.file()["loaded"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let result = RedoVersions.loaded(Self.versions(item["versions"]), redoneFrom: item["redoneFrom"] as? String,
+                                             label: item["label"] as! String)
+            #expect(Self.shown(result) == Self.shown(Self.versions(item["expected"])!), "\(name)")
+        }
+    }
+
+    @Test func useThisVersion() throws {
+        for item in try Self.file()["use"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let result = RedoVersions.use(item["index"] as! Int, of: Self.versions(item["versions"])!,
+                                          current: Self.version(item["current"]!))
+            guard let chosen = item["chosen"] as? [String: Any] else {
+                let none = result == nil
+                #expect(none, "\(name)")
+                continue
+            }
+            let used = try #require(result, "\(name)")
+            #expect(used.chosen == Self.version(chosen), "\(name)")
+            #expect(Self.shown(used.versions) == Self.shown(Self.versions(item["expected"])!), "\(name)")
+        }
+    }
+
+    @Test func foldedAtSixLines() throws {
+        let cases = try Self.file()
+        #expect(cases["foldedLines"] as! Int == RedoVersions.foldedLines)
+        #expect(cases["charactersPerLine"] as! Int == RedoVersions.charactersPerLine)
+        for item in cases["folds"] as! [[String: Any]] {
+            #expect(RedoVersions.folds(item["text"] as! String) == item["folds"] as! Bool, "\(item["name"] as! String)")
+        }
+    }
+
+    @Test func labels() {
+        let german = TranslationTarget(.german)
+        inLanguage(.en) {
+            #expect(RedoVersions.label(modeName: " Email reply ", translation: german, asSaid: false, strength: .standard) == "Email reply")
+            #expect(RedoVersions.label(modeName: nil, translation: german, asSaid: false, strength: .standard)
+                    == "Translated · " + german.localizedName())
+            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: true, strength: .standard) == "As said")
+            #expect(RedoVersions.label(modeName: "  ", translation: nil, asSaid: false, strength: .off) == "As said")
+            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .standard) == "Clean-up · Standard")
+            #expect(RedoVersions.label(modeName: nil, translation: nil, asSaid: false, strength: .polished) == "Clean-up · Polished")
+        }
+    }
+
+    @Test func aVersionRoundTripsThroughJSON() throws {
+        let version = EarlierVersion(text: "Hi Sam,", label: "Email reply", at: Date(timeIntervalSince1970: 1_798_000_000),
+                                     polishedText: "Hi Sam,", mode: CustomModes.recordMode, customModeName: "Email reply",
+                                     customModeID: "snapshot-mode-email")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(version)
+        let json = String(decoding: data, as: UTF8.self)
+        #expect(json.contains("\"customModeID\""))
+        #expect(!json.contains("insertedText"))
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        #expect(try decoder.decode(EarlierVersion.self, from: data) == version)
+        // One an older version kept: only its text and label.
+        let bare = try decoder.decode(EarlierVersion.self, from: Data(#"{"text":"A","label":"Before the redo"}"#.utf8))
+        #expect(bare.text == "A" && bare.at == nil && bare.polishedText == nil)
+    }
+}

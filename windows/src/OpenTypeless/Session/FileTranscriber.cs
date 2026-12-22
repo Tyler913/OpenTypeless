@@ -283,8 +283,16 @@ public sealed class FileTranscriber
         if (pipeline.BackupChunkCount() is var backupChunks and > 0) timing.TranscriptionBackupChunks = backupChunks;
         record.ChunkTexts = pipeline.CompletedTranscripts();
         record.RawText = raw;
-        // A new transcript supersedes the clean-up of an earlier run.
+        // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
+        // file's own again, its chip no longer the mode's. Its earlier versions stay.
         record.PolishedText = null;
+        if (record.IsCustom)
+        {
+            record.Mode = null;
+            record.CustomModeName = null;
+            record.CustomModeId = null;
+        }
+        record.VersionLabel = null;
         record.Error = null;
 
         SegmentedPolishResult? polished = null;

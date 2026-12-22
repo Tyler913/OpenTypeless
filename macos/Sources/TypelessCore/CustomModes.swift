@@ -33,6 +33,22 @@ public enum CustomModes {
     public static let badgeWordMinimum = 6
     /// A custom mode's History entry's `mode`: it counts as a dictation (`HistoryKind.of`), and is billed as a clean-up.
     public static let recordMode = "custom"
+    /// A transcribed file's transcript a mode runs on (WO-145) has at most this many characters (about an hour of
+    /// speech): one request on the whole of it, whose answer `CustomModePrompt.maxTokens` still caps.
+    public static let fileTranscriptLimit = 60_000
+
+    /// Whether a mode can run on a transcribed file's `transcript` (WO-145): one with some text and at most
+    /// `fileTranscriptLimit` characters, counted as the speaker reads them (a Chinese character, an emoji or an accented
+    /// letter is one), trimmed.
+    public static func fitsFile(_ transcript: String) -> Bool {
+        let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed.count <= fileTranscriptLimit
+    }
+
+    /// Why a mode can't run on a file's transcript that's too long, as the menu says it.
+    public static var fileTooLong: String {
+        L("这段转写太长，模式最多处理约 60,000 个字", "This transcript is too long for a mode (about 60,000 characters at most)")
+    }
 
     /// Whether a History entry's `mode` is a custom mode's.
     public static func isCustom(mode: String?) -> Bool { mode == recordMode }
@@ -188,7 +204,25 @@ public enum CustomModes {
         ]
     }
 
+    // MARK: Ahead of time
+
+    /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
+    /// monthly limit or past it (`spend`: the month's spend and the limit, nil without one), as `EarlyPolish.allowed`.
+    public static func speculates(spend: (spent: Double, limit: Double)?) -> Bool {
+        guard let spend else { return true }
+        return SpendLimit.level(spent: spend.spent, limit: spend.limit) == .none
+    }
+
     // MARK: Running a mode
+
+    /// `route` as a mode's request goes (WO-144): with the mode's `instruction`. The request started while the speaker
+    /// pauses, the one sent at release and a redo's all go through here, so a request taken over at release is the one
+    /// release would have sent.
+    public static func route(_ route: PolishRoute, instruction: String) -> PolishRoute {
+        var dressed = route
+        dressed.options.customInstruction = instruction
+        return dressed
+    }
 
     /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
     /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
@@ -223,5 +257,34 @@ public enum CustomModes {
         let part = SegmentedPolishResult.Part(transcript: transcript, answer: answer, fallback: unusable, error: nil)
         return SegmentedPolishResult(text: text, parts: [part], firstTokenSeconds: answer.firstTokenSeconds,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+}
+
+/// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
+/// runs on and with. `reuses` says whether release takes the one started over or drops it. As Windows'.
+public struct ModeSpeculation: Equatable, Sendable {
+    /// The laid-out transcript, line breaks said at its ends included (`SpokenLayout.LaidOut.text`).
+    public var transcript: String
+    /// The mode's `id`; nil when no mode runs.
+    public var modeID: String?
+    /// The mode's instruction as it's sent. Compared, never logged.
+    public var instruction: String
+    /// The translation chord's language (`TranslationTarget.id`) when one took the recording from the mode; nil otherwise.
+    public var translation: String?
+
+    public init(transcript: String, modeID: String?, instruction: String, translation: String? = nil) {
+        self.transcript = transcript
+        self.modeID = modeID
+        self.instruction = instruction
+        self.translation = translation
+    }
+
+    /// Whether release takes over the request `speculated` started: the same mode, with the same instruction, on the same
+    /// transcript (scalar by scalar), and no translation chord on either. Otherwise it's dropped (and billed, if in).
+    public static func reuses(speculated: ModeSpeculation, released: ModeSpeculation) -> Bool {
+        guard let id = speculated.modeID, !id.isEmpty, id == released.modeID,
+              speculated.translation == nil, released.translation == nil else { return false }
+        return speculated.transcript.unicodeScalars.elementsEqual(released.transcript.unicodeScalars)
+            && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
     }
 }

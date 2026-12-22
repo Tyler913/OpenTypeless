@@ -283,8 +283,15 @@ final class FileTranscriber: ObservableObject {
         if backupChunks > 0 { record.timing?.transcriptionBackupChunks = backupChunks }
         record.chunkTexts = pipeline.completedTranscripts()
         record.rawText = raw
-        // A new transcript supersedes the clean-up of an earlier run.
+        // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
+        // file's own again, its chip no longer the mode's. Its earlier versions stay.
         record.polishedText = nil
+        if record.isCustom {
+            record.mode = nil
+            record.customModeName = nil
+            record.customModeID = nil
+        }
+        record.versionLabel = nil
         record.error = nil
 
         var polished: SegmentedPolishResult?

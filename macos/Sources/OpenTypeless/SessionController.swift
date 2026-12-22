@@ -2573,9 +2573,15 @@ final class SessionController: ObservableObject {
     /// the clean-up request is sent (and counted); the recording isn't transcribed again.
     func redo(_ saved: DictationRecord, as choice: RedoChoice) {
         guard !redoing else { return }
-        guard !saved.isFile, !saved.isRequest,
+        // A transcribed file runs one of your modes only (WO-145): clean-up and translation stay dictation-only.
+        let fileMode = saved.isFile && choice.modeKey != nil
+        guard !saved.isFile || fileMode, !saved.isRequest,
               !saved.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             hud.show(.error(L("这条记录不能重新整理", "This entry can't be redone")), autoHideAfter: 2.5)
+            return
+        }
+        if fileMode, !CustomModes.fitsFile(saved.rawText) {
+            hud.show(.error(CustomModes.fileTooLong), autoHideAfter: 3)
             return
         }
         if choice.usesCleanUpModel, settings.polishEndpoint == nil || !settings.isConfigured(settings.polishProvider) {
@@ -2600,7 +2606,8 @@ final class SessionController: ObservableObject {
     }
 
     private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
-        let layout = laidOutTranscript(saved.rawText)
+        // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
+        let layout = saved.isFile ? SpokenLayout.layout(saved.rawText, enabled: false) : laidOutTranscript(saved.rawText)
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
         var text = layout.body
         var result: SegmentedPolishResult?
@@ -2667,8 +2674,9 @@ final class SessionController: ObservableObject {
         }
         record.status = .done
         record.error = nil
-        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
-        let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
+        // snippets put in, as its transcription has none.
+        let expanded = saved.isFile ? text : SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
         if !earlier.text.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.keep(earlier) }

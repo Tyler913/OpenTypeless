@@ -1372,7 +1372,7 @@ private struct HistoryDetail: View {
                 .modifier(ActionLabel(labelled: labelled, name: L("重新转写", "Re-transcribe"),
                                       help: L("完成后复制到剪贴板", "Copies the result to the clipboard")))
             }
-            if RedoMenu.applies(to: record) || record.hasAudio {
+            if RedoMenu.applies(to: record) || RedoMenu.appliesAsMode(to: record) || record.hasAudio {
                 moreMenu
             }
         }
@@ -1388,8 +1388,12 @@ private struct HistoryDetail: View {
         Menu {
             if RedoMenu.applies(to: record) {
                 RedoSubmenus(record: record, controller: controller)
+            } else if RedoMenu.appliesAsMode(to: record) {
+                // A transcribed file: As a mode › only (WO-145).
+                RedoModeChoices(record: record, controller: controller)
             }
-            if RedoMenu.applies(to: record) && record.hasAudio {
+            if record.hasAudio && (RedoMenu.applies(to: record)
+                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))) {
                 Divider()
             }
             if record.hasAudio {
@@ -2484,9 +2488,22 @@ enum RedoMenu {
             && !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// Whether the record has a raw transcript a mode can run on (WO-136).
+    /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.
+    static func appliesAsMode(to record: DictationRecord) -> Bool {
+        (record.status == .done || record.status == .polishFailed) && record.isFile && !record.isRequest
+            && hasTranscript(record)
+    }
+
+    /// Whether the record has a raw transcript a mode can run on (WO-136); a file's, one at most
+    /// `CustomModes.fileTranscriptLimit` characters long (WO-145).
     static func hasTranscript(_ record: DictationRecord) -> Bool {
         !record.rawText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// Why a mode can't run on the record: a file's transcript past `CustomModes.fileTranscriptLimit` (WO-145); nil
+    /// when it can.
+    static func modeBlocked(_ record: DictationRecord) -> String? {
+        record.isFile && hasTranscript(record) && !CustomModes.fitsFile(record.rawText) ? CustomModes.fileTooLong : nil
     }
 
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -2500,7 +2517,8 @@ enum RedoMenu {
 }
 
 /// "As a mode ›" (WO-136): each of the speaker's modes that's on, by name; the record's raw transcript goes through it.
-/// Hidden while no mode is on, disabled for a record with no transcript.
+/// Hidden while no mode is on, disabled for a record with no transcript, and for a file whose transcript is too long
+/// (WO-145), with the reason under it.
 private struct RedoModeChoices: View {
     let record: DictationRecord
     let controller: SessionController
@@ -2523,15 +2541,23 @@ private struct RedoModeChoices: View {
                 Section(L("用模式", "As a mode")) { items }
             } else {
                 Menu(L("用模式", "As a mode")) { items }
-                    .disabled(!RedoMenu.hasTranscript(record))
+                    .disabled(!runs)
+                // A file's transcript too long for a mode (WO-145): the submenu is off, and this says why.
+                if let blocked = RedoMenu.modeBlocked(record) {
+                    Button(blocked) {}
+                        .disabled(true)
+                }
             }
         }
     }
 
+    /// Whether a mode can run on the record now: it has a transcript, and a file's isn't too long.
+    private var runs: Bool { RedoMenu.hasTranscript(record) && RedoMenu.modeBlocked(record) == nil }
+
     @ViewBuilder private var items: some View {
         ForEach(modes) { mode in
             Button(mode.name) { controller.redo(record, as: .mode(mode.id)) }
-                .disabled(!RedoMenu.hasTranscript(record))
+                .disabled(!runs)
         }
     }
 }

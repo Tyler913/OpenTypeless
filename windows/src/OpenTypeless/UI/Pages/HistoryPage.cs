@@ -2703,7 +2703,10 @@ public sealed class HistoryPage : PageBase
             leading.Children.Add(retry);
         }
         var redoes = !active && RedoMenu.AppliesTo(record);
-        if (redoes || record.HasAudio)
+        // A transcribed file: As a mode › only (WO-145), while one of the speaker's modes is on.
+        var fileModes = !active && !redoes && RedoMenu.AppliesAsMode(record)
+            ? RedoMenu.ModeItems(record, _controller).ToList() : [];
+        if (redoes || fileModes.Count > 0 || record.HasAudio)
         {
             // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
             // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
@@ -2718,7 +2721,8 @@ public sealed class HistoryPage : PageBase
             {
                 foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
             }
-            if (redoes && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
+            foreach (var item in fileModes) menu.Items.Add(item);
+            if ((redoes || fileModes.Count > 0) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
             if (record.HasAudio)
             {
                 var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };

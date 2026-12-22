@@ -17,8 +17,19 @@ public static class RedoMenu
         record.Status is DictationStatus.Done or DictationStatus.PolishFailed
         && !record.IsFile && !record.IsRequest && record.RawText.Trim().Length > 0;
 
+    /// <summary>A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.</summary>
+    public static bool AppliesAsMode(DictationRecord record) =>
+        record.Status is DictationStatus.Done or DictationStatus.PolishFailed && record.IsFile && !record.IsRequest && HasTranscript(record);
+
     /// <summary>Whether the record has a raw transcript a mode can run on (WO-136).</summary>
     public static bool HasTranscript(DictationRecord record) => record.RawText.Trim().Length > 0;
+
+    /// <summary>
+    /// Why a mode can't run on the record: a file's transcript past <see cref="CustomModes.FileTranscriptLimit"/> (WO-145);
+    /// null when it can.
+    /// </summary>
+    public static string? ModeBlocked(DictationRecord record) =>
+        record.IsFile && HasTranscript(record) && !CustomModes.FitsFile(record.RawText) ? CustomModes.FileTooLong : null;
 
     /// <summary>
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -49,9 +60,20 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Translate(new TranslationTarget(language)));
             translate.Items.Add(item);
         }
+        return [cleanUp, translate, .. ModeItems(record, controller)];
+    }
+
+    /// <summary>
+    /// "As a mode ›" with each of the speaker's modes that's on, by name (WO-136); none while no mode is on. Disabled for
+    /// a record with no transcript, and for a file whose transcript is too long (WO-145), with the reason under it. A
+    /// transcribed file's More menu has these only.
+    /// </summary>
+    public static IEnumerable<MenuFlyoutItemBase> ModeItems(DictationRecord record, SessionController controller)
+    {
         var modes = AppSettings.Shared.CustomModes.Where(m => m.IsOn).ToList();
-        if (modes.Count == 0) return [cleanUp, translate];
-        var asMode = new MenuFlyoutSubItem { Text = L("用模式", "As a mode"), IsEnabled = HasTranscript(record) };
+        if (modes.Count == 0) return [];
+        var blocked = ModeBlocked(record);
+        var asMode = new MenuFlyoutSubItem { Text = L("用模式", "As a mode"), IsEnabled = HasTranscript(record) && blocked == null };
         foreach (var mode in modes)
         {
             var item = new MenuFlyoutItem { Text = mode.Name };
@@ -59,6 +81,7 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Mode(id));
             asMode.Items.Add(item);
         }
-        return [cleanUp, translate, asMode];
+        if (blocked == null) return [asMode];
+        return [asMode, new MenuFlyoutItem { Text = blocked, IsEnabled = false }];
     }
 }

@@ -160,9 +160,16 @@ public sealed partial class SessionController
     public void Redo(DictationRecord saved, RedoChoice choice)
     {
         if (Redoing) return;
-        if (saved.IsFile || saved.IsRequest || saved.RawText.Trim().Length == 0)
+        // A transcribed file runs one of your modes only (WO-145): clean-up and translation stay dictation-only.
+        var fileMode = saved.IsFile && choice is RedoChoice.Mode;
+        if ((saved.IsFile && !fileMode) || saved.IsRequest || saved.RawText.Trim().Length == 0)
         {
             Hud.Show(new HudPhase.Error(L("这条记录不能重新整理", "This entry can't be redone")), 2.5);
+            return;
+        }
+        if (fileMode && !CustomModes.FitsFile(saved.RawText))
+        {
+            Hud.Show(new HudPhase.Error(CustomModes.FileTooLong), 3);
             return;
         }
         if (choice.UsesCleanUpModel && (_settings.PolishEndpoint == null || !_settings.IsConfigured(_settings.PolishProvider)))
@@ -201,7 +208,8 @@ public sealed partial class SessionController
 
     private async Task RunRedo(DictationRecord saved, RedoChoice choice)
     {
-        var layout = LaidOutTranscript(saved.RawText);
+        // A file's transcript as it was transcribed: no layout commands were said to it (WO-145).
+        var layout = saved.IsFile ? SpokenLayout.Layout(saved.RawText, false) : LaidOutTranscript(saved.RawText);
         var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
         var text = layout.Body;
         SegmentedPolishResult? result = null;
@@ -280,8 +288,9 @@ public sealed partial class SessionController
         }
         record.Status = DictationStatus.Done;
         record.Error = null;
-        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
-        var expanded = SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow()).Text;
+        // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it. A file's text has no
+        // snippets put in, as its transcription has none.
+        var expanded = saved.IsFile ? text : SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow()).Text;
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
         if (!string.Equals(earlier.Text, record.OutputText, StringComparison.Ordinal)) record.Keep(earlier);
         _history.Update(record);

@@ -1,5 +1,5 @@
 {
-  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
+  "comment": "WO-63: the words a row title never breaks inside, and when a row's control goes under its title. WO-110 (lineStacks): or under its title and line, when the line would get less than RowFit.lineMin; the WO-110 rows are as measured in the 3.16.0 pictures (pr-119), to a few points. Shared by macos/Tests/TypelessCoreTests/RowFitTests.swift and windows/tests/TypelessCore.Tests/RowFitTests.cs.",
   "words": [
     {"text": "Send key", "words": ["Send", "key"], "widest": "Send"},
     {"text": "Nettoyer avec l'IA", "words": ["Nettoyer", "avec", "l'IA"], "widest": "Nettoyer"},
@@ -23,6 +23,28 @@
     {"name": "one short", "width": 399, "lead": 32, "trailing": 248, "need": 120, "stacks": true},
     {"name": "no control", "width": 100, "lead": 0, "trailing": 0, "need": 120, "stacks": false},
     {"name": "no width given", "width": -1, "lead": 0, "trailing": 400, "need": 120, "stacks": false}
+  ],
+  "lineStacks": [
+    {"name": "WO-110 Windows de default: Translate, a short title, its line squeezed beside the chord", "width": 348, "lead": 0, "trailing": 273, "need": 70, "lineNeed": 330, "stacks": true},
+    {"name": "WO-110 Windows de default: Ask", "width": 348, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330, "stacks": true},
+    {"name": "WO-110 Windows en default: Translate", "width": 348, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 265, "stacks": true},
+    {"name": "WO-110 Windows en default: Ask", "width": 348, "lead": 0, "trailing": 130, "need": 26, "lineNeed": 330, "stacks": true},
+    {"name": "WO-110 Windows fr default: Translate", "width": 348, "lead": 0, "trailing": 269, "need": 52, "lineNeed": 340, "stacks": true},
+    {"name": "WO-110 Windows fr default: Ask", "width": 348, "lead": 0, "trailing": 222, "need": 66, "lineNeed": 300, "stacks": true},
+    {"name": "WO-110 Windows de minimum: Translate", "width": 465, "lead": 0, "trailing": 273, "need": 70, "lineNeed": 330, "stacks": true},
+    {"name": "WO-110 Windows de minimum: Ask keeps its keys beside", "width": 465, "lead": 0, "trailing": 208, "need": 45, "lineNeed": 330, "stacks": false},
+    {"name": "WO-110 Windows en minimum: Translate", "width": 465, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 265, "stacks": true},
+    {"name": "WO-110 Windows fr minimum: Ask keeps its keys beside", "width": 465, "lead": 0, "trailing": 222, "need": 66, "lineNeed": 300, "stacks": false},
+    {"name": "WO-110 macOS en default: Translate", "width": 364, "lead": 0, "trailing": 217, "need": 58, "lineNeed": 250, "stacks": true},
+    {"name": "WO-110 macOS fr default: Ask", "width": 364, "lead": 0, "trailing": 175, "need": 62, "lineNeed": 300, "stacks": true},
+    {"name": "WO-110 macOS de minimum: Translate", "width": 470, "lead": 0, "trailing": 236, "need": 70, "lineNeed": 330, "stacks": true},
+    {"name": "a switch beside a long line keeps its place", "width": 348, "lead": 0, "trailing": 46, "need": 80, "lineNeed": 250, "stacks": false},
+    {"name": "a short line never forces a stack", "width": 348, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 70, "stacks": false},
+    {"name": "just the line's minimum", "width": 400, "lead": 0, "trailing": 160, "need": 60, "lineNeed": 300, "stacks": false},
+    {"name": "no line: as before", "width": 348, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 0, "stacks": false},
+    {"name": "no line, and the title alone stacks", "width": 348, "lead": 0, "trailing": 300, "need": 60, "lineNeed": 0, "stacks": true},
+    {"name": "no control", "width": 348, "lead": 0, "trailing": 0, "need": 60, "lineNeed": 330, "stacks": false},
+    {"name": "no width given", "width": -1, "lead": 0, "trailing": 269, "need": 60, "lineNeed": 330, "stacks": false}
   ],
   "breaks": [
     {"name": "a word wider than its line", "word": 64, "line": 30, "breaks": true},

@@ -261,11 +261,14 @@ public sealed class ShortcutPage : PageBase
         if (fold != null) end.Children.Add(FoldChevron(mode, fold, open));
         // The line wraps whole (a sheet row's line has no line limit), and the keys, switch and chevron keep their own
         // size: a horizontal StackPanel in the row's Auto column, measured at its own width; where the name can't have its
-        // room beside them they go under it (CardRow.MeasureOverride). As macOS' ModeRow (3.16.0: "F / n" and cut lines there).
+        // room beside them, or the line would get less than RowFit.LineMin (WO-110), they go under the line, at the text's
+        // leading edge (CardRow.MeasureOverride). As macOS' ModeRow (3.16.0: "F / n" and cut lines there).
         var row = new CardRow { Title = mode.Title(), Subtitle = line, Help = help, Trailing = end };
         var glyph = Ui.Icon(ModeGlyph(mode), IconSize.Medium, PageHue.Brush(mode.Page()));
         glyph.Width = IconSize.Large;
         glyph.VerticalAlignment = VerticalAlignment.Center;
+        // The glyph centres on the name and line, also when the controls stand under the line (WO-110), not on the whole row.
+        row.SizeChanged += (_, _) => CentreGlyph(glyph, row);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(glyph, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var head = new Grid
         {
@@ -295,6 +298,26 @@ public sealed class ShortcutPage : PageBase
             _foldPanels[mode] = fold;
         }
         return holder;
+    }
+
+    /// <summary>
+    /// Puts a mode's glyph beside the middle of its row's name and line: centred on the row while the controls are beside
+    /// the text, and at the text's middle while they stand under it (WO-110).
+    /// </summary>
+    private static void CentreGlyph(FrameworkElement glyph, CardRow row)
+    {
+        if (row.StackedTextCentre() is { } centre)
+        {
+            var height = glyph.ActualHeight > 0 ? glyph.ActualHeight : IconSize.Medium;
+            var margin = new Thickness(0, Math.Max(0, Math.Round(centre - height / 2)), 0, 0);
+            if (glyph.VerticalAlignment != VerticalAlignment.Top) glyph.VerticalAlignment = VerticalAlignment.Top;
+            if (glyph.Margin != margin) glyph.Margin = margin;
+        }
+        else
+        {
+            if (glyph.VerticalAlignment != VerticalAlignment.Center) glyph.VerticalAlignment = VerticalAlignment.Center;
+            if (glyph.Margin != new Thickness(0)) glyph.Margin = new Thickness(0);
+        }
     }
 
     /// <summary>The chevron that opens and closes a mode's fold, turning as a disclosure's does (as <see cref="FoldGroup"/>'s).</summary>

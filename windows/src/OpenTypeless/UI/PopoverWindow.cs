@@ -589,10 +589,12 @@ public sealed class PopoverWindow : Window
             var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
                 ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
             // The keys first, as Home and Edit selection show them (WO-70), then the language named in the app's language
-            // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge); the keys alone when no language is set.
+            // ("Right Alt + Shift → Englisch", "→ 英语"; round 9b judge), one name with Keys & modes and Links (WO-111). The
+            // target is one unbreakable run and "→" stays with it, so a line breaks only inside the keys (never "英 / 语");
+            // the keys alone when no language is set.
             var translationKeys = _settings.Hotkey.DisplayName + " + " + _settings.TranslationChord.KeyCap();
             return TypelessCore.TranslationTarget.From(languageId) is { } target
-                ? translationKeys + " → " + LanguageName(target) : translationKeys;
+                ? TypelessCore.TranslationTarget.ChordCaption(translationKeys, target.LocalizedName()) : translationKeys;
         }
         if (mode == HomeMode.EditSelection) return _settings.Hotkey.DisplayName + " + " + _settings.CommandChord.KeyCap();
         return mode.FixedCaption() ?? "";
@@ -1247,24 +1249,6 @@ public sealed class PopoverWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
         };
     }
-
-    /// <summary>
-    /// A listed language by its name in the app's language; one typed in, as it was typed. The same names on macOS
-    /// (<c>MenuPopoverView.languageName</c>).
-    /// </summary>
-    private static string LanguageName(TypelessCore.TranslationTarget target) => target.Language switch
-    {
-        TypelessCore.TranslationLanguage.English => L("英语", "English"),
-        TypelessCore.TranslationLanguage.Chinese => L("简体中文", "Simplified Chinese"),
-        TypelessCore.TranslationLanguage.Japanese => L("日语", "Japanese"),
-        TypelessCore.TranslationLanguage.Korean => L("韩语", "Korean"),
-        TypelessCore.TranslationLanguage.Spanish => L("西班牙语", "Spanish"),
-        TypelessCore.TranslationLanguage.French => L("法语", "French"),
-        TypelessCore.TranslationLanguage.German => L("德语", "German"),
-        TypelessCore.TranslationLanguage.Portuguese => L("葡萄牙语", "Portuguese"),
-        TypelessCore.TranslationLanguage.Russian => L("俄语", "Russian"),
-        _ => target.DisplayName,
-    };
 
     /// <summary>A button with no fill or border until the pointer is over it, like the ones in Windows' own flyouts.</summary>
     private static Style Subtle

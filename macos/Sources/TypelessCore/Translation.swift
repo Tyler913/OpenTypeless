@@ -59,6 +59,32 @@ public enum TranslationLanguage: String, CaseIterable, Sendable {
         case .russian: return .cyrillic
         }
     }
+
+    /// Its name in the UI language `ui` (WO-111), as a sentence or a chord says it: English is "anglais" in French,
+    /// "Englisch" in German, "英语" in Chinese. Picker lists keep `nativeName`. The same table on Windows
+    /// (`TranslationLanguages.LocalizedName`); both test suites read testdata/translation-name-cases.json.
+    public func localizedName(in ui: AppLanguage = AppLanguage.resolved) -> String {
+        let names = Self.localizedNames[ui == .system ? .en : ui] ?? Self.localizedNames[.en] ?? []
+        guard let index = Self.allCases.firstIndex(of: self), names.indices.contains(index) else { return nativeName }
+        return names[index]
+    }
+
+    /// Each UI language's names for the listed languages, in `allCases`' order (English, Simplified Chinese, Japanese,
+    /// Korean, Spanish, French, German, Portuguese, Russian), lower-case where the language writes them so inside a
+    /// sentence.
+    static let localizedNames: [AppLanguage: [String]] = [
+        .en: ["English", "Simplified Chinese", "Japanese", "Korean", "Spanish", "French", "German", "Portuguese", "Russian"],
+        .zh: ["英语", "简体中文", "日语", "韩语", "西班牙语", "法语", "德语", "葡萄牙语", "俄语"],
+        .ja: ["英語", "簡体字中国語", "日本語", "韓国語", "スペイン語", "フランス語", "ドイツ語", "ポルトガル語", "ロシア語"],
+        .ko: ["영어", "중국어(간체)", "일본어", "한국어", "스페인어", "프랑스어", "독일어", "포르투갈어", "러시아어"],
+        .es: ["inglés", "chino simplificado", "japonés", "coreano", "español", "francés", "alemán", "portugués", "ruso"],
+        .pt: ["inglês", "chinês simplificado", "japonês", "coreano", "espanhol", "francês", "alemão", "português", "russo"],
+        .fr: ["anglais", "chinois simplifié", "japonais", "coréen", "espagnol", "français", "allemand", "portugais", "russe"],
+        .de: ["Englisch", "vereinfachtes Chinesisch", "Japanisch", "Koreanisch", "Spanisch", "Französisch", "Deutsch",
+              "Portugiesisch", "Russisch"],
+        .ru: ["английский", "китайский (упрощённый)", "японский", "корейский", "испанский", "французский", "немецкий",
+              "португальский", "русский"],
+    ]
 }
 
 /// The language a translation dictation's text is written in: one of the listed languages, by its code, or any other the
@@ -88,8 +114,36 @@ public struct TranslationTarget: Hashable, Sendable {
     /// How the prompt names it.
     public var promptName: String { language?.promptName ?? id }
 
-    /// How Settings and History name it.
+    /// How Settings' and History's lists name it: a listed language in its own name.
     public var displayName: String { language?.nativeName ?? id }
+
+    /// How a sentence, a chord and the panel name it (WO-111): a listed language in the UI language `ui`
+    /// (`TranslationLanguage.localizedName(in:)`), another as it was typed.
+    public func localizedName(in ui: AppLanguage = AppLanguage.resolved) -> String {
+        self.language?.localizedName(in: ui) ?? self.id
+    }
+
+    /// `name` as one run a line never breaks inside (WO-111: the panel broke "英 / 语"): its spaces made no-break spaces,
+    /// and a word joiner (U+2060) between two characters where one is Chinese, Japanese or Korean.
+    public static func unbreakable(_ name: String) -> String {
+        var result = String.UnicodeScalarView()
+        var previous: Unicode.Scalar?
+        for scalar in name.unicodeScalars {
+            let current: Unicode.Scalar = scalar.properties.isWhitespace ? "\u{00A0}" : scalar
+            if let previous, RowFit.isIdeographic(previous.value) || RowFit.isIdeographic(current.value) {
+                result.append("\u{2060}")
+            }
+            result.append(current)
+            previous = current
+        }
+        return String(result)
+    }
+
+    /// A chord and where it translates into, as the panel's tile says it: "Fn + ⇧ → Englisch", the arrow kept with the
+    /// target (a no-break space) and the target one unbreakable run, so a line may break only inside the keys.
+    public static func chordCaption(keys: String, into name: String) -> String {
+        keys + " →\u{00A0}" + unbreakable(name)
+    }
 
     /// What the recording capsule shows while it records or processes a translation.
     public var badge: String { "→ " + (language?.badge ?? String(id.prefix(10))) }

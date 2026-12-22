@@ -117,6 +117,10 @@ enum UISnapshots {
                     // WO-55: at the size the window really opens at (1180 × 760) too, between wide and the one-column
                     // size: the two columns the owner sees first. Its columns' heights go to layout.txt (WO-101).
                     layoutPage = page
+                    // Reset before the page's window is made: its first layout may already be the one at this size,
+                    // and nothing lays it out again (only side-by-side placings are kept, so a later narrower pass
+                    // doesn't wipe it).
+                    SheetColumnsLayout.lastPlaced = nil
                     defer { layoutPage = nil }
                     try save(NSHostingView(rootView: view), sizes: [
                         (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
@@ -1221,10 +1225,9 @@ enum UISnapshots {
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         for (size, url) in sizes {
+            let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
             window.setContentSize(size)
             view.frame = NSRect(origin: .zero, size: size)
-            let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
-            if layoutPicture { SheetColumnsLayout.lastPlaced = nil }
             settle(view)
             // A size with no picture of its own may still be the one scrolled to its end (`words-snippets-<lang>.png`).
             if let url { try writeBitmap(of: view, to: url) }

@@ -59,9 +59,17 @@ enum FitProbe {
     nonisolated(unsafe) private static var broken: [String] = []
     nonisolated(unsafe) private static var squeezed: [String] = []
     nonisolated(unsafe) private static var clipped: [String] = []
-    /// Where each probed text is in its hosting view, and the page or step it's part of (WO-126), kept apart from its
-    /// entry: a frame can come before the text's first placement or after it, and either keeps the other.
-    nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?)] = [:]
+    /// Where each probed text is in its hosting view, the page or step it's part of (WO-126), and how many pictures had
+    /// been audited when it was placed there, kept apart from its entry: a frame can come before the text's first
+    /// placement or after it, and either keeps the other.
+    nonisolated(unsafe) private static var frames: [ObjectIdentifier: (frame: CGRect, scope: Scope?, audits: Int)] = [:]
+    /// How many pictures `audit` has gone through (WO-126). A frame placed before the last one is stale: one view goes
+    /// through a picture at each size, and a row a lazy container no longer lays out keeps the frame it had at the size
+    /// before.
+    nonisolated(unsafe) private static var audits = 0
+    /// How many pictures had been audited when each probed text was last laid out (its layout placed it), WO-126: a text
+    /// whose frame didn't change is laid out again without being placed again.
+    nonisolated(unsafe) private static var laidOut: [ObjectIdentifier: Int] = [:]
 
     /// WO-126: the page or onboarding step a probed text is part of, set by the view that hosts it
     /// (`.fitProbeScope(_:)`: Settings' detail view, the onboarding step), nil outside one (the sidebar, the HUD, the
@@ -96,6 +104,7 @@ enum FitProbe {
 
     static func note(_ token: Token, _ entry: Entry) {
         let id = ObjectIdentifier(token)
+        laidOut[id] = audits
         if let known = entries[id] {
             entries[id] = (known.order, entry)
         } else {
@@ -106,19 +115,20 @@ enum FitProbe {
 
     /// Where a probed text is in its hosting view, as it's laid out again, and the page or step it's part of (WO-126).
     static func place(_ token: Token, _ frame: CGRect, scope: Scope?) {
-        frames[ObjectIdentifier(token)] = (frame, scope)
+        frames[ObjectIdentifier(token)] = (frame, scope, audits)
     }
 
     /// A probed text's page or step, when it changes after its frame was placed (WO-126).
     static func rescope(_ token: Token, _ scope: Scope?) {
         let id = ObjectIdentifier(token)
-        if let placed = frames[id] { frames[id] = (placed.frame, scope) }
+        if let placed = frames[id] { frames[id] = (placed.frame, scope, placed.audits) }
     }
 
     /// Forgets a probed text's frame along with its entry, once its view is gone.
     static func forget(_ id: ObjectIdentifier) {
         entries[id] = nil
         frames[id] = nil
+        laidOut[id] = nil
     }
 
     /// The pages a picture's name can name (WO-126): `SettingsPage`'s ids.
@@ -151,13 +161,21 @@ enum FitProbe {
     }
 
     /// WO-126: the frame of a probed text that takes part in the side check of a picture of `pictureScope`
-    /// (`scope(ofPicture:)`), or nil. A text with no scope always does. One with a scope does only in a picture of that
-    /// page or step, and only while its page or step is in a visible window: the same page in an earlier picture's
-    /// hosting view (ordered out, but laid out again when the UI language changes) is at that picture's size.
+    /// (`scope(ofPicture:)`), or nil:
+    /// - only a text placed or laid out since the last picture was audited: one view is captured at each size in turn,
+    ///   and a row that a lazy container (a grouped form, History's list) no longer lays out keeps the frame it had at
+    ///   the size before;
+    /// - a text with no scope (the sidebar, the HUD, the panel) always;
+    /// - one with a scope only in a picture of that page or step, while its page or step is in a visible window (the
+    ///   same page in an earlier picture's hosting view, ordered out but laid out again when the UI language changes, is
+    ///   at that picture's size), and only where it's in the window's height: a text below the fold isn't in the
+    ///   picture.
     @MainActor static func sideFrame(_ id: ObjectIdentifier, pictureScope: String?, width: CGFloat?) -> CGRect? {
-        guard width != nil, let placed = frames[id] else { return nil }
+        guard width != nil, let placed = frames[id], placed.audits == audits || laidOut[id] == audits else { return nil }
         guard let owner = placed.scope else { return placed.frame }
-        guard owner.name == pictureScope, owner.host.view?.window?.isVisible == true else { return nil }
+        guard owner.name == pictureScope, let window = owner.host.view?.window, window.isVisible,
+              let height = window.contentView?.bounds.height,
+              placed.frame.maxY > 0, placed.frame.minY < height else { return nil }
         return placed.frame
     }
 
@@ -166,6 +184,7 @@ enum FitProbe {
     static func reset() {
         entries.removeAll()
         frames.removeAll()
+        laidOut.removeAll()
     }
 
     /// Whether `entry` needs more room than it got: more than half a line of 11 pt text past its frame (so rounding
@@ -250,6 +269,7 @@ enum FitProbe {
                 clipped.append("\(picture)\t\(text)\t\(why)" + (owner.map { "\tscope=\($0)" } ?? ""))
             }
         }
+        audits += 1
         write()
     }
 

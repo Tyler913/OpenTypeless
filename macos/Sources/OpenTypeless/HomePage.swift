@@ -55,7 +55,7 @@ struct HomePage: View {
                 } else {
                     inUse(ledger: ledger, today: today, wpm: wpm)
                 }
-                ModesRow(settings: settings, navigation: navigation)
+                ModesRow(settings: settings, navigation: navigation, legend: !ledger.isEmpty)
             }
         }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
@@ -461,17 +461,21 @@ struct GoldenRow: Layout {
     }
 }
 
-/// Four tiles side by side, or two by two under `PageFrame.narrow` or when four across would make a tile narrower than
-/// `minCell` (WO-63: a mode title that two lines can't hold), each row as tall as its tallest, 16 apart.
+/// The tiles all side by side, or in fewer columns that fill every row (six: 6, 3, then 2 across; WO-98) when all across
+/// would make a tile narrower than `minCell` (WO-63: a mode title that two lines can't hold), two across under
+/// `PageFrame.narrow`; each row as tall as its tallest, 16 apart. Windows: `HomePage.TileColumns`.
 private struct TileGrid: Layout {
     var spacing: CGFloat = Space.l
-    /// The narrowest a tile may be four across; 0 for no floor.
+    /// The narrowest a tile may be more than two across; 0 for no floor.
     var minCell: CGFloat = 0
 
     private func columns(_ width: CGFloat, count: Int) -> Int {
-        let all = max(1, width < PageFrame.narrow ? min(2, count) : count)
-        if minCell > 0, all > 2, cellWidth(width, columns: all) < minCell { return min(2, count) }
-        return all
+        guard count > 2, width >= PageFrame.narrow else { return max(1, min(2, count)) }
+        // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
+        for columns in stride(from: count, through: 3, by: -1) where count % columns == 0 {
+            if minCell <= 0 || cellWidth(width, columns: columns) >= minCell { return columns }
+        }
+        return 2
     }
 
     private func cellWidth(_ width: CGFloat, columns: Int) -> CGFloat {
@@ -784,12 +788,16 @@ private struct SpendDetails: View {
 
 // MARK: - Modes
 
-/// The four modes (round 9 §4.2) under their title, a section title as Recent's and Activity's are (round 9b: a grey
-/// caption outside any card read as an orphan): each tile's switch is the setting itself, and the rest of the tile lands
-/// on that setting's row, as settings search does.
+/// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
+/// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
+/// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings search
+/// does. Ask without a key says "Set a key ›" and lands on the row that sets one. In use, the dictation key's legend
+/// follows in one line (WO-98: the three-part legend is the Shortcut page's How it works, shown in full once).
 private struct ModesRow: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
+    /// Whether the one-line legend follows the tiles (after the first dictation; before it, the tips say it in full).
+    var legend = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
@@ -805,7 +813,27 @@ private struct ModesRow: View {
                     }
                 }
             }
+            if legend { legendLine }
         }
+    }
+
+    /// "Hold Fn to talk · tap for hands-free · Esc cancels · How it works ›": the three tips in a line, and the link to
+    /// the Shortcut page's How it works, where they're said in full.
+    private var legendLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.xs) {
+            Text(L("按住 \(settings.hotkey.displayName) 说话 · 轻点进入免手持 · Esc 取消",
+                   "Hold \(settings.hotkey.displayName) to talk · tap for hands-free · Esc cancels") + " ·")
+                .textStyle(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(L("用法 ›", "How it works ›")) {
+                navigation.land(on: SettingsAnchor(page: .shortcut, section: L("用法", "How it works")))
+            }
+            .buttonStyle(.link)
+            .font(TextStyle.caption.font())
+            .fixedSize()
+        }
+        .padding(.top, Space.xs)
     }
 
     /// The tile's glyph: the outline set at one size. Translate's own symbol ("translate") is a filled glyph half as wide
@@ -815,12 +843,16 @@ private struct ModesRow: View {
         mode == .translate ? "character.bubble" : mode.symbol
     }
 
-    /// "Fn + ⇧ → English" for Translate (the language once translation is on), "Fn + ⌃" for Edit selection, the fixed
-    /// line for the others.
+    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key ›"), "Fn + ⇧ → English" for Translate (the language once
+    /// translation is on), "Fn + ⌃" for Edit selection, the fixed line for the others.
     private func caption(_ mode: HomeMode) -> String {
         if let fixed = mode.fixedCaption { return fixed }
         let key = settings.hotkey.displayName
         switch mode {
+        case .dictate:
+            return L("按住 \(key)", "Hold \(key)")
+        case .ask:
+            return settings.shortcut(for: .ask)?.displayName ?? HomeMode.setAKey
         case .translate:
             let chord = key + " + " + settings.translationChord.keyCap
             return settings.translationTarget.map { chord + " → " + $0.displayName } ?? chord
@@ -829,9 +861,10 @@ private struct ModesRow: View {
         }
     }
 
-    /// The setting the switch is: the same property its row binds.
-    private func binding(_ mode: HomeMode) -> Binding<Bool> {
+    /// The setting the switch is: the same property its row binds; none for Dictate and Ask.
+    private func binding(_ mode: HomeMode) -> Binding<Bool>? {
         switch mode {
+        case .dictate, .ask: return nil
         case .translate: return $settings.translationEnabled
         case .editSelection: return $settings.commandModeEnabled
         case .livePreview: return $settings.livePreview
@@ -846,7 +879,19 @@ private struct ModesRow: View {
 
     /// The row the tile lands on (the settings index's titles).
     private func anchor(_ mode: HomeMode) -> SettingsAnchor {
+        HomeMode.anchor(mode)
+    }
+}
+
+extension HomeMode {
+    /// The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).
+    static func anchor(_ mode: HomeMode) -> SettingsAnchor {
         switch mode {
+        case .dictate:
+            return SettingsAnchor(page: .shortcut, section: L("听写快捷键", "Dictation shortcut"),
+                                  row: L("开始听写", "Start dictating"))
+        case .ask:
+            return SettingsAnchor(page: .shortcut, section: L("听写快捷键", "Dictation shortcut"), row: ShortcutAction.ask.title)
         case .translate:
             return SettingsAnchor(page: .style, section: L("翻译", "Translation"), row: L("翻译模式", "Translation mode"))
         case .editSelection:

@@ -7,8 +7,8 @@ import TypelessCore
 // design-spacing: strict
 
 /// The panel shown when clicking the menu-bar icon (round 9 §4.10). Top to bottom: the header (the app, Settings), the
-/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, the four modes, the
-/// last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
+/// hold card (how to dictate or what's under way, the live line, today's figures), what needs fixing, Ask and the four
+/// modes, the last three dictations, this month's spend, and a band of commands. It says each thing once: the state only on the hold
 /// card (round 9b judge: a header pill said "Recording" a second time), what needs fixing only in its banner.
 struct MenuPopoverView: View {
     @ObservedObject var controller: SessionController
@@ -112,11 +112,12 @@ struct MenuPopoverView: View {
         return L("今天", "Today") + " · " + summary
     }
 
-    /// The four modes, two by two (round 9): Translate, Edit selection and Live preview switch on and off with a click;
-    /// Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph filled; the glyph is
+    /// Ask across the panel (WO-98), then the four modes, two by two (round 9): Translate, Edit selection and Live
+    /// preview switch on and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph filled; the glyph is
     /// in its page's hue, the only colour on it.
     private var modes: some View {
         VStack(spacing: Space.s) {
+            askTile
             HStack(spacing: Space.s) {
                 PanelModeTile(title: HomeMode.translate.title, caption: translationCaption, symbol: HomeMode.translate.symbol,
                               page: HomeMode.translate.page, isOn: settings.translationEnabled) {
@@ -141,6 +142,26 @@ struct MenuPopoverView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Ask, across the panel above the switches (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
+    /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
+    /// `SessionController.askRequested`). With no key yet, "Set a key ›" opens the Shortcut page, where Ask's row is.
+    /// Never "on": it's an action, so it keeps the off fill.
+    private var askTile: some View {
+        let action = ShortcutAction.ask
+        let keys = settings.shortcut(for: action)
+        return PanelModeTile(title: HomeMode.ask.title, caption: keys?.displayName ?? HomeMode.setAKey,
+                             symbol: HomeMode.ask.symbol, page: HomeMode.ask.page, isOn: false, switches: false) {
+            if keys != nil {
+                close()
+                controller.askRequested()
+            } else {
+                openSettings(.shortcut)
+            }
+        }
+        .disabled(keys != nil && state != .idle)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// "Fn + ⇧ → English": the keys first, as Home and Edit selection show them (WO-70), then where a translation goes,
@@ -310,8 +331,6 @@ struct MenuPopoverView: View {
             }
             pasteLastButton
             undoLastButton
-            // Ask (WO-75): only once its shortcut is set, so the band is as it was for everyone else.
-            if let keys = settings.shortcut(for: .ask) { askButton(keys) }
             Spacer(minLength: Space.s)
             BandButton(symbol: "power", title: L("退出 OpenTypeless", "Quit OpenTypeless")) { NSApp.terminate(nil) }
         }
@@ -326,17 +345,6 @@ struct MenuPopoverView: View {
             controller.pasteLastDictation(releasing: nil)
         }
         .disabled(state != .idle || history.records.isEmpty)
-    }
-
-    /// Asks a question by voice, hands-free: the recording ends with the Ask shortcut or the capsule's ↑, and the answer
-    /// shows in its card (see `SessionController.askRequested`).
-    private func askButton(_ keys: Hotkey) -> some View {
-        let action = ShortcutAction.ask
-        return BandButton(symbol: action.symbol, title: action.title, shortcut: keys.displayName) {
-            close()
-            controller.askRequested()
-        }
-        .disabled(state != .idle)
     }
 
     /// Takes back what the last dictation put at the cursor of the app that had focus before the panel opened (see
@@ -468,6 +476,8 @@ private struct PanelModeTile: View {
     let symbol: String
     let page: SettingsPage
     let isOn: Bool
+    /// Whether it's a switch (On or Off for VoiceOver); an action (Ask) is not.
+    var switches = true
     let toggle: () -> Void
 
     var body: some View {
@@ -477,7 +487,7 @@ private struct PanelModeTile: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity)
         .accessibilityLabel(title)
-        .accessibilityValue(isOn ? L("开", "On") : L("关", "Off"))
+        .accessibilityValue(switches ? (isOn ? L("开", "On") : L("关", "Off")) : "")
         .accessibilityHint(caption)
         .accessibilityAddTraits(isOn ? .isSelected : [])
         // The whole caption, should its second line still cut it.

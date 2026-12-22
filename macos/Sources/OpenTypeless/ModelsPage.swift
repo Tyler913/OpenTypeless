@@ -233,8 +233,8 @@ struct ModelsPage: View {
     private var cleanUpSection: some View {
         // What clean-up does and where its strength lives, as Speech to text's ⓘ says how it transcribes (round 13a).
         CardSection(title: Self.cleanUpTitle,
-                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由下面的整理强度决定（「词汇与风格」页也能改），某个应用还可以在「应用」页单独设置。",
-                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page.")) {
+                    help: L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「词汇与风格」页设置；某个应用还可以在「应用」页单独设置。",
+                            "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Vocabulary & Style; an app can have its own on the Apps page.")) {
             // The model stays in view while clean-up is off (keeping its value), and says so under its name.
             StepRow(landingRow: Self.modelTitle,
                     name: Self.shortName(settings.polishModel, settings.polishProvider),
@@ -252,16 +252,14 @@ struct ModelsPage: View {
                             settings: settings, model: $settings.polishModel, models: chatModels) { settings.selectPolishProvider($0) }
             }
             CardDivider()
-            // The strength at the row's end, and a sample of what it does under the row (round 9 §4.9).
-            VStack(alignment: .leading, spacing: 0) {
-                CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), help: StrengthText.help) {
-                    // The sheet's neutral segments (round 11a), not the system's green-filled ones.
-                    SheetSegmented(L("用 AI 整理文字", "Clean up with AI"), selection: $settings.polishStrength,
-                                   options: PolishStrength.allCases) { $0.displayName }
+            // The strength's one home is Vocabulary & Style (WO-98): here it's a summary that lands there.
+            CardRow(icon: "sparkles", title: L("用 AI 整理文字", "Clean up with AI"), help: StrengthText.help) {
+                Button(UiLines.strengthSummary(settings.polishStrength)) {
+                    navigation.land(on: UiLines.strengthAnchor)
                 }
-                StrengthSample(strength: settings.polishStrength)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.bottom, Space.s)
+                .buttonStyle(SheetLinkButtonStyle())
+                .help(UiLines.strengthHome)
+                .accessibilityHint(UiLines.strengthHome)
             }
             // Off: the host, the price and the backup are hidden, and keep their values.
             if settings.polishEnabled {
@@ -554,21 +552,6 @@ extension View {
             .padding(.horizontal, Space.s)
             .frame(height: Sheet.controlHeight)
             .background(RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill))
-    }
-}
-
-/// What a clean-up strength does, shown on one fixed sentence (round 9 §4.9, "settings that teach"): Off shows it as
-/// said; the others show their result with the words they drop struck through in grey, as History shows a change. The
-/// sentences are fixed pairs (`UiLines`), not a model's output.
-private struct StrengthSample: View {
-    let strength: PolishStrength
-
-    var body: some View {
-        Text(StrengthText.attributed(strength))
-            .textStyle(.body)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityLabel(StrengthText.result(strength))
-            .accessibilityHint(StrengthText.line(strength))
     }
 }
 

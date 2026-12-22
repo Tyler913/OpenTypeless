@@ -379,8 +379,9 @@ private struct StyleSection: View {
 
 /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side by
 /// side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it drops
-/// struck through in grey as History shows a change. The same setting as Models' Clean up with AI; Apps can override it.
-/// The sentences are fixed pairs (`UiLines`), not a model's output. Windows: `StylePage.StrengthSection`.
+/// struck through in grey as History shows a change. The strength's one home (WO-98): Models shows it read-only, and
+/// Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's output. Windows:
+/// `StylePage.StrengthSection`.
 private struct StrengthSection: View {
     @ObservedObject var settings: AppSettings
 

@@ -109,6 +109,8 @@ public enum SettingsIndex {
     /// The entries that name a page, a section or a row, in the pages' order (the sidebar's, then top to bottom).
     public static let entries: [Entry] = [
         page("home", ("主页", "Home"), "dashboard, stats, overview, setup, 概览, 统计", .both),
+        section("home", ("模式", "Modes"), "modes, dictate, translate, edit selection, live preview, 模式", .both),
+        row("home", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", .both),
         page("history", ("历史记录", "History"), "past dictations, transcripts, recordings, transcribe files, 记录, 转写文件, 录音", .both),
         page("general", ("通用", "General"), "settings, preferences, 设置", .both),
         section("general", ("权限", "Permissions"), "privacy, access, 隐私", .both),
@@ -146,6 +148,7 @@ public enum SettingsIndex {
         page("shortcut", ("快捷键", "Shortcut"), "keyboard, keys, 按键", .both),
         section("shortcut", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", .both),
         row("shortcut", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", .both),
+        row("shortcut", ("听写快捷键", "Dictation shortcut"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", .both),
         section("shortcut", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", .both),
         section("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", .both),
         row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", .both),

@@ -144,8 +144,10 @@ struct ShortcutPage: View {
             SheetColumns {
                 dictationSection
                 if let message = recorder.message { warning(message) }
+                // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs.
+                if recordingAction == .ask, let message = actionRecorder.message { warning(message) }
                 actionsSection
-                if let message = actionRecorder.message { warning(message) }
+                if recordingAction != .ask, let message = actionRecorder.message { warning(message) }
                 CommandModeSection(settings: settings)
                 if shadowsCommonShortcut {
                     warning(L("这个组合会在所有应用里覆盖同名的系统快捷键。", "This combination overrides the same shortcut in every app."))
@@ -217,6 +219,10 @@ struct ShortcutPage: View {
                         .buttonStyle(SheetLinkButtonStyle())
                 }
             }
+            // Ask is a mode beside dictation (WO-98), not one of the More shortcuts: its key and what it does, after the
+            // dictation key's own rows.
+            CardDivider()
+            actionRow(.ask)
         }
     }
 
@@ -294,17 +300,20 @@ struct ShortcutPage: View {
         recorder.start()
     }
 
-    /// The actions with a shortcut of their own, a row each, as the dictation key's.
+    /// The actions with a shortcut of their own, a row each, as the dictation key's. Ask is beside Start dictating.
     private var actionsSection: some View {
         CardSection(title: L("更多快捷键", "More shortcuts"),
                     help: L("在两次听写之间按下时生效。可以是 ⌃ ⌥ ⇧ ⌘ 组合键（如 ⌃⌘V），也可以是 F1–F20。",
                             "They work between dictations. Use a combination with ⌃ ⌥ ⇧ ⌘ (⌃⌘V…) or F1–F20.")) {
-            ForEach(Array(ShortcutAction.allCases.enumerated()), id: \.element) { index, action in
+            ForEach(Array(Self.moreActions.enumerated()), id: \.element) { index, action in
                 if index > 0 { CardDivider() }
                 actionRow(action)
             }
         }
     }
+
+    /// The actions under More shortcuts: every one but Ask, which is a mode of its own (WO-98).
+    private static let moreActions = ShortcutAction.allCases.filter { $0 != .ask }
 
     /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a
     /// click on it, or Record, records a new one ("Press the new shortcut…" on an amber edge, Esc or a second click to
@@ -586,7 +595,9 @@ private struct CommandModeSection: View {
         let chord = settings.commandChord
         CardSection(title: L("用语音编辑选中的文字", "Edit selected text by voice"),
                     help: L("选中任意应用里的文字，按住听写快捷键时再按一下 \(chord.label)，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-                            "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")) {
+                            "Select text in any app, hold the dictation shortcut and press \(chord.label) too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+                        + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                                      "To ask about anything, selected or not, use Ask (its own key).")) {
             CardRow(icon: "wand.and.stars", title: L("编辑模式", "Command mode"), isOn: $settings.commandModeEnabled)
             if settings.commandModeEnabled {
                 CardDivider()

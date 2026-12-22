@@ -64,6 +64,10 @@ final class HUDModel: ObservableObject {
     /// The input a recording has heard nothing from, by name ("" when it has none), while the line above (or below) the
     /// capsule says so ("No sound from … · Change", see `NoSoundWatch`); nil otherwise.
     @Published private(set) var silentDevice: String?
+    /// The last second of a hands-free pause (WO-115, see `SilenceStop`): how far the closing ring round ↑ has got (0…1)
+    /// while the line above (or below) the capsule says "Finishing…"; nil otherwise, and the capsule is as it always was.
+    /// Set through `showFinishing`.
+    @Published private(set) var finishing: Double?
     let bar = ProcessingBar()
     let levels = InputLevels()
 
@@ -147,6 +151,19 @@ final class HUDModel: ObservableObject {
     /// For the UI snapshots: the "No sound" line as it shows.
     func showSilentDevice(_ device: String) {
         silentDevice = device
+    }
+
+    /// "Finishing…", the line the capsule shows in the last second of a hands-free pause.
+    static var finishingText: String { L("即将结束…", "Finishing…") }
+
+    /// The closing ring at `ring` (0…1) with "Finishing…", or (nil) neither: speaking again, or the recording is over.
+    /// VoiceOver hears "Finishing…" as it starts.
+    func showFinishing(_ ring: Double?) {
+        let starts = finishing == nil && ring != nil
+        finishing = ring.map { max(0, min(1, $0)) }
+        guard starts, !UISnapshots.active else { return }
+        NSAccessibility.post(element: NSApplication.shared, notification: .announcementRequested,
+                             userInfo: [.announcement: Self.finishingText, .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     func resetLevels() {
@@ -278,6 +295,8 @@ final class HUDController {
         if phase != .working { model.bar.stop() }
         if phase != .recording { model.stopWatchingSound() }
         let starts = phase == .recording && model.phase != .recording
+        // A new recording, or none: no "Finishing…" left over from the last one (WO-115).
+        if phase != .recording || starts { model.showFinishing(nil) }
         // With Reduce Motion the capsule changes without its spring.
         withAnimation(Motion.reduced ? nil : Animation.spring(duration: 0.32, bounce: 0.18)) { model.phase = phase }
         announce(phase)
@@ -532,6 +551,7 @@ struct HUDView: View {
             }
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.preview.isEmpty)
             .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.silentDevice)
+            .animation(Motion.reduced ? nil : Animation.easeOut(duration: 0.15), value: model.finishing == nil)
         }
         // The capsule's anchored edge stays where it was put (see `HUDController.place`); the preview, and a notice that
         // wraps, grow away from it: upwards at the bottom of the screen, downwards at the top.
@@ -542,7 +562,12 @@ struct HUDView: View {
 
     /// What's being said so far, while recording with the live preview on.
     @ViewBuilder private var preview: some View {
-        if model.phase == .recording, !model.preview.isEmpty {
+        if model.phase == .recording, model.finishing != nil {
+            // The last second of a hands-free pause (WO-115): in the preview's place for that second, in the notices' style.
+            FinishingNotice()
+                .glassEffect(Self.glass, in: .capsule)
+                .transition(.opacity)
+        } else if model.phase == .recording, !model.preview.isEmpty {
             Text(model.preview)
                 .font(.system(size: 13))
                 .lineLimit(1)
@@ -639,7 +664,7 @@ struct HUDView: View {
                 if let badge = model.badge { ModeBadge(text: badge).transition(.opacity) }
             }
             .padding(.horizontal, 14)
-            SendButton(working: working, bar: model.bar) {
+            SendButton(working: working, bar: model.bar, finishing: working ? nil : model.finishing) {
                 if working { model.onCancel() } else { model.onFinish() }
             }
         }
@@ -678,10 +703,13 @@ private struct CancelButton: View {
 }
 
 /// The button on the right: ↑ while recording; ■ once the key is let go, with a ring filling round it as the text
-/// comes back (see `ProcessingBar`).
+/// comes back (see `ProcessingBar`). In the last second of a hands-free pause, a ring closes round the ↑ (`finishing`,
+/// WO-115).
 private struct SendButton: View {
     let working: Bool
     @ObservedObject var bar: ProcessingBar
+    /// The closing ring's progress (0…1) while "Finishing…" shows; nil otherwise.
+    let finishing: Double?
     let action: @MainActor () -> Void
 
     var body: some View {
@@ -695,6 +723,12 @@ private struct SendButton: View {
                         .rotationEffect(.degrees(-90))
                         .padding(1)
                         .opacity(bar.shown > 0 ? 1 : 0)
+                } else if let finishing {
+                    Circle()
+                        .trim(from: 0, to: finishing)
+                        .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .padding(1)
                 }
                 Image(systemName: working ? "stop" : "arrow.up")
                     .font(.system(size: working ? 10 : 12, weight: .bold))
@@ -913,6 +947,22 @@ private struct NoSoundNotice: View {
         }
         .frame(maxWidth: 380)
         .noticeStyle()
+    }
+}
+
+/// "Finishing…", in the last second of a hands-free pause (WO-115, see `SilenceStop`): one line, in the notices' style,
+/// never cut.
+private struct FinishingNotice: View {
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "pause.circle.fill").foregroundStyle(Brand.voice)
+            Text(HUDModel.finishingText)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(HUDModel.finishingText, nil)
+        }
+        .noticeStyle()
+        .accessibilityElement(children: .combine)
     }
 }
 

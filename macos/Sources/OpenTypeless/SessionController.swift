@@ -159,6 +159,10 @@ final class SessionController: ObservableObject {
     private var keptInBackground: Set<String> = []
     private var processingTask: Task<Void, Never>?
     private var maxDurationTimer: Timer?
+    /// Ends a hands-free dictation after the pause chosen in Recording & text (WO-115, see `SilenceStop`): fed from the
+    /// sink's handler, under its lock; nil while the setting is Off and between dictations. The main thread only compares
+    /// it, to know that what it hears from it is about this dictation.
+    private var silenceWatch: SilenceWatch?
     /// Keeps the connections warm while recording (see `warmConnections`).
     private var warmTimer: Timer?
     private let preconnector = Preconnector()
@@ -383,6 +387,28 @@ final class SessionController: ObservableObject {
         guard !effects.isEmpty else { return }
         note("stop (capsule button)")
         carryOut(effects)
+    }
+
+    /// Where the pause after the speech stands (WO-115, see `SilenceWatch`), for `watch`'s dictation. Only a hands-free
+    /// dictation (plain or translated; never a held one, a question or an edit) shows "Finishing…" in its last second and
+    /// then stops, as a second tap would: clean-up, insert, the send key and History as usual.
+    private func silenceChanged(_ status: SilenceWatch.Status, watch: SilenceWatch) {
+        guard watch === silenceWatch, state == .recording else { return }
+        guard handsFree, mode == .dictation || mode == .translate else {
+            hud.model.showFinishing(nil)
+            return
+        }
+        switch status {
+        case .listening:
+            hud.model.showFinishing(nil)
+        case let .finishing(ring):
+            hud.model.showFinishing(ring)
+        case .stop:
+            let effects = session.finishRequested()
+            guard !effects.isEmpty else { return }
+            note(String(format: "stop (silence %.1f s)", watch.seconds))
+            carryOut(effects)
+        }
     }
 
     /// Another key went down while the hotkey was held: a registered chord switches the recording's mode; otherwise
@@ -709,12 +735,24 @@ final class SessionController: ObservableObject {
         }
         preview = livePreview
         hud.model.preview = ""
+        // "End hands-free after a pause" (WO-115): Off, the default, watches nothing.
+        let pause = SilenceStop.choice(settings.handsFreePause)
+        let silence = pause > 0 ? SilenceWatch(seconds: Double(pause)) : nil
         // Starts with the pre-roll when the microphone was already running.
-        let preRoll = sink.begin { [livePreview] samples in
+        let preRoll = sink.begin { [weak self, livePreview, silence] samples in
             writer.append(samples)
             pipeline.append(samples)
             counter.add(samples.count)
             livePreview?.append(samples)
+            if let silence {
+                let before = silence.status
+                let status = silence.append(samples)
+                if status != before {
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated { self?.silenceChanged(status, watch: silence) }
+                    }
+                }
+            }
         }
         preRollSeconds = AudioFormat.seconds(forSampleCount: preRoll)
         if !recorder.isRecording {
@@ -737,6 +775,7 @@ final class SessionController: ObservableObject {
         self.writer = writer
         self.pipeline = pipeline
         self.counter = counter
+        silenceWatch = silence
         dictationSettings = dictation
         AppLog.info("session", "start \(record.id), " + (settings.speechEngine == .onDevice ? "on this Mac" : "\(settings.sttProvider.rawValue) \(settings.sttModel)"))
         if let name = dictation.profileName { note("app profile: \(name)") }
@@ -912,6 +951,8 @@ final class SessionController: ObservableObject {
     private func stopCapture() {
         maxDurationTimer?.invalidate()
         maxDurationTimer = nil
+        silenceWatch = nil
+        hud.model.showFinishing(nil)
         warmTimer?.invalidate()
         warmTimer = nil
         outputMute.restore()

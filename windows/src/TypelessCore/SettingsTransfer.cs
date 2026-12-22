@@ -39,7 +39,7 @@ public static class SettingsTransfer
     {
         ["appLanguage"] = Kind.Text, ["autoCheckUpdates"] = Kind.Bool, ["commandChord"] = Kind.Text,
         ["commandModeEnabled"] = Kind.Bool, ["extraInstructions"] = Kind.Text, ["fileCleanUp"] = Kind.Bool,
-        ["fitToSurroundingText"] = Kind.Bool, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,
+        ["fitToSurroundingText"] = Kind.Bool, ["handsFreePause"] = Kind.Integer, ["historyRetention"] = Kind.Text, ["hudPosition"] = Kind.Text,
         ["keepMicrophoneWarm"] = Kind.Bool, ["language"] = Kind.Text, ["learnFromEdits"] = Kind.Bool,
         ["learnStyle"] = Kind.Bool, ["livePreview"] = Kind.Bool, ["maxRecordingMinutes"] = Kind.Integer,
         ["muteWhileRecording"] = Kind.Bool, ["onDeviceWhenOffline"] = Kind.Bool, ["otherAudio"] = Kind.Text,

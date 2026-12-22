@@ -165,6 +165,24 @@ public sealed class GeneralPage : PageBase
                      "The capsule shows on the screen of the window you're working in. Near the text cursor puts it just below the line you're typing in (above it when there's no room below), never over it; in apps that don't say where the cursor is, it shows at the bottom of the screen."),
             Trailing = position,
         });
+        // WO-115: a hands-free dictation ends by itself once you stop talking (see SilenceStop). Off by default.
+        var pauseChoices = SilenceStop.Choices;
+        var pause = new ComboBox { MinWidth = 0 };
+        foreach (var option in pauseChoices) pause.Items.Add(SilenceStop.Title(option));
+        pause.SelectedIndex = Math.Max(0, Array.IndexOf(pauseChoices, _settings.HandsFreePause));
+        pause.SelectionChanged += (_, _) =>
+        {
+            if (pause.SelectedIndex >= 0 && pause.SelectedIndex < pauseChoices.Length) _settings.HandsFreePause = pauseChoices[pause.SelectedIndex];
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(pause, L("停顿后结束免手持录音", "End hands-free after a pause"));
+        recording.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Pause, Title = L("停顿后结束免手持录音", "End hands-free after a pause"),
+            Subtitle = L("你不再说话时自动结束并插入文字", "Stops and inserts when you stop talking"),
+            Help = L("只用于免手持录音（轻按一下快捷键开始的录音），不影响按住说话、提问和编辑选中文字。从你说出第一句话后开始计时；最后一秒录音条显示“即将结束…”，这时再说话就会继续录音。按 Esc 仍会取消整段听写。",
+                     "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation."),
+            Trailing = pause,
+        });
         var minutes = NumberField(1, 60, 1, 5, _settings.MaxRecordingMinutes, value => _settings.MaxRecordingMinutes = value,
                                   () => _settings.MaxRecordingMinutes);
         recording.Body.Add(new CardRow

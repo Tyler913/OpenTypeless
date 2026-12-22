@@ -17,6 +17,13 @@ let swiftSettings: [SwiftSetting] = [.swiftLanguageMode(.v5)]
 let package = Package(
     name: "OpenTypeless",
     platforms: [.macOS("26.0")],
+    // WO-128: TypelessCore is a library product so the performance bench (PerfBench/Package.swift, scripts/perf.sh) can
+    // depend on it by path and build only it and the budgets in release. The app's product is the one SwiftPM made
+    // for it before (build-app.sh builds `--product OpenTypeless`).
+    products: [
+        .executable(name: "OpenTypeless", targets: ["OpenTypeless"]),
+        .library(name: "TypelessCore", targets: ["TypelessCore"]),
+    ],
     targets: [
         .target(
             name: "TypelessCore",
@@ -32,19 +39,21 @@ let package = Package(
                 .linkedFramework("Carbon"),
             ]
         ),
-        // The big test target isn't optimised in a release build: only scripts/perf.sh builds the tests in release, to
-        // run the performance budgets below, and whole-module optimisation of these 75 files took most of its 4-5
-        // minutes (WO-117). Debug builds (scripts/test.sh) are unchanged.
+        // The big test target isn't optimised in a release build (WO-117: whole-module optimisation of these 75 files
+        // took most of the old perf build's 4-5 minutes). scripts/perf.sh no longer builds this package in release
+        // (WO-128, PerfBench); debug builds (scripts/test.sh) are unchanged.
         .testTarget(
             name: "TypelessCoreTests",
             dependencies: ["TypelessCore"],
             swiftSettings: swiftSettings + [.unsafeFlags(["-Onone"], .when(configuration: .release))]
         ),
-        // The performance budgets (scripts/perf.sh), on their own so a release build optimises only them and
-        // TypelessCore, which they measure. In a debug build (scripts/test.sh) the suite is there and skips its budgets.
+        // The performance budgets, in debug with the rest (scripts/test.sh), where the suite skips its budgets. Their
+        // file is the bench package's (PerfBench/Tests/PerformanceTests), which scripts/perf.sh builds in release with
+        // TypelessCore alone (WO-128).
         .testTarget(
             name: "TypelessCorePerfTests",
             dependencies: ["TypelessCore"],
+            path: "PerfBench/Tests/PerformanceTests",
             swiftSettings: swiftSettings
         ),
     ]

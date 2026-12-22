@@ -1,6 +1,8 @@
 import Foundation
 import Testing
-@testable import TypelessCore
+// Not @testable: the bench package (PerfBench/Package.swift) builds TypelessCore in release as a path dependency, which
+// can't be built with -enable-testing, so this file uses TypelessCore's public API only (WO-128).
+import TypelessCore
 
 /// Time budgets for the work that runs while the user dictates (on the audio thread, every 40 ms) and for work the app
 /// does on the main thread, where anything slow freezes the window, the menu and the recording capsule.
@@ -11,10 +13,10 @@ import Testing
 /// The Windows suite (windows/tests/TypelessCore.Tests/PerformanceTests.cs) checks the same cases with the same numbers.
 /// Speech-to-text is answered by this target's own `MockOpenRouter` (below).
 ///
-/// WO-117: a test target of its own (`TypelessCorePerfTests`), depending on TypelessCore only, so a release build
-/// optimises just this file and the code it measures; the big `TypelessCoreTests` target is built without optimisation in
-/// release (Package.swift). `scripts/perf.sh` runs only this target; `scripts/test.sh` runs it with the rest, skipped
-/// without `OPENTYPELESS_PERF`.
+/// WO-117, WO-128: this file is in two test targets. `scripts/perf.sh` runs it in the bench package (`PerfBench`, target
+/// `PerfBenchTests`), whose release build compiles only TypelessCore and this file: not the app, not TypelessCoreTests.
+/// `scripts/test.sh` runs it in the main package's `TypelessCorePerfTests` (Package.swift points that target here), in
+/// debug with the rest, skipped without `OPENTYPELESS_PERF`.
 @Suite(.enabled(if: Performance.isEnabled), .serialized)
 struct PerformanceTests {
     /// The audio thread's work for each 40 ms block of a 20-minute dictation: hand the samples on through the sink,

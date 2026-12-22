@@ -1,24 +1,25 @@
 #!/bin/zsh
-# Runs the performance budgets (Tests/TypelessCorePerfTests/PerformanceTests.swift) in a release build, like the app's, and
-# prints each timing next to its budget. On GitHub Actions the table also goes to the run's summary page, and a check
-# over its budget is flagged on the run page.
+# Runs the performance budgets (PerfBench/Tests/PerformanceTests/PerformanceTests.swift) in a release build, like the
+# app's, and prints each timing next to its budget. On GitHub Actions the table also goes to the run's summary page, and
+# a check over its budget is flagged on the run page.
 #
-# WO-117: the budgets are a test target of their own, so the release build optimises only them and TypelessCore; the big
-# TypelessCoreTests target is built without optimisation in release (Package.swift). The build is timed on its own
-# line ("release build: 118 s") and in the summary. Arguments go to `swift test`.
+# WO-128: the budgets are built in the bench package (PerfBench/Package.swift), which depends on the main package's
+# TypelessCore library by path, so the release build compiles only TypelessCore and the budgets: not the app's SwiftUI
+# target and not TypelessCoreTests, which `swift build -c release --build-tests` in the main package built too (about
+# 253 s in 3.18.0, against a 150 s target). The build is timed on its own line ("release build: 118 s") and in the
+# summary. Arguments go to `swift test`. scripts/test.sh still runs the same suite in debug, in the main package.
 set -e
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../PerfBench"
 report="$(mktemp)"
 trap 'rm -f "$report"' EXIT
 
-# `swift build` doesn't make TypelessCore testable in release by itself, as `swift test` does: -enable-testing does, for
-# the perf target's @testable import. SwiftPM links every test target into the one test bundle, so all are built.
+# No -enable-testing: the budgets use TypelessCore's public API (no @testable import).
 start=$SECONDS
-swift build -c release --build-tests -Xswiftc -enable-testing
+swift build -c release --build-tests
 build=$(( SECONDS - start ))
 printf 'release build: %d s\n' "$build"
 
-# Only the perf target has a suite called PerformanceTests (the filter that has always found it).
+# The bench's one suite (the filter that has always found it).
 result=0
 OPENTYPELESS_PERF=1 OPENTYPELESS_PERF_REPORT="$report" swift test -c release --skip-build --filter PerformanceTests "$@" || result=$?
 # A filter or a build that finds no budget would otherwise pass with an empty table.

@@ -362,10 +362,6 @@ private struct FitProbeModifier: ViewModifier {
         .onChange(of: self.scope) { _, scope in
             FitProbe.rescope(self.token, scope)
         }
-        // WO-126's deliberate test, off unless OPENTYPELESS_FITPROBE_SELFTEST=1. REMOVE BEFORE MERGING.
-        .overlay(alignment: .leading) {
-            FitProbeSelfTest(anchor: self.text)
-        }
     }
 
     @ViewBuilder private func styled(_ text: Text) -> some View {
@@ -373,26 +369,6 @@ private struct FitProbeModifier: ViewModifier {
             text.textStyle(style)
         } else {
             text
-        }
-    }
-}
-
-/// WO-126's deliberate test (REMOVE BEFORE MERGING): with OPENTYPELESS_FITPROBE_SELFTEST=1, in a snapshot run, the
-/// last onboarding step's English "More:" gets a 900-wide `Text` with `.fixedSize()` beside it, in the 640-wide window.
-/// Its probe is in the step's scope (`onboarding-4`), and its frame crosses the window's right edge, so `clipped.txt`
-/// must list it ("onboarding-en-4.png", "WO-126 self-test: …", "out of 0…640: …", "scope=onboarding-4"): proof that
-/// the side check sees a scoped probe in its own picture. Draws nothing otherwise.
-private struct FitProbeSelfTest: View {
-    static let isOn = ProcessInfo.processInfo.environment["OPENTYPELESS_FITPROBE_SELFTEST"] == "1"
-    static let line = "WO-126 self-test: a 900-wide line in a 640-wide window"
-    let anchor: String
-
-    var body: some View {
-        if Self.isOn, self.anchor == "More:" {
-            Text(Self.line).textStyle(.caption).lineLimit(1)
-                .frame(width: 900, alignment: .leading)
-                .fixedSize()
-                .fitProbe(Self.line, .caption)
         }
     }
 }

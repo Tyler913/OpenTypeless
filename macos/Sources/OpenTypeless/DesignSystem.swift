@@ -1823,8 +1823,8 @@ struct SheetColumnsLayout: Layout {
     /// A page of one column's (WO-101): one column at the full width offered.
     var single = false
 
-    /// The two columns' heights as last placed side by side (closing sections included), or nil when the last placing was
-    /// one column. The snapshots write them to layout.txt (WO-101), where check_snapshots.py fails a two-column page whose
+    /// The two columns' heights as last placed side by side (closing sections included), or nil when no placing since the
+    /// snapshots reset it was side by side. The snapshots write them to layout.txt (WO-101), where check_snapshots.py fails a two-column page whose
     /// taller column is over `Sheet.columnRatioMax` its shorter. Only kept in the snapshots.
     nonisolated(unsafe) static var lastPlaced: (left: CGFloat, right: CGFloat)?
 
@@ -1865,10 +1865,11 @@ struct SheetColumnsLayout: Layout {
         let size = ProposedViewSize(width: column, height: nil)
         let heights = subviews.map { $0.sizeThatFits(size).height }
         let lanes = sideBySide ? Self.lanes(heights) : Array(repeating: 0, count: subviews.count)
-        if UISnapshots.active {
-            Self.lastPlaced = sideBySide
-                ? (stacked(zip(heights, lanes).filter { $0.1 == 0 }.map(\.0)), stacked(zip(heights, lanes).filter { $0.1 == 1 }.map(\.0)))
-                : nil
+        // Kept only from a side-by-side placing: another sheet in one column (a narrower pass, a sheet elsewhere in the
+        // window) placed after the page's two columns must not wipe them (the snapshots reset this before each picture).
+        if UISnapshots.active, sideBySide {
+            Self.lastPlaced = (stacked(zip(heights, lanes).filter { $0.1 == 0 }.map(\.0)),
+                               stacked(zip(heights, lanes).filter { $0.1 == 1 }.map(\.0)))
         }
         // Where the next subview goes in each column: one column uses the first.
         var y: [CGFloat] = [bounds.minY, bounds.minY]

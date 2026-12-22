@@ -121,6 +121,9 @@ struct ShortcutPage: View {
     @State private var recordingAction: ShortcutAction?
     /// Whether the dictation key is held down now, so its chip can show it: live proof the key works.
     @StateObject private var held = HeldKeyWatcher()
+    /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
+    /// together or not at all (WO-123).
+    @StateObject private var modeFamily = RowFamily()
 
     /// A warning when the dictation hotkey takes the send key's presses (see `SendKey.isTaken`).
     private var sendKeyWarning: String? {
@@ -340,7 +343,8 @@ struct ShortcutPage: View {
             CardDivider()
             ModeRow(mode: .editSelection,
                     line: L("选中文字，按住按键说出怎么改", "Select text, hold the keys and say how to change it"),
-                    isOn: $settings.commandModeEnabled, foldRows: [L("切换键", "Switch key")]) {
+                    isOn: $settings.commandModeEnabled, foldRows: [L("切换键", "Switch key")],
+                    family: modeFamily.member("editSelection")) {
                 Chord(keys: hotkey.keyCaps + [settings.commandChord.keyCap])
             } fold: {
                 commandModeOptions
@@ -349,7 +353,8 @@ struct ShortcutPage: View {
             ModeRow(mode: .translate,
                     line: L("说任何语言，插入的是翻译", "Speak any language; the translation goes in"),
                     isOn: $settings.translationEnabled,
-                    foldRows: [L("翻译成", "Translate into"), L("语言", "Language"), L("切换键", "Switch key")]) {
+                    foldRows: [L("翻译成", "Translate into"), L("语言", "Language"), L("切换键", "Switch key")],
+                    family: modeFamily.member("translate")) {
                 Chord(keys: hotkey.keyCaps + [settings.translationChord.keyCap], result: translationTarget)
             } fold: {
                 translationOptions
@@ -381,7 +386,8 @@ struct ShortcutPage: View {
     private var askRow: some View {
         let recording = actionRecorder.isRecording && recordingAction == .ask
         let shortcut = settings.shortcut(for: .ask)
-        return ModeRow(mode: .ask, line: ShortcutAction.ask.rowLine ?? "", help: ShortcutAction.ask.subtitle) {
+        return ModeRow(mode: .ask, line: ShortcutAction.ask.rowLine ?? "", help: ShortcutAction.ask.subtitle,
+                       family: modeFamily.member("ask")) {
             HStack(spacing: Sheet.controlGap) {
                 if recording {
                     Button(L("取消", "Cancel")) { actionRecorder.stop() }
@@ -572,8 +578,7 @@ struct ShortcutPage: View {
                 KeyCaps(caps: caps).accessibilityHidden(true)
             }
             CardDivider()
-            CardRow(title: L("轻点一下：免手持", "Tap once: hands-free"),
-                    subtitle: L("适合长段口述，说完再按一次结束", "For long dictation — press again when done")) {
+            CardRow(title: L("轻点一下：免手持", "Tap once: hands-free"), subtitle: tapOnceLine) {
                 KeyCaps(caps: caps).accessibilityHidden(true)
             }
             CardDivider()
@@ -582,6 +587,14 @@ struct ShortcutPage: View {
                 KeyCaps(caps: ["esc"]).accessibilityHidden(true)
             }
         }
+    }
+
+    /// Tap once's line (WO-123): with the pause stop on (WO-115), that a pause ends it too, with the setting's value.
+    private var tapOnceLine: String {
+        let pause = SilenceStop.choice(settings.handsFreePause)
+        guard pause > 0 else { return L("适合长段口述，说完再按一次结束", "For long dictation — press again when done") }
+        let seconds = SilenceStop.title(pause)
+        return L("适合长段口述，说完再按一次或停顿 \(seconds) 结束", "For long dictation — press again, or pause \(seconds), when done")
     }
 
     /// Finish and send (WO-105: one job, one place): the send key, then Press Return after inserting (from Recording &
@@ -644,19 +657,31 @@ private struct ShortcutRow<Chip: View>: View {
     @State private var hovering = false
 
     var body: some View {
+        let shown = hovering || revealed
         CardRow(icon: icon, title: title, subtitle: subtitle, help: help) {
-            HStack(spacing: Sheet.controlGap) {
-                ForEach(actions) { action in
-                    Button(action.title, action: action.perform)
-                        .buttonStyle(SheetLinkButtonStyle())
-                        .accessibilityLabel(action.label ?? action.title)
-                        .opacity(hovering || revealed ? 1 : 0)
+            HStack(spacing: 0) {
+                // Out of sight, the actions take no room (WO-123: "Letzte Einfügung widerrufen" wrapped beside 150 points
+                // of hidden Record and Clear), so the title takes all the chip leaves; they're still there for VoiceOver.
+                if !actions.isEmpty {
+                    HStack(spacing: Sheet.controlGap) {
+                        ForEach(actions) { action in
+                            Button(action.title, action: action.perform)
+                                .buttonStyle(SheetLinkButtonStyle())
+                                .accessibilityLabel(action.label ?? action.title)
+                        }
+                    }
+                    .padding(.trailing, Sheet.controlGap)
+                    .fixedSize()
+                    .frame(width: shown ? nil : 0, alignment: .trailing)
+                    .clipped()
+                    .opacity(shown ? 1 : 0)
+                    .allowsHitTesting(shown)
                 }
                 chip
             }
             .animation(Motion.reduced ? nil : Motion.quick, value: hovering)
         }
-        .onHover { hovering = $0 }
+        .onHover { self.hovering = $0 }
     }
 }
 
@@ -804,18 +829,22 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
     var isOn: Binding<Bool>?
     /// The titles of the rows in the fold, so a landing on one opens it; nil for a mode with no fold.
     var foldRows: [String]?
+    /// The chord rows' family (WO-123): they stack their keys together; nil for a row on its own (Live preview, Learn my
+    /// style).
+    var family: RowFamilyMember?
     let trailing: Trailing
     let fold: Fold
     @State private var open: Bool
     @Environment(\.settingsLanding) private var landing
 
     init(mode: HomeMode, line: String, help: String? = nil, isOn: Binding<Bool>? = nil, foldRows: [String]? = nil,
-         @ViewBuilder trailing: () -> Trailing, @ViewBuilder fold: () -> Fold) {
+         family: RowFamilyMember? = nil, @ViewBuilder trailing: () -> Trailing, @ViewBuilder fold: () -> Fold) {
         self.mode = mode
         self.line = line
         self.help = help
         self.isOn = isOn
         self.foldRows = foldRows
+        self.family = family
         self.trailing = trailing()
         self.fold = fold()
         _open = State(initialValue: foldRows != nil && ModeRowMetrics.openInSnapshots == mode)
@@ -836,14 +865,28 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                 // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
                 // or the line would get less than `RowFit.lineMin` (WO-110), they go under the line, at the text's
                 // leading edge, `Space.s` below (`RowLayout`).
+                // WO-123: stacked, the keys stay at the text's edge and the switch and chevron go to the row's trailing
+                // edge (`ControlsSpread`), in one column with every other switch in the card; a switch with no fold
+                // keeps the chevron's room after it, so it ends where the others do.
                 CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
-                    HStack(spacing: Sheet.controlGap) {
-                        trailing
-                        if let isOn { RowSwitch(title: mode.title, isOn: isOn) }
-                        if foldRows != nil { chevron }
+                    ControlsSpread(gap: Sheet.controlGap) {
+                        HStack(spacing: Sheet.controlGap) { trailing }
+                            .fixedSize()
+                        HStack(spacing: Sheet.controlGap) {
+                            if let isOn { RowSwitch(title: mode.title, isOn: isOn) }
+                            if foldRows != nil {
+                                chevron
+                            } else if isOn != nil {
+                                Color.clear
+                                    .frame(width: IconSize.medium, height: IconSize.medium)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .fixedSize()
+                        .layoutValue(key: SpreadEnd.self, value: true)
                     }
-                    .fixedSize()
                 }
+                .environment(\.rowFamily, family)
             }
             if open, foldRows != nil {
                 CardDivider()
@@ -860,6 +903,9 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
         }
         .onAppear { openForLanding() }
         .onChange(of: landing?.serial) { openForLanding() }
+        .onDisappear {
+            if let family = self.family { family.family.remove(family.id) }
+        }
     }
 
     /// The chevron that opens and closes the fold, turning as a disclosure's does.

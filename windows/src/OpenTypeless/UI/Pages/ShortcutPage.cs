@@ -39,6 +39,11 @@ public sealed class ShortcutPage : PageBase
     /// the modifier flags the same way). A modifier-only shortcut's key passes through the hook, so its async state is true.
     /// </summary>
     private readonly DispatcherQueueTimer _heldTimer;
+    /// <summary>
+    /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
+    /// together or not at all (WO-123); a new one each time the page is drawn.
+    /// </summary>
+    private RowFamily _modeFamily = new();
     /// <summary>The dictation key's chip, as drawn last; null while a new key is being recorded.</summary>
     private DropDownButton? _keyChip;
     private bool _held;
@@ -87,7 +92,7 @@ public sealed class ShortcutPage : PageBase
         // Not the other language's name: a page drawn again on every letter typed would take the field's focus away.
         if (e.PropertyName is nameof(AppSettings.Hotkey) or nameof(AppSettings.Shortcuts) or nameof(AppSettings.TranslationEnabled)
             or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationChord) or nameof(AppSettings.CommandModeEnabled)
-            or nameof(AppSettings.CommandChord) or nameof(AppSettings.LivePreview))
+            or nameof(AppSettings.CommandChord) or nameof(AppSettings.LivePreview) or nameof(AppSettings.HandsFreePause))
         {
             DispatcherQueue.TryEnqueue(Render);
         }
@@ -161,6 +166,7 @@ public sealed class ShortcutPage : PageBase
         Body.Children.Clear();
         _keyChip = null;
         _held = false;
+        _modeFamily = new RowFamily();
         var columns = new SheetColumns();
 
         // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
@@ -178,7 +184,7 @@ public sealed class ShortcutPage : PageBase
                 L("这个组合会在所有应用里覆盖同名的快捷键。", "This combination overrides the same shortcut in every app.")));
         }
 
-        columns.Right.Add(UsageSection(hotkey));
+        columns.Right.Add(UsageSection(hotkey, _settings.HandsFreePause));
         columns.Right.Add(SendSection());
         // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
         columns.Right.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
@@ -202,12 +208,12 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(ModeRow(HomeMode.EditSelection,
             L("选中文字，按住按键说出怎么改", "Select text, hold the keys and say how to change it"),
             trailing: new Chord([.. hotkey.KeyCaps, _settings.CommandChord.KeyCap()]) { VerticalAlignment = VerticalAlignment.Center },
-            on: _settings.CommandModeEnabled, setOn: on => _settings.CommandModeEnabled = on, fold: CommandModeOptions()));
+            on: _settings.CommandModeEnabled, setOn: on => _settings.CommandModeEnabled = on, fold: CommandModeOptions(), family: _modeFamily));
         _translation.Update();
         section.Body.Add(ModeRow(HomeMode.Translate,
             L("说任何语言，插入的是翻译", "Speak any language; the translation goes in"),
             trailing: TranslateChord(hotkey),
-            on: _settings.TranslationEnabled, setOn: on => _settings.TranslationEnabled = on, fold: _translation.Fold));
+            on: _settings.TranslationEnabled, setOn: on => _settings.TranslationEnabled = on, fold: _translation.Fold, family: _modeFamily));
         section.Body.Add(ModeRow(HomeMode.LivePreview,
             L("测试版：说话时在录音条里显示识别到的文字", "Beta: show words in the capsule as you speak"),
             help: L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
@@ -245,25 +251,45 @@ public sealed class ShortcutPage : PageBase
     /// tile) lights the row.
     /// </summary>
     private StackPanel ModeRow(HomeMode mode, string line, string? help = null, UIElement? trailing = null,
-                               bool? on = null, Action<bool>? setOn = null, StackPanel? fold = null)
+                               bool? on = null, Action<bool>? setOn = null, StackPanel? fold = null, RowFamily? family = null)
     {
         var end = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
-        if (trailing != null) end.Children.Add(trailing);
+        // A family row (WO-123) keeps its keys apart from the switch and chevron (ControlSpread); any other row has them
+        // all in one panel, as before.
+        var keys = family != null ? trailing as FrameworkElement : null;
+        if (trailing != null && keys == null) end.Children.Add(trailing);
+        ToggleSwitch? toggle = null;
         if (on is { } isOn && setOn != null)
         {
-            end.Children.Add(GeneralPage.Toggle(isOn, value =>
+            toggle = GeneralPage.Toggle(isOn, value =>
             {
                 if (value && fold != null) _openFolds.Add(mode);
                 setOn(value);
-            }));
+            });
+            end.Children.Add(toggle);
         }
         var open = fold != null && _openFolds.Contains(mode);
         if (fold != null) end.Children.Add(FoldChevron(mode, fold, open));
+        // A switch with no fold keeps the chevron's room after it, so it ends where every other switch does (WO-123).
+        else if (toggle != null) end.Children.Add(ChevronRoom());
+        object content = end;
+        if (keys != null)
+        {
+            content = new ControlSpread(keys, end);
+            if (toggle != null)
+            {
+                // Inside the spread the row doesn't reach the switch: it's shaped, ended on its track and named here.
+                Sheet.Shape(toggle);
+                CardRow.AlignSwitchEdge(toggle);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(toggle, mode.Title());
+            }
+        }
         // The line wraps whole (a sheet row's line has no line limit), and the keys, switch and chevron keep their own
         // size: a horizontal StackPanel in the row's Auto column, measured at its own width; where the name can't have its
-        // room beside them, or the line would get less than RowFit.LineMin (WO-110), they go under the line, at the text's
-        // leading edge (CardRow.MeasureOverride). As macOS' ModeRow (3.16.0: "F / n" and cut lines there).
-        var row = new CardRow { Title = mode.Title(), Subtitle = line, Help = help, Trailing = end };
+        // room beside them, or the line would get less than RowFit.LineMin (WO-110), they go under the line (CardRow.
+        // MeasureOverride). The chord rows decide together (WO-123, the family): if one stacks, they all do, the keys at
+        // the text's leading edge and the switch and chevron at the row's trailing edge. As macOS' ModeRow.
+        var row = new CardRow { Title = mode.Title(), Subtitle = line, Help = help, Trailing = content, Family = family };
         var glyph = Ui.Icon(ModeGlyph(mode), IconSize.Medium, PageHue.Brush(mode.Page()));
         glyph.Width = IconSize.Large;
         glyph.VerticalAlignment = VerticalAlignment.Center;
@@ -358,6 +384,30 @@ public sealed class ShortcutPage : PageBase
         return chevron;
     }
 
+    /// <summary>
+    /// The chevron's room after a switch with no fold (WO-123): an unseen chevron of the same size, so the switch ends in
+    /// the column of the others. Never focused, clicked or read.
+    /// </summary>
+    private static Button ChevronRoom()
+    {
+        var room = new Button
+        {
+            Content = Ui.Icon(Glyphs.ChevronRight, IconSize.Regular, Ui.Secondary),
+            Padding = new Thickness(Space.S),
+            Margin = new Thickness(0, 0, -Space.S, 0),
+            MinWidth = 0,
+            MinHeight = 0,
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0,
+            IsHitTestVisible = false,
+            IsTabStop = false,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(room, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
+        return room;
+    }
+
     /// <summary>A mode's glyph, as its Home tile draws it.</summary>
     private static string ModeGlyph(HomeMode mode) => mode.Glyph();
 
@@ -425,7 +475,7 @@ public sealed class ShortcutPage : PageBase
             }
         }
         end.Children.Add(ActionChip(ShortcutAction.Ask, shortcut, recording));
-        return ModeRow(HomeMode.Ask, ShortcutAction.Ask.RowLine() ?? "", ShortcutAction.Ask.Subtitle(), end);
+        return ModeRow(HomeMode.Ask, ShortcutAction.Ask.RowLine() ?? "", ShortcutAction.Ask.Subtitle(), end, family: _modeFamily);
     }
 
     /// <summary>
@@ -652,21 +702,34 @@ public sealed class ShortcutPage : PageBase
     /// </summary>
     private static CardRow ShortcutRow(string title, string? glyph, string? help, IReadOnlyList<Button> links, bool revealed, UIElement chip)
     {
-        var trailing = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var link in links)
+        // Out of sight, the links take no room (WO-123: "Letzte Einfügung widerrufen" wrapped beside 150 px of hidden
+        // Record and Clear), so the title takes all the chip leaves; they can still take the keyboard focus, which shows them.
+        var linkPanel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Sheet.ControlGap, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var link in links) linkPanel.Children.Add(link);
+        var trailing = new Grid
         {
-            link.Opacity = revealed ? 1 : 0;
-            trailing.Children.Add(link);
-        }
+            VerticalAlignment = VerticalAlignment.Center,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Auto },
+                new ColumnDefinition { Width = GridLength.Auto },
+            },
+        };
+        if (links.Count > 0) trailing.Children.Add(linkPanel);
+        if (chip is FrameworkElement chipElement) Grid.SetColumn(chipElement, 1);
         trailing.Children.Add(chip);
+        void Show(bool shown)
+        {
+            linkPanel.Opacity = shown ? 1 : 0;
+            linkPanel.IsHitTestVisible = shown;
+            linkPanel.Width = shown ? double.NaN : 0;
+            linkPanel.Margin = new Thickness(0, 0, shown && links.Count > 0 ? Sheet.ControlGap : 0, 0);
+        }
+        Show(revealed);
         var row = new CardRow { Title = title, Help = help, Trailing = trailing };
         if (glyph != null) row.Glyph = glyph;
         if (revealed) return row;
         var hovering = false;
-        void Show(bool shown)
-        {
-            foreach (var link in links) link.Opacity = shown ? 1 : 0;
-        }
         row.PointerEntered += (_, _) =>
         {
             hovering = true;
@@ -728,8 +791,12 @@ public sealed class ShortcutPage : PageBase
     /// How the dictation key works, as a legend (round 11): hold, tap, Esc, each with its keys at the row's end; what the
     /// key can be is the Dictation shortcut section's footer. What the round 9 hero said in a line, and its "?" at length. As on macOS.
     /// </summary>
-    private static CardSection UsageSection(Hotkey hotkey)
+    private static CardSection UsageSection(Hotkey hotkey, int pause)
     {
+        // With the pause stop on (WO-115), Tap once says a pause ends it too, with the setting's value (WO-123).
+        var tapLine = pause > 0
+            ? L($"适合长段口述，说完再按一次或停顿 {SilenceStop.Title(pause)} 结束", $"For long dictation — press again, or pause {SilenceStop.Title(pause)}, when done")
+            : L("适合长段口述，说完再按一次结束", "For long dictation — press again when done");
         var section = new CardSection { Title = L("用法", "How it works") };
         section.Body.Add(new CardRow
         {
@@ -740,7 +807,7 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(new CardRow
         {
             Title = L("轻点一下：免手持", "Tap once: hands-free"),
-            Subtitle = L("适合长段口述，说完再按一次结束", "For long dictation — press again when done"),
+            Subtitle = tapLine,
             Trailing = LegendKeys(hotkey.KeyCaps),
         });
         section.Body.Add(new CardRow

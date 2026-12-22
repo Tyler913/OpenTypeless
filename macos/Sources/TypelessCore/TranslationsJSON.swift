@@ -9472,6 +9472,15 @@ extension Translations {
     "ru": "Завершение…",
     "fr": "Finalisation…",
     "de": "Wird beendet…"
+  },
+  "For long dictation — press again, or pause {0}, when done": {
+    "ja": "長い音声入力向け。終わったらもう一度押すか、{0} 間を置きます",
+    "ko": "긴 받아쓰기용 — 끝나면 다시 누르거나 {0} 동안 멈추세요",
+    "es": "Para dictados largos: vuelve a pulsar, o haz una pausa de {0}, al terminar",
+    "pt": "Para ditados longos — pressione de novo, ou faça uma pausa de {0}, ao terminar",
+    "ru": "Для длинной диктовки — нажмите ещё раз или помолчите {0}, когда закончите",
+    "fr": "Pour les longues dictées — appuyez à nouveau, ou marquez une pause de {0}, pour terminer",
+    "de": "Für lange Diktate – zum Beenden erneut drücken oder {0} Pause machen"
   }
 }
 

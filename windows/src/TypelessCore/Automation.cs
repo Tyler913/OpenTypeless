@@ -49,26 +49,8 @@ public abstract record AppLink
     /// </summary>
     public static AppLink? Parse(string? link)
     {
-        var text = (link ?? "").Trim();
-        const string prefix = Scheme + ":";
-        if (text.Length > MaxLength || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
-        var rest = text[prefix.Length..];
-        var hash = rest.IndexOf('#');
-        if (hash >= 0) rest = rest[..hash];
-        rest = rest.TrimStart('/');
-        var question = rest.IndexOf('?');
-        var action = (question >= 0 ? rest[..question] : rest).TrimEnd('/').ToLowerInvariant();
-        var query = new Dictionary<string, string>();
-        if (question >= 0)
-        {
-            foreach (var pair in rest[(question + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var equals = pair.IndexOf('=');
-                var name = Decode(equals >= 0 ? pair[..equals] : pair).ToLowerInvariant();
-                if (name.Length == 0 || query.ContainsKey(name)) continue;
-                query[name] = equals >= 0 ? Decode(pair[(equals + 1)..]) : "";
-            }
-        }
+        if (Split(link) is not { } parts) return null;
+        var (action, query) = parts;
         switch (action)
         {
             case "start": return new Start();
@@ -95,6 +77,40 @@ public abstract record AppLink
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The page an <c>opentypeless://settings?page=…</c> link opens on (WO-100): the page's raw value, the names 3.14 and
+    /// earlier used mapped to today's pages (<see cref="SettingsPages.Page"/>); null for any other link, a settings link
+    /// with no page, or a page this version doesn't know (the window then opens on the page it showed last).
+    /// </summary>
+    public static string? SettingsPage(string? link) =>
+        Split(link) is { Action: "settings" } parts && parts.Query.TryGetValue("page", out var page) ? SettingsPages.Page(page) : null;
+
+    /// <summary>The action (lower case) and the query (names in lower case, values decoded) of an opentypeless: link; null for another scheme or a link that's too long.</summary>
+    private static (string Action, Dictionary<string, string> Query)? Split(string? link)
+    {
+        var text = (link ?? "").Trim();
+        const string prefix = Scheme + ":";
+        if (text.Length > MaxLength || !text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
+        var rest = text[prefix.Length..];
+        var hash = rest.IndexOf('#');
+        if (hash >= 0) rest = rest[..hash];
+        rest = rest.TrimStart('/');
+        var question = rest.IndexOf('?');
+        var action = (question >= 0 ? rest[..question] : rest).TrimEnd('/').ToLowerInvariant();
+        var query = new Dictionary<string, string>();
+        if (question >= 0)
+        {
+            foreach (var pair in rest[(question + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var equals = pair.IndexOf('=');
+                var name = Decode(equals >= 0 ? pair[..equals] : pair).ToLowerInvariant();
+                if (name.Length == 0 || query.ContainsKey(name)) continue;
+                query[name] = equals >= 0 ? Decode(pair[(equals + 1)..]) : "";
+            }
+        }
+        return (action, query);
     }
 
     /// <summary>A query value: "+" is a space, then percent escapes are decoded (left as they are when they aren't valid).</summary>

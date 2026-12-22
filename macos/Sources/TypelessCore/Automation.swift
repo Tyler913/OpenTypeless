@@ -49,25 +49,9 @@ public enum AppLink: Equatable, Sendable {
     /// version doesn't know, or a redo that says neither how to clean up nor what to translate into (or says both).
     /// The action and the names of its parameters are read without regard to case.
     public init?(_ link: String) {
-        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
-        let prefix = Self.scheme + ":"
-        guard text.count <= Self.maxLength, text.lowercased().hasPrefix(prefix) else { return nil }
-        var rest = Substring(text.dropFirst(prefix.count))
-        if let hash = rest.firstIndex(of: "#") { rest = rest[..<hash] }
-        while rest.hasPrefix("/") { rest = rest.dropFirst() }
-        let parts = rest.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-        var action = String(parts.first ?? "").lowercased()
-        while action.hasSuffix("/") { action.removeLast() }
-        var query: [String: String] = [:]
-        if parts.count > 1 {
-            for pair in parts[1].split(separator: "&") {
-                let field = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-                let name = Self.decode(field[0]).lowercased()
-                guard !name.isEmpty, query[name] == nil else { continue }
-                query[name] = field.count > 1 ? Self.decode(field[1]) : ""
-            }
-        }
-        switch action {
+        guard let parts = Self.split(link) else { return nil }
+        let query = parts.query
+        switch parts.action {
         case "start": self = .start
         case "toggle": self = .toggle
         case "stop": self = .stop
@@ -91,6 +75,38 @@ public enum AppLink: Equatable, Sendable {
         default:
             return nil
         }
+    }
+
+    /// The page an `opentypeless://settings?page=…` link opens on (WO-100): the page's raw value, the names 3.14 and
+    /// earlier used mapped to today's pages (`SettingsPages.page`); nil for any other link, a settings link with no page,
+    /// or a page this version doesn't know (the window then opens on the page it showed last).
+    public static func settingsPage(_ link: String) -> String? {
+        guard let parts = split(link), parts.action == "settings", let page = parts.query["page"] else { return nil }
+        return SettingsPages.page(page)
+    }
+
+    /// The action (lower case) and the query (names in lower case, values decoded) of an opentypeless: link; nil for
+    /// another scheme or a link that's too long.
+    private static func split(_ link: String) -> (action: String, query: [String: String])? {
+        let text = link.trimmingCharacters(in: .whitespacesAndNewlines)
+        let prefix = Self.scheme + ":"
+        guard text.count <= maxLength, text.lowercased().hasPrefix(prefix) else { return nil }
+        var rest = Substring(text.dropFirst(prefix.count))
+        if let hash = rest.firstIndex(of: "#") { rest = rest[..<hash] }
+        while rest.hasPrefix("/") { rest = rest.dropFirst() }
+        let parts = rest.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        var action = String(parts.first ?? "").lowercased()
+        while action.hasSuffix("/") { action.removeLast() }
+        var query: [String: String] = [:]
+        if parts.count > 1 {
+            for pair in parts[1].split(separator: "&") {
+                let field = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                let name = decode(field[0]).lowercased()
+                guard !name.isEmpty, query[name] == nil else { continue }
+                query[name] = field.count > 1 ? decode(field[1]) : ""
+            }
+        }
+        return (action, query)
     }
 
     /// A query value: "+" is a space, then percent escapes are decoded (left as they are when they aren't valid).

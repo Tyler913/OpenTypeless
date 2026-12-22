@@ -37,19 +37,19 @@ import Testing
     @Test func resultsAreInTheUILanguageWithTheirPlace() {
         let english = SettingsIndex.search("mic", language: .en).first
         #expect(english?.title == "Microphone")
-        #expect(english?.path == "General › Permissions")
+        #expect(english?.path == "Recording & text › Permissions")
         let chinese = SettingsIndex.search("mic", language: .zh).first
         #expect(chinese?.title == "麦克风")
-        #expect(chinese?.path == "通用 › 权限")
+        #expect(chinese?.path == "录音与文字 › 权限")
         let section = SettingsIndex.search("snippets", language: .en).first
         #expect(section?.title == "Snippets")
-        #expect(section?.path == "Vocabulary & Style")
+        #expect(section?.path == "Words")
         #expect(SettingsIndex.search("history", language: .en).first?.path == "")
     }
 
     @Test func everyEntryHasAPageAndTheRightTitles() {
         let pages = Set(SettingsIndex.entries.filter { $0.kind == .page }.map(\.page))
-        #expect(pages == ["home", "history", "general", "shortcut", "style", "apps", "providers", "models"])
+        #expect(pages == ["home", "history", "keys", "recording", "words", "style", "apps", "ai", "general"])
         for entry in SettingsIndex.entries {
             #expect(pages.contains(entry.page), "\(entry.key)")
             switch entry.kind {

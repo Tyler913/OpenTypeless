@@ -192,6 +192,10 @@ public sealed partial class SessionController
     private readonly OutputMute _outputMute = new();
     /// <summary>A clean-up started before the key was released, on the transcript a speculative tail gave.</summary>
     private SpeculativePolish? _speculativePolish;
+    /// <summary>A mode's request started before the key was released (WO-144), on the transcript a speculative tail gave.</summary>
+    private SpeculativeMode? _speculativeMode;
+    /// <summary>Numbers the modes' requests started ahead of time, so a late failure is told from the one out now.</summary>
+    private int _modeSpeculations;
     /// <summary>A long dictation's settled parts, cleaned up while the speaker is still talking (see <see cref="EarlyPolish"/>).</summary>
     private EarlyPolish? _earlyPolish;
     /// <summary>
@@ -564,8 +568,12 @@ public sealed partial class SessionController
         Hud.Model.Badge = translation?.Badge ?? (mode == RecordingMode.Command ? L("✎ 编辑", "✎ Edit")
             : profileMode != null ? CustomModes.Badge(profileMode.Name) : null);
         if (mode == RecordingMode.Command) ReadSelection();
-        if (_speculativePolish?.Raw is { } raw)
+        // A mode's request started ahead of time (WO-144) is the mode's: a translation or an edit takes the recording from
+        // it, and back to dictation it starts again with the mode.
+        if ((_speculativePolish?.Raw ?? _speculativeMode?.Raw) is { } raw)
         {
+            if (_speculativeMode != null) Note("mode request started ahead of time dropped (mode switched)");
+            DropSpeculativeMode();
             DropSpeculativePolish();
             // Never for an edit, which only starts once its instruction is complete.
             SpeculationChanged(raw);
@@ -1399,18 +1407,53 @@ public sealed partial class SessionController
         if (custom != null && !string.IsNullOrWhiteSpace(body))
         {
             StopCursorContextRead();
-            DropSpeculativePolish();
+            // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
+            // instruction (see ModeSpeculation.Reuses); otherwise it's dropped, and billed if it's in.
+            var released = new ModeSpeculation(layout.Text, custom.Id, custom.Instruction, translation?.Id);
+            SpeculativeMode? takenOver = null;
+            if (_speculativeMode is { } speculativeMode)
+            {
+                if (speculativeMode.Layout == layout && ModeSpeculation.Reuses(speculativeMode.Key, released))
+                {
+                    _speculativeMode = null;
+                    takenOver = speculativeMode;
+                }
+                else
+                {
+                    Note("mode request started ahead of time dropped (the transcript, mode or instruction changed)");
+                    DropSpeculativeMode();
+                }
+            }
+            // A clean-up started when that request failed (see ModeSpeculationFailed) stays for the fallback below, if it's
+            // of this transcript.
+            if (_speculativePolish is { } fallbackPolish && (fallbackPolish.Layout != layout || fallbackPolish.Translation != null)) DropSpeculativePolish();
             DropEarlyPolish();
             // Saved while the request runs, so the transcript survives a crash.
             _history.Update(record);
+            CancellationTokenRegistration takenOverCancel = default;
             try
             {
-                var answer = await CustomAnswer(body, custom, dictation, OnPolishPartial(body), token);
+                var modeAhead = 0.0;
+                SegmentedPolishResult answer;
+                if (takenOver != null)
+                {
+                    // What it streams from now on moves this dictation's bar.
+                    takenOver.Partials.Target = OnPolishPartial(body);
+                    modeAhead = takenOver.Started.Elapsed.TotalSeconds;
+                    if (record.Timing is { } modeTiming) modeTiming.PolishHeadStart = Math.Max(0, modeAhead - (modeTiming.Transcription ?? 0));
+                    takenOverCancel = token.Register(takenOver.Cancel.Cancel);
+                    Note($"mode request started ahead of time ({modeAhead:0.00}s ago) taken over");
+                    answer = await takenOver.Task;
+                }
+                else
+                {
+                    answer = await CustomAnswer(body, custom, dictation, OnPolishPartial(body), token);
+                }
                 ledger.Add(answer);
                 if (answer.Fallbacks.Count == 0)
                 {
                     polished = answer;
-                    NoteTiming(answer, 0, record, "custom mode");
+                    NoteTiming(answer, modeAhead, record, "custom mode");
                     text = answer.Text;
                     record.PolishedText = layout.Around(answer.Text);
                     record.Status = DictationStatus.Done;
@@ -1437,6 +1480,10 @@ public sealed partial class SessionController
                 }
                 AppLog.Info("session", $"{record.Id} custom mode failed: {AppLog.Kind(error)}");
                 customFailed = true;
+            }
+            finally
+            {
+                takenOverCancel.Dispose();
             }
         }
         if (customFailed) record.Error = L($"未能运行“{customName}”", $"Couldn't run “{customName}”");
@@ -1957,18 +2004,29 @@ public sealed partial class SessionController
     private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<string>? onPartial,
                                                            CancellationToken token)
     {
+        var (primary, backup) = CustomRoutes(mode, dictation);
+        return await CustomModes.Run(body, primary, backup, onPartial, token);
+    }
+
+    /// <summary>
+    /// The routes a mode's request goes by: the clean-up's model and its backup, in the dictation's language, with the
+    /// mode's instruction (<see cref="CustomModes.Route"/>). The one function for every mode's request (WO-144): a
+    /// dictation's at release, the one started while the speaker paused, and a redo's, so a request taken over is the one
+    /// release would have sent. What else the request carries for <paramref name="dictation"/> goes on in <c>Dressed</c>,
+    /// for both routes.
+    /// </summary>
+    private (PolishRoute Primary, PolishRoute? Backup) CustomRoutes(CustomMode mode, DictationSettings dictation)
+    {
         if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
         {
             throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
         }
-        var instruction = mode.Instruction;
-        var primary = Route(endpoint, _settings.PolishModel, "", null, spokenLanguage: dictation.Language);
-        primary = primary with { Options = primary.Options with { CustomInstruction = instruction } };
+        PolishRoute Dressed(PolishRoute route) => CustomModes.Route(route, mode.Instruction);
+        var primary = Dressed(Route(endpoint, _settings.PolishModel, "", null, spokenLanguage: dictation.Language));
         var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
-            ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
+            ? Dressed(Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language))
             : null;
-        if (backup != null) backup = backup with { Options = backup.Options with { CustomInstruction = instruction } };
-        return await CustomModes.Run(body, primary, backup, onPartial, token);
+        return (primary, backup);
     }
 
     /// <summary>
@@ -2120,12 +2178,20 @@ public sealed partial class SessionController
     /// </summary>
     private void SpeculationChanged(string? transcript)
     {
-        // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
-        // Nor one an app profile's mode runs (WO-135).
-        if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask or RecordingMode.Custom
-            || _record?.IsCustom == true
-            || _dictationSettings is not { } dictation
-            || !(dictation.PolishEnabled || Mode == RecordingMode.Translate)) return;
+        if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask) return;
+        // A mode's, its key's or an app profile's (WO-144): its own request, as release would send it.
+        if (Mode == RecordingMode.Custom || _record?.IsCustom == true)
+        {
+            SpeculateMode(transcript);
+            return;
+        }
+        SpeculateCleanUp(transcript);
+    }
+
+    /// <summary>Starts cleaning up <paramref name="transcript"/> (or translating it, in translation mode) ahead of time; null: the speaker went on.</summary>
+    private void SpeculateCleanUp(string? transcript)
+    {
+        if (_dictationSettings is not { } dictation || !(dictation.PolishEnabled || Mode == RecordingMode.Translate)) return;
         // As the clean-up would be given it once the key is released (see Process).
         var upcoming = transcript is null ? null : LaidOutTranscript(transcript);
         if (upcoming != null && upcoming == _speculativePolish?.Layout) return;
@@ -2150,6 +2216,77 @@ public sealed partial class SessionController
     {
         if (_speculativePolish is not { } speculative) return;
         _speculativePolish = null;
+        if (speculative.Task.IsCompletedSuccessfully) _discardedPolishes.Add(speculative.Task.Result);
+        else speculative.Cancel.Cancel();
+    }
+
+    // MARK: - A mode ahead of time (WO-144)
+
+    /// <summary>
+    /// A mode's request on <c>Layout</c>'s body, started while recording with the very routes release sends it by
+    /// (<see cref="CustomRoutes"/>). <c>Key</c>: what it ran on and with, for <see cref="ModeSpeculation.Reuses"/>.
+    /// <c>Raw</c>: the transcript it was laid out from.
+    /// </summary>
+    private sealed record SpeculativeMode(string Raw, SpokenLayout.LaidOut Layout, ModeSpeculation Key, int Number, Stopwatch Started,
+                                          Task<SegmentedPolishResult> Task, CancellationTokenSource Cancel, PartialRelay Partials);
+
+    /// <summary>
+    /// Starts the recording's mode's request on <paramref name="transcript"/> ahead of time; null: the speaker went on. A
+    /// pause on the same transcript keeps the one out: one request per pause. Only a transcript short enough for one
+    /// request (as the clean-up's), with the clean-up model set up, and not while this month's spend is near the limit.
+    /// </summary>
+    private void SpeculateMode(string? transcript)
+    {
+        if (_dictationSettings is not { } dictation || _settings.CustomModeById(_record?.CustomModeId) is not { } custom)
+        {
+            DropSpeculativeMode();
+            return;
+        }
+        var upcoming = transcript is null ? null : LaidOutTranscript(transcript);
+        var key = upcoming is null ? null : new ModeSpeculation(upcoming.Text, custom.Id, custom.Instruction);
+        if (upcoming != null && key != null && _speculativeMode is { } running && running.Layout == upcoming
+            && ModeSpeculation.Reuses(running.Key, key)) return;
+        if (_speculativeMode != null && transcript is null) Note("mode request started ahead of time dropped (speaker went on)");
+        DropSpeculativeMode();
+        // A clean-up started when an earlier one failed (ModeSpeculationFailed) is of a transcript the speaker went on from.
+        if (_speculativePolish is { } stale && stale.Layout != upcoming) DropSpeculativePolish();
+        if (transcript is null || upcoming is null || key is null || string.IsNullOrWhiteSpace(upcoming.Body)
+            || SegmentedPolish.NeedsParts(upcoming.Body)
+            || !CustomModes.Speculates(UsageStore.Shared.MonthlySpend)
+            || _settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider)) return;
+        var number = ++_modeSpeculations;
+        var cancel = new CancellationTokenSource();
+        var partials = new PartialRelay();
+        var task = CustomAnswer(upcoming.Body, custom, dictation, partials.Send, cancel.Token);
+        // A failed or unusable answer starts the clean-up of the same transcript at once (on the UI thread); a dropped
+        // request's failure (usually its cancellation) is expected, and observed so it isn't reported.
+        _ = task.ContinueWith(t =>
+        {
+            _ = t.Exception;
+            if (t.IsCanceled || (t.IsFaulted && ApiException.From(t.Exception!.GetBaseException()).IsCancelled)) return;
+            if (t.IsFaulted || t.Result.Fallbacks.Count > 0) _dispatcher.TryEnqueue(() => ModeSpeculationFailed(number));
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        _speculativeMode = new SpeculativeMode(transcript, upcoming, key, number, Stopwatch.StartNew(), task, cancel, partials);
+        Note("mode request started ahead of time (speaker paused)");
+    }
+
+    /// <summary>
+    /// The mode's request started ahead of time as <paramref name="number"/> failed or can't be used: the clean-up of the
+    /// same transcript starts at once, ahead of time too, so the fallback at release takes it over instead of waiting for
+    /// a second request then. Only while that request is still the one out, and the clean-up is on.
+    /// </summary>
+    private void ModeSpeculationFailed(int number)
+    {
+        if (_speculativeMode is not { } speculative || speculative.Number != number) return;
+        Note("mode request started ahead of time failed → clean-up started at once");
+        SpeculateCleanUp(speculative.Raw);
+    }
+
+    /// <summary>Ends the mode's request started ahead of time: cancelled while it's out, billed once it's in.</summary>
+    private void DropSpeculativeMode()
+    {
+        if (_speculativeMode is not { } speculative) return;
+        _speculativeMode = null;
         if (speculative.Task.IsCompletedSuccessfully) _discardedPolishes.Add(speculative.Task.Result);
         else speculative.Cancel.Cancel();
     }
@@ -2192,6 +2329,7 @@ public sealed partial class SessionController
     /// </summary>
     private List<SegmentedPolishResult> TakeDiscardedPolishes()
     {
+        DropSpeculativeMode();
         DropSpeculativePolish();
         DropEarlyPolish();
         var discarded = _discardedPolishes.ToList();
@@ -2938,6 +3076,7 @@ public sealed partial class SessionController
         // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
         // there's nothing held, and this does nothing.
         if (AskCard.Restore()) Note("ask: follow-up ended with no answer — the earlier answer is back");
+        DropSpeculativeMode();
         DropSpeculativePolish();
         DropEarlyPolish();
         _session.Ended();

@@ -170,6 +170,10 @@ final class SessionController: ObservableObject {
     private let outputMute = OutputMute()
     /// A clean-up started before the key was released, on the transcript a speculative tail gave.
     private var speculativePolish: SpeculativePolish?
+    /// A mode's request started before the key was released (WO-144), on the transcript a speculative tail gave.
+    private var speculativeMode: SpeculativeMode?
+    /// Numbers the modes' requests started ahead of time, so a late failure is told from the one out now.
+    private var modeSpeculations = 0
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
     /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
@@ -481,7 +485,11 @@ final class SessionController: ObservableObject {
         }
         hud.model.badge = translation?.badge ?? (newMode == .command ? L("✎ 编辑", "✎ Edit") : profileMode.map { CustomModes.badge($0.name) })
         if newMode == .command { readSelection() }
-        if let raw = speculativePolish?.raw {
+        // A mode's request started ahead of time (WO-144) is the mode's: a translation or an edit takes the recording from
+        // it, and back to dictation it starts again with the mode.
+        if let raw = speculativePolish?.raw ?? speculativeMode?.raw {
+            if speculativeMode != nil { note("mode request started ahead of time dropped (mode switched)") }
+            dropSpeculativeMode()
             dropSpeculativePolish()
             // Never for an edit, which only starts once its instruction is complete.
             speculationChanged(raw)
@@ -1246,17 +1254,52 @@ final class SessionController: ObservableObject {
         var customFailed = record.isCustom && custom == nil
         if let custom, !layout.body.allSatisfy(\.isWhitespace) {
             stopCursorContextRead()
-            dropSpeculativePolish()
+            // WO-144: the mode's request started while the speaker paused, when it's for this very transcript, mode and
+            // instruction (see `ModeSpeculation.reuses`); otherwise it's dropped, and billed if it's in.
+            let released = ModeSpeculation(transcript: layout.text, modeID: custom.id, instruction: custom.instruction,
+                                           translation: translation?.id)
+            var adopted: SpeculativeMode?
+            if let speculative = speculativeMode {
+                if speculative.layout == layout, ModeSpeculation.reuses(speculated: speculative.key, released: released) {
+                    speculativeMode = nil
+                    adopted = speculative
+                } else {
+                    note("mode request started ahead of time dropped (the transcript, mode or instruction changed)")
+                    dropSpeculativeMode()
+                }
+            }
+            // A clean-up started when that request failed (see `modeSpeculationFailed`) stays for the fallback below, if
+            // it's of this transcript.
+            if let speculative = speculativePolish, speculative.layout != layout || speculative.translation != nil {
+                dropSpeculativePolish()
+            }
             dropEarlyPolish()
             // Saved while the request runs, so the transcript survives a crash.
             history.update(record)
             do {
-                let outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation,
+                var ahead = 0.0
+                let outcome: SegmentedPolishResult
+                if let adopted {
+                    // What it streams from now on moves this dictation's bar.
+                    adopted.partials.target = onPolishPartial(expected: layout.body)
+                    ahead = ProcessInfo.processInfo.systemUptime - adopted.startedAt
+                    let transcription = record.timing?.transcription ?? 0
+                    record.timing?.polishHeadStart = max(0, ahead - transcription)
+                    note(String(format: "mode request started ahead of time (%.2fs ago) taken over", ahead))
+                    let running = adopted.task
+                    outcome = try await withTaskCancellationHandler {
+                        try await running.value
+                    } onCancel: {
+                        running.cancel()
+                    }
+                } else {
+                    outcome = try await customAnswer(layout.body, mode: custom, dictation: dictation,
                                                      onPartial: onPolishPartial(expected: layout.body))
+                }
                 ledger.add(outcome)
                 if outcome.fallbacks.isEmpty {
                     polished = outcome
-                    noteTiming(of: outcome, ahead: 0, in: &record, what: "custom mode")
+                    noteTiming(of: outcome, ahead: ahead, in: &record, what: "custom mode")
                     text = outcome.text
                     record.polishedText = layout.around(outcome.text)
                     record.status = .done
@@ -1757,20 +1800,28 @@ final class SessionController: ObservableObject {
     /// style preferences go with it: the instruction is the speaker's own.
     private func customAnswer(_ body: String, mode: CustomMode, dictation: DictationSettings,
                               onPartial: (@Sendable (String) -> Void)? = nil) async throws -> SegmentedPolishResult {
+        let routes = try customRoutes(mode: mode, dictation: dictation)
+        return try await CustomModes.run(transcript: body, primary: routes.primary, backup: routes.backup, onPartial: onPartial)
+    }
+
+    /// The routes a mode's request goes by: the clean-up's model and its backup, in the dictation's language, with the
+    /// mode's instruction (`CustomModes.route`). The one function for every mode's request (WO-144): a dictation's at
+    /// release, the one started while the speaker paused, and a redo's, so a request taken over is the one release would
+    /// have sent. What else the request carries for `dictation` goes on in `dressed`, for both routes.
+    private func customRoutes(mode: CustomMode, dictation: DictationSettings) throws -> (primary: PolishRoute, backup: PolishRoute?) {
         guard let endpoint = settings.polishEndpoint, settings.isConfigured(settings.polishProvider) else {
             throw APIError.missingAPIKey(settings.polishProvider.displayName)
         }
-        let instruction = mode.instruction
-        var primary = route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
-                            spokenLanguage: dictation.language)
-        primary.options.customInstruction = instruction
-        let backup = settings.polishBackupEndpoint.map {
-            var backup = self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
-                                    spokenLanguage: dictation.language)
-            backup.options.customInstruction = instruction
-            return backup
+        func dressed(_ base: PolishRoute) -> PolishRoute {
+            CustomModes.route(base, instruction: mode.instruction)
         }
-        return try await CustomModes.run(transcript: body, primary: primary, backup: backup, onPartial: onPartial)
+        let primary = dressed(route(endpoint, model: settings.polishModel, instructions: "", translation: nil,
+                                    spokenLanguage: dictation.language))
+        let backup = settings.polishBackupEndpoint.map {
+            dressed(self.route($0, model: self.settings.polishBackupModel, instructions: "", translation: nil,
+                               spokenLanguage: dictation.language))
+        }
+        return (primary, backup)
     }
 
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can
@@ -1916,13 +1967,21 @@ final class SessionController: ObservableObject {
     }
 
     /// The pipeline has the whole transcript the recording would give if it ended now (the speaker paused), or no longer
-    /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), so the text
-    /// can be ready when the key is released.
+    /// has one (they went on). Starts cleaning that transcript up (or translating it, in translation mode), or running a
+    /// mode's request on it (WO-144), so the text can be ready when the key is released.
     private func speculationChanged(_ transcript: String?) {
-        // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
-        // Nor one an app profile's mode runs (WO-135).
-        guard state == .recording, mode != .command, mode != .ask, mode != .custom, record?.isCustom != true,
-              let dictation = dictationSettings, dictation.polishEnabled || mode == .translate else { return }
+        guard state == .recording, mode != .command, mode != .ask else { return }
+        // A mode's, its key's or an app profile's (WO-144): its own request, as release would send it.
+        if mode == .custom || record?.isCustom == true {
+            speculateMode(transcript)
+            return
+        }
+        speculateCleanUp(transcript)
+    }
+
+    /// Starts cleaning up `transcript` (or translating it, in translation mode) ahead of time; nil: the speaker went on.
+    private func speculateCleanUp(_ transcript: String?) {
+        guard let dictation = dictationSettings, dictation.polishEnabled || mode == .translate else { return }
         // As the clean-up would be given it once the key is released (see `process`).
         let next = transcript.map { laidOutTranscript($0) }
         if next != nil, next == speculativePolish?.layout { return }
@@ -1958,6 +2017,86 @@ final class SessionController: ObservableObject {
     private func dropSpeculativePolish() {
         guard let speculative = speculativePolish else { return }
         speculativePolish = nil
+        if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
+    }
+
+    // MARK: - A mode ahead of time (WO-144)
+
+    /// A mode's request on `layout`'s body, started while recording with the very routes release sends it by
+    /// (`customRoutes`). `key`: what it ran on and with, for `ModeSpeculation.reuses`. `raw`: the transcript it was laid
+    /// out from.
+    private struct SpeculativeMode {
+        let raw: String
+        let layout: SpokenLayout.LaidOut
+        let key: ModeSpeculation
+        let number: Int
+        let startedAt: TimeInterval
+        let task: Task<SegmentedPolishResult, Error>
+        let outcome: PolishOutcome
+        let partials: PartialRelay
+    }
+
+    /// Starts the recording's mode's request on `transcript` ahead of time; nil: the speaker went on. A pause on the same
+    /// transcript keeps the one out: one request per pause. Only a transcript short enough for one request (as the
+    /// clean-up's), with the clean-up model set up, and not while this month's spend is near the limit.
+    private func speculateMode(_ transcript: String?) {
+        guard let dictation = dictationSettings, let custom = settings.customMode(id: record?.customModeID) else {
+            dropSpeculativeMode()
+            return
+        }
+        let next = transcript.map { laidOutTranscript($0) }
+        let key = next.map { ModeSpeculation(transcript: $0.text, modeID: custom.id, instruction: custom.instruction) }
+        if let next, let key, let out = speculativeMode, out.layout == next,
+           ModeSpeculation.reuses(speculated: out.key, released: key) { return }
+        if speculativeMode != nil, transcript == nil { note("mode request started ahead of time dropped (speaker went on)") }
+        dropSpeculativeMode()
+        // A clean-up started when an earlier one failed (`modeSpeculationFailed`) is of a transcript the speaker went on from.
+        if let stale = speculativePolish, stale.layout != next { dropSpeculativePolish() }
+        guard let transcript, let upcoming = next, let key, !upcoming.body.allSatisfy(\.isWhitespace),
+              !SegmentedPolish.needsParts(upcoming.body),
+              CustomModes.speculates(spend: UsageStore.shared.monthlySpend),
+              settings.polishEndpoint != nil, settings.isConfigured(settings.polishProvider) else { return }
+        modeSpeculations += 1
+        let number = modeSpeculations
+        let outcome = PolishOutcome()
+        let partials = PartialRelay()
+        let body = upcoming.body
+        let task = Task { [weak self] () async throws -> SegmentedPolishResult in
+            guard let self else { throw APIError.cancelled }
+            do {
+                let result = try await self.customAnswer(body, mode: custom, dictation: dictation,
+                                                         onPartial: { partials.send($0) })
+                outcome.result = result
+                if !result.fallbacks.isEmpty {
+                    outcome.failed = true
+                    self.modeSpeculationFailed(number)
+                }
+                return result
+            } catch {
+                outcome.failed = true
+                if APIError.from(error) != .cancelled { self.modeSpeculationFailed(number) }
+                throw error
+            }
+        }
+        speculativeMode = SpeculativeMode(raw: transcript, layout: upcoming, key: key, number: number,
+                                          startedAt: ProcessInfo.processInfo.systemUptime, task: task, outcome: outcome,
+                                          partials: partials)
+        note("mode request started ahead of time (speaker paused)")
+    }
+
+    /// The mode's request started ahead of time as `number` failed or can't be used: the clean-up of the same transcript
+    /// starts at once, ahead of time too, so the fallback at release takes it over instead of waiting for a second
+    /// request then. Only while that request is still the one out, and the clean-up is on.
+    private func modeSpeculationFailed(_ number: Int) {
+        guard let speculative = speculativeMode, speculative.number == number else { return }
+        note("mode request started ahead of time failed → clean-up started at once")
+        speculateCleanUp(speculative.raw)
+    }
+
+    /// Ends the mode's request started ahead of time: cancelled while it's out, billed once it's in.
+    private func dropSpeculativeMode() {
+        guard let speculative = speculativeMode else { return }
+        speculativeMode = nil
         if let result = speculative.outcome.result { discardedPolishes.append(result) } else { speculative.task.cancel() }
     }
 
@@ -1997,6 +2136,7 @@ final class SessionController: ObservableObject {
     /// The clean-ups done ahead of time that this dictation won't use, for its costs: the one still held is dropped
     /// first, so it isn't left for `reset` to drop after the costs were written (and then lost).
     private func takeDiscardedPolishes() -> [SegmentedPolishResult] {
+        dropSpeculativeMode()
         dropSpeculativePolish()
         dropEarlyPolish()
         defer { discardedPolishes = [] }
@@ -2993,6 +3133,7 @@ final class SessionController: ObservableObject {
         // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
         // there's nothing held, and this does nothing.
         if askCard.restore() { note("ask: follow-up ended with no answer — the earlier answer is back") }
+        dropSpeculativeMode()
         dropSpeculativePolish()
         dropEarlyPolish()
         session.ended()

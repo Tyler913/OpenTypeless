@@ -136,6 +136,21 @@ public sealed class DictationRecord
     /// <summary>Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.</summary>
     [JsonIgnore] public bool IsRequest => IsCommand || IsAsk;
 
+    /// <summary>
+    /// Said with one of the speaker's own modes (WO-124, see <see cref="CustomModes"/>), "custom" as its mode: what went in
+    /// is the model's rewrite by the mode's instruction. It counts as a dictation, and is billed as a clean-up.
+    /// </summary>
+    [JsonIgnore] public bool IsCustom => CustomModes.IsCustom(Mode);
+
+    /// <summary>
+    /// The custom mode's name when it was said, which History shows on its chip and search finds; null for anything else.
+    /// Its instruction isn't kept here: a record names the mode only.
+    /// </summary>
+    [JsonPropertyName("customModeName")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CustomModeName { get; set; }
+
+    /// <summary>The custom mode's ID, so a retry runs the same mode again while it's there (and cleans up otherwise).</summary>
+    [JsonPropertyName("customModeID")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CustomModeId { get; set; }
+
     /// <summary>What the speaker said: cleaned up, or as transcribed. Word counts go by it, not by what snippets put in.</summary>
     [JsonIgnore] public string FinalText => PolishedText ?? RawText;
     /// <summary>What was (or would be) inserted: the final text with its snippets expanded.</summary>

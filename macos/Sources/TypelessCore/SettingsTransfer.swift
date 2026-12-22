@@ -41,6 +41,8 @@ public enum SettingsTransfer {
         "linksStartDictation": .bool, "vocabulary": .text,
         "learnedVocabulary": .list, "forgottenVocabulary": .list, "snippets": .list, "addedProviders": .list,
         "baseURLs": .table, "modelPrices": .table, "openRouterHosts": .table,
+        // WO-124: the speaker's own modes, and which key slot each is bound to (the keys are in `shortcuts`).
+        "customModes": .list, "customModeSlots": .table,
     ]
 
     /// Settings that only go to the platform that saved them: macOS keeps its hotkey as `hotkeyV2`, Windows as `hotkey`.
@@ -58,6 +60,9 @@ public enum SettingsTransfer {
         public var platform: String
         /// It was written on another platform, so the hotkey, shortcuts and app settings stay as they are.
         public var otherPlatform: Bool
+        /// How many of the file's custom modes were left out (WO-124): past `CustomModes.limit`, or not a mode. The ones
+        /// taken are in `values["customModes"]`, as `CustomModes.kept` keeps them.
+        public var droppedModes = 0
     }
 
     public enum ReadError: Error, Equatable {
@@ -98,7 +103,14 @@ public enum SettingsTransfer {
                 skipped.append(name)
             }
         }
-        return Plan(values: values, skipped: skipped.sorted(), platform: from, otherPlatform: otherPlatform)
+        var droppedModes = 0
+        if let list = values["customModes"] {
+            let read = CustomModes.decode(try? JSONSerialization.data(withJSONObject: list))
+            droppedModes = read.dropped
+            values["customModes"] = (try? JSONSerialization.jsonObject(with: CustomModes.encode(read.modes))) ?? [Any]()
+        }
+        return Plan(values: values, skipped: skipped.sorted(), platform: from, otherPlatform: otherPlatform,
+                    droppedModes: droppedModes)
     }
 
     /// Whether `value`, as JSONSerialization reads it, is of `kind`.

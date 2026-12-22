@@ -100,6 +100,9 @@ public partial class App : Application
         _hotkey.OnAskPress = _controller.AskPressed;
         _hotkey.OnAskRelease = _controller.AskReleased;
         _hotkey.OnAskOtherKey = _controller.AskOtherKeyPressed;
+        _hotkey.OnModePress = _controller.ModePressed;
+        _hotkey.OnModeRelease = _controller.ModeReleased;
+        _hotkey.OnModeOtherKey = _controller.ModeOtherKeyPressed;
         _hotkey.OnAction = action => _controller.Perform(action, _settings.Shortcut(action));
         _hotkey.Start();
 
@@ -204,7 +207,8 @@ public partial class App : Application
             var hotkey = _settings.Hotkey;
             if (_hotkey.Hotkey != hotkey) _hotkey.Hotkey = hotkey;
         }
-        if (e.PropertyName == nameof(AppSettings.Shortcuts)) _hotkey.Shortcuts = _settings.Shortcuts;
+        if (e.PropertyName is nameof(AppSettings.Shortcuts) or nameof(AppSettings.CustomModes) or nameof(AppSettings.CustomModeSlots) or "")
+            _hotkey.Shortcuts = _settings.Shortcuts;
         // Translation or command mode turned on or off, a chord changed, or the hotkey became one of a chord's keys.
         if (e.PropertyName is nameof(AppSettings.Hotkey) or nameof(AppSettings.TranslationEnabled) or nameof(AppSettings.TranslationLanguage)
             or nameof(AppSettings.TranslationOtherLanguage) or nameof(AppSettings.TranslationChord)

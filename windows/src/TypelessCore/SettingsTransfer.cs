@@ -58,6 +58,8 @@ public static class SettingsTransfer
         ["learnedVocabulary"] = Kind.List, ["forgottenVocabulary"] = Kind.List, ["snippets"] = Kind.List,
         ["addedProviders"] = Kind.List, ["baseURLs"] = Kind.Table, ["modelPrices"] = Kind.Table,
         ["openRouterHosts"] = Kind.Table,
+        // WO-124: the speaker's own modes, and which key slot each is bound to (the keys are in shortcuts).
+        ["customModes"] = Kind.List, ["customModeSlots"] = Kind.Table,
     };
 
     /// <summary>Settings that only go to the platform that saved them: Windows keeps its hotkey as <c>hotkey</c>, macOS as <c>hotkeyV2</c>.</summary>
@@ -71,8 +73,12 @@ public static class SettingsTransfer
     /// <param name="Skipped">Names in the file that aren't taken: unknown to this version, of the wrong kind, or another platform's own.</param>
     /// <param name="Platform">The platform the file was written on.</param>
     /// <param name="OtherPlatform">It was written on another platform, so the hotkey, shortcuts and app settings stay as they are.</param>
+    /// <param name="DroppedModes">
+    /// How many of the file's custom modes were left out (WO-124): past <see cref="CustomModes.Limit"/>, or not a mode. The
+    /// ones taken are in <c>Values["customModes"]</c>, as <see cref="CustomModes.Kept"/> keeps them.
+    /// </param>
     public sealed record Plan(IReadOnlyDictionary<string, JsonNode> Values, IReadOnlyList<string> Skipped, string Platform,
-                              bool OtherPlatform);
+                              bool OtherPlatform, int DroppedModes = 0);
 
     private static readonly JsonSerializerOptions FileJson = new()
     {
@@ -123,7 +129,14 @@ public static class SettingsTransfer
                 else skipped.Add(name);
             }
             skipped.Sort(StringComparer.Ordinal);
-            return new Plan(values, skipped, from, otherPlatform);
+            var droppedModes = 0;
+            if (values.TryGetValue("customModes", out var list))
+            {
+                var (modes, dropped) = CustomModes.Decode(list);
+                droppedModes = dropped;
+                values["customModes"] = CustomModes.Encode(modes);
+            }
+            return new Plan(values, skipped, from, otherPlatform, droppedModes);
         }
         catch (Exception error) when (error is JsonException or ArgumentException or InvalidOperationException)
         {

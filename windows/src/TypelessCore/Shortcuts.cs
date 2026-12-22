@@ -19,6 +19,17 @@ public enum ShortcutAction
     /// (<see cref="DictationSession.AskDown"/>) and ends it as they're let go of (<see cref="DictationSession.AskUp"/>).
     /// </summary>
     Ask,
+    /// <summary>
+    /// The six keys of the speaker's own modes (WO-124, see <see cref="CustomModes"/>), each bound to a mode in Settings by
+    /// its slot: held like Ask's, they record what's said, and on release it goes to the clean-up model with the mode's
+    /// instruction (<see cref="DictationSession.ModeDown"/>, <see cref="DictationSession.ModeUp"/>).
+    /// </summary>
+    CustomMode1,
+    CustomMode2,
+    CustomMode3,
+    CustomMode4,
+    CustomMode5,
+    CustomMode6,
 }
 
 public static class ShortcutActions
@@ -32,16 +43,50 @@ public static class ShortcutActions
         ShortcutAction.OpenScratchpad => "openScratchpad",
         ShortcutAction.UndoLastInsertion => "undoLastInsertion",
         ShortcutAction.Ask => "ask",
+        ShortcutAction.CustomMode1 => "mode1",
+        ShortcutAction.CustomMode2 => "mode2",
+        ShortcutAction.CustomMode3 => "mode3",
+        ShortcutAction.CustomMode4 => "mode4",
+        ShortcutAction.CustomMode5 => "mode5",
+        ShortcutAction.CustomMode6 => "mode6",
         _ => action.ToString(),
     };
 
+    /// <summary>The custom mode's slot this action is the key of, 1 to <see cref="CustomModes.Limit"/>; null for any other action.</summary>
+    public static int? CustomSlot(this ShortcutAction action) => action switch
+    {
+        ShortcutAction.CustomMode1 => 1,
+        ShortcutAction.CustomMode2 => 2,
+        ShortcutAction.CustomMode3 => 3,
+        ShortcutAction.CustomMode4 => 4,
+        ShortcutAction.CustomMode5 => 5,
+        ShortcutAction.CustomMode6 => 6,
+        _ => null,
+    };
+
+    /// <summary>The key of custom mode slot <paramref name="slot"/> (1 to 6); null for any other number.</summary>
+    public static ShortcutAction? CustomMode(int slot)
+    {
+        foreach (var action in All)
+        {
+            if (action.CustomSlot() == slot) return action;
+        }
+        return null;
+    }
+
+    /// <summary>Held like the dictation key rather than carried out as its keys go down: Ask's and a custom mode's.</summary>
+    public static bool IsHeld(this ShortcutAction action) => action.AllowsModifierOnly();
+
+    /// <summary>The actions listed under More shortcuts, carried out as their keys go down: every one but those held.</summary>
+    public static ShortcutAction[] OneShot => All.Where(action => !action.IsHeld()).ToArray();
+
     /// <summary>
-    /// Whether a modifier on its own can be this action's shortcut: only Ask's (WO-105), which is held like the dictation
-    /// key, so a combination made with it (Right Ctrl + C) is told apart as the dictation key's is
-    /// (<see cref="DictationSession.AskOtherKey"/>). The others fire as their keys go down, with every other shortcut that
-    /// uses the modifier.
+    /// Whether a modifier on its own can be this action's shortcut: Ask's (WO-105) and a custom mode's (WO-124), which are
+    /// held like the dictation key, so a combination made with one (Right Ctrl + C) is told apart as the dictation key's is
+    /// (<see cref="DictationSession.AskOtherKey"/>, <see cref="DictationSession.ModeOtherKey"/>). The others fire as their
+    /// keys go down, with every other shortcut that uses the modifier.
     /// </summary>
-    public static bool AllowsModifierOnly(this ShortcutAction action) => action == ShortcutAction.Ask;
+    public static bool AllowsModifierOnly(this ShortcutAction action) => action == ShortcutAction.Ask || action.CustomSlot() != null;
 
     public static ShortcutAction? Parse(string raw)
     {
@@ -100,6 +145,13 @@ public sealed class ShortcutMap
     {
         Chords = chords.Where(pair => !pair.Value.IsModifierOnly || pair.Key.AllowsModifierOnly())
                        .ToDictionary(pair => pair.Key, pair => pair.Value);
+        // Once, here: the hotkey monitor asks for them on every key, on the hook thread.
+        var keys = new Dictionary<int, int>();
+        foreach (var (action, chord) in Chords)
+        {
+            if (action.CustomSlot() is { } slot && chord.IsModifierOnly) keys[chord.KeyCode] = slot;
+        }
+        ModeModifierKeys = keys;
     }
 
     /// <summary>
@@ -108,6 +160,22 @@ public sealed class ShortcutMap
     /// </summary>
     public int? AskModifierKey =>
         Chords.TryGetValue(ShortcutAction.Ask, out var chord) && chord.IsModifierOnly ? chord.KeyCode : null;
+
+    /// <summary>
+    /// The custom modes' keys that are a modifier on its own (Right Alt…, WO-124), by key code, with their slot: read as
+    /// Ask's is. Empty when there are none.
+    /// </summary>
+    public IReadOnlyDictionary<int, int> ModeModifierKeys { get; }
+
+    /// <summary>The held action (Ask, or a custom mode) whose key is the modifier <paramref name="keyCode"/> on its own; null for none.</summary>
+    public ShortcutAction? HeldModifierAction(int keyCode)
+    {
+        foreach (var action in ShortcutActions.All)
+        {
+            if (action.IsHeld() && Chords.TryGetValue(action, out var chord) && chord.IsModifierOnly && chord.KeyCode == keyCode) return action;
+        }
+        return null;
+    }
 
     public bool IsEmpty => Chords.Count == 0;
 

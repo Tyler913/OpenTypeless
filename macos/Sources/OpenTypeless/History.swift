@@ -75,6 +75,15 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// Not run again from History (Re-transcribe, Redo, Paste last dictation): an edit of a selection, or a question.
     var isRequest: Bool { isCommand || isAsk }
 
+    /// Said with one of the speaker's own modes (WO-124, see `CustomModes`), "custom" as its `mode`: what went in is the
+    /// model's rewrite by the mode's instruction. It counts as a dictation (`HistoryKind`), and is billed as a clean-up.
+    var isCustom: Bool { CustomModes.isCustom(mode: mode) }
+    /// The custom mode's name when it was said, which History shows on its chip and search finds; nil for anything else.
+    /// Its instruction isn't kept here: it's in Settings, and a record names the mode only.
+    var customModeName: String?
+    /// The custom mode's `id`, so a retry runs the same mode again while it's there (and cleans up otherwise).
+    var customModeID: String?
+
     /// What a translation dictation is translated into; nil for plain dictation. A retry translates it again.
     var translation: TranslationTarget? {
         get { TranslationTarget(mode: mode, targetLanguage: targetLanguage) }

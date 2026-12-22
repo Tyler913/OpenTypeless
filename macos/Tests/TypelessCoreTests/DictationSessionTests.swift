@@ -15,9 +15,9 @@ import Testing
     /// One effect of every kind, by the name the cases know it by. Nothing switches a recording to a question, and Ask
     /// isn't carried out as an action (see `DictationSession.askDown`).
     private static let everyEffect: [SessionEffect] = [.startRecording, .finishRecording]
-        + RecordingMode.allCases.filter { $0 != .dictation && $0 != .ask }.map(SessionEffect.switchMode)
+        + RecordingMode.allCases.filter { $0 != .dictation && !$0.isHeldMode }.map(SessionEffect.switchMode)
         + [.cancel(silently: false), .cancel(silently: true), .keepCancelled, .pasteLastDropped]
-        + ShortcutAction.allCases.filter { $0 != .ask }.map(SessionEffect.perform)
+        + ShortcutAction.allCases.filter { !$0.isHeld }.map(SessionEffect.perform)
 
     /// Runs one step, and returns what was wrong with it (nothing, when it went as the case says).
     private func run(_ step: [String: Any], on session: inout DictationSession) throws -> [String] {
@@ -42,6 +42,9 @@ import Testing
         case "askUp": effects = session.askUp(at: time())
         case "askOtherKey": effects = session.askOtherKey(at: time())
         case "askRequested": effects = session.askRequested()
+        case "modeDown": effects = session.modeDown(step["slot"] as! Int)
+        case "modeUp": effects = session.modeUp(step["slot"] as! Int)
+        case "modeOtherKey": effects = session.modeOtherKey(step["slot"] as! Int, at: time())
         case "startRequested": effects = session.startRequested()
         case "selectionRefused": effects = session.selectionRefused(generation: step["generation"] as! Int)
         case "unlocked": returned = session.unlocked()
@@ -88,6 +91,8 @@ import Testing
             case "noPasteReason": (actual, wanted) = (session.noPasteReason.rawValue, value as! String)
             case "generation": (actual, wanted) = ("\(session.generation)", "\(value as! Int)")
             case "handsFree": (actual, wanted) = ("\(session.handsFree)", "\(value as! Bool)")
+            case "customSlot":
+                (actual, wanted) = (session.customSlot.map(String.init) ?? "none", (value as? Int).map(String.init) ?? "none")
             case "locked": (actual, wanted) = ("\(session.isLocked)", "\(value as! Bool)")
             case "byPaste": (actual, wanted) = ("\(session.deliversByPaste)", "\(value as! Bool)")
             case "pasteLast":

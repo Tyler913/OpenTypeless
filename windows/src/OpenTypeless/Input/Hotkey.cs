@@ -187,6 +187,8 @@ public static class ShortcutActionText
         ShortcutAction.OpenScratchpad => L("打开草稿本", "Open Scratchpad"),
         ShortcutAction.UndoLastInsertion => L("撤销上一次插入", "Undo last insertion"),
         ShortcutAction.Ask => L("提问", "Ask"),
+        // The slot's own name; Keys & modes shows the mode's (WO-124).
+        _ when action.CustomSlot() is { } slot => L($"自定义模式 {slot}", $"Custom mode {slot}"),
         _ => action.ToString(),
     };
 
@@ -200,6 +202,8 @@ public static class ShortcutActionText
                                               "Takes back the text that just went in, with the app's own Undo: within five minutes, in the same app, while it's unchanged"),
         ShortcutAction.Ask => L("按住说出问题，答案显示在胶囊上方，可插入、复制或存进草稿本；选中文字时问的是这段文字。不会自动插入",
                                 "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own"),
+        _ when action.CustomSlot() is not null => L("按住说话，松开后按这个模式的指令改写，插入到光标处",
+                                                    "Hold it and speak; on release it's rewritten as the mode's instruction asks and goes in at the cursor"),
         _ => "",
     };
 

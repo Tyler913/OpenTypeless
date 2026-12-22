@@ -105,6 +105,12 @@ import Testing
             #expect(plan.values.keys.sorted() == expected["values"] as! [String], "\(name)")
             #expect(plan.skipped == expected["skipped"] as! [String], "\(name)")
             #expect(plan.otherPlatform == expected["otherPlatform"] as! Bool, "\(name)")
+            // WO-124: the custom modes taken, by name, and how many were left out.
+            #expect(plan.droppedModes == (expected["droppedModes"] as? Int ?? 0), "\(name)")
+            if let keptModes = expected["keptModes"] as? [String] {
+                let taken = (plan.values["customModes"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
+                #expect(taken == keptModes, "\(name)")
+            }
         }
     }
 

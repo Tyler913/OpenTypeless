@@ -300,9 +300,9 @@ struct ShortcutPage: View {
     /// Makes `hotkey` the dictation key, unless an action's shortcut is the same keys (Ask's key may be a modifier on its
     /// own, WO-105): that action would never fire, and the reason is shown instead.
     private func setHotkey(_ hotkey: Hotkey) {
-        let map = settings.shortcutMap
+        let map = settings.recordedShortcutMap
         let taken = hotkey.isModifierOnly
-            ? (map.askModifierKey == hotkey.keyCode ? ShortcutAction.ask : nil)
+            ? map.heldModifierAction(hotkey.keyCode)
             : map.action(keyCode: hotkey.chord.keyCode, modifiers: hotkey.chord.modifiers)
         if let taken {
             recorder.message = ShortcutConflict.action(taken).message
@@ -325,7 +325,7 @@ struct ShortcutPage: View {
     }
 
     /// The actions under More shortcuts: every one but Ask, which is a mode of its own (WO-98).
-    private static let moreActions = ShortcutAction.allCases.filter { $0 != .ask }
+    private static let moreActions = ShortcutAction.oneShot
 
     // MARK: The modes (left, WO-105)
 
@@ -421,7 +421,7 @@ struct ShortcutPage: View {
                 guard presets.indices.contains(index) else { return }
                 actionRecorder.stop()
                 recordingAction = .ask
-                if let conflict = settings.shortcutMap.conflict(presets[index].chord, for: .ask, dictation: settings.hotkey.chord,
+                if let conflict = settings.recordedShortcutMap.conflict(presets[index].chord, for: .ask, dictation: settings.hotkey.chord,
                                                                 escapeKeyCode: 53) {
                     actionRecorder.message = conflict.message
                 } else {
@@ -545,7 +545,7 @@ struct ShortcutPage: View {
         // Ask's key may be a modifier on its own (WO-105), held like the dictation key; the others fire as they go down.
         actionRecorder.allowsModifierOnly = action.allowsModifierOnly
         actionRecorder.onRecorded = { recorded in
-            if let conflict = settings.shortcutMap.conflict(recorded.chord, for: action, dictation: settings.hotkey.chord,
+            if let conflict = settings.recordedShortcutMap.conflict(recorded.chord, for: action, dictation: settings.hotkey.chord,
                                                             escapeKeyCode: 53) {
                 actionRecorder.message = conflict.message
             } else {
@@ -563,6 +563,7 @@ struct ShortcutPage: View {
         case .openScratchpad: return "note.text"
         case .undoLastInsertion: return "arrow.uturn.backward"
         case .ask: return "questionmark.bubble"
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "sparkles"
         }
     }
 

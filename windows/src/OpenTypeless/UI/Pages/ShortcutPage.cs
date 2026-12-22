@@ -496,7 +496,7 @@ public sealed class ShortcutPage : PageBase
             if (index < 0 || index >= presets.Length || presets[index] == _settings.Shortcut(ShortcutAction.Ask)) return;
             _actionRecorder.Stop();
             _recordingAction = ShortcutAction.Ask;
-            if (_settings.Shortcuts.Conflict(presets[index].Chord, ShortcutAction.Ask, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)
+            if (_settings.RecordedShortcuts.Conflict(presets[index].Chord, ShortcutAction.Ask, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)
             {
                 _actionRecorder.Message = conflict.Message();
                 Render();
@@ -626,9 +626,9 @@ public sealed class ShortcutPage : PageBase
     /// </summary>
     private void SetHotkey(Hotkey hotkey)
     {
-        var shortcuts = _settings.Shortcuts;
+        var shortcuts = _settings.RecordedShortcuts;
         ShortcutAction? taken = hotkey.IsModifierOnly
-            ? shortcuts.AskModifierKey == hotkey.KeyCode ? (ShortcutAction?)ShortcutAction.Ask : null
+            ? shortcuts.HeldModifierAction(hotkey.KeyCode)
             : shortcuts.ActionFor(hotkey.Chord.KeyCode, hotkey.Chord.Modifiers);
         if (taken is { } action)
         {
@@ -655,7 +655,7 @@ public sealed class ShortcutPage : PageBase
                      "They work between dictations. Use a combination with Ctrl / Alt / Shift / Win (Alt + Shift + Z…) or F1–F24."),
         };
         // Every action but Ask, which is a mode of its own beside Start dictating (WO-98).
-        foreach (var action in ShortcutActions.All.Where(action => action != ShortcutAction.Ask)) actions.Body.Add(ActionRow(action));
+        foreach (var action in ShortcutActions.OneShot) actions.Body.Add(ActionRow(action));
         if (blocksAltGr)
         {
             actions.Body.Add(new CardRow
@@ -876,6 +876,7 @@ public sealed class ShortcutPage : PageBase
         // back is the font's own, and macOS's arrow.uturn.backward's shape.
         ShortcutAction.UndoLastInsertion => Glyphs.Enter,
         ShortcutAction.Ask => Glyphs.Help,
+        _ when action.CustomSlot() is not null => Glyphs.Sparkle,
         _ => Glyphs.Page,
     };
 
@@ -937,7 +938,7 @@ public sealed class ShortcutPage : PageBase
         _actionRecorder.AllowsModifierOnly = action.AllowsModifierOnly();
         _actionRecorder.OnRecorded = recorded =>
         {
-            if (_settings.Shortcuts.Conflict(recorded.Chord, action, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)
+            if (_settings.RecordedShortcuts.Conflict(recorded.Chord, action, _settings.Hotkey.Chord, Hotkey.VK_ESCAPE) is { } conflict)
             {
                 _actionRecorder.Message = conflict.Message();
                 Render();

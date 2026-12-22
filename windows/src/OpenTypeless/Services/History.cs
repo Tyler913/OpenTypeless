@@ -151,6 +151,12 @@ public sealed class DictationRecord
     /// <summary>The custom mode's ID, so a retry runs the same mode again while it's there (and cleans up otherwise).</summary>
     [JsonPropertyName("customModeID")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CustomModeId { get; set; }
 
+    /// <summary>
+    /// What went in before the last Redo replaced it (WO-136), kept so History can show it: the earlier version; null when
+    /// the record was never redone, or the redo gave the same text.
+    /// </summary>
+    [JsonPropertyName("redoneFrom")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? RedoneFrom { get; set; }
+
     /// <summary>What the speaker said: cleaned up, or as transcribed. Word counts go by it, not by what snippets put in.</summary>
     [JsonIgnore] public string FinalText => PolishedText ?? RawText;
     /// <summary>What was (or would be) inserted: the final text with its snippets expanded.</summary>

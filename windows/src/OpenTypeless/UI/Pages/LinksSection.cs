@@ -131,6 +131,9 @@ internal sealed class LinksSection
         AppLink.RedoLast { Choice: RedoChoice.Translate translate } =>
             // In the app's language, as the chord and the panel name it (WO-111: "… en anglais", not "en English").
             L($"把上一条翻译成{translate.Target.LocalizedName()}", $"Translate the last dictation into {translate.Target.LocalizedName()}"),
+        // WO-136: one of your modes, by its name or ID.
+        AppLink.RedoLast { Choice: RedoChoice.Mode mode } =>
+            L($"用“{mode.Id}”重新整理上一条", $"Redo the last dictation as “{mode.Id}”"),
         AppLink.Scratchpad => L("打开草稿本", "Open the Scratchpad"),
         AppLink.Settings => L("打开设置", "Open Settings"),
         _ => link,

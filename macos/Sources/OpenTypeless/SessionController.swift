@@ -2566,8 +2566,9 @@ final class SessionController: ObservableObject {
         redo(records[index], as: choice)
     }
 
-    /// Cleans up `saved`'s transcript again at another strength (`.off`: the transcript as it was said), or translates
-    /// it, with the settings it was dictated with (its app profile's, while that still exists). The result replaces the
+    /// Cleans up `saved`'s transcript again at another strength (`.off`: the transcript as it was said), translates it, or
+    /// runs it through one of the speaker's own modes (WO-136, the mode's own request as a dictation in it sends), with the
+    /// settings it was dictated with (its app profile's, while that still exists). The result replaces the
     /// entry's text in History and goes to the clipboard: never pasted, since the place it went may have moved on. Only
     /// the clean-up request is sent (and counted); the recording isn't transcribed again.
     func redo(_ saved: DictationRecord, as choice: RedoChoice) {
@@ -2581,6 +2582,10 @@ final class SessionController: ObservableObject {
             hud.show(.error(L("先在设置里选一个整理模型", "Choose a clean-up model in Settings first")), autoHideAfter: 3)
             return
         }
+        if choice.modeKey != nil, choice.customMode(in: settings.customModes) == nil {
+            hud.show(.error(Self.redoModeGone), autoHideAfter: 3)
+            return
+        }
         redoing = true
         note("redo \(saved.id) → \(choice)")
         Task { [weak self] in
@@ -2589,11 +2594,22 @@ final class SessionController: ObservableObject {
         }
     }
 
+    /// A redo as a mode that's been deleted or switched off since it was chosen.
+    private static var redoModeGone: String {
+        L("这个模式已删除或已关闭，记录没有改动", "That mode was deleted or is off — the entry is unchanged")
+    }
+
     private func runRedo(_ saved: DictationRecord, choice: RedoChoice) async {
         let layout = laidOutTranscript(saved.rawText)
         let dictation = settings.dictationSettings(profileID: saved.profileID, recommendation: saved.recommendation)
         var text = layout.body
         var result: SegmentedPolishResult?
+        // As a mode (WO-136): the one chosen, read again now. Its instruction is sent, never logged.
+        let redoMode = choice.customMode(in: settings.customModes)
+        if choice.modeKey != nil, redoMode == nil {
+            showRedoNotice(.error(Self.redoModeGone))
+            return
+        }
         if choice.usesCleanUpModel {
             if state == .idle {
                 hud.showWorking(polishes: true)
@@ -2607,6 +2623,8 @@ final class SessionController: ObservableObject {
                 case let .translate(target):
                     result = try await polish(layout.body, with: dictation, translation: target,
                                               dictatedLineBreaks: layout.dictatedBreaks)
+                case .mode:
+                    if let redoMode { result = try await customAnswer(layout.body, mode: redoMode, dictation: dictation) }
                 }
             } catch {
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
@@ -2620,26 +2638,39 @@ final class SessionController: ObservableObject {
             chargeRedo(&record, result)
             guard result.fallbacks.count < result.parts.count else {
                 history.update(record)
-                showRedoNotice(.error(choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
-                                                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
+                let modeName = redoMode?.name ?? ""
+                showRedoNotice(.error(redoMode != nil
+                    ? L("未能运行“\(modeName)”，记录没有改动", "Couldn't run “\(modeName)” — the entry is unchanged")
+                    : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
+                                           : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return
             }
             text = result.text
         }
+        // The text it had, kept as its earlier version (WO-136), as every redo keeps it.
+        let earlier = record.outputText
         // The vocabulary's pairs, as a dictation puts them in (see polishAndDeliver).
         let written = text
         text = VocabularyEntry.replace(text, pairs: settings.vocabularyReplacements).text
         record.polishedText = choice == .cleanUp(.off) ? nil : layout.around(text)
         record.translation = choice.translationTarget
-        // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
-        record.customModeName = nil
-        record.customModeID = nil
+        if let redoMode {
+            // Redone as a mode (WO-136), it's that mode's now: its chip shows, and a retry runs it again.
+            record.mode = CustomModes.recordMode
+            record.customModeName = redoMode.name
+            record.customModeID = redoMode.id
+        } else {
+            // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
+            record.customModeName = nil
+            record.customModeID = nil
+        }
         record.status = .done
         record.error = nil
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
         let expanded = SnippetExpander.expand(text, with: settings.snippets, variables: snippetVariables()).text
         let shown = record.polishedText == nil ? written : text
         record.insertedText = expanded.unicodeScalars.elementsEqual(shown.unicodeScalars) ? nil : layout.around(expanded)
+        if !earlier.unicodeScalars.elementsEqual(record.outputText.unicodeScalars) { record.redoneFrom = earlier }
         history.update(record)
         TextInserter.copyToClipboard(expanded)
         note("redo \(saved.id) → copied")

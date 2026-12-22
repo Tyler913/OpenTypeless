@@ -175,6 +175,8 @@ public static class UISnapshots
                     var (_, openingWidth, openingHeight) = SettingsSizes.First(size => size.Prefix == "default");
                     window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openingWidth * scale), (int)Math.Round(openingHeight * scale)));
                     await CaptureAppsMode(window, directory, language, sizes);
+                    // WO-156: a mode's Context row, at the size the window opens at too.
+                    await CaptureCustomModeContext(window, directory, language, sizes);
                 }
                 // WO-84: Ask and sync switched on, wide.
                 {
@@ -958,6 +960,47 @@ public static class UISnapshots
         finally
         {
             AppSettings.Shared.ShowSampleAppProfiles(SampleAppProfiles);
+        }
+    }
+
+    /// <summary>
+    /// The first line of the sample Email reply's instruction, its whole instruction in
+    /// <c>keys-custom-mode-context-&lt;lang&gt;.png</c> (WO-156), so the fold's rows under the box are in view.
+    /// </summary>
+    private const string ContextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off.";
+
+    /// <summary>
+    /// WO-156 (with <c>--history-long</c>, en-light-used): <c>keys-custom-mode-context-&lt;lang&gt;.png</c>, Keys &amp;
+    /// modes at the size the window opens at with the sample Email reply's fold open and its Context on "Selected text"
+    /// (WO-152), landed on its row as <c>keys-custom-mode-edit-&lt;lang&gt;.png</c> is. Its instruction is its first line
+    /// here, so the Context row under the box is in view. Nothing is saved. As macOS.
+    /// </summary>
+    private static async Task CaptureCustomModeContext(SettingsWindow window, string directory, AppLanguage language, List<string> log)
+    {
+        var settings = AppSettings.Shared;
+        var email = SampleModes[0] with { Instruction = ContextSampleInstruction, Context = ModeContext.Selection };
+        var restore = settings.ShowSnapshotModes([email, .. SampleModes.Skip(1)], SampleModeKeys);
+        ShortcutPage.OpenCustomInSnapshots = email.Name;
+        try
+        {
+            var scale = WindowHelpers.Scale(window.Hwnd);
+            var (_, openWidth, openHeight) = SettingsSizes.First(size => size.Prefix == "default");
+            // Away and back, so the page is built again with the modes shown, at this size.
+            window.Navigate(SettingsPage.Home);
+            window.AppWindow.Resize(new Windows.Graphics.SizeInt32((int)Math.Round(openWidth * scale), (int)Math.Round(openHeight * scale)));
+            await Task.Delay(300);
+            window.Land(new SettingsAnchor(SettingsPage.Keys, HomeModes.SectionTitle, email.Name));
+            await Task.Delay(1200);
+            var name = $"keys-custom-mode-context-{language.RawValue()}.png";
+            var scroller = Descendant<PageBase>((FrameworkElement)window.Content)?.Content as ScrollViewer;
+            log.Add($"{name}: window {window.AppWindow.Size.Width} × {window.AppWindow.Size.Height} px, "
+                    + $"scrolled to {scroller?.VerticalOffset ?? 0:0} of {scroller?.ScrollableHeight ?? 0:0} DIP");
+            await Capture((FrameworkElement)window.Content, Path.Combine(directory, name));
+        }
+        finally
+        {
+            ShortcutPage.OpenCustomInSnapshots = null;
+            restore();
         }
     }
 

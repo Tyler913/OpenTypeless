@@ -172,7 +172,7 @@ class SnapshotChecks(unittest.TestCase):
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
                           "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png",
-                          "history-redone-en.png", "apps-mode-en.png"})
+                          "history-redone-en.png", "apps-mode-en.png", "keys-custom-mode-context-en.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -183,7 +183,8 @@ class SnapshotChecks(unittest.TestCase):
         self.assertTrue(check(self.directory, "en", used=True))
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
                      "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
-                     "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png"):
+                     "history-custom-en.png", "narrow-en-history-list.png", "history-redone-en.png", "apps-mode-en.png",
+                     "keys-custom-mode-context-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -882,6 +883,19 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(check(self.directory, "en", used=True), [])
         picture("history-redone-en.png", width=960, height=660).save(self.directory / "history-redone-en.png")
         self.assertIn("history-redone-en.png: 960×660", " ".join(check(self.directory, "en", used=True)))
+
+    def test_mode_context_is_pictured_by_both_apps(self):
+        # WO-156: a mode's fold with its Context row (Selected text) in view, in en-light-used only, from both apps,
+        # with its instruction box and Context row in the ink check.
+        name = "keys-custom-mode-context-en.png"
+        self.assertIn(name, inventory("en", used=True))
+        for language in ("zh", "de"):
+            self.assertNotIn(f"keys-custom-mode-context-{language}.png", expected_files(language, used=True))
+        self.assertNotIn(name, expected_files("en"))
+        self.assertNotIn(name, expected_files("en", live=True, used=True))
+        self.assertIn(name, check_snapshots.INK_BANDS)
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            self.assertIn("keys-custom-mode-context-", (ROOT / path).read_text(), path)
 
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every

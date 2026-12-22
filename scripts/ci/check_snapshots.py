@@ -80,7 +80,7 @@ macOS writes a side clip's page or step in a fourth column (`scope=<page>`, WO-1
 than the picture's (`picture_scope`) isn't a clip.
 
 The ink check (WO-127, `--ink-gate`): a text drawn in a clear brush fits perfectly, so for the pictures whose text must
-be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box, a redone record's earlier versions) a band of the picture must have ink, at least
+be seen (INK_BANDS: the HUD's answers, the custom mode's instruction box and its Context row, a redone record's earlier versions) a band of the picture must have ink, at least
 INK_SHARE of its pixels INK_CONTRAST or more from the band's median grey. run_snapshots.py reports it always; with
 `--ink-gate` a blank band fails.
 """
@@ -218,6 +218,10 @@ HISTORY_REDONE_PICTURE = "history-redone-{language}.png"
 # Email reply (WO-135, WO-146: `apps-mode-<lang>.png`), in the same scenario: listed with the Apps page's pictures.
 APPS_MODE_PAGE = "apps"
 APPS_MODE_PICTURE = "apps-mode-{language}.png"
+# And Keys & modes at the size the window opens at with the sample Email reply's fold open, its Context on "Selected
+# text" (WO-152, WO-156: `keys-custom-mode-context-<lang>.png`), in the same scenario: listed with the page's custom-mode
+# pictures.
+CUSTOM_MODE_CONTEXT_PICTURE = "keys-custom-mode-context-{language}.png"
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
 # Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
@@ -313,6 +317,8 @@ def settings_pictures(language, page, live=False, used=False):
             names += [name.format(language=language) for name in CUSTOM_MODES_PICTURES]
             if language == "en":
                 names += list(CUSTOM_MODES_ENGLISH)
+            if has_history_long(language, live, used):
+                names.append(CUSTOM_MODE_CONTEXT_PICTURE.format(language=language))
     if not live and page == SYNC_KEPT_PAGE:
         names.append(f"{SYNC_KEPT_PICTURE}-{language}.png")
     if not live and page == SNIPPETS_PAGE:
@@ -1021,6 +1027,8 @@ INK_BANDS = {
     "hud-answer-long.png": ("the answer, between the question row and the buttons", (0.05, 0.20, 0.85, 0.78)),
     "hud-answer.png": ("the answer", (0.05, 0.40, 0.85, 0.70)),
     "keys-custom-mode-edit-en.png": ("the instruction box", (0.28, 0.66, 0.57, 0.79)),
+    # WO-156: the fold's short instruction box and, under it, the Context row with "Selected text" in its pop-up.
+    "keys-custom-mode-context-en.png": ("the instruction box and the Context row", (0.28, 0.58, 0.97, 0.95)),
     # WO-146: History's detail on the record redone twice, the two earlier versions under "Earlier versions · 2".
     "history-redone-en.png": ("the earlier versions", (0.42, 0.42, 0.88, 0.60)),
 }

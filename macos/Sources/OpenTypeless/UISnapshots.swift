@@ -184,6 +184,7 @@ enum UISnapshots {
                 try captureHistoryCustom(language: language, controller: controller, dir: dir)
                 try captureHistoryRedone(language: language, controller: controller, dir: dir)
                 try captureAppsMode(language: language, controller: controller, dir: dir)
+                try captureCustomModeContext(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -1007,6 +1008,29 @@ enum UISnapshots {
         apps.page = .apps
         try save(NSHostingView(rootView: settingsView(apps, controller: controller)), size: settingsOpening,
                  to: dir.appendingPathComponent("apps-mode-\(language.rawValue).png"))
+    }
+
+    /// The first line of the sample Email reply's instruction, its whole instruction in
+    /// `keys-custom-mode-context-<lang>.png` (WO-156), so the fold's rows under the box are in view.
+    static let contextSampleInstruction = "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off."
+
+    /// WO-156 (with `--history-long`, en-light-used): `keys-custom-mode-context-<lang>.png`, Keys & modes at the size the
+    /// window opens at with the sample Email reply's fold open and its Context on "Selected text" (WO-152), landed on its
+    /// row as `keys-custom-mode-edit-<lang>.png` is. Its instruction is its first line here, so the Context row under the
+    /// box is in view. Nothing is saved. As Windows.
+    private static func captureCustomModeContext(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        var email = sampleModes[0]
+        email.instruction = contextSampleInstruction
+        email.context = .selection
+        let restore = AppSettings.shared.showSnapshotModes([email] + Array(sampleModes.dropFirst()), keys: sampleModeKeys)
+        ModeRowMetrics.openCustomInSnapshots = email.name
+        defer {
+            ModeRowMetrics.openCustomInSnapshots = nil
+            restore()
+        }
+        try captureLanded(on: SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: email.name),
+                          controller: controller, size: settingsOpening,
+                          to: dir.appendingPathComponent("keys-custom-mode-context-\(language.rawValue).png"))
     }
 
     /// The sync row's folder and status in `general-sync-on-<lang>.png` (WO-84), in place of `FolderSync`'s: a folder

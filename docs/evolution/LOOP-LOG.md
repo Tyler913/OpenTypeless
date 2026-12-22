@@ -379,3 +379,28 @@ Merged with A's WO-118 self-test reverted, the three stale `onboarding-fr-4.png`
 screen; the other HUD pictures unchanged), and the macOS Scratchpad snapshot fallback at the new sidebar width.
 
 Version: **3.18.0** (new feature: your own modes; UI fixes).
+
+## 3.19.0: A mode per app, redo as a mode, and judge 17b fixes
+
+3.18.0 merged as PR 121 (Dec 22). Before it merged, CI timing failures on the en-US leg loosened three test limits
+(RaceBilling, CleanupDiff, WriteQueue); WO-129 takes those back. Judge 17b scored 3.18.0 at macOS 9.27 / Windows 8.98
+(`reviews/round-17b-judge.md`, orders in `work-orders/round-21.md`). Batches A, B and C ship together as one release.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-126 | macOS side check back on, scoped to the page or onboarding step in each picture and to texts laid out for it | fix (CI) |
+| WO-127 | Every squeezed and clipped line needs an allowance, stale allowances are listed, and an ink check fails pictures whose text area is empty (both apps) | fix (CI) |
+| WO-128 | The perf build compiles only TypelessCore and the budgets (`macos/PerfBench`); timeout back to 6 minutes | fix (CI) |
+| WO-129 | Timing tests run outside the coverage run with their original limits; `WriteQueue.Flush` writes on its caller's thread instead of waiting on the pool | fix |
+| WO-130 | Windows: a long Ask answer is drawn again (the fade is two overlays, not a text brush) | fix (regression) |
+| WO-131 | Windows multi-line boxes keep their line breaks (`AcceptsReturn` before `Text`); opening a fold never saves; a Linux guard test | fix (data) |
+| WO-132 | Home's mode grid spans the column, up to 4 equal columns, full rows first | UI |
+| WO-133 | "Your modes · N of 6" is its own section; Keys & modes columns balance; highlights include the icon; the macOS instruction editor fades at its edges | UI |
+| WO-134 | The HUD badge cuts at a word ("Förmliche…"); Windows onboarding's gesture lines use the card's width | fix |
+| WO-135 | A mode per app: Apps › an app › Mode runs one of your modes on the dictation key in that app | feature |
+| WO-136 | Redo a past dictation as one of your modes (History and panel menus, `redo-last?mode=`); every redo keeps the text it replaced | feature |
+
+Merged with `MultilineTextBoxTests`' AppsPage exception removed (WO-135 fixes it) and the ink gate on for Windows too.
+A's WO-126 self-test stays in for the first run to prove the side check, and is reverted before the merge.
+
+Version: **3.19.0** (new features: a mode per app, redo as a mode; UI fixes).

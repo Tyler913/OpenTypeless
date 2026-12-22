@@ -95,10 +95,9 @@ jobs:
           # WO-91: the previous run's cut lines (the base branch's folder on ci-screenshots); a text cut off or broken
           # inside a word that they didn't have fails the step, unless scripts/ci/trim-allow.txt allows it. Every
           # squeezed or clipped line fails unless it's allowed there, whether the baseline has it or not (WO-127).
-          # WO-127's ink check only reports here (no --ink-gate): the long answer is blank until WO-130 is in, and the
-          # merge that brings it turns the gate on.
+          # WO-127's ink check fails the step here too (--ink-gate), now that WO-130 draws the long answer again.
           python ../scripts/ci/trim_baseline.py "$env:RUNNER_TEMP/trim-baseline" windows
-          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline"
+          python ../scripts/ci/run_snapshots.py $exe "$env:RUNNER_TEMP/snapshots" --baseline "$env:RUNNER_TEMP/trim-baseline" --ink-gate
           if ($LASTEXITCODE) { throw 'Native UI rendering smoke test failed' }
 
       # A minute of synthetic speech through the portable ZIP's OpenTypeless.Cli.exe (--transcribe-file --realtime)

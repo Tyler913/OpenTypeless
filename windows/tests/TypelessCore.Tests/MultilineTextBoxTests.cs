@@ -14,7 +14,6 @@ public class MultilineTextBoxTests
     /// <summary>Files known to break the rule, each with the order that fixes it. The merge removes the entry.</summary>
     private static readonly Dictionary<string, string> KnownExceptions = new(StringComparer.Ordinal)
     {
-        ["UI/Pages/AppsPage.cs"] = "WO-135 fixes it",
     };
 
     private static readonly Regex TextAssignment = new(@"(?<![A-Za-z0-9_.])Text\s*=(?!=)", RegexOptions.Compiled);

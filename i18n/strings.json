@@ -9106,5 +9106,41 @@
     "ru": "Продолжение · вопрос {0}",
     "fr": "Suite · question {0}",
     "de": "Nachfrage · Frage {0}"
+  },
+  "1 question": {
+    "ja": "1 件の質問",
+    "ko": "질문 1개",
+    "es": "1 pregunta",
+    "pt": "1 pergunta",
+    "ru": "1 вопрос",
+    "fr": "1 question",
+    "de": "1 Frage"
+  },
+  "{0} questions": {
+    "ja": "{0} 件の質問",
+    "ko": "질문 {0}개",
+    "es": "{0} preguntas",
+    "pt": "{0} perguntas",
+    "ru": "Вопросов: {0}",
+    "fr": "{0} questions",
+    "de": "{0} Fragen"
+  },
+  "Copy question": {
+    "ja": "質問をコピー",
+    "ko": "질문 복사",
+    "es": "Copiar pregunta",
+    "pt": "Copiar pergunta",
+    "ru": "Копировать вопрос",
+    "fr": "Copier la question",
+    "de": "Frage kopieren"
+  },
+  "Show the first question": {
+    "ja": "最初の質問を表示",
+    "ko": "첫 질문 보기",
+    "es": "Mostrar la primera pregunta",
+    "pt": "Mostrar a primeira pergunta",
+    "ru": "Показать первый вопрос",
+    "fr": "Afficher la première question",
+    "de": "Erste Frage anzeigen"
   }
 }

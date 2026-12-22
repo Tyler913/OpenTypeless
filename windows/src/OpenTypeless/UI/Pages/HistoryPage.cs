@@ -361,7 +361,7 @@ public sealed class HistoryPage : PageBase
     private void UpdateSubtitle()
     {
         var count = _history.Records.Count;
-        _storage.Text = count > 0 ? $"{CountLine(count)} · {_size}" : _size;
+        _storage.Text = count > 0 ? $"{CountLine(_history.Records)} · {_size}" : _size;
         FitFooter();
     }
 
@@ -370,6 +370,26 @@ public sealed class HistoryPage : PageBase
     {
         var n = UsageFormat.Count(count);
         return count == 1 ? L("1 条听写", "1 dictation") : L($"{n} 条听写", $"{n} dictations");
+    }
+
+    /// <summary>"1 question", "3 questions", in the app's numbers.</summary>
+    internal static string QuestionCountLine(int count)
+    {
+        var n = UsageFormat.Count(count);
+        return count == 1 ? L("1 个问题", "1 question") : L($"{n} 个问题", $"{n} questions");
+    }
+
+    /// <summary>
+    /// The foot's count, each kind apart (WO-97): "6 dictations · 1 question", or one kind alone ("7 dictations",
+    /// "2 questions"). A question isn't counted as a dictation. As macOS.
+    /// </summary>
+    internal static string CountLine(IReadOnlyCollection<DictationRecord> records)
+    {
+        var questions = records.Count(r => r.IsAsk);
+        var dictations = records.Count - questions;
+        if (questions == 0) return CountLine(dictations);
+        if (dictations == 0) return QuestionCountLine(questions);
+        return CountLine(dictations) + " · " + QuestionCountLine(questions);
     }
 
     /// <summary>Transcribe File…: the head's action, and the empty page's.</summary>
@@ -823,7 +843,8 @@ public sealed class HistoryPage : PageBase
                     e.Handled = true;
                     break;
                 case Windows.System.VirtualKey.C when control:
-                    if (selected.OutputText.Length > 0) TextInserter.CopyToClipboard(selected.OutputText);
+                    // A question's answer (WO-97): what the bar's Copy copies too.
+                    if (selected.CopiedText.Length > 0) TextInserter.CopyToClipboard(selected.CopiedText);
                     e.Handled = true;
                     break;
                 case Windows.System.VirtualKey.Space when !control:
@@ -947,6 +968,29 @@ public sealed class HistoryPage : PageBase
     {
         _undoNote.Message = UndoMessage;
         _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Selects the record <paramref name="id"/> and shows it: a follow-up's chip selects the conversation's first question
+    /// (WO-97). A record the search hides clears the search first, so it shows.
+    /// </summary>
+    private void SelectRecord(string id)
+    {
+        if (_history.Records.All(r => r.Id != id)) return;
+        _selection = id;
+        if (_matches is { } matches && !matches.Contains(id))
+        {
+            _searchDelay.Stop();
+            _searchGeneration++;
+            _search.Text = "";
+            _matches = null;
+            Render();
+        }
+        else
+        {
+            SelectAndShow(Filtered);
+        }
+        if (_list.SelectedItem is { } item) _list.ScrollIntoView(item);
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1899,6 +1943,8 @@ public sealed class HistoryPage : PageBase
         // translation or an edit, the app profile it was made with and the recommended strength that applied, if any,
         // and "On-device (offline)" when the network was down for some of it.
         var chips = new List<(string Text, string Glyph)> { (Formatting.DurationLabel(record.Duration), Glyphs.Timer) };
+        // A follow-up's "Follow-up to: …" chip opens the conversation's first question (WO-97).
+        string? followUpChip = null, followUpTarget = null;
         var words = WordCount.Count(record.FinalText);
         if (words > 0) chips.Add((L($"{UsageFormat.Count(words)} 字", $"{UsageFormat.Count(words)} words"), Glyphs.Paragraph));
         if (record.Cost is { } cost) chips.Add((UsageFormat.Money(cost), Glyphs.Money));
@@ -1918,8 +1964,13 @@ public sealed class HistoryPage : PageBase
             {
                 if (_history.Records.FirstOrDefault(r => r.Id == thread) is { } first)
                 {
-                    var question = first.RawText.Length > 40 ? first.RawText[..40] + "…" : first.RawText;
-                    chips.Add((L($"追问：{question}", $"Follow-up to: {question}"), Glyphs.Message));
+                    // Cut by text element, as macOS counts characters (WO-97): an emoji is never split.
+                    var question = TextMetrics.CharacterCount(first.RawText) > 40
+                        ? new System.Globalization.StringInfo(first.RawText).SubstringByTextElements(0, 40) + "…"
+                        : first.RawText;
+                    followUpChip = L($"追问：{question}", $"Follow-up to: {question}");
+                    followUpTarget = first.Id;
+                    chips.Add((followUpChip, Glyphs.Message));
                 }
                 else
                 {
@@ -2002,7 +2053,23 @@ public sealed class HistoryPage : PageBase
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             var fact = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
             fact.VerticalAlignment = VerticalAlignment.Center;
-            facts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } });
+            var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } };
+            if (followUpTarget is { } target && ReferenceEquals(text, followUpChip))
+            {
+                // A link to the conversation's first question (WO-97): underlined, a hand over it, selected on a click.
+                fact.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+                var link = new HyperlinkButton
+                {
+                    Content = chip, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Foreground = Sheet.SecondaryBrush,
+                };
+                ToolTipService.SetToolTip(link, L("显示第一个问题", "Show the first question"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, text);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, L("显示第一个问题", "Show the first question"));
+                link.Click += (_, _) => SelectRecord(target);
+                facts.Children.Add(link);
+                continue;
+            }
+            facts.Children.Add(chip);
         }
         var header = new Grid
         {
@@ -2079,10 +2146,12 @@ public sealed class HistoryPage : PageBase
                 heading.VerticalAlignment = VerticalAlignment.Center;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
                 answerHeader.Children.Add(heading);
-                var copyAnswer = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(answer));
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyAnswer, L("复制答案", "Copy answer"));
-                Grid.SetColumn(copyAnswer, 1);
-                answerHeader.Children.Add(copyAnswer);
+                // A link that copies the question (WO-97): the bar's Copy and Ctrl+C copy the answer as it came.
+                var question = record.OutputText;
+                var copyQuestion = Sheet.Link(L("复制问题", "Copy question"), () => TextInserter.CopyToClipboard(question));
+                copyQuestion.IsEnabled = question.Length > 0;
+                Grid.SetColumn(copyQuestion, 1);
+                answerHeader.Children.Add(copyQuestion);
                 answered.Children.Add(answerHeader);
                 // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on
                 // the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy
@@ -2126,13 +2195,15 @@ public sealed class HistoryPage : PageBase
         var copying = false;
         var room = 0.0;
         var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
-        var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: null, out var copyContent);
-        var copy = new Button { Content = copyContent, IsEnabled = record.OutputText.Length > 0 };
+        // On a question it copies the answer (WO-97), and its tooltip says so.
+        var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: record.CopiesAnswer ? L("复制答案", "Copy answer") : null,
+                                        out var copyContent);
+        var copy = new Button { Content = copyContent, IsEnabled = record.CopiedText.Length > 0 };
         FloatingActionBar.Quiet(copy);
         copyAction.Attach(copy);
         copy.Click += async (_, _) =>
         {
-            TextInserter.CopyToClipboard(record.OutputText);
+            TextInserter.CopyToClipboard(record.CopiedText);
             copying = true;
             copyAction.Rename(L("已复制", "Copied"));
             Ui.SetGlyph(copyIcon, Glyphs.CheckMark);

@@ -144,6 +144,13 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var finalText: String { polishedText ?? rawText }
     /// What was (or would be) inserted: the final text with its snippets expanded.
     var outputText: String { insertedText ?? finalText }
+    /// What Copy, ⌘C and a drag take (WO-97): a question's answer, when it has one; anything else's `outputText`.
+    var copiedText: String {
+        if isAsk, let answer, !answer.isEmpty { return answer }
+        return outputText
+    }
+    /// Whether Copy takes the answer, not the text shown first (the question).
+    var copiesAnswer: Bool { isAsk && !(answer ?? "").isEmpty }
 
     /// Transcribed from a file rather than dictated: never pasted, and not in the Home page's dictation totals.
     var isFile: Bool { source == .file }

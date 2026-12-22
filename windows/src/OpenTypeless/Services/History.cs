@@ -140,6 +140,10 @@ public sealed class DictationRecord
     [JsonIgnore] public string FinalText => PolishedText ?? RawText;
     /// <summary>What was (or would be) inserted: the final text with its snippets expanded.</summary>
     [JsonIgnore] public string OutputText => InsertedText ?? FinalText;
+    /// <summary>What Copy and Ctrl+C take (WO-97): a question's answer, when it has one; anything else's <see cref="OutputText"/>.</summary>
+    [JsonIgnore] public string CopiedText => CopiesAnswer ? Answer! : OutputText;
+    /// <summary>Whether Copy takes the answer, not the text shown first (the question).</summary>
+    [JsonIgnore] public bool CopiesAnswer => IsAsk && !string.IsNullOrEmpty(Answer);
 
     /// <summary>Transcribed from a file rather than dictated: never pasted, and not in the Home page's dictation totals.</summary>
     [JsonIgnore] public bool IsFile => Source == RecordSource.File;

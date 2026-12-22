@@ -310,6 +310,19 @@ public static class CustomModes
     }
 }
 
+/// <summary>What became of a mode's request started while the speaker paused, as release finds it (WO-148, <see cref="ModeSpeculation.Adopts"/>). As macOS'.</summary>
+public enum SpeculationState
+{
+    /// <summary>Still out.</summary>
+    Running,
+    /// <summary>An answer came back, usable or not.</summary>
+    Answered,
+    /// <summary>It threw an error (a timeout, a 429, a dropped connection): not a cancel.</summary>
+    Errored,
+    /// <summary>It was cancelled.</summary>
+    Cancelled,
+}
+
 /// <summary>
 /// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
 /// runs on and with. <see cref="Reuses"/> says whether release takes the one started over or drops it. As macOS'.
@@ -330,4 +343,38 @@ public sealed record ModeSpeculation(string Transcript, string? ModeId, string I
         && speculated.Translation == null && released.Translation == null
         && string.Equals(speculated.Transcript, released.Transcript, StringComparison.Ordinal)
         && string.Equals(speculated.Instruction, released.Instruction, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether release takes over the request <paramref name="speculated"/> started, in <paramref name="state"/> (WO-148):
+    /// when it <see cref="Reuses"/> it and the request is still out or has answered (usable or not: the same request would
+    /// most likely answer the same). One that threw an error (a first-token timeout, a 429) is dropped, with nothing to
+    /// bill, and the mode is sent again; so is one that was cancelled.
+    /// </summary>
+    public static bool Adopts(ModeSpeculation speculated, ModeSpeculation released, SpeculationState state) =>
+        (state is SpeculationState.Running or SpeculationState.Answered) && Reuses(speculated, released);
+
+    /// <summary>
+    /// The state of a mode's request started ahead of time, from its task (WO-148): answered once it has a result, errored
+    /// when it threw anything but a cancel, cancelled when it was cancelled (or threw a cancel), running otherwise.
+    /// </summary>
+    public static SpeculationState StateOf(Task task)
+    {
+        if (task.IsCompletedSuccessfully) return SpeculationState.Answered;
+        if (task.IsCanceled) return SpeculationState.Cancelled;
+        if (task.IsFaulted)
+        {
+            var error = task.Exception?.GetBaseException();
+            return error != null && ApiException.From(error).IsCancelled ? SpeculationState.Cancelled : SpeculationState.Errored;
+        }
+        return SpeculationState.Running;
+    }
+
+    /// <summary>The state's name, the same as on macOS.</summary>
+    public static string RawValue(SpeculationState state) => state switch
+    {
+        SpeculationState.Running => "running",
+        SpeculationState.Answered => "answered",
+        SpeculationState.Errored => "errored",
+        _ => "cancelled",
+    };
 }

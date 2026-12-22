@@ -7,6 +7,8 @@ import Testing
 final class ProfileModeServer: URLProtocol {
     nonisolated(unsafe) static var text = "ok"
     nonisolated(unsafe) static var systems: [String] = []
+    /// How many requests from now on are refused (a 401, which isn't asked again) before it answers (WO-148).
+    nonisolated(unsafe) static var failures = 0
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -27,9 +29,18 @@ final class ProfileModeServer: URLProtocol {
         }
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         let system = (json["messages"] as? [[String: Any]])?.first { $0["role"] as? String == "system" }?["content"] as? String
-        let answer = Self.lock.withLock { () -> String in
+        let (answer, refused) = Self.lock.withLock { () -> (String, Bool) in
             Self.systems.append(system ?? "")
-            return Self.text
+            guard Self.failures > 0 else { return (Self.text, false) }
+            Self.failures -= 1
+            return (Self.text, true)
+        }
+        if refused {
+            let response = HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data("{\"error\":{\"message\":\"refused\"}}".utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
         }
         let escaped = answer.replacingOccurrences(of: "\"", with: "\\\"")
         let data = Data("data: {\"choices\":[{\"delta\":{\"content\":\"\(escaped)\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n".utf8)
@@ -39,9 +50,10 @@ final class ProfileModeServer: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    static func reset(text: String) {
+    static func reset(text: String, failures: Int = 0) {
         lock.withLock {
             self.text = text
+            self.failures = failures
             systems = []
         }
     }
@@ -134,6 +146,34 @@ final class ProfileModeServer: URLProtocol {
         var went = at
         went.transcript += " and friday"
         #expect(!ModeSpeculation.reuses(speculated: at, released: went))
+    }
+
+    /// WO-148: the mode's request started at the pause failed (a 401 here, as a first-token timeout or a 429 would): release
+    /// doesn't take it over, though the transcript, mode and instruction are the same, and sends the mode again. The mode is
+    /// sent twice, and the text is the second answer.
+    @Test func anErroredRequestAheadIsSentAgain() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.", failures: 1)
+        let route = CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction)
+        let at = ModeSpeculation(transcript: Self.transcript, modeID: Self.email.id, instruction: Self.email.instruction)
+        var state = SpeculationState.running
+        do {
+            _ = try await CustomModes.run(transcript: Self.transcript, primary: route, backup: nil)
+            Issue.record("the request at the pause should have failed")
+        } catch {
+            state = APIError.from(error) == .cancelled ? .cancelled : .errored
+        }
+        #expect(state == .errored)
+        #expect(ModeSpeculation.reuses(speculated: at, released: at))
+        #expect(!ModeSpeculation.adopts(speculated: at, released: at, state: state))
+        let released = try await CustomModes.run(transcript: Self.transcript, primary: route, backup: nil)
+        #expect(released.text == "Hi Sam, the meeting has moved to Thursday.")
+        let messages = ProfileModeServer.systemMessages
+        #expect(messages.count == 2)
+        #expect(messages.first == messages.last)
+        // Still out, or answered: taken over.
+        #expect(ModeSpeculation.adopts(speculated: at, released: at, state: .answered))
+        #expect(ModeSpeculation.adopts(speculated: at, released: at, state: .running))
+        #expect(!ModeSpeculation.adopts(speculated: at, released: at, state: .cancelled))
     }
 
     /// WO-141 at the merge: the app's own preferences ride on `CustomModes.route`, after the instruction, and a profile

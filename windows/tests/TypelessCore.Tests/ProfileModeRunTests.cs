@@ -21,6 +21,13 @@ public class ProfileModeRunTests
     {
         public string Text { get; set; } = "ok";
         private readonly List<string> _system = new();
+        private int _failures;
+
+        /// <summary>How many requests from now on are refused (a 401, which isn't asked again) before it answers (WO-148).</summary>
+        public int Failures
+        {
+            set { lock (_system) _failures = value; }
+        }
 
         public List<string> SystemMessages
         {
@@ -32,7 +39,23 @@ public class ProfileModeRunTests
             var body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
             var messages = JsonNode.Parse(body)?["messages"]?.AsArray();
             var system = messages?.FirstOrDefault(m => (string?)m?["role"] == "system");
-            lock (_system) _system.Add((string?)system?["content"] ?? "");
+            var refused = false;
+            lock (_system)
+            {
+                _system.Add((string?)system?["content"] ?? "");
+                if (_failures > 0)
+                {
+                    _failures--;
+                    refused = true;
+                }
+            }
+            if (refused)
+            {
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                {
+                    Content = new ByteArrayContent(Encoding.UTF8.GetBytes("{\"error\":{\"message\":\"refused\"}}")), RequestMessage = request,
+                };
+            }
             var data = "data: {\"choices\":[{\"delta\":{\"content\":" + JsonSerializer.Serialize(Text) + "},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n";
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(data)), RequestMessage = request };
         }
@@ -109,6 +132,36 @@ public class ProfileModeRunTests
         var at = new ModeSpeculation(Transcript, Email.Id, Email.Instruction);
         Assert.True(ModeSpeculation.Reuses(at, at with { }));
         Assert.False(ModeSpeculation.Reuses(at, at with { Transcript = Transcript + " and friday" }));
+    }
+
+    /// <summary>
+    /// WO-148: the mode's request started at the pause failed (a 401 here, as a first-token timeout or a 429 would): release
+    /// doesn't take it over, though the transcript, mode and instruction are the same, and sends the mode again. The mode
+    /// is sent twice, and the text is the second answer.
+    /// </summary>
+    [Fact]
+    public async Task AnErroredRequestAheadIsSentAgain()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday.", Failures = 1 };
+        var route = CustomModes.Route(server.Route(), Email.Instruction);
+        var at = new ModeSpeculation(Transcript, Email.Id, Email.Instruction);
+        var speculated = CustomModes.Run(Transcript, route, null);
+        await Assert.ThrowsAnyAsync<Exception>(() => speculated);
+        var state = ModeSpeculation.StateOf(speculated);
+        Assert.Equal(SpeculationState.Errored, state);
+        Assert.True(ModeSpeculation.Reuses(at, at with { }));
+        Assert.False(ModeSpeculation.Adopts(at, at with { }, state));
+        var released = await CustomModes.Run(Transcript, route, null);
+        Assert.Equal("Hi Sam, the meeting has moved to Thursday.", released.Text);
+        var messages = server.SystemMessages;
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(messages[0], messages[1]);
+        // Still out, or answered: taken over. A cancel isn't an error, but isn't taken over either.
+        Assert.Equal(SpeculationState.Running, ModeSpeculation.StateOf(new TaskCompletionSource<SegmentedPolishResult>().Task));
+        Assert.Equal(SpeculationState.Answered, ModeSpeculation.StateOf(Task.FromResult(released)));
+        Assert.Equal(SpeculationState.Cancelled, ModeSpeculation.StateOf(Task.FromCanceled<SegmentedPolishResult>(new CancellationToken(true))));
+        Assert.Equal(SpeculationState.Cancelled, ModeSpeculation.StateOf(Task.FromException<SegmentedPolishResult>(ApiException.Cancelled())));
+        Assert.True(ModeSpeculation.Adopts(at, at with { }, SpeculationState.Answered));
     }
 
     /// <summary>

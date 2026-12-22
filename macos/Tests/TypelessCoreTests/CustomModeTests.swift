@@ -78,7 +78,15 @@ import Testing
             let name = item["name"] as! String
             let reuses = ModeSpeculation.reuses(speculated: speculation(item["speculated"]!), released: speculation(item["released"]!))
             #expect(reuses == item["reuses"] as! Bool, "\(name)")
+            // WO-148: with the state release finds it in, whether it's taken over.
+            if let stateName = item["state"] as? String {
+                let state = try #require(SpeculationState(rawValue: stateName))
+                let adopts = ModeSpeculation.adopts(speculated: speculation(item["speculated"]!), released: speculation(item["released"]!),
+                                                    state: state)
+                #expect(adopts == item["adopts"] as! Bool, "\(name)")
+            }
         }
+        #expect(items.filter { $0["state"] is String && $0["reuses"] as! Bool }.count == 4)
         for item in cases["speculationSpend"] as! [[String: Any]] {
             let month = item["spend"] as? [String: Any]
             let spend = month.map { (spent: ($0["spent"] as! NSNumber).doubleValue, limit: ($0["limit"] as! NSNumber).doubleValue) }

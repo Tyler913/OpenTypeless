@@ -1413,10 +1413,18 @@ public sealed partial class SessionController
             SpeculativeMode? takenOver = null;
             if (_speculativeMode is { } speculativeMode)
             {
-                if (speculativeMode.Layout == layout && ModeSpeculation.Reuses(speculativeMode.Key, released))
+                var same = speculativeMode.Layout == layout;
+                if (same && ModeSpeculation.Adopts(speculativeMode.Key, released, ModeSpeculation.StateOf(speculativeMode.Task)))
                 {
                     _speculativeMode = null;
                     takenOver = speculativeMode;
+                }
+                else if (same && ModeSpeculation.Reuses(speculativeMode.Key, released))
+                {
+                    // WO-148: one that already failed with an error gets the mode's own attempt now (nothing to bill). The
+                    // clean-up its failure started stays for the fallback below.
+                    Note("mode request started ahead of time failed earlier → sent again");
+                    DropSpeculativeMode();
                 }
                 else
                 {

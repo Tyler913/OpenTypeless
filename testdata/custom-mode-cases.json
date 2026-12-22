@@ -1,5 +1,5 @@
 {
-  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after.",
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names (WO-134: cut at the last space, or failing one the last hyphen, that keeps at least badgeWordMinimum characters; otherwise at a character), the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs. WO-144: speculation says whether release takes over a mode's request started while the speaker paused (the same laid-out transcript, scalar by scalar, mode and instruction, and no translation chord), speculationSpend when one may start (not near the spend limit). WO-145: fileTranscripts, whether a mode can run on a transcribed file's transcript (at most fileTranscriptLimit characters, trimmed, CJK, emoji and an accented letter one each); each transcript is before + unit × count + after. WO-148: a speculation case with a state (running, answered, errored, cancelled) also says whether release adopts it: only one still out or answered.",
   "limit": 6,
   "nameLimit": 24,
   "instructionLimit": 1500,
@@ -616,6 +616,96 @@
         "translation": null
       },
       "reuses": false
+    },
+    {
+      "name": "WO-148: still out at release: taken over",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "running",
+      "adopts": true
+    },
+    {
+      "name": "WO-148: answered, even an unusable answer: taken over",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "answered",
+      "adopts": true
+    },
+    {
+      "name": "WO-148: errored during the pause (a timeout, a 429): sent again",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "errored",
+      "adopts": false
+    },
+    {
+      "name": "WO-148: cancelled: sent again",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": true,
+      "state": "cancelled",
+      "adopts": false
+    },
+    {
+      "name": "WO-148: the speaker went on: neither reused nor adopted, still out or not",
+      "speculated": {
+        "transcript": "tell sam the meeting moved\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "released": {
+        "transcript": "tell sam the meeting moved to thursday\n",
+        "modeID": "snapshot-mode-email",
+        "instruction": "Turn what I said into a reply email.",
+        "translation": null
+      },
+      "reuses": false,
+      "state": "running",
+      "adopts": false
     }
   ],
   "speculationSpend": [

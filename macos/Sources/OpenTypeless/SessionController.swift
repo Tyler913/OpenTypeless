@@ -1260,9 +1260,15 @@ final class SessionController: ObservableObject {
                                            translation: translation?.id)
             var adopted: SpeculativeMode?
             if let speculative = speculativeMode {
-                if speculative.layout == layout, ModeSpeculation.reuses(speculated: speculative.key, released: released) {
+                let same = speculative.layout == layout
+                if same, ModeSpeculation.adopts(speculated: speculative.key, released: released, state: speculative.outcome.state) {
                     speculativeMode = nil
                     adopted = speculative
+                } else if same, ModeSpeculation.reuses(speculated: speculative.key, released: released) {
+                    // WO-148: one that already failed with an error gets the mode's own attempt now (nothing to bill). The
+                    // clean-up its failure started stays for the fallback below.
+                    note("mode request started ahead of time failed earlier → sent again")
+                    dropSpeculativeMode()
                 } else {
                     note("mode request started ahead of time dropped (the transcript, mode or instruction changed)")
                     dropSpeculativeMode()
@@ -1964,6 +1970,17 @@ final class SessionController: ObservableObject {
     @MainActor private final class PolishOutcome {
         var result: SegmentedPolishResult?
         var failed = false
+        /// It threw an error that isn't a cancel (WO-148: a mode's request that did gets its own attempt at release).
+        var errored = false
+        /// It was cancelled.
+        var cancelled = false
+
+        /// What became of it, for `ModeSpeculation.adopts` (WO-148).
+        var state: SpeculationState {
+            if errored { return .errored }
+            if cancelled { return .cancelled }
+            return result != nil ? .answered : .running
+        }
     }
 
     /// The pipeline has the whole transcript the recording would give if it ended now (the speaker paused), or no longer
@@ -2074,7 +2091,12 @@ final class SessionController: ObservableObject {
                 return result
             } catch {
                 outcome.failed = true
-                if APIError.from(error) != .cancelled { self.modeSpeculationFailed(number) }
+                if APIError.from(error) != .cancelled {
+                    outcome.errored = true
+                    self.modeSpeculationFailed(number)
+                } else {
+                    outcome.cancelled = true
+                }
                 throw error
             }
         }

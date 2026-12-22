@@ -107,7 +107,14 @@ public class CustomModeTests
         {
             var name = (string)item!["name"]!;
             Assert.True((bool)item["reuses"]! == ModeSpeculation.Reuses(Speculation(item["speculated"]), Speculation(item["released"])), name);
+            // WO-148: with the state release finds it in, whether it's taken over.
+            if (Text(item["state"]) is { } stateName)
+            {
+                var state = Enum.GetValues<SpeculationState>().Single(s => ModeSpeculation.RawValue(s) == stateName);
+                Assert.True((bool)item["adopts"]! == ModeSpeculation.Adopts(Speculation(item["speculated"]), Speculation(item["released"]), state), name);
+            }
         }
+        Assert.Equal(4, speculation.Count(item => item!["state"] != null && (bool)item["reuses"]!));
         foreach (var item in cases["speculationSpend"]!.AsArray())
         {
             var spend = item!["spend"] is { } month ? ((double)month["spent"]!, (double)month["limit"]!) : ((double, double)?)null;

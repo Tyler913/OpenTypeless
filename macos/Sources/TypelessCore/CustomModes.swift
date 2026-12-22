@@ -262,6 +262,19 @@ public enum CustomModes {
     }
 }
 
+/// What became of a mode's request started while the speaker paused, as release finds it (WO-148, `ModeSpeculation.adopts`).
+/// As Windows'.
+public enum SpeculationState: String, CaseIterable, Equatable, Sendable {
+    /// Still out.
+    case running
+    /// An answer came back, usable or not.
+    case answered
+    /// It threw an error (a timeout, a 429, a dropped connection): not a cancel.
+    case errored
+    /// It was cancelled.
+    case cancelled
+}
+
 /// A mode's request started while the speaker paused (WO-144), or the one the dictation would send at release: what it
 /// runs on and with. `reuses` says whether release takes the one started over or drops it. As Windows'.
 public struct ModeSpeculation: Equatable, Sendable {
@@ -288,5 +301,13 @@ public struct ModeSpeculation: Equatable, Sendable {
               speculated.translation == nil, released.translation == nil else { return false }
         return speculated.transcript.unicodeScalars.elementsEqual(released.transcript.unicodeScalars)
             && speculated.instruction.unicodeScalars.elementsEqual(released.instruction.unicodeScalars)
+    }
+
+    /// Whether release takes over the request `speculated` started, in `state` (WO-148): when it `reuses` it and the
+    /// request is still out or has answered (usable or not: the same request would most likely answer the same). One that
+    /// threw an error (a first-token timeout, a 429) is dropped, with nothing to bill, and the mode is sent again; so is
+    /// one that was cancelled.
+    public static func adopts(speculated: ModeSpeculation, released: ModeSpeculation, state: SpeculationState) -> Bool {
+        (state == .running || state == .answered) && reuses(speculated: speculated, released: released)
     }
 }

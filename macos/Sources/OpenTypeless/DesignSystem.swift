@@ -2408,17 +2408,20 @@ struct EditorHeight: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if let fitLines {
-            Text(measured)
-                .textStyle(style)
-                .lineLimit(fitLines, reservesSpace: true)
-                .padding(.horizontal, inset + 5) // spacing-exempt: the text view's line fragment padding, 5 pt in from each side
-                .padding(.top, inset)
-                // A little room under the last line, so a line the text view wraps a hair later than Text isn't cut.
-                .padding(.bottom, inset + Space.xs)
-                .frame(maxWidth: .infinity, alignment: .topLeading)
-                .hidden()
-                .accessibilityHidden(true)
-                .overlay { content }
+            // The lower bound's lines reserved by an empty text, the text itself up to the upper bound: as tall as the
+            // taller of the two.
+            ZStack(alignment: .topLeading) {
+                Text(" ").textStyle(style).lineLimit(fitLines.lowerBound, reservesSpace: true)
+                Text(measured).textStyle(style).lineLimit(fitLines.upperBound)
+            }
+            .padding(.horizontal, inset + 5) // spacing-exempt: the text view's line fragment padding, 5 pt in from each side
+            .padding(.top, inset)
+            // A little room under the last line, so a line the text view wraps a hair later than Text isn't cut.
+            .padding(.bottom, inset + Space.xs)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .hidden()
+            .accessibilityHidden(true)
+            .overlay { content }
         } else {
             content.frame(height: height)
         }

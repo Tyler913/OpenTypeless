@@ -115,6 +115,50 @@ public static class SnippetVariables
         return segments;
     }
 
+    /// <summary>How many characters (text elements) a snippet's one-line preview shows, at most, before "…".</summary>
+    public const int PreviewLimit = 60;
+
+    /// <summary>
+    /// The pieces of a one-line preview (see <see cref="Segments"/>) showing at most <paramref name="limit"/> characters
+    /// (text elements, as Swift counts them), then "…" (WO-97). A cut falls before a variable, never inside it: a token
+    /// shows whole or not at all (only a first one longer than the limit shows whole, so a preview never starts with "…").
+    /// Spaces before the "…" go. The same as the macOS app's, with shared cases in
+    /// <c>testdata/snippet-variable-cases.json</c> (<c>previewCuts</c>).
+    /// </summary>
+    public static List<(string Text, bool IsVariable)> PreviewSegments(string line, int limit = PreviewLimit)
+    {
+        var all = Segments(line);
+        if (all.Sum(s => new StringInfo(s.Text).LengthInTextElements) <= limit) return all;
+        var shown = new List<(string Text, bool IsVariable)>();
+        var used = 0;
+        foreach (var segment in all)
+        {
+            var info = new StringInfo(segment.Text);
+            var length = info.LengthInTextElements;
+            if (used + length <= limit)
+            {
+                shown.Add(segment);
+                used += length;
+                continue;
+            }
+            if (segment.IsVariable)
+            {
+                if (shown.Count == 0) shown.Add(segment);
+            }
+            else if (limit > used)
+            {
+                shown.Add((info.SubstringByTextElements(0, limit - used), false));
+            }
+            break;
+        }
+        if (shown.Count > 0 && !shown[^1].IsVariable) shown[^1] = (shown[^1].Text.TrimEnd() + "…", false);
+        else shown.Add(("…", false));
+        return shown;
+    }
+
+    /// <summary>The one-line preview's text, cut as <see cref="PreviewSegments"/> cuts it.</summary>
+    public static string PreviewText(string line, int limit = PreviewLimit) => string.Concat(PreviewSegments(line, limit).Select(s => s.Text));
+
     // MARK: Inside
 
     /// <summary>The expansion with its variables put in, and <see cref="Marker"/> where its first <c>{cursor}</c> is.</summary>

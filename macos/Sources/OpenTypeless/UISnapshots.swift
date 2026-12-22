@@ -291,6 +291,22 @@ enum UISnapshots {
         let followUpHost = NSHostingView(rootView: followUpView)
         try save(followUpHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: followUpHost.fittingSize.height),
                  to: dir.appendingPathComponent("\("hud-answer-followup").png"))
+        // WO-96: a follow-up being recorded over the answer: the card stays, the answer dimmed and its buttons off, with
+        // "Listening…" where the follow-up's question will go.
+        let listening = AskCardModel()
+        listening.question = ask.question
+        listening.answer = ask.answer
+        listening.followUpTo = ask.question
+        listening.followUpNumber = 2
+        listening.listening = ""
+        listening.stage = .answered
+        let listeningCard = AskCardView(model: listening).padding(Space.l)
+        let listeningView = live ? AnyView(listeningCard) : AnyView(listeningCard.background(
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            .environment(\.controlActiveState, .key))
+        let listeningHost = NSHostingView(rootView: listeningView)
+        try save(listeningHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: listeningHost.fittingSize.height),
+                 to: dir.appendingPathComponent("\("hud-answer-followup-listening").png"))
         if live {
             captureLiveAnswer(question: ask.question, answer: ask.answer, to: dir.appendingPathComponent("hud-answer-live.png"))
             try checkPopover(controller: controller, dir: dir)

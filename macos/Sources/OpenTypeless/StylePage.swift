@@ -529,6 +529,8 @@ struct NoteEditor: View {
     /// The height while the field is empty and not being typed in, if it's shorter then (round-9b judge: the clean-up
     /// preferences' empty sheet was a tall blank card). It grows to `height` as it takes the focus.
     var collapsedHeight: CGFloat? = nil
+    /// Where the caret and selection are, when the page needs them: a snippet's Variables put a token there (WO-97).
+    var selection: Binding<TextSelection?>? = nil
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -546,7 +548,7 @@ struct NoteEditor: View {
         let rest = onSheet || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
-        TextEditor(text: $text)
+        editor
             .textStyle(style)
             .scrollContentBackground(.hidden)
             .focused($focused)
@@ -577,6 +579,15 @@ struct NoteEditor: View {
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
             .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
+    }
+
+    /// The text view, with its selection bound when the page wants it.
+    @ViewBuilder private var editor: some View {
+        if let selection {
+            TextEditor(text: $text, selection: selection)
+        } else {
+            TextEditor(text: $text)
+        }
     }
 }
 
@@ -954,17 +965,17 @@ private struct SnippetRow: View {
         .accessibilityLabel(snippet.trigger)
     }
 
-    /// The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.
-    static func preview(_ expansion: String) -> String {
-        let line = expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
-        return line.count > 60 ? String(line.prefix(60)) + "…" : line
+    /// The expansion on one line, its line breaks as ↵. Its preview is cut after 60 characters, so a long one doesn't
+    /// fill the row, and the cut falls before a variable, never inside it (WO-97, `SnippetVariables.previewSegments`).
+    private static func line(_ expansion: String) -> String {
+        expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
     }
 
     /// The preview with its variables (WO-94) as small tokens, as typed and not put in: monospaced, in ink, on the sheet's
     /// control fill (Windows' runs have no fill). As Windows' `PreviewInlines`.
     static func previewText(_ expansion: String) -> AttributedString {
         var styled = AttributedString()
-        for segment in SnippetVariables.segments(preview(expansion)) {
+        for segment in SnippetVariables.previewSegments(line(expansion)) {
             var run = AttributedString(segment.text)
             if segment.isVariable {
                 run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced()
@@ -988,6 +999,8 @@ private struct SnippetEditor: View {
     @State private var expansion: String
     /// The variables an expansion can hold (WO-94), listed under it while open.
     @State private var showsVariables = UISnapshots.snippetEditing != nil
+    /// The expansion's caret and selection: a variable clicked in the list goes there (WO-97).
+    @State private var caret: TextSelection?
 
     init(settings: AppSettings, snippet: Snippet, undo: UndoFootModel, onDone: @escaping () -> Void) {
         self.settings = settings
@@ -1008,6 +1021,23 @@ private struct SnippetEditor: View {
         !SnippetExpander.key(trigger).isEmpty && !expansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isTaken
     }
 
+    /// A variable clicked in the list (WO-97): it goes in at the caret, over the selection if there is one (at the end
+    /// when the text was never clicked into), and the caret goes after it.
+    private func insert(_ token: String) {
+        let text = expansion
+        var start = text.utf16.count
+        var end = start
+        if let caret, case let .selection(range) = caret.indices {
+            start = min(max(0, range.lowerBound.utf16Offset(in: text)), text.utf16.count)
+            end = min(max(start, range.upperBound.utf16Offset(in: text)), text.utf16.count)
+        }
+        let lower = String.Index(utf16Offset: start, in: text)
+        let upper = String.Index(utf16Offset: end, in: text)
+        let updated = String(text[..<lower]) + token + String(text[upper...])
+        expansion = updated
+        caret = TextSelection(insertionPoint: String.Index(utf16Offset: start + token.utf16.count, in: updated))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             TextField(L("触发词，比如：我的邮箱", "Trigger, e.g. my email"), text: $trigger, prompt: Text(L("触发词，比如：我的邮箱", "Trigger, e.g. my email")))
@@ -1018,13 +1048,14 @@ private struct SnippetEditor: View {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
             // The page's one field look for text of several lines (the clean-up preferences' and the style note's).
-            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100)
+            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100,
+                       selection: $caret)
                 .onChange(of: expansion) {
                     if expansion.count > SnippetExpander.maxExpansionLength {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
-            if showsVariables { SnippetVariablesList() }
+            if showsVariables { SnippetVariablesList(insert: insert) }
             HStack(spacing: Space.s) {
                 // WO-94: what can go in braces, behind a "?", as Windows' Variables.
                 Button { showsVariables.toggle() } label: {
@@ -1065,6 +1096,9 @@ private struct SnippetEditor: View {
 /// The variables a snippet's text can hold (WO-94, `SnippetVariables`): each as typed, and what it puts in. Under the
 /// editor's text while its Variables is open. As Windows' `SnippetVariablesList`.
 private struct SnippetVariablesList: View {
+    /// Puts a token in at the editor's caret (WO-97).
+    let insert: (String) -> Void
+
     struct Entry: Identifiable {
         let token: String
         let meaning: String
@@ -1085,10 +1119,18 @@ private struct SnippetVariablesList: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
             ForEach(Self.entries) { entry in
                 GridRow {
-                    Text(entry.token)
-                        .font(TextStyle.caption.font().monospaced())
-                        .foregroundStyle(Brand.ink)
-                        .fixedSize()
+                    // A click puts it in at the caret (WO-97).
+                    Button { insert(entry.token) } label: {
+                        Text(entry.token)
+                            .font(TextStyle.caption.font().monospaced())
+                            .foregroundStyle(Brand.ink)
+                            .fixedSize()
+                    }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .help(L("插入 \(entry.token)", "Insert \(entry.token)"))
+                    .accessibilityLabel(L("插入 \(entry.token)", "Insert \(entry.token)"))
+                    .accessibilityHint(entry.meaning)
                     Text(entry.meaning)
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
@@ -1099,7 +1141,7 @@ private struct SnippetVariablesList: View {
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius).fill(Sheet.controlFill))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L("可以写在内容里的变量", "Variables you can use in the text"))
     }
 }

@@ -70,6 +70,21 @@ public class SnippetVariableTests
         Assert.False(SnippetVariables.HasVariables("{{time} {name}"));
     }
 
+    /// <summary>WO-97: a preview's cut falls before a token, never inside it (shared with the macOS tests).</summary>
+    [Fact]
+    public void PreviewCutsFollowSharedCases()
+    {
+        var cases = Fixture()["previewCuts"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var node in cases)
+        {
+            var expected = node!["segments"]!.AsArray().Select(s => ((string)s![0]!, (bool)s[1]!)).ToList();
+            var actual = SnippetVariables.PreviewSegments((string)node["line"]!, (int)node["limit"]!);
+            Assert.True(expected.SequenceEqual(actual), (string)node["id"]!);
+        }
+        Assert.Equal(60, SnippetVariables.PreviewLimit);
+    }
+
     /// <summary>Without variables the text is what the plain expansion gives, and the marker never reaches it.</summary>
     [Fact]
     public void PlainSnippetsAreUnchanged()

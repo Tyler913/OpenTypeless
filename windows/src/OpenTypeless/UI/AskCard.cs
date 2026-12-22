@@ -44,6 +44,18 @@ public sealed class AskCardController
     public Action? OnInsert { get; set; }
     public Action? OnCopy { get; set; }
     public Action? OnScratchpad { get; set; }
+    /// <summary>The card went for good (not when a follow-up replaces its question): the conversation ends then (WO-96).</summary>
+    public event Action? Closed;
+
+    /// <summary>What the card shows now, to put it back when a follow-up asked over it ends with no answer (WO-96).</summary>
+    private sealed record Shown(string Question, string Answer, int? SelectionLength, string? FollowUpTo, int FollowUpNumber,
+                                (RectInt32 Rect, bool GrowsDown)? Anchor);
+    private Shown _shown = new("", "", null, null, 2, null);
+    /// <summary>The card as it was when a follow-up started over it (WO-96); null otherwise.</summary>
+    private Shown? _held;
+
+    /// <summary>Whether a follow-up is under way over the answer the card showed, which comes back if it ends with no answer.</summary>
+    public bool IsHeld => _held != null;
 
     /// <summary>
     /// Shows the card for <paramref name="question"/> (about a selection of <paramref name="selectionLength"/> characters,
@@ -51,13 +63,16 @@ public sealed class AskCardController
     /// whether it hangs from the top of the screen); null puts it at the bottom of the screen under the mouse.
     /// </summary>
     /// <param name="followUpTo">A follow-up's first question (WO-88), for the line above the question; null for a question of its own.</param>
-    public void Begin(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null)
+    /// <param name="followUpNumber">Which question of its conversation a follow-up is (WO-96): "Following up · question 2".</param>
+    public void Begin(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null,
+                      int followUpNumber = 2)
     {
         _window ??= new AskCardWindow(this);
         StopWatching();
         _dismissal.Begin();
         Set(Stage.Answering);
-        _window.ShowCard(question, selectionLength, anchor, followUpTo);
+        _shown = new Shown(question, "", selectionLength, followUpTo, followUpNumber, anchor);
+        _window.ShowCard(question, selectionLength, anchor, followUpTo, followUpNumber);
     }
 
     /// <summary>The answer so far, shown as it streams in.</summary>
@@ -71,6 +86,9 @@ public sealed class AskCardController
     public void Finish(string answer)
     {
         if (Current == Stage.Hidden || _window == null) return;
+        // The answer it followed up on is gone for good.
+        _held = null;
+        _shown = _shown with { Answer = answer };
         Set(Stage.Answered);
         _window.SetAnswer(answer, done: true);
         _window.Announce(L("答案：", "Answer: ") + answer);
@@ -82,9 +100,58 @@ public sealed class AskCardController
     {
         StopWatching();
         _dismissal.Closed();
+        _held = null;
         if (Current == Stage.Hidden) return;
         Set(Stage.Hidden);
         _window?.HideCard();
+        Closed?.Invoke();
+    }
+
+    // MARK: - A follow-up over the answer (WO-96)
+
+    /// <summary>
+    /// Ask was pressed while the whole answer showed: the card stays while the follow-up is recorded and transcribed. The
+    /// answer is dimmed under a "Listening…" line in the question's place (the follow-up line says which question it is),
+    /// its buttons are off, and the idle clock and the keys and clicks that close it are paused. As macOS.
+    /// </summary>
+    public void HoldForFollowUp(int number, string firstQuestion)
+    {
+        if (Current != Stage.Answered || _held != null || _window == null) return;
+        _held = _shown;
+        StopWatching();
+        _dismissal.Begin();
+        _window.ShowListening("", number, firstQuestion);
+    }
+
+    /// <summary>The words of the follow-up heard so far (the live preview), in the question's place while it's recorded.</summary>
+    public void Hear(string words)
+    {
+        if (_held == null || Current != Stage.Answered) return;
+        _window?.Hear(words);
+    }
+
+    /// <summary>
+    /// The follow-up ended with no answer (too short, nothing heard, Esc, a selection too long, a failure): the card is
+    /// back as it was, its buttons on and its idle clock started again. False when there was nothing to put back.
+    /// </summary>
+    public bool Restore()
+    {
+        if (_held is not { } held || _window == null) return false;
+        _held = null;
+        _shown = held;
+        Set(Stage.Answered);
+        _window.ShowCard(held.Question, held.SelectionLength, held.Anchor, held.FollowUpTo, held.FollowUpNumber);
+        _window.SetAnswer(held.Answer, done: true);
+        _dismissal.Begin();
+        _dismissal.AnswerComplete(Now);
+        StartWatching();
+        return true;
+    }
+
+    /// <summary>A question ended with no answer: the answer it followed up on comes back, or, for one of its own, the card goes.</summary>
+    public void EndWithoutAnswer()
+    {
+        if (!Restore()) Close();
     }
 
     /// <summary>Esc, between dictations: the card goes (the hook keeps that one Esc from the app in front).</summary>
@@ -199,8 +266,13 @@ public sealed class AskCardWindow : Window
     private readonly StackPanel _card = new() { Width = WidthDips, Padding = new Thickness(Space.L, Space.M, Space.L, Space.M), Spacing = Space.S };
     private readonly TextBlock _question = Ui.Text("", TextRole.Headline);
     private readonly TextBlock _about = Ui.Text("", TextRole.Caption, Ui.Secondary);
-    /// <summary>A follow-up's line above the question (WO-88): the conversation's first question, in one line.</summary>
-    private readonly TextBlock _followUp = TrimAudit.Expected(Ui.Text("", TextRole.Caption, Ui.Secondary));
+    /// <summary>A follow-up's line above the question (WO-88): "Following up · question 2", never cut (WO-96); the
+    /// conversation's first question is its tooltip and its Narrator name.</summary>
+    private readonly TextBlock _followUp = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    /// <summary>The question the card is for, put back in its place when a follow-up's "Listening…" goes (WO-96).</summary>
+    private string _questionText = "";
+    /// <summary>While a follow-up is recorded over the answer (WO-96).</summary>
+    private bool _listening;
     private readonly StackPanel _waiting = new() { Orientation = Orientation.Horizontal, Spacing = Space.S };
     private readonly TextBlock _answer = Ui.Text("", TextRole.Body, wrap: true);
     private readonly ScrollViewer _scroll = new()
@@ -329,12 +401,14 @@ public sealed class AskCardWindow : Window
     }
 
     /// <summary>Shows the card for a question, waiting for its answer, over the capsule at <paramref name="anchor"/>.</summary>
-    public void ShowCard(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null)
+    public void ShowCard(string question, int? selectionLength, (RectInt32 Rect, bool GrowsDown)? anchor, string? followUpTo = null,
+                         int followUpNumber = 2)
     {
         if (_language != Localization.Resolved) Build();
         _anchor = anchor;
-        _followUp.Text = followUpTo is { } first ? L($"追问：{first}", $"Following up: {first}") : "";
-        _followUp.Visibility = followUpTo is null ? Visibility.Collapsed : Visibility.Visible;
+        EndListening();
+        SetFollowUp(followUpTo, followUpNumber);
+        _questionText = question;
         _question.Text = question;
         _about.Text = selectionLength is { } length
             ? L($"关于选中的文字（{length} 字符）", $"About the selected text ({length} characters)")
@@ -381,10 +455,56 @@ public sealed class AskCardWindow : Window
         _lastScrollable = scrollable;
     }
 
+    /// <summary>The follow-up line (WO-88, WO-96): which question of the conversation this is, the first one its tooltip
+    /// and Narrator name; hidden for a question of its own.</summary>
+    private void SetFollowUp(string? first, int number)
+    {
+        _followUp.Text = first is null ? "" : L($"追问 · 第 {number} 个问题", $"Following up · question {number}");
+        _followUp.Visibility = first is null ? Visibility.Collapsed : Visibility.Visible;
+        var full = first is null ? null : L($"追问：{first}", $"Following up: {first}");
+        ToolTipService.SetToolTip(_followUp, full);
+        AutomationProperties.SetName(_followUp, full ?? "");
+    }
+
+    /// <summary>
+    /// A follow-up being recorded over the answer (WO-96): <paramref name="heard"/> ("" for "Listening…") in the question's
+    /// place, the answer dimmed and the buttons off.
+    /// </summary>
+    public void ShowListening(string heard, int number, string firstQuestion)
+    {
+        _listening = true;
+        SetFollowUp(firstQuestion, number);
+        _about.Visibility = Visibility.Collapsed;
+        _answer.Foreground = Ui.Secondary;
+        foreach (var button in _buttons.Children.OfType<Button>()) button.IsEnabled = false;
+        Hear(heard);
+    }
+
+    /// <summary>The follow-up's words heard so far, in the question's place.</summary>
+    public void Hear(string heard)
+    {
+        if (!_listening) return;
+        _question.Text = heard.Length == 0 ? L("正在听…", "Listening…") : heard;
+        _question.Foreground = heard.Length == 0 ? Ui.Secondary : Ui.Primary;
+        Place();
+    }
+
+    /// <summary>Back from a follow-up's "Listening…": the question, the answer in full colour and the buttons on.</summary>
+    private void EndListening()
+    {
+        if (!_listening) return;
+        _listening = false;
+        _question.Text = _questionText;
+        _question.ClearValue(TextBlock.ForegroundProperty);
+        _answer.ClearValue(TextBlock.ForegroundProperty);
+        foreach (var button in _buttons.Children.OfType<Button>()) button.IsEnabled = true;
+    }
+
     public void HideCard()
     {
         _visible = false;
         Win32.ShowWindow(Hwnd, Win32.SW_HIDE);
+        EndListening();
         _answer.Inlines.Clear();
         _hasAnswer = false;
     }

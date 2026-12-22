@@ -64,7 +64,13 @@ struct HistoryPage: View {
                         ZStack {
                             if let record = records.first(where: { $0.id == selected }) {
                                 HistoryDetail(record: record, controller: controller, history: history, files: files,
-                                              comparisons: comparisons) { deleteWithUndo(record, in: records) }
+                                              comparisons: comparisons,
+                                              delete: { deleteWithUndo(record, in: records) },
+                                              select: { id in
+                                                  // A record the search hides: the search goes, so it shows.
+                                                  if !records.contains(where: { $0.id == id }) { query = "" }
+                                                  selection = id
+                                              })
                                     .id(record.id)
                                     .transition(.opacity)
                             } else {
@@ -187,6 +193,23 @@ struct HistoryPage: View {
         count == 1 ? L("1 条听写", "1 dictation") : L("\(UsageFormat.count(count)) 条听写", "\(UsageFormat.count(count)) dictations")
     }
 
+    /// "1 question", "3 questions", in the app's numbers.
+    static func questionCountLine(_ count: Int) -> String {
+        count == 1 ? L("1 个问题", "1 question") : L("\(UsageFormat.count(count)) 个问题", "\(UsageFormat.count(count)) questions")
+    }
+
+    /// The foot's count, each kind apart (WO-97): "6 dictations · 1 question", or one kind alone ("7 dictations",
+    /// "2 questions"). A question isn't counted as a dictation.
+    static func countLine(_ records: [DictationRecord]) -> String {
+        let questions = records.reduce(0) { $0 + ($1.isAsk ? 1 : 0) }
+        let dictations = records.count - questions
+        switch (dictations, questions) {
+        case (_, 0): return countLine(dictations)
+        case (0, _): return questionCountLine(questions)
+        default: return countLine(dictations) + " · " + questionCountLine(questions)
+        }
+    }
+
     /// What History takes on disk, in the app's language ("90 KB", "90 Ko"); nil while it's being worked out, when the
     /// foot shows the count alone ("7 dictations", not "7 dictations · …", WO-85).
     private var sizeText: String? { storageBytes.map { LocalNumbers.current.bytes($0) } }
@@ -254,7 +277,7 @@ struct HistoryPage: View {
     private func footerRow(short: Bool) -> some View {
         HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(Self.countLine(history.records.count))
+                Text(Self.countLine(history.records))
                     .textStyle(.detail, numeric: true)
                 if let sizeText {
                     Text(verbatim: "·").textStyle(.detail)
@@ -533,8 +556,9 @@ struct HistoryPage: View {
 
     /// ⌘C on the list: the selected dictation's text, as its Copy button copies it.
     private func copy(_ record: DictationRecord) {
-        guard !record.outputText.isEmpty else { return }
-        TextInserter.copyToClipboard(record.outputText)
+        // A question's answer (WO-97): what the bar's Copy copies too.
+        guard !record.copiedText.isEmpty else { return }
+        TextInserter.copyToClipboard(record.copiedText)
     }
 
     /// Space on the list: plays or pauses the selected dictation's recording, while no dictation is recording (the
@@ -637,8 +661,8 @@ private struct HistoryListKeys: ViewModifier {
             }
             // ⌘C and ⌘Z reach the list as the Edit menu's Copy and Undo; without the menu, as keys.
             .onCopyCommand {
-                guard let record, !record.outputText.isEmpty else { return [] }
-                return [NSItemProvider(object: record.outputText as NSString)]
+                guard let record, !record.copiedText.isEmpty else { return [] }
+                return [NSItemProvider(object: record.copiedText as NSString)]
             }
             .onKeyPress(keys: ["c", "z"], phases: .down) { press in
                 guard press.modifiers.subtracting(.capsLock) == .command else { return .ignored }
@@ -777,6 +801,9 @@ private struct HistoryDetail: View {
     @ObservedObject var comparisons: CleanupComparisons
     /// Deletes this dictation, with Undo (the page's `deleteWithUndo`, WO-69).
     let delete: () -> Void
+    /// Selects another record in the list: a follow-up's "Follow-up to:" chip selects the conversation's first question
+    /// (WO-97).
+    let select: (DictationRecord.ID) -> Void
     @State private var showSpoken = false
     @State private var showRaw = false
     /// Open from the start in the snapshots, so they show what clean-up changed.
@@ -833,14 +860,27 @@ private struct HistoryDetail: View {
                 // The facts as a quiet line (round 11): each a small symbol and its words in the secondary colour.
                 ChipFlow(spacing: Space.m, lineSpacing: Space.xs) {
                     ForEach(Array(chips.enumerated()), id: \.offset) { _, chip in
-                        HStack(spacing: Space.xs) {
+                        let chipView = HStack(spacing: Space.xs) {
                             Image(systemName: chip.symbol)
                                 .font(.icon(IconSize.small))
                                 .accessibilityHidden(true)
-                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1)
+                            // Underlined when it's a link (WO-97).
+                            Text(chip.text).textStyle(.detail, numeric: true).lineLimit(1).underline(chip.opens != nil)
                         }
-                        .foregroundStyle(Sheet.secondary)
-                        .accessibilityElement(children: .combine)
+                        if let target = chip.opens {
+                            // A follow-up's "Follow-up to: …" (WO-97): a link to the conversation's first question.
+                            Button { select(target) } label: { chipView }
+                                .buttonStyle(.plain)
+                                .foregroundStyle(Sheet.secondary)
+                                .pointerStyle(.link)
+                                .help(L("显示第一个问题", "Show the first question"))
+                                .accessibilityElement(children: .combine)
+                                .accessibilityHint(L("显示第一个问题", "Show the first question"))
+                        } else {
+                            chipView
+                                .foregroundStyle(Sheet.secondary)
+                                .accessibilityElement(children: .combine)
+                        }
                     }
                 }
             }
@@ -889,16 +929,17 @@ private struct HistoryDetail: View {
                             // A question's answer, as its card showed it (WO-75).
                             if record.isAsk, let answer = record.answer {
                                 VStack(alignment: .leading, spacing: Space.xs) {
-                                    // The heading, and a Copy that copies the answer as it came (WO-90).
+                                    // The heading, and a link that copies the question (WO-97): the bar's Copy and
+                                    // ⌘C copy the answer as it came.
                                     HStack(alignment: .firstTextBaseline, spacing: Space.s) {
                                         Text(L("答案", "Answer"))
                                             .textStyle(.headline)
                                             .foregroundStyle(Sheet.secondary)
                                             .accessibilityAddTraits(.isHeader)
                                         Spacer(minLength: Space.s)
-                                        Button(L("复制", "Copy")) { TextInserter.copyToClipboard(answer) }
+                                        Button(L("复制问题", "Copy question")) { TextInserter.copyToClipboard(record.outputText) }
                                             .buttonStyle(SheetLinkButtonStyle())
-                                            .accessibilityLabel(L("复制答案", "Copy answer"))
+                                            .disabled(record.outputText.isEmpty)
                                     }
                                     // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced.
                                     // Not selectable, as on the card: what's drawn carries word joiners, and a selection
@@ -1000,7 +1041,8 @@ private struct HistoryDetail: View {
     private func actions(labelled: Bool) -> some View {
         HStack(spacing: Space.xs) {
             Button {
-                TextInserter.copyToClipboard(record.outputText)
+                // A question's answer (WO-97); the Answer section's link copies the question.
+                TextInserter.copyToClipboard(record.copiedText)
                 withAnimation(Motion.reduced ? nil : Motion.quick) { copied = true }
                 Task {
                     try? await Task.sleep(for: .seconds(Motion.feedback))
@@ -1014,8 +1056,9 @@ private struct HistoryDetail: View {
                         .contentTransition(.symbolEffect(.replace))
                 }
             }
-            .modifier(ActionLabel(labelled: labelled, name: copyTitle))
-            .disabled(record.outputText.isEmpty)
+            .modifier(ActionLabel(labelled: labelled, name: copyName,
+                                  help: record.copiesAnswer ? L("复制答案", "Copy answer") : nil))
+            .disabled(record.copiedText.isEmpty)
             if files.isActive(record.id) {
                 Button { files.cancel(record.id) } label: {
                     Label(L("取消", "Cancel"), systemImage: "xmark.circle")
@@ -1043,6 +1086,8 @@ private struct HistoryDetail: View {
     }
 
     private var copyTitle: String { copied ? L("已复制", "Copied") : L("复制", "Copy") }
+    /// Copy's tooltip and accessible name as an icon: "Copy answer" on a question (WO-97).
+    private var copyName: String { record.copiesAnswer && !copied ? L("复制答案", "Copy answer") : copyTitle }
 
     /// More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording in
     /// Finder and saving a copy of it. An icon in every tier; a check for a moment once the recording is saved.
@@ -1227,41 +1272,42 @@ private struct HistoryDetail: View {
     /// "Translation → English" for a translation dictation or "Edited a selection (240 characters)" for an edit, the app
     /// profile it was made with and the recommended strength that applied, if any, and "On-device (offline)" when the
     /// network was down for some of it.
-    private var chips: [(text: String, symbol: String)] {
-        var chips: [(text: String, symbol: String)] = [(record.duration.durationLabel, "clock")]
+    private var chips: [(text: String, symbol: String, opens: DictationRecord.ID?)] {
+        var chips: [(text: String, symbol: String, opens: DictationRecord.ID?)] = [(record.duration.durationLabel, "clock", nil)]
         let words = WordCount.count(record.finalText)
-        if words > 0 { chips.append((L("\(UsageFormat.count(words)) 字", "\(UsageFormat.count(words)) words"), "text.alignleft")) }
-        if let cost = record.cost { chips.append((UsageFormat.money(cost), "dollarsign.circle")) }
+        if words > 0 { chips.append((L("\(UsageFormat.count(words)) 字", "\(UsageFormat.count(words)) words"), "text.alignleft", nil)) }
+        if let cost = record.cost { chips.append((UsageFormat.money(cost), "dollarsign.circle", nil)) }
         if let translation = record.translation {
-            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), "translate"))
+            chips.append((L("翻译 → \(translation.displayName)", "Translation → \(translation.displayName)"), "translate", nil))
         }
         if record.isCommand {
             let length = record.selectionLength.map { UsageFormat.count($0) } ?? "?"
-            chips.append((L("编辑选中文字（\(length) 字符）", "Edited a selection (\(length) characters)"), "text.cursor"))
+            chips.append((L("编辑选中文字（\(length) 字符）", "Edited a selection (\(length) characters)"), "text.cursor", nil))
         }
         if record.isAsk {
             if let length = record.selectionLength.map({ UsageFormat.count($0) }) {
                 chips.append((L("关于选中文字的提问（\(length) 字符）", "Question about a selection (\(length) characters)"),
-                              "questionmark.bubble"))
+                              "questionmark.bubble", nil))
             } else {
-                chips.append((L("提问", "Question"), "questionmark.bubble"))
+                chips.append((L("提问", "Question"), "questionmark.bubble", nil))
             }
             // A follow-up (WO-88): the conversation's first question, while History still has it.
             if let thread = record.askThread {
                 if let first = HistoryStore.shared.records.first(where: { $0.id == thread }) {
                     let question = first.rawText.count > 40 ? String(first.rawText.prefix(40)) + "…" : first.rawText
-                    chips.append((L("追问：\(question)", "Follow-up to: \(question)"), "bubble.left.and.bubble.right"))
+                    // A link to it (WO-97).
+                    chips.append((L("追问：\(question)", "Follow-up to: \(question)"), "bubble.left.and.bubble.right", first.id))
                 } else {
-                    chips.append((L("追问", "Follow-up"), "bubble.left.and.bubble.right"))
+                    chips.append((L("追问", "Follow-up"), "bubble.left.and.bubble.right", nil))
                 }
             }
         }
-        if let profile = record.profileName { chips.append((profile, "app.badge")) }
+        if let profile = record.profileName { chips.append((profile, "app.badge", nil)) }
         if let kind = record.recommendation.flatMap(AppCategory.init(rawValue:)) {
-            chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "wand.and.stars"))
+            chips.append((L("推荐设置：\(kind.strength.displayName)", "Recommended: \(kind.strength.displayName)"), "wand.and.stars", nil))
         }
         // Recognised on this Mac while the network was down: Re-transcribe asks the provider again.
-        if record.onDeviceChunks?.isEmpty == false { chips.append((L("设备端识别（离线）", "On-device (offline)"), "wifi.slash")) }
+        if record.onDeviceChunks?.isEmpty == false { chips.append((L("设备端识别（离线）", "On-device (offline)"), "wifi.slash", nil)) }
         return chips
     }
 }

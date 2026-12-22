@@ -1,5 +1,5 @@
 {
-  "_comment": "WO-94 snippet variables, shared by macos/Tests/TypelessCoreTests/SnippetVariableTests.swift and windows/tests/TypelessCore.Tests/SnippetVariableTests.cs. 'now' is the wall-clock time where the text goes in; 'language' is the app's language (AppLanguage's raw value). 'cases': SnippetVariables.expand(expansion, now, language, clipboard) -> (expected, caretFromEnd: characters after the first {cursor}). 'texts': SnippetExpander.expand(text, snippets, variables), and whether the clipboard was read. 'caret': SnippetVariables.caretInInserted(inserted, expanded, caretFromEnd) (null: the caret is left where it is). 'segments': what a preview shows, a variable as a token.",
+  "_comment": "WO-94 snippet variables, shared by macos/Tests/TypelessCoreTests/SnippetVariableTests.swift and windows/tests/TypelessCore.Tests/SnippetVariableTests.cs. 'now' is the wall-clock time where the text goes in; 'language' is the app's language (AppLanguage's raw value). 'cases': SnippetVariables.expand(expansion, now, language, clipboard) -> (expected, caretFromEnd: characters after the first {cursor}). 'texts': SnippetExpander.expand(text, snippets, variables), and whether the clipboard was read. 'caret': SnippetVariables.caretInInserted(inserted, expanded, caretFromEnd) (null: the caret is left where it is). 'segments': what a preview shows, a variable as a token. 'previewCuts' (WO-97): SnippetVariables.previewSegments(line, limit), a cut before a token, never inside it, then '…'.",
   "cases": [
     {
       "id": "date-en",
@@ -567,6 +567,120 @@
         [
           "plain",
           false
+        ]
+      ]
+    }
+  ],
+  "previewCuts": [
+    {
+      "id": "cut before a token",
+      "line": "Weekly report for {weekday}, sent at {time} from the office {date}",
+      "limit": 20,
+      "segments": [
+        [
+          "Weekly report for…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "cut inside text after a token",
+      "line": "{date}: the notes from today's meeting",
+      "limit": 12,
+      "segments": [
+        [
+          "{date}",
+          true
+        ],
+        [
+          ": the…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "fits exactly",
+      "line": "Hi {time}",
+      "limit": 9,
+      "segments": [
+        [
+          "Hi ",
+          false
+        ],
+        [
+          "{time}",
+          true
+        ]
+      ]
+    },
+    {
+      "id": "a first token longer than the limit shows whole",
+      "line": "{date:yyyy-MM-dd HH:mm} done",
+      "limit": 10,
+      "segments": [
+        [
+          "{date:yyyy-MM-dd HH:mm}",
+          true
+        ],
+        [
+          "…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "a token ending at the limit",
+      "line": "Due {date} please",
+      "limit": 10,
+      "segments": [
+        [
+          "Due ",
+          false
+        ],
+        [
+          "{date}",
+          true
+        ],
+        [
+          "…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "an emoji is never split",
+      "line": "🎉🎉🎉 party at {time}",
+      "limit": 3,
+      "segments": [
+        [
+          "🎉🎉🎉…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "an escaped brace is text",
+      "line": "Use {{date} literally, and {date}",
+      "limit": 8,
+      "segments": [
+        [
+          "Use {dat…",
+          false
+        ]
+      ]
+    },
+    {
+      "id": "short is untouched",
+      "line": "Best, {cursor}",
+      "limit": 60,
+      "segments": [
+        [
+          "Best, ",
+          false
+        ],
+        [
+          "{cursor}",
+          true
         ]
       ]
     }

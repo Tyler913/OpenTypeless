@@ -274,6 +274,14 @@ public static class UISnapshots
             await Task.Delay(600);
             await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer-followup" + ".png"), fill: true);
             ask.Close();
+            // WO-96: a follow-up being recorded over the answer: the card stays, the answer dimmed and its buttons off, with
+            // "Listening…" where the follow-up's question will go.
+            ask.Begin("What's the git command to undo the last commit?", null, null);
+            ask.Finish("git reset --soft HEAD~1\nThis undoes the commit and keeps its changes staged. Use --hard instead to drop them too.");
+            ask.HoldForFollowUp(2, "What's the git command to undo the last commit?");
+            await Task.Delay(600);
+            await Capture(ask.Window.Card, Path.Combine(directory, "hud-answer-followup-listening" + ".png"), fill: true);
+            ask.Close();
             hud.Model.Preview = "";
             // The sizes the settings window really had (a screen smaller than the wide size clamps it), in the artifact.
             await File.WriteAllLinesAsync(Path.Combine(directory, "window-sizes.txt"), sizes);

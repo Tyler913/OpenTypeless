@@ -1040,9 +1040,9 @@ public sealed class StylePage : PageBase
         arrow.VerticalAlignment = VerticalAlignment.Center;
         // A one-line preview by design (WO-84): its cut is expected, not one of the trims nobody meant. Its variables
         // (WO-94) as tokens.
-        var preview = Preview(snippet.Expansion);
-        var expansion = TrimAudit.Expected(Ui.Text(preview, TextRole.Body, Ui.Secondary));
-        if (SnippetVariables.HasVariables(preview)) PreviewInlines(expansion, preview);
+        var line = PreviewLine(snippet.Expansion);
+        var expansion = TrimAudit.Expected(Ui.Text(SnippetVariables.PreviewText(line), TextRole.Body, Ui.Secondary));
+        if (SnippetVariables.HasVariables(line)) PreviewInlines(expansion, line);
         expansion.VerticalAlignment = VerticalAlignment.Center;
         expansion.TextTrimming = TextTrimming.CharacterEllipsis;
         expansion.MaxLines = 1;
@@ -1077,15 +1077,12 @@ public sealed class StylePage : PageBase
         return row;
     }
 
-    /// <summary>The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.</summary>
-    private static string Preview(string expansion)
-    {
-        var line = string.Join(" ↵ ", expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries));
-        if (line.Length <= 60) return line;
-        // Not between the two halves of a surrogate pair.
-        var cut = char.IsHighSurrogate(line[59]) ? 59 : 60;
-        return line[..cut] + "…";
-    }
+    /// <summary>
+    /// The expansion on one line (its line breaks as ↵); its preview is cut after 60 characters, so a long one doesn't fill
+    /// the row, and the cut falls before a variable, never inside it (WO-97, <see cref="SnippetVariables.PreviewSegments"/>).
+    /// </summary>
+    private static string PreviewLine(string expansion) =>
+        string.Join(" ↵ ", expansion.Split('\n', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>The monospaced face of a variable's token (WO-94), as the Ask card's command lines.</summary>
     private const string TokenFamily = "Cascadia Mono, Consolas";
@@ -1094,11 +1091,11 @@ public sealed class StylePage : PageBase
     /// The preview with its variables (WO-94) as small tokens, as typed and not put in: monospaced, in ink. As macOS'
     /// previewText (whose tokens also sit on the control fill, which a run can't have).
     /// </summary>
-    private static void PreviewInlines(TextBlock block, string preview)
+    private static void PreviewInlines(TextBlock block, string line)
     {
         block.Text = "";
         block.Inlines.Clear();
-        foreach (var (text, isVariable) in SnippetVariables.Segments(preview))
+        foreach (var (text, isVariable) in SnippetVariables.PreviewSegments(line))
         {
             var run = new Microsoft.UI.Xaml.Documents.Run { Text = text };
             if (isVariable)
@@ -1112,9 +1109,10 @@ public sealed class StylePage : PageBase
 
     /// <summary>
     /// The variables a snippet's text can hold (WO-94, <see cref="SnippetVariables"/>): each as typed, and what it puts in.
-    /// Under the editor's text while its Variables is open. As macOS' SnippetVariablesList.
+    /// Under the editor's text while its Variables is open. A click on one puts it in at the caret (WO-97,
+    /// <paramref name="insert"/>). As macOS' SnippetVariablesList.
     /// </summary>
-    private static Border SnippetVariablesList()
+    private static Border SnippetVariablesList(Action<string> insert)
     {
         (string Token, string Meaning)[] entries =
         [
@@ -1132,8 +1130,19 @@ public sealed class StylePage : PageBase
         for (var index = 0; index < entries.Length; index++)
         {
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var token = Ui.Text(entries[index].Token, TextRole.Caption, Brand.InkBrush);
-            token.FontFamily = new FontFamily(TokenFamily);
+            var text = Ui.Text(entries[index].Token, TextRole.Caption, Brand.InkBrush);
+            text.FontFamily = new FontFamily(TokenFamily);
+            // A link that puts it in at the caret (WO-97): no padding, so the list looks as it did.
+            var typed = entries[index].Token;
+            var token = new HyperlinkButton
+            {
+                Content = text, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0,
+                VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(token, L($"插入 {typed}", $"Insert {typed}"));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(token, entries[index].Meaning);
+            ToolTipService.SetToolTip(token, L($"插入 {typed}", $"Insert {typed}"));
+            token.Click += (_, _) => insert(typed);
             var meaning = Ui.Text(entries[index].Meaning, TextRole.Caption, Ui.Secondary, wrap: true);
             Grid.SetRow(token, index);
             Grid.SetRow(meaning, index);
@@ -1211,8 +1220,23 @@ public sealed class StylePage : PageBase
         };
         Update();
 
+        // WO-97: a variable clicked in the list goes in at the caret, over the selection if there is one (at the end
+        // when the text was never clicked into), and the caret goes after it. As macOS.
+        var clickedInto = false;
+        expansion.GotFocus += (_, _) => clickedInto = true;
+        void InsertVariable(string token)
+        {
+            var current = expansion.Text;
+            var start = clickedInto ? Math.Clamp(expansion.SelectionStart, 0, current.Length) : current.Length;
+            var length = clickedInto ? Math.Clamp(expansion.SelectionLength, 0, current.Length - start) : 0;
+            if (current.Length - length + token.Length > expansion.MaxLength) return;
+            expansion.Text = current.Remove(start, length).Insert(start, token);
+            expansion.Focus(FocusState.Programmatic);
+            expansion.Select(start + token.Length, 0);
+        }
+
         // WO-94: what can go in braces, behind a "?", as macOS' Variables.
-        var variablesList = SnippetVariablesList();
+        var variablesList = SnippetVariablesList(InsertVariable);
         variablesList.Visibility = _showsVariables ? Visibility.Visible : Visibility.Collapsed;
         var variablesLabel = L("可以写在内容里的变量", "Variables you can use in the text");
         var variables = new Button

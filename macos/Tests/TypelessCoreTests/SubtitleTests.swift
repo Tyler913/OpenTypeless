@@ -18,6 +18,7 @@ import Testing
         #expect(cases["maxLines"] as! Int == Subtitles.maxLines)
         #expect(cases["maxMilliseconds"] as! Int == Subtitles.maxMilliseconds)
         #expect(cases["minMilliseconds"] as! Int == Subtitles.minMilliseconds)
+        #expect(cases["floorMilliseconds"] as! Int == Subtitles.floorMilliseconds)
     }
 
     @Test func cuesAndFiles() throws {
@@ -35,18 +36,57 @@ import Testing
             let expected = (item["expected"] as! [[String: Any]]).map { cue in
                 SubtitleCue(start: cue["start"] as! Int, end: cue["end"] as! Int, text: cue["text"] as! String)
             }
-            #expect(cues == expected, "\(name)")
+            #expect(cues.map { SubtitleCue(start: $0.start, end: $0.end, text: $0.text) } == expected, "\(name)")
             // Compared scalar by scalar: Swift's == on strings is canonical equivalence, the files are bytes.
             #expect(Array(Subtitles.srt(cues).utf8) == Array((item["srt"] as! String).utf8), "\(name)")
             #expect(Array(Subtitles.vtt(cues).utf8) == Array((item["vtt"] as! String).utf8), "\(name)")
-            // Never overlapping, at least a second and at most seven.
+            // WO-159: never overlapping, at least the floor and at most seven seconds, and never more than a second past
+            // the chunk's end.
+            var ends: [Int: Int] = [:]
+            for chunk in chunks { ends[chunk.index] = Int((chunk.end * 1000).rounded(.toNearestOrAwayFromZero)) }
             for (i, cue) in cues.enumerated() {
-                #expect(cue.end - cue.start >= Subtitles.minMilliseconds, "\(name)")
+                #expect(cue.end - cue.start >= Subtitles.floorMilliseconds, "\(name)")
                 #expect(cue.end - cue.start <= Subtitles.maxMilliseconds, "\(name)")
+                #expect(cue.end <= (ends[cue.chunk] ?? 0) + Subtitles.minMilliseconds, "\(name)")
                 if i > 0 { #expect(cue.start >= cues[i - 1].end, "\(name)") }
             }
             #expect(!Subtitles.srt(cues).utf8.contains(13))
             #expect(!Subtitles.vtt(cues).utf8.contains(13))
+        }
+    }
+
+    /// WO-162: the transcript as text and Markdown with timestamps, byte for byte as Windows'.
+    @Test func timestampedText() throws {
+        let cases = try Self.cases()
+        #expect(cases["paragraphSeconds"] as! Int == Subtitles.paragraphSeconds)
+        let items = cases["timestamped"] as! [[String: Any]]
+        #expect(items.count >= 7)
+        for item in items {
+            let name = item["name"] as! String
+            let chunks = (item["chunks"] as! [[String: Any]]).map { chunk in
+                ChunkTime(index: chunk["index"] as! Int, start: (chunk["start"] as! NSNumber).doubleValue,
+                          end: (chunk["end"] as! NSNumber).doubleValue)
+            }
+            var texts: [Int: String] = [:]
+            for (key, value) in item["texts"] as! [String: Any] { texts[Int(key)!] = value as? String }
+            let cues = Subtitles.cues(chunks: chunks, texts: texts)
+            let title = item["title"] as! String
+            let text = Subtitles.timestamped(cues: cues, format: .text, title: title)
+            let markdown = Subtitles.timestamped(cues: cues, format: .markdown, title: title)
+            #expect(Array(text.utf8) == Array((item["text"] as! String).utf8), "\(name)")
+            #expect(Array(markdown.utf8) == Array((item["markdown"] as! String).utf8), "\(name)")
+            #expect(!text.utf8.contains(13))
+            #expect(!markdown.utf8.contains(13))
+        }
+        #expect(Subtitles.TextFormat.text.fileExtension == "txt")
+        #expect(Subtitles.TextFormat.markdown.fileExtension == "md")
+        #expect(Subtitles.clock(3_723_999) == "01:02:03")
+    }
+
+    /// WO-159: Swift's `Character` counts these as Windows' `Graphemes` does (Unicode 15.1: an Indic conjunct is one).
+    @Test func graphemesCountAsWindowsDoes() throws {
+        for item in try Self.cases()["graphemes"] as! [[String: Any]] {
+            #expect((item["text"] as! String).count == item["count"] as! Int, "\(item["name"] as! String)")
         }
     }
 

@@ -32,37 +32,14 @@ public static class RedoMenu
         record.IsFile && HasTranscript(record) && !CustomModes.FitsFile(record.RawText) ? CustomModes.FileTooLong : null;
 
     /// <summary>
-    /// Whether a transcribed file's More menu has Export subtitles › (WO-153): one that finished with a transcript and kept
-    /// where its chunks are (<see cref="DictationRecord.ChunkTimes"/>). The cues come from the transcript, never from a
-    /// mode's rewrite. As macOS'.
+    /// History's More menu for the record (WO-163), in the order both apps draw it: <see cref="HistoryMenus.More"/> with
+    /// the record's facts. A file's timed exports (subtitles, text with timestamps) need the chunks' times
+    /// (<see cref="DictationRecord.ChunkTimes"/>, WO-153), and come from the transcript, never from a mode's rewrite. While
+    /// the record is being worked on (<paramref name="active"/>) only the recording's items show. As macOS'.
     /// </summary>
-    public static bool ExportsSubtitles(DictationRecord record) => AppliesAsMode(record) && record.ChunkTimes is { Count: > 0 };
-
-    /// <summary>
-    /// Whether the More menu shows Export subtitles ›: enabled when <see cref="ExportsSubtitles"/>; dimmed, with
-    /// "Re-transcribe this file to export subtitles" under it, for a file transcribed before 3.21.0 whose recording is
-    /// still there.
-    /// </summary>
-    public static bool OffersSubtitles(DictationRecord record) => ExportsSubtitles(record) || (AppliesAsMode(record) && record.HasAudio);
-
-    /// <summary>
-    /// "Export subtitles ›" with "From the transcript", SRT… and VTT…, which call <paramref name="export"/>; dimmed with the
-    /// reason under it for a file that kept no times (WO-153).
-    /// </summary>
-    public static IEnumerable<MenuFlyoutItemBase> SubtitleItems(DictationRecord record, Action<Subtitles.Format> export)
-    {
-        var exports = ExportsSubtitles(record);
-        var menu = new MenuFlyoutSubItem { Text = L("导出字幕", "Export subtitles"), IsEnabled = exports };
-        menu.Items.Add(new MenuFlyoutItem { Text = L("来自转写原文", "From the transcript"), IsEnabled = false });
-        foreach (var format in new[] { Subtitles.Format.Srt, Subtitles.Format.Vtt })
-        {
-            var item = new MenuFlyoutItem { Text = format == Subtitles.Format.Srt ? "SRT…" : "VTT…" };
-            item.Click += (_, _) => export(format);
-            menu.Items.Add(item);
-        }
-        if (exports) return [menu];
-        return [menu, new MenuFlyoutItem { Text = L("重新转写这个文件后才能导出字幕", "Re-transcribe this file to export subtitles"), IsEnabled = false }];
-    }
+    public static List<HistoryMenuItem> More(DictationRecord record, bool modesOn, bool active = false) =>
+        HistoryMenus.More(isFile: record.IsFile, hasTranscript: !active && (AppliesTo(record) || AppliesAsMode(record)),
+                          modesOn: modesOn, hasTimes: record.ChunkTimes is { Count: > 0 }, hasAudio: record.HasAudio);
 
     /// <summary>
     /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
@@ -77,7 +54,11 @@ public static class RedoMenu
     /// The submenus: clean up again, translate into, and, while one of the speaker's modes is on, "As a mode" with each of
     /// them by name (WO-136; disabled for a record with no transcript).
     /// </summary>
-    public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller)
+    public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller) =>
+        [CleanUpItem(record, controller), TranslateItem(record, controller), .. ModeItems(record, controller)];
+
+    /// <summary>"Clean up again ›" with each strength, and the raw transcript.</summary>
+    public static MenuFlyoutSubItem CleanUpItem(DictationRecord record, SessionController controller)
     {
         var cleanUp = new MenuFlyoutSubItem { Text = L("重新整理", "Clean up again") };
         foreach (var strength in PolishStrengths.All)
@@ -86,6 +67,12 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.CleanUp(strength));
             cleanUp.Items.Add(item);
         }
+        return cleanUp;
+    }
+
+    /// <summary>"Translate into ›" with each language by its own name.</summary>
+    public static MenuFlyoutSubItem TranslateItem(DictationRecord record, SessionController controller)
+    {
         var translate = new MenuFlyoutSubItem { Text = L("翻译成", "Translate into") };
         foreach (var language in TranslationLanguages.All)
         {
@@ -93,7 +80,7 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Translate(new TranslationTarget(language)));
             translate.Items.Add(item);
         }
-        return [cleanUp, translate, .. ModeItems(record, controller)];
+        return translate;
     }
 
     /// <summary>

@@ -10139,32 +10139,32 @@ extension Translations {
     "fr": "Attendez la fin de la reprise",
     "de": "Warte, bis die Neubearbeitung fertig ist"
   },
-  "Export subtitles": {
-    "ja": "字幕を書き出す",
-    "ko": "자막 내보내기",
-    "es": "Exportar subtítulos",
-    "pt": "Exportar legendas",
-    "ru": "Экспорт субтитров",
-    "fr": "Exporter les sous-titres",
-    "de": "Untertitel exportieren"
+  "Subtitles (SRT)…": {
+    "ja": "字幕（SRT）…",
+    "ko": "자막(SRT)…",
+    "es": "Subtítulos (SRT)…",
+    "pt": "Legendas (SRT)…",
+    "ru": "Субтитры (SRT)…",
+    "fr": "Sous-titres (SRT)…",
+    "de": "Untertitel (SRT) …"
   },
-  "From the transcript": {
-    "ja": "文字起こしの原文から",
-    "ko": "원본 변환 텍스트에서",
-    "es": "De la transcripción",
-    "pt": "Da transcrição",
-    "ru": "Из расшифровки",
-    "fr": "À partir de la transcription",
-    "de": "Aus dem Transkript"
+  "Subtitles (VTT)…": {
+    "ja": "字幕（VTT）…",
+    "ko": "자막(VTT)…",
+    "es": "Subtítulos (VTT)…",
+    "pt": "Legendas (VTT)…",
+    "ru": "Субтитры (VTT)…",
+    "fr": "Sous-titres (VTT)…",
+    "de": "Untertitel (VTT) …"
   },
-  "Re-transcribe this file to export subtitles": {
-    "ja": "字幕を書き出すには、このファイルをもう一度文字起こししてください",
-    "ko": "자막을 내보내려면 이 파일을 다시 변환하세요",
-    "es": "Vuelve a transcribir este archivo para exportar subtítulos",
-    "pt": "Transcreva este arquivo de novo para exportar legendas",
-    "ru": "Распознайте этот файл заново, чтобы экспортировать субтитры",
-    "fr": "Retranscrivez ce fichier pour exporter les sous-titres",
-    "de": "Transkribiere diese Datei neu, um Untertitel zu exportieren"
+  "Re-transcribe this file to get timed exports": {
+    "ja": "時間付きで書き出すには、このファイルをもう一度文字起こししてください",
+    "ko": "시간 정보가 있는 형식으로 내보내려면 이 파일을 다시 변환하세요",
+    "es": "Vuelve a transcribir este archivo para exportar con tiempos",
+    "pt": "Transcreva este arquivo de novo para exportar com tempos",
+    "ru": "Распознайте этот файл заново, чтобы экспортировать с таймкодами",
+    "fr": "Retranscrivez ce fichier pour exporter avec les horodatages",
+    "de": "Transkribiere diese Datei neu, um mit Zeitangaben zu exportieren"
   },
   "Couldn't export the subtitles": {
     "ja": "字幕を書き出せませんでした",
@@ -10174,6 +10174,42 @@ extension Translations {
     "ru": "Не удалось экспортировать субтитры",
     "fr": "Impossible d’exporter les sous-titres",
     "de": "Untertitel konnten nicht exportiert werden"
+  },
+  "Text with timestamps…": {
+    "ja": "タイムスタンプ付きテキスト…",
+    "ko": "타임스탬프가 있는 텍스트…",
+    "es": "Texto con marcas de tiempo…",
+    "pt": "Texto com marcações de tempo…",
+    "ru": "Текст с таймкодами…",
+    "fr": "Texte avec horodatage…",
+    "de": "Text mit Zeitstempeln …"
+  },
+  "Markdown with timestamps…": {
+    "ja": "タイムスタンプ付き Markdown…",
+    "ko": "타임스탬프가 있는 Markdown…",
+    "es": "Markdown con marcas de tiempo…",
+    "pt": "Markdown com marcações de tempo…",
+    "ru": "Markdown с таймкодами…",
+    "fr": "Markdown avec horodatage…",
+    "de": "Markdown mit Zeitstempeln …"
+  },
+  "Recording (WAV)…": {
+    "ja": "録音（WAV）…",
+    "ko": "녹음(WAV)…",
+    "es": "Grabación (WAV)…",
+    "pt": "Gravação (WAV)…",
+    "ru": "Запись (WAV)…",
+    "fr": "Audio (WAV)…",
+    "de": "Aufnahme (WAV) …"
+  },
+  "Couldn't export the text": {
+    "ja": "テキストを書き出せませんでした",
+    "ko": "텍스트를 내보낼 수 없습니다",
+    "es": "No se pudo exportar el texto",
+    "pt": "Não foi possível exportar o texto",
+    "ru": "Не удалось экспортировать текст",
+    "fr": "Impossible d’exporter le texte",
+    "de": "Text konnte nicht exportiert werden"
   },
   "In {0}: {1}": {
     "ja": "{0} では: {1}",

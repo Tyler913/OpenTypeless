@@ -80,6 +80,73 @@ public enum RedoVersions {
         return at + "\n" + version.text
     }
 
+    /// How History draws a version (WO-164), from one walk of its text that stops early: a long version is 60,000
+    /// characters, and there are 3.
+    public struct VersionDisplay: Equatable, Sendable {
+        /// What History keys an unfolded version by: when it was replaced (in ms, "-" when unknown), its UTF-8 length and a
+        /// 64-bit FNV-1a hash of its UTF-8, as "1766397600000:42:9f3a…". The same text at two times gives two keys.
+        public let key: String
+        /// As `folds`.
+        public let folds: Bool
+        /// As `scrolls`.
+        public let scrolls: Bool
+        /// What a folded version draws: the shortest prefix that covers `foldedLines` + 1 whole estimated lines, at most
+        /// (`foldedLines` + 1) × `charactersPerLine` characters, cut at a character; the whole text when that's shorter.
+        /// The line limit still cuts it, with "…".
+        public let preview: String
+    }
+
+    /// How History draws `version` (WO-164): its key, whether it folds and scrolls (as `folds` and `scrolls` count, but
+    /// stopping once past `scrollLines`), and its folded preview. Characters are Swift's `Character`s (Windows'
+    /// `Graphemes`); "\n" or "\r\n" ends a line. As Windows', checked by `testdata/redo-version-cases.json`.
+    public static func display(_ version: EarlierVersion) -> VersionDisplay {
+        let text = version.text
+        let at = version.at.map { String(Int64(($0.timeIntervalSince1970 * 1000).rounded())) } ?? "-"
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        var length = 0
+        for byte in text.utf8 {
+            hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
+            length += 1
+        }
+        let digits = String(hash, radix: 16)
+        let key = at + ":" + String(length) + ":" + String(repeating: "0", count: max(0, 16 - digits.count)) + digits
+        let previewLines = foldedLines + 1
+        let previewLimit = previewLines * charactersPerLine
+        var completed = 0
+        var characters = 0
+        var count = 0
+        var previewEnd: String.Index?
+        var past = false
+        var index = text.startIndex
+        while index < text.endIndex {
+            let character = text[index]
+            let next = text.index(after: index)
+            let newline = character == "\n" || character == "\r\n"
+            if newline {
+                completed += max(1, (characters + charactersPerLine - 1) / charactersPerLine)
+                characters = 0
+            } else {
+                characters += 1
+            }
+            count += 1
+            if previewEnd == nil {
+                if newline {
+                    if completed >= previewLines || count >= previewLimit { previewEnd = index }
+                } else if completed + characters / charactersPerLine >= previewLines || count >= previewLimit {
+                    previewEnd = next
+                }
+            }
+            if completed + (characters + charactersPerLine - 1) / charactersPerLine > scrollLines {
+                past = true
+                break
+            }
+            index = next
+        }
+        let lines = past ? scrollLines + 1 : completed + max(1, (characters + charactersPerLine - 1) / charactersPerLine)
+        let preview = previewEnd.map { String(text[..<$0]) } ?? text
+        return VersionDisplay(key: key, folds: lines > foldedLines, scrolls: lines > scrollLines, preview: preview)
+    }
+
     /// Whether re-transcribing a file keeps the text it has, `current`, as its newest earlier version before the new
     /// transcript replaces it (WO-147): when it isn't blank and isn't the new transcript itself (scalar by scalar). A
     /// mode's notes from an hour of audio are kept so; a plain transcript the same as the new one isn't.

@@ -253,6 +253,32 @@ public class PerformanceTests
         // "budget 7", "budget 70"…, "budget 7000"…: 1 + 10 + 100 + 1000 numbers start with 7.
         Assert.Equal(1_111, found!.Count);
     }
+
+    /// <summary>
+    /// History's detail with a file's three kept versions of 60,000 characters each (WO-164), drawn on the UI thread on
+    /// every update: each version's key, whether it folds and scrolls, and its folded preview, from one walk that stops
+    /// early.
+    /// </summary>
+    [PerformanceFact]
+    public void DrawingThreeLongVersions()
+    {
+        var at = new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero);
+        var versions = new[] { "We moved the launch to March. ", "今天的会议改到下午三点。", "Meeting notes\n- Budget approved\n" }
+            .Select((unit, i) => new EarlierVersion
+            {
+                Text = string.Concat(Enumerable.Repeat(unit, 60_000 / unit.Length + 1))[..60_000],
+                Label = "",
+                At = at.AddMinutes(i),
+            })
+            .ToList();
+        var previews = 0;
+        Performance.Measure("History: three 60,000-character versions drawn", budget: 5, () =>
+        {
+            previews = 0;
+            foreach (var version in versions) previews += RedoVersions.Display(version).Preview.Length;
+        });
+        Assert.True(previews <= 3 * (RedoVersions.FoldedLines + 1) * RedoVersions.CharactersPerLine);
+    }
 }
 
 /// <summary>A History folder of seeded dictations, saved as the apps save them (<c>Sessions\&lt;id&gt;\session.json</c>).</summary>

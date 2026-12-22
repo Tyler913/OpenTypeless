@@ -211,6 +211,81 @@ public struct AskTurn: Sendable, Equatable, Codable {
     }
 }
 
+/// The questions asked one after another while the Ask card showed (WO-88): the first question's History ID names the
+/// conversation, and a follow-up carries its `turns`. What becomes of it when a question ends (WO-96) is `after`: only an
+/// answer moves it on, and only a card closed for good, or a dictation that isn't a question, ends it. A follow-up that
+/// ends with no question (too short, nothing heard, Esc, a selection too long, no answer) leaves it as it was, and the
+/// card comes back with the answer it showed. The same as the Windows app's, with shared cases in
+/// `testdata/ask-followup-cases.json`.
+public struct AskConversation: Sendable, Equatable {
+    /// How a question (or whatever started while the card showed) ended.
+    public enum Outcome: String, Sendable, CaseIterable {
+        /// An answer came back and shows on the card.
+        case answered
+        /// Let go of too soon: an accidental tap.
+        case tooShort
+        /// Nothing was heard.
+        case empty
+        /// Esc, while recording or waiting.
+        case cancelled
+        /// The selection it was about is too long to send.
+        case selectionTooLong
+        /// The transcription or the request failed, or the model gave no answer.
+        case failed
+        /// The card went: ✕, Esc on the card, Insert, Copy, Open in Scratchpad, the idle clock, a key or a click elsewhere.
+        case cardClosed
+        /// A dictation that isn't a question started.
+        case otherDictation
+    }
+
+    public var firstID: String
+    public var firstQuestion: String
+    /// What a follow-up carries (see `AskCommand.earlierTurns`): the newest few.
+    public var turns: [AskTurn]
+    /// How many questions have been answered in it, all of them (`turns` keeps only the newest).
+    public var answered: Int
+
+    public init(firstID: String, firstQuestion: String, turns: [AskTurn], answered: Int) {
+        self.firstID = firstID
+        self.firstQuestion = firstQuestion
+        self.turns = turns
+        self.answered = answered
+    }
+
+    /// The number of the question a follow-up asks now: "Following up · question 2" (WO-96).
+    public var nextQuestionNumber: Int { answered + 1 }
+
+    /// Whether the card comes back as it was when a follow-up ends with `outcome`: every way of ending with no answer.
+    public static func restoresCard(_ outcome: Outcome) -> Bool {
+        switch outcome {
+        case .tooShort, .empty, .cancelled, .selectionTooLong, .failed: true
+        case .answered, .cardClosed, .otherDictation: false
+        }
+    }
+
+    /// The conversation once the question asked in `conversation` (nil for one of its own) ends with `outcome`;
+    /// `answered` is that question's History ID, its text and its answer, for `.answered` only.
+    public static func after(_ outcome: Outcome, conversation: AskConversation?,
+                             answered turn: (id: String, question: String, answer: String)? = nil) -> AskConversation? {
+        switch outcome {
+        case .answered:
+            guard let turn else { return conversation }
+            let asked = AskTurn(question: turn.question, answer: turn.answer)
+            guard let conversation else {
+                return AskConversation(firstID: turn.id, firstQuestion: turn.question,
+                                       turns: AskCommand.earlierTurns([asked]), answered: 1)
+            }
+            return AskConversation(firstID: conversation.firstID, firstQuestion: conversation.firstQuestion,
+                                   turns: AskCommand.earlierTurns(conversation.turns + [asked]),
+                                   answered: conversation.answered + 1)
+        case .tooShort, .empty, .cancelled, .selectionTooLong, .failed:
+            return conversation
+        case .cardClosed, .otherDictation:
+            return nil
+        }
+    }
+}
+
 /// The evaluation's checks of an answer to a question (`eval/ask-cases.json`, run with `--eval-polish … --ask`), beyond
 /// the strings a case names: plain text, brief unless asked for more, no preamble, sign-off or refusal. The same as the
 /// Windows app's.

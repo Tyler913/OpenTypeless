@@ -20,11 +20,17 @@ public struct SubtitleCue: Equatable, Sendable {
     public let start: Int
     public let end: Int
     public let text: String
+    /// The index of the chunk it's from (WO-162: a paragraph of the timed text starts at a new chunk).
+    public let chunk: Int
+    /// Whether it ends a sentence (WO-162: where a long paragraph may end).
+    public let endsSentence: Bool
 
-    public init(start: Int, end: Int, text: String) {
+    public init(start: Int, end: Int, text: String, chunk: Int = 0, endsSentence: Bool = false) {
         self.start = start
         self.end = end
         self.text = text
+        self.chunk = chunk
+        self.endsSentence = endsSentence
     }
 }
 
@@ -42,8 +48,11 @@ public enum Subtitles {
     public static let maxLines = 2
     /// The longest a cue shows, in milliseconds.
     public static let maxMilliseconds = 7000
-    /// The shortest a cue shows, in milliseconds: a later one starts no earlier than its end.
+    /// The shortest a cue shows, in milliseconds: a later one starts no earlier than its end. A cue isn't drawn out past
+    /// its chunk's end by more than this (WO-159).
     public static let minMilliseconds = 1000
+    /// The shortest a cue shows where the drift bound leaves less than `minMilliseconds` (WO-159).
+    public static let floorMilliseconds = 500
 
     public enum Format: Sendable {
         case srt, vtt
@@ -76,7 +85,18 @@ public enum Subtitles {
     }
 
     /// The cues of the chunks whose transcript is in `texts` (by chunk index), in the chunks' order. A chunk with no text,
-    /// or only spaces, has none.
+    /// or only spaces, has none. Each chunk's cues are made in this order (WO-159), as Windows':
+    /// 1. its sentences, each cut into cues of at most `maxLines` lines;
+    /// 2. each cue's share of the chunk's time, by characters;
+    /// 3. a cue whose share is under `minMilliseconds` joins the next cue of the chunk (the last one, the cue before it)
+    ///    when their words re-flowed fit in `maxLines` lines, and the shares are taken again, until no short cue can join;
+    /// 4. each cue starts at its share's start or the end of the cue before, whichever is later (cues never overlap), and
+    ///    ends at its share's end, or `minMilliseconds` after it starts if that's later, but at most `maxMilliseconds`
+    ///    after it starts;
+    /// 5. the drift bound: no cue ends more than `minMilliseconds` after its chunk's end, less `floorMilliseconds` for
+    ///    each cue of the chunk after it, so each of those still has its floor;
+    /// 6. the floor: a cue is never shorter than `floorMilliseconds`. Where the bound and the floor can't both hold (a
+    ///    tiny chunk with long text after a full one), the floor wins.
     public static func cues(chunks: [ChunkTime], texts: [Int: String]) -> [SubtitleCue] {
         var result: [SubtitleCue] = []
         var previousEnd = 0
@@ -89,25 +109,58 @@ public enum Subtitles {
             let pieces = Self.units(text)
             if pieces.isEmpty { continue }
             let limit = isCJK(text) ? cjkLineLimit : lineLimit
-            var cueLines: [[Line]] = []
-            for sentence in Self.sentences(pieces) { cueLines += Self.blocks(sentence, limit: limit) }
-            let weights = cueLines.map { block in block.reduce(0) { $0 + $1.width } }
-            let total = weights.reduce(0, +)
+            var blocks: [Block] = []
+            for sentence in Self.sentences(pieces) { blocks += Self.blocks(sentence, limit: limit) }
             let start = milliseconds(chunk.start)
             let span = max(0, milliseconds(chunk.end) - start)
+            blocks = Self.joined(blocks, span: span, limit: limit)
+            let bound = start + span + minMilliseconds
+            let total = blocks.reduce(0) { $0 + $1.weight }
             var before = 0
-            for (i, block) in cueLines.enumerated() {
+            for (i, block) in blocks.enumerated() {
                 var cueStart = start + span * before / total
-                before += weights[i]
-                var cueEnd = start + span * before / total
+                before += block.weight
+                let shareEnd = start + span * before / total
                 cueStart = max(cueStart, previousEnd)
-                cueEnd = min(cueEnd, cueStart + maxMilliseconds)
-                cueEnd = max(cueEnd, cueStart + minMilliseconds)
-                result.append(SubtitleCue(start: cueStart, end: cueEnd, text: block.map(\.text).joined(separator: "\n")))
+                let latest = bound - floorMilliseconds * (blocks.count - 1 - i)
+                var cueEnd = max(shareEnd, cueStart + minMilliseconds)
+                cueEnd = min(min(cueEnd, cueStart + maxMilliseconds), latest)
+                cueEnd = max(cueEnd, cueStart + floorMilliseconds)
+                result.append(SubtitleCue(start: cueStart, end: cueEnd, text: block.lines.map(\.text).joined(separator: "\n"),
+                                          chunk: chunk.index, endsSentence: block.endsSentence))
                 previousEnd = cueEnd
             }
         }
         return result
+    }
+
+    /// A chunk's cues with its short ones joined (step 3 of `cues`): the first cue whose share of `span` is under
+    /// `minMilliseconds` and can join, joins, and the shares are taken again, until none can.
+    private static func joined(_ chunkBlocks: [Block], span: Int, limit: Int) -> [Block] {
+        var blocks = chunkBlocks
+        var joinedOne = true
+        while joinedOne {
+            joinedOne = false
+            let total = blocks.reduce(0) { $0 + $1.weight }
+            var before = 0
+            for i in blocks.indices {
+                let shareStart = span * before / total
+                before += blocks[i].weight
+                let shareEnd = span * before / total
+                if shareEnd - shareStart >= minMilliseconds { continue }
+                // The next cue; the last cue joins the one before it.
+                let first = i + 1 < blocks.count ? i : i - 1
+                if first < 0 { continue }
+                let units = blocks[first].units + blocks[first + 1].units
+                let lines = Self.layout(units, limit: limit)
+                if lines.count > maxLines { continue }
+                blocks[first] = Block(units: units, lines: lines, endsSentence: blocks[first + 1].endsSentence)
+                blocks.remove(at: first + 1)
+                joinedOne = true
+                break
+            }
+        }
+        return blocks
     }
 
     /// SubRip: numbered cues, "00:01:02,500 --> 00:01:04,000", a blank line between; "\n" line ends, no BOM.
@@ -161,14 +214,25 @@ public enum Subtitles {
         let spaceBefore: Bool
     }
 
-    /// A line of a cue and how many characters it has.
+    /// A line of a cue, how many characters it has and how many units it holds.
     private struct Line {
         let text: String
         let width: Int
+        let units: Int
+    }
+
+    /// A cue being made: its units, their lines, and whether it ends its sentence.
+    private struct Block {
+        let units: [Unit]
+        let lines: [Line]
+        let endsSentence: Bool
+
+        /// Its characters, spaces between words counted: what its share of the chunk's time goes by.
+        var weight: Int { lines.reduce(0) { $0 + $1.width } }
     }
 
     /// `text` cut into what a line may break between: words at spaces, and each Chinese or Japanese character (and CJK
-    /// punctuation) on its own. Characters are user-perceived characters (Swift's `Character`, Windows' text elements).
+    /// punctuation) on its own. Characters are user-perceived characters (Swift's `Character`, Windows' `Graphemes`).
     private static func units(_ text: String) -> [Unit] {
         var units: [Unit] = []
         var word = ""
@@ -221,44 +285,66 @@ public enum Subtitles {
         return sentences
     }
 
-    /// A sentence's lines of at most `limit` characters, filled in turn, in cues of `maxLines`. Punctuation on its own
-    /// never starts a line: it stays at the end of the line before, past the limit.
-    private static func blocks(_ sentence: [Unit], limit: Int) -> [[Line]] {
+    /// A sentence in cues of at most `maxLines` of its lines (`layout`); the last ends the sentence.
+    private static func blocks(_ sentence: [Unit], limit: Int) -> [Block] {
+        let lines = layout(sentence, limit: limit)
+        var result: [Block] = []
+        var used = 0
+        for first in stride(from: 0, to: lines.count, by: maxLines) {
+            let count = min(maxLines, lines.count - first)
+            let take = lines[first..<(first + count)].reduce(0) { $0 + $1.units }
+            result.append(Block(units: Array(sentence[used..<(used + take)]), lines: Array(lines[first..<(first + count)]),
+                                endsSentence: first + count >= lines.count))
+            used += take
+        }
+        return result
+    }
+
+    /// `units` in lines of at most `limit` characters, filled in turn, with how many units each holds. Punctuation on its
+    /// own never starts a line: it stays at the end of the line before, past the limit.
+    private static func layout(_ units: [Unit], limit: Int) -> [Line] {
         var lines: [Line] = []
         var line = ""
         var width = 0
-        for unit in sentence {
+        var count = 0
+        for unit in units {
             var gap = width > 0 && unit.spaceBefore ? 1 : 0
             if width > 0, width + gap + unit.width > limit, !allIn(unit.text, hanging) {
-                lines.append(Line(text: line, width: width))
+                lines.append(Line(text: line, width: width, units: count))
                 line = ""
                 width = 0
+                count = 0
                 gap = 0
             }
             if gap > 0 { line += " " }
             line += unit.text
             width += gap + unit.width
+            count += 1
         }
-        if width > 0 { lines.append(Line(text: line, width: width)) }
-        return stride(from: 0, to: lines.count, by: maxLines).map { first in
-            Array(lines[first..<min(first + maxLines, lines.count)])
-        }
+        if width > 0 { lines.append(Line(text: line, width: width, units: count)) }
+        return lines
     }
 
-    private static let closers: Set<Character> = ["\"", "'", "”", "’", ")", "]", "}", "」", "』", "）", "》", "〉", "】"]
-    private static let terminators: Set<Character> = [".", "!", "?", "…", "。", "！", "？"]
+    // Tested on a character's first scalar, so "?" with a variation selector after it (?︎) ends a sentence as "?" does,
+    // the same as Windows (WO-159).
+    private static let closers: Set<UInt32> = scalars("\"'”’)]}」』）》〉】")
+    private static let terminators: Set<UInt32> = scalars(".!?…。！？")
     /// What never starts a line on its own: closers, sentence ends and commas.
-    private static let hanging: Set<Character> = closers.union(terminators).union([",", ";", ":", "，", "、", "；", "："])
+    private static let hanging: Set<UInt32> = closers.union(terminators).union(scalars(",;:，、；："))
+
+    private static func scalars(_ text: String) -> Set<UInt32> {
+        Set(text.unicodeScalars.map(\.value))
+    }
 
     private static func endsSentence(_ unit: String) -> Bool {
         var characters = Array(unit)
-        while let last = characters.last, closers.contains(last) { characters.removeLast() }
+        while let last = characters.last, closers.contains(scalar(last)) { characters.removeLast() }
         guard let last = characters.last else { return false }
-        return terminators.contains(last)
+        return terminators.contains(scalar(last))
     }
 
-    private static func allIn(_ text: String, _ set: Set<Character>) -> Bool {
-        !text.isEmpty && text.allSatisfy { set.contains($0) }
+    private static func allIn(_ text: String, _ set: Set<UInt32>) -> Bool {
+        !text.isEmpty && text.allSatisfy { set.contains(scalar($0)) }
     }
 
     /// More than half the text's characters (spaces aside) are Chinese, Japanese or Korean.

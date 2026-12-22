@@ -18,6 +18,7 @@ import Testing
         #expect(cases["maxLines"] as! Int == Subtitles.maxLines)
         #expect(cases["maxMilliseconds"] as! Int == Subtitles.maxMilliseconds)
         #expect(cases["minMilliseconds"] as! Int == Subtitles.minMilliseconds)
+        #expect(cases["floorMilliseconds"] as! Int == Subtitles.floorMilliseconds)
     }
 
     @Test func cuesAndFiles() throws {
@@ -35,18 +36,29 @@ import Testing
             let expected = (item["expected"] as! [[String: Any]]).map { cue in
                 SubtitleCue(start: cue["start"] as! Int, end: cue["end"] as! Int, text: cue["text"] as! String)
             }
-            #expect(cues == expected, "\(name)")
+            #expect(cues.map { SubtitleCue(start: $0.start, end: $0.end, text: $0.text) } == expected, "\(name)")
             // Compared scalar by scalar: Swift's == on strings is canonical equivalence, the files are bytes.
             #expect(Array(Subtitles.srt(cues).utf8) == Array((item["srt"] as! String).utf8), "\(name)")
             #expect(Array(Subtitles.vtt(cues).utf8) == Array((item["vtt"] as! String).utf8), "\(name)")
-            // Never overlapping, at least a second and at most seven.
+            // WO-159: never overlapping, at least the floor and at most seven seconds, and never more than a second past
+            // the chunk's end.
+            var ends: [Int: Int] = [:]
+            for chunk in chunks { ends[chunk.index] = Int((chunk.end * 1000).rounded(.toNearestOrAwayFromZero)) }
             for (i, cue) in cues.enumerated() {
-                #expect(cue.end - cue.start >= Subtitles.minMilliseconds, "\(name)")
+                #expect(cue.end - cue.start >= Subtitles.floorMilliseconds, "\(name)")
                 #expect(cue.end - cue.start <= Subtitles.maxMilliseconds, "\(name)")
+                #expect(cue.end <= (ends[cue.chunk] ?? 0) + Subtitles.minMilliseconds, "\(name)")
                 if i > 0 { #expect(cue.start >= cues[i - 1].end, "\(name)") }
             }
             #expect(!Subtitles.srt(cues).utf8.contains(13))
             #expect(!Subtitles.vtt(cues).utf8.contains(13))
+        }
+    }
+
+    /// WO-159: Swift's `Character` counts these as Windows' `Graphemes` does (Unicode 15.1: an Indic conjunct is one).
+    @Test func graphemesCountAsWindowsDoes() throws {
+        for item in try Self.cases()["graphemes"] as! [[String: Any]] {
+            #expect((item["text"] as! String).count == item["count"] as! Int, "\(item["name"] as! String)")
         }
     }
 

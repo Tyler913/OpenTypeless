@@ -121,12 +121,12 @@ struct ShortcutPage: View {
     @State private var recordingAction: ShortcutAction?
     /// Whether the dictation key is held down now, so its chip can show it: live proof the key works.
     @StateObject private var held = HeldKeyWatcher()
-    /// The Modes card's chord rows (Ask's, Edit selection's, Translate's and the custom modes'), which stack their keys
-    /// together or not at all (WO-123).
+    /// The Modes card's chord rows (Ask's, Edit selection's and Translate's), which stack their keys together or not at
+    /// all (WO-123).
     @StateObject private var modeFamily = RowFamily()
     /// Your modes' rows (WO-133): a family of their own, so their switches line up with each other.
     @StateObject private var customFamily = RowFamily()
-    /// Undo for a deleted mode of the speaker's own (WO-125), in the Modes card's foot.
+    /// Undo for a deleted mode of the speaker's own (WO-125), in Your modes' foot (WO-133).
     @ObservedObject private var undo = UndoFootModel.keys
     /// The mode just made: its row opens its fold (WO-125).
     @State private var madeModeID: String?

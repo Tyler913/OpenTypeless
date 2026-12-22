@@ -38,6 +38,10 @@ public class RowFitTests
                                                                 (double)item["need"]!, (double)item["lineNeed"]!),
                 (string)item["name"]!);
         Assert.Equal(240, RowFit.LineMin);
+        foreach (var item in root["columns"]!.AsArray())
+            Assert.True((bool)item!["fits"]! == RowFit.ColumnsFit((double)item["width"]!, (int)item["count"]!, (double)item["inset"]!, (double)item["divider"]!),
+                (string)item["name"]!);
+        Assert.Equal(160, RowFit.ColumnMin);
         foreach (var item in root["breaks"]!.AsArray())
             Assert.True((bool)item!["breaks"]! == RowFit.BreaksWord((double)item["word"]!, (double)item["line"]!), (string)item["name"]!);
         Assert.False(RowFit.Stacks(double.PositiveInfinity, 0, 400, 120));

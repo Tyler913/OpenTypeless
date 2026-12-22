@@ -4,3 +4,4 @@
 #   general-sync-*-en.png<TAB>iCloud Drive/OpenTypeless · Synced*<TAB>why this cut is meant, or which order removes it
 # Remove a line once its cut is gone. Empty: every cut in the base folder's pictures today (3.9.0) is already there, so
 # none needs allowing.
+narrow-fr-home.png	Voix * · Nettoyage *	The month's split under the spend figure in the narrowest stat column (WO-63: ListLine.WrappingBetweenItems wraps it between whole items, "Voix 0,26 $US ·" / "Nettoyage" / "0,15 $US"); it reads whole, and the stat strip keeps four columns at the minimum by design

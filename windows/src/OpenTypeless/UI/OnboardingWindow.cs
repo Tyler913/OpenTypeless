@@ -1024,9 +1024,18 @@ public sealed class OnboardingWindow : Window
         return line;
     }
 
-    /// <summary>One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name, a line under it.</summary>
+    /// <summary>
+    /// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name, a line under it. The
+    /// name and the line are centred across the card's whole width, not shrunk to their widest line, so each block is
+    /// as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured 140, its widest line, and was
+    /// listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
+    /// </summary>
     private static Border GestureCard(FrameworkElement key, string title, string detail)
     {
+        var name = Centered(Ui.Text(title, TextRole.Headline, wrap: true));
+        name.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var line = Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true));
+        line.HorizontalAlignment = HorizontalAlignment.Stretch;
         var picture = new Grid { Height = KeyCapLarge.KeyHeight + Space.M, Children = { key } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var card = Card.Make(new StackPanel
@@ -1036,8 +1045,8 @@ public sealed class OnboardingWindow : Window
             Children =
             {
                 picture,
-                Centered(Ui.Text(title, TextRole.Headline, wrap: true)),
-                Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true)),
+                name,
+                line,
             },
         });
         card.MinHeight = 120;

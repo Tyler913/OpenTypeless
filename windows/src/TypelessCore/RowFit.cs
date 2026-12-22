@@ -103,6 +103,24 @@ public static class RowFit
         return width - lead - trailing < Math.Min(lineNeed, LineMin);
     }
 
+    /// <summary>
+    /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
+    /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In DIP (points on macOS),
+    /// the same number on both apps.
+    /// </summary>
+    public const double ColumnMin = 160;
+
+    /// <summary>
+    /// Whether <paramref name="count"/> texts fit side by side in <paramref name="width"/>: each column, after the
+    /// hairlines between them (<paramref name="divider"/> each) and its own <paramref name="inset"/> on both sides, keeps
+    /// at least <see cref="ColumnMin"/>. Where they don't, they stack. Not given a width, or one text, they fit.
+    /// </summary>
+    public static bool ColumnsFit(double width, int count, double inset, double divider)
+    {
+        if (!double.IsFinite(width) || width <= 0 || count <= 1) return true;
+        return (width - (count - 1) * divider) / count - 2 * inset >= ColumnMin;
+    }
+
     /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (a DIP of layout rounding).</summary>
     public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 1;
 

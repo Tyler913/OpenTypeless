@@ -939,8 +939,10 @@ private struct CenteredFlow: Layout {
     }
 }
 
-/// One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name in headline, a line
-/// in caption. It fills the height it's offered, so the three in a row stand equally tall.
+/// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name in headline, a line
+/// in caption. It fills the height it's offered, so the three in a row stand equally tall. The name and the line are
+/// centred across the card's whole width, not shrunk to their widest line, so each is as wide as the column it wraps in
+/// (3.17.0: the same as Windows' `GestureCard`, where a French line wrapped at 166 measured 140 in squeezed.txt).
 private struct GestureCard<Illustration: View>: View {
     let title: String
     let detail: String
@@ -956,11 +958,13 @@ private struct GestureCard<Illustration: View>: View {
                 .textStyle(.headline)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             Text(detail)
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity, alignment: .top)

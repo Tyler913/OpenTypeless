@@ -1121,6 +1121,8 @@ struct DictationTips: View {
     /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
     /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
     @State private var titleHeights: [Int: CGFloat] = [:]
+    /// The card's width as laid out, for `columnsFit`.
+    @State private var width: CGFloat = 0
 
     private struct Tip {
         let symbol: String
@@ -1153,41 +1155,86 @@ struct DictationTips: View {
             }
         case .columns:
             HomeCard {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
-                        if index > 0 {
-                            Rectangle()
-                                .fill(Theme.hairline)
-                                .frame(width: 1)
-                                .frame(maxHeight: .infinity)
-                                .padding(.vertical, Space.l)
-                        }
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            Image(systemName: tip.outline)
-                                .font(.icon(IconSize.large))
-                                .foregroundStyle(Brand.ink)
-                                .frame(height: IconSize.hero, alignment: .leading)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tip.title)
-                                    .textStyle(.headline)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights[index] = $0 }
-                                    .frame(minHeight: titleHeights.values.max() ?? 0, alignment: .topLeading)
-                                Text(tip.subtitle)
-                                    .textStyle(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .padding(Space.l)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .accessibilityElement(children: .combine)
+                Group {
+                    if self.columnsFit {
+                        self.columns
+                    } else {
+                        self.stacked
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
             }
         }
+    }
+
+    /// Whether the three tips stand side by side: each column keeps `RowFit.columnMin` for its text after its padding
+    /// and the hairlines (3.17.0: at the minimum, a German line four lines deep in a 130-wide column). Where they don't,
+    /// they stack. The same rule as Windows' `TipsPanel`. Not yet measured, side by side.
+    private var columnsFit: Bool {
+        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Space.l), divider: 1)
+    }
+
+    /// Side by side, divided by hairlines; the titles as tall as the tallest, so the lines start level (WO-54).
+    private var columns: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(width: 1)
+                        .frame(maxHeight: .infinity)
+                        .padding(.vertical, Space.l)
+                }
+                self.tipView(tip, index: index, level: true)
+                    .padding(Space.l)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One under another, the full width, between hairlines (as Windows' `TipsPanel` stacks them).
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(height: 1)
+                        .padding(.vertical, Space.m)
+                        .padding(.horizontal, Space.l)
+                }
+                self.tipView(tip, index: index, level: false)
+                    .padding(.horizontal, Space.l)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.vertical, Space.l)
+    }
+
+    /// A tip: the outline icon in ink, the title and the line under it. `level`: the title as tall as the tallest
+    /// (side by side).
+    private func tipView(_ tip: Tip, index: Int, level: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Image(systemName: tip.outline)
+                .font(.icon(IconSize.large))
+                .foregroundStyle(Brand.ink)
+                .frame(height: IconSize.hero, alignment: .leading)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tip.title)
+                    .textStyle(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.titleHeights[index] = $0 }
+                    .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
+                Text(tip.subtitle)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

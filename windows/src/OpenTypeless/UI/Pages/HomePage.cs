@@ -1760,53 +1760,147 @@ internal static class DictationTips
 
     /// <summary>
     /// Three equal columns divided by hairlines: the icon in ink, the title, and a line or two under it. The icons, the
-    /// titles and the lines each share a grid row, so a title that wraps to two lines (a narrow window, a long language)
-    /// doesn't drop its line below the others' (WO-54).
+    /// titles and the lines each line up across the columns, so a title that wraps to two lines (a narrow window, a long
+    /// language) doesn't drop its line below the others' (WO-54). Where a column would keep less than
+    /// <see cref="RowFit.ColumnMin"/> for its text (3.17.0: the minimum, a German line four lines deep in a 130-wide
+    /// column), the tips stack, one under another between hairlines (<see cref="TipsPanel"/>). The same rule as macOS'
+    /// <c>DictationTips</c>.
     /// </summary>
     private static Border Columns()
     {
-        var grid = new Grid { Padding = new Thickness(0, Space.L, 0, Space.L) };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var tips = Tips();
-        for (var i = 0; i < tips.Length; i++)
+        var cells = new List<FrameworkElement[]>();
+        foreach (var (glyph, title, subtitle) in Tips())
         {
-            var (glyph, title, subtitle) = tips[i];
-            if (i > 0)
-            {
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                var divider = new Microsoft.UI.Xaml.Shapes.Rectangle
-                {
-                    Width = 1,
-                    Fill = Palette.Theme("DividerStrokeColorDefaultBrush"),
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                };
-                Grid.SetColumn(divider, grid.ColumnDefinitions.Count - 1);
-                Grid.SetRowSpan(divider, 3);
-                grid.Children.Add(divider);
-            }
-            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var column = grid.ColumnDefinitions.Count - 1;
             var icon = Ui.Icon(glyph, IconSize.Large, Brand.InkBrush);
             icon.HorizontalAlignment = HorizontalAlignment.Left;
-            icon.Margin = new Thickness(Space.L, 0, Space.L, Space.S);
+            icon.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, Space.S);
             var heading = Ui.Text(title, TextRole.Headline, wrap: true);
-            heading.Margin = new Thickness(Space.L, 0, Space.L, 2);
+            heading.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, 2);
             var line = Ui.Text(subtitle, TextRole.Caption, foreground: Ui.Secondary, wrap: true);
-            line.Margin = new Thickness(Space.L, 0, Space.L, 0);
+            line.Margin = new Thickness(TipsPanel.Inset, 0, TipsPanel.Inset, 0);
             // One stop for Narrator per tip, as the column was: the title carries both, the line is left out.
             AutomationProperties.SetName(heading, $"{title}. {subtitle}");
             AutomationProperties.SetAccessibilityView(line, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
-            FrameworkElement[] cells = [icon, heading, line];
-            for (var row = 0; row < cells.Length; row++)
+            cells.Add([icon, heading, line]);
+        }
+        var panel = new TipsPanel(cells) { Margin = new Thickness(0, Space.L, 0, Space.L) };
+        return HomePage.HomeCard(panel);
+    }
+}
+
+/// <summary>
+/// Home's tips (<see cref="DictationTips"/>): each tip's icon, title and line, side by side in equal columns divided by
+/// hairlines, each row as tall as its tallest cell, or, where a column would keep less than <see cref="RowFit.ColumnMin"/>
+/// for its text (<see cref="RowFit.ColumnsFit"/>), one tip under another, the full width, between hairlines. Decided as
+/// it's measured, so nothing moves in the tree.
+/// </summary>
+internal sealed class TipsPanel : Panel
+{
+    /// <summary>How far a tip's cells are set in from its column's sides.</summary>
+    public const double Inset = Space.L;
+    /// <summary>A hairline's thickness.</summary>
+    private const double Hairline = 1;
+    /// <summary>Above and below a hairline between stacked tips.</summary>
+    private const double StackGap = Space.M;
+
+    private readonly FrameworkElement[][] _tips;
+    private readonly Microsoft.UI.Xaml.Shapes.Rectangle[] _dividers;
+    private readonly double[] _rows = new double[3];
+    private bool _stacks;
+    private double _column;
+
+    public TipsPanel(IReadOnlyList<FrameworkElement[]> tips)
+    {
+        _tips = [.. tips];
+        _dividers = new Microsoft.UI.Xaml.Shapes.Rectangle[Math.Max(0, _tips.Length - 1)];
+        for (var i = 0; i < _dividers.Length; i++)
+        {
+            _dividers[i] = new Microsoft.UI.Xaml.Shapes.Rectangle { Fill = Palette.Theme("DividerStrokeColorDefaultBrush") };
+            Children.Add(_dividers[i]);
+        }
+        foreach (var tip in _tips)
+        {
+            foreach (var cell in tip) Children.Add(cell);
+        }
+    }
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var width = availableSize.Width;
+        var count = _tips.Length;
+        _stacks = !RowFit.ColumnsFit(width, count, Inset, Hairline);
+        if (_stacks)
+        {
+            double height = 0;
+            for (var i = 0; i < count; i++)
             {
-                Grid.SetColumn(cells[row], column);
-                Grid.SetRow(cells[row], row);
-                grid.Children.Add(cells[row]);
+                if (i > 0)
+                {
+                    _dividers[i - 1].Measure(new Windows.Foundation.Size(width, Hairline));
+                    height += 2 * StackGap + Hairline;
+                }
+                foreach (var cell in _tips[i])
+                {
+                    cell.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+                    height += cell.DesiredSize.Height;
+                }
+            }
+            return new Windows.Foundation.Size(width, height);
+        }
+        var finite = double.IsFinite(width) && width > 0;
+        var column = finite ? (width - (count - 1) * Hairline) / count : double.PositiveInfinity;
+        Array.Clear(_rows);
+        double widest = 0;
+        foreach (var tip in _tips)
+        {
+            for (var row = 0; row < tip.Length && row < _rows.Length; row++)
+            {
+                tip[row].Measure(new Windows.Foundation.Size(column, double.PositiveInfinity));
+                _rows[row] = Math.Max(_rows[row], tip[row].DesiredSize.Height);
+                widest = Math.Max(widest, tip[row].DesiredSize.Width);
             }
         }
-        return HomePage.HomeCard(grid);
+        _column = finite ? column : widest;
+        var total = _rows.Sum();
+        foreach (var divider in _dividers) divider.Measure(new Windows.Foundation.Size(Hairline, total));
+        return new Windows.Foundation.Size(finite ? width : count * _column + (count - 1) * Hairline, total);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var count = _tips.Length;
+        if (_stacks)
+        {
+            double y = 0;
+            for (var i = 0; i < count; i++)
+            {
+                if (i > 0)
+                {
+                    y += StackGap;
+                    _dividers[i - 1].Arrange(new Windows.Foundation.Rect(Inset, y, Math.Max(0, finalSize.Width - 2 * Inset), Hairline));
+                    y += Hairline + StackGap;
+                }
+                foreach (var cell in _tips[i])
+                {
+                    cell.Arrange(new Windows.Foundation.Rect(0, y, finalSize.Width, cell.DesiredSize.Height));
+                    y += cell.DesiredSize.Height;
+                }
+            }
+            return finalSize;
+        }
+        var total = _rows.Sum();
+        for (var i = 0; i < count; i++)
+        {
+            var x = i * (_column + Hairline);
+            if (i > 0) _dividers[i - 1].Arrange(new Windows.Foundation.Rect(x - Hairline, 0, Hairline, total));
+            double top = 0;
+            for (var row = 0; row < _tips[i].Length && row < _rows.Length; row++)
+            {
+                _tips[i][row].Arrange(new Windows.Foundation.Rect(x, top, _column, _rows[row]));
+                top += _rows[row];
+            }
+        }
+        return finalSize;
     }
 }
 

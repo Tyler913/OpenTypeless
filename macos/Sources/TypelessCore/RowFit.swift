@@ -78,6 +78,19 @@ public enum RowFit {
         return width - lead - trailing < min(lineNeed, lineMin)
     }
 
+    /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
+    /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In points (DIP on
+    /// Windows), the same number on both apps.
+    public static let columnMin: Double = 160
+
+    /// Whether `count` texts fit side by side in `width`: each column, after the hairlines between them (`divider` each)
+    /// and its own `inset` on both sides, keeps at least `columnMin`. Where they don't, they stack. Not given a width, or
+    /// one text, they fit.
+    public static func columnsFit(width: Double, count: Int, inset: Double, divider: Double) -> Bool {
+        guard width.isFinite, width > 0, count > 1 else { return true }
+        return (width - Double(count - 1) * divider) / Double(count) - 2 * inset >= columnMin
+    }
+
     /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (a point of rounding).
     public static func breaksWord(word: Double, lineWidth: Double) -> Bool {
         lineWidth > 0 && word > lineWidth + 1

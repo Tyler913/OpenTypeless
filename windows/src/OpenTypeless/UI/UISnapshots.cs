@@ -1278,12 +1278,14 @@ public static class UISnapshots
     }
 
     /// <summary>
-    /// How wide <paramref name="block"/>'s text is on one line: its <see cref="TextBlock.Text"/> in its font, or, for a
-    /// block built of runs (a figure's number and unit, <see cref="FigureRuns"/>), each run in its own size and weight.
+    /// How wide <paramref name="block"/>'s text is on one line: its text in its font, or, for a block built of runs in
+    /// their own size or weight (a figure's number and unit, <see cref="FigureRuns"/>), each run in its own size and
+    /// weight. WinUI's <see cref="TextBlock.Text"/> reads back the runs' text too, so it can't tell the two apart
+    /// (3.17.0: "8 h 43 min" measured whole in Hero, "ideal 260 > frame 174"); <see cref="HasSizedRuns"/> does.
     /// </summary>
     private static double IdealWidth(TextBlock block)
     {
-        if (!string.IsNullOrEmpty(block.Text)) return TextFit.Width(block, block.Text);
+        if (!HasSizedRuns(block)) return TextFit.Width(block, TextOf(block));
         var probe = _runProbe ??= new TextBlock { TextWrapping = TextWrapping.NoWrap };
         double total = 0;
         foreach (var run in block.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>())
@@ -1291,6 +1293,7 @@ public static class UISnapshots
             if (string.IsNullOrEmpty(run.Text)) continue;
             probe.FontFamily = block.FontFamily;
             probe.FontStyle = block.FontStyle;
+            probe.FontStretch = block.FontStretch;
             probe.CharacterSpacing = block.CharacterSpacing;
             probe.FontSize = run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontSizeProperty) == DependencyProperty.UnsetValue ? block.FontSize : run.FontSize;
             probe.FontWeight = run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontWeightProperty) == DependencyProperty.UnsetValue ? block.FontWeight : run.FontWeight;
@@ -1304,13 +1307,22 @@ public static class UISnapshots
     private static TextBlock? _runProbe;
 
     /// <summary>
+    /// Whether <paramref name="block"/> holds a run in a size or weight of its own (<see cref="FigureRuns"/>), so its
+    /// text isn't all in the block's font. A block given plain <see cref="TextBlock.Text"/> holds one run with neither.
+    /// </summary>
+    private static bool HasSizedRuns(TextBlock block) =>
+        block.Inlines.OfType<Microsoft.UI.Xaml.Documents.Run>().Any(run =>
+            run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontSizeProperty) != DependencyProperty.UnsetValue
+            || run.ReadLocalValue(Microsoft.UI.Xaml.Documents.TextElement.FontWeightProperty) != DependencyProperty.UnsetValue);
+
+    /// <summary>
     /// The word of a wrapped <paramref name="block"/> wider than the block (so a line broke inside it), measured in the
     /// block's font (<see cref="TextFit"/>), or null. Only a block of plain text: one built of runs in other sizes isn't
     /// in its own font.
     /// </summary>
     private static string? BrokenWord(TextBlock block)
     {
-        if (string.IsNullOrEmpty(block.Text)) return null;
+        if (string.IsNullOrEmpty(block.Text) || HasSizedRuns(block)) return null;
         var line = block.ActualWidth - block.Padding.Left - block.Padding.Right;
         foreach (var candidate in TypelessCore.RowFit.Words(block.Text).Distinct())
         {

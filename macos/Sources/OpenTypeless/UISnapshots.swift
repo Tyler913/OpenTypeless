@@ -2,6 +2,15 @@ import AppKit
 import SwiftUI
 import TypelessCore
 
+/// Whether the settings pages' folds are open in a snapshot (WO-104): closed in every picture, and in layout.txt, as a
+/// user first sees them, but in the ones taken to show what's inside, a long page scrolled to its end (`bottom-*`) and
+/// the links at the minimum size (`links-*`). The folds that follow it: Keys & modes' Links (`LinksSection`).
+@MainActor
+final class SnapshotFolds: ObservableObject {
+    static let shared = SnapshotFolds()
+    @Published var open = false
+}
+
 /// `OpenTypeless --snapshot-ui <dir>` renders the settings tabs and HUD states to PNGs, for checking
 /// the UI without screen-recording permission.
 @MainActor
@@ -129,7 +138,7 @@ enum UISnapshots {
                         (settingsMinimum, dir.appendingPathComponent("narrow-" + name)),
                     ], scrolledToEnd: end.map { (settingsDefault, $0) })
                     // `--links`: the Shortcut page's links at the minimum size, the disclosure's header (with its count)
-                    // at the top and its rows under it, open as in every snapshot (WO-19 R3). The grouped form lays out
+                    // at the top and its rows under it, opened for this picture (WO-19 R3, WO-104). The grouped form lays out
                     // only what it shows, so the page isn't scrolled to them: the page's scaffold holds the Links section
                     // alone, at the page's own width beside the sidebar, which is the form that section is in.
                     if links && page == .keys {
@@ -141,6 +150,9 @@ enum UISnapshots {
                         }
                         .background(Color(nsColor: .windowBackgroundColor))
                         .environment(\.controlActiveState, .key)
+                        // Open for this picture alone (WO-104).
+                        SnapshotFolds.shared.open = true
+                        defer { SnapshotFolds.shared.open = false }
                         try save(NSHostingView(rootView: section), size: settingsMinimum,
                                  to: dir.appendingPathComponent("links-\(language.rawValue).png"))
                     }
@@ -811,7 +823,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: the Shortcut page with Ask on ⌃⌥Space, its line under the title.
-    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key ›", WO-98).
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key", WO-98, WO-104).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -1235,6 +1247,13 @@ enum UISnapshots {
                 recordLayout(page, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
             }
             guard let end = scrolledToEnd, end.size == size else { continue }
+            // The folds open for the page's end (WO-104), so what's in them is seen there; closed again after it.
+            SnapshotFolds.shared.open = true
+            settle(view)
+            defer {
+                SnapshotFolds.shared.open = false
+                settle(view)
+            }
             // The page's own scroll view: right of the sidebar, the largest one there that has more to show.
             if let scrollView = pageScrollView(in: view) {
                 scroll(scrollView, toEnd: true)

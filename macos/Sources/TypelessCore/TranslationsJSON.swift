@@ -9221,14 +9221,14 @@ extension Translations {
     "fr": "Fonctionnement ›",
     "de": "So funktioniert’s ›"
   },
-  "Set a key ›": {
-    "ja": "キーを設定 ›",
-    "ko": "키 설정 ›",
-    "es": "Asignar una tecla ›",
-    "pt": "Definir uma tecla ›",
-    "ru": "Назначить клавишу ›",
-    "fr": "Choisir une touche ›",
-    "de": "Taste festlegen ›"
+  "Set a key": {
+    "ja": "キーを設定",
+    "ko": "키 설정",
+    "es": "Asignar una tecla",
+    "pt": "Definir uma tecla",
+    "ru": "Назначить клавишу",
+    "fr": "Choisir une touche",
+    "de": "Taste festlegen"
   },
   "Strength: {0} ›": {
     "ja": "強さ：{0} ›",

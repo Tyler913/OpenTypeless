@@ -324,6 +324,8 @@ public static class UISnapshots
     private static async Task CaptureScrolledToEnd(SettingsWindow window, string path, List<string> log)
     {
         var root = (FrameworkElement)window.Content;
+        // The folds open for the page's end (WO-104), so what's in them is seen there; closed again after it.
+        using var folds = await OpenFolds(root);
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
         if (scroller != null)
         {
@@ -346,6 +348,28 @@ public static class UISnapshots
     }
 
     /// <summary>
+    /// Opens the page's folds that the snapshots keep closed but for the pictures taken to show what's inside (WO-104:
+    /// every other picture, and layout.txt, has them closed, as a user first sees them): Keys &amp; modes' Links. Closed
+    /// again when the result is disposed. As macOS's <c>SnapshotFolds</c>.
+    /// </summary>
+    private static async Task<IDisposable> OpenFolds(FrameworkElement root)
+    {
+        if (Descendant<ShortcutPage>(root)?.LinksFold is not { IsOpen: false } fold) return new Closer(null);
+        fold.IsOpen = true;
+        root.UpdateLayout();
+        await Task.Delay(200);
+        return new Closer(fold);
+    }
+
+    private sealed class Closer(FoldGroup? fold) : IDisposable
+    {
+        public void Dispose()
+        {
+            if (fold != null) fold.IsOpen = false;
+        }
+    }
+
+    /// <summary>
     /// <c>--links</c> (run_snapshots.py passes it in the German and French scenarios): the Shortcut page at the minimum
     /// size, scrolled so the links' Expander (its header with the count, then the first rows) is at the top, captured to
     /// <paramref name="path"/> (WO-19 R3: the header and a row at the narrowest width, in the longest languages), then
@@ -354,6 +378,8 @@ public static class UISnapshots
     private static async Task CaptureLinks(SettingsWindow window, string path, List<string> log)
     {
         var root = (FrameworkElement)window.Content;
+        // Open for this picture alone (WO-104).
+        using var folds = await OpenFolds(root);
         var scroller = Descendant<PageBase>(root)?.Content as ScrollViewer;
         // The links fold under one row since WO-32 (a FoldGroup, as on the Models page); an Expander before that.
         FrameworkElement? expander = scroller == null ? null

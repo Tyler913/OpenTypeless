@@ -405,7 +405,7 @@ enum HomeMode: CaseIterable {
     var switches: Bool { self != .dictate && self != .ask }
 
     /// Ask's caption while it has no key: the tile then lands on the row that sets one.
-    static var setAKey: String { L("设置按键 ›", "Set a key ›") }
+    static var setAKey: String { L("设置按键", "Set a key") }
 
     var page: SettingsPage {
         switch self {

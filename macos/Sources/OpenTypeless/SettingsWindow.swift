@@ -426,6 +426,28 @@ struct SettingsSidebar: View {
             .selectionDisabled()
     }
 
+    /// A result's "Page › Section" as it's drawn (WO-104): a line breaks only after " › ", never inside the page's name
+    /// ("Recording & / text › Microphone" was three lines). Non-breaking spaces and hyphens in the name, word joiners
+    /// between its letters where they are Chinese, Japanese or Korean (which break anywhere), and a non-breaking space
+    /// before the "›". The section may still wrap. VoiceOver reads `path` as it is.
+    static func wrappingPath(_ result: SettingsIndex.Result) -> String {
+        let page = unbroken(result.pageTitle)
+        switch result.entry.kind {
+        case .row: return page + "\u{00A0}› " + (result.sectionTitle ?? "")
+        case .section: return page
+        case .page: return ""
+        }
+    }
+
+    /// `text` with no place a line may break.
+    static func unbroken(_ text: String) -> String {
+        let joined = text.replacingOccurrences(of: " ", with: "\u{00A0}").replacingOccurrences(of: "-", with: "\u{2011}")
+        let breaksAnywhere = joined.unicodeScalars.contains { scalar in
+            scalar.properties.isIdeographic || (0x3040...0x30FF).contains(scalar.value) || (0xAC00...0xD7AF).contains(scalar.value)
+        }
+        return breaksAnywhere ? joined.map { String($0) }.joined(separator: "\u{2060}") : joined
+    }
+
     /// How far in from the row's edges the sidebar lays out an inset-less row's content (measured in the snapshots: the
     /// field drew at 15 pt, the selection at 10 pt).
     private static let rowMargin: CGFloat = 15
@@ -451,7 +473,7 @@ struct SettingsSidebar: View {
                                 .fontWeight(selected ? TextStyle.headline.weight : nil)
                                 .lineLimit(2)
                             if !result.path.isEmpty {
-                                Text(result.path)
+                                Text(Self.wrappingPath(result))
                                     .textStyle(.caption)
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -1299,9 +1321,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// The panel's Settings, History and Fix (WO-28): the panel goes at once, without its fade, and the window opens on
     /// the next turn of the run loop, once the panel's window has given up the key status. The app delegate and CI's
     /// flicker burst (`FlickerBurst`) both open it through here, so CI records the path a click takes.
-    func showFromPopover(_ page: SettingsPage?, closing popover: StatusPopover) {
+    /// With `anchor` (WO-104: Ask's "Set a key", a Fix), it lands there instead of on the page's first setup issue.
+    func showFromPopover(_ page: SettingsPage?, landingOn anchor: SettingsAnchor? = nil, closing popover: StatusPopover) {
         popover.closeAtOnce()
-        DispatchQueue.main.async { [weak self] in self?.show(page: page, from: .popover) }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.show(page: page, landsOnIssue: anchor == nil, from: .popover)
+            if let anchor { self.navigation.land(on: anchor) }
+        }
     }
 
     /// The settings window, once made (CI's flicker burst watches it).

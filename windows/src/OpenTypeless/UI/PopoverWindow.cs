@@ -36,6 +36,8 @@ public sealed class PopoverWindow : Window
 
     private readonly SessionController _controller;
     private readonly Action<SettingsPage?> _openSettings;
+    /// <summary>Opens the settings window landed on a setting (WO-104: Ask's "Set a key", a Fix), as Home's tiles and Fix land.</summary>
+    private readonly Action<SettingsAnchor>? _openSettingsAt;
     private readonly Action _quit;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -79,10 +81,12 @@ public sealed class PopoverWindow : Window
 
     private SessionPhase State => SnapshotState ?? _controller.State;
 
-    public PopoverWindow(SessionController controller, Action<SettingsPage?> openSettings, Action quit)
+    public PopoverWindow(SessionController controller, Action<SettingsPage?> openSettings, Action quit,
+                         Action<SettingsAnchor>? openSettingsAt = null)
     {
         _controller = controller;
         _openSettings = openSettings;
+        _openSettingsAt = openSettingsAt;
         _quit = quit;
         Title = "OpenTypeless";
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -519,7 +523,8 @@ public sealed class PopoverWindow : Window
 
         // Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the
         // Ask key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet,
-        // "Set a key ›" opens the Shortcut page, where Ask's row is. Never "on": it's an action, so it keeps the off fill.
+        // "Set a key" lands on Ask's row in Keys & modes, as Home's tile does (WO-104). Never "on": it's an action, so it
+        // keeps the off fill.
         var askKeys = _settings.Shortcut(ShortcutAction.Ask);
         var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
                            HomeMode.Ask.Page(), false, toggles: false);
@@ -528,7 +533,7 @@ public sealed class PopoverWindow : Window
         {
             Dismiss();
             if (askKeys is not null) _controller.AskRequested();
-            else _openSettings(SettingsPage.Keys);
+            else OpenLanded(HomeMode.Ask.Anchor());
         };
         Grid.SetColumnSpan(ask, 2);
         grid.Children.Add(ask);
@@ -815,6 +820,13 @@ public sealed class PopoverWindow : Window
         return text;
     }
 
+    /// <summary>Opens the settings window landed on <paramref name="anchor"/>; the page alone where the panel was given no way to land.</summary>
+    private void OpenLanded(SettingsAnchor anchor)
+    {
+        if (_openSettingsAt is { } open) open(anchor);
+        else _openSettings(anchor.Page);
+    }
+
     private FrameworkElement? Warnings()
     {
         var items = SetupIssues.Current(_settings);
@@ -829,7 +841,9 @@ public sealed class PopoverWindow : Window
             fix.Click += (_, _) =>
             {
                 Dismiss();
-                _openSettings(page);
+                // Lands on the setting that fixes it, as Home's Fix does (WO-104).
+                if (SetupIssues.Anchor(_settings, page) is { } anchor) OpenLanded(anchor);
+                else _openSettings(page);
             };
             stack.Children.Add(SetupNotice(text, fix));
         }

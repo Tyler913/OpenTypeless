@@ -471,8 +471,9 @@ private struct ShortcutRow<Chip: View>: View {
 struct LinksSection: View {
     @ObservedObject var settings: AppSettings
     @State private var copied: String?
-    /// The links' list, closed until opened (open in the UI snapshots, so CI sees it).
-    @State private var linksOpen = UISnapshots.active
+    /// The links' list, closed until opened. In the UI snapshots, closed too, as a user first sees it, but for the
+    /// pictures that show it (`bottom-*`, `links-*`; `SnapshotFolds`, WO-104).
+    @State private var linksOpen = false
     @Environment(\.settingsCards) private var onSheet
     /// How long a copy button shows its ✓ (the shared motion.feedback token, as Windows').
     private static let copiedFeedback: TimeInterval = Motion.feedback
@@ -528,6 +529,10 @@ struct LinksSection: View {
                 .padding(.leading, onSheet ? FoldIndent.rows : RowMetrics.textInset)
                 .padding(.trailing, onSheet ? 0 : RowMetrics.inset)
             }
+        }
+        // The snapshots open it for the pictures that show it, and close it again (WO-104).
+        .onReceive(SnapshotFolds.shared.$open) { open in
+            if UISnapshots.active, linksOpen != open { linksOpen = open }
         }
     }
 

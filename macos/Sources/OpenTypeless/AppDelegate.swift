@@ -284,7 +284,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover = StatusPopover(rootView: MenuPopoverView(
             controller: controller,
             openSettings: { [weak self] page in self?.openSettingsFromPopover(page) },
-            close: { [weak self] in self?.popover.close() }
+            close: { [weak self] in self?.popover.close() },
+            openSettingsAt: { [weak self] anchor in
+                guard let self else { return }
+                self.settingsWindow.showFromPopover(anchor.page, landingOn: anchor, closing: self.popover)
+            }
         ))
     }
 

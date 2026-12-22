@@ -20,6 +20,9 @@ struct MenuPopoverView: View {
     /// Opens the settings window on a page; it closes the panel itself, at once, first (WO-28).
     let openSettings: (SettingsPage?) -> Void
     let close: () -> Void
+    /// Opens the settings window landed on a setting (WO-104: Ask's "Set a key", a Fix), as Home's tiles and Fix land;
+    /// it closes the panel itself first, as `openSettings` does. With none given, the page alone opens.
+    var openSettingsAt: ((SettingsAnchor) -> Void)? = nil
     /// Snapshots only (`UISnapshots`): the state to draw instead of the controller's, held still as with Reduce Motion,
     /// so CI sees the recording and processing looks. Nil in the app.
     var snapshotState: SessionController.State? = nil
@@ -146,7 +149,8 @@ struct MenuPopoverView: View {
 
     /// Ask, across the panel above the switches (WO-98: a mode, not a hidden shortcut): its keys, and a click asks
     /// hands-free, the recording ending with the Ask key or the capsule's ↑ and the answer in its card (see
-    /// `SessionController.askRequested`). With no key yet, "Set a key ›" opens the Shortcut page, where Ask's row is.
+    /// `SessionController.askRequested`). With no key yet, "Set a key" lands on Ask's row in Keys & modes, as Home's
+    /// tile does (WO-104).
     /// Never "on": it's an action, so it keeps the off fill.
     private var askTile: some View {
         let action = ShortcutAction.ask
@@ -157,7 +161,7 @@ struct MenuPopoverView: View {
                 close()
                 controller.askRequested()
             } else {
-                openSettings(.keys)
+                openLanded(HomeMode.anchor(.ask))
             }
         }
         .disabled(keys != nil && state != .idle)
@@ -237,6 +241,11 @@ struct MenuPopoverView: View {
         }
     }
 
+    /// Opens the settings window landed on `anchor`; the page alone where the panel was given no way to land.
+    private func openLanded(_ anchor: SettingsAnchor) {
+        if let openSettingsAt { openSettingsAt(anchor) } else { openSettings(anchor.page) }
+    }
+
     private var hasRecent: Bool { history.records.contains { !$0.outputText.isEmpty } }
 
     @ViewBuilder private var warnings: some View {
@@ -248,7 +257,10 @@ struct MenuPopoverView: View {
                     // an ink button (round 9b judge: a grey card with a grey mini button read as disabled; Windows shows
                     // its warning bar).
                     Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: item.text) {
-                        Button(L("设置", "Fix")) { openSettings(item.page) }
+                        // Lands on the setting that fixes it, as Home's Fix does (WO-104).
+                        Button(L("设置", "Fix")) {
+                            if let anchor = item.anchor { openLanded(anchor) } else { openSettings(item.page) }
+                        }
                             .buttonStyle(InkButtonStyle(prominent: false, large: false))
                             .fixedSize()
                     }

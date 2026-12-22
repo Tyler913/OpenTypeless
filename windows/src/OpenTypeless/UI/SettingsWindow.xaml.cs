@@ -142,15 +142,28 @@ public sealed partial class SettingsWindow : Window
     public void Show(SettingsPage? page = null, bool landsOnIssue = true, SettingsOpenSource from = SettingsOpenSource.Link)
     {
         // Building the window and its page is the UI thread's step (see AppLog.Step), for the hang watch.
-        using (AppLog.During("settings.open")) ShowNow(page, landsOnIssue, from);
+        using (AppLog.During("settings.open")) ShowNow(page, landsOnIssue, from, null);
     }
 
-    private void ShowNow(SettingsPage? page, bool landsOnIssue, SettingsOpenSource from)
+    /// <summary>
+    /// Shows the window landed on <paramref name="anchor"/> (WO-104: the tray panel's Fix and Ask's "Set a key", as Home's
+    /// land), in the same one step as <see cref="Show(SettingsPage?, bool, SettingsOpenSource)"/>.
+    /// </summary>
+    public void Show(SettingsAnchor anchor, SettingsOpenSource from)
+    {
+        using (AppLog.During("settings.open")) ShowNow(anchor.Page, false, from, anchor);
+    }
+
+    private void ShowNow(SettingsPage? page, bool landsOnIssue, SettingsOpenSource from, SettingsAnchor? landing)
     {
         // An opening, not a page switch in the window already in front.
         var opening = !AppWindow.IsVisible || Win32.GetForegroundWindow() != Hwnd;
         if (opening) AppLog.Info("settings", "settings-open from=" + from.ToString().ToLowerInvariant());
-        if (page is { } p)
+        if (landing is not null)
+        {
+            Land(landing);
+        }
+        else if (page is { } p)
         {
             if (landsOnIssue && !UISnapshots.Active && SetupIssues.Anchor(_settings, p) is { } anchor) Land(anchor);
             else if (!Shows(p)) Navigate(p);

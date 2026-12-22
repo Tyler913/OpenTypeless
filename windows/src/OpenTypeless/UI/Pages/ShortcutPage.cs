@@ -530,8 +530,14 @@ public sealed class ShortcutPage : PageBase
         _ => Glyphs.Page,
     };
 
-    /// <summary>Whether the links' list is open, kept while the page rebuilds itself; closed at first (open in the UI snapshots, so CI sees it).</summary>
-    private bool _linksOpen = UISnapshots.Active;
+    /// <summary>
+    /// Whether the links' list is open, kept while the page rebuilds itself; closed at first, in the UI snapshots too (as a
+    /// user first sees it), which open it for the pictures that show it (<see cref="LinksFold"/>, WO-104).
+    /// </summary>
+    private bool _linksOpen;
+
+    /// <summary>The links' fold as last built, for the UI snapshots' <c>bottom-*</c> and <c>links-*</c> pictures (WO-104).</summary>
+    internal FoldGroup? LinksFold { get; private set; }
 
     /// <summary>How long a copy button shows its ✓ (the shared motion.feedback token, as on macOS).</summary>
     private static readonly TimeSpan CopiedFeedback = Motion.Feedback;
@@ -570,6 +576,7 @@ public sealed class ShortcutPage : PageBase
         if (header.Trailing is FrameworkElement end) end.Margin = new Thickness(0, 0, -Space.S, 0);
         fold.IsOpen = _linksOpen;
         fold.OpenChanged = open => _linksOpen = open;
+        LinksFold = fold;
         section.Body.Add(new CardDivider());
         section.Body.Add(fold);
         return section;

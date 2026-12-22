@@ -344,7 +344,7 @@ public static class HomeModes
     public static string SectionTitle => L("模式", "Modes");
 
     /// <summary>Ask's caption while it has no key: the tile then lands on the row that sets one.</summary>
-    public static string SetAKey => L("设置按键 ›", "Set a key ›");
+    public static string SetAKey => L("设置按键", "Set a key");
 
     public static string Title(this HomeMode mode) => mode switch
     {

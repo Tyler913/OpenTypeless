@@ -46,7 +46,7 @@ public enum ModeContext: String, Codable, CaseIterable, Equatable, Sendable {
     case nothing = "none"
     /// The text selected in the app in front as the recording starts.
     case selection
-    /// The clipboard's plain text as the key is let go of.
+    /// The clipboard's plain text, read as the recording starts (WO-157).
     case clipboard
 }
 
@@ -292,9 +292,11 @@ public enum CustomModes {
 
     /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
     /// monthly limit or past it (`spend`: the month's spend and the limit, nil without one), as `EarlyPolish.allowed`, nor
-    /// once `started` (this dictation's requests started ahead of time so far, WO-155) has reached `speculationLimit`.
-    public static func speculates(spend: (spent: Double, limit: Double)?, started: Int = 0) -> Bool {
-        guard started < speculationLimit else { return false }
+    /// once `started` (this dictation's requests started ahead of time so far, WO-155) has reached `speculationLimit`, nor
+    /// while the context the mode takes isn't in yet (`contextReady`, WO-157: true for a mode with none and for the
+    /// clipboard, read as the recording starts; for the selection, once its read has finished, with or without text).
+    public static func speculates(spend: (spent: Double, limit: Double)?, started: Int = 0, contextReady: Bool = true) -> Bool {
+        guard contextReady, started < speculationLimit else { return false }
         guard let spend else { return true }
         return SpendLimit.level(spent: spend.spent, limit: spend.limit) == .none
     }

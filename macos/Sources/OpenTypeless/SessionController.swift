@@ -184,10 +184,15 @@ final class SessionController: ObservableObject {
     private var modeContextRecord: String?
     /// WO-152: the selection read as that recording started, for a mode that takes it (nil when there was none).
     private var modeSelectionRead: Task<String?, Never>?
-    /// What `modeSelectionRead` found, once it's in: a pause before then starts the mode's request without it (and release
-    /// drops that request, its context being different).
+    /// What `modeSelectionRead` found, once it's in (nil when there was none).
     private var modeSelection: String?
-    /// WO-152: the clipboard's text as the key was let go of, for a mode that takes it (nil when it had none).
+    /// WO-157: whether `modeSelectionRead` has finished, with or without text. Until then no request starts ahead of time
+    /// (`CustomModes.speculates(contextReady:)`): one keyed without the selection would be dropped, and billed, at release.
+    private var modeSelectionDone = false
+    /// Whether this dictation's log says already that the request ahead of time waits for the selection (WO-157).
+    private var modeSelectionWaitNoted = false
+    /// WO-152: the clipboard's text, read once as the recording started (WO-157), for a mode that takes it (nil when it
+    /// had none). Every pause and release use this one value.
     private var modeClipboard: String?
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
@@ -878,9 +883,12 @@ final class SessionController: ObservableObject {
             if let started = self.record { history.update(started) }
             note("mode “\(custom.name)” (custom\(profileMode != nil ? ", from app profile" : ""))")
             // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
-            // the app it's in is in front; the clipboard as the key is let go of.
+            // the app it's in is in front; the clipboard too, once (WO-157), and every pause and release use that value.
             if custom.context == .selection || custom.context == .clipboard {
                 modeContextRecord = record.id
+                if custom.context == .clipboard {
+                    modeClipboard = NSPasteboard.general.string(forType: .string)
+                }
                 if custom.context == .selection {
                     let modeKey = keyMode != nil
                         ? session.customSlot.flatMap { ShortcutAction.customMode($0) }.flatMap { self.settings.shortcut(for: $0) }
@@ -1105,10 +1113,6 @@ final class SessionController: ObservableObject {
         record.status = .processing
         history.update(record)
         self.record = record
-        // WO-152: a mode that takes the clipboard as context reads it now, as the key is let go of.
-        if modeContextRecord == record.id, settings.customMode(id: record.customModeID)?.context == .clipboard {
-            modeClipboard = NSPasteboard.general.string(forType: .string)
-        }
         session.processing()
         AppLog.info("session", String(format: "stop %@ after %.1fs", record.id, record.duration))
         // Where the text should go: if another app is in front by the time it's ready, it goes to the clipboard.
@@ -2114,6 +2118,13 @@ final class SessionController: ObservableObject {
         if let stale = speculativePolish, stale.layout != next { dropSpeculativePolish() }
         guard let transcript, let upcoming = next, let key, !upcoming.body.allSatisfy(\.isWhitespace),
               !SegmentedPolish.needsParts(upcoming.body) else { return }
+        // WO-157: a request keyed without the selection would be dropped (and billed) at release once it's in: none starts
+        // until the read has finished, and a pause skipped for it doesn't count toward the limit.
+        if !contextReady {
+            if !modeSelectionWaitNoted { note("mode request ahead of time waits for the selection") }
+            modeSelectionWaitNoted = true
+            return
+        }
         // WO-155: a mode's answer is long, and a cancelled one is still billed by the provider: at most a few per dictation.
         if modeRequestsAhead >= CustomModes.speculationLimit {
             if !modeRequestsAheadCapped {
@@ -2122,7 +2133,8 @@ final class SessionController: ObservableObject {
             modeRequestsAheadCapped = true
             return
         }
-        guard CustomModes.speculates(spend: UsageStore.shared.monthlySpend, started: modeRequestsAhead),
+        guard CustomModes.speculates(spend: UsageStore.shared.monthlySpend, started: modeRequestsAhead,
+                                     contextReady: contextReady),
               settings.polishEndpoint != nil, settings.isConfigured(settings.polishProvider) else { return }
         modeRequestsAhead += 1
         modeSpeculations += 1
@@ -2184,19 +2196,26 @@ final class SessionController: ObservableObject {
         let timeout = TimeInterval(max(1, settings.maxRecordingMinutes) * 60 + 10)
         let recordID = record?.id
         modeSelection = nil
+        modeSelectionDone = false
         modeSelectionRead?.cancel()
         modeSelectionRead = Task { [weak self] () -> String? in
-            guard let place = await SelectedText.Place.front(front) else { return nil }
-            let read = await SelectedText.read(at: place, releasing: keys, releaseTimeout: timeout)
-            guard case let .selection(text, _) = read else { return nil }
-            if let self, self.record?.id == recordID { self.modeSelection = text }
+            var text: String?
+            if let place = await SelectedText.Place.front(front) {
+                let read = await SelectedText.read(at: place, releasing: keys, releaseTimeout: timeout)
+                if case let .selection(found, _) = read { text = found }
+            }
+            // WO-157: the read has finished, with or without text: a pause from now on may start the mode's request.
+            if let self, self.record?.id == recordID {
+                self.modeSelection = text
+                self.modeSelectionDone = true
+            }
             return text
         }
     }
 
     /// The context `mode`'s request takes at release (WO-152): the selection read as the recording started, or the
-    /// clipboard's text now, whichever the mode has turned on (`CustomModes.contextText`). The log says which and how
-    /// long, never what.
+    /// clipboard's text as read then too (WO-157), whichever the mode has turned on (`CustomModes.contextText`). The log
+    /// says which and how long, never what.
     private func releasedModeContext(for mode: CustomMode) async -> String {
         switch mode.context {
         case .selection?:
@@ -2217,17 +2236,25 @@ final class SessionController: ObservableObject {
     }
 
     /// The context a mode's request started at a pause takes (WO-152): the selection, once it's in, or the clipboard's
-    /// text now. "" for a recording whose mode takes none.
+    /// text as read when the recording started (WO-157). "" for a recording whose mode takes none.
     private func speculativeModeContext(for mode: CustomMode) -> String {
         guard let recordID = modeContextRecord, recordID == record?.id else { return "" }
         switch mode.context {
         case .selection?:
             return CustomModes.contextText(for: mode, selection: modeSelection, clipboard: nil)
         case .clipboard?:
-            return CustomModes.contextText(for: mode, selection: nil, clipboard: NSPasteboard.general.string(forType: .string))
+            return CustomModes.contextText(for: mode, selection: nil, clipboard: modeClipboard)
         default:
             return ""
         }
+    }
+
+    /// Whether the context `mode`'s request takes is in (WO-157, `CustomModes.speculates(contextReady:)`): always for a
+    /// mode with none and for the clipboard (read as the recording started); for the selection, once its read has
+    /// finished.
+    private func modeContextReady(for mode: CustomMode) -> Bool {
+        guard let recordID = modeContextRecord, recordID == record?.id, mode.context == .selection else { return true }
+        return modeSelectionDone
     }
 
     /// Ends the recording's mode context: a selection still being read is no longer waited for.
@@ -2235,6 +2262,8 @@ final class SessionController: ObservableObject {
         modeSelectionRead?.cancel()
         modeSelectionRead = nil
         modeSelection = nil
+        modeSelectionDone = false
+        modeSelectionWaitNoted = false
         modeClipboard = nil
         modeContextRecord = nil
     }

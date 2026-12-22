@@ -36,7 +36,7 @@ public enum ModeContext
     None,
     /// <summary>The text selected in the window in front as the recording starts.</summary>
     Selection,
-    /// <summary>The clipboard's plain text as the key is let go of.</summary>
+    /// <summary>The clipboard's plain text, read as the recording starts (WO-157).</summary>
     Clipboard,
 }
 
@@ -178,10 +178,12 @@ public static class CustomModes
     /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
     /// monthly limit or past it (<paramref name="spend"/>: the month's spend and the limit, null without one), as
     /// <see cref="EarlyPolish.Allowed"/>, nor once <paramref name="started"/> (this dictation's requests started ahead of
-    /// time so far, WO-155) has reached <see cref="SpeculationLimit"/>.
+    /// time so far, WO-155) has reached <see cref="SpeculationLimit"/>, nor while the context the mode takes isn't in yet
+    /// (<paramref name="contextReady"/>, WO-157: true for a mode with none and for the clipboard, read as the recording
+    /// starts; for the selection, once its read has finished, with or without text).
     /// </summary>
-    public static bool Speculates((double Spent, double Limit)? spend, int started = 0) =>
-        started < SpeculationLimit
+    public static bool Speculates((double Spent, double Limit)? spend, int started = 0, bool contextReady = true) =>
+        contextReady && started < SpeculationLimit
         && (spend is not { } month || SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.None);
 
     /// <summary>Whether a History entry's mode is a custom mode's.</summary>

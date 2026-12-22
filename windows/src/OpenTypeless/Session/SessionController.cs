@@ -211,12 +211,20 @@ public sealed partial class SessionController
     /// <summary>WO-152: the selection read as that recording started, for a mode that takes it (null when there was none).</summary>
     private Task<string?>? _modeSelectionRead;
     private CancellationTokenSource? _modeSelectionCancel;
-    /// <summary>
-    /// What <see cref="_modeSelectionRead"/> found, once it's in: a pause before then starts the mode's request without it
-    /// (and release drops that request, its context being different).
-    /// </summary>
+    /// <summary>What <see cref="_modeSelectionRead"/> found, once it's in (null when there was none).</summary>
     private string? _modeSelection;
-    /// <summary>WO-152: the clipboard's text as the key was let go of, for a mode that takes it (null when it had none).</summary>
+    /// <summary>
+    /// WO-157: whether <see cref="_modeSelectionRead"/> has finished, with or without text. Until then no request starts
+    /// ahead of time (<see cref="CustomModes.Speculates"/>' contextReady): one keyed without the selection would be dropped,
+    /// and billed, at release.
+    /// </summary>
+    private bool _modeSelectionDone;
+    /// <summary>Whether this dictation's log says already that the request ahead of time waits for the selection (WO-157).</summary>
+    private bool _modeSelectionWaitNoted;
+    /// <summary>
+    /// WO-152: the clipboard's text, read once as the recording started (WO-157), for a mode that takes it (null when it had
+    /// none). Every pause and release use this one value.
+    /// </summary>
     private string? _modeClipboard;
     /// <summary>A long dictation's settled parts, cleaned up while the speaker is still talking (see <see cref="EarlyPolish"/>).</summary>
     private EarlyPolish? _earlyPolish;
@@ -1001,10 +1009,11 @@ public sealed partial class SessionController
             _history.Update(record);
             Note($"mode “{custom.Name}” (custom{(profileMode != null ? ", from app profile" : "")})");
             // WO-152: the context the mode takes, only when it's turned on for this mode. The selection is read now, while
-            // the window it's in is in front; the clipboard as the key is let go of.
+            // the window it's in is in front; the clipboard too, once (WO-157), and every pause and release use that value.
             if (custom.Context is ModeContext.Selection or ModeContext.Clipboard)
             {
                 _modeContextRecord = record.Id;
+                if (custom.Context == ModeContext.Clipboard) _modeClipboard = ClipboardSnapshot.ReadText();
                 if (custom.Context == ModeContext.Selection)
                 {
                     var modeKey = keyMode != null && _session.CustomSlot is { } keySlot && ShortcutActions.CustomMode(keySlot) is { } keyAction
@@ -1225,11 +1234,6 @@ public sealed partial class SessionController
         record.Status = DictationStatus.Processing;
         _history.Update(record);
         _record = record;
-        // WO-152: a mode that takes the clipboard as context reads it now, as the key is let go of.
-        if (_modeContextRecord == record.Id && _settings.CustomModeById(record.CustomModeId)?.Context == ModeContext.Clipboard)
-        {
-            _modeClipboard = ClipboardSnapshot.ReadText();
-        }
         _session.Processing();
         AppLog.Info("session", FormattableString.Invariant($"stop {record.Id} after {record.Duration:0.0}s"));
         // Where the text should go: if another window is in front by the time it's ready, it goes to the clipboard.
@@ -2325,6 +2329,14 @@ public sealed partial class SessionController
         if (_speculativePolish is { } stale && stale.Layout != upcoming) DropSpeculativePolish();
         if (transcript is null || upcoming is null || key is null || string.IsNullOrWhiteSpace(upcoming.Body)
             || SegmentedPolish.NeedsParts(upcoming.Body)) return;
+        // WO-157: a request keyed without the selection would be dropped (and billed) at release once it's in: none starts
+        // until the read has finished, and a pause skipped for it doesn't count toward the limit.
+        if (!contextReady)
+        {
+            if (!_modeSelectionWaitNoted) Note("mode request ahead of time waits for the selection");
+            _modeSelectionWaitNoted = true;
+            return;
+        }
         // WO-155: a mode's answer is long, and a cancelled one is still billed by the provider: at most a few per dictation.
         if (_modeRequestsAhead >= CustomModes.SpeculationLimit)
         {
@@ -2332,7 +2344,7 @@ public sealed partial class SessionController
             _modeRequestsAheadCapped = true;
             return;
         }
-        if (!CustomModes.Speculates(UsageStore.Shared.MonthlySpend, _modeRequestsAhead)
+        if (!CustomModes.Speculates(UsageStore.Shared.MonthlySpend, _modeRequestsAhead, contextReady)
             || _settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider)) return;
         _modeRequestsAhead++;
         var number = ++_modeSpeculations;
@@ -2382,10 +2394,11 @@ public sealed partial class SessionController
     /// </summary>
     private void ReadModeSelection(Hotkey keys)
     {
-        _modeSelectionCancel?.Cancel();
+        CancelModeSelectionRead();
         var cancel = new CancellationTokenSource();
         _modeSelectionCancel = cancel;
         _modeSelection = null;
+        _modeSelectionDone = false;
         var recordId = _record?.Id;
         var timeout = TimeSpan.FromMinutes(Math.Max(1, _settings.MaxRecordingMinutes)) + TimeSpan.FromSeconds(10);
         _modeSelectionRead = Run();
@@ -2407,12 +2420,30 @@ public sealed partial class SessionController
                 AppLog.Info("session", $"mode context: selection not read ({AppLog.Kind(error)})");
                 return null;
             }
+            finally
+            {
+                // WO-157: the read has finished, with or without text: a pause from now on may start the mode's request.
+                if (_record?.Id == recordId && ReferenceEquals(_modeSelectionCancel, cancel)) _modeSelectionDone = true;
+            }
         }
     }
 
     /// <summary>
+    /// Cancels the selection read that's out, and disposes its token source once the read is done (WO-157), never while
+    /// <see cref="SelectedText.Read"/> can still use it.
+    /// </summary>
+    private void CancelModeSelectionRead()
+    {
+        if (_modeSelectionCancel is not { } cancel) return;
+        _modeSelectionCancel = null;
+        cancel.Cancel();
+        if (_modeSelectionRead is { } reading) DisposeWhenDone(reading, cancel);
+        else cancel.Dispose();
+    }
+
+    /// <summary>
     /// The context <paramref name="mode"/>'s request takes at release (WO-152): the selection read as the recording
-    /// started, or the clipboard's text as the key was let go of, whichever the mode has turned on
+    /// started, or the clipboard's text as read then too (WO-157), whichever the mode has turned on
     /// (<see cref="CustomModes.ContextText"/>). The log says which and how long, never what.
     /// </summary>
     private async Task<string> ReleasedModeContext(CustomMode mode)
@@ -2442,7 +2473,7 @@ public sealed partial class SessionController
 
     /// <summary>
     /// The context a mode's request started at a pause takes (WO-152): the selection, once it's in, or the clipboard's
-    /// text now. "" for a recording whose mode takes none.
+    /// text as read when the recording started (WO-157). "" for a recording whose mode takes none.
     /// </summary>
     private string SpeculativeModeContext(CustomMode mode)
     {
@@ -2450,18 +2481,27 @@ public sealed partial class SessionController
         return mode.Context switch
         {
             ModeContext.Selection => CustomModes.ContextText(mode, _modeSelection, null),
-            ModeContext.Clipboard => CustomModes.ContextText(mode, null, ClipboardSnapshot.ReadText()),
+            ModeContext.Clipboard => CustomModes.ContextText(mode, null, _modeClipboard),
             _ => "",
         };
     }
 
+    /// <summary>
+    /// Whether the context <paramref name="mode"/>'s request takes is in (WO-157, <see cref="CustomModes.Speculates"/>'
+    /// contextReady): always for a mode with none and for the clipboard (read as the recording started); for the
+    /// selection, once its read has finished.
+    /// </summary>
+    private bool ModeContextReady(CustomMode mode) =>
+        _modeContextRecord is not { } recordId || recordId != _record?.Id || mode.Context != ModeContext.Selection || _modeSelectionDone;
+
     /// <summary>Ends the recording's mode context: a selection still being read is no longer waited for.</summary>
     private void DropModeContext()
     {
-        _modeSelectionCancel?.Cancel();
-        _modeSelectionCancel = null;
+        CancelModeSelectionRead();
         _modeSelectionRead = null;
         _modeSelection = null;
+        _modeSelectionDone = false;
+        _modeSelectionWaitNoted = false;
         _modeClipboard = null;
         _modeContextRecord = null;
     }

@@ -257,7 +257,7 @@ extension PipelineTests {
         let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"), speculate: false,
                                              onSpeculation: { announcements.add($0) })
         pipeline.append(LatencyAudio.tone(2) + LatencyAudio.silence(0.5))
-        // As long as `speakingAgainDropsTheSpeculation` gives its speculation to come back.
+        // Long enough for a speculation (answered in 0.2 s) to have come back, had one been sent.
         try await Task.sleep(nanoseconds: 1_500_000_000)
         #expect(sent.all.isEmpty)
         pipeline.append(LatencyAudio.tone(1))
@@ -275,12 +275,16 @@ extension PipelineTests {
         let sent = answerWithSampleCounts(delay: 0.2)
         defer { MockOpenRouter.delay = nil }
         let announcements = Recorded<String?>()
+        let announced = Signal<String>()
         let pipeline = TranscriptionPipeline(client: client(), options: .init(model: "m"),
-                                             onSpeculation: { announcements.add($0) })
+                                             onSpeculation: { text in
+                                                 announcements.add(text)
+                                                 if let text { announced.send(text) }
+                                             })
         LatencyAudio.feed(pipeline, LatencyAudio.tone(2) + LatencyAudio.silence(0.5))
-        // Long enough for the speculation (answered in 0.2 s) to come back and be announced, with room for a busy runner:
-        // CI's Intel machines ran it late once the early clean-up's tests ran beside it.
-        try await Task.sleep(nanoseconds: 1_500_000_000)
+        // Waits for the speculation (answered in 0.2 s) to come back and be announced, however busy the runner: a fixed
+        // 1.5 s sleep wasn't always enough on CI's Intel machines (3.17.0's first run).
+        _ = await announced.wait()
         LatencyAudio.feed(pipeline, LatencyAudio.tone(1))
         let text = try await pipeline.finish()
 

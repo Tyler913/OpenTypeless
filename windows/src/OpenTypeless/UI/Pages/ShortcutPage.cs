@@ -321,10 +321,19 @@ public sealed class ShortcutPage : PageBase
         return holder;
     }
 
+    /// <summary>The instruction box's line (WO-137): the box's 14 px text, as WinUI sets its lines.</summary>
+    private const double InstructionLineDips = 20;
+    /// <summary>The instruction box's height bounds, in lines (WO-137): as macOS' CustomModeText.editorLines.</summary>
+    private const int InstructionMinLines = 4, InstructionMaxLines = 12;
+
+    /// <summary>The instruction box's height for <paramref name="lines"/> lines: the lines, its padding (Space.S above and
+    /// below) and its 1 px edge top and bottom.</summary>
+    private static double InstructionBoxHeight(int lines) => lines * InstructionLineDips + 2 * Space.S + 2;
+
     /// <summary>
-    /// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a 4–8-line box with its own
-    /// scroller and a counter from 1,200 / 1,500, its key (Record and Clear before the chip, as Ask's), and Delete, which
-    /// the card's foot can undo. A change is kept as it's typed while the mode is valid (<see cref="CustomModes.Validate"/>);
+    /// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a box that grows with its
+    /// text from 4 to 12 lines (WO-137), then scrolls, with a counter from 1,200 / 1,500, its key (Record and Clear before
+    /// the chip, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's typed while the mode is valid (<see cref="CustomModes.Validate"/>);
     /// otherwise the reason shows under the box, and the mode stays as it was.
     /// </summary>
     private StackPanel CustomModeFold(CustomMode custom, ShortcutAction? action, Hotkey? shortcut, bool recording,
@@ -348,6 +357,10 @@ public sealed class ShortcutPage : PageBase
             Text = custom.Instruction,
             PlaceholderText = L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
             CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            // WO-137: as tall as its text at its width, 4 to 12 lines, then its own scroller; Space.S under the last line.
+            Padding = new Thickness(Space.S),
+            MinHeight = InstructionBoxHeight(InstructionMinLines),
+            MaxHeight = InstructionBoxHeight(InstructionMaxLines),
         };
         ScrollViewer.SetVerticalScrollBarVisibility(instructionBox, ScrollBarVisibility.Auto);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(instructionBox, L("指令", "Instruction"));
@@ -355,8 +368,6 @@ public sealed class ShortcutPage : PageBase
         {
             nameCount.Text = Counter(nameBox.Text.Length, CustomModes.NameLimit, 20) ?? "";
             instructionCount.Text = Counter(instructionBox.Text.Length, CustomModes.InstructionLimit, 1_200) ?? "";
-            var lines = instructionBox.Text.Replace("\r\n", "\n").Split('\n', '\r').Length;
-            instructionBox.Height = Math.Min(8, Math.Max(4, lines + 1)) * 20 + Space.S * 2;
         }
         void Save()
         {
@@ -405,7 +416,8 @@ public sealed class ShortcutPage : PageBase
         {
             Spacing = Space.XS,
             Padding = new Thickness(0, Sheet.RowVerticalPadding, 0, Sheet.RowVerticalPadding),
-            Children = { head, instructionBox, problem },
+            // WO-137: its edges fade where there's more text past them, as the HUD's long answer and macOS' box do.
+            Children = { head, EditorFade.Around(instructionBox), problem },
         });
         fold.Children.Add(new CardDivider { Inset = 0 });
         if (action is { } key)

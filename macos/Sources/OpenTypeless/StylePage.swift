@@ -462,6 +462,9 @@ struct NoteEditor: View {
     /// The text fades at the edges it's scrolled past (WO-133, `EditorEdgeFade`): a custom mode's instruction, as the
     /// HUD's long answer fades.
     var fadesEdges = false
+    /// The field's height follows its text (WO-137): as tall as the text at the field's width, at least the range's lower
+    /// bound in lines and at most its upper one, then it scrolls. `height` is then unused. A custom mode's instruction.
+    var fitLines: ClosedRange<Int>? = nil
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -486,7 +489,7 @@ struct NoteEditor: View {
             .background(OverlayScrollers(focused: focused).accessibilityHidden(true))
             .modifier(EditorEdgeFade(enabled: fadesEdges))
             .padding(inset)
-            .frame(height: currentHeight)
+            .modifier(EditorHeight(height: currentHeight, fitLines: fitLines, text: text, style: style, inset: inset))
             .background(field.fill(fill))
             .overlay(alignment: .topLeading) {
                 if text.isEmpty && !placeholder.isEmpty {

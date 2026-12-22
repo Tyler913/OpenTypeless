@@ -584,6 +584,117 @@ public enum TextRole
     Detail,
 }
 
+/// <summary>
+/// A multi-line box's edges fade where there's more text past them (WO-137), as the HUD's long answer does (WO-130) and
+/// macOS' EditorEdgeFade: two <see cref="FadeHeight"/>-tall overlays on the box's top and bottom edges, each a vertical
+/// gradient from the box's fill to the same colour at alpha 0. The top one shows while the text is scrolled away from its
+/// start, the bottom one while there's more below; a box whose text fits shows neither. The fill is the sheet's control
+/// fill (<see cref="Sheet.PageResources"/>), its hover fill while the pointer is over an unfocused box. None in high
+/// contrast, which keeps the system's own brushes.
+/// </summary>
+public static class EditorFade
+{
+    public const double FadeHeight = 12;
+
+    /// <summary>The box in a cell of its own with its two fades over it. The box goes nowhere else (an element has one
+    /// parent).</summary>
+    public static Grid Around(TextBox box)
+    {
+        var top = Overlay(VerticalAlignment.Top);
+        var bottom = Overlay(VerticalAlignment.Bottom);
+        var host = new Grid();
+        host.Children.Add(box);
+        host.Children.Add(top);
+        host.Children.Add(bottom);
+        ScrollViewer? scroll = null;
+        uint? painted = null;
+        var hover = false;
+        void Update()
+        {
+            if (scroll is null) return;
+            var visible = scroll.ViewportHeight;
+            var offset = scroll.VerticalOffset;
+            var showTop = !Brand.HighContrast && visible > 0 && offset > 0.5;
+            var showBottom = !Brand.HighContrast && visible > 0 && offset + visible < scroll.ExtentHeight - 0.5;
+            if (showTop || showBottom)
+            {
+                var token = hover && box.FocusState == FocusState.Unfocused ? Sheet.ControlFillHover : Sheet.ControlFill;
+                var theme = box.ActualTheme == ElementTheme.Dark ? ElementTheme.Dark : ElementTheme.Light;
+                var rgb = theme == ElementTheme.Dark ? token.Dark : token.Light;
+                if (painted != rgb)
+                {
+                    painted = rgb;
+                    var fill = Brand.Of(token, theme);
+                    top.Fill = Gradient(fill, towardBottom: true);
+                    bottom.Fill = Gradient(fill, towardBottom: false);
+                }
+            }
+            top.Visibility = showTop ? Visibility.Visible : Visibility.Collapsed;
+            bottom.Visibility = showBottom ? Visibility.Visible : Visibility.Collapsed;
+        }
+        box.Loaded += (_, _) =>
+        {
+            if (scroll is null && FirstScrollViewer(box) is { } found)
+            {
+                scroll = found;
+                found.ViewChanged += (_, _) => Update();
+                found.SizeChanged += (_, _) => Update();
+                if (found.Content is FrameworkElement content) content.SizeChanged += (_, _) => Update();
+            }
+            Update();
+        };
+        box.TextChanged += (_, _) => Update();
+        box.SizeChanged += (_, _) => Update();
+        box.GotFocus += (_, _) => Update();
+        box.LostFocus += (_, _) => Update();
+        box.ActualThemeChanged += (_, _) => Update();
+        box.PointerEntered += (_, _) =>
+        {
+            hover = true;
+            Update();
+        };
+        box.PointerExited += (_, _) =>
+        {
+            hover = false;
+            Update();
+        };
+        return host;
+    }
+
+    /// <summary>One fade, inside the box's 1 px edge, with the box's corners; never hit, so clicks and scrolling reach the
+    /// text under it.</summary>
+    private static Rectangle Overlay(VerticalAlignment edge) => new()
+    {
+        Height = FadeHeight, VerticalAlignment = edge, HorizontalAlignment = HorizontalAlignment.Stretch,
+        Margin = new Thickness(1), RadiusX = Sheet.ControlRadius - 1, RadiusY = Sheet.ControlRadius - 1,
+        IsHitTestVisible = false, Visibility = Visibility.Collapsed,
+    };
+
+    /// <summary>From <paramref name="fill"/> at the box's edge to clear toward the text: <paramref name="towardBottom"/>
+    /// for the top fade (opaque at its top), otherwise the bottom one (opaque at its bottom).</summary>
+    private static LinearGradientBrush Gradient(Color fill, bool towardBottom)
+    {
+        var clear = fill;
+        clear.A = 0;
+        var brush = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0, 0), EndPoint = new Windows.Foundation.Point(0, 1) };
+        brush.GradientStops.Add(new GradientStop { Color = towardBottom ? fill : clear, Offset = 0 });
+        brush.GradientStops.Add(new GradientStop { Color = towardBottom ? clear : fill, Offset = 1 });
+        return brush;
+    }
+
+    /// <summary>The box's own scroll view (its template's ContentElement), once it's in the tree.</summary>
+    private static ScrollViewer? FirstScrollViewer(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is ScrollViewer scroll) return scroll;
+            if (FirstScrollViewer(child) is { } found) return found;
+        }
+        return null;
+    }
+}
+
 /// <summary>Fluent icon sizes. An icon isn't text: size it with these, not a text role.</summary>
 public static class IconSize
 {

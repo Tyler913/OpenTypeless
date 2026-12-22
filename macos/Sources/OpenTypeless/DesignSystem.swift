@@ -2389,6 +2389,42 @@ struct EditorEdgeFade: ViewModifier {
     }
 }
 
+/// A `NoteEditor`'s height (WO-137): `height`, or with `fitLines` the height of its text laid out at the field's width, as
+/// the text view sets it (the field's inset all round, the line fragment's 5 pt in from each side), between the range's
+/// bounds in lines. The sizing text is hidden under the editor and measured in the same layout pass, so the field is the
+/// right height on its first frame (a snapshot has no later one to wait for).
+struct EditorHeight: ViewModifier {
+    let height: CGFloat
+    let fitLines: ClosedRange<Int>?
+    let text: String
+    let style: TextStyle
+    let inset: CGFloat
+
+    /// The text to measure: a last line that's empty (the caret after a return) is a line of its own.
+    private var measured: String {
+        text.isEmpty || text.hasSuffix("\n") ? text + " " : text
+    }
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let fitLines {
+            Text(measured)
+                .textStyle(style)
+                .lineLimit(fitLines, reservesSpace: true)
+                .padding(.horizontal, inset + 5) // spacing-exempt: the text view's line fragment padding, 5 pt in from each side
+                .padding(.top, inset)
+                // A little room under the last line, so a line the text view wraps a hair later than Text isn't cut.
+                .padding(.bottom, inset + Space.xs)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .hidden()
+                .accessibilityHidden(true)
+                .overlay { content }
+        } else {
+            content.frame(height: height)
+        }
+    }
+}
+
 /// Finds the scroll view of the text view whose frame holds the probe's middle (a `TextEditor`'s), and says which of its
 /// edges have more text past them whenever it scrolls, resizes or its text grows (`EditorEdgeFade`).
 struct ScrollEdgeProbe: NSViewRepresentable {

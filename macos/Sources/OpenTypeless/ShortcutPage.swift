@@ -1258,15 +1258,13 @@ enum CustomModeText {
         return "\(numbers.count(count)) / \(numbers.count(limit))"
     }
 
-    /// The instruction editor's lines: 4 at first, growing with the text to 8, then its own scroller.
-    static func editorLines(_ text: String) -> Int {
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count
-        return min(8, max(4, lines + 1))
-    }
+    /// The instruction editor's lines (WO-137): 4 at least, growing with the text as it wraps at the editor's width to 12,
+    /// then its own scroller.
+    static let editorLines: ClosedRange<Int> = 4...12
 }
 
-/// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in a 4–8-line editor with a counter
-/// from 1,200 / 1,500, its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
+/// A custom mode's fold (WO-125): its name with a counter from 20 / 24, its instruction in an editor that grows with its
+/// text from 4 to 12 lines (WO-137) with a counter from 1,200 / 1,500, its key (`key`, as Ask's), and Delete, which the card's foot can undo. A change is kept as it's
 /// typed while the mode is valid (`CustomModes.validate`); otherwise the reason shows under the field, and the mode stays as
 /// it was.
 private struct CustomModeFold<Key: View, KeyProblem: View>: View {
@@ -1314,10 +1312,11 @@ private struct CustomModeFold<Key: View, KeyProblem: View>: View {
                         Text(counter).textStyle(.detail, numeric: true).foregroundStyle(Sheet.secondary)
                     }
                 }
-                // WO-133: the text fades at the edges it's scrolled past, as the HUD's long answer does.
+                // WO-133: the text fades at the edges it's scrolled past, as the HUD's long answer does. WO-137: the box is as
+                // tall as its text at its width, 4 to 12 lines.
                 NoteEditor(text: $instruction,
                            placeholder: L("例如：把我说的话写成一封回复邮件", "For example: turn what I said into a reply email"),
-                           height: CGFloat(CustomModeText.editorLines(instruction)) * 17 + 2 * Space.s, fadesEdges: true)
+                           height: 0, fadesEdges: true, fitLines: CustomModeText.editorLines)
                     .accessibilityLabel(L("指令", "Instruction"))
                     .onChange(of: instruction) { self.save() }
                 if let problem {

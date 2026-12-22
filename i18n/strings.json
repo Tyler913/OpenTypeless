@@ -342,8 +342,8 @@
     "de": "Diktiere etwas, um sie zu sehen"
   },
   "Dictations": {
-    "ja": "音声入力の回数",
-    "ko": "받아쓰기 횟수",
+    "ja": "音声入力",
+    "ko": "받아쓰기",
     "es": "Dictados",
     "pt": "Ditados",
     "ru": "Диктовки",
@@ -9160,6 +9160,150 @@
     "ru": "Показать первый вопрос",
     "fr": "Afficher la première question",
     "de": "Erste Frage anzeigen"
+  },
+  "All": {
+    "ja": "すべて",
+    "ko": "전체",
+    "es": "Todo",
+    "pt": "Tudo",
+    "ru": "Все",
+    "fr": "Tout",
+    "de": "Alle"
+  },
+  "Questions": {
+    "ja": "質問",
+    "ko": "질문",
+    "es": "Preguntas",
+    "pt": "Perguntas",
+    "ru": "Вопросы",
+    "fr": "Questions",
+    "de": "Fragen"
+  },
+  "Edits": {
+    "ja": "編集",
+    "ko": "편집",
+    "es": "Ediciones",
+    "pt": "Edições",
+    "ru": "Правки",
+    "fr": "Modifications",
+    "de": "Bearbeitungen"
+  },
+  "Translations": {
+    "ja": "翻訳",
+    "ko": "번역",
+    "es": "Traducciones",
+    "pt": "Traduções",
+    "ru": "Переводы",
+    "fr": "Traductions",
+    "de": "Übersetzungen"
+  },
+  "Files": {
+    "ja": "ファイル",
+    "ko": "파일",
+    "es": "Archivos",
+    "pt": "Arquivos",
+    "ru": "Файлы",
+    "fr": "Fichiers",
+    "de": "Dateien"
+  },
+  "Filter by kind": {
+    "ja": "種類で絞り込む",
+    "ko": "종류별 필터",
+    "es": "Filtrar por tipo",
+    "pt": "Filtrar por tipo",
+    "ru": "Фильтр по типу",
+    "fr": "Filtrer par type",
+    "de": "Nach Art filtern"
+  },
+  "Conversation": {
+    "ja": "会話",
+    "ko": "대화",
+    "es": "Conversación",
+    "pt": "Conversa",
+    "ru": "Беседа",
+    "fr": "Conversation",
+    "de": "Unterhaltung"
+  },
+  "Current question": {
+    "ja": "表示中の質問",
+    "ko": "현재 질문",
+    "es": "Pregunta actual",
+    "pt": "Pergunta atual",
+    "ru": "Текущий вопрос",
+    "fr": "Question actuelle",
+    "de": "Aktuelle Frage"
+  },
+  "Show this question": {
+    "ja": "この質問を表示",
+    "ko": "이 질문 보기",
+    "es": "Mostrar esta pregunta",
+    "pt": "Mostrar esta pergunta",
+    "ru": "Показать этот вопрос",
+    "fr": "Afficher cette question",
+    "de": "Diese Frage anzeigen"
+  },
+  "(no answer)": {
+    "ja": "（回答なし）",
+    "ko": "(답변 없음)",
+    "es": "(sin respuesta)",
+    "pt": "(sem resposta)",
+    "ru": "(нет ответа)",
+    "fr": "(pas de réponse)",
+    "de": "(keine Antwort)"
+  },
+  "1 edit": {
+    "ja": "1 件の編集",
+    "ko": "편집 1개",
+    "es": "1 edición",
+    "pt": "1 edição",
+    "ru": "1 правка",
+    "fr": "1 modification",
+    "de": "1 Bearbeitung"
+  },
+  "{0} edits": {
+    "ja": "{0} 件の編集",
+    "ko": "편집 {0}개",
+    "es": "{0} ediciones",
+    "pt": "{0} edições",
+    "ru": "Правок: {0}",
+    "fr": "{0} modifications",
+    "de": "{0} Bearbeitungen"
+  },
+  "1 translation": {
+    "ja": "1 件の翻訳",
+    "ko": "번역 1개",
+    "es": "1 traducción",
+    "pt": "1 tradução",
+    "ru": "1 перевод",
+    "fr": "1 traduction",
+    "de": "1 Übersetzung"
+  },
+  "{0} translations": {
+    "ja": "{0} 件の翻訳",
+    "ko": "번역 {0}개",
+    "es": "{0} traducciones",
+    "pt": "{0} traduções",
+    "ru": "Переводов: {0}",
+    "fr": "{0} traductions",
+    "de": "{0} Übersetzungen"
+  },
+  "1 file": {
+    "ja": "1 件のファイル",
+    "ko": "파일 1개",
+    "es": "1 archivo",
+    "pt": "1 arquivo",
+    "ru": "1 файл",
+    "fr": "1 fichier",
+    "de": "1 Datei"
+  },
+  "{0} files": {
+    "ja": "{0} 件のファイル",
+    "ko": "파일 {0}개",
+    "es": "{0} archivos",
+    "pt": "{0} arquivos",
+    "ru": "Файлов: {0}",
+    "fr": "{0} fichiers",
+    "de": "{0} Dateien"
   },
   "Insert {0}": {
     "ja": "{0} を挿入",

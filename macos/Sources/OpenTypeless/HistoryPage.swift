@@ -19,6 +19,8 @@ struct HistoryPage: View {
     @State private var selection: DictationRecord.ID?
     @State private var storageBytes: Int64?
     @State private var query = ""
+    /// The filter chip chosen under the search field (WO-99); nil for All. A snapshot can open on one.
+    @State private var kindFilter: HistoryKind? = UISnapshots.historyKindFilter
     @State private var exporting = false
     @State private var exported = false
     @State private var exportFailure: String?
@@ -32,12 +34,18 @@ struct HistoryPage: View {
     @StateObject private var undoKeys = PageUndoKeys()
 
     var body: some View {
-        // Filtered once per update: every row needs the selection, and searching compares every record's text.
-        let records = filtered
+        // Counted and filtered once per update: every row needs the selection, and searching compares every record's
+        // text. The kinds are counted in one pass (WO-99), and a chip whose last record has gone falls back to All.
+        let counts = history.kindCounts()
+        let kind = HistoryKinds.effective(kindFilter, counts)
+        let records = filtered(kind)
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
         // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
-        // the rest of `Sheet.padding`.
-        PageScaffold(page: .history, scrolls: false, maxWidth: Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
+        // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
+        // column, as Mail does: the list gets `HistoryPanes.wideList` and the detail the rest.
+        GeometryReader { proxy in
+        let wide = HistoryWidth.isWide(page: proxy.size.width)
+        PageScaffold(page: .history, scrolls: false, maxWidth: wide ? nil : Sheet.columnMax + 2 * (Sheet.padding - Space.xxl),
                      showsTitle: false) {
             VStack(alignment: .leading, spacing: 0) {
                 head(records)
@@ -53,11 +61,12 @@ struct HistoryPage: View {
                         }
                 } else {
                     let selected = selectedID(in: records)
-                    HistoryPanes {
+                    HistoryPanes(wide: wide) {
                         VStack(spacing: 0) {
                             searchField
+                            kindChips(counts, selected: kind)
                             list(records, selected: selected)
-                            storageFooter
+                            storageFooter(records, kind: kind)
                         }
                         // One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it swaps. No
                         // card round it (round 11): a hairline down its leading edge parts it from the list.
@@ -67,8 +76,11 @@ struct HistoryPage: View {
                                               comparisons: comparisons,
                                               delete: { deleteWithUndo(record, in: records) },
                                               select: { id in
-                                                  // A record the search hides: the search goes, so it shows.
-                                                  if !records.contains(where: { $0.id == id }) { query = "" }
+                                                  // A record the search or the chip hides: they go, so it shows.
+                                                  if !records.contains(where: { $0.id == id }) {
+                                                      query = ""
+                                                      kindFilter = nil
+                                                  }
                                                   selection = id
                                               })
                                     .id(record.id)
@@ -102,6 +114,7 @@ struct HistoryPage: View {
             .frame(maxHeight: .infinity, alignment: .top)
             .foregroundStyle(Sheet.primary, Sheet.secondary)
             .tint(Sheet.accent)
+        }
         }
         // The sheet's page under the toolbar too (a colour as a background fills past the safe area by itself).
         .background(Sheet.page)
@@ -210,6 +223,23 @@ struct HistoryPage: View {
         }
     }
 
+    /// The foot's count of what the list shows (WO-99): under a chip, that kind's own words ("3 edits", "2 files"); under
+    /// All or Dictations or Questions, `countLine(records)`.
+    static func countLine(_ records: [DictationRecord], kind: HistoryKind?) -> String {
+        let count = records.count
+        let n = UsageFormat.count(count)
+        switch kind {
+        case .edit?:
+            return count == 1 ? L("1 次编辑", "1 edit") : L("\(n) 次编辑", "\(n) edits")
+        case .translation?:
+            return count == 1 ? L("1 条翻译", "1 translation") : L("\(n) 条翻译", "\(n) translations")
+        case .file?:
+            return count == 1 ? L("1 个文件", "1 file") : L("\(n) 个文件", "\(n) files")
+        default:
+            return countLine(records)
+        }
+    }
+
     /// What History takes on disk, in the app's language ("90 KB", "90 Ko"); nil while it's being worked out, when the
     /// foot shows the count alone ("7 dictations", not "7 dictations · …", WO-85).
     private var sizeText: String? { storageBytes.map { LocalNumbers.current.bytes($0) } }
@@ -262,22 +292,24 @@ struct HistoryPage: View {
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
     /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
     /// the menu says "1 month" after a waveform, which keeps the subject (WO-52), and its tooltip says it in full.
-    private var storageFooter: some View {
-        VStack(spacing: 0) {
+    private func storageFooter(_ records: [DictationRecord], kind: HistoryKind?) -> some View {
+        // What the list shows, counted once (WO-99).
+        let count = Self.countLine(records, kind: kind)
+        return VStack(spacing: 0) {
             SheetHairline()
             ViewThatFits(in: .horizontal) {
-                footerRow(short: false)
-                footerRow(short: true)
+                footerRow(short: false, count: count)
+                footerRow(short: true, count: count)
             }
             .frame(height: Self.footerHeight - 1)
         }
     }
 
     /// The foot's line, its retention menu labelled in full or, `short`, with the period alone.
-    private func footerRow(short: Bool) -> some View {
+    private func footerRow(short: Bool, count: String) -> some View {
         HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
-                Text(Self.countLine(history.records))
+                Text(count)
                     .textStyle(.detail, numeric: true)
                 if let sizeText {
                     Text(verbatim: "·").textStyle(.detail)
@@ -434,9 +466,36 @@ struct HistoryPage: View {
 
     /// What the list shows: every dictation, or what the search found (see `HistorySearch`). While a new search runs
     /// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
-    private var filtered: [DictationRecord] {
-        guard let matches = search.matches else { return history.records }
-        return history.records.filter { matches.contains($0.id) }
+    private func filtered(_ kind: HistoryKind?) -> [DictationRecord] {
+        let matches = search.matches
+        guard matches != nil || kind != nil else { return history.records }
+        return history.records.filter { record in
+            (kind == nil || record.kind == kind) && (matches?.contains(record.id) ?? true)
+        }
+    }
+
+    /// The filter chips under the search field (WO-99): All, then each kind there is (Dictations, Questions, Edits,
+    /// Translations, Files), wrapping onto a second line rather than cut. None while History holds one kind only. How
+    /// many there are of each is in the chip's name and its tooltip; the foot counts what's shown. They combine with the
+    /// search, and choosing the chip that is on goes back to All.
+    @ViewBuilder private func kindChips(_ counts: [HistoryKind: Int], selected: HistoryKind?) -> some View {
+        let kinds = HistoryKinds.chips(counts)
+        if !kinds.isEmpty {
+            ChipFlow(spacing: Space.xs, lineSpacing: Space.xs) {
+                HistoryFilterChip(title: L("全部", "All"), count: history.records.count, selected: selected == nil) {
+                    kindFilter = nil
+                }
+                ForEach(kinds, id: \.self) { kind in
+                    HistoryFilterChip(title: kind.chipTitle, count: counts[kind] ?? 0, selected: selected == kind) {
+                        kindFilter = selected == kind ? nil : kind
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, Space.s)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(L("按类型筛选", "Filter by kind"))
+        }
     }
 
     private func selectedID(in records: [DictationRecord]) -> DictationRecord.ID? {
@@ -677,10 +736,12 @@ private struct HistoryListKeys: ViewModifier {
 }
 
 /// The list and the detail side by side, 16 apart, no card round them (round 9): the list 320 wide (less, down to 240,
-/// when the column is narrow, 36 % of it), the detail the rest.
+/// when the column is narrow, 36 % of it), the detail the rest. In a wide window (WO-99) the list is `wideList`.
 private struct HistoryPanes: Layout {
+    var wide = false
     static let listWidth: CGFloat = 320
     static let narrowestList: CGFloat = 240
+    static let wideList: CGFloat = 340
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
@@ -689,7 +750,7 @@ private struct HistoryPanes: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 2 else { return }
         let gap = Space.l
-        let list = min(Self.listWidth, max(Self.narrowestList, (bounds.width - gap) * 0.36))
+        let list = wide ? Self.wideList : min(Self.listWidth, max(Self.narrowestList, (bounds.width - gap) * 0.36))
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY),
                           proposal: ProposedViewSize(width: list, height: bounds.height))
         subviews[1].place(at: CGPoint(x: bounds.minX + list + gap, y: bounds.minY),
@@ -775,6 +836,119 @@ private struct HistoryRow: View {
     }
 }
 
+/// History's width (WO-99): past `wideWindow` (the window, sidebar included) the page drops the sheets' column and the
+/// list and detail take the whole width, the detail's text at most `detailText` wide. As Windows.
+enum HistoryWidth {
+    static let wideWindow: CGFloat = 1300
+    static let detailText: CGFloat = 760
+
+    /// Whether a History page `width` wide is in a wide window: the page and the sidebar beside it.
+    static func isWide(page width: CGFloat) -> Bool { width + SidebarMetrics.width > wideWindow }
+}
+
+extension HistoryKind {
+    /// The kind's filter chip (WO-99).
+    var chipTitle: String {
+        switch self {
+        case .dictation: return L("听写", "Dictations")
+        case .question: return L("提问", "Questions")
+        case .edit: return L("编辑", "Edits")
+        case .translation: return L("翻译", "Translations")
+        case .file: return L("文件", "Files")
+        }
+    }
+}
+
+/// A filter chip under History's search field (WO-99): its kind's name, on the control's fill, or inverted while it's
+/// on. How many records it holds is in its name and its tooltip ("Questions: 3").
+private struct HistoryFilterChip: View {
+    let title: String
+    let count: Int
+    let selected: Bool
+    let action: () -> Void
+
+    static let height: CGFloat = 24
+
+    private var name: String {
+        let n = UsageFormat.count(count)
+        return L("\(title)：\(n)", "\(title): \(n)")
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .textStyle(.detail)
+                .lineLimit(1)
+                .fixedSize()
+                .fitProbe(title, .detail)
+                .foregroundStyle(selected ? Sheet.page : Sheet.primary)
+                .padding(.horizontal, Space.s + Space.xs)
+                .frame(minHeight: Self.height)
+                .background(Capsule().fill(selected ? Sheet.primary : Sheet.controlFill))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: Self.height / 2))
+        .help(name)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// One turn of a conversation in History's detail (WO-99): its number, its question on one line, the start of its answer
+/// under it. The turn shown is on the selected entry's fill, and a click on another selects that one.
+private struct ConversationTurn: View {
+    let number: Int
+    let record: DictationRecord
+    let current: Bool
+    let action: () -> Void
+
+    private var question: String { record.rawText.isEmpty ? L("（没有文字）", "(no text)") : record.rawText.asListLine }
+
+    private var answer: String {
+        let line = (record.answer ?? "").asListLine
+        if !line.isEmpty { return line }
+        return record.error ?? L("（没有答案）", "(no answer)")
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(UsageFormat.count(number))
+                    .textStyle(.detail, numeric: true)
+                    .foregroundStyle(Sheet.secondary)
+                    .frame(minWidth: Space.l, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 2) {
+                    // Each on one line: the start of a question and of its answer (the turn opens the whole).
+                    Text(question)
+                        .textStyle(.body)
+                        .lineLimit(1)
+                        .fitProbe(question, .body, expected: true)
+                        .foregroundStyle(Sheet.primary)
+                    Text(answer)
+                        .textStyle(.detail)
+                        .lineLimit(1)
+                        .fitProbe(answer, .detail, expected: true)
+                        .foregroundStyle(Sheet.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(.horizontal, Space.s)
+            .padding(.vertical, Space.s)
+            .background {
+                if current {
+                    RoundedRectangle(cornerRadius: Sheet.controlRadius, style: .continuous).fill(Sheet.controlFill)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(HoverButtonStyle(cornerRadius: Sheet.controlRadius))
+        .help(current ? L("当前问题", "Current question") : L("显示这个问题", "Show this question"))
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(current ? L("当前问题", "Current question") : "")
+        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+}
+
 /// The quiet "Question" badge on a History entry that is a question asked by voice (WO-75).
 struct QuestionBadge: View {
     var body: some View {
@@ -823,6 +997,8 @@ private struct HistoryDetail: View {
     private static let barBand: CGFloat = 56
     /// How tall the text's fade at the card's foot is.
     private static let fade: CGFloat = 24
+    /// The detail's column with its padding (WO-99): the text at most `HistoryWidth.detailText` wide.
+    private static let column: CGFloat = HistoryWidth.detailText + 2 * Space.l
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -885,6 +1061,8 @@ private struct HistoryDetail: View {
                 }
             }
             .padding(Space.l)
+            // The text's column (WO-99): at most `HistoryWidth.detailText` wide, so lines stay readable in a wide window.
+            .frame(maxWidth: Self.column, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             CardDivider(inset: 0)
@@ -949,6 +1127,9 @@ private struct HistoryDetail: View {
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
+                            // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
+                            let turns = history.conversation(of: record)
+                            if !turns.isEmpty { conversation(turns) }
                             // What was said, before snippets replaced their triggers.
                             if record.insertedText != nil {
                                 disclosure(L("快捷短语替换前", "Before snippets"), text: record.finalText, isExpanded: $showSpoken)
@@ -966,6 +1147,7 @@ private struct HistoryDetail: View {
                     .padding(Space.l)
                     // The text scrolls under the bar; its last line clears it.
                     .padding(.bottom, Self.barClearance)
+                    .frame(maxWidth: Self.column, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 // Where a long comparison's changed blocks are drawn is measured from here (WO-93).
@@ -1003,6 +1185,9 @@ private struct HistoryDetail: View {
                     }
                     .padding(.horizontal, Space.l)
                     .padding(.bottom, Space.l)
+                    // Centred under the text's column (WO-99), not the whole pane.
+                    .frame(maxWidth: Self.column)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
@@ -1266,6 +1451,27 @@ private struct HistoryDetail: View {
                 ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 40)
             }
         }
+    }
+
+    /// "Conversation" under a question's answer (WO-99): each turn's question and the start of its answer on one line
+    /// each, oldest first, numbered, the one shown on the selected entry's fill. A click on another selects it.
+    private func conversation(_ turns: [DictationRecord]) -> some View {
+        VStack(alignment: .leading, spacing: Space.xs) {
+            Text(L("对话", "Conversation"))
+                .textStyle(.headline)
+                .foregroundStyle(Sheet.secondary)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(turns.enumerated()), id: \.element.id) { index, turn in
+                    ConversationTurn(number: index + 1, record: turn, current: turn.id == record.id) {
+                        if turn.id != self.record.id { self.select(turn.id) }
+                    }
+                }
+            }
+            // The entries' fill 8 past the text's edge, as the list's.
+            .padding(.horizontal, -Space.s)
+        }
+        .accessibilityElement(children: .contain)
     }
 
     /// The facts as chips (round 9): "0:42", "123 words", "$0.0012" (the words said, not what snippets put in), then

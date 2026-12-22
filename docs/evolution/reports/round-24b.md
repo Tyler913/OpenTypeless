@@ -18,8 +18,8 @@ An earlier worker was cut off. It left an uncommitted draft of `Subtitles.cs` an
 | `804a0dfc` | WO-162 (Core): `Subtitles.timestamped`, text and Markdown with timestamps |
 | `8b8e8bb6` | WO-163 (Core): `HistoryMenus.more`, one order for History's More menu |
 | `fa1a59fe` | WO-162, WO-163: both History pages draw the More menu from `HistoryMenus`, with one Export ›; strings |
-| *(WO-164)* | WO-164: long kept versions drawn from a short prefix while folded, keyed cheaply |
-| *(docs)* | `WINDOWS-PORT.md`: the ⋯ menu with Export › |
+| `282c7281` | WO-164: long kept versions drawn from a short prefix while folded, keyed cheaply |
+| `61cda9aa` | `WINDOWS-PORT.md`: the ⋯ menu with Export › |
 
 ## WO-159: subtitles that don't drift, and characters counted the same way
 

@@ -15,26 +15,32 @@ The Shortcut page's links are also captured at the minimum size with the disclos
 German and French, not in a live run): the header and its rows at the narrowest width, in the two longest languages.
 Each must be as wide as the page's `narrow-*` picture and differ from it, so a capture that didn't scroll fails.
 
-Finding a setting (WO-22) is captured too: `search-<lang>` (General behind the sidebar's search with its results) and
-`landed-<lang>` (General landed on Preferences › Language, in the middle of the page, its highlight held), which must
-differ from General's first screen as a `bottom-*` picture must, so a landing that didn't scroll fails, and, where the
-scenario has `bottom-<lang>-general`, from the page's end the same way, so a landing that only scrolled to the end fails
-too. A macOS `--live` run takes both from the real Settings window (WO-26): the query typed into the sidebar's search
-field while it has the focus, and the landing; its `landed-*` is compared with its own `settings-*-general` the same way.
+Finding a setting (WO-22) is captured too: `search-<lang>` (Recording & text behind the sidebar's search with its
+results) and `landed-<lang>` (Recording & text landed on Microphone › Input device, in the middle of the page, its
+highlight held; WO-100), which must differ from the page's first screen as a `bottom-*` picture must, so a landing that
+didn't scroll fails, and, where the scenario has `bottom-<lang>-recording`, from the page's end the same way, so a
+landing that only scrolled to the end fails too. A macOS `--live` run takes both from the real Settings window (WO-26):
+the query typed into the sidebar's search field while it has the focus, and the landing; its `landed-*` is compared
+with its own `settings-*-recording` the same way.
 
 A macOS `--live` run is also checked for active windows: in each Settings picture the close button must be red, as it is
 in the key window of the active app (grey means the window was captured in the background). It also captures Home and
 History at the minimum and wide from the real window (round 9, WO-42), checked like the off-screen ones.
 
-Models is also captured with clean-up on a provider that has no key (`warning-<lang>-models`, at the default size, not
-in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size of
-the page's `settings-*` picture.
+AI providers is also captured with clean-up on a provider that has no key (`warning-<lang>-ai`, at the default size,
+not in a live run; round 9, WO-42), so the pipeline's warning is seen beside a step that is set up. It must be the size
+of the page's `settings-*` picture.
 
-The pages whose lists grow with the user's data (Providers, Vocabulary & Style, Apps) are also captured wide with far
-more in their lists than anyone starts with (`crowded-<lang>-<page>`, in English, not in a live run; WO-51), so a judge
-sees every list stay bounded. Each must be the size of the page's `wide-*` picture. Providers is also captured with one
+The pages whose lists grow with the user's data (Words, Apps, AI providers) are also captured wide with far more in
+their lists than anyone starts with (`crowded-<lang>-<page>`, in English, not in a live run; WO-51), so a judge sees
+every list stay bounded. Each must be the size of the page's `wide-*` picture. AI providers is also captured with one
 provider shown as just removed, the app's one Undo look in its row's place (`providers-removed-<lang>`, WO-78), the
 same size.
+
+The column rule (WO-101): each off-screen run writes `layout.txt`, a line per settings page at the size the app opens at
+(`<picture>\t<twoColumn|single>\t<left>\t<right>`, its two columns' heights). A two-column page fails when it isn't in
+two columns there, or when its taller column is over COLUMN_RATIO_MAX times its shorter; a single page fails when it was
+laid out in two columns.
 
 Every Settings page is also captured at the size the app really opens at, 1180 × 760 (`default-<lang>-<page>`, before
 its `settings-*` picture, not in a live run; WO-55): the two columns the owner sees first. Its width is checked as
@@ -47,7 +53,9 @@ captures History wide on it (`history-long-en`), its detail scrolled to the comp
 WO-64), and the comparison after Next, scrolled to a change and highlighting it (`history-long-next-en`, WO-85): all the
 size of `wide-en-history`, the end and the Next different from the first screen. Then History with the Undo a delete
 shows (`history-deleted-en`, WO-69), and History at the minimum on the long dictation in German, its comparison's
-summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`.
+summary at the top (`narrow-de-history-long`, WO-93): the size of `narrow-en-history`. Last, History wide on a made-up
+three-turn Ask conversation (`history-conversation-en`) and with its Questions chip on (`history-filter-questions-en`,
+WO-99): the size of `wide-en-history`.
 
 The cut-line gate (WO-91): each off-screen scenario's *unexpected* cuts, the `trimmed.txt` lines not tagged `expected`
 and every `wordbreaks.txt` line, are compared with the same scenario's in a baseline: the previous run's on the
@@ -64,9 +72,29 @@ import sys
 
 from PIL import Image, ImageChops, ImageStat
 
-PAGES = ("home", "general", "shortcut", "providers", "models", "style", "apps", "history")
+# The Settings pages (WO-100: in the sidebar's order, History last as before). 3.14 and earlier had general (now split
+# into Recording & text and General), shortcut (keys), providers and models (ai) and style (words and style).
+PAGES = ("home", "keys", "recording", "words", "style", "apps", "ai", "general", "history")
+# How each settings page lays out (WO-101): two columns where its halves are peers, else one. Home and History lay
+# themselves out and aren't listed.
+TWO_COLUMN_PAGES = ("keys", "recording", "general")
+SINGLE_PAGES = ("words", "style", "apps", "ai")
+LAYOUT_FILE = "layout.txt"
+COLUMN_RATIO_MAX = 2.5  # Sheet.columnRatioMax / Sheet.ColumnRatioMax
+# The cut gate's baseline (WO-100): a picture named after a page 3.14 had is compared as each page its rows went to, so
+# the first run after the regrouping compares the old pictures with the new ones.
+BASELINE_RENAMES = {
+    "general": ("general", "recording", "keys"),
+    "shortcut": ("keys",),
+    "providers": ("ai",),
+    "models": ("ai",),
+    "style": ("words", "style", "keys"),
+}
+# The README's live pictures that WO-100 renamed (scripts/readme_images.py takes models.png from
+# `opening-<lang>-models.png`): the live run also captures the page under its old name.
+README_ALIASES = {"ai": "models"}
 HUD_STATES = ("recording", "working", "copied", "learned", "spending", "error", "preview", "top", "nosound", "answer",
-              "answer-long", "answer-followup")
+              "answer-long", "answer-followup", "answer-followup-listening")
 
 # The close button's centre in a live Settings picture, in pixels at 1x (the window is 960 points wide; a 2x capture is
 # scaled), and the 5 × 5 pixels round it, averaged. Red (#FF5F57) in the key window, grey in the background.
@@ -108,37 +136,40 @@ MAC_HEIGHTS = {"default": OPENING_HEIGHT, "settings": 660, "bottom": 660, "narro
 # The pictures of finding a setting (WO-22), one per scenario rather than per page, at the default size; in a live run
 # too (WO-26), from the real window.
 FIND_PICTURES = ("search", "landed")
+# The page the landing is on, compared with its first screen and its end (WO-100: General's landing moved with
+# Microphone).
+LANDED_PAGE = "recording"
 MAC_FIND_HEIGHT = 660
 
 # The pages long enough to have something below the fold, captured at the default size scrolled to their end
 # (`bottom-*`), right after their `settings-*` picture, in these languages (light and dark, every off-screen scenario of
 # the language; not a live run). German is the longest language for most keys, so its pages are the longest.
-BOTTOM_PAGES = ("general", "shortcut", "providers", "style", "apps")  # Models fits one screen since round 11
+BOTTOM_PAGES = ("keys", "recording", "words", "apps", "ai")  # Style and General fit one screen (WO-100)
 BOTTOM_LANGUAGES = ("en", "de")
 # The least mean absolute difference (0-255) between a `bottom-*` picture and its `settings-*` picture, in grey, for
 # the scroll to count: an unscrolled capture of the same page differs by a fraction of this (a caret, a hover).
 BOTTOM_DIFFERENCE = 2.0
 
 # The Shortcut page's links, at the minimum size, scrolled so the disclosure's header (and its count) is at the top
-# (`links-<lang>.png`, right after `narrow-<lang>-shortcut.png`), in these languages, light and dark, not live: German
+# (`links-<lang>.png`, right after `narrow-<lang>-keys.png`), in these languages, light and dark, not live: German
 # and French are where a summary or a link would first run out of room (WO-19 R3). Checked against the page's
 # `narrow-*` picture as `bottom-*` is against `settings-*`: the same size, and different by BOTTOM_DIFFERENCE.
-LINKS_PAGE = "shortcut"
+LINKS_PAGE = "keys"
 LINKS_LANGUAGES = ("de", "fr")
 
 # The pages whose lists grow with the user's data (WO-51), captured wide with far more in them than anyone starts with
 # (`crowded-<lang>-<page>.png`: 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps, eleven providers), right
 # after the page's `wide-*` picture, in English (light, dark and the seeded light scenario; not live), so a judge sees
 # that every list stays bounded and the columns keep their proportions. Checked to be the size of the page's `wide-*`.
-CROWDED_PAGES = ("providers", "style", "apps")
+CROWDED_PAGES = ("words", "apps", "ai")
 CROWDED_LANGUAGES = ("en",)
-# Vocabulary & Style crowded after one removal, with its Undo foot (`crowded-<lang>-style-undo.png`, WO-68), right after
-# the page's `crowded-*` picture.
-CROWDED_UNDO_PAGE = "style"
-# Providers crowded with one provider shown as just removed, the app's one Undo look in its row's place
+# Words crowded after one removal, with its Undo foot (`crowded-<lang>-words-undo.png`, WO-68), right after the page's
+# `crowded-*` picture.
+CROWDED_UNDO_PAGE = "words"
+# AI providers crowded with one provider shown as just removed, the app's one Undo look in its row's place
 # (`providers-removed-<lang>.png`, WO-78; a snapshot flag, nothing removed), right after the page's `crowded-*` picture.
 # Checked to be the size of the page's `wide-*`, as `crowded-*` is.
-PROVIDERS_REMOVED_PAGE = "providers"
+PROVIDERS_REMOVED_PAGE = "ai"
 PROVIDERS_REMOVED_PICTURE = "providers-removed"
 
 # History wide on a dictation of about 3,000 characters that clean-up rewrote (round 13b SF-11, WO-64): its first screen
@@ -154,28 +185,31 @@ HISTORY_DELETED_PICTURE = "history-deleted"
 # Absätzen", which must wrap) with the comparison's summary at the top and the floating bar's "‹ 1 of 5 ›" (WO-93): the
 # size of `narrow-<lang>-history`.
 HISTORY_LONG_NARROW_PICTURE = "narrow-de-history-long.png"
+# Then History wide on a made-up three-turn Ask conversation, its "Conversation" under the answer, and with the
+# Questions chip on (WO-99): the size of `wide-<lang>-history`.
+HISTORY_THREAD_PICTURES = ("history-conversation", "history-filter-questions")
 
 # Ask and sync switched on (WO-84), wide, after the page's `wide-*` (and crowded, long) pictures, in every off-screen scenario: the
-# Shortcut page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
+# Keys & modes page with the Ask shortcut set (`shortcut-ask-set-<lang>.png`), History on a sample question
 # (`history-question-<lang>.png`) and General with the sync row on a sample folder (`general-sync-on-<lang>.png`). Not
 # live. Then the panel's Ask tile (`popover-<lang>-ask.png`) after its other states.
-SWITCHED_ON_PICTURES = {"shortcut": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
+SWITCHED_ON_PICTURES = {"keys": "shortcut-ask-set", "history": "history-question", "general": "general-sync-on"}
 # Then General with the sync row once the last sync kept older versions, and the list its Show opens (WO-86), made up.
 SYNC_KEPT_PAGE = "general"
 SYNC_KEPT_PICTURE = "general-sync-kept"
 POPOVER_ASK = "ask"
-# Then Vocabulary & Style wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor
-# with the variables listed, scrolled to the page's end (`style-snippets-<lang>.png`, WO-94). Every off-screen scenario.
-SNIPPETS_PAGE = "style"
-SNIPPETS_PICTURE = "style-snippets"
+# Then Words wide with made-up snippets whose texts hold variables, shown as tokens, one open in its editor with the
+# variables listed, scrolled to the page's end (`words-snippets-<lang>.png`, WO-94). Every off-screen scenario.
+SNIPPETS_PAGE = "words"
+SNIPPETS_PICTURE = "words-snippets"
 
 # The size the app opens at (WO-55): every page, every off-screen scenario, before its `settings-*` picture.
 OPENING_PREFIX = "default"
 
-# Models with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step that
-# is set up (`warning-<lang>-models.png`, at the default size, right after the page's other pictures). Every off-screen
+# AI providers with clean-up on a provider that has no key (round 9, WO-42): the pipeline with its warning beside a step
+# that is set up (`warning-<lang>-ai.png`, at the default size, right after the page's other pictures). Every off-screen
 # scenario, not live. Checked to be the size of the page's `settings-*` picture: the same window, another setting.
-WARNING_PAGE = "models"
+WARNING_PAGE = "ai"
 
 
 def has_bottom(language, live=False):
@@ -228,6 +262,7 @@ def settings_pictures(language, page, live=False, used=False):
         names += [f"{name}-{language}.png" for name in HISTORY_LONG_PICTURES]
         names.append(f"{HISTORY_DELETED_PICTURE}-{language}.png")
         names.append(HISTORY_LONG_NARROW_PICTURE)
+        names += [f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES]
     if not live and page in SWITCHED_ON_PICTURES:
         names.append(f"{SWITCHED_ON_PICTURES[page]}-{language}.png")
     if not live and page == SYNC_KEPT_PAGE:
@@ -237,6 +272,8 @@ def settings_pictures(language, page, live=False, used=False):
     # Live, every page also at the size the window opens at (1180 × 760, two columns), for the README.
     if live:
         names.append(f"opening-{language}-{page}.png")
+        if page in README_ALIASES:
+            names.append(f"opening-{language}-{README_ALIASES[page]}.png")
     if not live and page == WARNING_PAGE:
         names.append(f"warning-{language}-{page}.png")
     return names
@@ -414,9 +451,9 @@ def height_errors(sizes, language, platform, asked=None):
             expected = round((asked[name][1] if logged else height) * scale)
             if abs(size[1] - expected) > SIZE_TOLERANCE:
                 errors.append(height_message(name, size[1], expected, scale, logged))
-    # Finding a setting: at the default size, General's scale.
-    if (general := sizes.get(f"settings-{language}-general.png")) is not None:
-        scale = scale_of(general[0])
+    # Finding a setting: at the default size, the landing page's scale.
+    if (landing := sizes.get(f"settings-{language}-{LANDED_PAGE}.png")) is not None:
+        scale = scale_of(landing[0])
         expected = round(MAC_FIND_HEIGHT * scale)
         for prefix in FIND_PICTURES:
             name = f"{prefix}-{language}.png"
@@ -479,7 +516,7 @@ def links_errors(directory, language, live=False):
 
 
 def warning_errors(directory, language, live=False):
-    """`warning-<lang>-models.png` if it isn't the size of the page's `settings-*` picture: the same window at the
+    """`warning-<lang>-ai.png` if it isn't the size of the page's `settings-*` picture: the same window at the
     default size, with clean-up on a provider that has no key. A picture that is missing or can't be read is left to
     `check`."""
     if live:
@@ -496,13 +533,13 @@ def warning_errors(directory, language, live=False):
 
 
 def landed_errors(directory, language, live=False):
-    """`landed-<lang>.png` if it isn't General scrolled to the row it landed on, in the middle of the page: another size
-    than General's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing that
-    didn't scroll); or, where the scenario has General's `bottom-*` picture, differing from that by less than
+    """`landed-<lang>.png` if it isn't LANDED_PAGE scrolled to the row it landed on, in the middle of the page: another
+    size than the page's `settings-*` picture, or differing from it by less than BOTTOM_DIFFERENCE on average (a landing
+    that didn't scroll); or, where the scenario has the page's `bottom-*` picture, differing from that by less than
     BOTTOM_DIFFERENCE (a landing that only scrolled to the page's end). A live run (WO-26) is checked against its own
-    `settings-*-general` picture; it has no `bottom-*`. A picture that is missing or can't be read is left to `check`,
-    and a `bottom-*` picture of another size to `bottom_errors`."""
-    top, landed = f"settings-{language}-general.png", f"landed-{language}.png"
+    `settings-*` picture; it has no `bottom-*`. A picture that is missing or can't be read is left to `check`, and a
+    `bottom-*` picture of another size to `bottom_errors`."""
+    top, landed = f"settings-{language}-{LANDED_PAGE}.png", f"landed-{language}.png"
     try:
         first, there = grey(directory / top), grey(directory / landed)
     except (OSError, ValueError, SyntaxError):
@@ -516,7 +553,7 @@ def landed_errors(directory, language, live=False):
                 "the page wasn't scrolled to the row it landed on before the capture"]
     if not has_bottom(language, live):
         return []
-    end = f"bottom-{language}-general.png"
+    end = f"bottom-{language}-{LANDED_PAGE}.png"
     try:
         last = grey(directory / end)
     except (OSError, ValueError, SyntaxError):
@@ -574,6 +611,15 @@ def history_long_errors(directory, language, live=False, used=False):
     if minimum is not None and any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(minimum.size, german.size)):
         errors.append(f"{HISTORY_LONG_NARROW_PICTURE}: {german.size[0]}×{german.size[1]}, not the size of {narrow} "
                       f"({minimum.size[0]}×{minimum.size[1]}): it isn't History's window at its minimum")
+    # WO-99: the conversation and the Questions chip, wide.
+    for name in (f"{name}-{language}.png" for name in HISTORY_THREAD_PICTURES):
+        try:
+            image = grey(directory / name)
+        except (OSError, ValueError, SyntaxError):
+            continue
+        if any(abs(a - b) > SIZE_TOLERANCE for a, b in zip(page.size, image.size)):
+            errors.append(f"{name}: {image.size[0]}×{image.size[1]}, not the size of {wide} ({page.size[0]}×{page.size[1]}): "
+                          "it isn't History's wide window")
     if errors:
         return errors
     for name, image in scrolled:
@@ -627,7 +673,58 @@ def check(directory, language, live=False, platform=None, used=False):
     return (errors + size_errors(widths, language, platform, asked) + height_errors(sizes, language, platform, asked)
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
-            + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used))
+            + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
+            + layout_errors(directory, language, live))
+
+
+def read_layout(directory):
+    """`layout.txt` (WO-101) as {picture: (layout, left, right)}; None when the file isn't there. A line that doesn't
+    parse is left out."""
+    path = Path(directory) / LAYOUT_FILE
+    if not path.is_file():
+        return None
+    layout = {}
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        columns = [column.strip() for column in line.split("\t")]
+        if len(columns) != 4:
+            continue
+        try:
+            layout[columns[0]] = (columns[1], float(columns[2]), float(columns[3]))
+        except ValueError:
+            continue
+    return layout
+
+
+def layout_errors(directory, language, live=False):
+    """The column rule (WO-101), at the size the app opens at (`default-*`): a two-column page that isn't in two
+    columns, or whose taller column is over COLUMN_RATIO_MAX times its shorter; a single page laid out in two columns; a
+    page missing from `layout.txt`, or the file missing. Not in a live run, which writes none."""
+    if live:
+        return []
+    layout = read_layout(directory)
+    if layout is None:
+        return [f"missing {LAYOUT_FILE}: the snapshot run writes each settings page's columns there (WO-101)"]
+    errors = []
+    for page in TWO_COLUMN_PAGES + SINGLE_PAGES:
+        picture = f"{OPENING_PREFIX}-{language}-{page}.png"
+        if picture not in layout:
+            errors.append(f"{LAYOUT_FILE}: no line for {picture}")
+            continue
+        kind, left, right = layout[picture]
+        wanted = "twoColumn" if page in TWO_COLUMN_PAGES else "single"
+        if kind != wanted:
+            errors.append(f"{picture}: {LAYOUT_FILE} says {kind}, but the page is {wanted}")
+        elif wanted == "twoColumn":
+            if min(left, right) <= 0:
+                errors.append(f"{picture}: a two-column page in one column at the size the app opens at "
+                              f"({left:.0f} and {right:.0f})")
+            elif max(left, right) / min(left, right) > COLUMN_RATIO_MAX:
+                errors.append(f"{picture}: its columns are {left:.0f} and {right:.0f} tall, "
+                              f"{max(left, right) / min(left, right):.1f}× apart, over {COLUMN_RATIO_MAX}×: "
+                              "make it single (WO-101) or balance its sections")
+        elif right > 0:
+            errors.append(f"{picture}: a single page laid out in two columns ({left:.0f} and {right:.0f})")
+    return errors
 
 
 # The cut-line gate (WO-91): the files it compares, and the allowed cuts.
@@ -681,6 +778,18 @@ def is_allowed(picture, text, allowed):
                for picture_pattern, text_pattern, _ in allowed)
 
 
+def baseline_names(picture):
+    """`picture` and, where it's named after a page 3.14 had (BASELINE_RENAMES), the same name after each page that
+    page's rows went to: `default-en-general.png` is also `default-en-recording.png` and `default-en-keys.png`."""
+    stem, dot, suffix = picture.rpartition(".")
+    parts = (stem if dot else picture).split("-")
+    names = [[]]
+    for part in parts:
+        options = (part,) + tuple(p for p in BASELINE_RENAMES.get(part, ()) if p != part)
+        names = [name + [option] for name in names for option in options]
+    return {"-".join(name) + (dot + suffix if dot else "") for name in names}
+
+
 def new_cut_errors(directory, baseline, allowed=None):
     """The cuts in a scenario's `directory` that its `baseline` folder (the same scenario in the previous run) didn't
     have and `allowed` (default: trim-allow.txt) doesn't let through, one error each. Nothing when there's no baseline,
@@ -688,7 +797,8 @@ def new_cut_errors(directory, baseline, allowed=None):
     if baseline is None or not Path(baseline).is_dir():
         return []
     allowed = read_allow() if allowed is None else allowed
-    before = unexpected_cuts(baseline)
+    before = {name: {(renamed, text) for picture, text in cuts for renamed in baseline_names(picture)}
+              for name, cuts in unexpected_cuts(baseline).items()}
     errors = []
     for name, cuts in unexpected_cuts(directory).items():
         if name not in before:

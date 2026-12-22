@@ -6,39 +6,73 @@ import TypelessCore
 // design-tokens: strict (scripts/ci/test_design_tokens.py: text takes its size from a TextStyle)
 // design-spacing: strict (scripts/ci/test_design_tokens.py: paddings and spacings on the 4-pt grid)
 
+/// The settings window's pages, in the sidebar's order (WO-100). 3.14 and earlier named some pages otherwise: `parse(_:)`
+/// takes those names too.
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case home, general, shortcut, providers, models, style, apps, history
+    case home, history, keys, recording, words, style, apps, ai, general
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .home: return L("主页", "Home")
-        case .general: return L("通用", "General")
-        case .shortcut: return L("快捷键", "Shortcut")
-        case .providers: return L("服务商", "Providers")
-        case .models: return L("模型", "Models")
-        case .style: return L("词汇与风格", "Vocabulary & Style")
-        case .apps: return L("应用", "Apps")
         case .history: return L("历史记录", "History")
+        case .keys: return L("按键与模式", "Keys & modes")
+        case .recording: return L("录音与文字", "Recording & text")
+        case .words: return L("词汇", "Words")
+        case .style: return L("风格", "Style")
+        case .apps: return L("应用", "Apps")
+        case .ai: return L("AI 服务商", "AI providers")
+        case .general: return L("通用", "General")
         }
     }
 
     var symbol: String {
         switch self {
         case .home: return "house"
-        case .general: return "gearshape"
-        case .shortcut: return "keyboard"
-        case .providers: return "key"
-        case .models: return "cpu"
+        case .history: return "clock"
+        case .keys: return "keyboard"
+        case .recording: return "mic"
+        case .words: return "character.book.closed"
         case .style: return "textformat"
         case .apps: return "square.grid.2x2"
-        case .history: return "clock"
+        case .ai: return "cpu"
+        case .general: return "gearshape"
         }
     }
 
-    /// The sidebar, top to bottom: what you come back to look at, then how dictation behaves, then the services behind it.
-    static let groups: [[SettingsPage]] = [[.home, .history], [.general, .shortcut, .style, .apps], [.providers, .models]]
+    /// How the page lays its sections out (WO-101): two columns where its two halves are peers, else one column of at
+    /// most `Sheet.singlePageMax`, centred. Home and History lay themselves out.
+    enum Layout { case own, twoColumn, single }
+
+    var layout: Layout {
+        switch self {
+        case .home, .history: return .own
+        case .keys, .recording, .general: return .twoColumn
+        case .words, .style, .apps, .ai: return .single
+        }
+    }
+
+    /// The page `raw` names: today's raw value, or a name 3.14 and earlier used ("shortcut", "providers", "models",
+    /// "vocabulary"), as `TypelessCore.SettingsPages.page` maps them; nil for anything else.
+    static func parse(_ raw: String?) -> SettingsPage? {
+        guard let raw, let page = SettingsPages.page(raw) else { return nil }
+        return SettingsPage(rawValue: page)
+    }
+
+    /// The sidebar, top to bottom (WO-100): what you come back to look at; then Dictation, how it behaves; AI, the
+    /// services behind it; and App, the app itself. Each group but the first under its label (`groupTitle(_:)`).
+    static let groups: [[SettingsPage]] = [[.home, .history], [.keys, .recording, .words, .style, .apps], [.ai], [.general]]
+
+    /// The label over the sidebar's group `index` (`groups`); nil for the first.
+    static func groupTitle(_ index: Int) -> String? {
+        switch index {
+        case 1: return L("听写", "Dictation")
+        case 2: return L("AI", "AI")
+        case 3: return L("本软件", "App")
+        default: return nil
+        }
+    }
 }
 
 /// Where a search result, a Fix or the launch lands on a page: a section, and a row in it, by the titles the page shows
@@ -118,7 +152,7 @@ final class SettingsNavigation: ObservableObject {
 
     /// Opens a search result: its page, landing on its section or row. The search is cleared.
     func open(_ result: SettingsIndex.Result) {
-        guard let page = SettingsPage(rawValue: result.entry.page) else { return }
+        guard let page = SettingsPage.parse(result.entry.page) else { return }
         search.clear()
         if let section = result.sectionTitle {
             land(on: SettingsAnchor(page: page, section: section, row: result.rowTitle))
@@ -266,12 +300,13 @@ struct SettingsDetailView: View {
     @ViewBuilder private var page: some View {
         switch navigation.page {
         case .home: HomePage(settings: settings, navigation: navigation, controller: controller)
-        case .general: GeneralPage(settings: settings)
-        case .shortcut: ShortcutPage(settings: settings)
-        case .providers: ProvidersPage(settings: settings, navigation: navigation)
-        case .models: ModelsPage(settings: settings, navigation: navigation, controller: controller)
-        case .style: StylePage(settings: settings)
+        case .keys: ShortcutPage(settings: settings)
+        case .recording: GeneralPage(settings: settings, part: .recording)
+        case .words: StylePage(settings: settings, part: .words)
+        case .style: StylePage(settings: settings, part: .style)
         case .apps: AppsPage(settings: settings)
+        case .ai: AIProvidersPage(settings: settings, navigation: navigation, controller: controller)
+        case .general: GeneralPage(settings: settings, part: .general)
         case .history: HistoryPage(history: HistoryStore.shared, settings: settings, controller: controller, files: controller.files)
         }
     }
@@ -314,9 +349,10 @@ struct SettingsSidebar: View {
             get: { navigation.page },
             set: { if let page = $0 { navigation.page = page } }
         )) {
-            // In groups a gap apart, without headings: eight pages don't need naming twice.
-            ForEach(SettingsPage.groups, id: \.self) { group in
-                let first = group == SettingsPage.groups.first
+            // In groups (WO-100): Home and History, then Dictation, AI and App, each under its small label, as System
+            // Settings names its own groups.
+            ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
+                let first = index == 0
                 if first || !searching {
                 Section {
                     // The name heads the first group, so it sits inside the sidebar's own panel (macOS 26 floats the
@@ -350,6 +386,10 @@ struct SettingsSidebar: View {
                         .listRowBackground(SidebarSelection(isSelected: page == current))
                         .tag(page)
                     }
+                    }
+                } header: {
+                    if let title = SettingsPage.groupTitle(index), !searching {
+                        Text(title)
                     }
                 }
                 }
@@ -417,7 +457,7 @@ struct SettingsSidebar: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     } icon: {
-                        HueTile(page: SettingsPage(rawValue: result.entry.page) ?? .general)
+                        HueTile(page: SettingsPage.parse(result.entry.page) ?? .general)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
@@ -1018,6 +1058,7 @@ struct PageScaffold<Accessory: View, Content: View>: View {
         // takes room from the right margin.
         GeometryReader { outer in
             let place = SheetPlacement(width: outer.size.width)
+            let frame = place.frame(for: page, wide: wide)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
@@ -1028,10 +1069,11 @@ struct PageScaffold<Accessory: View, Content: View>: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .environment(\.settingsCards, true)
-                    // One left edge on every page (round 11a Apps A3): a page of one column takes the left part of the
-                    // two-column pages' frame, so the title doesn't jump as you move between pages.
-                    .frame(width: wide ? place.column : min(place.column, Sheet.singleColumnMax), alignment: .leading)
-                    .padding(.leading, place.leading)
+                    .environment(\.sheetSingleColumn, page.layout == .single)
+                    // WO-101: a page of two peer halves fills the frame; a page of one column (`.single`) is at most
+                    // `Sheet.singlePageMax`, centred in it.
+                    .frame(width: frame.width, alignment: .leading)
+                    .padding(.leading, frame.leading)
                     .padding(.bottom, Space.xxxl)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1113,6 +1155,16 @@ struct SheetPlacement {
         column = room >= Sheet.twoColumnsFrom ? room : min(room, Sheet.singleColumnMax)
         leading = max(Sheet.padding, (width - column) / 2)
     }
+
+    /// The page's own column in it (WO-101): a two-column page (`wide`) fills it; a `.single` page is at most
+    /// `Sheet.singlePageMax`, centred in it; any other sheet takes its left `Sheet.singleColumnMax`. As Windows' `PageBase`.
+    func frame(for page: SettingsPage, wide: Bool) -> (leading: CGFloat, width: CGFloat) {
+        if page.layout == .single {
+            let width = min(column, Sheet.singlePageMax)
+            return (leading + (column - width) / 2, width)
+        }
+        return (leading, wide ? column : min(column, Sheet.singleColumnMax))
+    }
 }
 
 /// The hairline under the toolbar while a sheet is scrolled (WO-26): `Sheet.hairline`, fading in and out on
@@ -1143,14 +1195,14 @@ extension SettingsPage {
     /// Whether the page is a quiet sheet of settings (`PageScaffold.sheetPage`): every page but Home and History.
     var drawsCards: Bool {
         switch self {
-        case .general, .shortcut, .style, .apps, .providers, .models: return true
+        case .keys, .recording, .words, .style, .apps, .ai, .general: return true
         default: return false
         }
     }
 }
 
 /// Where an opening of the settings window came from, for its `app.log` line (`settings-open from=…`): the menu-bar
-/// panel, a menu (the status item's command menu, the app menu, ⌘1…⌘8), the Dock or Finder opening the app again, a
+/// panel, a menu (the status item's command menu, the app menu, ⌘1…⌘9), the Dock or Finder opening the app again, a
 /// link or a request from inside the app (opentypeless://, a file opened with the app, a Fix), or the launch itself.
 /// The same names as on Windows.
 enum SettingsOpenSource: String {
@@ -1171,7 +1223,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     /// Opens the window, on `page` if one is given (with none, on the page it showed last). On a page that fixes a
     /// current setup issue (the launch, the panel's and Home's Fix), it lands on the fix: the permission's row, the
-    /// provider's card. `landsOnIssue` false (⌘1…⌘8) opens the page as a sidebar click does.
+    /// provider's card. `landsOnIssue` false (⌘1…⌘9) opens the page as a sidebar click does.
     ///
     /// One step, so the sidebar draws once (WO-28: its material flickered dark and grey when it opened from the panel):
     /// only values that change are published (each write redraws the sidebar, equal or not), the app is activated and

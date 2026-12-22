@@ -72,6 +72,13 @@ enum UISnapshots {
                         window.setContentSize(SettingsWindowSize.opening)
                         window.center()
                     }
+                    // WO-100: the README's models.png is taken from `opening-<lang>-models.png`, which is now AI providers.
+                    if let alias = readmeAliases[page] {
+                        captureLive(window, to: dir.appendingPathComponent("opening-\(language.rawValue)-\(alias).png")) {
+                            window.setContentSize(SettingsWindowSize.opening)
+                            window.center()
+                        }
+                    }
                     // Home and History also at the other sizes (round 9, WO-42), from the same real window: wide, then
                     // the minimum, as a user drags it. Best effort.
                     if liveResizedPages.contains(page) {
@@ -108,7 +115,13 @@ enum UISnapshots {
                     // first screen (check_snapshots.py checks that the two differ).
                     let end = bottom && bottomPages.contains(page) ? dir.appendingPathComponent("bottom-" + name) : nil
                     // WO-55: at the size the window really opens at (1180 × 760) too, between wide and the one-column
-                    // size: the two columns the owner sees first.
+                    // size: the two columns the owner sees first. Its columns' heights go to layout.txt (WO-101).
+                    layoutPage = page
+                    // Reset before the page's window is made: its first layout may already be the one at this size,
+                    // and nothing lays it out again (only side-by-side placings are kept, so a later narrower pass
+                    // doesn't wipe it).
+                    SheetColumnsLayout.lastPlaced = nil
+                    defer { layoutPage = nil }
                     try save(NSHostingView(rootView: view), sizes: [
                         (settingsWide, wide ? dir.appendingPathComponent("wide-" + name) : nil),
                         (settingsOpening, dir.appendingPathComponent("default-" + name)),
@@ -119,11 +132,11 @@ enum UISnapshots {
                     // at the top and its rows under it, open as in every snapshot (WO-19 R3). The grouped form lays out
                     // only what it shows, so the page isn't scrolled to them: the page's scaffold holds the Links section
                     // alone, at the page's own width beside the sidebar, which is the form that section is in.
-                    if links && page == .shortcut {
+                    if links && page == .keys {
                         let section = HStack(spacing: 0) {
                             SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
                             Divider()
-                            PageScaffold(page: .shortcut) { LinksSection(settings: AppSettings.shared) }
+                            PageScaffold(page: .keys) { LinksSection(settings: AppSettings.shared) }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .background(Color(nsColor: .windowBackgroundColor))
@@ -142,6 +155,7 @@ enum UISnapshots {
                 try captureHistoryLong(language: language, controller: controller, dir: dir)
                 try captureHistoryDeleted(language: language, controller: controller, dir: dir)
                 try captureHistoryLongNarrow(controller: controller, dir: dir)
+                try captureHistoryConversation(language: language, controller: controller, dir: dir)
             }
             if live {
                 // From the real window (WO-26), best effort: a picture that can't be taken is left out and reported
@@ -291,6 +305,22 @@ enum UISnapshots {
         let followUpHost = NSHostingView(rootView: followUpView)
         try save(followUpHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: followUpHost.fittingSize.height),
                  to: dir.appendingPathComponent("\("hud-answer-followup").png"))
+        // WO-96: a follow-up being recorded over the answer: the card stays, the answer dimmed and its buttons off, with
+        // "Listening…" where the follow-up's question will go.
+        let listening = AskCardModel()
+        listening.question = ask.question
+        listening.answer = ask.answer
+        listening.followUpTo = ask.question
+        listening.followUpNumber = 2
+        listening.listening = ""
+        listening.stage = .answered
+        let listeningCard = AskCardView(model: listening).padding(Space.l)
+        let listeningView = live ? AnyView(listeningCard) : AnyView(listeningCard.background(
+            LinearGradient(colors: [.orange, .pink, .blue], startPoint: .leading, endPoint: .trailing))
+            .environment(\.controlActiveState, .key))
+        let listeningHost = NSHostingView(rootView: listeningView)
+        try save(listeningHost, size: NSSize(width: AskCardView.width + 2 * Space.l, height: listeningHost.fittingSize.height),
+                 to: dir.appendingPathComponent("\("hud-answer-followup-listening").png"))
         if live {
             captureLiveAnswer(question: ask.question, answer: ask.answer, to: dir.appendingPathComponent("hud-answer-live.png"))
             try checkPopover(controller: controller, dir: dir)
@@ -347,27 +377,28 @@ enum UISnapshots {
         String(L("麦克风", "Microphone").prefix([.zh, .ja, .ko].contains(language) ? 2 : 3))
     }
 
-    /// The landing the `landed-*` pictures show: Preferences › Language, in the middle of General.
+    /// The landing the `landed-*` pictures show: Microphone › Input device, in the middle of Recording & text (WO-100;
+    /// General's Preferences › Language before, now at the top of a short page).
     private static var landedAnchor: SettingsAnchor {
-        SettingsAnchor(page: .general, section: L("偏好", "Preferences"), row: L("界面语言", "Language"))
+        SettingsAnchor(page: .recording, section: L("麦克风", "Microphone"), row: L("输入设备", "Input device"))
     }
 
-    /// `search-<lang>.png` (WO-22): General behind, the sidebar's search field holding the start of the Microphone
-    /// section's title, its results in place of the pages.
+    /// `search-<lang>.png` (WO-22): Recording & text behind, the sidebar's search field holding the start of the
+    /// Microphone section's title, its results in place of the pages.
     private static func captureSearch(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
-        navigation.page = .general
+        navigation.page = .recording
         navigation.search.query = searchQuery(language)
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
                  to: dir.appendingPathComponent("search-\(language.rawValue).png"))
     }
 
-    /// The provider clean-up is moved to for `warning-<lang>-models.png`: one the snapshots never have a key for (the
+    /// The provider clean-up is moved to for `warning-<lang>-ai.png`: one the snapshots never have a key for (the
     /// seeded scenarios give OpenRouter one), so its step shows the pipeline's warning. Groq, or SiliconFlow when clean-up
     /// is already on Groq.
     static let warningProvider = ProviderID.groq
 
-    /// `warning-<lang>-models.png` (round 9, WO-42): Models at the default size with clean-up on a provider that has no
+    /// `warning-<lang>-ai.png` (round 9, WO-42; Models' steps are on AI providers since WO-100): at the default size with clean-up on a provider that has no
     /// key (`warningProvider`), so the pipeline's warning shows beside a step that is set up (in the seeded scenarios;
     /// in the first-run ones both steps have none). The clean-up provider and model are put back afterwards: they are
     /// the app's saved settings.
@@ -381,18 +412,18 @@ enum UISnapshots {
         }
         settings.selectPolishProvider(provider == warningProvider ? .siliconflow : warningProvider)
         let navigation = SettingsNavigation()
-        navigation.page = .models
+        navigation.page = .ai
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsDefault,
-                 to: dir.appendingPathComponent("warning-\(language.rawValue)-models.png"))
+                 to: dir.appendingPathComponent("warning-\(language.rawValue)-ai.png"))
     }
 
-    /// `--live`: `search-<lang>.png` from the real Settings window on General (WO-26). The sidebar's search field takes
+    /// `--live`: `search-<lang>.png` from the real Settings window on Recording & text (WO-26). The sidebar's search field takes
     /// the focus and the query is typed into it through the window's field editor, as a keyboard types it, so the
     /// picture shows the key window's focused field as someone typing sees it (the off-screen picture's field is never
     /// in a key window).
     private static func captureLiveSearch(language: AppLanguage, controller: SessionController, dir: URL) {
         let navigation = SettingsNavigation()
-        navigation.page = .general
+        navigation.page = .recording
         let window = SettingsWindowController.makeWindow(navigation: navigation, controller: controller)
         window.center()
         let name = "search-\(language.rawValue).png"
@@ -411,14 +442,14 @@ enum UISnapshots {
         }
     }
 
-    /// `landed-<lang>.png` (WO-22): General landed on Preferences › Language, in the middle of the page, its highlight
-    /// held: far enough down that the page has to scroll to it, with enough below it that centring it isn't clamped at
-    /// the page's end (check_snapshots.py checks the picture is neither General's first screen nor its end). Should the
+    /// `landed-<lang>.png` (WO-22): Recording & text landed on Microphone › Input device, in the middle of the page, its
+    /// highlight held: far enough down that the page has to scroll to it, with enough below it that centring it isn't
+    /// clamped at the page's end (check_snapshots.py checks the picture is neither the page's first screen nor its end). Should the
     /// page's own scrolling not have reached the row (a grouped form's rows are laid out as they come into view), the
     /// page is stepped down half a screen at a time until the row is there and its probe has centred it.
     private static func captureLanded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let navigation = SettingsNavigation()
-        navigation.page = .general
+        navigation.page = .recording
         navigation.land(on: landedAnchor)
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
@@ -441,10 +472,10 @@ enum UISnapshots {
     }
 
     /// `--live`: `landed-<lang>.png` from the real Settings window (WO-26), landed on the same row as the off-screen
-    /// picture, in the middle of General with its highlight held, the page's title over the scrolled form.
+    /// picture, in the middle of Recording & text with its highlight held, the page's title over the scrolled form.
     private static func captureLiveLanded(language: AppLanguage, controller: SessionController, dir: URL) {
         let navigation = SettingsNavigation()
-        navigation.page = .general
+        navigation.page = .recording
         navigation.land(on: landedAnchor)
         let serial = navigation.landing?.serial ?? 0
         LandingProbe.centred = 0
@@ -487,7 +518,32 @@ enum UISnapshots {
     static var links: Bool { CommandLine.arguments.contains("--links") && !live }
 
     /// The pages long enough to have something below the fold (check_snapshots.py's BOTTOM_PAGES).
-    static let bottomPages: [SettingsPage] = [.general, .shortcut, .providers, .style, .apps] // Models fits one screen since round 11
+    static let bottomPages: [SettingsPage] = [.keys, .recording, .words, .apps, .ai]
+
+    /// The README's live pictures that WO-100 renamed: AI providers is also captured as `opening-<lang>-models.png`
+    /// (check_snapshots.py's README_ALIASES), the name scripts/readme_images.py takes models.png from.
+    static let readmeAliases: [SettingsPage: String] = [.ai: "models"]
+
+    /// The page `save(_:sizes:scrolledToEnd:)` is capturing, for layout.txt (WO-101); nil otherwise.
+    nonisolated(unsafe) private static var layoutPage: SettingsPage?
+    /// layout.txt's lines (WO-101), "<picture>\t<twoColumn|single>\t<left>\t<right>": each settings page at the size the
+    /// window opens at, with its two columns' heights as `SheetColumnsLayout` last placed them (0 and 0 in one column).
+    nonisolated(unsafe) private static var layoutLines: [String] = []
+
+    /// Adds `picture`'s line to layout.txt (written again each time, as trimmed.txt is). Home and History aren't listed.
+    private static func recordLayout(_ page: SettingsPage, picture: String, dir: URL) {
+        let kind: String
+        switch page.layout {
+        case .own: return
+        case .twoColumn: kind = "twoColumn"
+        case .single: kind = "single"
+        }
+        let heights = SheetColumnsLayout.lastPlaced
+        let left = Int((heights?.left ?? 0).rounded()), right = Int((heights?.right ?? 0).rounded())
+        layoutLines.append("\(picture)\t\(kind)\t\(left)\t\(right)")
+        try? (layoutLines.joined(separator: "\n") + "\n")
+            .write(to: dir.appendingPathComponent("layout.txt"), atomically: true, encoding: .utf8)
+    }
 
     /// `--crowded` (WO-51; run_snapshots.py passes it in the English scenarios): `crowdedPages` are also captured wide
     /// with far more in their lists than anyone starts with, as `crowded-<lang>-<page>.png`, so a judge sees that every
@@ -495,7 +551,7 @@ enum UISnapshots {
     static var crowded: Bool { CommandLine.arguments.contains("--crowded") && !live }
 
     /// The pages with lists that grow with the user's data (check_snapshots.py's CROWDED_PAGES).
-    static let crowdedPages: [SettingsPage] = [.providers, .style, .apps]
+    static let crowdedPages: [SettingsPage] = [.words, .apps, .ai]
 
     /// The providers the crowded Providers picture lists as the user's (with OpenRouter, eleven: past the list's
     /// search threshold, and open rows among them), as if each had been added; nothing is saved. Empty otherwise.
@@ -505,8 +561,8 @@ enum UISnapshots {
     /// (`providers-removed-<lang>.png`, WO-78). Nothing is removed: no pending removal, no key touched. Nil otherwise.
     nonisolated(unsafe) static var removedProvider: ProviderID?
 
-    /// The snippet a snapshot's Vocabulary & Style page shows open in its editor, with its Variables listed
-    /// (`style-snippets-<lang>.png`, WO-94). Nil otherwise.
+    /// The snippet a snapshot's Words page shows open in its editor, with its Variables listed
+    /// (`words-snippets-<lang>.png`, WO-94). Nil otherwise.
     nonisolated(unsafe) static var snippetEditing: Snippet?
 
     /// Made-up snippets whose texts hold variables (WO-94), the first open in its editor. As Windows' `SampleSnippets`.
@@ -517,7 +573,7 @@ enum UISnapshots {
         Snippet(id: "sample-snippet-email", trigger: "my email", expansion: "tyler@example.com"),
     ]
 
-    /// `style-snippets-<lang>.png` (WO-94): Vocabulary & Style wide with the sample snippets, their variables as tokens,
+    /// `words-snippets-<lang>.png` (WO-94): Words wide with the sample snippets, their variables as tokens,
     /// the first open in its editor with the variables listed, scrolled to the page's end, where Snippets is. Nothing is
     /// saved. As Windows.
     private static func captureSnippetVariables(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -528,19 +584,19 @@ enum UISnapshots {
             restore()
         }
         let navigation = SettingsNavigation()
-        navigation.page = .style
+        navigation.page = .words
         // Laid out at the top first (no picture of that), then scrolled to the end for the one that is kept.
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), sizes: [(settingsWide, nil)],
-                 scrolledToEnd: (settingsWide, dir.appendingPathComponent("style-snippets-\(language.rawValue).png")))
+                 scrolledToEnd: (settingsWide, dir.appendingPathComponent("words-snippets-\(language.rawValue).png")))
     }
 
-    /// The Undo foot a snapshot's Vocabulary & Style page shows (WO-68's `crowded-<lang>-style-undo.png`): the list whose
+    /// The Undo foot a snapshot's Words page shows (WO-68's `crowded-<lang>-words-undo.png`): the list whose
     /// foot it's in, and the name of what was removed from it. Nil otherwise.
     nonisolated(unsafe) static var undoSample: (list: String, name: String)?
 
     /// `crowded-<lang>-<page>.png` (WO-51): the pages whose lists grow with the user's data, wide (two columns), with
     /// 60 vocabulary terms, 14 learned ones, 14 snippets, 24 apps and eleven providers. Everything is put back after.
-    /// Then `crowded-<lang>-style-undo.png` (WO-68): Vocabulary & Style after "Neovim" was removed, with its Undo foot.
+    /// Then `crowded-<lang>-words-undo.png` (WO-68): Words after "Neovim" was removed, with its Undo foot.
     private static func captureCrowded(language: AppLanguage, controller: SessionController, dir: URL) throws {
         let settings = AppSettings.shared
         let terms = ["Typeless", "OpenRouter", "SwiftUI", "GitHub", "Claude", "Kubernetes", "PostgreSQL", "Figma", "Notion",
@@ -580,15 +636,15 @@ enum UISnapshots {
             navigation.page = page
             try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                      to: dir.appendingPathComponent("crowded-\(language.rawValue)-\(page.rawValue).png"))
-            if page == .providers { try captureProviderRemoved(language: language, controller: controller, dir: dir) }
+            if page == .ai { try captureProviderRemoved(language: language, controller: controller, dir: dir) }
         }
         settings.vocabulary = terms.filter { $0 != "Neovim" }.joined(separator: ", ")
         undoSample = (list: "vocabulary", name: "Neovim")
         defer { undoSample = nil }
         let navigation = SettingsNavigation()
-        navigation.page = .style
+        navigation.page = .words
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
-                 to: dir.appendingPathComponent("crowded-\(language.rawValue)-style-undo.png"))
+                 to: dir.appendingPathComponent("crowded-\(language.rawValue)-words-undo.png"))
     }
 
     /// `providers-removed-<lang>.png` (WO-78, after `crowded-<lang>-providers.png`): the crowded Providers page with
@@ -598,7 +654,7 @@ enum UISnapshots {
         removedProvider = .openai
         defer { removedProvider = nil }
         let navigation = SettingsNavigation()
-        navigation.page = .providers
+        navigation.page = .ai
         try save(NSHostingView(rootView: settingsView(navigation, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("providers-removed-\(language.rawValue).png"))
     }
@@ -680,6 +736,59 @@ enum UISnapshots {
                  sizes: [(settingsMinimum, nil), (settingsMinimum, dir.appendingPathComponent("narrow-de-history-long.png"))])
     }
 
+    /// The filter chip History opens with in a snapshot (`history-filter-questions-<lang>.png`, WO-99); nil for All.
+    nonisolated(unsafe) static var historyKindFilter: HistoryKind?
+
+    /// A made-up conversation of three questions (WO-99), oldest first, as History saves one: the follow-ups point to the
+    /// first by `askThread`. Never asked, never saved. The same on Windows.
+    static func sampleConversation(now: Date = Date()) -> [DictationRecord] {
+        let turns: [(question: String, answer: String, seconds: Double)] = [
+            ("What's the git command to see the last five commits on one line each?",
+             "git log --oneline -5\nEach line is a commit's short hash and its message.", 3.1),
+            ("How do I see what changed in the second one?",
+             "git show HEAD~1\nThis prints that commit's message and its changes.", 2.4),
+            ("And only the names of the files?",
+             "git show --name-only HEAD~1\nThis lists the files the commit changed, without the changes.", 1.8),
+        ]
+        var records: [DictationRecord] = []
+        for (index, turn) in turns.enumerated() {
+            var record = DictationRecord(id: "snapshot-ask-\(index + 1)", date: now.addingTimeInterval(Double(index - 3) * 60))
+            record.status = .done
+            record.duration = turn.seconds
+            record.mode = AskCommand.recordMode
+            record.rawText = turn.question
+            record.answer = turn.answer
+            record.askThread = index == 0 ? nil : "snapshot-ask-1"
+            records.append(record)
+        }
+        return records
+    }
+
+    /// WO-99 (with `--history-long`, en-light-used): `history-conversation-<lang>.png`, History wide on the second turn of
+    /// a made-up three-turn conversation, its "Conversation" under the answer; then `history-filter-questions-<lang>.png`,
+    /// History with the Questions chip on, on the newest question. Nothing is asked or saved. As Windows.
+    private static func captureHistoryConversation(language: AppLanguage, controller: SessionController, dir: URL) throws {
+        let turns = sampleConversation()
+        // Oldest first, each put first in History, so the newest ends on top.
+        let removals = turns.map { HistoryStore.shared.showSnapshotSample($0) }
+        historySelection = turns[1].id
+        defer {
+            historySelection = nil
+            historyKindFilter = nil
+            for remove in removals.reversed() { remove() }
+        }
+        let conversation = SettingsNavigation()
+        conversation.page = .history
+        try save(NSHostingView(rootView: settingsView(conversation, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-conversation-\(language.rawValue).png"))
+        historySelection = nil
+        historyKindFilter = .question
+        let filtered = SettingsNavigation()
+        filtered.page = .history
+        try save(NSHostingView(rootView: settingsView(filtered, controller: controller)), size: settingsWide,
+                 to: dir.appendingPathComponent("history-filter-questions-\(language.rawValue).png"))
+    }
+
     /// History shows "Deleted dictation · Undo" over its detail as if one had just been deleted (`history-deleted-<lang>`,
     /// WO-69); nothing is deleted.
     nonisolated(unsafe) static var historyDeleted = false
@@ -702,7 +811,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: the Shortcut page with Ask on ⌃⌥Space, its line under the title.
-    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile, shown once the shortcut is set.
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key ›", WO-98).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {
@@ -713,7 +822,7 @@ enum UISnapshots {
         settings.setShortcut(Hotkey(keyCode: space, modifiers: modifiers, isModifierOnly: false, keyLabel: "Space"), for: .ask)
         defer { settings.setShortcut(previous, for: .ask) }
         let shortcut = SettingsNavigation()
-        shortcut.page = .shortcut
+        shortcut.page = .keys
         try save(NSHostingView(rootView: settingsView(shortcut, controller: controller)), size: settingsWide,
                  to: dir.appendingPathComponent("shortcut-ask-set-\(language.rawValue).png"))
         let popover = MenuPopoverView(controller: controller, openSettings: { _ in }, close: {})
@@ -1116,11 +1225,15 @@ enum UISnapshots {
         window.orderFrontRegardless()
         defer { window.orderOut(nil) }
         for (size, url) in sizes {
+            let layoutPicture = layoutPage != nil && url?.lastPathComponent.hasPrefix("default-") == true
             window.setContentSize(size)
             view.frame = NSRect(origin: .zero, size: size)
             settle(view)
-            // A size with no picture of its own may still be the one scrolled to its end (`style-snippets-<lang>.png`).
+            // A size with no picture of its own may still be the one scrolled to its end (`words-snippets-<lang>.png`).
             if let url { try writeBitmap(of: view, to: url) }
+            if layoutPicture, let page = layoutPage, let url {
+                recordLayout(page, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
+            }
             guard let end = scrolledToEnd, end.size == size else { continue }
             // The page's own scroll view: right of the sidebar, the largest one there that has more to show.
             if let scrollView = pageScrollView(in: view) {

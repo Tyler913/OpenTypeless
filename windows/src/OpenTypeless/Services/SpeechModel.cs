@@ -53,8 +53,8 @@ public sealed class SpeechModel
     }
 
     /// <summary>
-    /// What stops speech from being turned into text, as a short line and the settings page that fixes it ("providers"
-    /// or "models"); null when nothing does. On-device needs the model, not a key; the provider needs its key.
+    /// What stops speech from being turned into text, as a short line and the settings page that fixes it ("ai", AI
+    /// providers); null when nothing does. On-device needs the model, not a key; the provider needs its key.
     /// </summary>
     public static (string Message, string Page)? SetupIssue(AppSettings settings)
     {
@@ -64,13 +64,13 @@ public sealed class SpeechModel
             if (state is ModelState.Ready) return null;
             if (DownloadPercent(state) is { } percent)
             {
-                return (L($"正在下载语音模型… {percent}%", $"Downloading the speech model… {percent}%"), "models");
+                return (L($"正在下载语音模型… {percent}%", $"Downloading the speech model… {percent}%"), "ai");
             }
-            return (L("请先在设置 → 模型里下载语音模型", "Download the speech model in Settings → Models first"), "models");
+            return (L("请先在设置 → AI 服务商里下载语音模型", "Download the speech model in Settings → AI providers first"), "ai");
         }
         if (settings.SttEndpoint != null && settings.IsConfigured(settings.SttProvider)) return null;
         var name = settings.SttProvider.DisplayName();
-        return (L($"请先在设置里配置语音转文字服务商（{name}）", $"Set up the speech-to-text provider ({name}) in Settings first"), "providers");
+        return (L($"请先在设置里配置语音转文字服务商（{name}）", $"Set up the speech-to-text provider ({name}) in Settings first"), "ai");
     }
 
     /// <summary>

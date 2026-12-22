@@ -138,6 +138,8 @@ public static class Hue
     public const uint Apps = 0x8A55D6; // token: hue.apps
     public const uint Providers = 0x2A8055; // token: hue.providers
     public const uint Models = 0x2D6CD8; // token: hue.models
+    /// <summary>Recording &amp; text (WO-100): a magenta well clear of amber and crimson.</summary>
+    public const uint Recording = 0xA2479B; // token: hue.recording
 
     /// <summary>The muted hues of a provider's or an app's <see cref="Monogram"/>, by <see cref="Monogram.Hue"/>.</summary>
     public const uint Monogram1 = 0x3A76BC; // token: monogram.1
@@ -164,6 +166,7 @@ public static class Hue
     public const uint AppsDark = 0xB493E5; // token: hue.apps.dark
     public const uint ProvidersDark = 0x3CB779; // token: hue.providers.dark
     public const uint ModelsDark = 0x7FA3E1; // token: hue.models.dark
+    public const uint RecordingDark = 0xD58ACF; // token: hue.recording.dark
 
     /// <summary>A page hue's lifted twin (<see cref="HistoryDark"/>…); a colour that isn't a page hue is its own.</summary>
     public static uint Lifted(uint hue) => hue switch
@@ -175,6 +178,7 @@ public static class Hue
         Apps => AppsDark,
         Providers => ProvidersDark,
         Models => ModelsDark,
+        Recording => RecordingDark,
         _ => hue,
     };
 
@@ -254,6 +258,13 @@ public static class Sheet
     public const double TwoColumnsFrom = 820; // metric: sheet.twoColumnsFrom
     public const double Gutter = 24; // metric: sheet.gutter
     public const double SingleColumnMax = 680; // metric: sheet.singleColumnMax
+    /// <summary>
+    /// A page laid out in one column (WO-101, <see cref="PageLayout.Single"/>): at most this wide, centred in the frame, its
+    /// bounded lists at full width. A two-column page below <see cref="TwoColumnsFrom"/> keeps <see cref="SingleColumnMax"/>.
+    /// </summary>
+    public const double SinglePageMax = 720; // metric: sheet.singlePageMax
+    /// <summary>The most a two-column page's taller column may be over its shorter one at the size the window opens at (WO-101, check_snapshots.py).</summary>
+    public const double ColumnRatioMax = 2.5;
     /// <summary>The title: 8 under the title bar, 28 above the first section. Sections are 24 apart in a column (<see cref="Space.XL"/>).</summary>
     public const double TitleTop = 12; // metric: sheet.titleTop
     public const double TitleBottom = 24; // metric: sheet.titleBottom

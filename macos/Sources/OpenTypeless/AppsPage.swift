@@ -457,8 +457,8 @@ private struct AppProfileFold: View {
                 Text(L("这个应用的整理偏好", "Clean-up preferences for this app"))
                     .textStyle(.body)
                     .foregroundStyle(Sheet.primary)
-                HelpTip(text: L("加在「词汇与风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
-                                "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
+                HelpTip(text: L("加在「风格」里的整理偏好之后，只在这个应用里生效。例如：「语气正式一些」「不要使用列表」。",
+                                "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”."),
                         topic: L("这个应用的整理偏好", "Clean-up preferences for this app"))
             }
             // Style's field (`NoteEditor`), so both pages set the text at one inset and show no scroller until it overflows.

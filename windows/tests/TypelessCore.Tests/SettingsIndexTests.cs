@@ -22,6 +22,7 @@ public class SettingsIndexTests
     {
         var cases = Cases();
         Assert.True(cases.Count >= 24);
+        var failures = new List<string>();
         foreach (var node in cases)
         {
             var name = (string)node!["name"]!;
@@ -34,11 +35,16 @@ public class SettingsIndexTests
             {
                 var results = SettingsIndex.Search((string)node["query"]!, language, on);
                 var keys = string.Join(", ", results.Select(r => r.Entry.Key));
-                Assert.True(results.FirstOrDefault()?.Entry.Key == (string?)node["first"], $"{name} on {on}: {keys}");
-                if (node["count"] is { } count) Assert.True(results.Count == (int)count, $"{name} on {on}: {keys}");
-                if (node["minCount"] is { } least) Assert.True(results.Count >= (int)least, $"{name} on {on}: {keys}");
+                // Every case that fails is listed, not only the first.
+                if (results.FirstOrDefault()?.Entry.Key != (string?)node["first"]
+                    || node["count"] is { } count && results.Count != (int)count
+                    || node["minCount"] is { } least && results.Count < (int)least)
+                {
+                    failures.Add($"{name} on {on} ({results.Count}): {keys}");
+                }
             }
         }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
     [Fact]
@@ -46,13 +52,13 @@ public class SettingsIndexTests
     {
         var english = SettingsIndex.Search("mic", AppLanguage.En)[0];
         Assert.Equal("Microphone", english.Title);
-        Assert.Equal("General › Permissions", english.Path);
+        Assert.Equal("Recording & text › Permissions", english.Path);
         var chinese = SettingsIndex.Search("mic", AppLanguage.Zh)[0];
         Assert.Equal("麦克风", chinese.Title);
-        Assert.Equal("通用 › 权限", chinese.Path);
+        Assert.Equal("录音与文字 › 权限", chinese.Path);
         var section = SettingsIndex.Search("snippets", AppLanguage.En)[0];
         Assert.Equal("Snippets", section.Title);
-        Assert.Equal("Vocabulary & Style", section.Path);
+        Assert.Equal("Words", section.Path);
         Assert.Equal("", SettingsIndex.Search("history", AppLanguage.En)[0].Path);
     }
 
@@ -60,7 +66,7 @@ public class SettingsIndexTests
     public void EveryEntryHasAPageAndTheRightTitles()
     {
         var pages = SettingsIndex.Entries.Where(e => e.Kind == SettingsIndex.Kind.Page).Select(e => e.Page).ToHashSet();
-        Assert.Equal(new[] { "apps", "general", "history", "home", "models", "providers", "shortcut", "style" }, pages.Order().ToArray());
+        Assert.Equal(new[] { "ai", "apps", "general", "history", "home", "keys", "recording", "style", "words" }, pages.Order().ToArray());
         foreach (var entry in SettingsIndex.Entries)
         {
             Assert.Contains(entry.Page, pages);

@@ -21,7 +21,8 @@ from PIL import Image
 from check_gate import failures
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
                              LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
-                             links_errors, PAGES, warning_errors)
+                             LAYOUT_FILE, layout_errors, links_errors, PAGES, SINGLE_PAGES, TWO_COLUMN_PAGES,
+                             warning_errors)
 import check_version
 from coverage_summary import dotnet_rows, swift_rows
 import dictation_audio
@@ -47,19 +48,22 @@ def key_window(image, colour=(255, 95, 87), scale=1):
 
 
 WINDOW_PICTURES = ("default", "settings", "bottom", "narrow", "wide", "links", "search", "landed", "warning", "crowded",
-                   "opening", "history-long", "history-long-end", "history-long-next", "providers-removed")
+                   "opening", "history-long", "history-long-end", "history-long-next", "providers-removed",
+                   "history-conversation", "history-filter-questions")
 WINDOW_WIDTHS = {"default": 1180, "settings": 960, "bottom": 960, "narrow": 860, "wide": 1600, "links": 860, "search": 960,
                  "landed": 960, "warning": 960, "crowded": 1600, "opening": 1180, "history-long": 1600,
-                 "history-long-end": 1600, "history-long-next": 1600, "providers-removed": 1600}
+                 "history-long-end": 1600, "history-long-next": 1600, "providers-removed": 1600,
+                 "history-conversation": 1600, "history-filter-questions": 1600}
 WINDOW_HEIGHTS = {"default": 760, "settings": 660, "bottom": 660, "narrow": 540, "wide": 1000, "links": 540, "search": 660,
                   "landed": 660, "warning": 660, "crowded": 1000, "opening": 760, "history-long": 1000,
-                  "history-long-end": 1000, "history-long-next": 1000, "providers-removed": 1000}
+                  "history-long-end": 1000, "history-long-next": 1000, "providers-removed": 1000,
+                  "history-conversation": 1000, "history-filter-questions": 1000}
 # The pictures at a Settings window's size, by prefix: rescaled together when a test changes the capture's scale.
 WINDOW_PREFIXES = tuple(f"{kind}-" for kind in WINDOW_PICTURES)
 # What a live run takes at the other sizes, from the real window (round 9, WO-42).
 LIVE_RESIZED = {f"{size}-en-{page}.png" for size in ("narrow", "wide") for page in ("home", "history")}
 # The README's pictures: every page of a live run at the size the window opens at.
-LIVE_OPENING = {f"opening-en-{page}.png" for page in PAGES}
+LIVE_OPENING = {f"opening-en-{page}.png" for page in PAGES} | {"opening-en-models.png"}
 
 
 def picture(name, width=None, height=None, scale=1):
@@ -74,6 +78,8 @@ def picture(name, width=None, height=None, scale=1):
                 else "history-long-next" if name.startswith("history-long-next-") else "history-long")
     if name.startswith("providers-removed-"):
         kind = "providers-removed"
+    if name.startswith(("history-conversation-", "history-filter-questions-")):
+        kind = name.rsplit("-", 1)[0]
     if width is None:
         width = round(WINDOW_WIDTHS[kind] * scale) if kind in WINDOW_PICTURES else 32
     if height is None:
@@ -85,6 +91,15 @@ def picture(name, width=None, height=None, scale=1):
     if kind in ("landed", "history-long-next"):
         image.paste((128, 128, 128), (0, height // 4, width, 3 * height // 4))
     return image
+
+
+def write_layout(directory, language, lines=None):
+    """`layout.txt` as the apps write it (WO-101): every settings page at the size the app opens at, the two-column ones
+    balanced, the single ones in one column; or `lines` in its place."""
+    if lines is None:
+        lines = ([f"default-{language}-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES]
+                 + [f"default-{language}-{page}.png\tsingle\t900\t0" for page in SINGLE_PAGES])
+    (Path(directory) / LAYOUT_FILE).write_text("".join(line + "\n" for line in lines), encoding="utf-8")
 
 
 def scenario_pictures():
@@ -101,6 +116,7 @@ class SnapshotChecks(unittest.TestCase):
         self.directory = Path(self.temp.name)
         for name in expected_files("en"):
             picture(name).save(self.directory / name)
+        write_layout(self.directory, "en")
 
     def as_live(self):
         """The folder as a live run leaves it: no `narrow-*` or `wide-*` pictures but Home's and History's, no
@@ -143,22 +159,29 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(names[wide + 1:wide + 4], ["history-long-en.png", "history-long-end-en.png", "history-long-next-en.png"])
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
-                          "history-deleted-en.png", "narrow-de-history-long.png"})
-        # WO-93: the German one at the minimum comes last, after the Undo.
-        self.assertEqual(names[names.index("history-deleted-en.png") + 1], "narrow-de-history-long.png")
+                          "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
+                          "history-filter-questions-en.png"})
+        # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
+        self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
+                         ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
         for language in ("zh", "de"):
             self.assertEqual(expected_files(language, used=True), expected_files(language))
         self.assertEqual(expected_files("en", live=True, used=True), expected_files("en", live=True))
         # Without them an en-light-used folder fails; with them it passes.
         self.assertTrue(check(self.directory, "en", used=True))
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
-                     "narrow-de-history-long.png"):
+                     "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
         picture("narrow-de-history-long.png", width=960, height=660).save(self.directory / "narrow-de-history-long.png")
         self.assertIn("isn't History's window at its minimum", " ".join(check(self.directory, "en", used=True)))
         picture("narrow-de-history-long.png").save(self.directory / "narrow-de-history-long.png")
+        self.assertEqual(check(self.directory, "en", used=True), [])
+        # WO-99: the conversation at another size than History's wide window fails.
+        picture("history-conversation-en.png", width=960, height=660).save(self.directory / "history-conversation-en.png")
+        self.assertIn("history-conversation-en.png: 960×660", " ".join(check(self.directory, "en", used=True)))
+        picture("history-conversation-en.png").save(self.directory / "history-conversation-en.png")
         self.assertEqual(check(self.directory, "en", used=True), [])
         # Unexpected in any other scenario.
         self.assertTrue(check(self.directory, "en"))
@@ -198,23 +221,26 @@ class SnapshotChecks(unittest.TestCase):
         # answer scrolled to its end (`hud-answer-long.png`, WO-81), 68 with Ask and sync switched on (WO-84: Shortcut,
         # History, General and the panel), 69 with the sync row's kept versions (`general-sync-kept-en.png`, WO-86), 70
         # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
-        # (`hud-answer-followup.png`, WO-88).
-        self.assertEqual(len(expected_files("en")), 71)
+        # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
+        # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
+        # Style in two, Providers and Models in one).
+        self.assertEqual(len(expected_files("en")), 76)
         switched_on = {"shortcut-ask-set-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
-                       "general-sync-kept-en.png", "style-snippets-en.png"}
+                       "general-sync-kept-en.png", "words-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
-        self.assertEqual(len(resized), 34)
+        self.assertEqual(len(resized), 37)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
         self.assertEqual(expected_files("en", live=True),
-                         expected_files("en") - resized - {"warning-en-models.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
+                         expected_files("en") - resized - {"warning-en-ai.png"} - switched_on | LIVE_RESIZED | LIVE_OPENING
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
-        # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88).
-        self.assertEqual(len(inventory("en", live=True)), 45)
+        # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
+        # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100).
+        self.assertEqual(len(inventory("en", live=True)), 49)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -269,41 +295,43 @@ class SnapshotChecks(unittest.TestCase):
             self.assertFalse(is_red(colour), colour)
 
     def test_models_with_a_warning_is_captured_off_screen_at_the_default_size(self):
-        # Round 9 (WO-42): every off-screen scenario, right after the Models page's other pictures; never live.
+        # Round 9 (WO-42): every off-screen scenario, right after AI providers' other pictures (Models' steps since
+        # WO-100); never live.
         for language in ("en", "zh", "de", "fr"):
             names = inventory(language)
-            models = [name for name in names if name.endswith(f"-{language}-models.png")]
-            self.assertEqual(models[-1], f"warning-{language}-models.png")
-            self.assertEqual(names.index(models[-1]), names.index(models[-2]) + 1)
-            self.assertNotIn(f"warning-{language}-models.png", expected_files(language, live=True))
-        warning = self.directory / "warning-en-models.png"
+            models = [name for name in names if name.endswith(f"-{language}-ai.png")]
+            self.assertEqual(models[-1], f"warning-{language}-ai.png")
+            # After the crowded pictures and the removed provider in English (WO-51, WO-78).
+            self.assertIn(names[names.index(models[-1]) - 1], (models[-2], f"providers-removed-{language}.png"))
+            self.assertNotIn(f"warning-{language}-ai.png", expected_files(language, live=True))
+        warning = self.directory / "warning-en-ai.png"
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
         # Another size than the page's own picture: not the same window at the default size.
         picture("warning", 860, 540).save(warning)
         for platform in ("macos", "windows"):
-            errors = [e for e in check(self.directory, "en", platform=platform) if e.startswith("warning-en-models.png: ")]
-            self.assertTrue(any("not the size of settings-en-models.png" in e for e in errors), (platform, errors))
+            errors = [e for e in check(self.directory, "en", platform=platform) if e.startswith("warning-en-ai.png: ")]
+            self.assertTrue(any("not the size of settings-en-ai.png" in e for e in errors), (platform, errors))
         self.assertEqual(warning_errors(self.directory, "en", live=True), [])
         # macOS: as tall as the default size.
         picture("warning", 960, 700).save(warning)
         self.assertTrue(any("px tall" in e for e in check(self.directory, "en", platform="macos")))
         warning.unlink()
-        self.assertEqual(check(self.directory, "en"), ["missing warning-en-models.png"])
+        self.assertEqual(check(self.directory, "en"), ["missing warning-en-ai.png"])
 
     def test_the_crowded_pages_are_captured_wide_in_english_off_screen(self):
-        # WO-51: Providers, Vocabulary & Style and Apps with far more in their lists, right after each page's wide picture,
-        # in English only and never live.
-        self.assertEqual(CROWDED_PAGES, ("providers", "style", "apps"))
+        # WO-51: Words, Apps and AI providers with far more in their lists, right after each page's wide picture, in
+        # English only and never live.
+        self.assertEqual(CROWDED_PAGES, ("words", "apps", "ai"))
         names = inventory("en")
         for page in CROWDED_PAGES:
             self.assertEqual(names.index(f"crowded-en-{page}.png"), names.index(f"wide-en-{page}.png") + 1)
             self.assertNotIn(f"crowded-en-{page}.png", expected_files("en", live=True))
-        # WO-68: Vocabulary & Style after one removal, with its Undo foot, right after its crowded picture.
-        self.assertEqual(names.index("crowded-en-style-undo.png"), names.index("crowded-en-style.png") + 1)
-        self.assertNotIn("crowded-en-style-undo.png", expected_files("en", live=True))
-        # WO-78: Providers with one provider shown as just removed, right after its crowded picture.
-        self.assertEqual(names.index("providers-removed-en.png"), names.index("crowded-en-providers.png") + 1)
+        # WO-68: Words after one removal, with its Undo foot, right after its crowded picture.
+        self.assertEqual(names.index("crowded-en-words-undo.png"), names.index("crowded-en-words.png") + 1)
+        self.assertNotIn("crowded-en-words-undo.png", expected_files("en", live=True))
+        # WO-78: AI providers with one provider shown as just removed, right after its crowded picture.
+        self.assertEqual(names.index("providers-removed-en.png"), names.index("crowded-en-ai.png") + 1)
         self.assertNotIn("providers-removed-en.png", expected_files("en", live=True))
         for language in ("zh", "de", "fr"):
             self.assertFalse([n for n in inventory(language) if n.startswith("crowded-")], language)
@@ -497,34 +525,34 @@ class SnapshotChecks(unittest.TestCase):
             self.assertEqual(bottoms, sorted(f"bottom-{language}-{page}.png" for page in BOTTOM_PAGES)
                              if language in BOTTOM_LANGUAGES else [], language)
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("bottom-")], language)
-        self.assertEqual(set(BOTTOM_PAGES), {"general", "shortcut", "providers", "style", "apps"})
+        self.assertEqual(set(BOTTOM_PAGES), {"keys", "recording", "words", "apps", "ai"})
         # A pair that differs (the picture's lower half is other content) passes, on both platforms.
         for platform in ("macos", "windows"):
             self.assertEqual(check(self.directory, "en", platform=platform), [])
         self.assertEqual(bottom_errors(self.directory, "en"), [])
-        bottom = self.directory / "bottom-en-providers.png"
+        bottom = self.directory / "bottom-en-ai.png"
         # The same picture as the first screen: the capture didn't scroll.
-        picture("settings-en-providers.png").save(bottom)
+        picture("settings-en-ai.png").save(bottom)
         errors = check(self.directory, "en")
         self.assertEqual(len(errors), 1, errors)
-        self.assertTrue(errors[0].startswith("bottom-en-providers.png: differs from settings-en-providers.png by 0.00"),
+        self.assertTrue(errors[0].startswith("bottom-en-ai.png: differs from settings-en-ai.png by 0.00"),
                         errors)
         # Nearly the same (a caret, a hover): still not scrolled. Just past the threshold: scrolled.
         for rows, ok in ((4, False), (60, True)):
-            image = picture("settings-en-providers.png")
+            image = picture("settings-en-ai.png")
             image.paste((0, 0, 0), (0, 0, 960, rows))
             image.save(bottom)
             difference = rows * 960 * 255 / (960 * 660)
             self.assertEqual(difference >= BOTTOM_DIFFERENCE, ok)
             self.assertEqual(check(self.directory, "en") == [], ok, (rows, difference))
         # Another size than the first screen isn't the same window scrolled (Windows: widths aren't otherwise checked).
-        picture("bottom-en-providers.png", width=900).save(bottom)
+        picture("bottom-en-ai.png", width=900).save(bottom)
         errors = check(self.directory, "en", platform="windows")
         self.assertEqual(len(errors), 1, errors)
-        self.assertIn("not the size of settings-en-providers.png", errors[0])
+        self.assertIn("not the size of settings-en-ai.png", errors[0])
         # A missing one fails, as missing (and isn't compared).
         bottom.unlink()
-        self.assertEqual(check(self.directory, "en"), ["missing bottom-en-providers.png"])
+        self.assertEqual(check(self.directory, "en"), ["missing bottom-en-ai.png"])
         # Languages without them neither expect nor compare them.
         self.assertEqual(bottom_errors(self.directory, "zh"), [])
         self.assertEqual(bottom_errors(self.directory, "en", live=True), [])
@@ -538,28 +566,29 @@ class SnapshotChecks(unittest.TestCase):
             links = [n for n in names if n.startswith("links-")]
             self.assertEqual(links, [f"links-{language}.png"] if language in LINKS_LANGUAGES else [], language)
             if links:
-                self.assertEqual(names[names.index(f"narrow-{language}-shortcut.png") + 1], links[0])
+                self.assertEqual(names[names.index(f"narrow-{language}-keys.png") + 1], links[0])
             self.assertFalse([n for n in inventory(language, live=True) if n.startswith("links-")], language)
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             for name in expected_files("fr"):
                 picture(name).save(directory / name)
+            write_layout(directory, "fr")
             # A pair that differs passes, on both platforms; so does what Windows writes (inside an 860 DIP frame).
             for platform in ("macos", "windows"):
                 self.assertEqual(check(directory, "fr", platform=platform), [])
             self.assertEqual(links_errors(directory, "fr"), [])
             links = directory / "links-fr.png"
             # The same picture as the page at its minimum: the capture didn't scroll.
-            picture("narrow-fr-shortcut.png").save(links)
+            picture("narrow-fr-keys.png").save(links)
             errors = check(directory, "fr")
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-shortcut.png by 0.00"), errors)
+            self.assertTrue(errors[0].startswith("links-fr.png: differs from narrow-fr-keys.png by 0.00"), errors)
             # Another size than the page at its minimum (the default size): the width check and the pair check say so.
-            picture("settings-fr-shortcut.png").save(links)
+            picture("settings-fr-keys.png").save(links)
             errors = check(directory, "fr", platform="windows")
             self.assertEqual(len(errors), 2, errors)
             self.assertTrue(errors[0].startswith("links-fr.png: 960 px wide, not the minimum"), errors)
-            self.assertIn("not the size of narrow-fr-shortcut.png", errors[1])
+            self.assertIn("not the size of narrow-fr-keys.png", errors[1])
             # macOS: as tall as the minimum window too.
             picture("links-fr.png", height=660).save(links)
             self.assertIn("links-fr.png: 660 px tall, not 540 ", " ".join(check(directory, "fr", platform="macos")))
@@ -585,13 +614,13 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(landed_errors(self.directory, "en"), [])
         landed = self.directory / "landed-en.png"
         # General's first screen again: the landing didn't scroll.
-        picture("settings-en-general.png").save(landed)
+        picture("settings-en-recording.png").save(landed)
         errors = check(self.directory, "en", platform="windows")
         self.assertEqual(len(errors), 1, errors)
-        self.assertTrue(errors[0].startswith("landed-en.png: differs from settings-en-general.png by 0.00"), errors)
+        self.assertTrue(errors[0].startswith("landed-en.png: differs from settings-en-recording.png by 0.00"), errors)
         # Only a highlight's worth of difference: still not scrolled. Past the threshold: scrolled.
         for rows, ok in ((4, False), (60, True)):
-            image = picture("settings-en-general.png")
+            image = picture("settings-en-recording.png")
             image.paste((0, 0, 0), (0, 0, 960, rows))
             image.save(landed)
             self.assertEqual(check(self.directory, "en", platform="windows") == [], ok, rows)
@@ -599,7 +628,7 @@ class SnapshotChecks(unittest.TestCase):
         picture("landed-en.png", width=900).save(landed)
         errors = check(self.directory, "en", platform="windows")
         self.assertEqual(len(errors), 1, errors)
-        self.assertIn("not the size of settings-en-general.png", errors[0])
+        self.assertIn("not the size of settings-en-recording.png", errors[0])
         picture("landed-en.png").save(landed)
         # On macOS both are 660 tall at the default size, like the pages.
         for name in ("search-en.png", "landed-en.png"):
@@ -624,14 +653,14 @@ class SnapshotChecks(unittest.TestCase):
         self.as_live()
         for page in PAGES:
             key_window(Image.open(self.directory / f"settings-en-{page}.png")).save(self.directory / f"settings-en-{page}.png")
-        self.assertFalse((self.directory / "bottom-en-general.png").exists())
+        self.assertFalse((self.directory / "bottom-en-recording.png").exists())
         self.assertEqual(check(self.directory, "en", live=True), [])
         landed = self.directory / "landed-en.png"
         # The first screen again: the landing didn't scroll.
-        Image.open(self.directory / "settings-en-general.png").save(landed)
+        Image.open(self.directory / "settings-en-recording.png").save(landed)
         errors = check(self.directory, "en", live=True)
         self.assertEqual(len(errors), 1, errors)
-        self.assertTrue(errors[0].startswith("landed-en.png: differs from settings-en-general.png by 0.00"), errors)
+        self.assertTrue(errors[0].startswith("landed-en.png: differs from settings-en-recording.png by 0.00"), errors)
         # A live picture that is missing is reported as missing (best effort, in run_snapshots), not compared.
         landed.unlink()
         self.assertEqual(check(self.directory, "en", live=True), ["missing landed-en.png"])
@@ -640,59 +669,108 @@ class SnapshotChecks(unittest.TestCase):
         # WO-22 should-fix 1: the row is in the middle of General, so its picture differs from the page's end too,
         # where the scenario captures the end (English and German).
         landed = self.directory / "landed-en.png"
-        end = self.directory / "bottom-en-general.png"
+        end = self.directory / "bottom-en-recording.png"
         self.assertEqual(landed_errors(self.directory, "en"), [])
         # The page's end again: the landing only scrolled to the end.
-        picture("bottom-en-general.png").save(landed)
+        picture("bottom-en-recording.png").save(landed)
         for platform in ("macos", "windows"):
             errors = check(self.directory, "en", platform=platform)
             self.assertEqual(len(errors), 1, errors)
-            self.assertTrue(errors[0].startswith("landed-en.png: differs from bottom-en-general.png by 0.00"), errors)
+            self.assertTrue(errors[0].startswith("landed-en.png: differs from bottom-en-recording.png by 0.00"), errors)
         # The end with only a highlight's worth of difference: still the end. Past the threshold: somewhere else.
         for rows, ok in ((4, False), (60, True)):
-            image = picture("bottom-en-general.png")
+            image = picture("bottom-en-recording.png")
             image.paste((0, 0, 0), (0, 0, 960, rows))
             image.save(landed)
             self.assertEqual(landed_errors(self.directory, "en") == [], ok, rows)
         # No end to compare with: General's end missing (reported as missing, not compared), of another size (left to
         # bottom_errors), or not captured in the scenario (Chinese, French, a live run).
-        picture("bottom-en-general.png").save(landed)
+        picture("bottom-en-recording.png").save(landed)
         end.unlink()
         self.assertEqual(landed_errors(self.directory, "en"), [])
-        self.assertEqual(check(self.directory, "en"), ["missing bottom-en-general.png"])
-        picture("bottom-en-general.png", width=900).save(end)
+        self.assertEqual(check(self.directory, "en"), ["missing bottom-en-recording.png"])
+        picture("bottom-en-recording.png", width=900).save(end)
         self.assertEqual(landed_errors(self.directory, "en"), [])
-        self.assertTrue(any(e.startswith("bottom-en-general.png:") for e in bottom_errors(self.directory, "en")))
+        self.assertTrue(any(e.startswith("bottom-en-recording.png:") for e in bottom_errors(self.directory, "en")))
         with tempfile.TemporaryDirectory() as temp:
             directory = Path(temp)
             for name in expected_files("fr"):
                 picture(name).save(directory / name)
-            picture("bottom-fr-general.png").save(directory / "landed-fr.png")
-            picture("bottom-fr-general.png").save(directory / "bottom-fr-general.png")
+            write_layout(directory, "fr")
+            picture("bottom-fr-recording.png").save(directory / "landed-fr.png")
+            picture("bottom-fr-recording.png").save(directory / "bottom-fr-recording.png")
             self.assertEqual(landed_errors(directory, "fr"), [])
         self.assertEqual(landed_errors(self.directory, "en", live=True), [])
 
-    def test_both_apps_land_on_the_same_row_in_the_middle_of_general(self):
+    def test_both_apps_land_on_the_same_row_in_the_middle_of_recording(self):
         # WO-22 should-fix 1: the same anchor on both platforms, a row far enough down that the page has to scroll to
         # it, with rows enough after it that centring it isn't clamped at the page's end.
         swift = (ROOT / "macos/Sources/OpenTypeless/UISnapshots.swift").read_text()
         cs = (ROOT / "windows/src/OpenTypeless/UI/UISnapshots.cs").read_text()
         # macOS names the anchor once (`landedAnchor`) and lands on it off screen and live alike (WO-26).
-        mac = re.search(r'static var landedAnchor: SettingsAnchor \{\s*SettingsAnchor\(page: \.general, '
+        mac = re.search(r'static var landedAnchor: SettingsAnchor \{\s*SettingsAnchor\(page: \.recording, '
                         r'section: L\("([^"]+)", "([^"]+)"\), row: L\("([^"]+)", "([^"]+)"\)\)', swift)
         self.assertEqual(swift.count("navigation.land(on: landedAnchor)"), 2)
-        win = re.search(r'window\.Land\(new SettingsAnchor\(SettingsPage\.General, L\("([^"]+)", "([^"]+)"\), '
+        win = re.search(r'window\.Land\(new SettingsAnchor\(SettingsPage\.Recording, L\("([^"]+)", "([^"]+)"\), '
                         r'L\("([^"]+)", "([^"]+)"\)\)\)', cs)
         self.assertTrue(mac and win)
         self.assertEqual(mac.groups(), win.groups())
-        self.assertEqual(mac.groups(), ("偏好", "Preferences", "界面语言", "Language"))
-        # Where the row is among General's rows, by the index both platforms share (every row that's on macOS).
+        self.assertEqual(mac.groups(), ("麦克风", "Microphone", "输入设备", "Input device"))
+        # Where the row is among Recording & text's rows, by the index both platforms share (every row that's on macOS),
+        # which lists them in the page's one-column order (WO-100).
         index = (ROOT / "macos/Sources/TypelessCore/SettingsIndex.swift").read_text()
-        rows = re.findall(r'row\("general", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
+        rows = re.findall(r'row\("recording", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
                           index)
         at = rows.index((mac[2], mac[4]))
-        self.assertGreaterEqual(at, len(rows) // 2, "the row is on General's first screen or near it")
+        self.assertGreaterEqual(at, len(rows) // 2, "the row is on the page's first screen or near it")
         self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
+
+    def test_the_column_rule_holds_at_the_size_the_app_opens_at(self):
+        # WO-101: balanced two-column pages and one-column single pages pass; a two-column page 2.5× off, one in one
+        # column, a single page in two, a page missing from layout.txt and no layout.txt at all fail.
+        self.assertEqual(layout_errors(self.directory, "en"), [])
+        self.assertEqual(set(TWO_COLUMN_PAGES) | set(SINGLE_PAGES) | {"home", "history"}, set(PAGES))
+        lines = ([f"default-en-{page}.png\ttwoColumn\t600\t500" for page in TWO_COLUMN_PAGES]
+                 + [f"default-en-{page}.png\tsingle\t900\t0" for page in SINGLE_PAGES])
+        lines[0] = "default-en-keys.png\ttwoColumn\t1000\t400"
+        write_layout(self.directory, "en", lines)
+        self.assertEqual(layout_errors(self.directory, "en"), [])
+        lines[0] = "default-en-keys.png\ttwoColumn\t1300\t500"
+        write_layout(self.directory, "en", lines)
+        errors = layout_errors(self.directory, "en")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-en-keys.png: its columns are 1300 and 500 tall, 2.6× apart"), errors)
+        self.assertIn(errors[0], check(self.directory, "en"))
+        lines[0] = "default-en-keys.png\ttwoColumn\t0\t0"
+        lines[-1] = "default-en-ai.png\tsingle\t700\t600"
+        write_layout(self.directory, "en", lines)
+        errors = layout_errors(self.directory, "en")
+        self.assertEqual(len(errors), 2, errors)
+        self.assertIn("a two-column page in one column", errors[0])
+        self.assertIn("default-en-ai.png: a single page laid out in two columns", errors[1])
+        write_layout(self.directory, "en", lines[1:-1] + ["default-en-ai.png\ttwoColumn\t600\t500"])
+        errors = layout_errors(self.directory, "en")
+        self.assertEqual(errors, ["layout.txt: no line for default-en-keys.png",
+                                  "default-en-ai.png: layout.txt says twoColumn, but the page is single"])
+        # Another language's lines don't count for this one; a live run writes none and isn't asked.
+        write_layout(self.directory, "de")
+        self.assertEqual(len(layout_errors(self.directory, "en")), len(TWO_COLUMN_PAGES + SINGLE_PAGES))
+        (self.directory / LAYOUT_FILE).unlink()
+        self.assertEqual(layout_errors(self.directory, "en"),
+                         ["missing layout.txt: the snapshot run writes each settings page's columns there (WO-101)"])
+        self.assertEqual(layout_errors(self.directory, "en", live=True), [])
+
+    def test_the_old_page_names_still_land_and_the_readme_keeps_its_picture(self):
+        # WO-100: every old page name maps to a page both apps have; the live run also writes the README's
+        # `opening-<lang>-models.png` (AI providers), and only the live run.
+        cases = json.loads((ROOT / "testdata/settings-page-cases.json").read_text(encoding="utf-8"))
+        self.assertEqual(cases["pages"], [p for p in ("home", "history", "keys", "recording", "words", "style", "apps",
+                                                      "ai", "general")])
+        self.assertEqual(set(cases["pages"]), set(PAGES))
+        for old, new in check_snapshots.BASELINE_RENAMES.items():
+            self.assertTrue(set(new) <= set(PAGES), old)
+        self.assertIn("opening-en-models.png", expected_files("en", live=True))
+        self.assertNotIn("opening-en-models.png", expected_files("en"))
 
     def test_no_sound_capsule_is_pictured_by_both_apps(self):
         # WO-59: the capsule's "No sound from … · Change" line, after the other capsule pictures, in every language.
@@ -774,8 +852,21 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn(f'$"{prefix}-{{language.RawValue()}}.png"', cs)
         # Round 9 (WO-42): both apps write Models with clean-up on a provider that has no key, the same provider, and
         # put the setting back.
-        self.assertIn('"warning-\\(language.rawValue)-models.png"', swift)
-        self.assertIn('$"warning-{language.RawValue()}-models.png"', cs)
+        self.assertIn('"warning-\\(language.rawValue)-ai.png"', swift)
+        self.assertIn('$"warning-{language.RawValue()}-ai.png"', cs)
+        # WO-101: both apps write layout.txt from the page's declared layout, with the names check_snapshots.py reads.
+        for text in (swift, cs):
+            self.assertIn('"layout.txt"', text)
+            self.assertIn('"twoColumn"', text)
+            self.assertIn('"single"', text)
+        # WO-100: both apps declare the same layouts as the check, and the live run keeps the README's old picture name.
+        self.assertRegex((ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(),
+                         r"case " + ", ".join(f"\\.{page}" for page in TWO_COLUMN_PAGES) + r": return \.twoColumn")
+        self.assertRegex((ROOT / "macos/Sources/OpenTypeless/SettingsWindow.swift").read_text(),
+                         r"case " + ", ".join(f"\\.{page}" for page in SINGLE_PAGES) + r": return \.single")
+        self.assertIn(" or ".join(f"SettingsPage.{page.capitalize() if page != 'ai' else 'AI'}" for page in TWO_COLUMN_PAGES)
+                      + " => PageLayout.TwoColumn", (ROOT / "windows/src/OpenTypeless/UI/SettingsPage.cs").read_text())
+        self.assertIn('static let readmeAliases: [SettingsPage: String] = [.ai: "models"]', swift)
         self.assertIn("static let warningProvider = ProviderID.groq", swift)
         self.assertIn("private const ProviderId WarningProvider = ProviderId.Groq;", cs)
         self.assertIn("settings.polishProvider = provider", swift)
@@ -848,6 +939,25 @@ class CutGateChecks(unittest.TestCase):
         # The same cut in the baseline passes; one gone since passes too.
         self.write(self.now, trimmed=[])
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+
+    def test_a_baseline_from_before_the_regrouping_is_compared_under_the_new_page_names(self):
+        # WO-100: a cut the baseline had on General, Shortcut, Providers, Models or Vocabulary & Style is the same cut on
+        # each page those rows went to, so the first run after the regrouping only fails on a cut that is really new.
+        self.write(self.before, trimmed=[("default-de-general.png", "Mikrofon testen"),
+                                         ("default-de-shortcut.png", "Halte gedrückt und stell eine Frage"),
+                                         ("crowded-en-style-undo.png", "Neovim entfernt"),
+                                         ("warning-de-models.png", "Kein Schlüssel")])
+        self.write(self.now, trimmed=[("default-de-recording.png", "Mikrofon testen"),
+                                      ("default-de-keys.png", "Halte gedrückt und stell eine Frage"),
+                                      ("crowded-en-words-undo.png", "Neovim entfernt"),
+                                      ("warning-de-ai.png", "Kein Schlüssel"),
+                                      ("default-de-ai.png", "Mikrofon testen")])
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-de-ai.png: new text cut off"), errors)
+        self.assertEqual(check_snapshots.baseline_names("shortcut-ask-set-de.png"),
+                         {"shortcut-ask-set-de.png", "keys-ask-set-de.png"})
+        self.assertEqual(check_snapshots.baseline_names("hud-error.png"), {"hud-error.png"})
 
     def test_a_new_word_break_fails(self):
         self.write(self.before)
@@ -1019,6 +1129,8 @@ class SnapshotProcessChecks(unittest.TestCase):
 
     @staticmethod
     def write_inventory(directory, language, live, key=True, used=False):
+        if not live:
+            write_layout(directory, language)
         for name in inventory(language, live=live, used=used):
             # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
             # scenario of every run would make these tests ten times slower.
@@ -1042,7 +1154,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 45)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 49)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

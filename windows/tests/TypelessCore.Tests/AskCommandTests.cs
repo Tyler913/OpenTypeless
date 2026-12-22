@@ -156,6 +156,38 @@ public class AskCommandTests
     }
 
     /// <summary>
+    /// WO-96: what becomes of a conversation when a question ends, and whether the card comes back as it was, as
+    /// testdata/ask-followup-cases.json's <c>sessionCases</c> say (shared with the macOS tests).
+    /// </summary>
+    [Fact]
+    public void ConversationAfterFollowsSharedCases()
+    {
+        var file = JsonNode.Parse(File.ReadAllText(Path.Combine(TestsFolder(), "..", "..", "..", "testdata", "ask-followup-cases.json")))!;
+        var cases = file["sessionCases"]!.AsArray();
+        Assert.True(cases.Count >= 8);
+        static AskConversation? Conversation(JsonNode? node) => node is null ? null : new AskConversation(
+            (string)node["firstID"]!, (string)node["firstQuestion"]!,
+            node["turns"]!.AsArray().Select(t => new AskTurn((string)t!["question"]!, (string)t["answer"]!)).ToList(),
+            (int)node["answered"]!);
+        var seen = new HashSet<AskConversation.Outcome>();
+        foreach (var node in cases)
+        {
+            var id = (string)node!["id"]!;
+            var name = (string)node["outcome"]!;
+            var outcome = Enum.Parse<AskConversation.Outcome>(char.ToUpperInvariant(name[0]) + name[1..]);
+            seen.Add(outcome);
+            (string, string, string)? answered = node["answered"] is { } a
+                ? ((string)a["id"]!, (string)a["question"]!, (string)a["answer"]!)
+                : null;
+            var after = AskConversation.After(outcome, Conversation(node["before"]), answered);
+            Assert.True(Equals(Conversation(node["expect"]), after), id);
+            Assert.True((bool)node["restoresCard"]! == AskConversation.RestoresCard(outcome), id);
+        }
+        // Every outcome has a case.
+        Assert.Equal(Enum.GetValues<AskConversation.Outcome>().Length, seen.Count);
+    }
+
+    /// <summary>
     /// A follow-up's request: the system prompt, each earlier question (in its block, no reminder) and its answer, then the
     /// question as ever. Anything but a question sends no earlier turns, whatever it's given. As macOS.
     /// </summary>

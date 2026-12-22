@@ -244,7 +244,7 @@ public sealed class HomePage : PageBase
         if (e.PropertyName is nameof(AppSettings.TranslationEnabled) or nameof(AppSettings.TranslationChord)
             or nameof(AppSettings.TranslationLanguage) or nameof(AppSettings.TranslationOtherLanguage)
             or nameof(AppSettings.CommandModeEnabled) or nameof(AppSettings.CommandChord)
-            or nameof(AppSettings.LivePreview) or nameof(AppSettings.LearnStyle))
+            or nameof(AppSettings.LivePreview) or nameof(AppSettings.LearnStyle) or nameof(AppSettings.Shortcuts))
         {
             UpdateModes();
             return;
@@ -337,14 +337,14 @@ public sealed class HomePage : PageBase
             if (all.Unpriced > 0)
             {
                 var button = new Button { Content = L("设置价格", "Set prices") };
-                button.Click += (_, _) => _window.Navigate(SettingsPage.Models);
+                button.Click += (_, _) => _window.Navigate(SettingsPage.AI);
                 body.Add(new NoticeBar(Glyphs.Warning, Tint.Orange,
                     L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                     button));
             }
         }
 
-        body.Add(ModesRow());
+        body.Add(ModesRow(legend: !ledger.IsEmpty));
     }
 
     /// <summary>"7-day streak · Longest streak 31 days", or the longest alone while no streak runs: the activity card's caption.</summary>
@@ -657,10 +657,10 @@ public sealed class HomePage : PageBase
                                            page is null ? SetupChecklist.StepState.Done : SetupChecklist.StepState.Blocking,
                                            step.ActionTitle(), action);
         }
-        SettingsPage? keyIssue = issues.Where(i => i.Page != SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
+        SettingsPage? keyIssue = issues.Where(i => i.Page != SettingsPage.Recording).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
         // The key's step names the provider while it blocks ("No API key for OpenRouter", as 2.14.1 said).
-        var keyText = issues.Where(i => i.Page != SettingsPage.General).Select(i => i.Text).FirstOrDefault();
-        SettingsPage? microphoneIssue = issues.Where(i => i.Page == SettingsPage.General).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
+        var keyText = issues.Where(i => i.Page != SettingsPage.Recording).Select(i => i.Text).FirstOrDefault();
+        SettingsPage? microphoneIssue = issues.Where(i => i.Page == SettingsPage.Recording).Select(i => (SettingsPage?)i.Page).FirstOrDefault();
         return
         [
             Step(SetupStep.ApiKey, keyIssue, keyText),
@@ -674,10 +674,24 @@ public sealed class HomePage : PageBase
     // MARK: Stat tiles
 
     /// <summary>
-    /// Tiles four side by side, or two by two where the page is narrower than <see cref="NarrowWidth"/> or four across
-    /// would make a tile narrower than <paramref name="minCell"/> (WO-63: a mode title two lines can't hold), 16 apart,
-    /// each row as tall as its tallest.
+    /// The tiles all side by side, or in fewer columns that fill every row (six: 6, 3, then 2 across; WO-98) when all
+    /// across would make a tile narrower than <paramref name="minCell"/> (WO-63: a mode title two lines can't hold), two
+    /// across where the page is narrower than <see cref="NarrowWidth"/>; 16 apart, each row as tall as its tallest. As
+    /// macOS' TileGrid.
     /// </summary>
+    internal static int TileColumns(int count, double width, double minCell)
+    {
+        if (count <= 2 || width < NarrowWidth) return Math.Max(1, Math.Min(2, count));
+        // Only counts that leave no row short: 6 → 6, 3; 4 → 4; 5 → 5.
+        for (var columns = count; columns >= 3; columns--)
+        {
+            if (count % columns != 0) continue;
+            if (minCell <= 0 || (width - Space.L * (columns - 1)) / columns >= minCell) return columns;
+        }
+        return 2;
+    }
+
+    /// <summary>The tiles in <see cref="TileColumns"/> columns, laid out again as the page's width changes.</summary>
     private static Grid TileGrid(IReadOnlyList<FrameworkElement> tiles, double startWidth, double minCell = 0)
     {
         var grid = new Grid { ColumnSpacing = Space.L, RowSpacing = Space.L };
@@ -686,8 +700,7 @@ public sealed class HomePage : PageBase
         void Lay(double width)
         {
             if (width <= 0) return;
-            var columns = width < NarrowWidth ? Math.Min(2, tiles.Count) : Math.Max(1, tiles.Count);
-            if (minCell > 0 && columns > 2 && (width - Space.L * (columns - 1)) / columns < minCell) columns = Math.Min(2, tiles.Count);
+            var columns = TileColumns(tiles.Count, width, minCell);
             if (columns == shown) return;
             shown = columns;
             grid.ColumnDefinitions.Clear();
@@ -998,7 +1011,7 @@ public sealed class HomePage : PageBase
             var note = Ui.Text(L($"有 {all.Unpriced} 次请求的模型没有价格，没有计入花费。", $"{all.Unpriced} requests used a model with no price, so they aren't in the spend."),
                                TextRole.Caption, foreground: Ui.Secondary, wrap: true);
             var button = new Button { Content = L("设置价格", "Set prices"), VerticalAlignment = VerticalAlignment.Center };
-            button.Click += (_, _) => _window.Navigate(SettingsPage.Models);
+            button.Click += (_, _) => _window.Navigate(SettingsPage.AI);
             Grid.SetColumn(button, 1);
             var row = new Grid
             {
@@ -1020,27 +1033,76 @@ public sealed class HomePage : PageBase
     // MARK: Modes
 
     /// <summary>
-    /// The four modes (round 9 §4.2) under their title, a section title as Recent's and Activity's are (round 9b: a grey
-    /// caption outside any card read as an orphan): each tile's switch is the setting itself, and the rest of the tile
-    /// lands on that setting's row, as settings search does.
+    /// The six modes (round 9 §4.2; WO-98: Dictate and Ask too, the family the Shortcut page sets) under their title, a
+    /// section title as Recent's and Activity's are (round 9b: a grey caption outside any card read as an orphan): each
+    /// tile's switch is the setting itself, and the rest of the tile (its "›") lands on that setting's row, as settings
+    /// search does. Ask without a key says "Set a key ›" and lands on the row that sets one. In use
+    /// (<paramref name="legend"/>), the dictation key's legend follows in one line (WO-98: the three-part legend is the
+    /// Shortcut page's How it works, shown in full once). As macOS' ModesRow.
     /// </summary>
-    private StackPanel ModesRow()
+    private StackPanel ModesRow(bool legend)
     {
         var caption = Ui.Text(HomeModes.SectionTitle, TextRole.Headline);
         AutomationProperties.SetHeadingLevel(caption, AutomationHeadingLevel.Level2);
         var tiles = new List<FrameworkElement>();
         foreach (var mode in HomeModes.All)
         {
-            var tile = new ModeTile(mode.Title(), ModeCaption(mode), mode.Page(), () => _window.Land(ModeAnchor(mode)), mode.Glyph());
-            tile.Switch.IsOn = ModeOn(mode);
-            tile.Switch.Toggled += (_, _) =>
+            var tile = new ModeTile(mode.Title(), ModeCaption(mode), mode.Page(), () => _window.Land(mode.Anchor()), mode.Glyph(),
+                                    switches: mode.Switches());
+            if (mode.Switches())
             {
-                if (!_updatingModes) SetMode(mode, tile.Switch.IsOn);
-            };
+                tile.Switch.IsOn = ModeOn(mode);
+                tile.Switch.Toggled += (_, _) =>
+                {
+                    if (!_updatingModes) SetMode(mode, tile.Switch.IsOn);
+                };
+            }
             _modeTiles[mode] = tile;
             tiles.Add(tile);
         }
-        return new StackPanel { Spacing = Space.S, Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) } };
+        var row = new StackPanel
+        {
+            Spacing = Space.S,
+            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) },
+        };
+        if (legend) row.Children.Add(LegendLine());
+        return row;
+    }
+
+    /// <summary>
+    /// "Hold Right Alt to talk · tap for hands-free · Esc cancels · How it works ›": the three tips in a line, and the link
+    /// to the Shortcut page's How it works, where they're said in full.
+    /// </summary>
+    private FrameworkElement LegendLine()
+    {
+        var key = _settings.Hotkey.DisplayName;
+        // One text with the link in it, so a long language wraps the line rather than cutting it.
+        var text = Ui.Text("", TextRole.Caption, Ui.Secondary);
+        text.TextWrapping = TextWrapping.WrapWholeWords;
+        text.Margin = new Thickness(0, Space.XS, 0, 0);
+        text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run
+        {
+            Text = L($"按住 {key} 说话 · 轻点进入免手持 · Esc 取消", $"Hold {key} to talk · tap for hands-free · Esc cancels") + " · ",
+        });
+        var link = new Microsoft.UI.Xaml.Documents.Hyperlink { UnderlineStyle = Microsoft.UI.Xaml.Documents.UnderlineStyle.None };
+        link.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = L("用法 ›", "How it works ›") });
+        link.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Keys, L("用法", "How it works")));
+        text.Inlines.Add(link);
+        return text;
+    }
+
+    /// <summary>
+    /// Settings search's "Modes › Ask" (WO-98): the tile comes into view and takes the focus, as a landed row does.
+    /// </summary>
+    protected override bool LandOnOwn(string section, string? row)
+    {
+        if (section != HomeModes.SectionTitle) return false;
+        var tile = _modeTiles.FirstOrDefault(pair => pair.Key.Title() == row).Value;
+        if (tile == null) return false;
+        UpdateLayout();
+        if (!UISnapshots.Active) tile.FocusBody();
+        tile.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = !Motion.Reduced && !UISnapshots.Active });
+        return true;
     }
 
     /// <summary>The mode switches and captions set from the settings, after a change here or on the mode's page.</summary>
@@ -1051,7 +1113,7 @@ public sealed class HomePage : PageBase
         {
             foreach (var (mode, tile) in _modeTiles)
             {
-                if (tile.Switch.IsOn != ModeOn(mode)) tile.Switch.IsOn = ModeOn(mode);
+                if (mode.Switches() && tile.Switch.IsOn != ModeOn(mode)) tile.Switch.IsOn = ModeOn(mode);
                 tile.Caption = ModeCaption(mode);
             }
         }
@@ -1094,6 +1156,8 @@ public sealed class HomePage : PageBase
     {
         if (mode.FixedCaption() is { } fixedCaption) return fixedCaption;
         var key = _settings.Hotkey.DisplayName;
+        if (mode == HomeMode.Dictate) return L($"按住 {key}", $"Hold {key}");
+        if (mode == HomeMode.Ask) return _settings.Shortcut(ShortcutAction.Ask)?.DisplayName ?? HomeModes.SetAKey;
         if (mode == HomeMode.Translate)
         {
             var chord = key + " + " + _settings.TranslationChord.KeyCap();
@@ -1101,17 +1165,6 @@ public sealed class HomePage : PageBase
         }
         return key + " + " + _settings.CommandChord.KeyCap();
     }
-
-    /// <summary>The row a mode's tile lands on (the settings index's titles).</summary>
-    private static SettingsAnchor ModeAnchor(HomeMode mode) => mode switch
-    {
-        HomeMode.Translate => new SettingsAnchor(SettingsPage.Style, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
-        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Shortcut, L("用语音编辑选中的文字", "Edit selected text by voice"),
-                                                     L("编辑模式", "Command mode")),
-        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.General, L("录音时", "While recording"),
-                                                   L("实时预览（测试版）", "Live preview (beta)")),
-        _ => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
-    };
 
     /// <summary>
     /// Before the first dictation, a box to try the key in, right on Home: click in it, hold the key and speak, and the
@@ -1595,8 +1648,8 @@ public sealed class HomePage : PageBase
     {
         var catalog = _prices.Catalog;
         var updated = catalog.IsEmpty ? L("还没有下载", "not downloaded yet") : Formatting.ShortStamp(catalog.FetchedAt);
-        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「模型」里填写的价格计算。",
-                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under Models.");
+        return L($"OpenRouter 按每次请求实际扣费计算（价格表更新于 {updated}）。其他服务商按你在「AI 服务商」里填写的价格计算。",
+                 $"OpenRouter requests count what OpenRouter billed for them (price list updated {updated}). Other providers use the prices you set under AI providers.");
     }
 }
 
@@ -1613,29 +1666,29 @@ internal static class SetupIssues
         {
             var name = settings.SttProvider.DisplayName();
             items.Add(settings.SpeechEngine == SpeechEngine.OnDevice
-                          ? (issue.Message, SettingsPage.Models)
-                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.Providers));
+                          ? (issue.Message, SettingsPage.AI)
+                          : (L($"还没有配置 {name} 的 API Key", $"No API key for {name}"), SettingsPage.AI));
         }
-        if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.General));
+        if (!Permissions.MicrophoneGranted) items.Add((L("需要麦克风权限", "Microphone permission needed"), SettingsPage.Recording));
         return items;
     }
 
     /// <summary>
     /// Where the first current issue on <paramref name="page"/> is fixed (WO-22), or null: on-device recognition's model
-    /// row (Models › Speech to text › Speech model), the provider's card (Providers), the microphone's permission row
-    /// (General › Permissions › Microphone). Home's Fix and opening the window on that page land on it.
+    /// row (AI providers › Speech to text › Speech model), the provider's card (AI providers), the microphone's permission
+    /// row (Recording &amp; text › Permissions › Microphone). Home's Fix and opening the window on that page land on it.
     /// </summary>
     public static SettingsAnchor? Anchor(AppSettings settings, SettingsPage page)
     {
         if (SpeechModel.SetupIssue(settings) is not null)
         {
             var anchor = settings.SpeechEngine == SpeechEngine.OnDevice
-                ? new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("语音模型", "Speech model"))
-                : new SettingsAnchor(SettingsPage.Providers, settings.SttProvider.DisplayName());
+                ? new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), L("语音模型", "Speech model"))
+                : new SettingsAnchor(SettingsPage.AI, settings.SttProvider.DisplayName());
             if (anchor.Page == page) return anchor;
         }
-        if (!Permissions.MicrophoneGranted && page == SettingsPage.General)
-            return new SettingsAnchor(SettingsPage.General, L("权限", "Permissions"), L("麦克风", "Microphone"));
+        if (!Permissions.MicrophoneGranted && page == SettingsPage.Recording)
+            return new SettingsAnchor(SettingsPage.Recording, L("权限", "Permissions"), L("麦克风", "Microphone"));
         return null;
     }
 }

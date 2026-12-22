@@ -22,7 +22,7 @@ namespace OpenTypeless.UI;
 /// </summary>
 public enum SettingsOpenSource { Popover, Menu, Dock, Link, Launch }
 
-/// <summary>The settings window: a Mica window with a sidebar of eight pages, kept alive while hidden.</summary>
+/// <summary>The settings window: a Mica window with a sidebar of nine pages in four groups, kept alive while hidden.</summary>
 public sealed partial class SettingsWindow : Window
 {
     private readonly SessionController _controller;
@@ -110,7 +110,7 @@ public sealed partial class SettingsWindow : Window
         _controller.StateChanged += OnStateChanged;
 
         // Find a setting, in the sidebar under the app's name (WO-22); Ctrl+F gives it the focus (on History, History's
-        // own search box takes it). Ctrl+1…8 open the pages (BuildNavigation).
+        // own search box takes it). Ctrl+1…9 open the pages (BuildNavigation).
         _search.TextChanged += OnSearchTextChanged;
         _search.QuerySubmitted += OnSearchSubmitted;
         _search.Loaded += (_, _) => WidenSuggestions();
@@ -404,11 +404,12 @@ public sealed partial class SettingsWindow : Window
         SetPage(page switch
         {
             SettingsPage.Home => new HomePage(this, _controller),
-            SettingsPage.General => new GeneralPage(this),
-            SettingsPage.Shortcut => new ShortcutPage(this),
-            SettingsPage.Providers => new ProvidersPage(this),
-            SettingsPage.Models => new ModelsPage(this, _controller),
-            SettingsPage.Style => new StylePage(this),
+            SettingsPage.Keys => new ShortcutPage(this),
+            SettingsPage.Recording => new GeneralPage(this, SettingsPage.Recording),
+            SettingsPage.Words => new StylePage(this, SettingsPage.Words),
+            SettingsPage.Style => new StylePage(this, SettingsPage.Style),
+            SettingsPage.AI => new AIProvidersPage(this, _controller),
+            SettingsPage.General => new GeneralPage(this, SettingsPage.General),
             SettingsPage.Apps => new AppsPage(this),
             _ => new HistoryPage(this, _controller),
         });
@@ -427,11 +428,13 @@ public sealed partial class SettingsWindow : Window
     private void BuildNavigation()
     {
         Nav.MenuItems.Clear();
-        // In groups with a line between them, without headings: eight pages don't need naming twice.
+        // In groups (WO-100): Home and History, then Dictation, AI and App, each under its small label, as Windows
+        // Settings' own sidebar names its groups.
         var number = 0;
-        foreach (var group in SettingsPageInfo.Groups)
+        for (var index = 0; index < SettingsPageInfo.Groups.Length; index++)
         {
-            if (Nav.MenuItems.Count > 0) Nav.MenuItems.Add(new NavigationViewItemSeparator());
+            var group = SettingsPageInfo.Groups[index];
+            if (SettingsPageInfo.GroupTitle(index) is { } title) Nav.MenuItems.Add(new NavigationViewItemHeader { Content = title });
             foreach (var page in group)
             {
                 var item = new NavigationViewItem
@@ -443,7 +446,7 @@ public sealed partial class SettingsWindow : Window
                     // Its Ctrl+number in the tooltip (WO-22).
                     KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Auto,
                 };
-                // Ctrl+1…8 in the sidebar's order: opens the page as a click does, without landing anywhere; on the
+                // Ctrl+1…9 in the sidebar's order: opens the page as a click does, without landing anywhere; on the
                 // page already shown, nothing happens (it isn't built again, WO-26).
                 var accelerator = new KeyboardAccelerator
                 {

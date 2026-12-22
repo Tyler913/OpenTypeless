@@ -14,6 +14,12 @@ public struct SegmentedPolishResult: Sendable {
         /// The first answer, given the parts around it, when it was unusable because of them and the part was asked again
         /// on its own (see `SegmentedPolish.retriedAlone`); billed all the same.
         public var rejected: HedgedPolishResult? = nil
+        /// The answer to the part's request on its own, sent alongside the first one (see `SegmentedPolish.runParts`),
+        /// when it came back and the first answer was used; billed all the same (see RaceBilling).
+        public var raced: HedgedPolishResult? = nil
+        /// That request on its own, when it was sent and then cancelled because the first answer was used: billed at an
+        /// estimate of its prompt's input tokens (see RaceBilling).
+        public var racedCancelled: CancelledPolish? = nil
 
         /// What this part contributes to the text.
         public var text: String { fallback == nil ? answer?.result.text ?? transcript : transcript }
@@ -36,13 +42,29 @@ public struct SegmentedPolishResult: Sendable {
 
     /// Every answer that came back, used or not, for pricing.
     public var answers: [HedgedPolishResult] {
-        parts.flatMap { [$0.rejected, $0.answer].compactMap { $0 } } + (relayout.map { [$0] } ?? [])
+        parts.flatMap { [$0.rejected, $0.raced, $0.answer].compactMap { $0 } } + (relayout.map { [$0] } ?? [])
+    }
+    /// Every request this clean-up is billed for: each answer that came back (used or not), each request a hedge
+    /// cancelled, and each part's request on its own that was cancelled once sent (at an estimate, see RaceBilling).
+    public var billed: [BilledRequest] {
+        answers.flatMap { answer in
+            [BilledRequest(model: answer.model, provider: answer.provider, usage: answer.result.usage)]
+                + answer.cancelled.map { BilledRequest(model: $0.model, provider: $0.provider, usage: $0.usage) }
+        } + parts.compactMap(\.racedCancelled).map { BilledRequest(model: $0.model, provider: $0.provider, usage: $0.usage) }
     }
     /// The parts that go in as spoken.
     public var fallbacks: [Part] { parts.filter { $0.fallback != nil } }
     /// The model that answered (the first part's, should the backup have answered some parts).
     public var model: String { answers.first?.model ?? "" }
     public var usedBackup: Bool { answers.contains { $0.usedBackup } }
+}
+
+/// One request a clean-up is billed for (see `SegmentedPolishResult.billed`): what it used, as the server reported it or
+/// as estimated, and the model and provider it is priced with.
+public struct BilledRequest: Sendable {
+    public let model: String
+    public let provider: ProviderID
+    public let usage: RequestUsage?
 }
 
 /// The end of the part before one part of a long transcript and the start of the one after it, as spoken; nil where
@@ -330,7 +352,7 @@ public enum SegmentedPolish {
             // A model on this computer answers one request at a time: a second would only hold the first one up.
             !primary.client.endpoint.id.isLocal
                 && early?.holds(PartRequest.of(part, surrounding: surrounding, primary: primary, backup: backup).key) != true
-        })
+        }, estimateAlone: { part in RaceBilling.cancelled(part, route: primary) })
         result.earlyParts = reused.value
         guard dictation, result.parts.count > 1, Prompts.relayouts(options.layout), !options.dictatedLineBreaks,
               WordCount.count(result.text) <= relayoutLimit else { return result }
@@ -392,7 +414,9 @@ public enum SegmentedPolish {
 
     /// `run(transcript:…polish:…)`, with `polish` given each part's surrounding parts (see `surrounding`) when
     /// `sendsSurrounding` and there's more than one part; an answer that copied from them beyond what the clean-up allows
-    /// is then not used. Such a part is also asked on its own at the same time, unless `asksAlone` says no.
+    /// is then not used. Such a part is also asked on its own at the same time, unless `asksAlone` says no, and while
+    /// fewer than `maxParallelAlone` of those are out (see RaceBilling). `estimateAlone`: what such a request on its own is
+    /// billed at when it was sent and then cancelled; without it, nothing.
     public static func runParts(
         transcript: String,
         translation: TranslationTarget? = nil,
@@ -405,7 +429,9 @@ public enum SegmentedPolish {
         onPartial: (@Sendable (String) -> Void)? = nil,
         keepsLineBreaks: Bool = false,
         sendsSurrounding: Bool = false,
-        asksAlone: (@Sendable (String, SurroundingParts) -> Bool)? = nil
+        asksAlone: (@Sendable (String, SurroundingParts) -> Bool)? = nil,
+        maxParallelAlone: Int = RaceBilling.maxParallelAlone,
+        estimateAlone: (@Sendable (String) -> CancelledPolish)? = nil
     ) async throws -> SegmentedPolishResult {
         let split = Self.partsAndBreaks(of: transcript)
         let texts = split.map(\.text)
@@ -414,66 +440,121 @@ public enum SegmentedPolish {
         let progress = PartialProgress(count: texts.count, onChange: onPartial)
         let gate = concurrency.map { AsyncSemaphore(max(1, $0)) }
         let surroundings = texts.indices.map { sendsSurrounding ? surrounding(texts, $0) : nil }
-        // A part's answer, and with it whether the part was cleaned up without the parts around it, and the first answer
-        // that was set aside for that.
-        typealias Outcome = (result: Result<HedgedPolishResult, Error>, alone: Bool, rejected: HedgedPolishResult?)
+        let slots = RaceSlots(maxParallelAlone)
         let check = Check(translation: translation, vocabulary: vocabulary, context: context, strength: strength)
-        // The part with the parts around it, and on its own only once that answer leaned on them.
-        @Sendable func afterwards(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> Outcome {
-            let answer = try await polish(text, around, { progress.update(index, $0) })
+        // `answer`, given the parts around it, or when it leaned on them, the part asked again on its own.
+        @Sendable func again(_ text: String, _ around: SurroundingParts, _ index: Int,
+                             _ answer: HedgedPolishResult) async -> PartOutcome {
             guard let reason = check.unusable(text, answer, around), retriedAlone.contains(reason), !Task.isCancelled else {
-                return (.success(answer), false, nil)
+                return PartOutcome(result: .success(answer))
             }
             do {
                 let alone = try await polish(text, nil, { progress.update(index, $0) })
-                return (.success(alone), true, answer)
+                return PartOutcome(result: .success(alone), alone: true, rejected: answer)
             } catch {
                 // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
-                if APIError.from(error) == .cancelled { return (.failure(error), false, answer) }
-                return (.success(answer), false, nil)
+                if Task.isCancelled || APIError.from(error) == .cancelled {
+                    return PartOutcome(result: .failure(error), rejected: answer)
+                }
+                return PartOutcome(result: .success(answer))
             }
+        }
+        // The part with the parts around it, and on its own only once that answer leaned on them.
+        @Sendable func afterwards(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> PartOutcome {
+            let answer = try await polish(text, around, { progress.update(index, $0) })
+            return await again(text, around, index, answer)
         }
         // A part with the parts around it is also asked on its own, at the same time: its answer is there the moment the
         // first one turns out to lean on them (`retriedAlone`), or fails. Asked only after it, the part kept the dictation
-        // waiting for a second request: the long-dictation eval's total p50 went from 0.99 s to 1.78 s (Dec 2026). The
-        // answer on its own is dropped, and its request cancelled, once the first one is used. Not for a part `asksAlone`
-        // turns down (its answer was sent for while the speaker talked, see EarlyPolish): that one is asked again after.
-        @Sendable func raced(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> Outcome {
+        // waiting for a second request: the long-dictation eval's total p50 went from 0.99 s to 1.78 s (Dec 2026). Once the
+        // first answer is used, the request on its own is cancelled and not waited for, and billed all the same (see
+        // RaceBilling): its answer when it came back, an estimate when it was out. Not for a part `asksAlone` turns down
+        // (its answer was sent for while the speaker talked, see EarlyPolish), nor while `maxParallelAlone` are out: that
+        // one is asked again after.
+        @Sendable func raced(_ text: String, _ around: SurroundingParts, _ index: Int) async throws -> PartOutcome {
             guard asksAlone?(text, around) ?? true else { return try await afterwards(text, around, index) }
+            let entry = RaceEntry(slots: slots)
             // A moment after the first, so that one is ahead of it at a provider that takes a few at a time; not sent at
-            // all when the first answer is used by then.
-            async let aloneAnswer = { () async throws -> HedgedPolishResult in
-                try await Task.sleep(nanoseconds: UInt64(aloneDelay * 1_000_000_000))
-                return try await polish(text, nil, nil)
-            }()
+            // all when the first answer is used by then, or no slot is free. Nil when it wasn't sent.
+            let aloneTask = Task { () async throws -> HedgedPolishResult? in
+                try await Task.sleep(nanoseconds: UInt64(SegmentedPolish.aloneDelay * 1_000_000_000))
+                // What it is billed at if it's cancelled once sent, worked out here and not when the part's answer is used:
+                // that builds the whole prompt, and the part's answer would wait for it.
+                guard entry.start(estimate: estimateAlone?(text)) else { return nil }
+                do {
+                    let reply = try await polish(text, nil, nil)
+                    entry.finish(reply)
+                    return reply
+                } catch {
+                    entry.finish(nil)
+                    throw error
+                }
+            }
+            // Its answer, nil when it wasn't sent; cancelled with the part.
+            @Sendable func aloneAnswer() async throws -> HedgedPolishResult? {
+                try await withTaskCancellationHandler {
+                    try await aloneTask.value
+                } onCancel: {
+                    aloneTask.cancel()
+                }
+            }
+            // The part is done with the request on its own (its first answer stands): cancelled, and billed as it ended.
+            @Sendable func settle(_ outcome: PartOutcome) -> PartOutcome {
+                let (second, late, estimate) = entry.close()
+                aloneTask.cancel()
+                var settled = outcome
+                switch RaceBilling.billed(second, usedAlone: false) {
+                case .answer: settled.raced = late
+                case .estimate: settled.racedCancelled = estimate
+                case .none, .used: break
+                }
+                return settled
+            }
             let answer: HedgedPolishResult
             do {
-                answer = try await polish(text, around, { progress.update(index, $0) })
+                answer = try await withTaskCancellationHandler {
+                    try await polish(text, around, { progress.update(index, $0) })
+                } onCancel: {
+                    aloneTask.cancel()
+                }
             } catch {
-                if Task.isCancelled || APIError.from(error) == .cancelled { throw error }
-                // The first one failed: the part on its own, if that came back, or the first one's error.
-                guard let alone = try? await aloneAnswer else { throw error }
+                if Task.isCancelled || APIError.from(error) == .cancelled {
+                    aloneTask.cancel()
+                    throw error
+                }
+                // The first one failed: the part on its own, if that was sent and came back, or the first one's error.
+                guard let alone = try? await aloneAnswer() else {
+                    entry.close()
+                    throw error
+                }
+                entry.close()
                 progress.update(index, alone.result.text)
-                return (.success(alone), true, nil)
+                return PartOutcome(result: .success(alone), alone: true)
             }
             guard let reason = check.unusable(text, answer, around), retriedAlone.contains(reason), !Task.isCancelled else {
-                return (.success(answer), false, nil)
+                return settle(PartOutcome(result: .success(answer)))
             }
             do {
-                let alone = try await aloneAnswer
+                let sent = try await aloneAnswer()
+                entry.close()
+                // It found no slot: asked on its own now, as it would have been without the race.
+                guard let alone = sent else { return await again(text, around, index, answer) }
                 progress.update(index, alone.result.text)
-                return (.success(alone), true, answer)
+                return PartOutcome(result: .success(alone), alone: true, rejected: answer)
             } catch {
+                entry.close()
                 // The first answer stands (and goes in as spoken), unless the whole clean-up was cancelled.
-                if Task.isCancelled || APIError.from(error) == .cancelled { return (.failure(error), false, answer) }
-                return (.success(answer), false, nil)
+                if Task.isCancelled || APIError.from(error) == .cancelled {
+                    return PartOutcome(result: .failure(error), rejected: answer)
+                }
+                return PartOutcome(result: .success(answer))
             }
         }
-        let outcomes = await withTaskGroup(of: (Int, Outcome).self) { group in
+        let outcomes = await withTaskGroup(of: (Int, PartOutcome).self) { group in
             for (index, text) in texts.enumerated() {
                 group.addTask {
                     await gate?.wait()
-                    var outcome: Outcome
+                    var outcome: PartOutcome
                     do {
                         if gate != nil, let holdWhile {
                             while holdWhile(), !Task.isCancelled { try? await Task.sleep(nanoseconds: 200_000_000) }
@@ -484,32 +565,34 @@ public enum SegmentedPolish {
                             outcome = try await raced(text, around, index)
                         } else {
                             let answer = try await polish(text, nil, { progress.update(index, $0) })
-                            outcome = (.success(answer), true, nil)
+                            outcome = PartOutcome(result: .success(answer), alone: true)
                         }
                     } catch {
-                        outcome = (.failure(error), false, nil)
+                        outcome = PartOutcome(result: .failure(error))
                     }
                     await gate?.signal()
                     return (index, outcome)
                 }
             }
-            var collected = [Outcome?](repeating: nil, count: texts.count)
+            var collected = [PartOutcome?](repeating: nil, count: texts.count)
             for await (index, outcome) in group { collected[index] = outcome }
             return collected
         }
         if Task.isCancelled { throw APIError.cancelled }
         var results: [SegmentedPolishResult.Part] = []
         for (index, (text, outcome)) in zip(texts, outcomes).enumerated() {
-            switch outcome?.result {
-            case let .success(answer)?:
-                let fallback = check.unusable(text, answer, outcome!.alone ? nil : surroundings[index])
-                results.append(.init(transcript: text, answer: answer, fallback: fallback, error: nil, rejected: outcome?.rejected))
-            case let .failure(error)?:
+            guard let outcome else { throw APIError.cancelled }
+            switch outcome.result {
+            case let .success(answer):
+                let fallback = check.unusable(text, answer, outcome.alone ? nil : surroundings[index])
+                results.append(.init(transcript: text, answer: answer, fallback: fallback, error: nil,
+                                     rejected: outcome.rejected, raced: outcome.raced,
+                                     racedCancelled: outcome.racedCancelled))
+            case let .failure(error):
                 let apiError = APIError.from(error)
                 if apiError == .cancelled { throw apiError }
-                results.append(.init(transcript: text, answer: nil, fallback: .failed, error: apiError))
-            case nil:
-                throw APIError.cancelled
+                results.append(.init(transcript: text, answer: nil, fallback: .failed, error: apiError,
+                                     raced: outcome.raced, racedCancelled: outcome.racedCancelled))
             }
         }
         // Nothing came back at all: the clean-up failed, just as a single request would have.
@@ -517,6 +600,16 @@ public enum SegmentedPolish {
         return SegmentedPolishResult(text: join(results.map(\.text), breaks: breaks), parts: results,
                                      firstTokenSeconds: results.compactMap { $0.answer?.firstTokenSeconds }.min() ?? 0,
                                      totalSeconds: ProcessInfo.processInfo.systemUptime - start)
+    }
+
+    /// A part's answer, and with it whether the part was cleaned up without the parts around it, the first answer that
+    /// was set aside for that, and its request on its own when that was billed but not used (see RaceBilling).
+    private struct PartOutcome: Sendable {
+        var result: Result<HedgedPolishResult, Error>
+        var alone = false
+        var rejected: HedgedPolishResult? = nil
+        var raced: HedgedPolishResult? = nil
+        var racedCancelled: CancelledPolish? = nil
     }
 
     // MARK: - Splitting

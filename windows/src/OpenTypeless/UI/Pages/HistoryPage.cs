@@ -27,7 +27,8 @@ namespace OpenTypeless.UI;
 /// two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
 /// time and length, a hairline on top of each, under a search box, with how many dictations there are, how much room they
 /// take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and facts,
-/// its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a). As macOS.
+/// its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a) but in a wide
+/// window (WO-99), and filter chips under the search show one kind (WO-99). As macOS.
 /// </summary>
 public sealed class HistoryPage : PageBase
 {
@@ -36,6 +37,15 @@ public sealed class HistoryPage : PageBase
     /// down to 240 in a narrow window), the same on macOS.
     /// </summary>
     private const double ListShare = 0.36, MinListWidth = 240, MaxListWidth = 320;
+    /// <summary>
+    /// History's width (WO-99): in a window wider than <see cref="WideWindow"/> the page drops the sheets' frame, the list
+    /// is <see cref="WideListWidth"/> and the detail the rest, its text at most <see cref="DetailTextWidth"/> wide. As macOS.
+    /// </summary>
+    private const double WideWindow = 1300, WideListWidth = 340, DetailTextWidth = 760;
+    /// <summary>The detail's column with its padding: the text at most <see cref="DetailTextWidth"/> wide.</summary>
+    private const double DetailColumn = DetailTextWidth + 2 * Space.L;
+    /// <summary>A filter chip's height (WO-99), as macOS.</summary>
+    private const double ChipHeight = 24;
     /// <summary>The list's foot: how much room History takes and how long recordings are kept.</summary>
     private const double FooterHeight = 36;
     /// <summary>A list row's least height.</summary>
@@ -78,6 +88,12 @@ public sealed class HistoryPage : PageBase
 
     /// <summary>The list's width for panes <paramref name="width"/> wide: 36 % of what the 16 between them leaves, within 240 and 320.</summary>
     internal static double ListWidth(double width) => Math.Clamp(Math.Round((width - Space.L) * ListShare), MinListWidth, MaxListWidth);
+
+    /// <summary>The list's width for panes <paramref name="width"/> wide, in a wide window (WO-99) or not.</summary>
+    internal static double ListWidth(double width, bool wide) => wide ? WideListWidth : ListWidth(width);
+
+    /// <summary>The page is in a window wider than <see cref="WideWindow"/> (WO-99).</summary>
+    private bool Wide => XamlRoot is { } root && root.Size.Width > WideWindow;
 
     private readonly HistoryStore _history = HistoryStore.Shared;
     private readonly AppSettings _settings = AppSettings.Shared;
@@ -127,6 +143,16 @@ public sealed class HistoryPage : PageBase
     private ObservableCollection<Entry> _entries = [];
     private readonly Border _listHost = new();
     private readonly TextBlock _noMatches = Ui.Text(L("没有匹配的听写", "No matching dictations"), TextRole.RowTitle, Sheet.SecondaryBrush);
+    /// <summary>The filter chip chosen under the search box (WO-99); null for All. A snapshot can open on one.</summary>
+    private HistoryKind? _kindFilter = UISnapshots.HistoryKindFilter;
+    /// <summary>How many records of each kind there are, counted at each change of the history (WO-99).</summary>
+    private Dictionary<HistoryKind, int> _kindCounts = [];
+    /// <summary>The filter chips under the search box (WO-99), built again when the kinds or the chosen one change.</summary>
+    private readonly ChipPanel _chips = new() { Spacing = Space.XS, LineSpacing = Space.XS, Margin = new Thickness(0, 0, 0, Space.S) };
+    /// <summary>What the chips were built for, so they're only built again when that changes.</summary>
+    private string? _chipsShown;
+    /// <summary>The page's frame (the sheets' column, InstallHead), which a wide window lets go of (WO-99).</summary>
+    private Grid? _frame;
     /// <summary>
     /// One dictation's detail crossfades into the next's (WO-20): a content transition with no offset, so opacity only.
     /// The same dictation rebuilt (its status moved on) and Animation effects off swap at once (<see cref="ShowDetail"/>).
@@ -210,19 +236,24 @@ public sealed class HistoryPage : PageBase
         _noMatches.VerticalAlignment = VerticalAlignment.Center;
         var listPane = new Grid();
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         listPane.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         listPane.Children.Add(_search);
-        Grid.SetRow(_listHost, 1);
+        // The filter chips under the search box (WO-99).
+        Grid.SetRow(_chips, 1);
+        listPane.Children.Add(_chips);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_chips, L("按类型筛选", "Filter by kind"));
+        Grid.SetRow(_listHost, 2);
         listPane.Children.Add(_listHost);
         // The entries fade out over the list's last 16 px rather than end mid-line at the foot's hairline (round 11a), over
         // the whole list, its fill's 12 past the column too.
         var listFade = PageFade(ListFade);
         listFade.Margin = new Thickness(-RowInset, 0, -RowInset, 0);
-        Grid.SetRow(listFade, 1);
+        Grid.SetRow(listFade, 2);
         listPane.Children.Add(listFade);
         var footer = Footer();
-        Grid.SetRow(footer, 2);
+        Grid.SetRow(footer, 3);
         listPane.Children.Add(footer);
         _undoBar = UndoBar(out _undoNote);
         // Over the detail's bar (its 40 and the 16 under it) and 8 above it.
@@ -237,9 +268,12 @@ public sealed class HistoryPage : PageBase
         // The list follows the panes' width (only the column changes, not the panes, so this doesn't loop).
         _panes.SizeChanged += (_, e) =>
         {
-            var width = ListWidth(e.NewSize.Width);
+            var width = ListWidth(e.NewSize.Width, Wide);
             if (_panes.ColumnDefinitions[0].Width.Value != width) _panes.ColumnDefinitions[0].Width = new GridLength(width);
         };
+        // A wide window lets go of the sheets' frame (WO-99); the page's own size follows the window's, not the frame's,
+        // so this doesn't loop.
+        SizeChanged += (_, _) => FitWidth();
 
         InstallHead();
         Fill.Children.Add(_content);
@@ -309,12 +343,27 @@ public sealed class HistoryPage : PageBase
         // The sheets' frame (round 11a): at most the column and its two margins, centred, so History's title stands where
         // every settings page's does at every width (PageBase.SheetFrameWidth).
         root.MaxWidth = SheetFrameWidth;
+        _frame = root;
         root.Padding = new Thickness(Sheet.Padding, Sheet.TitleTop, Sheet.Padding, 28);
         root.RowSpacing = Sheet.TitleBottom;
         if (root.Children.Count > 0 && root.Children[0] is FrameworkElement title && Grid.GetRow(title) == 0) root.Children.Remove(title);
         root.Children.Insert(0, Head());
         Content = null;
         Content = new Grid { Background = Sheet.PageBrush, Children = { root } };
+    }
+
+    /// <summary>
+    /// In a window wider than <see cref="WideWindow"/> (WO-99) History takes the whole width, as Mail and Outlook do: the
+    /// sheets' frame goes, the list is <see cref="WideListWidth"/> and the detail takes the rest. Narrow and default
+    /// sizes keep the frame.
+    /// </summary>
+    private void FitWidth()
+    {
+        if (_frame is not { } frame) return;
+        var wide = Wide;
+        var maxWidth = wide ? double.PositiveInfinity : SheetFrameWidth;
+        // The panes' width follows, and their SizeChanged sets the list's (ListWidth).
+        if (frame.MaxWidth != maxWidth) frame.MaxWidth = maxWidth;
     }
 
     /// <summary>
@@ -361,8 +410,26 @@ public sealed class HistoryPage : PageBase
     private void UpdateSubtitle()
     {
         var count = _history.Records.Count;
-        _storage.Text = count > 0 ? $"{CountLine(count)} · {_size}" : _size;
+        // What the list shows (WO-99): the search's finds under the chip that's on.
+        _storage.Text = count > 0 ? $"{CountLine(Filtered, KindFilter)} · {_size}" : _size;
         FitFooter();
+    }
+
+    /// <summary>
+    /// The foot's count of what the list shows (WO-99): under a chip, that kind's own words ("3 edits", "2 files"); under
+    /// All, Dictations or Questions, <see cref="CountLine(IReadOnlyCollection{DictationRecord})"/>. As macOS.
+    /// </summary>
+    internal static string CountLine(IReadOnlyCollection<DictationRecord> records, HistoryKind? kind)
+    {
+        var count = records.Count;
+        var n = UsageFormat.Count(count);
+        return kind switch
+        {
+            HistoryKind.Edit => count == 1 ? L("1 次编辑", "1 edit") : L($"{n} 次编辑", $"{n} edits"),
+            HistoryKind.Translation => count == 1 ? L("1 条翻译", "1 translation") : L($"{n} 条翻译", $"{n} translations"),
+            HistoryKind.File => count == 1 ? L("1 个文件", "1 file") : L($"{n} 个文件", $"{n} files"),
+            _ => CountLine(records),
+        };
     }
 
     /// <summary>"128 dictations" ("1 dictation"), in the app's numbers.</summary>
@@ -370,6 +437,26 @@ public sealed class HistoryPage : PageBase
     {
         var n = UsageFormat.Count(count);
         return count == 1 ? L("1 条听写", "1 dictation") : L($"{n} 条听写", $"{n} dictations");
+    }
+
+    /// <summary>"1 question", "3 questions", in the app's numbers.</summary>
+    internal static string QuestionCountLine(int count)
+    {
+        var n = UsageFormat.Count(count);
+        return count == 1 ? L("1 个问题", "1 question") : L($"{n} 个问题", $"{n} questions");
+    }
+
+    /// <summary>
+    /// The foot's count, each kind apart (WO-97): "6 dictations · 1 question", or one kind alone ("7 dictations",
+    /// "2 questions"). A question isn't counted as a dictation. As macOS.
+    /// </summary>
+    internal static string CountLine(IReadOnlyCollection<DictationRecord> records)
+    {
+        var questions = records.Count(r => r.IsAsk);
+        var dictations = records.Count - questions;
+        if (questions == 0) return CountLine(dictations);
+        if (dictations == 0) return QuestionCountLine(questions);
+        return CountLine(dictations) + " · " + QuestionCountLine(questions);
     }
 
     /// <summary>Transcribe File…: the head's action, and the empty page's.</summary>
@@ -601,8 +688,100 @@ public sealed class HistoryPage : PageBase
     /// What the list shows: every dictation, or what the search found (see <see cref="RunSearch"/>). While a new search runs
     /// the last one's finds stay; after a change to the history the search runs again at once.
     /// </summary>
-    private List<DictationRecord> Filtered =>
-        _matches is { } matches ? _history.Records.Where(r => matches.Contains(r.Id)).ToList() : _history.Records.ToList();
+    private List<DictationRecord> Filtered
+    {
+        get
+        {
+            var matches = _matches;
+            var kind = KindFilter;
+            if (matches == null && kind == null) return _history.Records.ToList();
+            return _history.Records.Where(r => (kind == null || r.Kind == kind) && (matches == null || matches.Contains(r.Id))).ToList();
+        }
+    }
+
+    /// <summary>The chip in force (WO-99): the one chosen while its kind still has records, else null (All).</summary>
+    private HistoryKind? KindFilter => HistoryKinds.Effective(_kindFilter, _kindCounts);
+
+    /// <summary>
+    /// The filter chips under the search box (WO-99): All, then each kind there is (Dictations, Questions, Edits,
+    /// Translations, Files), wrapping onto a second line rather than cut. None while History holds one kind only. How many
+    /// there are of each is in the chip's name and its tooltip; the foot counts what's shown. They combine with the
+    /// search, and choosing the chip that is on goes back to All. Built again only when the kinds, their counts or the
+    /// chosen one change. As macOS.
+    /// </summary>
+    private void RefreshChips()
+    {
+        _kindCounts = _history.KindCounts();
+        var kinds = HistoryKinds.Chips(_kindCounts);
+        var selected = KindFilter;
+        var key = string.Join(",", kinds.Select(k => $"{k}:{_kindCounts.GetValueOrDefault(k)}")) + $"|{selected}|{_history.Records.Count}";
+        if (key == _chipsShown) return;
+        _chipsShown = key;
+        _chips.Children.Clear();
+        _chips.Visibility = kinds.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (kinds.Count == 0) return;
+        _chips.Children.Add(FilterChip(L("全部", "All"), _history.Records.Count, selected == null, () => ChooseKind(null)));
+        foreach (var kind in kinds)
+        {
+            var chosen = kind;
+            _chips.Children.Add(FilterChip(ChipTitle(kind), _kindCounts.GetValueOrDefault(kind), selected == kind,
+                                           () => ChooseKind(selected == chosen ? null : chosen)));
+        }
+    }
+
+    /// <summary>Shows the records of <paramref name="kind"/> only (null: all of them), from the top.</summary>
+    private void ChooseKind(HistoryKind? kind)
+    {
+        _kindFilter = kind;
+        Render();
+    }
+
+    /// <summary>A kind's filter chip (WO-99).</summary>
+    internal static string ChipTitle(HistoryKind kind) => kind switch
+    {
+        HistoryKind.Dictation => L("听写", "Dictations"),
+        HistoryKind.Question => L("提问", "Questions"),
+        HistoryKind.Edit => L("编辑", "Edits"),
+        HistoryKind.Translation => L("翻译", "Translations"),
+        _ => L("文件", "Files"),
+    };
+
+    /// <summary>
+    /// A filter chip (WO-99): its kind's name on the control's fill, inverted while it's on. Its name and tooltip say how
+    /// many records it holds ("Questions: 3"). As macOS.
+    /// </summary>
+    private static Button FilterChip(string title, int count, bool selected, Action choose)
+    {
+        var n = UsageFormat.Count(count);
+        var name = L($"{title}：{n}", $"{title}: {n}");
+        var label = Ui.Text(title, TextRole.Detail, selected ? Sheet.PageBrush : Sheet.PrimaryBrush);
+        label.MaxLines = 1;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        var chip = new Button
+        {
+            Content = label,
+            MinHeight = ChipHeight,
+            MinWidth = 0,
+            Padding = new Thickness(Space.M, 0, Space.M, 0),
+            CornerRadius = new CornerRadius(ChipHeight / 2),
+            BorderThickness = new Thickness(0),
+            Background = selected ? Sheet.PrimaryBrush : Sheet.ControlFillBrush,
+            VerticalContentAlignment = VerticalAlignment.Center,
+        };
+        if (selected)
+        {
+            // On, it keeps its inverted fill under the pointer too.
+            chip.Resources["ButtonBackgroundPointerOver"] = Sheet.PrimaryBrush;
+            chip.Resources["ButtonBackgroundPressed"] = Sheet.PrimaryBrush;
+            chip.Resources["ButtonForegroundPointerOver"] = Sheet.PageBrush;
+            chip.Resources["ButtonForegroundPressed"] = Sheet.PageBrush;
+        }
+        ToolTipService.SetToolTip(chip, name);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, name);
+        if (selected) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(chip, L("已选中", "Selected"));
+        chip.Click += (_, _) => choose();
+        return chip;
+    }
 
     /// <summary>Rebuilds the search's index for the history as it is now, off the UI thread.</summary>
     private void Reindex()
@@ -670,6 +849,7 @@ public sealed class HistoryPage : PageBase
             ShowEmpty();
             return;
         }
+        RefreshChips();
         var records = Filtered;
         ShowToolbarExtras(true);
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
@@ -690,6 +870,7 @@ public sealed class HistoryPage : PageBase
             Render();
             return;
         }
+        RefreshChips();
         var records = Filtered;
         UpdateSubtitle();
         _listHost.Child = records.Count == 0 ? _noMatches : (UIElement)_list;
@@ -823,7 +1004,8 @@ public sealed class HistoryPage : PageBase
                     e.Handled = true;
                     break;
                 case Windows.System.VirtualKey.C when control:
-                    if (selected.OutputText.Length > 0) TextInserter.CopyToClipboard(selected.OutputText);
+                    // A question's answer (WO-97): what the bar's Copy copies too.
+                    if (selected.CopiedText.Length > 0) TextInserter.CopyToClipboard(selected.CopiedText);
                     e.Handled = true;
                     break;
                 case Windows.System.VirtualKey.Space when !control:
@@ -947,6 +1129,32 @@ public sealed class HistoryPage : PageBase
     {
         _undoNote.Message = UndoMessage;
         _undoBar.Visibility = ShowsUndo ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Selects the record <paramref name="id"/> and shows it: a follow-up's chip selects the conversation's first question
+    /// (WO-97). A record the search hides clears the search first, so it shows.
+    /// </summary>
+    private void SelectRecord(string id)
+    {
+        if (_history.Records.FirstOrDefault(r => r.Id == id) is not { } target) return;
+        _selection = id;
+        var hiddenByChip = KindFilter is { } kind && target.Kind != kind;
+        if ((_matches is { } matches && !matches.Contains(id)) || hiddenByChip)
+        {
+            // A record the search or the chip hides (WO-99): they go, so it shows.
+            _searchDelay.Stop();
+            _searchGeneration++;
+            _search.Text = "";
+            _matches = null;
+            _kindFilter = null;
+            Render();
+        }
+        else
+        {
+            SelectAndShow(Filtered);
+        }
+        if (_list.SelectedItem is { } item) _list.ScrollIntoView(item);
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -1893,12 +2101,88 @@ public sealed class HistoryPage : PageBase
     /// snippets were expanded, and what clean-up changed (with the raw transcript a click away) when it was cleaned up,
     /// behind disclosures; and the actions.
     /// </summary>
+    /// <summary>
+    /// <paramref name="content"/> in the detail's text column (WO-99): the pane's width up to <see cref="DetailColumn"/>,
+    /// from its left edge; what's left of a wide pane stays empty.
+    /// </summary>
+    private static Grid TextColumn(FrameworkElement content)
+    {
+        var column = new Grid();
+        column.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = DetailColumn });
+        column.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        column.Children.Add(content);
+        return column;
+    }
+
+    /// <summary>
+    /// "Conversation" under a question's answer (WO-99): each turn's question and the start of its answer on one line
+    /// each, oldest first, numbered, the one shown on the selected entry's fill. A click on another selects it. As macOS.
+    /// </summary>
+    private FrameworkElement Conversation(DictationRecord current, List<DictationRecord> turns)
+    {
+        var section = new StackPanel { Spacing = Space.XS };
+        var heading = Ui.Text(L("对话", "Conversation"), TextRole.Headline, Sheet.SecondaryBrush);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
+        section.Children.Add(heading);
+        // The entries' fill 8 past the text's edge, as the list's.
+        var list = new StackPanel { Margin = new Thickness(-Space.S, 0, -Space.S, 0) };
+        for (var i = 0; i < turns.Count; i++) list.Children.Add(ConversationTurn(i + 1, turns[i], turns[i].Id == current.Id));
+        section.Children.Add(list);
+        return section;
+    }
+
+    /// <summary>One turn of a conversation (WO-99): its number, its question on one line, the start of its answer under it.</summary>
+    private FrameworkElement ConversationTurn(int number, DictationRecord turn, bool current)
+    {
+        var questionText = turn.RawText.Length == 0 ? L("（没有文字）", "(no text)") : ListLine.Of(turn.RawText);
+        var answerLine = ListLine.Of(turn.Answer ?? "");
+        if (answerLine.Length == 0) answerLine = turn.Error ?? L("（没有答案）", "(no answer)");
+        var numeral = Ui.Text(UsageFormat.Count(number), TextRole.Detail, Sheet.SecondaryBrush);
+        numeral.MinWidth = Space.L;
+        numeral.TextAlignment = TextAlignment.Right;
+        // Each on one line: the start of a question and of its answer (the turn opens the whole).
+        var question = TrimAudit.Expected(Ui.Text(questionText, TextRole.Body, Sheet.PrimaryBrush));
+        question.MaxLines = 1;
+        question.TextTrimming = TextTrimming.CharacterEllipsis;
+        var answer = TrimAudit.Expected(Ui.Text(answerLine, TextRole.Detail, Sheet.SecondaryBrush));
+        answer.MaxLines = 1;
+        answer.TextTrimming = TextTrimming.CharacterEllipsis;
+        var texts = new StackPanel { Spacing = 2, Children = { question, answer } };
+        var row = new Grid { ColumnSpacing = Space.S };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(numeral);
+        Grid.SetColumn(texts, 1);
+        row.Children.Add(texts);
+        var marker = current ? L("当前问题", "Current question") : L("显示这个问题", "Show this question");
+        var button = new Button
+        {
+            Content = row,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(Space.S),
+            CornerRadius = new CornerRadius(Sheet.ControlRadius),
+            BorderThickness = new Thickness(0),
+            // The turn shown on the selected entry's fill; the others quiet until the pointer is over them.
+            Background = current ? Sheet.ControlFillBrush : new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent),
+        };
+        ToolTipService.SetToolTip(button, marker);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, $"{UsageFormat.Count(number)}. {questionText}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(button, answerLine);
+        if (current) Microsoft.UI.Xaml.Automation.AutomationProperties.SetItemStatus(button, marker);
+        var id = turn.Id;
+        if (!current) button.Click += (_, _) => SelectRecord(id);
+        return button;
+    }
+
     private FrameworkElement Detail(DictationRecord record)
     {
         // The facts as chips (round 9): the duration, the words said (not what snippets put in), the cost, then a
         // translation or an edit, the app profile it was made with and the recommended strength that applied, if any,
         // and "On-device (offline)" when the network was down for some of it.
         var chips = new List<(string Text, string Glyph)> { (Formatting.DurationLabel(record.Duration), Glyphs.Timer) };
+        // A follow-up's "Follow-up to: …" chip opens the conversation's first question (WO-97).
+        string? followUpChip = null, followUpTarget = null;
         var words = WordCount.Count(record.FinalText);
         if (words > 0) chips.Add((L($"{UsageFormat.Count(words)} 字", $"{UsageFormat.Count(words)} words"), Glyphs.Paragraph));
         if (record.Cost is { } cost) chips.Add((UsageFormat.Money(cost), Glyphs.Money));
@@ -1918,8 +2202,13 @@ public sealed class HistoryPage : PageBase
             {
                 if (_history.Records.FirstOrDefault(r => r.Id == thread) is { } first)
                 {
-                    var question = first.RawText.Length > 40 ? first.RawText[..40] + "…" : first.RawText;
-                    chips.Add((L($"追问：{question}", $"Follow-up to: {question}"), Glyphs.Message));
+                    // Cut by text element, as macOS counts characters (WO-97): an emoji is never split.
+                    var question = TextMetrics.CharacterCount(first.RawText) > 40
+                        ? new System.Globalization.StringInfo(first.RawText).SubstringByTextElements(0, 40) + "…"
+                        : first.RawText;
+                    followUpChip = L($"追问：{question}", $"Follow-up to: {question}");
+                    followUpTarget = first.Id;
+                    chips.Add((followUpChip, Glyphs.Message));
                 }
                 else
                 {
@@ -2002,7 +2291,23 @@ public sealed class HistoryPage : PageBase
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(icon, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             var fact = Ui.Text(text, TextRole.Detail, Sheet.SecondaryBrush);
             fact.VerticalAlignment = VerticalAlignment.Center;
-            facts.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } });
+            var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { icon, fact } };
+            if (followUpTarget is { } target && ReferenceEquals(text, followUpChip))
+            {
+                // A link to the conversation's first question (WO-97): underlined, a hand over it, selected on a click.
+                fact.TextDecorations = Windows.UI.Text.TextDecorations.Underline;
+                var link = new HyperlinkButton
+                {
+                    Content = chip, Padding = new Thickness(0), MinWidth = 0, MinHeight = 0, Foreground = Sheet.SecondaryBrush,
+                };
+                ToolTipService.SetToolTip(link, L("显示第一个问题", "Show the first question"));
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, text);
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, L("显示第一个问题", "Show the first question"));
+                link.Click += (_, _) => SelectRecord(target);
+                facts.Children.Add(link);
+                continue;
+            }
+            facts.Children.Add(chip);
         }
         var header = new Grid
         {
@@ -2079,10 +2384,12 @@ public sealed class HistoryPage : PageBase
                 heading.VerticalAlignment = VerticalAlignment.Center;
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(heading, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level3);
                 answerHeader.Children.Add(heading);
-                var copyAnswer = Sheet.Link(L("复制", "Copy"), () => TextInserter.CopyToClipboard(answer));
-                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(copyAnswer, L("复制答案", "Copy answer"));
-                Grid.SetColumn(copyAnswer, 1);
-                answerHeader.Children.Add(copyAnswer);
+                // A link that copies the question (WO-97): the bar's Copy and Ctrl+C copy the answer as it came.
+                var question = record.OutputText;
+                var copyQuestion = Sheet.Link(L("复制问题", "Copy question"), () => TextInserter.CopyToClipboard(question));
+                copyQuestion.IsEnabled = question.Length > 0;
+                Grid.SetColumn(copyQuestion, 1);
+                answerHeader.Children.Add(copyQuestion);
                 answered.Children.Add(answerHeader);
                 // As the card draws it (WO-90): "--hard" kept whole, the command line monospaced. Not selectable, as on
                 // the card: what's drawn carries word joiners, and a selection would copy them into a terminal; Copy
@@ -2092,6 +2399,8 @@ public sealed class HistoryPage : PageBase
                 answered.Children.Add(reply);
                 body.Children.Add(answered);
             }
+            // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
+            if (_history.Conversation(record) is { Count: > 0 } turns) body.Children.Add(Conversation(record, turns));
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
             if (ShowsCleanupChanges(record))
@@ -2126,13 +2435,15 @@ public sealed class HistoryPage : PageBase
         var copying = false;
         var room = 0.0;
         var copyIcon = Ui.Icon(Glyphs.Copy, IconSize.Medium);
-        var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: null, out var copyContent);
-        var copy = new Button { Content = copyContent, IsEnabled = record.OutputText.Length > 0 };
+        // On a question it copies the answer (WO-97), and its tooltip says so.
+        var copyAction = RowAction.Make(copyIcon, L("复制", "Copy"), help: record.CopiesAnswer ? L("复制答案", "Copy answer") : null,
+                                        out var copyContent);
+        var copy = new Button { Content = copyContent, IsEnabled = record.CopiedText.Length > 0 };
         FloatingActionBar.Quiet(copy);
         copyAction.Attach(copy);
         copy.Click += async (_, _) =>
         {
-            TextInserter.CopyToClipboard(record.OutputText);
+            TextInserter.CopyToClipboard(record.CopiedText);
             copying = true;
             copyAction.Rename(L("已复制", "Copied"));
             Ui.SetGlyph(copyIcon, Glyphs.CheckMark);
@@ -2310,11 +2621,12 @@ public sealed class HistoryPage : PageBase
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        layout.Children.Add(header);
+        // The text's column (WO-99): at most DetailTextWidth wide, so lines stay readable in a wide window.
+        layout.Children.Add(TextColumn(header));
         var topDivider = new Rectangle { Height = 1, Fill = Sheet.HairlineBrush, IsHitTestVisible = false };
         Grid.SetRow(topDivider, 1);
         layout.Children.Add(topDivider);
-        var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroll = new ScrollViewer { Content = TextColumn(body), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         // As it scrolls, the changed block nearest its middle becomes the one at hand (WO-93).
         navigation.Attach(scroll);
         Grid.SetRow(scroll, 2);
@@ -2324,8 +2636,11 @@ public sealed class HistoryPage : PageBase
         var fade = PageFade(DetailFade, BarBand);
         Grid.SetRow(fade, 2);
         layout.Children.Add(fade);
-        Grid.SetRow(floating, 2);
-        layout.Children.Add(floating);
+        // Centred under the text's column (WO-99), not the whole pane.
+        var barHost = TextColumn(floating);
+        barHost.VerticalAlignment = VerticalAlignment.Bottom;
+        Grid.SetRow(barHost, 2);
+        layout.Children.Add(barHost);
         // The labels are chosen from the room the card leaves the bar: what the actions want labelled is measured once,
         // the first time the card is laid out (this detail is rebuilt for another dictation or language), never per pixel.
         var barWidth = 0.0;
@@ -2342,7 +2657,7 @@ public sealed class HistoryPage : PageBase
                 // Measuring left the labels shown: make the choice below apply one again.
                 labelled = null;
             }
-            barWidth = e.NewSize.Width;
+            barWidth = Math.Min(e.NewSize.Width, DetailColumn);
             FitBar();
         };
         navigation.Changed += ShowPlace;

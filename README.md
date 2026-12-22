@@ -98,7 +98,7 @@ Click **More info → Run anyway**. The installer needs no administrator rights.
 | Edit the selected text by voice | Add **Control (⌃)** | Add **Ctrl** |
 | Cancel | **Esc** | **Esc** |
 
-Any key or combination works; change it on the Shortcut page.
+Any key or combination works; change it on the Keys & modes page.
 
 ## Features
 
@@ -131,8 +131,8 @@ Any key or combination works; change it on the Shortcut page.
     <td width="50%" align="center"><img src="docs/images/history-windows.png" alt="History on Windows: every dictation, searchable"><br><sub>History on Windows: every dictation, searchable</sub></td>
   </tr>
   <tr>
-    <td width="50%" align="center"><img src="docs/images/models.png" alt="Models: a provider and model for each step"><br><sub>Models: a provider and model for each step</sub></td>
-    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Vocabulary & Style: your terms, and learning from your fixes"><br><sub>Vocabulary & Style: your terms, and learning from your fixes</sub></td>
+    <td width="50%" align="center"><img src="docs/images/models.png" alt="AI providers: a provider and model for each step"><br><sub>AI providers: a provider and model for each step</sub></td>
+    <td width="50%" align="center"><img src="docs/images/vocabulary.png" alt="Style: how clean-up writes your text"><br><sub>Style: how clean-up writes your text</sub></td>
   </tr>
 </table>
 

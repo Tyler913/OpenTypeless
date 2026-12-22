@@ -109,6 +109,11 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         var polishPartsEarly: Int?
         /// How many parts the clean-up was in, when some were sent while recording.
         var polishParts: Int?
+        /// A long dictation's parts also asked on their own whose answer wasn't used, billed all the same (see
+        /// RaceBilling).
+        var polishExtraRequests: Int?
+        /// How many of `polishExtraRequests` were cancelled once sent, and so billed at an estimate.
+        var polishExtraEstimated: Int?
         /// The clean-up was sent the text around the cursor to spell names by (see CursorContext); the text isn't kept.
         var usedContext: Bool?
         /// Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).
@@ -133,6 +138,12 @@ struct DictationRecord: Codable, Identifiable, Equatable {
                 if let polishPartsEarly, let polishParts {
                     detail.append(L("\(polishPartsEarly)/\(polishParts) 段提前开始", "\(polishPartsEarly) of \(polishParts) parts started early"))
                 }
+                if let polishExtraRequests, polishExtraRequests > 0 {
+                    // "≈": some were cancelled once sent, and billed at an estimate of their prompt.
+                    detail.append((polishExtraEstimated ?? 0) > 0
+                                  ? L("额外请求 \(polishExtraRequests) 个（费用≈）", "extra requests: \(polishExtraRequests) (cost ≈)")
+                                  : L("额外请求 \(polishExtraRequests) 个", "extra requests: \(polishExtraRequests)"))
+                }
                 parts.append(L("整理 ", "Clean-up ") + secs(polish)
                              + (detail.isEmpty ? "" : L("（", " (") + detail.joined(separator: L("，", ", ")) + L("）", ")")))
             }
@@ -144,9 +155,18 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     var finalText: String { polishedText ?? rawText }
     /// What was (or would be) inserted: the final text with its snippets expanded.
     var outputText: String { insertedText ?? finalText }
+    /// What Copy, ⌘C and a drag take (WO-97): a question's answer, when it has one; anything else's `outputText`.
+    var copiedText: String {
+        if isAsk, let answer, !answer.isEmpty { return answer }
+        return outputText
+    }
+    /// Whether Copy takes the answer, not the text shown first (the question).
+    var copiesAnswer: Bool { isAsk && !(answer ?? "").isEmpty }
 
     /// Transcribed from a file rather than dictated: never pasted, and not in the Home page's dictation totals.
     var isFile: Bool { source == .file }
+    /// What History's filter chips file it under (WO-99): a dictation, question, edit, translation or file.
+    var kind: HistoryKind { HistoryKind.of(mode: mode, isFile: isFile) }
 
     var folder: URL { AppPaths.sessions.appendingPathComponent(id, isDirectory: true) }
     var audioURL: URL { folder.appendingPathComponent("audio.wav") }
@@ -268,6 +288,17 @@ final class HistoryStore: ObservableObject {
     func showSnapshotSample(_ record: DictationRecord) -> () -> Void {
         records.insert(record, at: 0)
         return { [weak self] in self?.records.removeAll { $0.id == record.id } }
+    }
+
+    /// How many records there are of each kind, for History's filter chips (WO-99).
+    func kindCounts() -> [HistoryKind: Int] { HistoryKinds.counts(records.lazy.map(\.kind)) }
+
+    /// The Ask conversation `record` is in, oldest first (WO-99): its first question and the follow-ups that point to it;
+    /// empty for a record in none.
+    func conversation(of record: DictationRecord) -> [DictationRecord] {
+        guard record.isAsk else { return [] }
+        return AskThreads.conversation(of: record.id, thread: record.askThread, in: records, id: \.id, thread: \.askThread,
+                                       date: \.date)
     }
 
     func update(_ record: DictationRecord) {

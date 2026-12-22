@@ -13,8 +13,17 @@ using TypelessCore;
 
 namespace OpenTypeless.UI;
 
+/// <summary>
+/// Keys &amp; modes (WO-100; it was Shortcut): the dictation key, Ask beside it, the other shortcuts and edit-by-voice on
+/// the left; how it works, Finish and send and the links on the right; then the other modes, Translation (its chord and
+/// language, from Vocabulary &amp; Style) and Live preview (from General), each under whichever column ends higher. Two
+/// columns (WO-101), one on a narrow window. As macOS' <c>ShortcutPage</c>.
+/// </summary>
 public sealed class ShortcutPage : PageBase
 {
+    /// <summary>Translation, kept across renders (its pickers keep their state); taken out of the old columns before each.</summary>
+    private readonly TranslationSection _translation = new();
+    private SheetColumns? _columns;
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HotkeyRecorder _recorder;
     /// <summary>Records the actions' shortcuts; <see cref="_recordingAction"/> says whose.</summary>
@@ -29,7 +38,7 @@ public sealed class ShortcutPage : PageBase
     private DropDownButton? _keyChip;
     private bool _held;
 
-    public ShortcutPage(SettingsWindow window) : base(SettingsPage.Shortcut)
+    public ShortcutPage(SettingsWindow window) : base(SettingsPage.Keys)
     {
         _recorder = new HotkeyRecorder(() => Win32.GetForegroundWindow() == window.Hwnd);
         _recorder.Changed += Render;
@@ -63,6 +72,7 @@ public sealed class ShortcutPage : PageBase
         _actionRecorder.Stop();
         _heldTimer.Stop();
         _settings.PropertyChanged -= OnSettingsChanged;
+        _translation.Close();
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -86,7 +96,9 @@ public sealed class ShortcutPage : PageBase
         {
             Title = L("用语音编辑选中的文字", "Edit selected text by voice"),
             Help = L($"选中任意应用里的文字，按住听写快捷键时再按一下 {key}，说出怎么改（“正式一点”“翻译成英文”“修正语法”），松开后选中的文字就会被替换，可以用撤销恢复。问关于它的问题（“这是什么意思”），答案会显示并复制。没有选中文字时什么都不会改；密码框和终端不会被读取。",
-                     $"Select text in any app, hold the dictation shortcut and press {key} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read."),
+                     $"Select text in any app, hold the dictation shortcut and press {key} too, and say how to change it (“more formal”, “translate to English”, “fix the grammar”): when you let go, the selection is replaced, and Undo brings it back. Ask about it (“what does this mean”) and the answer is shown and copied. Nothing changes when no text is selected; password fields and terminals are never read.")
+                   + "\n\n" + L("想问任何问题（选没选中文字都行），用「提问」，它有自己的按键。",
+                                  "To ask about anything, selected or not, use Ask (its own key)."),
         };
         var enabled = new ToggleSwitch { IsOn = _settings.CommandModeEnabled, OnContent = "", OffContent = "", MinWidth = 0 };
         enabled.Toggled += (_, _) => _settings.CommandModeEnabled = enabled.IsOn;
@@ -135,19 +147,24 @@ public sealed class ShortcutPage : PageBase
     private void Render()
     {
         var hotkey = _settings.Hotkey;
+        // Translation's section stays the same object: out of the old columns before they go.
+        _columns?.Last.Remove(_translation.Section);
         Body.Children.Clear();
         _keyChip = null;
         _held = false;
-        var columns = new SheetColumns();
+        var columns = _columns = new SheetColumns();
 
         // A refused shortcut or a clash: flat banners (a 1 px outline in the warning's colour, no fill) under the section
         // they're about, as macOS' (round 11a: the InfoBar was the loudest thing on the page).
         columns.Left.Add(DictationSection(hotkey));
         if (_recorder.Message is { } message) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, message));
+        // Ask's refusals under the section its row is in (WO-98), the other actions' under theirs.
+        var askRecording = _recordingAction == ShortcutAction.Ask;
+        if (askRecording && _actionRecorder.Message is { } askMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, askMessage));
         var actionShortcuts = ShortcutActions.All.Select(_settings.Shortcut).OfType<Hotkey>().ToList();
         // The AltGr notes only where a layout has AltGr (WO-67: they showed on a US layout, where they're not true).
         columns.Left.Add(ActionsSection(actionShortcuts.Any(shortcut => shortcut.BlocksAltGr) && KeyboardLayouts.AnyHasAltGr()));
-        if (_actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
+        if (!askRecording && _actionRecorder.Message is { } actionMessage) columns.Left.Add(new Banner(Glyphs.Warning, Tint.Orange, actionMessage));
         columns.Left.Add(CommandModeSection());
         if (hotkey.ShadowsCommonShortcut || actionShortcuts.Any(shortcut => shortcut.ShadowsCommonShortcut))
         {
@@ -158,7 +175,28 @@ public sealed class ShortcutPage : PageBase
         columns.Right.Add(UsageSection(hotkey));
         columns.Right.Add(SendSection());
         columns.Right.Add(LinksSection());
+        // The other modes (WO-100): under whichever column ends higher, last in one column.
+        columns.Last.Add(_translation.Section);
+        columns.Last.Add(LivePreviewSection());
         UseColumns(columns);
+    }
+
+    /// <summary>
+    /// Live preview, a mode (WO-100; it was under General's While recording): the words in the capsule as you speak, from
+    /// Windows speech recognition. As macOS' <c>livePreviewSection</c>.
+    /// </summary>
+    private CardSection LivePreviewSection()
+    {
+        var section = new CardSection { Title = L("实时预览", "Live preview") };
+        section.Body.Add(new CardRow
+        {
+            Glyph = Glyphs.Eye, Title = L("实时预览（测试版）", "Live preview (beta)"),
+            Subtitle = L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
+            Help = L("说话时在录音条上方显示识别到的文字，由 Windows 语音识别提供：需要安装对应语言的语音包，并在「隐私和安全性 → 语音」里打开在线语音识别（语音会发送给微软识别），它使用默认麦克风。只是预览：插入的文字仍然来自语音转文字服务商。",
+                     "Shows what you're saying above the capsule as you talk, recognised by Windows speech recognition. It needs the language's speech pack and online speech recognition on under Privacy & security → Speech (your voice is then sent to Microsoft to recognise), and listens to the default microphone. Only a preview: the inserted text still comes from your speech-to-text provider."),
+            Trailing = GeneralPage.Toggle(_settings.LivePreview, on => _settings.LivePreview = on),
+        });
+        return section;
     }
 
     /// <summary>
@@ -199,6 +237,9 @@ public sealed class ShortcutPage : PageBase
         section.Body.Add(ShortcutRow(L("开始听写", "Start dictating"), null, null, links, true,
                                      recording ? RecordingChip() : KeyMenu(hotkey)));
         section.Body.Add(new CardRow { Title = L("常用按键", "Common keys"), Trailing = PresetPicker(hotkey) });
+        // Ask is a mode beside dictation (WO-98), not one of the More shortcuts: its key and what it does, after the
+        // dictation key's own rows.
+        section.Body.Add(ActionRow(ShortcutAction.Ask));
         return section;
     }
 
@@ -291,7 +332,8 @@ public sealed class ShortcutPage : PageBase
             Help = L("在两次听写之间按下时生效。可以是 Ctrl / Alt / Shift / Win 组合键（如 Alt + Shift + Z），也可以是 F1–F24。",
                      "They work between dictations. Use a combination with Ctrl / Alt / Shift / Win (Alt + Shift + Z…) or F1–F24."),
         };
-        foreach (var action in ShortcutActions.All) actions.Body.Add(ActionRow(action));
+        // Every action but Ask, which is a mode of its own beside Start dictating (WO-98).
+        foreach (var action in ShortcutActions.All.Where(action => action != ShortcutAction.Ask)) actions.Body.Add(ActionRow(action));
         if (blocksAltGr)
         {
             actions.Body.Add(new CardRow

@@ -6,10 +6,15 @@ import SwiftUI
 import TypelessCore
 import UniformTypeIdentifiers
 
-// MARK: - General
+// MARK: - Recording & text, General
 
+/// Two pages (WO-100; one General page before): Recording & text, what dictation needs, the microphone, how it behaves
+/// while you talk and how text goes in; and General, the app itself. As Windows' `GeneralPage`.
 struct GeneralPage: View {
+    enum Part { case recording, general }
+
     @ObservedObject var settings: AppSettings
+    let part: Part
     @ObservedObject private var permissions = PermissionsMonitor.shared
     /// The microphones and the login item, read off the main thread (see `SystemStatus`). Not `@State` initialised
     /// from CoreAudio and the login-item service: that ran every time the page was rebuilt, on every click.
@@ -23,21 +28,31 @@ struct GeneralPage: View {
     private var defaultMicrophone: Microphone? { status.snapshot.defaultMicrophone }
 
     var body: some View {
-        // Round 11: a quiet sheet in two columns on a wide window (left: what dictation needs and where text goes; right:
-        // the microphone and how it behaves while you talk), one column below `Sheet.twoColumnsFrom`, left first. The app
-        // itself (Settings file, Updates) closes the page: under whichever column ends higher, which keeps the columns'
-        // ends together (WO-54: they ended 100 pt apart), and last in one column. About is in the sidebar's foot since 3.0.
-        PageScaffold(page: .general, wide: true) {
-            SheetColumns {
-                permissionsSection
-                insertingSection
-            } right: {
-                microphoneSection
-                recordingSection
-                preferencesSection
-            } last: {
-                SettingsFileSection(settings: settings)
-                UpdatesSection(settings: settings)
+        // Round 11: a quiet sheet in two columns on a wide window, one column below `Sheet.twoColumnsFrom`, left first
+        // (WO-101: both pages' halves are peers). Recording & text: what dictation needs and where text goes, then the
+        // microphone and how it behaves while you talk. General: the preferences, then the settings file and updates.
+        // About is in the sidebar's foot since 3.0.
+        Group {
+            switch part {
+            case .recording:
+                PageScaffold(page: .recording, wide: true) {
+                    SheetColumns {
+                        permissionsSection
+                        insertingSection
+                    } right: {
+                        microphoneSection
+                        recordingSection
+                    }
+                }
+            case .general:
+                PageScaffold(page: .general, wide: true) {
+                    SheetColumns {
+                        preferencesSection
+                    } right: {
+                        SettingsFileSection(settings: settings)
+                        UpdatesSection(settings: settings)
+                    }
+                }
             }
         }
         .onAppear { status.setWatching(true) }
@@ -116,12 +131,6 @@ struct GeneralPage: View {
                     ForEach(OtherAudio.choices(canPause: OutputMute.canPause), id: \.self) { Text($0.title).tag($0) }
                 }
             }
-            CardDivider()
-            CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
-                    subtitle: L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
-                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
-                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
-                    isOn: $settings.livePreview)
             CardDivider()
             // Where the capsule sits, as a pop-up of its three places (round 11; round 9 drew them as pictures).
             CardRow(icon: "rectangle.bottomthird.inset.filled", title: L("录音条位置", "Capsule position"),
@@ -288,6 +297,21 @@ struct GeneralPage: View {
 
 /// The update status and the one action that fits it beside the automatic-check switch, what's new when there is an
 /// update, and diagnostics.
+/// Live preview, a mode beside the others on Keys & modes (WO-100; it was under General › While recording).
+struct LivePreviewSection: View {
+    @ObservedObject var settings: AppSettings
+
+    var body: some View {
+        CardSection(title: L("实时预览", "Live preview")) {
+            CardRow(icon: "eye", title: L("实时预览（测试版）", "Live preview (beta)"),
+                    subtitle: L("说话时在录音条里显示识别到的文字", "Show words in the capsule as you speak"),
+                    help: L("说话时在录音条上方显示识别到的文字，由这台 Mac 本地识别。只是预览：插入的文字仍然来自语音转文字服务商。第一次使用会下载对应语言的语音模型。",
+                            "Shows what you're saying above the capsule as you talk, recognised on this Mac. Only a preview: the inserted text still comes from your speech-to-text provider. The first time, macOS downloads a speech model for your language."),
+                    isOn: $settings.livePreview)
+        }
+    }
+}
+
 private struct UpdatesSection: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var updater = Updater.shared

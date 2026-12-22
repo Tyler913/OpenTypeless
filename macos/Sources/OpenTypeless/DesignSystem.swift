@@ -98,6 +98,8 @@ enum Hue {
     static let apps: UInt32 = 0x8A55D6 // token: hue.apps
     static let providers: UInt32 = 0x2A8055 // token: hue.providers
     static let models: UInt32 = 0x2D6CD8 // token: hue.models
+    /// Recording & text (WO-100): a magenta well clear of amber and crimson.
+    static let recording: UInt32 = 0xA2479B // token: hue.recording
 
     /// The muted hues of a provider's or an app's `Monogram`, by `Monogram.hue(for:)`. The same rules as the page hues.
     static let monogram1: UInt32 = 0x3A76BC // token: monogram.1
@@ -123,6 +125,7 @@ enum HueGlyph {
     static let apps: UInt32 = 0xB493E5 // token: hue.apps.dark
     static let providers: UInt32 = 0x3CB779 // token: hue.providers.dark
     static let models: UInt32 = 0x7FA3E1 // token: hue.models.dark
+    static let recording: UInt32 = 0xD58ACF // token: hue.recording.dark
 
     /// A page hue's lifted twin; a colour that isn't a page hue is its own.
     static func dark(_ hue: UInt32) -> UInt32 {
@@ -134,6 +137,7 @@ enum HueGlyph {
         case Hue.apps: return apps
         case Hue.providers: return providers
         case Hue.models: return models
+        case Hue.recording: return recording
         default: return hue
         }
     }
@@ -196,6 +200,12 @@ enum Sheet {
     static let twoColumnsFrom: CGFloat = 820 // metric: sheet.twoColumnsFrom
     static let gutter: CGFloat = 24 // metric: sheet.gutter
     static let singleColumnMax: CGFloat = 680 // metric: sheet.singleColumnMax
+    /// A page laid out in one column (WO-101, `PageLayout.single`): at most this wide, centred in the frame, its bounded
+    /// lists at full width. A two-column page below `twoColumnsFrom` keeps `singleColumnMax`.
+    static let singlePageMax: CGFloat = 720 // metric: sheet.singlePageMax
+    /// The most a two-column page's taller column may be of its shorter at the size the window opens at (WO-101,
+    /// check_snapshots.py's layout check). As Windows.
+    static let columnRatioMax: CGFloat = 2.5
     /// The title: 8 under the toolbar, 28 above the first section. Sections are 24 apart in a column (`Space.xl`).
     static let titleTop: CGFloat = 12 // metric: sheet.titleTop
     static let titleBottom: CGFloat = 24 // metric: sheet.titleBottom
@@ -652,6 +662,19 @@ extension EnvironmentValues {
         get { self[SettingsCardsKey.self] }
         set { self[SettingsCardsKey.self] = newValue }
     }
+}
+
+extension EnvironmentValues {
+    /// True on a page of one column (WO-101, `SettingsPage.Layout.single`; `PageScaffold` sets it): its `SheetColumns`
+    /// lay their sections one under the other at the page's full width, never in two columns.
+    var sheetSingleColumn: Bool {
+        get { self[SheetSingleColumnKey.self] }
+        set { self[SheetSingleColumnKey.self] = newValue }
+    }
+}
+
+private struct SheetSingleColumnKey: EnvironmentKey {
+    static let defaultValue = false
 }
 
 private struct SettingsCardsKey: EnvironmentKey {
@@ -1767,6 +1790,8 @@ struct SheetColumns<Left: View, Right: View, Last: View>: View {
     @ViewBuilder var left: Left
     @ViewBuilder var right: Right
     @ViewBuilder var last: Last
+    /// On a page of one column (WO-101): one under the other at the full width.
+    @Environment(\.sheetSingleColumn) private var single
 
     init(@ViewBuilder left: () -> Left, @ViewBuilder right: () -> Right, @ViewBuilder last: () -> Last) {
         self.left = left()
@@ -1775,7 +1800,7 @@ struct SheetColumns<Left: View, Right: View, Last: View>: View {
     }
 
     var body: some View {
-        SheetColumnsLayout {
+        SheetColumnsLayout(single: single) {
             VStack(alignment: .leading, spacing: Space.xl) { left }
             VStack(alignment: .leading, spacing: Space.xl) { right }
             // A subview each, so each can go under the column that ends higher.
@@ -1795,8 +1820,17 @@ extension SheetColumns where Last == EmptyView {
 /// column that ends higher when two stand (`ColumnBalance`), after the right one in one column. An empty one takes no
 /// room and no gap.
 struct SheetColumnsLayout: Layout {
+    /// A page of one column's (WO-101): one column at the full width offered.
+    var single = false
+
+    /// The two columns' heights as last placed side by side (closing sections included), or nil when no placing since the
+    /// snapshots reset it was side by side. The snapshots write them to layout.txt (WO-101), where check_snapshots.py fails a two-column page whose
+    /// taller column is over `Sheet.columnRatioMax` its shorter. Only kept in the snapshots.
+    nonisolated(unsafe) static var lastPlaced: (left: CGFloat, right: CGFloat)?
+
     /// The width of one column and whether the two stand side by side, for a width offered.
-    static func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
+    func columns(for width: CGFloat) -> (width: CGFloat, sideBySide: Bool) {
+        if single { return (width, false) }
         if width >= Sheet.twoColumnsFrom { return ((width - Sheet.gutter) / 2, true) }
         return (min(width, Sheet.singleColumnMax), false)
     }
@@ -1812,7 +1846,7 @@ struct SheetColumnsLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let offered = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Sheet.columnMax
-        let (column, sideBySide) = Self.columns(for: offered)
+        let (column, sideBySide) = columns(for: offered)
         let heights = subviews.map { $0.sizeThatFits(ProposedViewSize(width: column, height: nil)).height }
         let height: CGFloat
         if sideBySide {
@@ -1827,10 +1861,16 @@ struct SheetColumnsLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (column, sideBySide) = Self.columns(for: bounds.width)
+        let (column, sideBySide) = columns(for: bounds.width)
         let size = ProposedViewSize(width: column, height: nil)
         let heights = subviews.map { $0.sizeThatFits(size).height }
         let lanes = sideBySide ? Self.lanes(heights) : Array(repeating: 0, count: subviews.count)
+        // Kept only from a side-by-side placing: another sheet in one column (a narrower pass, a sheet elsewhere in the
+        // window) placed after the page's two columns must not wipe them (the snapshots reset this before each picture).
+        if UISnapshots.active, sideBySide {
+            Self.lastPlaced = (stacked(zip(heights, lanes).filter { $0.1 == 0 }.map(\.0)),
+                               stacked(zip(heights, lanes).filter { $0.1 == 1 }.map(\.0)))
+        }
         // Where the next subview goes in each column: one column uses the first.
         var y: [CGFloat] = [bounds.minY, bounds.minY]
         for (index, subview) in subviews.enumerated() {

@@ -219,6 +219,79 @@ public sealed record AskTurn(
     [property: System.Text.Json.Serialization.JsonPropertyName("question")] string Question,
     [property: System.Text.Json.Serialization.JsonPropertyName("answer")] string Answer);
 
+/// <summary>
+/// The questions asked one after another while the Ask card showed (WO-88): the first question's History ID names the
+/// conversation, and a follow-up carries its <see cref="Turns"/>. What becomes of it when a question ends (WO-96) is
+/// <see cref="After"/>: only an answer moves it on, and only a card closed for good, or a dictation that isn't a question,
+/// ends it. A follow-up that ends with no question (too short, nothing heard, Esc, a selection too long, no answer) leaves
+/// it as it was, and the card comes back with the answer it showed. The same as the macOS app's, with shared cases in
+/// <c>testdata/ask-followup-cases.json</c>.
+/// </summary>
+/// <param name="Turns">What a follow-up carries (see <see cref="AskCommand.EarlierTurns"/>): the newest few.</param>
+/// <param name="Answered">How many questions have been answered in it, all of them (<see cref="Turns"/> keeps only the newest).</param>
+public sealed record AskConversation(string FirstId, string FirstQuestion, IReadOnlyList<AskTurn> Turns, int Answered)
+{
+    /// <summary>How a question (or whatever started while the card showed) ended.</summary>
+    public enum Outcome
+    {
+        /// <summary>An answer came back and shows on the card.</summary>
+        Answered,
+        /// <summary>Let go of too soon: an accidental tap.</summary>
+        TooShort,
+        /// <summary>Nothing was heard.</summary>
+        Empty,
+        /// <summary>Esc, while recording or waiting.</summary>
+        Cancelled,
+        /// <summary>The selection it was about is too long to send.</summary>
+        SelectionTooLong,
+        /// <summary>The transcription or the request failed, or the model gave no answer.</summary>
+        Failed,
+        /// <summary>The card went: ✕, Esc on the card, Insert, Copy, Open in Scratchpad, the idle clock, a key or a click elsewhere.</summary>
+        CardClosed,
+        /// <summary>A dictation that isn't a question started.</summary>
+        OtherDictation,
+    }
+
+    /// <summary>The number of the question a follow-up asks now: "Following up · question 2" (WO-96).</summary>
+    public int NextQuestionNumber => Answered + 1;
+
+    /// <summary>Whether the card comes back as it was when a follow-up ends with <paramref name="outcome"/>: every way of ending with no answer.</summary>
+    public static bool RestoresCard(Outcome outcome) =>
+        outcome is Outcome.TooShort or Outcome.Empty or Outcome.Cancelled or Outcome.SelectionTooLong or Outcome.Failed;
+
+    /// <summary>
+    /// The conversation once the question asked in <paramref name="conversation"/> (null for one of its own) ends with
+    /// <paramref name="outcome"/>; <paramref name="answered"/> is that question's History ID, its text and its answer, for
+    /// <see cref="Outcome.Answered"/> only.
+    /// </summary>
+    public static AskConversation? After(Outcome outcome, AskConversation? conversation,
+                                         (string Id, string Question, string Answer)? answered = null)
+    {
+        switch (outcome)
+        {
+            case Outcome.Answered:
+                if (answered is not { } turn) return conversation;
+                var asked = new AskTurn(turn.Question, turn.Answer);
+                return conversation is null
+                    ? new AskConversation(turn.Id, turn.Question, AskCommand.EarlierTurns([asked]), 1)
+                    : new AskConversation(conversation.FirstId, conversation.FirstQuestion,
+                                          AskCommand.EarlierTurns([.. conversation.Turns, asked]), conversation.Answered + 1);
+            case Outcome.CardClosed:
+            case Outcome.OtherDictation:
+                return null;
+            default:
+                return conversation;
+        }
+    }
+
+    /// <summary>Equal when every field is, the turns compared one by one (for the shared cases).</summary>
+    public bool Equals(AskConversation? other) =>
+        other is not null && FirstId == other.FirstId && FirstQuestion == other.FirstQuestion && Answered == other.Answered
+        && Turns.SequenceEqual(other.Turns);
+
+    public override int GetHashCode() => HashCode.Combine(FirstId, FirstQuestion, Answered, Turns.Count);
+}
+
 public static class AskChecks
 {
     /// <summary>The longest answer, in words, unless a case allows more (<see cref="PolishCase.MaxWords"/>): the prompt asks for about 60.</summary>

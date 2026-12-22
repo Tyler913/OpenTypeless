@@ -5,91 +5,91 @@
       "name": "A prefix of a row's title",
       "query": "mic",
       "language": "en",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "Upper case is the same",
       "query": "MIC",
       "language": "en",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "Full-width letters are the same",
       "query": "ｍｉｃ",
       "language": "en",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "The search picture's query in German",
       "query": "Mik",
       "language": "de",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "The search picture's query in French",
       "query": "Mic",
       "language": "fr",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 5
     },
     {
       "name": "A CJK substring",
       "query": "剪贴",
       "language": "zh",
-      "first": "general/Inserting text/Restore clipboard",
+      "first": "recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "A CJK prefix in Chinese",
       "query": "麦克",
       "language": "zh",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "Katakana in Japanese",
       "query": "マイ",
       "language": "ja",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "Hangul in Korean",
       "query": "마이",
       "language": "ko",
-      "first": "general/Permissions/Microphone",
+      "first": "recording/Permissions/Microphone",
       "count": 4
     },
     {
       "name": "A word inside a title",
       "query": "clipboard",
       "language": "en",
-      "first": "general/Inserting text/Restore clipboard",
+      "first": "recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An English word in the German UI",
       "query": "clipboard",
       "language": "de",
-      "first": "general/Inserting text/Restore clipboard",
+      "first": "recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An English word in the Chinese UI",
       "query": "clipboard",
       "language": "zh",
-      "first": "general/Inserting text/Restore clipboard",
+      "first": "recording/Inserting text/Restore clipboard",
       "count": 1
     },
     {
       "name": "An accented French title without its accent",
       "query": "peripherique",
       "language": "fr",
-      "first": "general/Microphone/Input device",
+      "first": "recording/Microphone/Input device",
       "count": 1
     },
     {
@@ -103,14 +103,14 @@
       "name": "An extra word",
       "query": "hotkey",
       "language": "en",
-      "first": "shortcut/Dictation shortcut",
+      "first": "keys/Dictation shortcut",
       "count": 2
     },
     {
       "name": "A Chinese extra word",
       "query": "热键",
       "language": "zh",
-      "first": "shortcut/Dictation shortcut",
+      "first": "keys/Dictation shortcut",
       "count": 1
     },
     {
@@ -124,7 +124,7 @@
       "name": "A page by an extra word",
       "query": "api key",
       "language": "en",
-      "first": "providers",
+      "first": "ai",
       "count": 1
     },
     {
@@ -145,7 +145,7 @@
       "name": "A section in Japanese",
       "query": "スニペ",
       "language": "ja",
-      "first": "style/Snippets",
+      "first": "words/Snippets",
       "count": 1
     },
     {
@@ -167,7 +167,7 @@
       "query": "accessibility",
       "language": "en",
       "platform": "macOS",
-      "first": "general/Permissions/Accessibility",
+      "first": "recording/Permissions/Accessibility",
       "count": 1
     },
     {
@@ -175,7 +175,7 @@
       "query": "accessibility",
       "language": "en",
       "platform": "windows",
-      "first": "general/Permissions/Keyboard & paste",
+      "first": "recording/Permissions/Keyboard & paste",
       "count": 1
     },
     {
@@ -183,7 +183,7 @@
       "query": "press enter",
       "language": "en",
       "platform": "macOS",
-      "first": "general/Inserting text/Press Return after inserting",
+      "first": "recording/Inserting text/Press Return after inserting",
       "count": 1
     },
     {
@@ -191,21 +191,21 @@
       "query": "press enter",
       "language": "en",
       "platform": "windows",
-      "first": "general/Inserting text/Press Enter after inserting",
+      "first": "recording/Inserting text/Press Enter after inserting",
       "count": 1
     },
     {
       "name": "The Engine row, on both platforms since WO-29",
       "query": "engine",
       "language": "en",
-      "first": "models/Speech to text/Engine",
+      "first": "ai/Speech to text/Engine",
       "count": 1
     },
     {
       "name": "The Fallbacks groups' headers (WO-29; Clean-up's since round 9; \"More options\" since round 11), Speech to text's first",
       "query": "fallbacks",
       "language": "en",
-      "first": "models/Speech to text/More options",
+      "first": "ai/Speech to text/More options",
       "count": 2
     },
     {
@@ -230,11 +230,123 @@
       "count": 0
     },
     {
+      "name": "Ask is found on Home's Modes and beside Start dictating (WO-98)",
+      "query": "ask",
+      "language": "en",
+      "first": "home/Modes/Ask",
+      "minCount": 2
+    },
+    {
+      "name": "Ask in Chinese",
+      "query": "提问",
+      "language": "zh",
+      "first": "home/Modes/Ask",
+      "count": 2
+    },
+    {
       "name": "More than eight matches stop at eight",
       "query": "s",
       "language": "en",
-      "first": "general/Inserting text/Save to Scratchpad when there's nowhere to type",
+      "first": "keys/Dictation shortcut/Start dictating",
       "count": 8
+    },
+    {
+      "name": "The old Shortcut page's name lands on Keys & modes",
+      "query": "shortcut",
+      "language": "en",
+      "first": "keys/Dictation shortcut",
+      "count": 4
+    },
+    {
+      "name": "The old Shortcut page's name in Chinese",
+      "query": "快捷键",
+      "language": "zh",
+      "first": "keys/Dictation shortcut",
+      "count": 3
+    },
+    {
+      "name": "The old Models page's name lands on AI providers",
+      "query": "models",
+      "language": "en",
+      "first": "ai",
+      "count": 1
+    },
+    {
+      "name": "The old Providers page's name lands on AI providers",
+      "query": "providers",
+      "language": "en",
+      "first": "ai/Your providers",
+      "count": 2
+    },
+    {
+      "name": "The old Vocabulary & Style page's name lands on Words, then Style",
+      "query": "Vocabulary & Style",
+      "language": "en",
+      "first": "words",
+      "count": 2
+    },
+    {
+      "name": "The old Vocabulary & Style page's name in Chinese",
+      "query": "词汇与风格",
+      "language": "zh",
+      "first": "words",
+      "count": 2
+    },
+    {
+      "name": "Live preview moved to Keys & modes",
+      "query": "live preview",
+      "language": "en",
+      "first": "keys/Live preview/Live preview (beta)",
+      "count": 3
+    },
+    {
+      "name": "Translation moved to Keys & modes",
+      "query": "translation mode",
+      "language": "en",
+      "first": "keys/Translation/Translation mode",
+      "count": 1
+    },
+    {
+      "name": "Permissions moved to Recording & text",
+      "query": "permissions",
+      "language": "en",
+      "first": "recording/Permissions",
+      "count": 2
+    },
+    {
+      "name": "Spending is on AI providers",
+      "query": "spending",
+      "language": "en",
+      "first": "ai/Spending/Monthly spending limit",
+      "count": 2
+    },
+    {
+      "name": "Strength has one home, Style",
+      "query": "strength",
+      "language": "en",
+      "first": "style/AI clean-up",
+      "count": 1
+    },
+    {
+      "name": "A new page by its name",
+      "query": "keys & modes",
+      "language": "en",
+      "first": "keys",
+      "count": 1
+    },
+    {
+      "name": "AI providers by its name",
+      "query": "AI providers",
+      "language": "en",
+      "first": "ai",
+      "count": 1
+    },
+    {
+      "name": "Add a provider is a section of AI providers",
+      "query": "add a provider",
+      "language": "en",
+      "first": "ai/Add a provider",
+      "count": 1
     }
   ]
 }

@@ -291,3 +291,28 @@ cost about twice as much at release (a cancelled request isn't in Spend). Both a
 length, VocabularyEntry.isPair, the Home heatmap's first-run caption (never set), and on Windows a settings row's
 Below slot, Brand.OnInkBrush, UndoFootModel.CurrentId and TranscriptionLatency's delay getters. A sweep by name over
 both apps found no more; design tokens that only one place reads stay, since both apps pin the same set.
+
+## 3.15.0: Judge 15b batches A, B and C
+
+Tyler (Dec 22): keep the loop going, batch changes into fewer CI runs. Judge 15b scored 3.13.2 at macOS 8.79 / Windows 8.63
+(`reviews/round-15b-judge.md`, orders in `work-orders/round-17.md`, batches A–D).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-95 | A long dictation's extra (race) requests are billed, cancelled or unused alike, so Spend, Home's month and the limit count them; at most 4 extra requests at once; early clean-up's request keys built off the main/UI thread; History timing shows "extra requests: N". Shared `testdata/race-billing-cases.json` | fix |
+| WO-96 | Pressing Ask for a follow-up keeps the card ("Listening…", earlier answer dimmed); a follow-up that ends without an answer brings the card back as it was; "Following up · question N"; `hud-answer-followup-listening.png` | UI fix |
+| WO-97 | History Copy / ⌘C on a question copies the answer; footer "6 dictations · 1 question"; the follow-up chip selects the first question; Windows chip cut emoji-safe; Windows Get started ring has a track; snippet previews never cut inside a `{token}`; Variables list inserts at the caret | UI fix |
+
+| WO-98 | Each setting has one home: clean-up strength only on Vocabulary & Style (Models links to it); the modes are one family on Home (Dictate, Ask, Edit selection, Translate, Live preview, Learn style, each with "›" to its settings); Ask tile in the popover/tray; Ask moved next to the dictation shortcut; Home's "How it works" shown once as one line after the first dictation | UI |
+| WO-99 | History: filter chips by kind (All · Dictations · Questions · Edits · Translations · Files) with counts, Ask conversations shown as one thread under the answer, the page uses the window's width above 1300 pt; `history-conversation-en.png`, `history-filter-questions-en.png` | UI |
+
+Batches A and B ship together in one CI run (Tyler asked for fewer, bigger runs). Race-billing tests were made
+independent of runner speed after the first CI run (macOS x64 freezes ~28 s; the tests now count requests, not seconds).
+
+| WO-100 | Sidebar regrouped: Home, History · Dictation (Keys & modes, Recording & text, Words, Style, Apps) · AI (AI providers = Providers + Models + Spending) · App (General); every setting keeps one home; old links, deep links, search titles, Fix buttons and notifications land on the new pages (`testdata/settings-page-cases.json`) | UI |
+| WO-101 | Two columns only where the halves are peers (Keys & modes, Recording & text, General); Words, Style, Apps and AI providers are one centred column; CI checks column balance from `layout.txt` | UI/CI |
+
+3.14.0 never merged on its own: its PR's macOS arm64 job got no GitHub runner twice, so batch C joined it and the
+three batches ship as one release.
+
+Version: **3.15.0** (UI regrouping, fixes).

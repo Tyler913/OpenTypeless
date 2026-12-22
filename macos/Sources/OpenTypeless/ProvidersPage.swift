@@ -8,78 +8,140 @@ import UniformTypeIdentifiers
 
 // MARK: - Providers
 
-/// Your providers as a quiet sheet (round 11 §4): a list of rows, one per provider (its mark, its name, what it's used for
-/// under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a row opens in place to its
-/// key, its address and Test. The cloud providers set up (OpenRouter first, the one we recommend, then every one in use
-/// or with a key or address of its own), then those on this computer or your own server with on-device recognition and
-/// the local ones to add, then the rest under Add a provider, a row each with Add. Add provider at the title's end has
-/// the same.
+/// What the providers part of AI providers keeps while the page is open (WO-100: held by `AIProvidersPage`, so Add
+/// provider at the page's title and the list share it): the rows open, the providers shown since the page opened, so a
+/// provider whose key was just cleared doesn't vanish under the pointer, and the one just added, whose key field takes the
+/// focus as its row opens.
+final class ProvidersModel: ObservableObject {
+    @Published var expanded: Set<ProviderID> = []
+    @Published var shown: Set<ProviderID> = []
+    @Published var justAdded: ProviderID?
+
+    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those
+    /// just removed whose Undo still stands, in their place.
+    func listed(_ settings: AppSettings) -> [ProviderID] {
+        ProviderID.allCases.filter {
+            $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) || settings.isPendingRemoval($0)
+                || UISnapshots.removedProvider == $0
+        }
+    }
+
+    /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
+    func available(_ settings: AppSettings) -> [ProviderID] {
+        let listed = listed(settings)
+        return ProviderGroup.allCases.flatMap { group in
+            ProviderID.allCases.filter { $0.group == group && !listed.contains($0) }
+        }
+    }
+
+    func add(_ id: ProviderID, settings: AppSettings) {
+        settings.addProvider(id)
+        shown.insert(id)
+        expanded.insert(id)
+        justAdded = id
+    }
+}
+
+/// Add provider at AI providers' title (round 11 §1: the page's one quiet action): the providers not on the page yet, by
+/// what they do. Nothing when every one is.
+struct ProvidersAddMenu: View {
+    @ObservedObject var settings: AppSettings
+    @ObservedObject var model: ProvidersModel
+
+    var body: some View {
+        let available = model.available(settings)
+        if !available.isEmpty {
+            Menu {
+                ForEach(ProviderGroup.allCases, id: \.self) { group in
+                    let ids = available.filter { $0.group == group }
+                    if !ids.isEmpty {
+                        Section(group.title) {
+                            ForEach(ids) { id in
+                                Button(id.displayName) { model.add(id, settings: settings) }
+                            }
+                        }
+                    }
+                }
+            } label: {
+                Label(L("添加服务商", "Add provider"), systemImage: "plus")
+            }
+            .menuStyle(.button)
+            .buttonStyle(SheetButtonStyle())
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+}
+
+/// Your providers, the providers part of AI providers (WO-100; its own page before), in one column (round 11 §4): a list
+/// of rows, one per provider (its mark, its name, what it's used for under it, and where it stands at the end: Key …a1b2,
+/// Add key, Recommended or Failing); a row opens in place to its key, its address and Test. The cloud providers set up
+/// (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
+/// this computer or your own server with on-device recognition and the local ones to add, then the rest under Add a
+/// provider, a row each with Add. Add provider at the page's title has the same (`ProvidersAddMenu`).
 struct ProvidersPage: View {
     @ObservedObject var settings: AppSettings
     @ObservedObject var navigation: SettingsNavigation
-    @State private var expanded: Set<ProviderID> = []
-    /// Shown since the page opened, so a provider whose key was just cleared doesn't vanish under the pointer.
-    @State private var shown: Set<ProviderID> = []
-    /// The provider just added, whose key field takes the focus as its row opens.
-    @State private var justAdded: ProviderID?
+    @ObservedObject var model: ProvidersModel
     /// ⌘Z on the page brings back the provider removed last (WO-79).
     @StateObject private var undoKeys = PageUndoKeys()
 
+    /// The page's "?" (AI providers takes it).
+    static var help: String {
+        L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
+          "Add API keys. Speech to text and clean-up can use different providers.")
+            + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
+                          "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
+            + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
+                          "Keys stay on this Mac, in a file only your account can read.")
+    }
+
     var body: some View {
-        PageScaffold(page: .providers,
-                     help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
-                             "Add API keys. Speech to text and clean-up can use different providers.")
-                         + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
-                                       "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
-                         + "\n\n" + L("Key 只保存在这台 Mac 上，存放在只有你的账户能读取的文件里。",
-                                       "Keys stay on this Mac, in a file only your account can read."),
-                     wide: true) {
-            if !available.isEmpty { addMenu }
-        } content: {
-            // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right.
-            SheetColumns {
-                // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so
-                // the page keeps its proportions however many providers there are. Yours open in place: room for one open.
-                CardSection(title: Self.yourProvidersTitle) {
-                    BoundedList(items: listed.filter { $0.group != .local }, searchPrompt: Self.searchPrompt,
-                                searchKey: Self.searchText, maxHeight: BoundedListMetrics.tallMaxHeight,
-                                reveal: justAdded?.id) { id in
-                        providerRow(id)
-                    }
+        let listed = model.listed(settings)
+        let available = model.available(settings)
+        VStack(alignment: .leading, spacing: Space.xl) {
+            // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so
+            // the page keeps its proportions however many providers there are. Yours open in place: room for one open.
+            CardSection(title: Self.yourProvidersTitle) {
+                BoundedList(items: listed.filter { $0.group != .local }, searchPrompt: Self.searchPrompt,
+                            searchKey: Self.searchText, maxHeight: BoundedListMetrics.tallMaxHeight,
+                            reveal: model.justAdded?.id) { id in
+                    providerRow(id)
                 }
-                // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
-                // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
-                CardSection(title: ProviderGroup.local.title) {
-                    OnDeviceRow(settings: settings, navigation: navigation)
-                    let local = listed.filter { $0.group == .local }
-                    if !local.isEmpty {
-                        CardDivider()
-                        rows(local)
-                    }
-                    addRows(available.filter { $0.group == .local }, afterFirst: true)
+            }
+            // On this computer or your own server: on-device recognition, the local providers set up, then the local ones
+            // not set up yet, a row each with Add (round 11a N2: local is its own section, Add rows included).
+            CardSection(title: ProviderGroup.local.title) {
+                OnDeviceRow(settings: settings, navigation: navigation)
+                let local = listed.filter { $0.group == .local }
+                if !local.isEmpty {
+                    CardDivider()
+                    rows(local)
                 }
-            } right: {
-                // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
-                let cloud = available.filter { $0.group != .local }
-                if !cloud.isEmpty {
-                    CardSection(title: UiLines.addProvider) {
-                        BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
-                            AddProviderRow(id: id) { add(id) }
-                        }
+                addRows(available.filter { $0.group == .local }, afterFirst: true)
+            }
+            // The cloud providers not set up yet, a row each with Add, in the Add menu's order; what each does under its name.
+            let cloud = available.filter { $0.group != .local }
+            if !cloud.isEmpty {
+                CardSection(title: UiLines.addProvider) {
+                    BoundedList(items: cloud, searchPrompt: Self.searchPrompt, searchKey: Self.searchText) { id in
+                        AddProviderRow(id: id) { model.add(id, settings: settings) }
                     }
                 }
             }
         }
         .onAppear {
             // The crowded snapshot (WO-51) lists more as if they'd been added; nothing is saved.
-            shown = Set(ProviderID.allCases.filter(settings.isSetUp)).union(UISnapshots.crowdedProviders)
+            model.shown = Set(ProviderID.allCases.filter(settings.isSetUp)).union(UISnapshots.crowdedProviders)
             // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
-            expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
+            model.expanded = Set([settings.sttProvider, settings.polishProvider].filter { settings.isInUse($0) && !settings.isConfigured($0) })
             openForLanding()
+            let appSettings = self.settings
+            let providers = self.model
             undoKeys.undo = {
-                guard let id = self.settings.newestPendingRemoval else { return false }
-                self.settings.undoRemoval(id)
-                self.shown.insert(id)
+                guard let id = appSettings.newestPendingRemoval else { return false }
+                appSettings.undoRemoval(id)
+                providers.shown.insert(id)
                 return true
             }
         }
@@ -112,20 +174,20 @@ struct ProvidersPage: View {
         if settings.isPendingRemoval(id) || UISnapshots.removedProvider == id {
             RemovedProviderRow(id: id) {
                 settings.undoRemoval(id)
-                shown.insert(id)
+                model.shown.insert(id)
             }
             .id(id.id)
         } else {
             ProviderRow(settings: settings, id: id, expanded: Binding(
-                get: { expanded.contains(id) },
-                set: { if $0 { expanded.insert(id) } else { expanded.remove(id) } }
-            ), focusKey: justAdded == id, onRemove: {
+                get: { model.expanded.contains(id) },
+                set: { if $0 { model.expanded.insert(id) } else { model.expanded.remove(id) } }
+            ), focusKey: model.justAdded == id, onRemove: {
                 // Stays open, so Undo brings it back as it was.
-                shown.remove(id)
-                if justAdded == id { justAdded = nil }
+                model.shown.remove(id)
+                if model.justAdded == id { model.justAdded = nil }
                 UndoNotes.announce(RemovedProviderRow.text(id))
             })
-            // Home's Fix and the Models page's Add key land on a provider's row by this identity (`SetupIssue`).
+            // Home's Fix and the clean-up step's Add key land on a provider's row by this identity (`SetupIssue`).
             .id(id.id)
         }
     }
@@ -134,60 +196,16 @@ struct ProvidersPage: View {
     @ViewBuilder private func addRows(_ ids: [ProviderID], afterFirst: Bool) -> some View {
         ForEach(Array(ids.enumerated()), id: \.element) { index, id in
             if index > 0 || afterFirst { CardDivider() }
-            AddProviderRow(id: id) { add(id) }
+            AddProviderRow(id: id) { model.add(id, settings: settings) }
         }
     }
 
-    /// OpenRouter always (the one we recommend), then every provider set up or shown since the page opened, and those just
-    /// removed whose Undo still stands, in their place.
-    private var listed: [ProviderID] {
-        ProviderID.allCases.filter {
-            $0 == .openrouter || shown.contains($0) || settings.isSetUp($0) || settings.isPendingRemoval($0)
-                || UISnapshots.removedProvider == $0
-        }
-    }
-
-    /// The providers not on the page yet, in the Add menu's order: by what they do, then as listed.
-    private var available: [ProviderID] {
-        ProviderGroup.allCases.flatMap { group in
-            ProviderID.allCases.filter { $0.group == group && !listed.contains($0) }
-        }
-    }
-
-    /// A landing on a provider (Home's Fix, Models' Add key: the provider's name as the section) opens its row.
+    /// A landing on a provider (Home's Fix, the steps' Add key: the provider's name as the section) opens its row.
     private func openForLanding() {
-        guard let anchor = landing?.anchor, anchor.page == .providers,
+        guard let anchor = landing?.anchor, anchor.page == .ai,
               let id = ProviderID.allCases.first(where: { $0.displayName == anchor.section }) else { return }
-        shown.insert(id)
-        expanded.insert(id)
-    }
-
-    private var addMenu: some View {
-        Menu {
-            ForEach(ProviderGroup.allCases, id: \.self) { group in
-                let ids = available.filter { $0.group == group }
-                if !ids.isEmpty {
-                    Section(group.title) {
-                        ForEach(ids) { id in
-                            Button(id.displayName) { add(id) }
-                        }
-                    }
-                }
-            }
-        } label: {
-            Label(L("添加服务商", "Add provider"), systemImage: "plus")
-        }
-        .menuStyle(.button)
-        .buttonStyle(SheetButtonStyle())
-        .menuIndicator(.hidden)
-        .fixedSize()
-    }
-
-    private func add(_ id: ProviderID) {
-        settings.addProvider(id)
-        shown.insert(id)
-        expanded.insert(id)
-        justAdded = id
+        model.shown.insert(id)
+        model.expanded.insert(id)
     }
 }
 
@@ -231,7 +249,7 @@ private struct ProviderRow: View {
     @Environment(\.settingsLanding) private var landing
 
     /// A landing on this provider: its name as the section, no row.
-    private var landsHere: Bool { landing?.anchor.page == .providers && landing?.anchor.section == id.displayName }
+    private var landsHere: Bool { landing?.anchor.page == .ai && landing?.anchor.section == id.displayName }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -486,7 +504,7 @@ private struct ProviderRow: View {
             // OpenRouter stays listed: with nothing set up there's nothing to remove.
             .disabled(settings.isInUse(id) || !settings.isSetUp(id))
             .help(settings.isInUse(id)
-                  ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
+                  ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
                   : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"))
             .accessibilityHint(L("10 秒内可以撤销", "You can undo this for 10 seconds"))
             Button(testing ? L("测试中…", "Testing…") : L("测试连接", "Test")) { test() }
@@ -574,7 +592,8 @@ private struct TintedStatus: View {
 }
 
 /// On-device recognition, first under On this computer or your own server: the speech recognition built into macOS, no
-/// key and no provider to set up. It says whether speech to text uses it, and Models opens where it's chosen (Engine).
+/// key and no provider to set up. It says whether speech to text uses it, and "Speech to text ›" goes up to where it's
+/// chosen (Engine), on the same page since WO-100.
 private struct OnDeviceRow: View {
     @ObservedObject var settings: AppSettings
     let navigation: SettingsNavigation
@@ -591,13 +610,13 @@ private struct OnDeviceRow: View {
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: Space.l)
-            // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status).
+            // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As Windows.
             Button {
-                navigation.land(on: SettingsAnchor(page: .models, section: L("语音转文字", "Speech to text"),
+                navigation.land(on: SettingsAnchor(page: .ai, section: L("语音转文字", "Speech to text"),
                                                    row: L("转写方式", "Engine")))
             } label: {
                 HStack(spacing: Space.xs) {
-                    Text(SettingsPage.models.title)
+                    Text(L("语音转文字", "Speech to text"))
                     Image(systemName: "chevron.right")
                         .font(.icon(IconSize.small, weight: .semibold))
                         .imageScale(.small)
@@ -605,7 +624,7 @@ private struct OnDeviceRow: View {
                 }
             }
             .buttonStyle(SheetLinkButtonStyle(style: .body))
-            .accessibilityLabel(SettingsPage.models.title)
+            .accessibilityLabel(L("语音转文字", "Speech to text"))
             .help(L("转写方式", "Engine"))
         }
         .padding(.vertical, Space.s)

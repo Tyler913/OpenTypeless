@@ -11,7 +11,7 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// Your providers as a quiet sheet (round 11 §4), as macOS draws them: a list of rows, one per provider (its mark, its
+/// Your providers, the middle part of AI providers (WO-100: it was the Providers page), as macOS draws them: a list of rows, one per provider (its mark, its
 /// name, what it's used for under it, and where it stands at the end: Key …a1b2, Add key, Recommended or Failing); a
 /// row opens in place to its key, its address and Test (<see cref="ProviderRow"/>). The cloud providers set up
 /// (OpenRouter first, the one we recommend, then every one in use or with a key or address of its own), then those on
@@ -38,12 +38,15 @@ public sealed class ProvidersPage : PageBase
     private SheetColumns? _columns;
     private CardSection? _addSection;
 
-    public ProvidersPage(SettingsWindow window) : base(SettingsPage.Providers, help: L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
+    /// <summary>What the "?" by AI providers' title says (WO-100): how the providers' keys work, under the steps that use them.</summary>
+    internal static string Help => L("填写 API Key。语音转文字和文字整理可以使用不同的服务商。",
                                                                                      "Add API keys. Speech to text and clean-up can use different providers.")
                                                                                    + "\n\n" + L("上面列出已经设置的服务商：点开一个可以填写 Key 和接口地址、测试或移除。其他服务商在「添加服务商」下，点「添加」即可加入，也可以用顶部的「添加服务商」。",
                                                                                                 "Your providers are listed first: open one to enter its key and address, test it or remove it. The others are under Add a provider: Add puts one on the page, as does Add provider at the top.")
                                                                                    + "\n\n" + L("Key 只保存在这台电脑上，存放在 Windows 凭据管理器里。",
-                                                                                                "Keys stay on this PC, in Windows Credential Manager."))
+                                                                                                "Keys stay on this PC, in Windows Credential Manager.");
+
+    public ProvidersPage(SettingsWindow window) : base(SettingsPage.AI, embedded: true)
     {
         _window = window;
         // Open only what needs a key now: a provider a step uses that has none (round 11: a quiet list).
@@ -122,7 +125,7 @@ public sealed class ProvidersPage : PageBase
         _drawnPending.Clear();
         var listed = Listed();
 
-        // 3.0: two columns on a wide window: yours and those on this computer on the left, the rest to add on the right (as macOS).
+        // WO-101: one column, as the page they're on (as macOS): yours, those on this computer, then the rest to add.
         var columns = new SheetColumns();
         _columns = columns;
         // WO-51: every list on the page scrolls inside its panel past a few rows, with a search field over it, so the page
@@ -321,7 +324,8 @@ public sealed class ProvidersPage : PageBase
 
     /// <summary>
     /// On-device recognition, first under On this computer or your own server: the model on this PC, no key and no
-    /// provider to set up. It says whether speech to text uses it, and Models opens where it's chosen (Engine).
+    /// provider to set up. It says whether speech to text uses it, and its link goes up the page to where it's chosen
+    /// (Speech to text › Engine).
     /// </summary>
     private Grid OnDeviceRow()
     {
@@ -330,10 +334,10 @@ public sealed class ProvidersPage : PageBase
                                ? L("用于语音转文字", "Used for speech to text")
                                : L("免费、离线，但不如云端模型准确。", "Free and offline; less accurate than cloud models."),
                            TextRole.Detail, Sheet.SecondaryBrush);
-        var open = Sheet.Link(SettingsPage.Models.Title(), () =>
-            _window.Land(new SettingsAnchor(SettingsPage.Models, L("语音转文字", "Speech to text"), L("转写方式", "Engine"))));
+        var open = Sheet.Link(L("语音转文字", "Speech to text"), () =>
+            _window.Land(new SettingsAnchor(SettingsPage.AI, L("语音转文字", "Speech to text"), L("转写方式", "Engine"))));
         ToolTipService.SetToolTip(open, L("转写方式", "Engine"));
-        // "Models ›": the chevron says it goes to another page (round 13a: a bare word read as a status). As macOS.
+        // "Speech to text ›": the chevron says it goes elsewhere (round 13a: a bare word read as a status). As macOS.
         if (open.Content is TextBlock label)
         {
             label.VerticalAlignment = VerticalAlignment.Center;
@@ -580,7 +584,7 @@ internal sealed class ProviderRow : UserControl
         // OpenRouter stays listed: with nothing set up there's nothing to remove.
         _remove.IsEnabled = !inUse && _settings.IsSetUp(_id);
         ToolTipService.SetToolTip(_remove, inUse
-            ? L("正在使用，先在「模型」里换成别的服务商", "In use: choose another provider under Models first")
+            ? L("正在使用，先在上面换成别的服务商", "In use: choose another provider above first")
             : L("移除这个服务商和它的 API Key", "Removes this provider and its API key"));
     }
 

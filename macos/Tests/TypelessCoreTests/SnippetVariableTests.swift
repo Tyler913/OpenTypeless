@@ -111,6 +111,23 @@ import Testing
         #expect(!SnippetVariables.hasVariables("{{time} {name}"))
     }
 
+    /// WO-97: a preview's cut falls before a token, never inside it (shared with the Windows tests).
+    @Test func sharedPreviewCuts() throws {
+        let root = try #require(try JSONSerialization.jsonObject(with: Self.fixture()) as? [String: Any])
+        let cases = try #require(root["previewCuts"] as? [[String: Any]])
+        #expect(cases.count >= 6)
+        for c in cases {
+            let id = c["id"] as? String ?? ""
+            let line = try #require(c["line"] as? String)
+            let limit = try #require(c["limit"] as? Int)
+            let expected = try #require(c["segments"] as? [[Any]]).map { ($0[0] as? String ?? "", $0[1] as? Bool ?? false) }
+            let actual = SnippetVariables.previewSegments(line, limit: limit)
+            #expect(actual.map(\.text) == expected.map(\.0), "\(id)")
+            #expect(actual.map(\.isVariable) == expected.map(\.1), "\(id)")
+        }
+        #expect(SnippetVariables.previewLimit == 60)
+    }
+
     /// Without variables the text is what the plain expansion gives, and the marker never reaches it.
     @Test func plainSnippetsAreUnchanged() {
         let snippets = [Snippet(trigger: "my email", expansion: "tyler@example.com"), Snippet(trigger: "sign off", expansion: "Best,\nTyler")]

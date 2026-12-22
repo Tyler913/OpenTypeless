@@ -33,7 +33,7 @@ CS_INDEX = os.path.join(ROOT, "windows", "src", "TypelessCore", "SettingsIndex.c
 SWIFT_UI = os.path.join(ROOT, "macos", "Sources", "OpenTypeless")
 CS_UI = os.path.join(ROOT, "windows", "src", "OpenTypeless", "UI")
 
-PAGES = {"home", "history", "general", "shortcut", "style", "apps", "providers", "models"}
+PAGES = {"home", "history", "keys", "recording", "words", "style", "apps", "ai", "general"}
 PLATFORMS = {"both": "both", "macos": "macOS", "windows": "windows"}
 
 ENTRY = re.compile(

@@ -298,6 +298,24 @@ final class EarlyPolishServer: URLProtocol {
         #expect(churned.discarded == parts)
     }
 
+    /// WO-95: the requests are built off the main thread, numbered in the order the pipeline passed the settled
+    /// transcripts on; one older than a transcript already applied changes nothing.
+    @Test func olderTranscriptDoesNotOvertakeANewerOne() {
+        let route = EarlyPolishServer.route()
+        func requests(_ keys: String...) -> [PartRequest] {
+            keys.map { PartRequest(text: $0, primary: route, backup: nil, key: $0) }
+        }
+        let early = EarlyPolish(send: { Self.answer($0) })
+        #expect(early.update(requests("a", "b"), number: 2) == 2)
+        // Number 1 came in late: it would have thrown "b" away.
+        #expect(early.update(requests("a"), number: 1) == 0)
+        #expect(early.discarded == 0)
+        #expect(early.update(requests("a", "b"), number: 2) == 0)
+        #expect(early.update(requests("a", "b", "c"), number: 3) == 1)
+        #expect(early.started == 3)
+        _ = early.drop()
+    }
+
     /// Esc throws the early answers away: the requests still out are cancelled, and nothing more is sent.
     @Test func dropCancelsWhatIsStillOut() async throws {
         let item = try #require(try Self.cases().settled.first { $0.id == "zh: full stops, cut mid-sentence" })

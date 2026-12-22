@@ -8,8 +8,13 @@ import UniformTypeIdentifiers
 
 // MARK: - Style
 
+/// Two pages (WO-100; one Vocabulary & Style page before): Words, the names to spell right, what it learned and the
+/// snippets; and Style, how clean-up writes. One column each (WO-101). As Windows' `StylePage`.
 struct StylePage: View {
+    enum Part { case words, style }
+
     @ObservedObject var settings: AppSettings
+    let part: Part
     /// An imported file's terms (and, from another app, snippets), waiting for the user to confirm what it adds.
     @State private var pendingImport: VocabularyImport?
     @State private var notice: Notice?
@@ -18,9 +23,10 @@ struct StylePage: View {
     /// It outlives the page: leaving it doesn't end an Undo, only its time does (`UndoFootModel`).
     @ObservedObject private var undo: UndoFootModel
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, part: Part) {
         self.settings = settings
-        // The `crowded-<lang>-style-undo.png` snapshot shows the foot after one removal.
+        self.part = part
+        // The `crowded-<lang>-words-undo.png` snapshot shows the foot after one removal.
         undo = UISnapshots.undoSample.map { UndoFootModel(sample: UndoNotes.removed($0.name), in: $0.list) } ?? .style
     }
 
@@ -38,12 +44,13 @@ struct StylePage: View {
     }
 
     var body: some View {
-        // Round 11: a quiet sheet in two columns. Left, the words: Vocabulary (an add field at the top, the terms as rows,
-        // import and export), Spelling and what it learned, Snippets. Right, how it's written: the clean-up strength with
-        // what it does to one sentence, Writing style, Clean-up preferences, Translation. One column below
-        // `Sheet.twoColumnsFrom`, left first.
-        PageScaffold(page: .style, wide: true) {
-            SheetColumns {
+        // WO-100/101: one column each. Words: Vocabulary (an add field at the top, the terms as rows, import and export),
+        // Spelling and what it learned, Snippets. Style: the clean-up strength with what it does to one sentence, Writing
+        // style, Clean-up preferences. Translation is a mode on Keys & modes.
+        Group {
+            switch part {
+            case .words:
+                PageScaffold(page: .words) {
                 CardSection(title: L("专有名词 / 词汇表", "Vocabulary"),
                             help: L("用逗号或换行分隔，比如人名、产品名、项目名。支持的语音模型会把它们当作拼写提示，整理时也会按这里的写法纠正识别错误。写成「TypeList → Typeless」，以后识别出左边的词就一律换成右边的写法。",
                                     "Comma- or line-separated: names, products, projects. Speech-to-text models that take them get these as spelling hints, and clean-up uses these spellings to fix recognition errors. Write “TypeList → Typeless” to always replace what was heard with your spelling.")) {
@@ -55,7 +62,9 @@ struct StylePage: View {
                                     "Say a trigger and the text you wrote goes in instead, word for word, even mid-sentence. Triggers go to speech-to-text and clean-up as vocabulary, so they come through intact. Pick a phrase you wouldn't otherwise say, so it isn't replaced by accident.")) {
                     SnippetList(settings: settings, undo: undo)
                 }
-            } right: {
+                }
+            case .style:
+                PageScaffold(page: .style) {
                 StrengthSection(settings: settings)
                 StyleSection(settings: settings)
                 CardSection(title: L("整理偏好（可选）", "Clean-up preferences (optional)")) {
@@ -69,7 +78,7 @@ struct StylePage: View {
                     }
                     .padding(.vertical, Space.m)
                 }
-                TranslationSection(settings: settings)
+                }
             }
         }
         .undoFootKeys(undo)
@@ -379,8 +388,9 @@ private struct StyleSection: View {
 
 /// The clean-up strength (round 11, after Wispr's and Superwhisper's levels shown as examples): the four strengths side by
 /// side, what the chosen one does in a line, and what it does to one sentence, said and inserted, the words it drops
-/// struck through in grey as History shows a change. The same setting as Models' Clean up with AI; Apps can override it.
-/// The sentences are fixed pairs (`UiLines`), not a model's output. Windows: `StylePage.StrengthSection`.
+/// struck through in grey as History shows a change. The strength's one home (WO-98): Models shows it read-only, and
+/// Apps can override it. The sentences are fixed pairs (`UiLines`), not a model's output. Windows:
+/// `StylePage.StrengthSection`.
 private struct StrengthSection: View {
     @ObservedObject var settings: AppSettings
 
@@ -421,7 +431,7 @@ private struct StrengthSection: View {
 
 /// Translation mode: on or off, the language dictations are translated into, and the key that switches a recording to
 /// translation while the dictation shortcut is held.
-private struct TranslationSection: View {
+struct TranslationSection: View {
     @ObservedObject var settings: AppSettings
 
     var body: some View {
@@ -529,6 +539,8 @@ struct NoteEditor: View {
     /// The height while the field is empty and not being typed in, if it's shorter then (round-9b judge: the clean-up
     /// preferences' empty sheet was a tall blank card). It grows to `height` as it takes the focus.
     var collapsedHeight: CGFloat? = nil
+    /// Where the caret and selection are, when the page needs them: a snippet's Variables put a token there (WO-97).
+    var selection: Binding<TextSelection?>? = nil
     @FocusState private var focused: Bool
     @Environment(\.settingsCards) private var onSheet
 
@@ -546,7 +558,7 @@ struct NoteEditor: View {
         let rest = onSheet || paper ? Color.clear : Color.primary.opacity(0.10)
         let style: TextStyle = paper ? .reading : .body
         let inset: CGFloat = paper ? 0 : Space.s
-        TextEditor(text: $text)
+        editor
             .textStyle(style)
             .scrollContentBackground(.hidden)
             .focused($focused)
@@ -577,6 +589,15 @@ struct NoteEditor: View {
             )
             .animation(Motion.reduced ? nil : Motion.quick, value: focused)
             .animation(Motion.reduced ? nil : Motion.quick, value: currentHeight)
+    }
+
+    /// The text view, with its selection bound when the page wants it.
+    @ViewBuilder private var editor: some View {
+        if let selection {
+            TextEditor(text: $text, selection: selection)
+        } else {
+            TextEditor(text: $text)
+        }
     }
 }
 
@@ -954,17 +975,17 @@ private struct SnippetRow: View {
         .accessibilityLabel(snippet.trigger)
     }
 
-    /// The expansion on one line (its line breaks as ↵), cut after 60 characters, so a long one doesn't fill the row.
-    static func preview(_ expansion: String) -> String {
-        let line = expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
-        return line.count > 60 ? String(line.prefix(60)) + "…" : line
+    /// The expansion on one line, its line breaks as ↵. Its preview is cut after 60 characters, so a long one doesn't
+    /// fill the row, and the cut falls before a variable, never inside it (WO-97, `SnippetVariables.previewSegments`).
+    private static func line(_ expansion: String) -> String {
+        expansion.split(whereSeparator: \.isNewline).joined(separator: " ↵ ")
     }
 
     /// The preview with its variables (WO-94) as small tokens, as typed and not put in: monospaced, in ink, on the sheet's
     /// control fill (Windows' runs have no fill). As Windows' `PreviewInlines`.
     static func previewText(_ expansion: String) -> AttributedString {
         var styled = AttributedString()
-        for segment in SnippetVariables.segments(preview(expansion)) {
+        for segment in SnippetVariables.previewSegments(line(expansion)) {
             var run = AttributedString(segment.text)
             if segment.isVariable {
                 run[AttributeScopes.SwiftUIAttributes.FontAttribute.self] = TextStyle.body.font().monospaced()
@@ -988,6 +1009,8 @@ private struct SnippetEditor: View {
     @State private var expansion: String
     /// The variables an expansion can hold (WO-94), listed under it while open.
     @State private var showsVariables = UISnapshots.snippetEditing != nil
+    /// The expansion's caret and selection: a variable clicked in the list goes there (WO-97).
+    @State private var caret: TextSelection?
 
     init(settings: AppSettings, snippet: Snippet, undo: UndoFootModel, onDone: @escaping () -> Void) {
         self.settings = settings
@@ -1008,6 +1031,23 @@ private struct SnippetEditor: View {
         !SnippetExpander.key(trigger).isEmpty && !expansion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !isTaken
     }
 
+    /// A variable clicked in the list (WO-97): it goes in at the caret, over the selection if there is one (at the end
+    /// when the text was never clicked into), and the caret goes after it.
+    private func insert(_ token: String) {
+        let text = expansion
+        var start = text.utf16.count
+        var end = start
+        if let caret, case let .selection(range) = caret.indices {
+            start = min(max(0, range.lowerBound.utf16Offset(in: text)), text.utf16.count)
+            end = min(max(start, range.upperBound.utf16Offset(in: text)), text.utf16.count)
+        }
+        let lower = String.Index(utf16Offset: start, in: text)
+        let upper = String.Index(utf16Offset: end, in: text)
+        let updated = String(text[..<lower]) + token + String(text[upper...])
+        expansion = updated
+        caret = TextSelection(insertionPoint: String.Index(utf16Offset: start + token.utf16.count, in: updated))
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             TextField(L("触发词，比如：我的邮箱", "Trigger, e.g. my email"), text: $trigger, prompt: Text(L("触发词，比如：我的邮箱", "Trigger, e.g. my email")))
@@ -1018,13 +1058,14 @@ private struct SnippetEditor: View {
                     if trigger.count > SnippetExpander.maxTriggerLength { trigger = String(trigger.prefix(SnippetExpander.maxTriggerLength)) }
                 }
             // The page's one field look for text of several lines (the clean-up preferences' and the style note's).
-            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100)
+            NoteEditor(text: $expansion, placeholder: L("替换成的内容，可以多行", "What goes in instead (can be several lines)"), height: 100,
+                       selection: $caret)
                 .onChange(of: expansion) {
                     if expansion.count > SnippetExpander.maxExpansionLength {
                         expansion = String(expansion.prefix(SnippetExpander.maxExpansionLength))
                     }
                 }
-            if showsVariables { SnippetVariablesList() }
+            if showsVariables { SnippetVariablesList(insert: insert) }
             HStack(spacing: Space.s) {
                 // WO-94: what can go in braces, behind a "?", as Windows' Variables.
                 Button { showsVariables.toggle() } label: {
@@ -1065,6 +1106,9 @@ private struct SnippetEditor: View {
 /// The variables a snippet's text can hold (WO-94, `SnippetVariables`): each as typed, and what it puts in. Under the
 /// editor's text while its Variables is open. As Windows' `SnippetVariablesList`.
 private struct SnippetVariablesList: View {
+    /// Puts a token in at the editor's caret (WO-97).
+    let insert: (String) -> Void
+
     struct Entry: Identifiable {
         let token: String
         let meaning: String
@@ -1085,10 +1129,18 @@ private struct SnippetVariablesList: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.xs) {
             ForEach(Self.entries) { entry in
                 GridRow {
-                    Text(entry.token)
-                        .font(TextStyle.caption.font().monospaced())
-                        .foregroundStyle(Brand.ink)
-                        .fixedSize()
+                    // A click puts it in at the caret (WO-97).
+                    Button { insert(entry.token) } label: {
+                        Text(entry.token)
+                            .font(TextStyle.caption.font().monospaced())
+                            .foregroundStyle(Brand.ink)
+                            .fixedSize()
+                    }
+                    .buttonStyle(.plain)
+                    .pointerStyle(.link)
+                    .help(L("插入 \(entry.token)", "Insert \(entry.token)"))
+                    .accessibilityLabel(L("插入 \(entry.token)", "Insert \(entry.token)"))
+                    .accessibilityHint(entry.meaning)
                     Text(entry.meaning)
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
@@ -1099,7 +1151,7 @@ private struct SnippetVariablesList: View {
         }
         .padding(Space.m)
         .background(RoundedRectangle(cornerRadius: Sheet.controlRadius).fill(Sheet.controlFill))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(L("可以写在内容里的变量", "Variables you can use in the text"))
     }
 }

@@ -94,10 +94,11 @@ final class SessionController: ObservableObject {
     let askCard = AskCardController()
     /// The questions asked one after another while the card showed (WO-88): Ask pressed while an answer is on the card
     /// asks a follow-up, which carries them (see `AskCommand.earlierTurns`). The first question's History ID names the
-    /// conversation. Gone once a question starts with no answer on the card.
-    private var askConversation: (firstID: String, firstQuestion: String, turns: [AskTurn])?
+    /// conversation. It lives until the card goes for good or a dictation that isn't a question starts; a follow-up that
+    /// ends with no answer leaves it as it was (WO-96, see `AskConversation.after`).
+    private var askConversation: AskConversation?
     /// The conversation the question being recorded goes on, taken as it started (nil for a question of its own).
-    private var askFollowsUp: (firstID: String, firstQuestion: String, turns: [AskTurn])?
+    private var askFollowsUp: AskConversation?
     private let editWatcher = EditWatcher()
     private let settings = AppSettings.shared
     private let history = HistoryStore.shared
@@ -167,6 +168,11 @@ final class SessionController: ObservableObject {
     private var speculativePolish: SpeculativePolish?
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
+    /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
+    /// a while to build, and the main thread draws the capsule meanwhile. Serial, so they're applied in order.
+    private let earlyPolishQueue = DispatchQueue(label: "OpenTypeless.earlyPolish", qos: .userInitiated)
+    /// How many settled transcripts were passed on to the early clean-up, numbering them (see `EarlyPolish.update`).
+    private var settledCount = 0
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
     private var discardedPolishes: [SegmentedPolishResult] = []
     /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see `PolishLedger`), so
@@ -217,6 +223,12 @@ final class SessionController: ObservableObject {
         hud.model.onCancel = { [weak self] in self?.escapePressed() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
+        // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
+        // conversation ends with it (WO-96).
+        askCard.onClosed = { [weak self] in
+            guard let self else { return }
+            self.askConversation = AskConversation.after(.cardClosed, conversation: self.askConversation)
+        }
         recorder.onFailure = { [weak self] error in
             Task { @MainActor in
                 self?.abort(message: L("录音中断：", "Recording interrupted: ") + error.localizedDescription)
@@ -529,12 +541,12 @@ final class SessionController: ObservableObject {
     }
 
     /// The capsule's "No sound from … · Change": the recording has heard nothing, so it goes as with Esc, and Settings
-    /// opens on General › Microphone.
+    /// opens on Recording & text › Microphone.
     private func changeMicrophone() {
         AppLog.info("hud", "no-sound notice: Change")
         escapePressed()
         NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: [
-            "page": "general", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
+            "page": "recording", "section": L("麦克风", "Microphone"), "row": L("输入设备", "Input device"),
         ])
     }
 
@@ -610,7 +622,7 @@ final class SessionController: ObservableObject {
         guard settings.speechReady else {
             note("not started — speech-to-text provider not configured")
             hud.show(.error(settings.speechSetupMessage), autoHideAfter: 3)
-            NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "providers"])
+            NotificationCenter.default.post(name: .openSettings, object: nil, userInfo: ["page": "ai"])
             return
         }
         guard Permissions.microphoneGranted else {
@@ -625,10 +637,9 @@ final class SessionController: ObservableObject {
             return
         }
 
-        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88, see below).
-        let answerShown = askCard.model.stage == .answered
-        // A question's card from before goes: its Insert would now race the new dictation.
-        askCard.close()
+        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88), and the card stays
+        // while it's asked (WO-96, see below).
+        let answerShown = askCard.model.stage == .answered && !askCard.isHeld
         // Whatever the user did to the previous dictation is final now.
         editWatcher.finish(quiet: true, reason: "next dictation")
         if settings.learnFromEdits || settings.learnStyle { editWatcher.prepare() }
@@ -677,9 +688,14 @@ final class SessionController: ObservableObject {
         var livePreview: LivePreview?
         if settings.livePreview {
             let hudModel = hud.model
+            let card = askCard
             livePreview = LivePreview { text in
                 let line = LivePreviewText.tail(text)
-                DispatchQueue.main.async { hudModel.preview = line }
+                DispatchQueue.main.async {
+                    hudModel.preview = line
+                    // A follow-up's words, also where its question will go on the card it keeps (WO-96).
+                    MainActor.assumeIsolated { card.hear(line) }
+                }
             }
             livePreview?.start(language: dictation.language)
         }
@@ -719,9 +735,17 @@ final class SessionController: ObservableObject {
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
         let asks = mode == .ask
-        // A question asked while an answer was on the card goes on that conversation (WO-88); anything else starts afresh.
-        askFollowsUp = asks && answerShown ? askConversation : nil
-        if askFollowsUp == nil { askConversation = nil }
+        // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
+        // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
+        // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
+        if asks, answerShown, let conversation = askConversation {
+            askFollowsUp = conversation
+            askCard.holdForFollowUp(number: conversation.nextQuestionNumber, firstQuestion: conversation.firstQuestion)
+        } else {
+            askFollowsUp = nil
+            askCard.close()
+            askConversation = AskConversation.after(asks ? .cardClosed : .otherDictation, conversation: askConversation)
+        }
         if asks {
             // Kept in History as a question, with its answer (see `AskCommand.recordMode`), and the conversation it goes on.
             self.record?.mode = AskCommand.recordMode
@@ -1414,9 +1438,9 @@ final class SessionController: ObservableObject {
         note("ask: " + (selection.map { "about a selection of \($0.count) characters" } ?? "no selection"))
 
         let followsUp = askFollowsUp
-        if let followsUp { note("ask: a follow-up, after \(followsUp.turns.count) earlier") }
+        if let followsUp { note("ask: a follow-up, question \(followsUp.nextQuestionNumber), carrying \(followsUp.turns.count) earlier") }
         askCard.begin(question: record.rawText, selectionLength: selection?.count, followUpTo: followsUp?.firstQuestion,
-                      anchor: hud.cardAnchor)
+                      followUpNumber: followsUp?.nextQuestionNumber ?? 2, anchor: hud.cardAnchor)
         let card = askCard
         let streamed = selection
         let bar = hud.model.bar
@@ -1435,11 +1459,12 @@ final class SessionController: ObservableObject {
                                      instructions: dictation.extraInstructions, onPartial: partial)
             ledger.add(polished)
         } catch {
+            // The answer it followed up on comes back (WO-96), or a question of its own's card goes.
             if APIError.from(error) == .cancelled || !isCurrent(generation) {
-                askCard.close()
+                askCard.endWithoutAnswer()
                 return
             }
-            askCard.close()
+            askCard.endWithoutAnswer()
             record.status = .polishFailed
             record.error = L("未能回答：", "Couldn't answer: ") + error.localizedDescription
             account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes())
@@ -1452,7 +1477,7 @@ final class SessionController: ObservableObject {
             let transcription = record.timing?.transcription ?? 0
             record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
             if polished.text.isEmpty {
-                askCard.close()
+                askCard.endWithoutAnswer()
                 record.status = .polishFailed
                 record.error = L("模型没有给出答案", "The model gave no answer")
                 finish(showing: .error(L("模型没有给出答案", "The model gave no answer")), hideAfter: 3)
@@ -1460,9 +1485,9 @@ final class SessionController: ObservableObject {
                 record.status = .done
                 record.answer = polished.text
                 // The next Ask while this answer shows goes on from here (WO-88).
-                let turn = AskTurn(question: record.rawText, answer: polished.text)
-                askConversation = (followsUp?.firstID ?? record.id, followsUp?.firstQuestion ?? record.rawText,
-                                   AskCommand.earlierTurns((followsUp?.turns ?? []) + [turn]))
+                askConversation = AskConversation.after(.answered, conversation: followsUp,
+                                                        answered: (id: record.id, question: record.rawText,
+                                                                   answer: polished.text))
                 // Nothing went in: the card's buttons say what happens to it (see `showAnswer`).
                 record.timing?.delivery = "answered"
                 showAnswer(polished.text, recordID: record.id)
@@ -1470,7 +1495,7 @@ final class SessionController: ObservableObject {
                 hud.finishWorking()
             }
         } else {
-            askCard.close()
+            askCard.endWithoutAnswer()
         }
         if Task.isCancelled { record.status = .cancelled }
         account(&record, pipeline: pipeline, polished: polished, discarded: takeDiscardedPolishes())
@@ -1636,6 +1661,11 @@ final class SessionController: ObservableObject {
         record.timing?.polish = total
         record.timing?.polishModel = outcome.model
         record.timing?.usedBackup = outcome.usedBackup
+        // A long dictation's parts asked on their own as well, billed though their answer wasn't used (see RaceBilling).
+        let race = RaceBilling.tally(outcome.parts)
+        record.timing?.polishExtraRequests = race.extra > 0 ? race.extra : nil
+        record.timing?.polishExtraEstimated = race.estimated > 0 ? race.estimated : nil
+        if race.extra > 0 { note("clean-up: \(race.extra) extra request(s) billed, \(race.estimated) of them at an estimate") }
         let fallbacks = outcome.fallbacks
         note(String(format: "%@: %@%@, %d part(s), first token %.2fs, total %.2fs", what, outcome.model,
                     outcome.usedBackup ? " (backup)" : "", outcome.parts.count, firstToken, total)
@@ -1751,7 +1781,14 @@ final class SessionController: ObservableObject {
         // As the clean-up would be given it once the key is released (see `process`).
         let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
         earlyPolish = early
-        early.update(settled: laidOutTranscript(settled).body, primary: routes.primary, backup: routes.backup)
+        settledCount += 1
+        let number = settledCount, body = laidOutTranscript(settled).body
+        let primary = routes.primary, backup = routes.backup
+        // Off the main thread: the requests' keys are each part's whole body. The number keeps an older transcript from
+        // overtaking a newer one.
+        earlyPolishQueue.async {
+            early.update(settled: body, primary: primary, backup: backup, number: number)
+        }
     }
 
     /// Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see
@@ -2070,9 +2107,9 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for answer in (discarded + [polished].compactMap { $0 }).flatMap(\.answers) {
-            add(answer.result.usage, provider: answer.provider, model: answer.model)
-            for request in answer.cancelled { add(request.usage, provider: request.provider, model: request.model) }
+        // Every request, used or not: a long dictation's parts asked on their own too, cancelled ones at an estimate.
+        for request in (discarded + [polished].compactMap { $0 }).flatMap(\.billed) {
+            add(request.usage, provider: request.provider, model: request.model)
         }
         if transcriptionCost + cleanup > 0 { record.cost = (record.cost ?? 0) + transcriptionCost + cleanup }
         note(String(format: "cost: transcription $%.6f, clean-up $%.6f, unpriced requests %d", transcriptionCost, cleanup, unpriced))
@@ -2432,10 +2469,7 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for answer in result.answers {
-            add(answer.result.usage, provider: answer.provider, model: answer.model)
-            for request in answer.cancelled { add(request.usage, provider: request.provider, model: request.model) }
-        }
+        for request in result.billed { add(request.usage, provider: request.provider, model: request.model) }
         if cost > 0 { record.cost = (record.cost ?? 0) + cost }
         if let reminder = UsageStore.shared.recordCleanUp(cost: cost, unpriced: unpriced) {
             hud.showWhenFree(.spending(reminder), autoHideAfter: 4)
@@ -2445,14 +2479,15 @@ final class SessionController: ObservableObject {
     // MARK: - Links
 
     /// What an opentypeless:// link asks for (see `AppLink`), from Shortcuts, a launcher, a script or a web page.
-    func open(_ link: AppLink) {
+    /// `settingsPage` is the page a settings link names (?page=, old page names too), if any.
+    func open(_ link: AppLink, settingsPage: String? = nil) {
         note("link → \(link)")
         // Starting a dictation, and pasting, undoing or redoing the last one, wait for "Let links start dictation":
         // any web page can offer a link, and paste-last would put the last dictation into that page.
         if link.needsPermission, !settings.linksStartDictation {
             hud.show(.error(link.opensMicrophone
-                            ? L("链接不能开始听写：在设置的“快捷键”里打开", "Links can't start dictation — turn it on in Settings → Shortcut")
-                            : L("链接已关闭：在设置的“快捷键”里打开", "Links are off — turn them on in Settings → Shortcut")),
+                            ? L("链接不能开始听写：在设置的“按键与模式”里打开", "Links can't start dictation — turn it on in Settings → Keys & modes")
+                            : L("链接已关闭：在设置的“按键与模式”里打开", "Links are off — turn them on in Settings → Keys & modes")),
                      autoHideAfter: 3)
             return
         }
@@ -2460,7 +2495,8 @@ final class SessionController: ObservableObject {
         case .scratchpad:
             ScratchpadWindowController.shared.show()
         case .settings:
-            NotificationCenter.default.post(name: .openSettings, object: nil)
+            NotificationCenter.default.post(name: .openSettings, object: nil,
+                                            userInfo: settingsPage.map { ["page": $0] as [AnyHashable: Any] })
         case .cancel:
             escapePressed()
         case .stop:
@@ -2607,8 +2643,8 @@ final class SessionController: ObservableObject {
 
     func cancel(silently: Bool) {
         let wasRecording = state == .recording
-        // A question's card waiting for its answer goes with it.
-        askCard.close()
+        // A question's card waiting for its answer goes with it; a follow-up's puts back the answer it followed (WO-96).
+        askCard.endWithoutAnswer()
         AppLog.info("session", "cancel \(record?.id ?? "-") while \(wasRecording ? "recording" : "processing")")
         processingTask?.cancel()
         pipeline?.cancel()
@@ -2681,6 +2717,10 @@ final class SessionController: ObservableObject {
     }
 
     private func reset() {
+        // A follow-up that ended with no answer, however it ended (too short, nothing heard, a selection too long, a
+        // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
+        // there's nothing held, and this does nothing.
+        if askCard.restore() { note("ask: follow-up ended with no answer — the earlier answer is back") }
         dropSpeculativePolish()
         dropEarlyPolish()
         session.ended()

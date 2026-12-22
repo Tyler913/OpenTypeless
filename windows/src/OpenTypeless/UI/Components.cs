@@ -34,12 +34,15 @@ public static class PageHue
     {
         SettingsPage.Home => null,
         SettingsPage.History => Hue.History,
-        SettingsPage.General => Hue.General,
-        SettingsPage.Shortcut => Hue.Shortcut,
-        SettingsPage.Style => Hue.Style,
+        SettingsPage.Keys => Hue.Shortcut,
+        SettingsPage.Recording => Hue.Recording,
+        // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
+        // providers the blue of Models (WO-100).
+        SettingsPage.Words => Hue.Style,
+        SettingsPage.Style => Hue.Providers,
         SettingsPage.Apps => Hue.Apps,
-        SettingsPage.Providers => Hue.Providers,
-        _ => Hue.Models,
+        SettingsPage.AI => Hue.Models,
+        _ => Hue.General,
     };
 
     /// <summary>The page's hue; Light ink for Home.</summary>
@@ -54,12 +57,13 @@ public static class PageHue
     {
         SettingsPage.Home => Glyphs.Home,
         SettingsPage.History => Glyphs.History,
-        SettingsPage.General => Glyphs.Settings,
-        SettingsPage.Shortcut => Glyphs.Keyboard,
-        SettingsPage.Style => Glyphs.Dictionary,
+        SettingsPage.Keys => Glyphs.Keyboard,
+        SettingsPage.Recording => Glyphs.Microphone,
+        SettingsPage.Words => Glyphs.Dictionary,
+        SettingsPage.Style => Glyphs.Font,
         SettingsPage.Apps => Glyphs.AllApps,
-        SettingsPage.Providers => Glyphs.Key,
-        _ => Glyphs.Component,
+        SettingsPage.AI => Glyphs.Component,
+        _ => Glyphs.Settings,
     };
 
     /// <summary>
@@ -68,12 +72,13 @@ public static class PageHue
     /// </summary>
     public static string Subtitle(SettingsPage page) => page switch
     {
-        SettingsPage.General => L("文字怎么插入、录音时怎么表现，以及应用本身", "How text lands, what happens while you talk, and the app itself"),
-        SettingsPage.Shortcut => L("按住一个键说话；再加一个键，就能翻译或用语音编辑。", "Hold a key to talk. Add keys to translate or edit by voice."),
-        SettingsPage.Style => L("要拼对的名字、整理的写法，以及翻译", "Names to spell right, how clean-up writes, and translation"),
+        SettingsPage.Keys => L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice."),
+        SettingsPage.Recording => L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in"),
+        SettingsPage.Words => L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets"),
+        SettingsPage.Style => L("整理时怎么写你的文字", "How clean-up writes your text"),
         SettingsPage.Apps => L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into"),
-        SettingsPage.Providers => L("录音和文字发给谁，用你自己的 API Key", "Where your audio and text go, with your own API keys"),
-        SettingsPage.Models => L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up"),
+        SettingsPage.AI => L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys"),
+        SettingsPage.General => L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates"),
         _ => "",
     };
 }
@@ -194,9 +199,11 @@ public sealed class StatTile : UserControl
 /// <summary>
 /// One of Home's mode tiles (round 9): a 20 px glyph in its page's hue, the title in Headline on up to two lines, the chord or
 /// state in secondary Caption on up to two (round 9b: German and French captions were cut even at the widest window),
-/// and a switch at the end with no On/Off text. The switch is the setting itself: the page sets
-/// <see cref="Switch"/>'s IsOn and handles its Toggled as the setting's own row does. Clicking the rest of the tile calls
-/// <c>open</c>, which lands on that row, as settings search does.
+/// a small "›" saying the tile opens its settings row (WO-98, as the Get started Fix does), and a switch at the end with
+/// no On/Off text. The switch is the setting itself: the page sets <see cref="Switch"/>'s IsOn and handles its Toggled
+/// as the setting's own row does. A mode with nothing to switch (Dictate, Ask: their key is the setting) is made with
+/// <c>switches: false</c> and shows none. Clicking the rest of the tile calls <c>open</c>, which lands on that row, as
+/// settings search does.
 /// </summary>
 public sealed class ModeTile : UserControl
 {
@@ -204,11 +211,13 @@ public sealed class ModeTile : UserControl
     public const double CompactHeight = 56;
 
     private readonly TextBlock _caption = Ui.Text("", TextRole.Caption, Ui.Secondary);
+    private readonly Button _body;
 
-    /// <summary>The mode's switch (no On/Off text, its track at the tile's edge).</summary>
+    /// <summary>The mode's switch (no On/Off text, its track at the tile's edge); not shown on a tile made without one.</summary>
     public ToggleSwitch Switch { get; } = new() { OnContent = "", OffContent = "", MinWidth = 0, VerticalAlignment = VerticalAlignment.Center };
 
-    public ModeTile(string title, string caption, SettingsPage page, Action open, string? glyph = null, bool compact = false)
+    public ModeTile(string title, string caption, SettingsPage page, Action open, string? glyph = null, bool compact = false,
+                    bool switches = true)
     {
         var icon = Ui.Icon(glyph ?? PageHue.Glyph(page), IconSize.Large, PageHue.Brush(page));
         icon.VerticalAlignment = VerticalAlignment.Center;
@@ -220,8 +229,7 @@ public sealed class ModeTile : UserControl
         _caption.MaxLines = 2;
         _caption.TextWrapping = TextWrapping.WrapWholeWords;
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
-        Caption = caption;
-        var body = new Button
+        _body = new Button
         {
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
@@ -231,9 +239,10 @@ public sealed class ModeTile : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Content = TileBody(icon, name),
         };
-        body.Click += (_, _) => open();
-        AutomationProperties.SetName(body, title);
-        AutomationProperties.SetHelpText(body, page.Title());
+        Caption = caption;
+        _body.Click += (_, _) => open();
+        AutomationProperties.SetName(_body, title);
+        AutomationProperties.SetHelpText(_body, page.Title());
         AutomationProperties.SetName(Switch, title);
         CardRow.AlignSwitchEdge(Switch);
         var grid = new Grid
@@ -246,31 +255,43 @@ public sealed class ModeTile : UserControl
             },
         };
         Grid.SetColumn(Switch, 1);
-        grid.Children.Add(body);
-        grid.Children.Add(Switch);
+        grid.Children.Add(_body);
+        if (switches) grid.Children.Add(Switch);
         var card = Card.Make(grid);
         card.Padding = new Thickness(Space.L, 0, Space.L, 0);
         card.MinHeight = compact ? CompactHeight : RegularHeight;
         Content = card;
     }
 
-    /// <summary>The chord or state under the title.</summary>
-    public string Caption { set => _caption.Text = value; }
+    /// <summary>Gives the tile's body (what opens its settings row) the keyboard focus: a landing on the tile.</summary>
+    public void FocusBody() => _body.Focus(FocusState.Programmatic);
+
+    /// <summary>The chord or state under the title (also what Narrator reads as the tile's value).</summary>
+    public string Caption
+    {
+        set
+        {
+            _caption.Text = value;
+            AutomationProperties.SetFullDescription(_body, value);
+        }
+    }
 
     /// <summary>The switch's own width once its On/Off room is taken back (<see cref="CardRow.AlignSwitchEdge"/>): its track.</summary>
     private const double SwitchWidth = 40;
+    /// <summary>The "›" and the gap before it.</summary>
+    private const double ChevronWidth = IconSize.Small + Space.M;
 
     /// <summary>
-    /// The narrowest a tile keeps each of <paramref name="titles"/> whole on at most two lines (WO-63), for Home's four
-    /// across: the card's insets and border, the glyph, the two gaps and the switch, and of the widest title its widest
-    /// word or a little over half of it. macOS: <c>ModeTile.minWidth(titles:)</c>.
+    /// The narrowest a tile keeps each of <paramref name="titles"/> whole on at most two lines (WO-63), for Home's
+    /// columns: the card's insets and border, the glyph, the gaps, the "›" and the switch, and of the widest title its
+    /// widest word or a little over half of it. macOS: <c>ModeTile.minWidth(titles:)</c>.
     /// </summary>
     public static double MinWidth(IEnumerable<string> titles)
     {
         var like = Ui.Text("", TextRole.Headline);
         var text = titles.Select(title => Math.Max(TextFit.Width(like, TypelessCore.RowFit.WidestWord(title)), Math.Ceiling(TextFit.Width(like, title) * 0.55)))
             .DefaultIfEmpty(0).Max();
-        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + SwitchWidth + Math.Ceiling(text);
+        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Ceiling(text);
     }
 
     /// <summary>
@@ -288,6 +309,11 @@ public sealed class ModeTile : UserControl
             Children = { name, _caption },
         };
         Grid.SetColumn(words, 1);
+        // Where a click goes: the mode's row in Settings (WO-98).
+        var chevron = Ui.Icon(Glyphs.ChevronRight, IconSize.Small, Ui.Secondary);
+        chevron.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAccessibilityView(chevron, AccessibilityView.Raw);
+        Grid.SetColumn(chevron, 2);
         return new Grid
         {
             ColumnSpacing = Space.M,
@@ -295,34 +321,42 @@ public sealed class ModeTile : UserControl
             {
                 new ColumnDefinition { Width = GridLength.Auto },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto },
             },
-            Children = { icon, words },
+            Children = { icon, words, chevron },
         };
     }
 }
 
 /// <summary>
-/// Home's four modes (round 9 §4.2): their fixed words and the page each lands on. The chord captions ("Right Alt + Shift
-/// → English") come from the hotkeys, so Home builds those; Live preview and Learn my style have fixed captions.
+/// Home's six modes (round 9 §4.2; WO-98: the product's verbs as one family, Dictate and Ask included): their fixed
+/// words and the page each lands on. The key and chord captions ("Right Alt + Shift → English") come from the hotkeys, so
+/// Home builds those; Live preview and Learn my style have fixed captions. Dictate and Ask have no switch: their key is
+/// the setting. As macOS' <c>HomeMode</c>.
 /// </summary>
-public enum HomeMode { Translate, EditSelection, LivePreview, LearnStyle }
+public enum HomeMode { Dictate, Ask, EditSelection, Translate, LivePreview, LearnStyle }
 
 public static class HomeModes
 {
-    public static readonly HomeMode[] All = [HomeMode.Translate, HomeMode.EditSelection, HomeMode.LivePreview, HomeMode.LearnStyle];
+    public static readonly HomeMode[] All = [HomeMode.Dictate, HomeMode.Ask, HomeMode.EditSelection, HomeMode.Translate, HomeMode.LivePreview, HomeMode.LearnStyle];
 
     /// <summary>The row's title above the tiles.</summary>
     public static string SectionTitle => L("模式", "Modes");
 
+    /// <summary>Ask's caption while it has no key: the tile then lands on the row that sets one.</summary>
+    public static string SetAKey => L("设置按键 ›", "Set a key ›");
+
     public static string Title(this HomeMode mode) => mode switch
     {
+        HomeMode.Dictate => L("听写", "Dictate"),
+        HomeMode.Ask => L("提问", "Ask"),
         HomeMode.Translate => L("翻译", "Translate"),
         HomeMode.EditSelection => L("编辑选中文字", "Edit selection"),
         HomeMode.LivePreview => L("实时预览", "Live preview"),
         _ => L("学习写作风格", "Learn my style"),
     };
 
-    /// <summary>The caption of a mode whose caption isn't a chord; null for the chord ones.</summary>
+    /// <summary>The caption of a mode whose caption isn't a key or chord; null for those.</summary>
     public static string? FixedCaption(this HomeMode mode) => mode switch
     {
         HomeMode.LivePreview => L("边说边显示", "While you speak"),
@@ -330,19 +364,37 @@ public static class HomeModes
         _ => null,
     };
 
+    /// <summary>Whether the tile has an on/off switch (Dictate and Ask are on while they have a key).</summary>
+    public static bool Switches(this HomeMode mode) => mode is not (HomeMode.Dictate or HomeMode.Ask);
+
     public static SettingsPage Page(this HomeMode mode) => mode switch
     {
-        HomeMode.Translate or HomeMode.LearnStyle => SettingsPage.Style,
-        HomeMode.EditSelection => SettingsPage.Shortcut,
-        _ => SettingsPage.General,
+        // Modes are one family on Keys & modes (WO-100); learning your style is how clean-up writes.
+        HomeMode.LearnStyle => SettingsPage.Style,
+        _ => SettingsPage.Keys,
     };
 
     public static string Glyph(this HomeMode mode) => mode switch
     {
+        HomeMode.Dictate => Glyphs.Microphone,
+        HomeMode.Ask => Glyphs.Help,
         HomeMode.Translate => Glyphs.Translate,
         HomeMode.EditSelection => Glyphs.Edit,
         HomeMode.LivePreview => Glyphs.Message,
         _ => Glyphs.Wand,
+    };
+
+    /// <summary>The settings row a mode's tile lands on (the settings index's titles). Ask's is beside Start dictating (WO-98).</summary>
+    public static SettingsAnchor Anchor(this HomeMode mode) => mode switch
+    {
+        HomeMode.Dictate => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("开始听写", "Start dictating")),
+        HomeMode.Ask => new SettingsAnchor(SettingsPage.Keys, L("听写快捷键", "Dictation shortcut"), L("提问", "Ask")),
+        HomeMode.Translate => new SettingsAnchor(SettingsPage.Keys, L("翻译", "Translation"), L("翻译模式", "Translation mode")),
+        HomeMode.EditSelection => new SettingsAnchor(SettingsPage.Keys, L("用语音编辑选中的文字", "Edit selected text by voice"),
+                                                     L("编辑模式", "Command mode")),
+        HomeMode.LivePreview => new SettingsAnchor(SettingsPage.Keys, L("实时预览", "Live preview"),
+                                                   L("实时预览（测试版）", "Live preview (beta)")),
+        _ => new SettingsAnchor(SettingsPage.Style, L("写作风格", "Writing style"), L("学习我的写作风格", "Learn my writing style")),
     };
 }
 
@@ -686,6 +738,22 @@ public sealed class SetupChecklist : UserControl
             Foreground = Brand.InkBrush,
         };
         AutomationProperties.SetAccessibilityView(ring, AccessibilityView.Raw);
+        // Its track (WO-97), as macOS draws it: a second ring, full, in the tile's subtle colour under the value, so
+        // "2 of 4" sits beside a ring half done, not a half-arc that looks clipped.
+        var track = new ProgressRing
+        {
+            IsActive = true,
+            IsIndeterminate = false,
+            Minimum = 0,
+            Maximum = 1,
+            Value = 1,
+            Width = RingSide,
+            Height = RingSide,
+        };
+        track.Loaded += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        track.ActualThemeChanged += (_, _) => track.Foreground = Brand.TileBrush(Brand.ThemeOf(track));
+        AutomationProperties.SetAccessibilityView(track, AccessibilityView.Raw);
+        var rings = new Grid { Width = RingSide, Height = RingSide, VerticalAlignment = VerticalAlignment.Center, Children = { track, ring } };
         var head = new Grid
         {
             ColumnSpacing = Space.S,
@@ -698,10 +766,10 @@ public sealed class SetupChecklist : UserControl
             },
         };
         Grid.SetColumn(count, 1);
-        Grid.SetColumn(ring, 2);
+        Grid.SetColumn(rings, 2);
         head.Children.Add(title);
         head.Children.Add(count);
-        head.Children.Add(ring);
+        head.Children.Add(rings);
         var stack = new StackPanel { Children = { head } };
         foreach (var item in items) stack.Children.Add(Row(item));
         Content = stack;
@@ -788,6 +856,16 @@ public static class UiLines
     public static string FirstRunLine => L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.");
     /// <summary>The onboarding's chips (with "Hold to talk", which exists).</summary>
     public static string AiCleanUp => L("AI 整理", "AI clean-up");
+    /// <summary>AI providers' read-only clean-up row (WO-98): the strength, which is set on Style alone.</summary>
+    public static string StrengthSummary(TypelessCore.PolishStrength strength)
+    {
+        var name = TypelessCore.PolishStrengths.DisplayName(strength);
+        return L($"强度：{name} ›", $"Strength: {name} ›");
+    }
+    /// <summary>Where the strength is set, for that row's tooltip.</summary>
+    public static string StrengthHome => L("在「风格」页设置", "Set on Style");
+    /// <summary>The strength's one home: Style's AI clean-up section.</summary>
+    public static SettingsAnchor StrengthAnchor => new(SettingsPage.Style, AiCleanUp);
     public static string OpenSourceShort => L("开源 · MIT", "Open source · MIT");
     /// <summary>The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.</summary>
     public static string StrengthSampleRaw => L("嗯那个我觉得我们，呃，周五发吧", "um so I think we should, uh, ship it Friday");

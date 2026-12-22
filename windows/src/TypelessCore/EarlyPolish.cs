@@ -59,6 +59,8 @@ public sealed class EarlyPolish
     private int _largest;
     private bool _stopped;
     private bool _dropped;
+    // The number of the newest settled transcript applied (see Update).
+    private int? _latest;
 
     /// <param name="send">Sends a part's request (by default <see cref="PartRequest.Send"/>, with nowhere to stream to).</param>
     /// <param name="log">Told, in a line for the log, what was sent and thrown away (never the text).</param>
@@ -85,17 +87,28 @@ public sealed class EarlyPolish
     /// get it): sends each settled part's request not yet sent (see <see cref="SegmentedPolish.SettledParts"/>), and throws
     /// away the requests that no longer match. <paramref name="primary"/> and <paramref name="backup"/>: the routes the
     /// clean-up at release would use, as they are now. Returns how many requests were sent.
+    /// <para>
+    /// Building the requests (each one's body, for its key) takes a while for a long dictation, so the caller runs this off
+    /// the UI thread. <paramref name="number"/> counts the settled transcripts in the order the pipeline passed them on:
+    /// one older than a transcript already applied changes nothing, so an older transcript can't overtake a newer one.
+    /// </para>
     /// </summary>
-    public int Update(string settled, PolishRoute primary, PolishRoute? backup) =>
-        Update(SegmentedPolish.SettledParts(settled).Select(part => PartRequest.Of(part.Text, part.Surrounding, primary, backup)).ToList());
+    public int Update(string settled, PolishRoute primary, PolishRoute? backup, int? number = null) =>
+        Update(SegmentedPolish.SettledParts(settled).Select(part => PartRequest.Of(part.Text, part.Surrounding, primary, backup)).ToList(),
+               number);
 
-    /// <summary><see cref="Update(string, PolishRoute, PolishRoute?)"/>, with the settled parts' requests worked out.</summary>
-    public int Update(IReadOnlyList<PartRequest> requests)
+    /// <summary><see cref="Update(string, PolishRoute, PolishRoute?, int?)"/>, with the settled parts' requests worked out.</summary>
+    public int Update(IReadOnlyList<PartRequest> requests, int? number = null)
     {
         var sent = 0;
         lock (_lock)
         {
             if (_dropped) return 0;
+            if (number is { } current)
+            {
+                if (_latest is { } latest && current <= latest) return 0;
+                _latest = current;
+            }
             _largest = Math.Max(_largest, requests.Count);
             var live = requests.Select(r => r.Key).ToHashSet();
             foreach (var entry in _entries.Values.Where(e => !e.Stale && !e.Taken && !live.Contains(e.Request.Key)))

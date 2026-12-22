@@ -22,12 +22,15 @@ enum PageHue {
         switch page {
         case .home: return nil
         case .history: return Hue.history
-        case .general: return Hue.general
-        case .shortcut: return Hue.shortcut
-        case .style: return Hue.style
+        case .keys: return Hue.shortcut
+        case .recording: return Hue.recording
+        // Words keeps the old Vocabulary & Style's teal and its dictionary; Style takes the green Providers had, and AI
+        // providers the blue of Models (WO-100).
+        case .words: return Hue.style
+        case .style: return Hue.providers
         case .apps: return Hue.apps
-        case .providers: return Hue.providers
-        case .models: return Hue.models
+        case .ai: return Hue.models
+        case .general: return Hue.general
         }
     }
 
@@ -41,12 +44,13 @@ enum PageHue {
         switch page {
         case .home: return "house.fill"
         case .history: return "clock.arrow.circlepath"
-        case .general: return "gearshape.fill"
-        case .shortcut: return "keyboard.fill"
-        case .style: return "character.book.closed.fill"
+        case .keys: return "keyboard.fill"
+        case .recording: return "mic.fill"
+        case .words: return "character.book.closed.fill"
+        case .style: return "textformat"
         case .apps: return "square.grid.2x2.fill"
-        case .providers: return "key.fill"
-        case .models: return "cpu.fill"
+        case .ai: return "cpu.fill"
+        case .general: return "gearshape.fill"
         }
     }
 
@@ -55,12 +59,13 @@ enum PageHue {
     static func subtitle(_ page: SettingsPage) -> String {
         switch page {
         case .home, .history: return ""
-        case .general: return L("文字怎么插入、录音时怎么表现，以及应用本身", "How text lands, what happens while you talk, and the app itself")
-        case .shortcut: return L("按住一个键说话；再加一个键，就能翻译或用语音编辑。", "Hold a key to talk. Add keys to translate or edit by voice.")
-        case .style: return L("要拼对的名字、整理的写法，以及翻译", "Names to spell right, how clean-up writes, and translation")
+        case .keys: return L("按住一个键说话；再加几个键，就能提问、翻译或用语音编辑。", "Hold a key to talk. Add keys to ask, translate or edit by voice.")
+        case .recording: return L("听写需要的权限、麦克风，以及文字怎么插入", "What dictation needs, the microphone, and how text goes in")
+        case .words: return L("要拼对的名字、学到的词和快捷短语", "Names to spell right, words it learned, and snippets")
+        case .style: return L("整理时怎么写你的文字", "How clean-up writes your text")
         case .apps: return L("给不同应用设置不同的整理方式和排版", "Different clean-up and layout for the apps you dictate into")
-        case .providers: return L("录音和文字发给谁，用你自己的 API Key", "Where your audio and text go, with your own API keys")
-        case .models: return L("用什么把语音变成文字，又用什么整理", "What turns speech into text, and what cleans it up")
+        case .ai: return L("用哪些模型把语音变成文字、再整理，用你自己的 API Key", "The models that turn speech into text and clean it up, with your own API keys")
+        case .general: return L("应用本身：语言、启动、设置文件和更新", "The app itself: language, startup, settings file and updates")
         }
     }
 }
@@ -278,19 +283,26 @@ enum ModeTileStyle {
     var height: CGFloat { self == .regular ? 72 : 56 }
 }
 
-/// One of Home's mode tiles (round 9): a 20 pt outline glyph in its page's hue, centred in a 24 pt square so the four
-/// line up whatever their symbol's own width, the title in `headline` on one line, the chord or state in secondary
-/// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), and a small switch
-/// at the end. The switch is the setting itself (the page passes the same binding its row uses); clicking the rest of
-/// the tile calls `open`, which lands on that row (`navigation.land(on:)`), as settings search does.
+/// One of Home's mode tiles (round 9): a 20 pt outline glyph in its page's hue, centred in a 24 pt square so the six
+/// line up whatever their symbol's own width, the title in `headline` on up to two lines, the chord or state in secondary
+/// `caption` on up to two (round 9b: German and French captions were cut even at the widest window), a small "›" saying
+/// the tile opens its settings row (WO-98, as the Get started Fix does), and a small switch at the end. The switch is the
+/// setting itself (the page passes the same binding its row uses); a mode with nothing to switch (Dictate, Ask: their
+/// key is the setting) passes nil and shows none. Clicking the rest of the tile calls `open`, which lands on that row
+/// (`navigation.land(on:)`), as settings search does. A landing on `landingRow` in Home's Modes lights the tile.
 struct ModeTile: View {
     let title: String
     let caption: String
     let page: SettingsPage
     var symbol: String? = nil
-    @Binding var isOn: Bool
+    var isOn: Binding<Bool>? = nil
     var style: ModeTileStyle = .regular
     let open: () -> Void
+    @Environment(\.settingsLanding) private var landing
+
+    private var landsHere: Bool {
+        landing?.anchor.page == .home && landing?.anchor.section == HomeMode.sectionTitle && landing?.anchor.row == title
+    }
 
     var body: some View {
         Card {
@@ -320,44 +332,59 @@ struct ModeTile: View {
                         }
                         .padding(.vertical, Space.s)
                         Spacer(minLength: 0)
+                        // Where a click goes: the mode's row in Settings (WO-98).
+                        Image(systemName: "chevron.right")
+                            .font(.icon(IconSize.small, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(title)
+                .accessibilityValue(caption)
                 .accessibilityHint(page.title)
-                Toggle(title, isOn: $isOn)
-                    .toggleStyle(InkSwitchStyle())
-                    .labelsHidden()
-                    .controlSize(.mini)
+                if let isOn {
+                    Toggle(title, isOn: isOn)
+                        .toggleStyle(InkSwitchStyle())
+                        .labelsHidden()
+                        .controlSize(.mini)
+                }
             }
             .padding(.horizontal, Space.l)
             .frame(maxWidth: .infinity, minHeight: style.height)
         }
+        .modifier(LandingTarget(landing: landsHere ? landing : nil, scrollID: SettingsLanding.rowScrollID))
     }
 
     /// The mini switch's track (`InkSwitchStyle`).
     private static let switchWidth: CGFloat = 26
+    /// The "›" and the gap before it.
+    private static let chevronWidth: CGFloat = IconSize.small + Space.m
 
-    /// The narrowest a tile keeps each of `titles` whole on at most two lines (WO-63), for `TileGrid`'s four across: the
-    /// tile's insets, glyph, gaps and switch, and of the widest title its widest word or a little over half of it.
+    /// The narrowest a tile keeps each of `titles` whole on at most two lines (WO-63), for `TileGrid`'s columns: the
+    /// tile's insets, glyph, gaps, "›" and switch, and of the widest title its widest word or a little over half of it.
     static func minWidth(titles: [String]) -> CGFloat {
         let font = NSFont.systemFont(ofSize: TextStyle.headline.size, weight: .semibold)
         func width(_ text: String) -> CGFloat { ceil((text as NSString).size(withAttributes: [.font: font]).width) }
         let text = titles.map { max(width(RowFit.widestWord($0)), ceil(width($0) * 0.55)) }.max() ?? 0
-        return Space.l * 2 + IconSize.hero + Space.m * 2 + switchWidth + text
+        return Space.l * 2 + IconSize.hero + Space.m * 2 + chevronWidth + switchWidth + text
     }
 }
 
-/// Home's four modes (round 9 §4.2): their fixed words and the page each lands on. The chord captions ("Fn + ⇧ →
-/// English") come from the hotkeys, so Home builds those; Live preview and Learn my style have fixed captions.
+/// Home's six modes (round 9 §4.2; WO-98: the product's verbs as one family, Dictate and Ask included): their fixed words
+/// and the page each lands on. The key and chord captions ("Fn + ⇧ → English") come from the hotkeys, so Home builds
+/// those; Live preview and Learn my style have fixed captions. Dictate and Ask have no switch: their key is the setting.
 enum HomeMode: CaseIterable {
-    case translate, editSelection, livePreview, learnStyle
+    case dictate, ask, editSelection, translate, livePreview, learnStyle
 
     /// The row's title above the tiles.
     static var sectionTitle: String { L("模式", "Modes") }
 
     var title: String {
         switch self {
+        case .dictate: return L("听写", "Dictate")
+        case .ask: return L("提问", "Ask")
         case .translate: return L("翻译", "Translate")
         case .editSelection: return L("编辑选中文字", "Edit selection")
         case .livePreview: return L("实时预览", "Live preview")
@@ -365,25 +392,33 @@ enum HomeMode: CaseIterable {
         }
     }
 
-    /// The caption of a mode whose caption isn't a chord; nil for the chord ones.
+    /// The caption of a mode whose caption isn't a key or chord; nil for those.
     var fixedCaption: String? {
         switch self {
-        case .translate, .editSelection: return nil
+        case .dictate, .ask, .translate, .editSelection: return nil
         case .livePreview: return L("边说边显示", "While you speak")
         case .learnStyle: return L("从你发出的文字中学习", "From what you send")
         }
     }
 
+    /// Whether the tile has an on/off switch (Dictate and Ask are on while they have a key).
+    var switches: Bool { self != .dictate && self != .ask }
+
+    /// Ask's caption while it has no key: the tile then lands on the row that sets one.
+    static var setAKey: String { L("设置按键 ›", "Set a key ›") }
+
     var page: SettingsPage {
         switch self {
-        case .translate, .learnStyle: return .style
-        case .editSelection: return .shortcut
-        case .livePreview: return .general
+        // WO-100: every mode's key and switch is on Keys & modes; learning the style is Style's.
+        case .learnStyle: return .style
+        case .dictate, .ask, .editSelection, .translate, .livePreview: return .keys
         }
     }
 
     var symbol: String {
         switch self {
+        case .dictate: return "mic"
+        case .ask: return ShortcutAction.ask.symbol
         case .translate: return "translate"
         case .editSelection: return "text.cursor"
         case .livePreview: return "text.bubble"
@@ -731,6 +766,14 @@ enum UiLines {
     static var firstRunLine: String { L("松开，整理好的文字就出现在光标处。", "Let go, and clean text appears at your cursor.") }
     /// The onboarding's chips (with "Hold to talk", which exists).
     static var aiCleanUp: String { L("AI 整理", "AI clean-up") }
+    /// Models' read-only clean-up row (WO-98): the strength, which is set on Style alone.
+    static func strengthSummary(_ strength: PolishStrength) -> String {
+        L("强度：\(strength.displayName) ›", "Strength: \(strength.displayName) ›")
+    }
+    /// Where the strength is set, for that row's tooltip.
+    static var strengthHome: String { L("在「风格」页设置", "Set on Style") }
+    /// The strength's one home: Style's AI clean-up section.
+    static var strengthAnchor: SettingsAnchor { SettingsAnchor(page: .style, section: aiCleanUp) }
     static var openSourceShort: String { L("开源 · MIT", "Open source · MIT") }
 
     /// The clean-up strength samples: what was said, then Light, Standard and Polished, each a step further.

@@ -11,11 +11,13 @@ using TypelessCore;
 namespace OpenTypeless.UI;
 
 /// <summary>
-/// The Models page as a quiet sheet of one column (round 11 §4), as macOS draws it: a section for each step of the
-/// pipeline, speech to text then clean-up, each led by the model it uses (<see cref="StepRow"/>: the provider's mark, the
+/// The models, the top part of AI providers (WO-100: it was the Models page), as macOS draws them: a section for each step
+/// of the pipeline, speech to text then clean-up, each led by the model it uses (<see cref="StepRow"/>: the provider's mark, the
 /// model's short name, the provider and its price under it, Change opening the picker), then the step's few everyday
 /// settings, and everything else (hosts, prices to enter, backups, offline recognition) folded under the step's More
-/// options. A provider a step uses without a key is a flat warning above the steps, with Add key; spending comes last.
+/// options. A provider a step uses without a key is a flat warning above the steps, with Add key, which lands on the
+/// provider's row further down the page. Spending is in <see cref="Closing"/>, which AI providers puts last, since it
+/// covers the whole pipeline.
 /// </summary>
 public sealed class ModelsPage : PageBase
 {
@@ -57,7 +59,10 @@ public sealed class ModelsPage : PageBase
     private FoldGroup? _sttMore, _polishMore;
     private bool? _sttMoreOpen, _polishMoreOpen;
 
-    public ModelsPage(SettingsWindow window, SessionController controller) : base(SettingsPage.Models)
+    /// <summary>The spending limit: the last section of AI providers, under the providers (WO-100), drawn with the steps.</summary>
+    internal StackPanel Closing { get; } = new() { Spacing = Space.XL };
+
+    public ModelsPage(SettingsWindow window, SessionController controller) : base(SettingsPage.AI, embedded: true)
     {
         _window = window;
         _controller = controller;
@@ -101,8 +106,6 @@ public sealed class ModelsPage : PageBase
         };
         // The backup's host is in clean-up's More options summary.
         _backupHost.Changed = ShowSummaries;
-        // The page's one quiet action (round 11 §1): the keys are another page's.
-        Accessory = Sheet.Link(KeysLink, () => _window.Navigate(SettingsPage.Providers));
         _settings.PropertyChanged += OnSettingsChanged;
         PriceStore.Shared.Changed += OnPricesChanged;
         SpeechModel.Shared.Store.Changed += OnModelChanged;
@@ -155,7 +158,6 @@ public sealed class ModelsPage : PageBase
     private static string ModelTitle => L("模型", "Model");
     private static string MoreTitle => L("更多选项", "More options");
     private static string BackupTitle => L("太慢或失败时用备用", "Backup when slow or failing");
-    private static string KeysLink => L("API Key 在「服务商」页", "API keys are in Providers");
 
     /// <summary>The rows inside each More options, by title: a landing on one of them opens its fold first.</summary>
     private static string[] SttMoreRows =>
@@ -257,19 +259,17 @@ public sealed class ModelsPage : PageBase
         {
             var add = new Button { Content = missing.Count > 1 ? L("去填写", "Add keys") : L("去填写", "Add key") };
             var target = missing[0];
-            add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.Providers, target.DisplayName()));
+            add.Click += (_, _) => _window.Land(new SettingsAnchor(SettingsPage.AI, target.DisplayName()));
             Sheet.Shape(add);
             Body.Children.Add(new Banner(Glyphs.Warning, Tint.Orange, MissingKeysLine(missing), add));
         }
 
-        // 3.0: two columns on a wide window, speech to text on the left, clean-up and the spending limit under it on the
-        // right; one column, in that order, on a narrow one (as macOS). Spending is pinned under Clean-up, its natural
-        // home (WO-63: balanced by measured height it closed under Speech to text here and under Clean-up on macOS).
-        var columns = new SheetColumns();
-        columns.Left.Add(SpeechSection());
-        columns.Right.Add(CleanUpSection());
-        columns.Right.Add(SpendLimitSection());
-        UseColumns(columns);
+        // WO-101: one column, as the page they're on (as macOS): speech to text, then clean-up; the spending limit closes
+        // the page, under the providers.
+        Body.Children.Add(SpeechSection());
+        Body.Children.Add(CleanUpSection());
+        Closing.Children.Clear();
+        Closing.Children.Add(SpendLimitSection());
 
         ShowPrices();
         ShowSummaries();
@@ -449,8 +449,8 @@ public sealed class ModelsPage : PageBase
         var polish = new CardSection
         {
             Title = CleanUpTitle,
-            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由下面的整理强度决定（「词汇与风格」页也能改），某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page."),
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「风格」页设置；某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page."),
         };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
@@ -642,28 +642,15 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// Clean up with AI (round 9 §4.9): the strength as four segments at the row's end, as macOS draws them, with a sample
-    /// of what each does under the row, which takes the place of the line that said it.
+    /// Clean up with AI: the strength's one home is Vocabulary &amp; Style (WO-98), so here it's a read-only summary,
+    /// "Strength: Standard ›", that lands there. As macOS.
     /// </summary>
-    private StackPanel StrengthRow()
+    private CardRow StrengthRow()
     {
-        var strengths = PolishStrengths.All;
-        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
-            Math.Max(0, Array.IndexOf(strengths, _settings.PolishStrength)), L("用 AI 整理文字", "Clean up with AI"));
-        var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = selector };
-        var sample = StrengthText.Sample(_settings.PolishStrength);
-        var panel = new StackPanel { Children = { row, sample } };
-        sample.Margin = new Thickness(0, 0, 0, Space.S);
-        selector.SelectionChanged = index =>
-        {
-            if (index < 0 || index >= strengths.Length) return;
-            var strength = strengths[index];
-            var next = StrengthText.Sample(strength);
-            next.Margin = new Thickness(0, 0, 0, Space.S);
-            panel.Children[1] = next;
-            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
-        };
-        return panel;
+        var link = Sheet.Link(UiLines.StrengthSummary(_settings.PolishStrength), () => _window.Land(UiLines.StrengthAnchor));
+        ToolTipService.SetToolTip(link, UiLines.StrengthHome);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, UiLines.StrengthHome);
+        return new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = link };
     }
 
     /// <summary>

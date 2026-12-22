@@ -127,6 +127,35 @@ import Testing
         for item in file.cases { #expect(AskCommand.earlierTurns(item.turns) == item.expect, "\(item.id)") }
     }
 
+    /// WO-96: what becomes of a conversation when a question ends, and whether the card comes back as it was, as
+    /// testdata/ask-followup-cases.json's `sessionCases` say (shared with the Windows tests).
+    @Test func conversationAfterFollowsSharedCases() throws {
+        struct Conversation: Decodable {
+            let firstID: String; let firstQuestion: String; let turns: [AskTurn]; let answered: Int
+            var value: AskConversation {
+                AskConversation(firstID: firstID, firstQuestion: firstQuestion, turns: turns, answered: answered)
+            }
+        }
+        struct Answered: Decodable { let id: String; let question: String; let answer: String }
+        struct Case: Decodable {
+            let id: String; let before: Conversation?; let outcome: String; let answered: Answered?
+            let expect: Conversation?; let restoresCard: Bool
+        }
+        struct File: Decodable { let sessionCases: [Case] }
+        let data = try Data(contentsOf: Self.root.appendingPathComponent("testdata/ask-followup-cases.json"))
+        let file = try JSONDecoder().decode(File.self, from: data)
+        #expect(file.sessionCases.count >= 8)
+        for item in file.sessionCases {
+            let outcome = try #require(AskConversation.Outcome(rawValue: item.outcome), "\(item.id)")
+            let after = AskConversation.after(outcome, conversation: item.before?.value,
+                                              answered: item.answered.map { (id: $0.id, question: $0.question, answer: $0.answer) })
+            #expect(after == item.expect?.value, "\(item.id)")
+            #expect(AskConversation.restoresCard(outcome) == item.restoresCard, "\(item.id)")
+        }
+        // Every outcome has a case.
+        #expect(Set(file.sessionCases.map(\.outcome)) == Set(AskConversation.Outcome.allCases.map(\.rawValue)))
+    }
+
     /// A follow-up's request: the system prompt, each earlier question (in its block, no reminder) and its answer, then
     /// the question as ever. Anything but a question sends no earlier turns, whatever it's given.
     @Test func aFollowUpCarriesTheConversationSoFar() throws {

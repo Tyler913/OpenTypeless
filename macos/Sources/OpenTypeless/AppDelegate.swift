@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .store(in: &cancellables)
 
         NotificationCenter.default.addObserver(forName: .openSettings, object: nil, queue: .main) { [weak self] note in
-            let page = (note.userInfo?["page"] as? String).flatMap(SettingsPage.init(rawValue:))
+            let page = SettingsPage.parse(note.userInfo?["page"] as? String)
             // With a section (the capsule's "No sound · Change"), it lands there instead of on the page's setup issue.
             let section = note.userInfo?["section"] as? String
             let row = note.userInfo?["row"] as? String
@@ -121,7 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.refreshModelInfo()
         _ = UsageStore.shared // counts the dictations History already has, the first time
         controller.updateWarmMicrophone()
-        // Read now, off the main thread, so the General page has its microphone list the first time it opens.
+        // Read now, off the main thread, so the Recording & text page has its microphone list the first time it opens.
         SystemStatus.shared.refresh()
         PriceStore.shared.refreshIfStale()
         LaunchAtLogin.enableByDefaultOnce()
@@ -149,9 +149,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Permissions.microphoneGranted { Permissions.requestMicrophone { _ in } }
         if !Permissions.accessibilityGranted {
             Permissions.promptAccessibility()
-            settingsWindow.show(page: .general, from: .launch)
+            settingsWindow.show(page: .recording, from: .launch)
         } else if !settings.speechReady {
-            settingsWindow.show(page: .providers, from: .launch)
+            settingsWindow.show(page: .ai, from: .launch)
         } else if !(launchedAtLogin || LaunchAtLogin.wasLaunchedAtLogin()) || settings.showHomeAtLogin {
             // A manual launch opens Home; starting at login stays in the menu bar unless the user asked for Home then too.
             settingsWindow.show(page: .home, from: .launch)
@@ -167,9 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// After the guide: the page for whatever is still missing, or Home.
     private func showSetupOrHome() {
         if !Permissions.accessibilityGranted {
-            settingsWindow.show(page: .general, from: .launch)
+            settingsWindow.show(page: .recording, from: .launch)
         } else if !settings.speechReady {
-            settingsWindow.show(page: .providers, from: .launch)
+            settingsWindow.show(page: .ai, from: .launch)
         } else {
             settingsWindow.show(page: .home, from: .launch)
         }
@@ -181,7 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let links = urls.filter { $0.scheme?.lowercased() == AppLink.scheme }
         for url in links {
             if let link = AppLink(url.absoluteString) {
-                controller.open(link)
+                controller.open(link, settingsPage: AppLink.settingsPage(url.absoluteString))
             } else {
                 AppLog.info("links", "unknown link ignored")
             }
@@ -251,7 +251,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editItem.submenu = edit
         main.addItem(editItem)
 
-        // The settings pages in the sidebar's order, ⌘1…⌘8, opening the window on the page if it's closed.
+        // The settings pages in the sidebar's order, ⌘1…⌘9, opening the window on the page if it's closed.
         let viewItem = NSMenuItem()
         let view = NSMenu(title: L("显示", "View"))
         for (index, page) in SettingsPage.groups.joined().enumerated() {

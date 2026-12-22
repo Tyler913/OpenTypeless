@@ -348,8 +348,8 @@ extension Translations {
     "de": "Diktiere etwas, um sie zu sehen"
   },
   "Dictations": {
-    "ja": "音声入力の回数",
-    "ko": "받아쓰기 횟수",
+    "ja": "音声入力",
+    "ko": "받아쓰기",
     "es": "Dictados",
     "pt": "Ditados",
     "ru": "Диктовки",
@@ -427,15 +427,6 @@ extension Translations {
     "ru": "ещё не загружен",
     "fr": "pas encore téléchargée",
     "de": "noch nicht geladen"
-  },
-  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices you set under Models.": {
-    "ja": "OpenRouter のリクエストは実際の請求額で計算します（価格表の更新：{0}）。その他のプロバイダは「モデル」で設定した価格で計算します。",
-    "ko": "OpenRouter 요청은 실제 청구된 금액으로 계산합니다(가격표 업데이트: {0}). 다른 제공업체는 ‘모델’에서 설정한 가격을 사용합니다.",
-    "es": "Las solicitudes a OpenRouter cuentan lo que OpenRouter cobró (lista de precios actualizada: {0}). Otros proveedores usan los precios que fijes en Modelos.",
-    "pt": "As solicitações ao OpenRouter contam o que o OpenRouter cobrou (tabela de preços atualizada: {0}). Outros provedores usam os preços definidos em Modelos.",
-    "ru": "Запросы к OpenRouter учитываются по фактическому списанию (прайс-лист обновлён: {0}). Для других провайдеров используются цены из раздела «Модели».",
-    "fr": "Les requêtes OpenRouter comptent ce qu’OpenRouter a facturé (grille tarifaire mise à jour : {0}). Les autres fournisseurs utilisent les prix définis dans Modèles.",
-    "de": "OpenRouter-Anfragen zählen, was OpenRouter berechnet hat (Preisliste aktualisiert: {0}). Andere Anbieter nutzen die Preise, die du unter „Modelle“ festlegst."
   },
   "Less": {
     "ja": "少",
@@ -2039,42 +2030,6 @@ extension Translations {
     "fr": "Général",
     "de": "Allgemein"
   },
-  "Shortcut": {
-    "ja": "ショートカット",
-    "ko": "단축키",
-    "es": "Atajo",
-    "pt": "Atalho",
-    "ru": "Сочетание клавиш",
-    "fr": "Raccourci",
-    "de": "Tastenkürzel"
-  },
-  "Providers": {
-    "ja": "プロバイダ",
-    "ko": "제공업체",
-    "es": "Proveedores",
-    "pt": "Provedores",
-    "ru": "Провайдеры",
-    "fr": "Fournisseurs",
-    "de": "Anbieter"
-  },
-  "Models": {
-    "ja": "モデル",
-    "ko": "모델",
-    "es": "Modelos",
-    "pt": "Modelos",
-    "ru": "Модели",
-    "fr": "Modèles",
-    "de": "Modelle"
-  },
-  "Vocabulary & Style": {
-    "ja": "語彙とスタイル",
-    "ko": "어휘 및 스타일",
-    "es": "Vocabulario y estilo",
-    "pt": "Vocabulário e estilo",
-    "ru": "Словарь и стиль",
-    "fr": "Vocabulaire et style",
-    "de": "Vokabular & Stil"
-  },
   "Add API keys. Speech to text and clean-up can use different providers.": {
     "ja": "API キーを追加します。文字起こしと整形には別々のプロバイダを使えます。",
     "ko": "API 키를 추가하세요. 음성 인식과 다듬기에 서로 다른 제공업체를 쓸 수 있습니다.",
@@ -2956,15 +2911,6 @@ extension Translations {
     "ru": "Создайте его в {0}",
     "fr": "Créez-en une sur {0}",
     "de": "Erstelle einen bei {0}"
-  },
-  "You can change them any time in Settings → Models.": {
-    "ja": "「設定 → モデル」でいつでも変更できます。",
-    "ko": "언제든지 ‘설정 → 모델’에서 바꿀 수 있습니다.",
-    "es": "Puedes cambiarlos cuando quieras en Ajustes → Modelos.",
-    "pt": "Você pode trocá-los a qualquer momento em Configurações → Modelos.",
-    "ru": "Их можно поменять в любой момент в разделе «Настройки → Модели».",
-    "fr": "Vous pouvez les changer à tout moment dans Réglages → Modèles.",
-    "de": "Du kannst sie jederzeit unter Einstellungen → Modelle ändern."
   },
   "Set up later": {
     "ja": "あとで設定",
@@ -4910,15 +4856,6 @@ extension Translations {
     "fr": "Préférences de nettoyage pour cette app",
     "de": "Vorlieben für die Bereinigung in dieser App"
   },
-  "Added after your clean-up preferences under Vocabulary & Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”.": {
-    "ja": "「語彙とスタイル」の整形の好みのあとに加わり、このアプリでだけ使われます。例：「よりていねいな口調にする」「箇条書きは使わない」。",
-    "ko": "‘어휘 및 스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 이 앱에서만 적용됩니다. 예: “더 격식 있는 어조로”, “글머리 기호 목록 쓰지 않기”.",
-    "es": "Se añaden tras tus preferencias de limpieza de Vocabulario y estilo, solo en esta app. p. ej., «Usa un tono más formal», «Nunca uses listas con viñetas».",
-    "pt": "Adicionadas depois das suas preferências de limpeza em Vocabulário e estilo, só neste app. ex.: “Use um tom mais formal”, “Nunca use listas com marcadores”.",
-    "ru": "Добавляются после ваших предпочтений очистки из раздела «Словарь и стиль», только в этом приложении. Например: «Пиши более официально», «Никогда не используй маркированные списки».",
-    "fr": "Ajoutées après vos préférences de nettoyage de Vocabulaire et style, dans cette app uniquement. p. ex. « Ton plus formel », « Jamais de listes à puces ».",
-    "de": "Werden nach deinen Vorlieben für die Bereinigung unter „Vokabular & Stil“ angefügt, nur in dieser App. z. B. „Förmlicheren Ton verwenden“, „Keine Aufzählungen verwenden“."
-  },
   "Remove": {
     "ja": "削除",
     "ko": "제거",
@@ -5324,15 +5261,6 @@ extension Translations {
     "fr": "Connecté",
     "de": "Verbunden"
   },
-  "In use: choose another provider under Models first": {
-    "ja": "使用中です。先に「モデル」で別のプロバイダに切り替えてください",
-    "ko": "사용 중입니다. 먼저 모델에서 다른 제공업체를 선택하세요",
-    "es": "En uso: elige antes otro proveedor en Modelos",
-    "pt": "Em uso: escolha outro provedor em Modelos primeiro",
-    "ru": "Используется: сначала выберите другого провайдера в разделе «Модели»",
-    "fr": "Utilisé : choisissez d’abord un autre fournisseur dans Modèles",
-    "de": "In Verwendung: Wähle zuerst unter Modelle einen anderen Anbieter"
-  },
   "Moonshot Kimi": {
     "ja": "Moonshot Kimi",
     "ko": "Moonshot Kimi",
@@ -5611,15 +5539,6 @@ extension Translations {
     "ru": "«На устройстве» — это встроенное в macOS распознавание речи прямо на этом Mac: без API-ключа, и запись никуда не уходит. Речевая модель языка загружается при первом использовании. Для обработки текста по-прежнему нужен провайдер ниже; без него текст вставляется как распознан.",
     "fr": "« Sur l’appareil » utilise la reconnaissance vocale intégrée à macOS, sur ce Mac : aucune clé API, et votre enregistrement ne le quitte jamais. Le modèle vocal d’une langue est téléchargé la première fois que vous l’utilisez. Le nettoyage utilise toujours son fournisseur ci-dessous ; sans lui, le texte est inséré tel que reconnu.",
     "de": "„Auf dem Gerät“ nutzt die in macOS integrierte Spracherkennung auf diesem Mac: kein API-Schlüssel, und deine Aufnahme verlässt ihn nie. Das Sprachmodell einer Sprache wird beim ersten Gebrauch geladen. Die Bereinigung nutzt weiterhin ihren Anbieter unten; ohne ihn wird der Text so eingefügt, wie er erkannt wurde."
-  },
-  "Download the speech model in Settings → Models first": {
-    "ja": "先に 設定 → モデル で音声モデルをダウンロードしてください",
-    "ko": "먼저 설정 → 모델에서 음성 모델을 다운로드하세요",
-    "es": "Descarga primero el modelo de voz en Ajustes → Modelos",
-    "pt": "Baixe primeiro o modelo de voz em Configurações → Modelos",
-    "ru": "Сначала скачайте речевую модель в разделе Настройки → Модели",
-    "fr": "Téléchargez d’abord le modèle vocal dans Réglages → Modèles",
-    "de": "Lade zuerst das Sprachmodell unter Einstellungen → Modelle"
   },
   "Downloaded once from Hugging Face, checked and kept on this PC; remove it any time. Model: SenseVoice Small by FunAudioLLM (Alibaba), FunASR Model License.": {
     "ja": "Hugging Face から一度だけダウンロードし、検証してこの PC に保存します。いつでも削除できます。モデル：SenseVoice Small（FunAudioLLM / Alibaba、FunASR モデルライセンス）。",
@@ -6494,15 +6413,6 @@ extension Translations {
     "fr": "Annuler la dernière insertion",
     "de": "Letzte Einfügung widerrufen"
   },
-  "Links can't start dictation — turn it on in Settings → Shortcut": {
-    "ja": "リンクからは音声入力を開始できません。設定の「ショートカット」でオンにしてください",
-    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 단축키에서 켜세요",
-    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Atajo",
-    "pt": "Links não podem iniciar o ditado; ative em Configurações → Atalho",
-    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Сочетание клавиш»",
-    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Raccourci",
-    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tastenkürzel ein"
-  },
   "Copy link: {0}": {
     "ja": "リンクをコピー：{0}",
     "ko": "링크 복사: {0}",
@@ -6556,15 +6466,6 @@ extension Translations {
     "ru": "Разрешает ссылкам начинать диктовку, а также вставлять, отменять или повторять последнюю. Такую ссылку может разместить любая веб-страница, поэтому параметр выключен, пока вы его не включите. Остановка, отмена, Черновик и Настройки работают всегда.",
     "fr": "Permet aux liens de lancer une dictée, et de coller, annuler ou refaire la dernière. N’importe quelle page web peut proposer un tel lien, c’est donc désactivé tant que vous ne l’activez pas. Arrêter, annuler, Bloc-notes et Réglages fonctionnent toujours.",
     "de": "Erlaubt Links, ein Diktat zu starten und das letzte einzufügen, rückgängig zu machen oder neu zu bereinigen. Jede Webseite kann so einen Link anbieten, daher ist das aus, bis du es einschaltest. Stoppen, Abbrechen, Notizblock und Einstellungen funktionieren immer."
-  },
-  "Links are off — turn them on in Settings → Shortcut": {
-    "ja": "リンクはオフです。設定の「ショートカット」でオンにしてください",
-    "ko": "링크가 꺼져 있습니다. 설정 → 단축키에서 켜세요",
-    "es": "Los enlaces están desactivados; actívalos en Ajustes → Atajo",
-    "pt": "Os links estão desativados; ative em Configurações → Atalho",
-    "ru": "Ссылки выключены — включите их в «Настройки → Сочетание клавиш»",
-    "fr": "Les liens sont désactivés — activez-les dans Réglages → Raccourci",
-    "de": "Links sind aus – schalte sie unter Einstellungen → Tastenkürzel ein"
   },
   "Search": {
     "ja": "検索",
@@ -6872,33 +6773,6 @@ extension Translations {
     "fr": "{0} extraits",
     "de": "{0} Textbausteine"
   },
-  "How text lands, what happens while you talk, and the app itself": {
-    "ja": "文字の入り方、話している間の動き、そしてアプリ自体",
-    "ko": "텍스트가 들어가는 방식, 말하는 동안의 동작, 그리고 앱 자체",
-    "es": "Cómo llega el texto, qué pasa mientras hablas y la propia app",
-    "pt": "Como o texto chega, o que acontece enquanto você fala e o próprio app",
-    "ru": "Как вставляется текст, что происходит, пока вы говорите, и само приложение",
-    "fr": "Comment le texte arrive, ce qui se passe pendant que vous parlez, et l’app elle-même",
-    "de": "Wie Text eingefügt wird, was beim Sprechen passiert, und die App selbst"
-  },
-  "Hold a key to talk. Add keys to translate or edit by voice.": {
-    "ja": "キーを押したまま話します。キーを追加すると、翻訳や音声での編集もできます。",
-    "ko": "키를 누른 채 말하세요. 키를 더하면 번역하거나 음성으로 편집할 수 있습니다.",
-    "es": "Mantén una tecla para hablar. Añade teclas para traducir o editar por voz.",
-    "pt": "Segure uma tecla para falar. Adicione teclas para traduzir ou editar por voz.",
-    "ru": "Удерживайте клавишу и говорите. Добавьте клавиши для перевода или правки голосом.",
-    "fr": "Maintenez une touche pour parler. Ajoutez des touches pour traduire ou modifier à la voix.",
-    "de": "Taste halten zum Sprechen. Weitere Tasten zum Übersetzen oder Bearbeiten per Stimme."
-  },
-  "Names to spell right, how clean-up writes, and translation": {
-    "ja": "正しく書く名前、整形の書き方、そして翻訳",
-    "ko": "정확히 써야 할 이름, 다듬기 방식, 그리고 번역",
-    "es": "Nombres bien escritos, cómo escribe la limpieza y la traducción",
-    "pt": "Nomes escritos certo, como a limpeza escreve e a tradução",
-    "ru": "Имена без ошибок, как пишет очистка, и перевод",
-    "fr": "Les noms à bien écrire, le style du nettoyage, et la traduction",
-    "de": "Namen richtig schreiben, wie die Bereinigung formuliert, und Übersetzung"
-  },
   "Different clean-up and layout for the apps you dictate into": {
     "ja": "音声入力するアプリごとに、整形とレイアウトを変える",
     "ko": "받아쓰는 앱마다 다른 다듬기와 레이아웃",
@@ -6907,24 +6781,6 @@ extension Translations {
     "ru": "Своя очистка и оформление для каждого приложения, куда вы диктуете",
     "fr": "Un nettoyage et une mise en forme propres à chaque app où vous dictez",
     "de": "Eigene Bereinigung und Formatierung für die Apps, in die du diktierst"
-  },
-  "Where your audio and text go, with your own API keys": {
-    "ja": "音声とテキストの送り先。あなた自身の API キーで",
-    "ko": "오디오와 텍스트를 보낼 곳, 직접 발급한 API 키로",
-    "es": "Adónde van tu audio y tu texto, con tus propias claves de API",
-    "pt": "Para onde vão seu áudio e seu texto, com suas próprias chaves de API",
-    "ru": "Куда отправляются аудио и текст — с вашими собственными ключами API",
-    "fr": "Où vont votre audio et votre texte, avec vos propres clés d’API",
-    "de": "Wohin dein Audio und Text gehen, mit deinen eigenen API-Schlüsseln"
-  },
-  "What turns speech into text, and what cleans it up": {
-    "ja": "音声を文字にするもの、それを整えるもの",
-    "ko": "음성을 텍스트로 바꾸는 것, 그리고 다듬는 것",
-    "es": "Qué convierte la voz en texto y qué lo limpia",
-    "pt": "O que transforma a fala em texto e o que a limpa",
-    "ru": "Что превращает речь в текст и что его очищает",
-    "fr": "Ce qui transforme la parole en texte, et ce qui le nettoie",
-    "de": "Was Sprache in Text verwandelt und was ihn bereinigt"
   },
   "Let go, and clean text appears at your cursor.": {
     "ja": "離すと、整ったテキストがカーソル位置に現れます。",
@@ -7655,15 +7511,6 @@ extension Translations {
     "fr": "Sert à calculer le temps gagné",
     "de": "Damit wird die gesparte Zeit berechnet"
   },
-  "API keys are in Providers": {
-    "ja": "API キーは「プロバイダ」に",
-    "ko": "API 키는 \"제공업체\"에서",
-    "es": "Las claves de API están en Proveedores",
-    "pt": "As chaves de API ficam em Provedores",
-    "ru": "Ключи API — в разделе «Провайдеры»",
-    "fr": "Les clés d’API sont dans Fournisseurs",
-    "de": "API-Schlüssel stehen unter Anbieter"
-  },
   "Change": {
     "ja": "変更",
     "ko": "변경",
@@ -7843,15 +7690,6 @@ extension Translations {
     "ru": "Ничего не найдено по запросу «{0}»",
     "fr": "Rien ne correspond à « {0} »",
     "de": "Nichts passt zu „{0}“"
-  },
-  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page.": {
-    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは下の強さで決まり（「語彙とスタイル」でも変更できます）、アプリごとの設定は「アプリ」ページで行えます。",
-    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 아래 강도로 정하고('어휘 및 스타일'에서도 변경 가능), 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
-    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide la intensidad de abajo (también en Vocabulario y estilo); cada app puede tener la suya en la página Apps.",
-    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade abaixo (também em Vocabulário e estilo); cada app pode ter a sua na página Apps.",
-    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень ниже (её можно изменить и в разделе «Словарь и стиль»); для отдельного приложения — на странице «Приложения».",
-    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. L’intensité ci-dessous règle à quel point il le modifie (aussi dans Vocabulaire et style) ; une app peut avoir la sienne dans la page Apps.",
-    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke darunter fest (auch unter Vokabular & Stil); eine App kann auf der Seite Apps ihre eigene haben."
   },
   "Other audio": {
     "ja": "ほかの音",
@@ -8996,6 +8834,24 @@ extension Translations {
     "fr": "{0} parties sur {1} commencées en avance",
     "de": "{0} von {1} Teilen vorab begonnen"
   },
+  "extra requests: {0}": {
+    "ja": "追加リクエスト: {0} 件",
+    "ko": "추가 요청: {0}건",
+    "es": "solicitudes extra: {0}",
+    "pt": "pedidos extra: {0}",
+    "ru": "доп. запросы: {0}",
+    "fr": "requêtes en plus : {0}",
+    "de": "zusätzliche Anfragen: {0}"
+  },
+  "extra requests: {0} (cost ≈)": {
+    "ja": "追加リクエスト: {0} 件（費用≈）",
+    "ko": "추가 요청: {0}건 (비용≈)",
+    "es": "solicitudes extra: {0} (coste ≈)",
+    "pt": "pedidos extra: {0} (custo ≈)",
+    "ru": "доп. запросы: {0} (стоимость ≈)",
+    "fr": "requêtes en plus : {0} (coût ≈)",
+    "de": "zusätzliche Anfragen: {0} (Kosten ≈)"
+  },
   "Variables": {
     "ja": "変数",
     "ko": "변수",
@@ -9103,6 +8959,474 @@ extension Translations {
     "ru": "Продолжение: {0}",
     "fr": "Suite : {0}",
     "de": "Weiter zu: {0}"
+  },
+  "Following up · question {0}": {
+    "ja": "続けて質問 · {0} 問目",
+    "ko": "이어서 질문 · {0}번째 질문",
+    "es": "Continuando · pregunta {0}",
+    "pt": "Continuando · pergunta {0}",
+    "ru": "Продолжение · вопрос {0}",
+    "fr": "Suite · question {0}",
+    "de": "Nachfrage · Frage {0}"
+  },
+  "1 question": {
+    "ja": "1 件の質問",
+    "ko": "질문 1개",
+    "es": "1 pregunta",
+    "pt": "1 pergunta",
+    "ru": "1 вопрос",
+    "fr": "1 question",
+    "de": "1 Frage"
+  },
+  "{0} questions": {
+    "ja": "{0} 件の質問",
+    "ko": "질문 {0}개",
+    "es": "{0} preguntas",
+    "pt": "{0} perguntas",
+    "ru": "Вопросов: {0}",
+    "fr": "{0} questions",
+    "de": "{0} Fragen"
+  },
+  "Copy question": {
+    "ja": "質問をコピー",
+    "ko": "질문 복사",
+    "es": "Copiar pregunta",
+    "pt": "Copiar pergunta",
+    "ru": "Копировать вопрос",
+    "fr": "Copier la question",
+    "de": "Frage kopieren"
+  },
+  "Show the first question": {
+    "ja": "最初の質問を表示",
+    "ko": "첫 질문 보기",
+    "es": "Mostrar la primera pregunta",
+    "pt": "Mostrar a primeira pergunta",
+    "ru": "Показать первый вопрос",
+    "fr": "Afficher la première question",
+    "de": "Erste Frage anzeigen"
+  },
+  "All": {
+    "ja": "すべて",
+    "ko": "전체",
+    "es": "Todo",
+    "pt": "Tudo",
+    "ru": "Все",
+    "fr": "Tout",
+    "de": "Alle"
+  },
+  "Questions": {
+    "ja": "質問",
+    "ko": "질문",
+    "es": "Preguntas",
+    "pt": "Perguntas",
+    "ru": "Вопросы",
+    "fr": "Questions",
+    "de": "Fragen"
+  },
+  "Edits": {
+    "ja": "編集",
+    "ko": "편집",
+    "es": "Ediciones",
+    "pt": "Edições",
+    "ru": "Правки",
+    "fr": "Modifications",
+    "de": "Bearbeitungen"
+  },
+  "Translations": {
+    "ja": "翻訳",
+    "ko": "번역",
+    "es": "Traducciones",
+    "pt": "Traduções",
+    "ru": "Переводы",
+    "fr": "Traductions",
+    "de": "Übersetzungen"
+  },
+  "Files": {
+    "ja": "ファイル",
+    "ko": "파일",
+    "es": "Archivos",
+    "pt": "Arquivos",
+    "ru": "Файлы",
+    "fr": "Fichiers",
+    "de": "Dateien"
+  },
+  "Filter by kind": {
+    "ja": "種類で絞り込む",
+    "ko": "종류별 필터",
+    "es": "Filtrar por tipo",
+    "pt": "Filtrar por tipo",
+    "ru": "Фильтр по типу",
+    "fr": "Filtrer par type",
+    "de": "Nach Art filtern"
+  },
+  "Conversation": {
+    "ja": "会話",
+    "ko": "대화",
+    "es": "Conversación",
+    "pt": "Conversa",
+    "ru": "Беседа",
+    "fr": "Conversation",
+    "de": "Unterhaltung"
+  },
+  "Current question": {
+    "ja": "表示中の質問",
+    "ko": "현재 질문",
+    "es": "Pregunta actual",
+    "pt": "Pergunta atual",
+    "ru": "Текущий вопрос",
+    "fr": "Question actuelle",
+    "de": "Aktuelle Frage"
+  },
+  "Show this question": {
+    "ja": "この質問を表示",
+    "ko": "이 질문 보기",
+    "es": "Mostrar esta pregunta",
+    "pt": "Mostrar esta pergunta",
+    "ru": "Показать этот вопрос",
+    "fr": "Afficher cette question",
+    "de": "Diese Frage anzeigen"
+  },
+  "(no answer)": {
+    "ja": "（回答なし）",
+    "ko": "(답변 없음)",
+    "es": "(sin respuesta)",
+    "pt": "(sem resposta)",
+    "ru": "(нет ответа)",
+    "fr": "(pas de réponse)",
+    "de": "(keine Antwort)"
+  },
+  "1 edit": {
+    "ja": "1 件の編集",
+    "ko": "편집 1개",
+    "es": "1 edición",
+    "pt": "1 edição",
+    "ru": "1 правка",
+    "fr": "1 modification",
+    "de": "1 Bearbeitung"
+  },
+  "{0} edits": {
+    "ja": "{0} 件の編集",
+    "ko": "편집 {0}개",
+    "es": "{0} ediciones",
+    "pt": "{0} edições",
+    "ru": "Правок: {0}",
+    "fr": "{0} modifications",
+    "de": "{0} Bearbeitungen"
+  },
+  "1 translation": {
+    "ja": "1 件の翻訳",
+    "ko": "번역 1개",
+    "es": "1 traducción",
+    "pt": "1 tradução",
+    "ru": "1 перевод",
+    "fr": "1 traduction",
+    "de": "1 Übersetzung"
+  },
+  "{0} translations": {
+    "ja": "{0} 件の翻訳",
+    "ko": "번역 {0}개",
+    "es": "{0} traducciones",
+    "pt": "{0} traduções",
+    "ru": "Переводов: {0}",
+    "fr": "{0} traductions",
+    "de": "{0} Übersetzungen"
+  },
+  "1 file": {
+    "ja": "1 件のファイル",
+    "ko": "파일 1개",
+    "es": "1 archivo",
+    "pt": "1 arquivo",
+    "ru": "1 файл",
+    "fr": "1 fichier",
+    "de": "1 Datei"
+  },
+  "{0} files": {
+    "ja": "{0} 件のファイル",
+    "ko": "파일 {0}개",
+    "es": "{0} archivos",
+    "pt": "{0} arquivos",
+    "ru": "Файлов: {0}",
+    "fr": "{0} fichiers",
+    "de": "{0} Dateien"
+  },
+  "Insert {0}": {
+    "ja": "{0} を挿入",
+    "ko": "{0} 삽입",
+    "es": "Insertar {0}",
+    "pt": "Inserir {0}",
+    "ru": "Вставить {0}",
+    "fr": "Insérer {0}",
+    "de": "{0} einfügen"
+  },
+  "Dictate": {
+    "ja": "音声入力",
+    "ko": "받아쓰기",
+    "es": "Dictar",
+    "pt": "Ditar",
+    "ru": "Диктовка",
+    "fr": "Dicter",
+    "de": "Diktieren"
+  },
+  "Hold {0}": {
+    "ja": "{0} を押したまま",
+    "ko": "{0} 누른 채로",
+    "es": "Mantén {0}",
+    "pt": "Segure {0}",
+    "ru": "Удерживайте {0}",
+    "fr": "Maintenez {0}",
+    "de": "Halte {0}"
+  },
+  "Hold {0} to talk · tap for hands-free · Esc cancels": {
+    "ja": "{0} を押したまま話す · タップでハンズフリー · Esc でキャンセル",
+    "ko": "{0} 누른 채 말하기 · 탭하면 핸즈프리 · Esc로 취소",
+    "es": "Mantén {0} para hablar · toca para manos libres · Esc cancela",
+    "pt": "Segure {0} para falar · toque para mãos livres · Esc cancela",
+    "ru": "Удерживайте {0} и говорите · нажатие — без рук · Esc — отмена",
+    "fr": "Maintenez {0} pour parler · un appui pour mains libres · Échap annule",
+    "de": "Halte {0} zum Sprechen · tippe für freihändig · Esc bricht ab"
+  },
+  "How it works ›": {
+    "ja": "使い方 ›",
+    "ko": "사용 방법 ›",
+    "es": "Cómo funciona ›",
+    "pt": "Como funciona ›",
+    "ru": "Как это работает ›",
+    "fr": "Fonctionnement ›",
+    "de": "So funktioniert’s ›"
+  },
+  "Set a key ›": {
+    "ja": "キーを設定 ›",
+    "ko": "키 설정 ›",
+    "es": "Asignar una tecla ›",
+    "pt": "Definir uma tecla ›",
+    "ru": "Назначить клавишу ›",
+    "fr": "Choisir une touche ›",
+    "de": "Taste festlegen ›"
+  },
+  "Strength: {0} ›": {
+    "ja": "強さ：{0} ›",
+    "ko": "강도: {0} ›",
+    "es": "Intensidad: {0} ›",
+    "pt": "Intensidade: {0} ›",
+    "ru": "Степень: {0} ›",
+    "fr": "Intensité : {0} ›",
+    "de": "Stärke: {0} ›"
+  },
+  "To ask about anything, selected or not, use Ask (its own key).": {
+    "ja": "選択の有無にかかわらず何でも質問するには、「質問する」（専用のキー）を使います。",
+    "ko": "선택 여부와 상관없이 무엇이든 물으려면 '질문하기'(전용 키)를 쓰세요.",
+    "es": "Para preguntar sobre cualquier cosa, con o sin selección, usa Preguntar (con su propia tecla).",
+    "pt": "Para perguntar sobre qualquer coisa, com ou sem seleção, use Perguntar (com a sua própria tecla).",
+    "ru": "Чтобы спросить о чём угодно, с выделением или без, используйте «Спросить» (у него своя клавиша).",
+    "fr": "Pour poser une question sur n’importe quoi, avec ou sans sélection, utilisez Demander (sa propre touche).",
+    "de": "Um nach etwas zu fragen, mit oder ohne Auswahl, nutze Fragen (mit eigener Taste)."
+  },
+  "AI": {
+    "ja": "AI",
+    "ko": "AI",
+    "es": "IA",
+    "pt": "IA",
+    "ru": "ИИ",
+    "fr": "IA",
+    "de": "KI"
+  },
+  "AI providers": {
+    "ja": "AI プロバイダ",
+    "ko": "AI 제공업체",
+    "es": "Proveedores de IA",
+    "pt": "Provedores de IA",
+    "ru": "ИИ-провайдеры",
+    "fr": "Fournisseurs d’IA",
+    "de": "KI-Anbieter"
+  },
+  "App": {
+    "ja": "アプリ",
+    "ko": "앱",
+    "es": "App",
+    "pt": "App",
+    "ru": "Приложение",
+    "fr": "App",
+    "de": "App"
+  },
+  "Dictation": {
+    "ja": "音声入力",
+    "ko": "받아쓰기",
+    "es": "Dictado",
+    "pt": "Ditado",
+    "ru": "Диктовка",
+    "fr": "Dictée",
+    "de": "Diktat"
+  },
+  "Keys & modes": {
+    "ja": "キーとモード",
+    "ko": "키와 모드",
+    "es": "Teclas y modos",
+    "pt": "Teclas e modos",
+    "ru": "Клавиши и режимы",
+    "fr": "Touches et modes",
+    "de": "Tasten & Modi"
+  },
+  "Recording & text": {
+    "ja": "録音とテキスト",
+    "ko": "녹음 및 텍스트",
+    "es": "Grabación y texto",
+    "pt": "Gravação e texto",
+    "ru": "Запись и текст",
+    "fr": "Enregistrement et texte",
+    "de": "Aufnahme & Text"
+  },
+  "Words": {
+    "ja": "単語",
+    "ko": "단어",
+    "es": "Palabras",
+    "pt": "Palavras",
+    "ru": "Слова",
+    "fr": "Mots",
+    "de": "Wörter"
+  },
+  "Style": {
+    "ja": "スタイル",
+    "ko": "스타일",
+    "es": "Estilo",
+    "pt": "Estilo",
+    "ru": "Стиль",
+    "fr": "Style",
+    "de": "Stil"
+  },
+  "Set on Style": {
+    "ja": "「スタイル」で設定",
+    "ko": "'스타일'에서 설정",
+    "es": "Se ajusta en Estilo",
+    "pt": "Definida em Estilo",
+    "ru": "Настраивается в разделе «Стиль»",
+    "fr": "Réglée dans Style",
+    "de": "Wird unter Stil eingestellt"
+  },
+  "Hold a key to talk. Add keys to ask, translate or edit by voice.": {
+    "ja": "キーを押したまま話します。キーを追加すると、質問、翻訳、音声での編集もできます。",
+    "ko": "키를 누른 채 말하세요. 키를 더하면 질문하거나 번역하거나 음성으로 편집할 수 있습니다.",
+    "es": "Mantén una tecla para hablar. Añade teclas para preguntar, traducir o editar por voz.",
+    "pt": "Segure uma tecla para falar. Adicione teclas para perguntar, traduzir ou editar por voz.",
+    "ru": "Удерживайте клавишу и говорите. Добавьте клавиши, чтобы спрашивать, переводить или править голосом.",
+    "fr": "Maintenez une touche pour parler. Ajoutez des touches pour demander, traduire ou modifier à la voix.",
+    "de": "Taste halten zum Sprechen. Weitere Tasten zum Fragen, Übersetzen oder Bearbeiten per Stimme."
+  },
+  "What dictation needs, the microphone, and how text goes in": {
+    "ja": "音声入力に必要な権限、マイク、テキストの入れ方",
+    "ko": "받아쓰기에 필요한 권한, 마이크, 텍스트를 넣는 방식",
+    "es": "Lo que necesita el dictado, el micrófono y cómo entra el texto",
+    "pt": "O que o ditado precisa, o microfone e como o texto entra",
+    "ru": "Что нужно для диктовки, микрофон и как вставляется текст",
+    "fr": "Ce dont la dictée a besoin, le micro et comment le texte s’insère",
+    "de": "Was das Diktat braucht, das Mikrofon und wie Text eingefügt wird"
+  },
+  "Names to spell right, words it learned, and snippets": {
+    "ja": "正しく書きたい名前、覚えた単語、スニペット",
+    "ko": "올바르게 쓸 이름, 학습한 단어, 스니펫",
+    "es": "Nombres bien escritos, palabras aprendidas y fragmentos",
+    "pt": "Nomes bem escritos, palavras aprendidas e atalhos de texto",
+    "ru": "Имена без ошибок, выученные слова и фрагменты",
+    "fr": "Les noms à bien écrire, les mots appris et les extraits",
+    "de": "Namen richtig schreiben, gelernte Wörter und Textbausteine"
+  },
+  "How clean-up writes your text": {
+    "ja": "整形がテキストをどう書くか",
+    "ko": "다듬기가 텍스트를 쓰는 방식",
+    "es": "Cómo escribe tu texto la limpieza",
+    "pt": "Como a limpeza escreve seu texto",
+    "ru": "Как очистка пишет ваш текст",
+    "fr": "Comment le nettoyage écrit votre texte",
+    "de": "Wie die Bereinigung deinen Text schreibt"
+  },
+  "The models that turn speech into text and clean it up, with your own API keys": {
+    "ja": "音声をテキストにして整えるモデルと、あなた自身の API キー",
+    "ko": "음성을 텍스트로 바꾸고 다듬는 모델, 내 API 키로",
+    "es": "Los modelos que pasan la voz a texto y lo limpian, con tus propias claves de API",
+    "pt": "Os modelos que transformam voz em texto e o limpam, com suas próprias chaves de API",
+    "ru": "Модели, которые превращают речь в текст и очищают его, с вашими API-ключами",
+    "fr": "Les modèles qui transcrivent la voix et nettoient le texte, avec vos propres clés API",
+    "de": "Die Modelle, die Sprache in Text umwandeln und ihn bereinigen, mit deinen eigenen API-Schlüsseln"
+  },
+  "The app itself: language, startup, settings file and updates": {
+    "ja": "アプリ自体：言語、起動、設定ファイル、アップデート",
+    "ko": "앱 자체: 언어, 시작, 설정 파일, 업데이트",
+    "es": "La app en sí: idioma, inicio, archivo de ajustes y actualizaciones",
+    "pt": "O próprio app: idioma, inicialização, arquivo de configurações e atualizações",
+    "ru": "Само приложение: язык, запуск, файл настроек и обновления",
+    "fr": "L’app elle-même : langue, démarrage, fichier de réglages et mises à jour",
+    "de": "Die App selbst: Sprache, Start, Einstellungsdatei und Updates"
+  },
+  "In use: choose another provider above first": {
+    "ja": "使用中です。先に上で別のプロバイダに切り替えてください",
+    "ko": "사용 중입니다. 먼저 위에서 다른 제공업체를 선택하세요",
+    "es": "En uso: elige antes otro proveedor arriba",
+    "pt": "Em uso: escolha outro provedor acima primeiro",
+    "ru": "Используется: сначала выберите другого провайдера выше",
+    "fr": "Utilisé : choisissez d’abord un autre fournisseur plus haut",
+    "de": "In Verwendung: Wähle zuerst oben einen anderen Anbieter"
+  },
+  "Added after your clean-up preferences under Style, in this app only. e.g. “Use a more formal tone”, “Never use bullet lists”.": {
+    "ja": "「スタイル」の整形の好みのあとに加わり、このアプリでだけ使われます。例：「よりていねいな口調にする」「箇条書きは使わない」。",
+    "ko": "‘스타일’의 다듬기 선호 설정 뒤에 덧붙여지며, 이 앱에서만 적용됩니다. 예: “더 격식 있는 어조로”, “글머리 기호 목록 쓰지 않기”.",
+    "es": "Se añaden tras tus preferencias de limpieza de Estilo, solo en esta app. p. ej., «Usa un tono más formal», «Nunca uses listas con viñetas».",
+    "pt": "Adicionadas depois das suas preferências de limpeza em Estilo, só neste app. ex.: “Use um tom mais formal”, “Nunca use listas com marcadores”.",
+    "ru": "Добавляются после ваших предпочтений очистки из раздела «Стиль», только в этом приложении. Например: «Пиши более официально», «Никогда не используй маркированные списки».",
+    "fr": "Ajoutées après vos préférences de nettoyage de Style, dans cette app uniquement. p. ex. « Ton plus formel », « Jamais de listes à puces ».",
+    "de": "Werden nach deinen Vorlieben für die Bereinigung unter „Stil“ angefügt, nur in dieser App. z. B. „Förmlicheren Ton verwenden“, „Keine Aufzählungen verwenden“."
+  },
+  "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Style; an app can have its own on the Apps page.": {
+    "ja": "文字起こしのあと、挿入する前に言語モデルがテキストを整えます。句読点を付け、フィラーや言い直しを取り除き、必要なら段落やリストにします。意味は変えません。どれだけ変えるかは「スタイル」で設定する強さで決まり、アプリごとの設定は「アプリ」ページで行えます。",
+    "ko": "음성 인식 후, 삽입하기 전에 언어 모델이 텍스트를 다듬습니다. 문장 부호를 넣고, 군말과 말 바꿈을 지우고, 필요하면 문단이나 목록으로 정리하며 뜻은 그대로 둡니다. 얼마나 바꿀지는 '스타일'에서 정하는 강도로 결정되고, 앱별 설정은 '앱' 페이지에서 할 수 있습니다.",
+    "es": "Tras la transcripción, un modelo de lenguaje arregla el texto antes de insertarlo: puntuación, muletillas y titubeos, y párrafos o listas donde ayudan, sin cambiar lo que quieres decir. Cuánto cambia lo decide su intensidad, que se ajusta en Estilo; cada app puede tener la suya en la página Apps.",
+    "pt": "Depois da transcrição, um modelo de linguagem ajeita o texto antes de inseri-lo: pontuação, vícios de linguagem e hesitações, e parágrafos ou listas quando ajudam, mantendo o que você quis dizer. Quanto ele muda é a intensidade, definida em Estilo; cada app pode ter a sua na página Apps.",
+    "ru": "После распознавания языковая модель приводит текст в порядок перед вставкой: расставляет знаки препинания, убирает слова-паразиты и оговорки, при необходимости разбивает на абзацы или списки, не меняя смысла. Насколько сильно — задаёт степень, которая настраивается в разделе «Стиль»; для отдельного приложения — на странице «Приложения».",
+    "fr": "Après la transcription, un modèle de langage met le texte au propre avant de l’insérer : ponctuation, mots de remplissage et faux départs, paragraphes ou listes quand c’est utile, sans changer ce que vous voulez dire. Son intensité, réglée dans Style, décide à quel point il le modifie ; une app peut avoir la sienne dans la page Apps.",
+    "de": "Nach der Spracherkennung bringt ein Sprachmodell den Text in Form, bevor er eingefügt wird: Satzzeichen, Füllwörter und Versprecher, bei Bedarf Absätze oder Listen, ohne den Sinn zu ändern. Wie stark es eingreift, legt die Stärke fest, die du unter Stil einstellst; eine App kann auf der Seite Apps ihre eigene haben."
+  },
+  "Download the speech model in Settings → AI providers first": {
+    "ja": "先に 設定 → AI プロバイダ で音声モデルをダウンロードしてください",
+    "ko": "먼저 설정 → AI 제공업체에서 음성 모델을 다운로드하세요",
+    "es": "Descarga primero el modelo de voz en Ajustes → Proveedores de IA",
+    "pt": "Baixe primeiro o modelo de voz em Configurações → Provedores de IA",
+    "ru": "Сначала скачайте речевую модель в разделе Настройки → ИИ-провайдеры",
+    "fr": "Téléchargez d’abord le modèle vocal dans Réglages → Fournisseurs d’IA",
+    "de": "Lade zuerst das Sprachmodell unter Einstellungen → KI-Anbieter"
+  },
+  "You can change them any time in Settings → AI providers.": {
+    "ja": "「設定 → AI プロバイダ」でいつでも変更できます。",
+    "ko": "언제든지 ‘설정 → AI 제공업체’에서 바꿀 수 있습니다.",
+    "es": "Puedes cambiarlos cuando quieras en Ajustes → Proveedores de IA.",
+    "pt": "Você pode trocá-los a qualquer momento em Configurações → Provedores de IA.",
+    "ru": "Их можно поменять в любой момент в разделе «Настройки → ИИ-провайдеры».",
+    "fr": "Vous pouvez les changer à tout moment dans Réglages → Fournisseurs d’IA.",
+    "de": "Du kannst sie jederzeit unter Einstellungen → KI-Anbieter ändern."
+  },
+  "OpenRouter requests count what OpenRouter billed for them (price list updated {0}). Other providers use the prices you set under AI providers.": {
+    "ja": "OpenRouter のリクエストは実際の請求額で計算します（価格表の更新：{0}）。その他のプロバイダは「AI プロバイダ」で設定した価格で計算します。",
+    "ko": "OpenRouter 요청은 실제 청구된 금액으로 계산합니다(가격표 업데이트: {0}). 다른 제공업체는 ‘AI 제공업체’에서 설정한 가격을 사용합니다.",
+    "es": "Las solicitudes a OpenRouter cuentan lo que OpenRouter cobró (lista de precios actualizada: {0}). Otros proveedores usan los precios que fijes en Proveedores de IA.",
+    "pt": "As solicitações ao OpenRouter contam o que o OpenRouter cobrou (tabela de preços atualizada: {0}). Outros provedores usam os preços definidos em Provedores de IA.",
+    "ru": "Запросы к OpenRouter учитываются по фактическому списанию (прайс-лист обновлён: {0}). Для других провайдеров используются цены из раздела «ИИ-провайдеры».",
+    "fr": "Les requêtes OpenRouter comptent ce qu’OpenRouter a facturé (grille tarifaire mise à jour : {0}). Les autres fournisseurs utilisent les prix définis dans Fournisseurs d’IA.",
+    "de": "OpenRouter-Anfragen zählen, was OpenRouter berechnet hat (Preisliste aktualisiert: {0}). Andere Anbieter nutzen die Preise, die du unter „KI-Anbieter“ festlegst."
+  },
+  "Links are off — turn them on in Settings → Keys & modes": {
+    "ja": "リンクはオフです。設定の「キーとモード」でオンにしてください",
+    "ko": "링크가 꺼져 있습니다. 설정 → 키와 모드에서 켜세요",
+    "es": "Los enlaces están desactivados; actívalos en Ajustes → Teclas y modos",
+    "pt": "Os links estão desativados; ative em Configurações → Teclas e modos",
+    "ru": "Ссылки выключены — включите их в «Настройки → Клавиши и режимы»",
+    "fr": "Les liens sont désactivés — activez-les dans Réglages → Touches et modes",
+    "de": "Links sind aus – schalte sie unter Einstellungen → Tasten & Modi ein"
+  },
+  "Links can't start dictation — turn it on in Settings → Keys & modes": {
+    "ja": "リンクからは音声入力を開始できません。設定の「キーとモード」でオンにしてください",
+    "ko": "링크로 받아쓰기를 시작할 수 없습니다. 설정 → 키와 모드에서 켜세요",
+    "es": "Los enlaces no pueden iniciar el dictado; actívalo en Ajustes → Teclas y modos",
+    "pt": "Links não podem iniciar o ditado; ative em Configurações → Teclas e modos",
+    "ru": "Ссылки не могут начинать диктовку — включите это в «Настройки → Клавиши и режимы»",
+    "fr": "Les liens ne peuvent pas lancer la dictée — activez-le dans Réglages → Touches et modes",
+    "de": "Links können kein Diktat starten – schalte es unter Einstellungen → Tasten & Modi ein"
   }
 }
 

@@ -1,5 +1,5 @@
 {
-  "comment": "AskCommand.earlierTurns / EarlierTurns (WO-88): what a follow-up sends of the conversation so far. Both apps read these.",
+  "comment": "AskCommand.earlierTurns / EarlierTurns (WO-88): what a follow-up sends of the conversation so far. AskConversation.after / After (WO-96, sessionCases): what becomes of the conversation when a question ends, and whether the card comes back as it was. Both apps read these.",
   "limit": 2000,
   "cases": [
     {
@@ -113,6 +113,302 @@
       "id": "none",
       "turns": [],
       "expect": []
+    }
+  ],
+  "sessionCases": [
+    {
+      "id": "a first answer starts a conversation",
+      "before": null,
+      "outcome": "answered",
+      "answered": {
+        "id": "q1",
+        "question": "What's the git command to undo the last commit?",
+        "answer": "git reset --soft HEAD~1"
+      },
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "restoresCard": false
+    },
+    {
+      "id": "a follow-up's answer moves it on",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "answered",
+      "answered": {
+        "id": "q2",
+        "question": "And what if I already pushed it?",
+        "answer": "git revert HEAD"
+      },
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          },
+          {
+            "question": "And what if I already pushed it?",
+            "answer": "git revert HEAD"
+          }
+        ],
+        "answered": 2
+      },
+      "restoresCard": false
+    },
+    {
+      "id": "the fifth question still counts, three turns carried",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "q1",
+        "turns": [
+          {
+            "question": "q2",
+            "answer": "a2"
+          },
+          {
+            "question": "q3",
+            "answer": "a3"
+          },
+          {
+            "question": "q4",
+            "answer": "a4"
+          }
+        ],
+        "answered": 4
+      },
+      "outcome": "answered",
+      "answered": {
+        "id": "q5",
+        "question": "q5",
+        "answer": "a5"
+      },
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "q1",
+        "turns": [
+          {
+            "question": "q3",
+            "answer": "a3"
+          },
+          {
+            "question": "q4",
+            "answer": "a4"
+          },
+          {
+            "question": "q5",
+            "answer": "a5"
+          }
+        ],
+        "answered": 5
+      },
+      "restoresCard": false
+    },
+    {
+      "id": "too short keeps the conversation",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          },
+          {
+            "question": "And what if I already pushed it?",
+            "answer": "git revert HEAD"
+          }
+        ],
+        "answered": 2
+      },
+      "outcome": "tooShort",
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          },
+          {
+            "question": "And what if I already pushed it?",
+            "answer": "git revert HEAD"
+          }
+        ],
+        "answered": 2
+      },
+      "restoresCard": true
+    },
+    {
+      "id": "nothing heard keeps the conversation",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "empty",
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "restoresCard": true
+    },
+    {
+      "id": "Esc keeps the conversation",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "cancelled",
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "restoresCard": true
+    },
+    {
+      "id": "a selection too long keeps the conversation",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "selectionTooLong",
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "restoresCard": true
+    },
+    {
+      "id": "a failed request keeps the conversation",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "failed",
+      "expect": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "restoresCard": true
+    },
+    {
+      "id": "a question of its own cut short has none",
+      "before": null,
+      "outcome": "tooShort",
+      "expect": null,
+      "restoresCard": true
+    },
+    {
+      "id": "the card closed ends it",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          },
+          {
+            "question": "And what if I already pushed it?",
+            "answer": "git revert HEAD"
+          }
+        ],
+        "answered": 2
+      },
+      "outcome": "cardClosed",
+      "expect": null,
+      "restoresCard": false
+    },
+    {
+      "id": "a dictation ends it",
+      "before": {
+        "firstID": "q1",
+        "firstQuestion": "What's the git command to undo the last commit?",
+        "turns": [
+          {
+            "question": "What's the git command to undo the last commit?",
+            "answer": "git reset --soft HEAD~1"
+          }
+        ],
+        "answered": 1
+      },
+      "outcome": "otherDictation",
+      "expect": null,
+      "restoresCard": false
     }
   ]
 }

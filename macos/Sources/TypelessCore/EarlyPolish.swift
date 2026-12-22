@@ -98,6 +98,8 @@ public final class EarlyPolish: @unchecked Sendable {
     private var largest = 0
     private var stopped = false
     private var dropped = false
+    /// The number of the newest settled transcript applied (see `update`).
+    private var latest: Int?
 
     /// `send`: sends a part's request (by default `PartRequest.send`, with nowhere to stream to). `log`: told, in a line
     /// for the log, what was sent and thrown away (never the text).
@@ -116,20 +118,28 @@ public final class EarlyPolish: @unchecked Sendable {
     /// each settled part's request not yet sent (see `SegmentedPolish.settledParts`), and throws away the requests that no
     /// longer match. `primary` and `backup`: the routes the clean-up at release would use, as they are now. Returns how
     /// many requests were sent.
+    ///
+    /// Building the requests (each one's body, for its key) takes a while for a long dictation, so the caller runs this
+    /// off the main thread. `number` counts the settled transcripts in the order the pipeline passed them on: one older
+    /// than a transcript already applied changes nothing, so an older transcript can't overtake a newer one.
     @discardableResult
-    public func update(settled: String, primary: PolishRoute, backup: PolishRoute?) -> Int {
+    public func update(settled: String, primary: PolishRoute, backup: PolishRoute?, number: Int? = nil) -> Int {
         update(SegmentedPolish.settledParts(settled).map {
             PartRequest.of($0.text, surrounding: $0.surrounding, primary: primary, backup: backup)
-        })
+        }, number: number)
     }
 
-    /// `update(settled:primary:backup:)`, with the settled parts' requests worked out.
+    /// `update(settled:primary:backup:number:)`, with the settled parts' requests worked out.
     @discardableResult
-    public func update(_ requests: [PartRequest]) -> Int {
+    public func update(_ requests: [PartRequest], number: Int? = nil) -> Int {
         var sent = 0
         var stoppedNow = 0
         lock.withLock {
             guard !self.dropped else { return }
+            if let number {
+                if let latest = self.latest, number <= latest { return }
+                self.latest = number
+            }
             self.largest = max(self.largest, requests.count)
             let live = Set(requests.map(\.key))
             for entry in self.entries.values where !entry.stale && !entry.taken && !live.contains(entry.request.key) {

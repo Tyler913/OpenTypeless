@@ -1,0 +1,83 @@
+{
+  "about": "WO-99: History's filter chips and Ask conversations (HistoryKind / HistoryKinds / AskThreads on both platforms). A record is a file when transcribed from one, else a question (mode \"ask\"), an edit (\"command\"), a translation (\"translate\") or a dictation. The chips after All are the kinds there are, in order, and none while there's only one kind. A chosen chip whose kind has gone falls back to All. A conversation is a first question and every record whose askThread points to it, oldest first; none when that's a single record.",
+  "kinds": [
+    {"mode": null, "file": false, "kind": "dictation"},
+    {"mode": "ask", "file": false, "kind": "question"},
+    {"mode": "command", "file": false, "kind": "edit"},
+    {"mode": "translate", "file": false, "kind": "translation"},
+    {"mode": null, "file": true, "kind": "file"},
+    {"mode": "translate", "file": true, "kind": "file"},
+    {"mode": "something-newer", "file": false, "kind": "dictation"}
+  ],
+  "chips": [
+    {"kinds": [], "chips": []},
+    {"kinds": ["dictation", "dictation"], "chips": []},
+    {"kinds": ["question"], "chips": []},
+    {"kinds": ["question", "dictation", "dictation"], "chips": ["dictation", "question"]},
+    {"kinds": ["file", "translation", "edit", "question", "dictation"], "chips": ["dictation", "question", "edit", "translation", "file"]},
+    {"kinds": ["file", "edit"], "chips": ["edit", "file"]}
+  ],
+  "effective": [
+    {"kinds": ["dictation", "question"], "chosen": "question", "effective": "question"},
+    {"kinds": ["dictation", "question"], "chosen": "edit", "effective": null},
+    {"kinds": ["question", "question"], "chosen": "question", "effective": null},
+    {"kinds": ["dictation", "question"], "chosen": null, "effective": null}
+  ],
+  "conversations": [
+    {
+      "about": "a follow-up: the first question, then each follow-up by date",
+      "records": [
+        {"id": "d", "date": 40, "thread": "a"},
+        {"id": "c", "date": 30},
+        {"id": "b", "date": 20, "thread": "a"},
+        {"id": "a", "date": 10}
+      ],
+      "of": "b", "turns": ["a", "b", "d"]
+    },
+    {
+      "about": "the first question itself, which others point to",
+      "records": [
+        {"id": "d", "date": 40, "thread": "a"},
+        {"id": "c", "date": 30},
+        {"id": "b", "date": 20, "thread": "a"},
+        {"id": "a", "date": 10}
+      ],
+      "of": "a", "turns": ["a", "b", "d"]
+    },
+    {
+      "about": "a question nothing follows up",
+      "records": [
+        {"id": "d", "date": 40, "thread": "a"},
+        {"id": "c", "date": 30},
+        {"id": "a", "date": 10}
+      ],
+      "of": "c", "turns": []
+    },
+    {
+      "about": "the first question deleted: the follow-ups left are still one conversation",
+      "records": [
+        {"id": "d", "date": 40, "thread": "a"},
+        {"id": "b", "date": 20, "thread": "a"}
+      ],
+      "of": "d", "turns": ["b", "d"]
+    },
+    {
+      "about": "a follow-up left alone",
+      "records": [
+        {"id": "d", "date": 40, "thread": "a"},
+        {"id": "c", "date": 30}
+      ],
+      "of": "d", "turns": []
+    },
+    {
+      "about": "two conversations side by side",
+      "records": [
+        {"id": "f", "date": 60, "thread": "e"},
+        {"id": "e", "date": 50},
+        {"id": "b", "date": 20, "thread": "a"},
+        {"id": "a", "date": 10}
+      ],
+      "of": "f", "turns": ["e", "f"]
+    }
+  ]
+}

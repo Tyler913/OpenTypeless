@@ -625,6 +625,7 @@ public sealed class GeneralPage : PageBase
             summary += "\n\n" + L($"这个文件来自 {plan.Platform}：快捷键和应用设置保持不变。",
                                     $"This file is from {plan.Platform}: shortcuts and app settings stay as they are.");
         }
+        if (plan.DroppedModes > 0) summary += "\n\n" + DroppedModesLine(plan.DroppedModes);
         if (!await Exports.ShowDialog(XamlRoot, L("用这个文件替换设置？", "Replace your settings with this file?"), summary, L("导入", "Import"))) return;
         _settings.Import(plan.Values);
         AppLog.Info("settings", $"imported {count} settings, {plan.Skipped.Count} skipped");
@@ -632,7 +633,13 @@ public sealed class GeneralPage : PageBase
             ? L($"已导入 {count} 项设置。", $"Imported {count} settings.")
             : L($"已导入 {count} 项设置，{plan.Skipped.Count} 项读不懂，保持不变。",
                 $"Imported {count} settings; {plan.Skipped.Count} couldn't be read and stay as they are.");
+        if (plan.DroppedModes > 0) _settingsFile.Footer += " " + DroppedModesLine(plan.DroppedModes);
     }
+
+    /// <summary>The import's line for the file's custom modes left out (WO-124): past the 6 a PC keeps, or not a mode.</summary>
+    private static string DroppedModesLine(int count) =>
+        L($"文件里有 {count} 个自定义模式没有导入：最多只能有 {CustomModes.Limit} 个。",
+          $"{count} of the file's own modes weren't imported: you can have {CustomModes.Limit} at most.");
 
     /// <summary>
     /// Update status and the one action that fits it, the automatic-check switch, and what's new when there's an update.

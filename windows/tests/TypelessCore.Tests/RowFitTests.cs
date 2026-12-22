@@ -38,6 +38,14 @@ public class RowFitTests
                                                                 (double)item["need"]!, (double)item["lineNeed"]!),
                 (string)item["name"]!);
         Assert.Equal(240, RowFit.LineMin);
+        var families = root["familyStacks"]!.AsArray();
+        Assert.NotEmpty(families);
+        foreach (var item in families)
+        {
+            var rows = item!["rows"]!.AsArray().Select(row => new RowFit.FamilyRow((double)row!["width"]!, (double)row["lead"]!,
+                (double)row["trailing"]!, (double)row["need"]!, (double)row["lineNeed"]!)).ToList();
+            Assert.True((bool)item["stacks"]! == RowFit.FamilyStacks(rows), (string)item["name"]!);
+        }
         foreach (var item in root["columns"]!.AsArray())
             Assert.True((bool)item!["fits"]! == RowFit.ColumnsFit((double)item["width"]!, (int)item["count"]!, (double)item["inset"]!, (double)item["divider"]!),
                 (string)item["name"]!);

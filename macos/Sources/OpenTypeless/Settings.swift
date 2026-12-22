@@ -155,6 +155,11 @@ final class AppSettings: ObservableObject {
     /// The same as saved, changed one entry at a time (see `StoredEntries`), so one saved by a newer version, or one
     /// that can't be read, is kept as it is.
     private var storedShortcuts: Data?
+    /// The speaker's own modes (WO-124, see `CustomModes`), in the order they were made; none at first, at most 6.
+    @Published private(set) var customModes: [CustomMode] = []
+    /// Which mode each key slot (1 to 6, `ShortcutAction.customMode1` …) is bound to, by the mode's `id`. The keys
+    /// themselves are the slots' shortcuts, in `shortcuts`.
+    @Published private(set) var customModeSlots: [Int: String] = [:]
 
     private init() {
         // Loaded even when OPENROUTER_API_KEY is set: it only stands in for the OpenRouter key, and the app launched
@@ -177,6 +182,7 @@ final class AppSettings: ObservableObject {
         let savedProfiles = UserDefaults.standard.data(forKey: "appProfiles").flatMap(AppProfile.list(from:)) ?? []
         appProfiles = AppProfile.withUniqueIDs(savedProfiles)
         if appProfiles != savedProfiles { saveAppProfiles() }
+        loadCustomModes()
         // IDs given to entries that had none (or another's) are kept, so editing or deleting them works next time too.
         if savedSnippets?.repaired == true { saveSnippets() }
         // A removal still waiting for its Undo to run out is carried out as the app quits (WO-71).
@@ -202,6 +208,7 @@ final class AppSettings: ObservableObject {
         storedShortcuts = UserDefaults.standard.data(forKey: "shortcuts")
         actionShortcuts = StoredEntries.decode(storedShortcuts, as: Hotkey.self)
         appProfiles = AppProfile.withUniqueIDs(UserDefaults.standard.data(forKey: "appProfiles").flatMap(AppProfile.list(from:)) ?? [])
+        loadCustomModes()
     }
 
     // MARK: Hotkey
@@ -234,13 +241,141 @@ final class AppSettings: ObservableObject {
         actionShortcuts = StoredEntries.decode(stored, as: Hotkey.self)
     }
 
-    /// The actions' shortcuts, as the hotkey monitor matches keys against them.
+    /// The actions' shortcuts, as the hotkey monitor matches keys against them. A custom mode's slot only while a mode
+    /// that's on is bound to it (WO-124): an off mode's keys go to the app in front as they did before.
     var shortcutMap: ShortcutMap {
         var chords: [ShortcutAction: KeyChord] = [:]
         for action in ShortcutAction.allCases {
+            if let slot = action.customSlot, customMode(slot: slot)?.isOn != true { continue }
             if let hotkey = shortcut(for: action) { chords[action] = hotkey.chord }
         }
         return ShortcutMap(chords)
+    }
+
+    /// Every action's shortcut, a custom mode's slot even while its mode is off: what Keys & modes checks a new key
+    /// against, so turning a mode on never finds its key taken.
+    var recordedShortcutMap: ShortcutMap {
+        var chords: [ShortcutAction: KeyChord] = [:]
+        for action in ShortcutAction.allCases {
+            if let slot = action.customSlot, customMode(slot: slot) == nil { continue }
+            if let hotkey = shortcut(for: action) { chords[action] = hotkey.chord }
+        }
+        return ShortcutMap(chords)
+    }
+
+    // MARK: Custom modes (WO-124)
+
+    /// The mode bound to key slot `slot`, on or off; nil when none is.
+    func customMode(slot: Int) -> CustomMode? {
+        guard let id = customModeSlots[slot] else { return nil }
+        return customModes.first { $0.id == id }
+    }
+
+    /// The mode with this `id`; nil once it's deleted.
+    func customMode(id: String?) -> CustomMode? {
+        guard let id else { return nil }
+        return customModes.first { $0.id == id }
+    }
+
+    /// The key slot `mode` is bound to; nil for none.
+    func slot(of id: String) -> Int? {
+        customModeSlots.first { $0.value == id }?.key
+    }
+
+    /// Adds a mode, on and bound to the first free slot (its key still to be recorded). nil, and nothing added, when it
+    /// can't be one (see `CustomModes.validate`).
+    @discardableResult
+    func addCustomMode(name: String, instruction: String) -> CustomMode? {
+        guard CustomModes.validate(name: name, instruction: instruction, existing: customModes) == nil,
+              let slot = CustomModes.freeSlot(customModeSlots) else { return nil }
+        let mode = CustomMode(name: CustomModes.trimmedName(name), instruction: CustomModes.trimmedInstruction(instruction))
+        customModes.append(mode)
+        customModeSlots[slot] = mode.id
+        // A key left on the free slot by a mode deleted long ago isn't this one's.
+        if let action = ShortcutAction.customMode(slot) { setShortcut(nil, for: action) }
+        saveCustomModes()
+        return mode
+    }
+
+    /// Changes the mode with `mode.id` to `mode`, trimmed; false, and nothing changed, when it can't be one.
+    @discardableResult
+    func updateCustomMode(_ mode: CustomMode) -> Bool {
+        guard let index = customModes.firstIndex(where: { $0.id == mode.id }),
+              CustomModes.validate(name: mode.name, instruction: mode.instruction, existing: customModes,
+                                   editing: mode.id) == nil else { return false }
+        customModes[index] = CustomMode(id: mode.id, name: CustomModes.trimmedName(mode.name),
+                                        instruction: CustomModes.trimmedInstruction(mode.instruction), isOn: mode.isOn)
+        saveCustomModes()
+        return true
+    }
+
+    /// Turns the mode with `id` on or off.
+    func setCustomMode(_ id: String, on: Bool) {
+        guard let index = customModes.firstIndex(where: { $0.id == id }), customModes[index].isOn != on else { return }
+        customModes[index].isOn = on
+        saveCustomModes()
+    }
+
+    /// A deleted mode, with its slot and key, for Undo (see `restoreCustomMode`).
+    struct CustomModeRemoval {
+        let removal: UndoableRemoval<CustomMode>
+        let slot: Int?
+        let key: Hotkey?
+    }
+
+    /// Deletes the mode with `id`, freeing its slot and its key; what it returns puts them back.
+    @discardableResult
+    func deleteCustomMode(_ id: String) -> CustomModeRemoval? {
+        let bound = self.slot(of: id)
+        let action = bound.flatMap { ShortcutAction.customMode($0) }
+        let key = action.flatMap { self.shortcut(for: $0) }
+        guard let removal = UndoableRemoval<CustomMode>.remove(from: &customModes, where: { $0.id == id }) else { return nil }
+        if let bound { customModeSlots[bound] = nil }
+        if let action { setShortcut(nil, for: action) }
+        saveCustomModes()
+        return CustomModeRemoval(removal: removal, slot: bound, key: key)
+    }
+
+    /// Undo for `deleteCustomMode`: the mode back at its place, on its slot with its key while they're free; false when
+    /// Undo ran out, or it can't go back (6 modes again, or its name taken).
+    @discardableResult
+    func restoreCustomMode(_ removed: CustomModeRemoval) -> Bool {
+        let mode = removed.removal.item
+        guard CustomModes.validate(name: mode.name, instruction: mode.instruction, existing: customModes) == nil else { return false }
+        var list = customModes
+        guard removed.removal.restore(into: &list, isSame: { $0.id == $1.id }) != nil else { return false }
+        let ownSlot = removed.slot.flatMap { self.customModeSlots[$0] == nil ? $0 : nil }
+        guard let slot = ownSlot ?? CustomModes.freeSlot(customModeSlots) else { return false }
+        customModes = list
+        customModeSlots[slot] = mode.id
+        if let action = ShortcutAction.customMode(slot) {
+            var key: Hotkey?
+            if removed.slot == slot, let saved = removed.key,
+               recordedShortcutMap.conflict(saved.chord, for: action, dictation: hotkey.chord, escapeKeyCode: 53) == nil {
+                key = saved
+            }
+            setShortcut(key, for: action)
+        }
+        saveCustomModes()
+        return true
+    }
+
+    /// Reads the modes and their slots as saved: the modes as `CustomModes.decode` keeps them, the slots of modes that
+    /// are there.
+    private func loadCustomModes() {
+        customModes = CustomModes.decode(UserDefaults.standard.data(forKey: "customModes")).modes
+        let stored = (UserDefaults.standard.dictionary(forKey: "customModeSlots") as? [String: String]) ?? [:]
+        var slots: [Int: String] = [:]
+        for (key, id) in stored { if let slot = Int(key) { slots[slot] = id } }
+        customModeSlots = CustomModes.boundSlots(slots, modes: customModes)
+    }
+
+    private func saveCustomModes() {
+        customModeSlots = CustomModes.boundSlots(customModeSlots, modes: customModes)
+        UserDefaults.standard.set(CustomModes.encode(customModes), forKey: "customModes")
+        var stored: [String: String] = [:]
+        for (slot, id) in customModeSlots { stored[String(slot)] = id }
+        UserDefaults.standard.set(stored, forKey: "customModeSlots")
     }
 
     // MARK: Translation
@@ -579,6 +714,27 @@ final class AppSettings: ObservableObject {
     func showSampleAppProfiles(_ profiles: [AppProfile]) {
         appProfilesAreSamples = true
         appProfiles = profiles
+    }
+
+    /// For the UI snapshots (WO-125): shows these modes in place of the speaker's, bound to slots 1, 2, … with `keys`
+    /// (nil: no key). The modes are never saved, so a run that stops halfway leaves none behind; the slots' keys are
+    /// stored settings, and the closure returned puts them back, and the modes.
+    func showSnapshotModes(_ modes: [CustomMode], keys: [Hotkey?]) -> () -> Void {
+        let savedModes = customModes
+        let savedSlots = customModeSlots
+        let actions = (1...CustomModes.limit).compactMap { ShortcutAction.customMode($0) }
+        let savedKeys = actions.map { self.shortcut(for: $0) }
+        let shown = Array(modes.prefix(CustomModes.limit))
+        var slots: [Int: String] = [:]
+        for (index, mode) in shown.enumerated() { slots[index + 1] = mode.id }
+        customModes = shown
+        customModeSlots = slots
+        for (index, action) in actions.enumerated() { setShortcut(index < keys.count ? keys[index] : nil, for: action) }
+        return { [self] in
+            customModes = savedModes
+            customModeSlots = savedSlots
+            for (index, action) in actions.enumerated() { setShortcut(savedKeys[index], for: action) }
+        }
     }
 
     /// For the UI snapshots' crowded pictures (WO-51): far more terms, learned terms, snippets and apps than anyone starts

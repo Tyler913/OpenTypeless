@@ -46,6 +46,9 @@ public struct PolishOptions: Sendable {
     /// A follow-up's earlier questions and their answers, oldest first (see `AskCommand.earlierTurns`), sent before the
     /// question as the conversation so far; a question's only.
     public var earlier: [AskTurn] = []
+    /// A custom mode's instruction (WO-124, see `CustomModes`): the transcript is rewritten as the speaker's own text asks,
+    /// through `CustomModePrompt`, instead of being cleaned up, answered, used as an edit or translated. Checked first.
+    public var customInstruction: String? = nil
 
     public init(model: String, vocabulary: [String] = [], misheard: [Correction] = [], extraInstructions: String = "",
                 modelInfo: APIClient.ModelInfo? = nil, systemPromptOverride: String? = nil, host: String? = nil,
@@ -196,6 +199,12 @@ extension APIClient {
     /// The system prompt and the user message a clean-up (or translation) of `transcript` sends, or an edit of the
     /// options' selection by it.
     static func polishMessages(transcript: String, options: PolishOptions) -> [String] {
+        // A custom mode's (WO-124): its own prompt, the instruction in it as data; `Prompts` isn't asked.
+        if let instruction = options.customInstruction {
+            return [CustomModePrompt.systemPrompt(instruction: instruction, vocabulary: options.vocabulary,
+                                                  misheard: options.misheard),
+                    CustomModePrompt.userMessage(transcript: transcript)]
+        }
         if options.relayout {
             return [Prompts.relayoutSystemPrompt(options.layout), Prompts.relayoutUserMessage(transcript)]
         }
@@ -272,6 +281,7 @@ extension APIClient {
     /// Room for the answer: three tokens a character of what is to be rewritten (the transcript, or an edit's selection,
     /// which can be long and come back longer still: "translate this into Japanese"), within what models can write.
     static func maxTokens(transcript: String, options: PolishOptions) -> Int {
+        if options.customInstruction != nil { return CustomModePrompt.maxTokens(transcript: transcript) }
         // An answer is short unless asked for more ("write an email"), but never in proportion to the question.
         if options.ask { return AskCommand.maxTokens }
         guard let selection = options.selection else { return max(1024, transcript.count * 3) }

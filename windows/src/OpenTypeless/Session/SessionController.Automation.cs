@@ -242,6 +242,9 @@ public sealed partial class SessionController
         text = VocabularyEntry.Replace(text, _settings.VocabularyReplacements).Text;
         record.PolishedText = choice is RedoChoice.CleanUp { Strength: PolishStrength.Off } ? null : layout.Around(text);
         record.Translation = choice.TranslatesInto;
+        // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
+        record.CustomModeName = null;
+        record.CustomModeId = null;
         record.Status = DictationStatus.Done;
         record.Error = null;
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.

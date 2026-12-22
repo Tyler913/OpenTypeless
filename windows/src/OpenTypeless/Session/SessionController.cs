@@ -419,6 +419,34 @@ public sealed partial class SessionController
         CarryOut(effects);
     }
 
+    /// <summary>
+    /// A custom mode's key went down (WO-124, see <see cref="CustomModes"/>): held, it records until it's let go of, and
+    /// what was said goes to the model with the mode's instruction. A slot with no mode that's on does nothing.
+    /// </summary>
+    public void ModePressed(int slot, double at)
+    {
+        if (_settings.CustomModeIn(slot) is not { IsOn: true }) return;
+        Note(State == SessionPhase.Idle ? $"start mode {slot}" : $"mode {slot} ignored — a dictation is under way");
+        CarryOut(_session.ModeDown(slot), at, "a mode started");
+    }
+
+    public void ModeReleased(int slot, double at)
+    {
+        if (State != SessionPhase.Recording || Mode != RecordingMode.Custom) return;
+        CarryOut(_session.ModeUp(slot));
+    }
+
+    /// <summary>
+    /// Another key went down with a custom mode's key, a modifier on its own, held: soon after its press a key
+    /// combination, and the recording stops as if it never started, as with Ask's key.
+    /// </summary>
+    public void ModeOtherKeyPressed(int slot, double at)
+    {
+        var effects = _session.ModeOtherKey(slot, at);
+        if (effects.Count > 0) Note("mode cancelled — another key was pressed with its key (treated as a key combo)");
+        CarryOut(effects);
+    }
+
     /// <summary>The tray panel's Ask tile: a question recorded hands-free, ended by the Ask shortcut or the capsule's ↑.</summary>
     public void AskRequested() => CarryOut(_session.AskRequested(), reason: "a question started");
 
@@ -493,6 +521,8 @@ public sealed partial class SessionController
     {
         // A question is asked on its own shortcut: nothing switches a recording to it (see DictationSession).
         if (mode == RecordingMode.Ask) return;
+        // Nor to a custom mode, which only its own key starts (WO-124).
+        if (mode == RecordingMode.Custom) return;
         var translation = mode == RecordingMode.Translate ? _settings.TranslationTarget : null;
         // Translation or command mode turned off a moment ago: its chord is on its way out.
         if (mode == RecordingMode.Translate && translation is null) return;
@@ -871,6 +901,9 @@ public sealed partial class SessionController
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
         var asks = Mode == RecordingMode.Ask;
+        // A custom mode's (WO-124): the mode its key is bound to now. Its instruction is read again once the key is let go
+        // of, and is never written to the log or History; only its name is.
+        var custom = Mode == RecordingMode.Custom && _session.CustomSlot is { } customSlot ? _settings.CustomModeIn(customSlot) : null;
         // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
         // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
         // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
@@ -893,9 +926,17 @@ public sealed partial class SessionController
             record.AskThread = _askFollowsUp?.FirstId;
             _history.Update(record);
         }
+        if (custom != null)
+        {
+            record.Mode = CustomModes.RecordMode;
+            record.CustomModeName = custom.Name;
+            record.CustomModeId = custom.Id;
+            _history.Update(record);
+            Note($"mode “{custom.Name}” (custom)");
+        }
         LastError = null;
         Hud.Model.ResetLevels();
-        Hud.Model.Badge = asks ? L("? 提问", "? Ask") : null;
+        Hud.Model.Badge = asks ? L("? 提问", "? Ask") : custom != null ? CustomModes.Badge(custom.Name) : null;
         Hud.Show(new HudPhase.Recording());
         Hud.Model.WatchSound(RecordingMicrophoneName);
         PlaySound(Sounds.Kind.Start);
@@ -903,7 +944,8 @@ public sealed partial class SessionController
         if (asks) ReadAskSelection();
         // Read now, while the field holds only what the speaker typed: the dictation goes in at the end. A question's
         // request never carries it.
-        else if (dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();
+        // Nor a custom mode's: its request is the transcript and the speaker's instruction only.
+        else if (custom == null && dictation.PolishEnabled && _settings.UseCursorContext) StartCursorContextRead();
         // After the start sound, which lowering or muting would cut off.
         _outputMute.Start(_settings.OtherAudio, TimeSpan.FromMilliseconds(_settings.PlaySounds ? 300 : 0));
 
@@ -1114,7 +1156,7 @@ public sealed partial class SessionController
             Note("released in an app with other settings than the one the recording started in → clipboard");
             _session.DeliverToClipboard(ScratchpadCapture.Outcome.MovedAway);
         }
-        Hud.ShowWorking(dictation.PolishEnabled || record.Translation != null || record.IsRequest);
+        Hud.ShowWorking(dictation.PolishEnabled || record.Translation != null || record.IsRequest || record.IsCustom);
 
         // No waiting when the speaker paused before letting go and that pause is already being transcribed as the last
         // chunk: the moment's (quiet) audio changes nothing then, and the text may be ready at once.
@@ -1317,8 +1359,58 @@ public sealed partial class SessionController
         var translated = false;
         var translation = record.Translation;
 
-        // Nothing to clean up when all that was said was "new line".
-        if ((dictation.PolishEnabled || translation != null) && !string.IsNullOrWhiteSpace(body))
+        // A custom mode's (WO-124): one request with the mode's instruction. When it fails, or the mode is gone (a retry),
+        // the ordinary clean-up below goes in instead, as a translation falls back.
+        var custom = record.IsCustom ? _settings.CustomModeById(record.CustomModeId) : null;
+        var customName = record.CustomModeName ?? custom?.Name ?? "";
+        var customFailed = record.IsCustom && custom == null;
+        if (custom != null && !string.IsNullOrWhiteSpace(body))
+        {
+            StopCursorContextRead();
+            DropSpeculativePolish();
+            DropEarlyPolish();
+            // Saved while the request runs, so the transcript survives a crash.
+            _history.Update(record);
+            try
+            {
+                var answer = await CustomAnswer(body, custom, dictation, OnPolishPartial(body), token);
+                ledger.Add(answer);
+                if (answer.Fallbacks.Count == 0)
+                {
+                    polished = answer;
+                    NoteTiming(answer, 0, record, "custom mode");
+                    text = answer.Text;
+                    record.PolishedText = layout.Around(answer.Text);
+                    record.Status = DictationStatus.Done;
+                    // The text going in is the mode's rewrite: edits to it say nothing about what was misheard.
+                    translated = true;
+                }
+                else
+                {
+                    setAside = answer;
+                    customFailed = true;
+                    Note($"custom mode unusable ({answer.Fallbacks[0].Fallback?.ToString().ToLowerInvariant() ?? "failed"}) → clean-up");
+                }
+            }
+            catch (Exception error)
+            {
+                if (ApiException.From(error).IsCancelled)
+                {
+                    var billed = ledger.All;
+                    if (billed.Count == 0) return;
+                    record.Status = DictationStatus.Cancelled;
+                    Account(record, pipeline, null, billed, sent);
+                    _history.Update(record);
+                    return;
+                }
+                AppLog.Info("session", $"{record.Id} custom mode failed: {AppLog.Kind(error)}");
+                customFailed = true;
+            }
+        }
+        if (customFailed) record.Error = L($"未能运行“{customName}”", $"Couldn't run “{customName}”");
+
+        // Nothing to clean up when all that was said was "new line". A custom mode's that went in has nothing left to do.
+        if ((custom == null || customFailed) && (dictation.PolishEnabled || translation != null) && !string.IsNullOrWhiteSpace(body))
         {
             // When the speaker paused before letting go and said nothing more, the clean-up (or translation) of this very
             // transcript started while they were still holding the key: take it over (often it's already done).
@@ -1460,6 +1552,14 @@ public sealed partial class SessionController
         else
         {
             record.Status = DictationStatus.Done;
+        }
+        if (customFailed)
+        {
+            // The clean-up went in in the mode's place, or the transcript as spoken.
+            notice = record.Status == DictationStatus.Done && record.PolishedText != null
+                ? L($"未能运行“{customName}”，已插入整理后的文字", $"Couldn't run “{customName}” — inserted the clean-up")
+                : L($"未能运行“{customName}”，已插入原文", $"Couldn't run “{customName}” — inserted as spoken");
+            if (record.Status == DictationStatus.Done && record.Error == null) record.Error = L($"未能运行“{customName}”", $"Couldn't run “{customName}”");
         }
         if (record.Status == DictationStatus.PolishFailed) record.PolishedText = null;
         // WO-60: the vocabulary's "heard → written" pairs, in code, on the clean-up (or the transcript when it's off). The
@@ -1818,6 +1918,28 @@ public sealed partial class SessionController
     }
 
     /// <summary>
+    /// The answer to <paramref name="body"/> by custom mode <paramref name="mode"/> (WO-124, see <see cref="CustomModes.Run"/>):
+    /// one request, hedged with the backup route, the instruction in its own prompt (<see cref="CustomModePrompt"/>).
+    /// Neither the cursor's surroundings nor the speaker's style preferences go with it: the instruction is the speaker's own.
+    /// </summary>
+    private async Task<SegmentedPolishResult> CustomAnswer(string body, CustomMode mode, DictationSettings dictation, Action<string>? onPartial,
+                                                           CancellationToken token)
+    {
+        if (_settings.PolishEndpoint is not { } endpoint || !_settings.IsConfigured(_settings.PolishProvider))
+        {
+            throw ApiException.MissingApiKey(_settings.PolishProvider.DisplayName());
+        }
+        var instruction = mode.Instruction;
+        var primary = Route(endpoint, _settings.PolishModel, "", null, spokenLanguage: dictation.Language);
+        primary = primary with { Options = primary.Options with { CustomInstruction = instruction } };
+        var backup = _settings.PolishBackupEndpoint is { } backupEndpoint
+            ? Route(backupEndpoint, _settings.PolishBackupModel, "", null, spokenLanguage: dictation.Language)
+            : null;
+        if (backup != null) backup = backup with { Options = backup.Options with { CustomInstruction = instruction } };
+        return await CustomModes.Run(body, primary, backup, onPartial, token);
+    }
+
+    /// <summary>
     /// Pastes an edit over the selection it was made from, which the app's own undo then takes back. Only while it can go
     /// over that very selection (see <see cref="SelectionCommand.DeliveryOf"/>: the same window, tab and element in front,
     /// the same text still selected where UI Automation can tell, or else no click or key since it was read
@@ -1966,7 +2088,9 @@ public sealed partial class SessionController
     /// </summary>
     private void SpeculationChanged(string? transcript)
     {
-        if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask || _dictationSettings is not { } dictation
+        // Not a custom mode's (WO-124): its one request goes once the key is let go of, on the whole transcript.
+        if (State != SessionPhase.Recording || Mode is RecordingMode.Command or RecordingMode.Ask or RecordingMode.Custom
+            || _dictationSettings is not { } dictation
             || !(dictation.PolishEnabled || Mode == RecordingMode.Translate)) return;
         // As the clean-up would be given it once the key is released (see Process).
         var upcoming = transcript is null ? null : LaidOutTranscript(transcript);
@@ -2602,8 +2726,9 @@ public sealed partial class SessionController
         _accountedRuns.Remove(saved.Id);
         // A translation dictation is translated again, into the language it was translated into then.
         _session.Retrying(paste, saved.Translation is null ? RecordingMode.Dictation : RecordingMode.Translate);
-        Hud.Model.Badge = saved.Translation?.Badge;
-        Hud.ShowWorking(dictation.PolishEnabled || saved.Translation != null);
+        // A custom mode's runs that mode again while it's there (WO-124), and is cleaned up otherwise.
+        Hud.Model.Badge = saved.Translation?.Badge ?? (saved.IsCustom && saved.CustomModeName is { } savedName ? CustomModes.Badge(savedName) : null);
+        Hud.ShowWorking(dictation.PolishEnabled || saved.Translation != null || saved.IsCustom);
         var processing = new CancellationTokenSource();
         _processing = processing;
         var generation = _session.Generation;

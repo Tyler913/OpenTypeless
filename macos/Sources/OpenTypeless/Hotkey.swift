@@ -124,6 +124,9 @@ extension ShortcutAction {
         case .openScratchpad: return L("打开草稿本", "Open Scratchpad")
         case .undoLastInsertion: return L("撤销上一次插入", "Undo last insertion")
         case .ask: return L("提问", "Ask")
+        // The slot's own name; Keys & modes shows the mode's (WO-124).
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6:
+            return L("自定义模式 \(customSlot ?? 0)", "Custom mode \(customSlot ?? 0)")
         }
     }
 
@@ -141,6 +144,9 @@ extension ShortcutAction {
         case .ask:
             return L("按住说出问题，答案显示在胶囊上方，可插入、复制或存进草稿本；选中文字时问的是这段文字。不会自动插入",
                      "Hold it and ask a question; the answer shows above the capsule to insert, copy or keep. With text selected, it's about that text. Nothing goes in on its own")
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6:
+            return L("按住说话，松开后按这个模式的指令改写，插入到光标处",
+                     "Hold it and speak; on release it's rewritten as the mode's instruction asks and goes in at the cursor")
         }
     }
 
@@ -150,6 +156,7 @@ extension ShortcutAction {
         switch self {
         case .ask: return L("按住说出问题，答案显示在胶囊上方", "Hold and ask a question; the answer shows above the capsule")
         case .pasteLastDictation, .openScratchpad, .undoLastInsertion: return nil
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return nil
         }
     }
 
@@ -159,6 +166,7 @@ extension ShortcutAction {
         case .openScratchpad: return "square.and.pencil"
         case .undoLastInsertion: return "arrow.uturn.backward"
         case .ask: return "questionmark.bubble"
+        case .customMode1, .customMode2, .customMode3, .customMode4, .customMode5, .customMode6: return "sparkles"
         }
     }
 }
@@ -246,6 +254,11 @@ final class HotkeyMonitor {
     /// Another key went down while Ask's key, a modifier on its own (right ⌘…, WO-105), was held with its flag: a key
     /// combination with it (right ⌘ + Tab), by the key event's own time (see `DictationSession.askOtherKey`).
     var onAskOtherKey: ((TimeInterval) -> Void)?
+    /// A custom mode's key went down, and was let go of, by its slot (1 to 6) and the key event's own time; another key
+    /// went down while it, a modifier on its own, was held with its flag (WO-124: held as Ask's is).
+    var onModePress: ((Int, TimeInterval) -> Void)?
+    var onModeRelease: ((Int, TimeInterval) -> Void)?
+    var onModeOtherKey: ((Int, TimeInterval) -> Void)?
     /// The send key went down while recording (see `recordingSendKey`).
     var onSendKey: (() -> Void)?
 
@@ -295,6 +308,8 @@ final class HotkeyMonitor {
     private var swallowedKeys: Set<Int64> = []
     /// The key of the Ask shortcut while it's held: its release ends the question's recording (see `onAskRelease`).
     private var askHeldKey: Int64?
+    /// The slot and key of a custom mode's shortcut while it's held (WO-124): its release ends the recording.
+    private var modeHeld: (slot: Int, key: Int64)?
     /// Modifiers whose press was swallowed as a mode chord: their release goes too, and until then they're taken out of
     /// the flags of every event let through, mouse events included (see `SuppressedModifiers`).
     private var suppressedModifiers = SuppressedModifiers()
@@ -429,6 +444,11 @@ final class HotkeyMonitor {
             AppLog.info("hotkey", "ask release")
             fire(onAskRelease, at: Self.time(of: event), step: "shortcut.ask.release")
         }
+        if type == .keyUp, let held = modeHeld, held.key == keyCode {
+            modeHeld = nil
+            AppLog.info("hotkey", "mode \(held.slot) release")
+            fire(onModeRelease, slot: held.slot, at: Self.time(of: event), step: "shortcut.mode.release")
+        }
         // First of all: whatever changed since a press was swallowed (a shortcut being recorded, the hotkey or the mode
         // chords changed in Settings), the rest of it is swallowed too, or the focused app gets half a key press.
         if let swallowed = restOfSwallowedPress(type: type, keyCode: keyCode, event: event) { return swallowed }
@@ -447,6 +467,12 @@ final class HotkeyMonitor {
             // it's one, as before.
             if keyCode != hotkey.keyCode, keyCode == shortcuts.askModifierKey, !isDown || !modeChordKeys.contains(keyCode) {
                 handleAskModifier(keyCode, event: event)
+                return false
+            }
+            // A custom mode's key, a modifier on its own (WO-124), read as Ask's is.
+            if keyCode != hotkey.keyCode, let slot = shortcuts.modeModifierKeys[keyCode],
+               !isDown || !modeChordKeys.contains(keyCode) {
+                handleModeModifier(slot, keyCode, event: event)
                 return false
             }
             if keyCode != hotkey.keyCode, modeChordKeys.contains(keyCode) { return handleModifierChord(keyCode, event: event) }
@@ -503,6 +529,11 @@ final class HotkeyMonitor {
                 AppLog.info("hotkey", "other key with Ask's key held")
                 fire(onAskOtherKey, at: Self.time(of: event), step: "shortcut.ask.other")
             }
+            if !repeated, let held = modeHeld, held.key != keyCode, let flag = Hotkey.modifierKeys[held.key],
+               event.flags.contains(flag) {
+                AppLog.info("hotkey", "other key with mode \(held.slot)'s key held")
+                fire(onModeOtherKey, slot: held.slot, at: Self.time(of: event), step: "shortcut.mode.other")
+            }
             if keyCode == 53 { // Escape
                 if repeated { return false } // one swallowed went above
                 // Only while a dictation is under way: every Esc typed otherwise isn't worth a line.
@@ -543,6 +574,10 @@ final class HotkeyMonitor {
                         // Held like the hotkey: its release is followed too.
                         askHeldKey = keyCode
                         fire(onAskPress, at: Self.time(of: event), step: "shortcut.ask.press")
+                    } else if let slot = action.customSlot {
+                        // A custom mode's key: held as Ask's is (WO-124).
+                        modeHeld = (slot: slot, key: keyCode)
+                        fire(onModePress, slot: slot, at: Self.time(of: event), step: "shortcut.mode.press")
                     } else {
                         fire(onAction, action)
                     }
@@ -640,6 +675,20 @@ final class HotkeyMonitor {
         }
     }
 
+    /// A custom mode's key, a modifier on its own (WO-124), went down or up: read as Ask's is (see `handleAskModifier`).
+    private func handleModeModifier(_ slot: Int, _ keyCode: Int64, event: CGEvent) {
+        let down = Hotkey(keyCode: keyCode, isModifierOnly: true).isHeld(in: event.flags)
+        if down, modeHeld == nil {
+            modeHeld = (slot: slot, key: keyCode)
+            AppLog.info("hotkey", "mode \(slot) press")
+            fire(onModePress, slot: slot, at: Self.time(of: event), step: "shortcut.mode.press")
+        } else if !down, let held = modeHeld, held.key == keyCode {
+            modeHeld = nil
+            AppLog.info("hotkey", "mode \(held.slot) release")
+            fire(onModeRelease, slot: held.slot, at: Self.time(of: event), step: "shortcut.mode.release")
+        }
+    }
+
     /// While the tap was off its events were lost, the hotkey's release among them: a hotkey still marked down that no
     /// longer is gets its release now, or the recording would go on as if the key were held. Swallowed presses let go of
     /// meanwhile are forgotten, and a suppressed modifier no longer held is no longer cleared from what goes through.
@@ -652,6 +701,11 @@ final class HotkeyMonitor {
             askHeldKey = nil
             AppLog.info("hotkey", "ask release missed while the tap was off, released now")
             fire(onAskRelease, at: ProcessInfo.processInfo.systemUptime, step: "shortcut.ask.release")
+        }
+        if let held = modeHeld, !CGEventSource.keyState(.hidSystemState, key: CGKeyCode(held.key)) {
+            modeHeld = nil
+            AppLog.info("hotkey", "mode release missed while the tap was off, released now")
+            fire(onModeRelease, slot: held.slot, at: ProcessInfo.processInfo.systemUptime, step: "shortcut.mode.release")
         }
         guard isDown, !isSuspended else { return }
         let held = hotkey.isModifierOnly
@@ -701,6 +755,10 @@ final class HotkeyMonitor {
 
     private func fire(_ callback: ((Int64, TimeInterval) -> Void)?, key: Int64, at time: TimeInterval) {
         DispatchQueue.main.async { AppLog.during("hotkey.other-key") { callback?(key, time) } }
+    }
+
+    private func fire(_ callback: ((Int, TimeInterval) -> Void)?, slot: Int, at time: TimeInterval, step: String) {
+        DispatchQueue.main.async { AppLog.during(step) { callback?(slot, time) } }
     }
 
     private func fire(_ callback: ((ShortcutAction) -> Void)?, _ action: ShortcutAction) {

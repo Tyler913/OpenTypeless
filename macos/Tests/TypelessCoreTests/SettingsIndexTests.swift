@@ -22,7 +22,8 @@ import Testing
             // A case that names no platform holds on both.
             let platforms = (item["platform"] as? String).map { [SettingsIndex.Platform(rawValue: $0)!] } ?? [.macOS, .windows]
             for platform in platforms {
-                let results = SettingsIndex.search(item["query"] as! String, language: language, platform: platform)
+                let results = SettingsIndex.search(item["query"] as! String, language: language, platform: platform,
+                                                   modes: item["modes"] as? [String] ?? [])
                 #expect(results.first?.entry.key == item["first"] as? String, "\(name) on \(platform)")
                 if let title = item["title"] as? String {
                     #expect(results.first?.title == title, "\(name) on \(platform)")

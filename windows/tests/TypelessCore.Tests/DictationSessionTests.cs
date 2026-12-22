@@ -20,7 +20,7 @@ public class DictationSessionTests
         var effects = new List<SessionEffect> { new SessionEffect.StartRecording(), new SessionEffect.FinishRecording() };
         foreach (var mode in RecordingModes.All)
         {
-            if (mode != RecordingMode.Dictation && mode != RecordingMode.Ask) effects.Add(new SessionEffect.SwitchMode(mode));
+            if (mode != RecordingMode.Dictation && !mode.IsHeldMode()) effects.Add(new SessionEffect.SwitchMode(mode));
         }
         effects.Add(new SessionEffect.Cancel(false));
         effects.Add(new SessionEffect.Cancel(true));
@@ -28,7 +28,7 @@ public class DictationSessionTests
         effects.Add(new SessionEffect.PasteLastDropped());
         foreach (var action in ShortcutActions.All)
         {
-            if (action != ShortcutAction.Ask) effects.Add(new SessionEffect.Perform(action));
+            if (!action.IsHeld()) effects.Add(new SessionEffect.Perform(action));
         }
         return effects.Select(e => e.Name).ToList();
     }
@@ -65,6 +65,9 @@ public class DictationSessionTests
             case "askUp": effects = session.AskUp(Time()); break;
             case "askOtherKey": effects = session.AskOtherKey(Time()); break;
             case "askRequested": effects = session.AskRequested(); break;
+            case "modeDown": effects = session.ModeDown((int)step["slot"]!); break;
+            case "modeUp": effects = session.ModeUp((int)step["slot"]!); break;
+            case "modeOtherKey": effects = session.ModeOtherKey((int)step["slot"]!, Time()); break;
             case "startRequested": effects = session.StartRequested(); break;
             case "unlocked":
                 answers = true;
@@ -125,6 +128,10 @@ public class DictationSessionTests
                     case "noPasteReason": actual = session.NoPasteReason.RawValue(); wanted = (string)value!; break;
                     case "generation": actual = session.Generation.ToString(); wanted = ((int)value!).ToString(); break;
                     case "handsFree": actual = Flags(new[] { session.HandsFree }); wanted = Flags(new[] { (bool)value! }); break;
+                    case "customSlot":
+                        actual = session.CustomSlot?.ToString() ?? "none";
+                        wanted = value == null ? "none" : ((int)value).ToString();
+                        break;
                     case "locked": actual = Flags(new[] { session.IsLocked }); wanted = Flags(new[] { (bool)value! }); break;
                     case "byPaste": actual = Flags(new[] { session.DeliversByPaste }); wanted = Flags(new[] { (bool)value! }); break;
                     case "pasteLast":

@@ -3,12 +3,18 @@ import Foundation
 /// What a recording is for: plain dictation, a translation (see `TranslationTarget`), or an edit of the text selected
 /// in the app in front (see `SelectionCommand`), which the translation and command chords (see `ModeChords`) switch it
 /// to while recording; or a question asked by voice (see `AskCommand`), which only the Ask shortcut starts (see
-/// `DictationSession.askDown`), and nothing switches a recording to or from.
+/// `DictationSession.askDown`), and nothing switches a recording to or from; or one of the speaker's own modes (WO-124,
+/// see `CustomModes`), which only its key starts (`DictationSession.modeDown`), its slot in `customSlot`.
 public enum RecordingMode: String, CaseIterable, Equatable, Sendable {
     case dictation
     case translate
     case command
     case ask
+    case custom
+
+    /// Recorded while a key of its own is held, not the dictation key: a question's or a custom mode's. No chord switches
+    /// it, and the dictation key's release doesn't end it.
+    public var isHeldMode: Bool { self == .ask || self == .custom }
 }
 
 /// What the app is to do next about a dictation, as `DictationSession` decides it. The app carries each out with the
@@ -73,6 +79,10 @@ public struct DictationSession: Sendable {
     private var startsHandsFree = false
     /// The next recording is a question (see `askDown`, `askRequested`).
     private var startsAsk = false
+    /// The next recording is the custom mode of this slot's (see `modeDown`).
+    private var startsCustom: Int?
+    /// The slot (1 to 6) of the custom mode the running recording is for (WO-124); nil for any other.
+    public private(set) var customSlot: Int?
     /// What the running recording is for; plain dictation at every start.
     public private(set) var mode: RecordingMode = .dictation
     /// The send key that ended this recording (see `SendKey`): pressed in the app once the text is pasted there, for
@@ -106,6 +116,7 @@ public struct DictationSession: Sendable {
             isLocked = false
             startsHandsFree = false
             startsAsk = false
+            startsCustom = nil
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree:
             return [.finishRecording]
@@ -117,7 +128,7 @@ public struct DictationSession: Sendable {
     /// The dictation hotkey was let go of at `time`: a tap makes the recording hands-free, a hold ends it. A question's
     /// recording goes by the Ask shortcut's keys instead (see `askUp`).
     public mutating func hotkeyUp(at time: TimeInterval) -> [SessionEffect] {
-        guard phase == .recording, mode != .ask, !handsFree, let pressedAt else { return [] }
+        guard phase == .recording, !mode.isHeldMode, !handsFree, let pressedAt else { return [] }
         if HotkeyPress.isTap(pressedAt: pressedAt, releasedAt: time) {
             handsFree = true
             return []
@@ -130,7 +141,7 @@ public struct DictationSession: Sendable {
     /// dictation.
     public func otherKey(_ keyCode: Int64, at time: TimeInterval) -> [SessionEffect] {
         // A question is asked on its own shortcut, not with the hotkey held: there's no chord, nor a combination with it.
-        guard phase == .recording, mode != .ask, let pressedAt else { return [] }
+        guard phase == .recording, !mode.isHeldMode, let pressedAt else { return [] }
         switch chords.otherKey(keyCode, pressedAt: pressedAt, at: time, handsFree: handsFree) {
         case let .switchMode(newMode): return newMode == mode ? [] : [.switchMode(newMode)]
         case .cancel: return [.cancel(silently: true)]
@@ -144,6 +155,7 @@ public struct DictationSession: Sendable {
         guard phase == .idle, !isLocked else { return [] }
         startsHandsFree = true
         startsAsk = false
+        startsCustom = nil
         return dropPasteLast() + [.startRecording]
     }
 
@@ -158,6 +170,7 @@ public struct DictationSession: Sendable {
             isLocked = false
             startsHandsFree = false
             startsAsk = true
+            startsCustom = nil
             return dropPasteLast() + [.startRecording]
         case .recording where handsFree && mode == .ask:
             return [.finishRecording]
@@ -190,7 +203,36 @@ public struct DictationSession: Sendable {
         guard phase == .idle, !isLocked else { return [] }
         startsHandsFree = true
         startsAsk = true
+        startsCustom = nil
         return dropPasteLast() + [.startRecording]
+    }
+
+    // MARK: - The speaker's own modes
+
+    /// The key of the custom mode in `slot` went down (WO-124): as Ask's does, between dictations it starts a recording,
+    /// which is that mode's once it records (see `began`). Otherwise nothing: not while anything is recorded or processed.
+    /// A custom mode is never hands-free: it's held while speaking, as its release sends it.
+    public mutating func modeDown(_ slot: Int) -> [SessionEffect] {
+        guard phase == .idle else { return [] }
+        isLocked = false
+        startsHandsFree = false
+        startsAsk = false
+        startsCustom = slot
+        return dropPasteLast() + [.startRecording]
+    }
+
+    /// The key of the custom mode in `slot` was let go of: the recording ends, and goes to the model with the mode's
+    /// instruction (one too short is thrown away as an accidental tap, `isAccidental`). Another slot's key, nothing.
+    public func modeUp(_ slot: Int) -> [SessionEffect] {
+        guard phase == .recording, mode == .custom, customSlot == slot else { return [] }
+        return [.finishRecording]
+    }
+
+    /// Another key went down at `time` while the custom mode's key in `slot`, a modifier on its own, is held: soon after
+    /// its press it makes a key combination, and the recording stops as if it never started, as with Ask's key.
+    public func modeOtherKey(_ slot: Int, at time: TimeInterval) -> [SessionEffect] {
+        guard phase == .recording, mode == .custom, customSlot == slot, let pressedAt else { return [] }
+        return HotkeyPress.isCombo(pressedAt: pressedAt, otherKeyAt: time) ? [.cancel(silently: true)] : []
     }
 
     /// The recording is to end as letting go of the key would end it: the capsule's ↑, the longest recording reached,
@@ -246,7 +288,7 @@ public struct DictationSession: Sendable {
     /// An action's shortcut was pressed: only between dictations. Ask is held like the hotkey, not carried out on its
     /// own (see `askDown`): nothing here.
     public func actionPressed(_ action: ShortcutAction) -> [SessionEffect] {
-        phase == .idle && action != .ask ? [.perform(action)] : []
+        phase == .idle && !action.isHeld ? [.perform(action)] : []
     }
 
     /// Command mode found the selection can't be edited, for the dictation that was `generation`: while that one is
@@ -264,8 +306,10 @@ public struct DictationSession: Sendable {
         handsFree = startsHandsFree
         startsHandsFree = false
         sendKey = .off
-        mode = startsAsk ? .ask : .dictation
+        mode = startsAsk ? .ask : startsCustom != nil ? .custom : .dictation
+        customSlot = startsAsk ? nil : startsCustom
         startsAsk = false
+        startsCustom = nil
         deliversByPaste = true
     }
 
@@ -302,6 +346,8 @@ public struct DictationSession: Sendable {
         handsFree = false
         startsHandsFree = false
         startsAsk = false
+        startsCustom = nil
+        customSlot = nil
         sendKey = .off
         mode = .dictation
     }

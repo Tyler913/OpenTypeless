@@ -1,0 +1,375 @@
+{
+  "comment": "WO-124: the speaker's own modes (CustomModes): what makes a mode (validate: trimming, duplicates without regard to case, length limits, the 7th refused), the capsule's badge for long and CJK names, the first free key slot, and what's kept of a saved or imported list (at most 6). Shared by macos/Tests/TypelessCoreTests/CustomModeTests.swift and windows/tests/TypelessCore.Tests/CustomModeTests.cs.",
+  "limit": 6,
+  "nameLimit": 24,
+  "instructionLimit": 1500,
+  "badgeLimit": 14,
+  "recordMode": "custom",
+  "validate": [
+    {
+      "name": "a name and an instruction make a mode, trimmed",
+      "modeName": "  Email reply \n",
+      "instruction": " Reply as an email. ",
+      "existing": [],
+      "editing": null,
+      "problem": null,
+      "trimmedName": "Email reply",
+      "trimmedInstruction": "Reply as an email."
+    },
+    {
+      "name": "a blank name",
+      "modeName": "   ",
+      "instruction": "x",
+      "existing": [],
+      "editing": null,
+      "problem": "noName"
+    },
+    {
+      "name": "24 characters are enough",
+      "modeName": "abcdefghijklmnopqrstuvwx",
+      "instruction": "x",
+      "existing": [],
+      "editing": null,
+      "problem": null
+    },
+    {
+      "name": "25 are too many",
+      "modeName": "abcdefghijklmnopqrstuvwxy",
+      "instruction": "x",
+      "existing": [],
+      "editing": null,
+      "problem": "nameTooLong"
+    },
+    {
+      "name": "Chinese characters count one each",
+      "modeName": "把会议记录整理成要点并按负责人分组再加上截止日期",
+      "instruction": "x",
+      "existing": [],
+      "editing": null,
+      "problem": null
+    },
+    {
+      "name": "a duplicate whatever the case",
+      "modeName": "email REPLY",
+      "instruction": "x",
+      "existing": [
+        {
+          "id": "id-Email reply",
+          "name": "Email reply",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "editing": null,
+      "problem": "duplicate"
+    },
+    {
+      "name": "a duplicate with accents, whatever the case",
+      "modeName": "NOTES DE RÉUNION",
+      "instruction": "x",
+      "existing": [
+        {
+          "id": "id-Notes de réunion",
+          "name": "Notes de réunion",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "editing": null,
+      "problem": "duplicate"
+    },
+    {
+      "name": "a mode keeps its own name when edited",
+      "modeName": "Email Reply",
+      "instruction": "x",
+      "existing": [
+        {
+          "id": "id-Email reply",
+          "name": "Email reply",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "editing": "id-Email reply",
+      "problem": null
+    },
+    {
+      "name": "a blank instruction",
+      "modeName": "Notes",
+      "instruction": " \n\t",
+      "existing": [],
+      "editing": null,
+      "problem": "noInstruction"
+    },
+    {
+      "name": "1,500 characters of instruction are enough",
+      "modeName": "Long",
+      "instruction": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "existing": [],
+      "editing": null,
+      "problem": null
+    },
+    {
+      "name": "1,501 are too many",
+      "modeName": "Long",
+      "instruction": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "existing": [],
+      "editing": null,
+      "problem": "instructionTooLong"
+    },
+    {
+      "name": "the 7th is refused",
+      "modeName": "Seventh",
+      "instruction": "x",
+      "existing": [
+        {
+          "id": "id-Email reply",
+          "name": "Email reply",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Bullet notes",
+          "name": "Bullet notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Meeting notes",
+          "name": "Meeting notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-More formal",
+          "name": "More formal",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Prompt for an AI",
+          "name": "Prompt for an AI",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Commit message",
+          "name": "Commit message",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "editing": null,
+      "problem": "full"
+    },
+    {
+      "name": "the 6th of 6 can still be edited",
+      "modeName": "Commit msg",
+      "instruction": "x",
+      "existing": [
+        {
+          "id": "id-Email reply",
+          "name": "Email reply",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Bullet notes",
+          "name": "Bullet notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Meeting notes",
+          "name": "Meeting notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-More formal",
+          "name": "More formal",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Prompt for an AI",
+          "name": "Prompt for an AI",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Commit message",
+          "name": "Commit message",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "editing": "id-Commit message",
+      "problem": null
+    }
+  ],
+  "badges": [
+    {
+      "name": "Email reply",
+      "badge": "Email reply"
+    },
+    {
+      "name": "  Notes de réunion  ",
+      "badge": "Notes de réun…"
+    },
+    {
+      "name": "Antwort als förmliche E-Mail",
+      "badge": "Antwort als f…"
+    },
+    {
+      "name": "Prompt for an AI",
+      "badge": "Prompt for an…"
+    },
+    {
+      "name": "abcdefghijklmn",
+      "badge": "abcdefghijklmn"
+    },
+    {
+      "name": "会议纪要",
+      "badge": "会议纪要"
+    },
+    {
+      "name": "把会议记录整理成要点并按负责人分组",
+      "badge": "把会议记录整理成要点并按负…"
+    }
+  ],
+  "freeSlots": [
+    {
+      "taken": [],
+      "free": 1
+    },
+    {
+      "taken": [
+        1,
+        2
+      ],
+      "free": 3
+    },
+    {
+      "taken": [
+        2,
+        3
+      ],
+      "free": 1
+    },
+    {
+      "taken": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "free": null
+    }
+  ],
+  "kept": [
+    {
+      "name": "an imported 7th is dropped",
+      "modes": [
+        {
+          "id": "id-Email reply",
+          "name": "Email reply",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Bullet notes",
+          "name": "Bullet notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Meeting notes",
+          "name": "Meeting notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-More formal",
+          "name": "More formal",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Prompt for an AI",
+          "name": "Prompt for an AI",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Commit message",
+          "name": "Commit message",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Seventh",
+          "name": "Seventh",
+          "instruction": "x",
+          "isOn": true
+        }
+      ],
+      "kept": [
+        "Email reply",
+        "Bullet notes",
+        "Meeting notes",
+        "More formal",
+        "Prompt for an AI",
+        "Commit message"
+      ],
+      "dropped": 1
+    },
+    {
+      "name": "blank, duplicate and repeated IDs are dropped, names trimmed",
+      "modes": [
+        {
+          "id": "id- Notes ",
+          "name": " Notes ",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "b",
+          "name": "NOTES",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "c",
+          "name": "",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id- Notes ",
+          "name": "Notes",
+          "instruction": "x",
+          "isOn": true
+        },
+        {
+          "id": "id-Reply",
+          "name": "Reply",
+          "instruction": " ",
+          "isOn": true
+        }
+      ],
+      "kept": [
+        "Notes"
+      ],
+      "dropped": 4
+    },
+    {
+      "name": "nothing",
+      "modes": [],
+      "kept": [],
+      "dropped": 0
+    }
+  ]
+}

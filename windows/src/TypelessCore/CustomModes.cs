@@ -1,0 +1,254 @@
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
+
+namespace TypelessCore;
+
+/// <summary>
+/// A mode of the speaker's own (WO-124): a name, an instruction, a key held like Ask's (bound by its slot in Settings,
+/// <see cref="ShortcutAction.CustomMode1"/> … <see cref="ShortcutAction.CustomMode6"/>) and on or off. Held, it records
+/// what's said; let go of, the transcript and the instruction go to the clean-up model in one request
+/// (<see cref="CustomModePrompt"/>), and the answer goes in at the cursor, as a dictation's text does. The same as the
+/// macOS app's, checked by <c>testdata/custom-mode-cases.json</c>.
+/// </summary>
+/// <param name="Id">A UUID string, kept for the mode's life: its slot and its History entries name it.</param>
+/// <param name="Instruction">The speaker's own text, sent with what they say. Never written to the log.</param>
+public sealed record CustomMode(
+    [property: JsonPropertyName("id")] string Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("instruction")] string Instruction,
+    [property: JsonPropertyName("isOn")] bool IsOn = true)
+{
+    /// <summary>A new mode, with a new ID.</summary>
+    public static CustomMode New(string name, string instruction, bool isOn = true) => new(Guid.NewGuid().ToString().ToUpperInvariant(), name, instruction, isOn);
+}
+
+/// <summary>Why a name and instruction can't be a mode (see <see cref="CustomModes.Validate"/>).</summary>
+public enum CustomModeProblem
+{
+    /// <summary>There are <see cref="CustomModes.Limit"/> modes already.</summary>
+    Full,
+    NoName,
+    NameTooLong,
+    /// <summary>Another mode has this name, whatever the case of its letters.</summary>
+    Duplicate,
+    NoInstruction,
+    InstructionTooLong,
+}
+
+public static class CustomModes
+{
+    /// <summary>At most this many modes (one per key slot).</summary>
+    public const int Limit = 6;
+    /// <summary>A name's most characters, trimmed.</summary>
+    public const int NameLimit = 24;
+    /// <summary>An instruction's most characters, trimmed.</summary>
+    public const int InstructionLimit = 1_500;
+    /// <summary>The capsule's badge's most characters (<see cref="Badge"/>).</summary>
+    public const int BadgeLimit = 14;
+    /// <summary>
+    /// A custom mode's History entry's mode: it counts as a dictation (<see cref="HistoryKinds.Of"/>), and is billed as a
+    /// clean-up.
+    /// </summary>
+    public const string RecordMode = "custom";
+
+    /// <summary>Whether a History entry's mode is a custom mode's.</summary>
+    public static bool IsCustom(string? mode) => mode == RecordMode;
+
+    /// <summary>Its name, the same as on macOS.</summary>
+    public static string RawValue(this CustomModeProblem problem) => problem switch
+    {
+        CustomModeProblem.Full => "full",
+        CustomModeProblem.NoName => "noName",
+        CustomModeProblem.NameTooLong => "nameTooLong",
+        CustomModeProblem.Duplicate => "duplicate",
+        CustomModeProblem.NoInstruction => "noInstruction",
+        _ => "instructionTooLong",
+    };
+
+    /// <summary>What the editor says, in a line.</summary>
+    public static string Message(this CustomModeProblem problem) => problem switch
+    {
+        CustomModeProblem.Full => L("已有 6 个模式，删掉一个才能再添加", "Delete one to add another"),
+        CustomModeProblem.NoName => L("给这个模式起个名字", "Give the mode a name"),
+        CustomModeProblem.NameTooLong => L("名字最多 24 个字", "A name has at most 24 characters"),
+        CustomModeProblem.Duplicate => L("已经有同名的模式", "Another mode has this name"),
+        CustomModeProblem.NoInstruction => L("写下这个模式要做什么", "Say what the mode does"),
+        _ => L("说明最多 1,500 个字", "An instruction has at most 1,500 characters"),
+    };
+
+    /// <summary><paramref name="name"/> as it's kept: without white space at its ends.</summary>
+    public static string TrimmedName(string name) => name.Trim();
+
+    /// <summary><paramref name="instruction"/> as it's kept: without white space at its ends.</summary>
+    public static string TrimmedInstruction(string instruction) => instruction.Trim();
+
+    /// <summary>
+    /// Why <paramref name="name"/> and <paramref name="instruction"/> can't be a mode beside <paramref name="existing"/>,
+    /// or null when they can. <paramref name="editing"/>: the ID of the mode being changed, which is in
+    /// <paramref name="existing"/> and neither fills the list nor clashes with itself; null for a new one.
+    /// </summary>
+    public static CustomModeProblem? Validate(string name, string instruction, IReadOnlyList<CustomMode> existing, string? editing = null)
+    {
+        var others = existing.Where(mode => mode.Id != editing).ToList();
+        if (editing == null && others.Count >= Limit) return CustomModeProblem.Full;
+        var trimmed = TrimmedName(name);
+        if (trimmed.Length == 0) return CustomModeProblem.NoName;
+        if (TextMetrics.CharacterCount(trimmed) > NameLimit) return CustomModeProblem.NameTooLong;
+        var lowered = trimmed.ToLowerInvariant();
+        if (others.Any(mode => TrimmedName(mode.Name).ToLowerInvariant() == lowered)) return CustomModeProblem.Duplicate;
+        var text = TrimmedInstruction(instruction);
+        if (text.Length == 0) return CustomModeProblem.NoInstruction;
+        if (TextMetrics.CharacterCount(text) > InstructionLimit) return CustomModeProblem.InstructionTooLong;
+        return null;
+    }
+
+    /// <summary>
+    /// The capsule's badge for a mode named <paramref name="name"/>, as Translate's "→ EN" is: the name, capped at
+    /// <see cref="BadgeLimit"/> characters with "…" (Chinese, Japanese and Korean characters count one each).
+    /// </summary>
+    public static string Badge(string name)
+    {
+        var trimmed = TrimmedName(name);
+        var info = new System.Globalization.StringInfo(trimmed);
+        if (info.LengthInTextElements <= BadgeLimit) return trimmed;
+        return info.SubstringByTextElements(0, BadgeLimit - 1).TrimEnd() + "…";
+    }
+
+    /// <summary>The lowest slot (1 to <see cref="Limit"/>) no mode is bound to in <paramref name="slots"/>; null when all are.</summary>
+    public static int? FreeSlot(IReadOnlyDictionary<int, string> slots)
+    {
+        for (var slot = 1; slot <= Limit; slot++)
+        {
+            if (!slots.ContainsKey(slot)) return slot;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The modes of a list read from Settings or a settings file, in order: those that make a mode (each checked as
+    /// <see cref="Validate"/> would, against the ones kept before it), at most <see cref="Limit"/>; and how many were left
+    /// out.
+    /// </summary>
+    public static (List<CustomMode> Modes, int Dropped) Kept(IReadOnlyList<CustomMode> modes)
+    {
+        var kept = new List<CustomMode>();
+        foreach (var mode in modes)
+        {
+            if (kept.Any(other => other.Id == mode.Id) || Validate(mode.Name, mode.Instruction, kept) != null) continue;
+            kept.Add(mode with { Name = TrimmedName(mode.Name), Instruction = TrimmedInstruction(mode.Instruction) });
+        }
+        return (kept, modes.Count - kept.Count);
+    }
+
+    /// <summary>
+    /// The modes in <paramref name="array"/> (a JSON array, as <see cref="Encode"/> writes it), as <see cref="Kept"/> takes
+    /// them; an entry this version can't read is left out too.
+    /// </summary>
+    public static (List<CustomMode> Modes, int Dropped) Decode(JsonNode? array)
+    {
+        if (array is not JsonArray entries) return ([], 0);
+        var modes = new List<CustomMode>();
+        var unreadable = 0;
+        foreach (var entry in entries)
+        {
+            if (entry is JsonObject item && item["id"]?.GetValueKind() == JsonValueKind.String
+                && item["name"]?.GetValueKind() == JsonValueKind.String && item["instruction"]?.GetValueKind() == JsonValueKind.String
+                && item["isOn"]?.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
+            {
+                modes.Add(new CustomMode((string)item["id"]!, (string)item["name"]!, (string)item["instruction"]!, (bool)item["isOn"]!));
+            }
+            else
+            {
+                unreadable++;
+            }
+        }
+        var (kept, dropped) = Kept(modes);
+        return (kept, dropped + unreadable);
+    }
+
+    /// <summary><paramref name="modes"/> as Settings and the settings file keep them: a JSON array.</summary>
+    public static JsonArray Encode(IEnumerable<CustomMode> modes) =>
+        new(modes.Select(mode => (JsonNode)new JsonObject
+        {
+            ["id"] = mode.Id,
+            ["instruction"] = mode.Instruction,
+            ["isOn"] = mode.IsOn,
+            ["name"] = mode.Name,
+        }).ToArray());
+
+    /// <summary>The slots (1 to <see cref="Limit"/>) of <paramref name="slots"/> that name one of <paramref name="modes"/>: a slot whose mode is gone is free.</summary>
+    public static Dictionary<int, string> BoundSlots(IReadOnlyDictionary<int, string> slots, IReadOnlyList<CustomMode> modes) =>
+        slots.Where(pair => pair.Key >= 1 && pair.Key <= Limit && modes.Any(mode => mode.Id == pair.Value))
+             .ToDictionary(pair => pair.Key, pair => pair.Value);
+
+    // MARK: - Starters
+
+    /// <summary>A ready-made mode, offered in the editor (WO-125); none is made by default.</summary>
+    public sealed record Starter(string Name, string Instruction);
+
+    /// <summary>The ready-made modes, in the app's language.</summary>
+    public static IReadOnlyList<Starter> Starters =>
+    [
+        new(L("邮件回复", "Email reply"),
+            L("把我说的话写成一封回复邮件：称呼、简短的段落和落款。保留我的要点和顺序，语气友好而专业。",
+              "Turn what I said into a reply email: a greeting, short paragraphs and a sign-off. Keep my points in their order, in a friendly, professional tone.")),
+        new(L("要点笔记", "Bullet notes"),
+            L("把我说的话整理成简短的要点：每行一条，以“- ”开头。去掉口头语，保留每个事实、名字和数字。",
+              "Turn what I said into short bullet points, one a line, each starting with “- ”. Drop the filler; keep every fact, name and number.")),
+        new(L("会议纪要", "Meeting notes"),
+            L("把我说的话整理成会议纪要，分三部分：摘要、决定、待办（谁做什么、什么时候，按我说的写）。",
+              "Turn what I said into meeting notes in three parts: Summary, Decisions and Action items (who does what, by when, as I said it).")),
+        new(L("更正式", "More formal"),
+            L("把我说的话改写得更正式、更礼貌，像写给客户或上级。保留意思和每个细节。",
+              "Rewrite what I said in a more formal, polite register, as for a client or a manager. Keep the meaning and every detail.")),
+        new(L("给 AI 的提示词", "Prompt for an AI"),
+            L("把我说的话整理成给 AI 助手的清晰提示词：先写目标，再写背景、限制和想要的结果形式。不要回答它。",
+              "Turn what I said into a clear prompt for an AI assistant: the goal first, then the context, the constraints and the form of the result I want. Don't answer it.")),
+        new(L("提交说明", "Commit message"),
+            L("把我说的话写成 Git 提交说明：第一行是 72 个字符以内的祈使句摘要，空一行，再简短写出改了什么、为什么。",
+              "Turn what I said into a Git commit message: a summary line of at most 72 characters in the imperative, a blank line, then a short body on what changed and why.")),
+    ];
+
+    // MARK: - Running a mode
+
+    /// <summary>
+    /// Why a mode's answer can't go in: none came back, or it was cut off. Anything else is the speaker's to judge: the
+    /// instruction may restructure, summarise or translate, so the clean-up's guards don't apply.
+    /// </summary>
+    public static PolishFallback? Fallback(PolishResult result)
+    {
+        if (result.Text.Trim().Length == 0) return PolishFallback.Failed;
+        return result.Truncated ? PolishFallback.Truncated : null;
+    }
+
+    /// <summary>
+    /// The answer to <paramref name="transcript"/> with the routes' instruction (their options'
+    /// <see cref="PolishOptions.CustomInstruction"/>, which must be set): one request on the whole transcript, never in
+    /// parts (the instruction may restructure it), hedged between the routes and sent a second time after a transient
+    /// failure, as a clean-up is. The result has one part; its text is empty and its fallback says why when the answer
+    /// can't go in. Throws when no answer came back.
+    /// </summary>
+    public static async Task<SegmentedPolishResult> Run(string transcript, PolishRoute primary, PolishRoute? backup,
+                                                        Action<string>? onPartial = null, CancellationToken cancellationToken = default)
+    {
+        var clock = Stopwatch.StartNew();
+        var policy = new RetryPolicy(MaxAttempts: 2, RetriesTimeouts: false);
+        HedgedPolishResult answer;
+        try
+        {
+            answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial),
+                                      cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            throw ApiException.From(error);
+        }
+        if (cancellationToken.IsCancellationRequested) throw ApiException.Cancelled();
+        var unusable = Fallback(answer.Result);
+        var part = new SegmentedPolishResult.Part(transcript, answer, unusable, null);
+        return new SegmentedPolishResult(unusable == null ? answer.Result.Text.Trim() : "", [part], answer.FirstTokenSeconds,
+                                         clock.Elapsed.TotalSeconds);
+    }
+}

@@ -169,6 +169,128 @@
       "expected": {
         "error": "notSettings"
       }
+    },
+    {
+      "name": "WO-124: custom modes go across platforms; a 7th is dropped, and named in the note",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "customModes": [
+            {
+              "id": "id-0",
+              "name": "Email reply",
+              "instruction": "Rewrite it as email reply.",
+              "isOn": true
+            },
+            {
+              "id": "id-1",
+              "name": "Bullet notes",
+              "instruction": "Rewrite it as bullet notes.",
+              "isOn": true
+            },
+            {
+              "id": "id-2",
+              "name": "Meeting notes",
+              "instruction": "Rewrite it as meeting notes.",
+              "isOn": true
+            },
+            {
+              "id": "id-3",
+              "name": "More formal",
+              "instruction": "Rewrite it as more formal.",
+              "isOn": true
+            },
+            {
+              "id": "id-4",
+              "name": "Prompt for an AI",
+              "instruction": "Rewrite it as prompt for an ai.",
+              "isOn": true
+            },
+            {
+              "id": "id-5",
+              "name": "Commit message",
+              "instruction": "Rewrite it as commit message.",
+              "isOn": true
+            },
+            {
+              "id": "id-6",
+              "name": "Seventh",
+              "instruction": "Rewrite it as seventh.",
+              "isOn": true
+            }
+          ],
+          "customModeSlots": {
+            "1": "id-0",
+            "2": "id-1"
+          },
+          "shortcuts": {}
+        }
+      },
+      "expected": {
+        "values": [
+          "customModeSlots",
+          "customModes"
+        ],
+        "skipped": [
+          "shortcuts"
+        ],
+        "otherPlatform": true,
+        "droppedModes": 1,
+        "keptModes": [
+          "Email reply",
+          "Bullet notes",
+          "Meeting notes",
+          "More formal",
+          "Prompt for an AI",
+          "Commit message"
+        ]
+      }
+    },
+    {
+      "name": "WO-124: a custom mode that isn't one is left out of the list",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "customModes": [
+            {
+              "id": "id-1",
+              "name": "Notes",
+              "instruction": "Rewrite it as notes.",
+              "isOn": true
+            },
+            {
+              "id": "x",
+              "name": ""
+            },
+            "text",
+            {
+              "id": "id-2",
+              "name": "notes",
+              "instruction": "Rewrite it as notes.",
+              "isOn": true
+            }
+          ],
+          "customModeSlots": {}
+        }
+      },
+      "expected": {
+        "values": [
+          "customModeSlots",
+          "customModes"
+        ],
+        "skipped": [],
+        "otherPlatform": false,
+        "droppedModes": 3,
+        "keptModes": [
+          "Notes"
+        ]
+      }
     }
   ]
 }

@@ -78,6 +78,34 @@ public enum RowFit {
         return width - lead - trailing < min(lineNeed, lineMin)
     }
 
+    /// What a row of a family (WO-123: the chord rows of Keys & modes' Modes card) is measured by: its `width`, what comes
+    /// before its text (`lead`), its control with the gap before it (`trailing`), what its title asks for (`need`) and its
+    /// line on one line (`lineNeed`, 0 for none), as `stacks(width:lead:trailing:need:lineNeed:)` takes them.
+    public struct FamilyRow: Equatable, Sendable {
+        public var width: Double
+        public var lead: Double
+        public var trailing: Double
+        public var need: Double
+        public var lineNeed: Double
+
+        public init(width: Double, lead: Double, trailing: Double, need: Double, lineNeed: Double) {
+            self.width = width
+            self.lead = lead
+            self.trailing = trailing
+            self.need = need
+            self.lineNeed = lineNeed
+        }
+    }
+
+    /// Whether a family's rows stack their controls (WO-123): one answer for all of them, so a card never holds an inline
+    /// row beside a stacked one. Each row is measured as on its own (`stacks(width:lead:trailing:need:lineNeed:)`), and if
+    /// any would stack, they all do. No rows, none.
+    public static func familyStacks(rows: [FamilyRow]) -> Bool {
+        rows.contains { row in
+            stacks(width: row.width, lead: row.lead, trailing: row.trailing, need: row.need, lineNeed: row.lineNeed)
+        }
+    }
+
     /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
     /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In points (DIP on
     /// Windows), the same number on both apps.

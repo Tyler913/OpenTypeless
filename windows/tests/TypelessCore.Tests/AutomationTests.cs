@@ -119,6 +119,12 @@ public class AutomationTests
                          plan!.Values.Keys.Order(StringComparer.Ordinal));
             Assert.Equal(expected["skipped"]!.AsArray().Select(v => v!.GetValue<string>()), plan.Skipped);
             Assert.True(plan.OtherPlatform == expected["otherPlatform"]!.GetValue<bool>(), name);
+            // WO-124: the custom modes taken, by name, and how many were left out.
+            Assert.True((expected["droppedModes"]?.GetValue<int>() ?? 0) == plan.DroppedModes, name);
+            if (expected["keptModes"] is JsonArray keptModes)
+            {
+                Assert.Equal(keptModes.Select(v => v!.GetValue<string>()), plan.Values["customModes"].AsArray().Select(m => m!["name"]!.GetValue<string>()));
+            }
         }
     }
 

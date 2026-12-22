@@ -33,7 +33,8 @@ public class SettingsIndexTests
                 : new[] { SettingsIndex.Platform.MacOS, SettingsIndex.Platform.Windows };
             foreach (var on in platforms)
             {
-                var results = SettingsIndex.Search((string)node["query"]!, language, on);
+                var modes = node["modes"]?.AsArray().Select(n => (string)n!).ToList();
+                var results = SettingsIndex.Search((string)node["query"]!, language, on, modes);
                 var keys = string.Join(", ", results.Select(r => r.Entry.Key));
                 // Every case that fails is listed, not only the first.
                 if (results.FirstOrDefault()?.Entry.Key != (string?)node["first"]

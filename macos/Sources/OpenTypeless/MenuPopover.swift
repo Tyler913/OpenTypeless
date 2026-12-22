@@ -132,7 +132,20 @@ struct MenuPopoverView: View {
                 // Each row as tall as its taller tile, when a title takes two lines.
                 .fixedSize(horizontal: false, vertical: true)
             }
+            yourModesTile
         }
+    }
+
+    /// The speaker's own modes in one tile across the panel (WO-125), "Your modes · 3", opening Keys & modes › Modes: one
+    /// tile, not one a mode, so the panel is as tall with none as with six.
+    private var yourModesTile: some View {
+        let count = settings.customModes.count
+        let title = L("你的模式", "Your modes") + " · " + LocalNumbers.current.count(count)
+        let caption = count == 0 ? L("新建模式", "New mode") : L("在「按键与模式」里设置", "Set in Keys & modes")
+        return PanelModeTile(title: title, caption: caption, symbol: "sparkles", page: .keys, isOn: false, switches: false) {
+            openLanded(SettingsAnchor(page: .keys, section: HomeMode.sectionTitle, row: L("你的模式", "Your modes")))
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     /// A tile under Ask: a mode's switch, or Clean-up's strengths.

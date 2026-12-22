@@ -171,7 +171,7 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(expected_files("en", used=True) - expected_files("en"),
                          {"history-long-en.png", "history-long-end-en.png", "history-long-next-en.png",
                           "history-deleted-en.png", "narrow-de-history-long.png", "history-conversation-en.png",
-                          "history-filter-questions-en.png"})
+                          "history-filter-questions-en.png", "history-custom-en.png", "narrow-en-history-list.png"})
         # WO-93: the German one at the minimum comes after the Undo; WO-99: then the conversation and the Questions chip.
         self.assertEqual(names[names.index("history-deleted-en.png") + 1:names.index("history-deleted-en.png") + 4],
                          ["narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"])
@@ -181,7 +181,8 @@ class SnapshotChecks(unittest.TestCase):
         # Without them an en-light-used folder fails; with them it passes.
         self.assertTrue(check(self.directory, "en", used=True))
         for name in ("history-long-en.png", "history-long-end-en.png", "history-long-next-en.png", "history-deleted-en.png",
-                     "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png"):
+                     "narrow-de-history-long.png", "history-conversation-en.png", "history-filter-questions-en.png",
+                     "history-custom-en.png", "narrow-en-history-list.png"):
             picture(name).save(self.directory / name)
         self.assertEqual(check(self.directory, "en", used=True), [])
         # WO-93: the German one at another size than History's minimum fails.
@@ -235,14 +236,18 @@ class SnapshotChecks(unittest.TestCase):
         # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
         # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105); 78 with the
-        # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115).
-        self.assertEqual(len(expected_files("en")), 78)
+        # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115); 83 with the speaker's own modes
+        # (WO-125: `keys-custom-modes-en.png`, `narrow-en-keys-custom-modes.png`, `keys-custom-mode-edit-en.png`,
+        # `keys-custom-modes-full-en.png`, off screen only, and `hud-custom.png`).
+        self.assertEqual(len(expected_files("en")), 83)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
-                       "general-sync-kept-en.png", "words-snippets-en.png"}
+                       "general-sync-kept-en.png", "words-snippets-en.png", "keys-custom-modes-en.png",
+                       "keys-custom-mode-edit-en.png", "keys-custom-modes-full-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
         resized = {name for name in expected_files("en")
                    if name.startswith(("default-", "narrow-", "wide-", "bottom-", "crowded-", "providers-removed-"))}
-        self.assertEqual(len(resized), 37)
+        # 38 with `narrow-en-keys-custom-modes.png` (WO-125).
+        self.assertEqual(len(resized), 38)
         # WO-26: the search and the landing are taken live too, from the real window; round 9 (WO-42): Home and History
         # at the minimum and wide too, resizing the real window; Models' warning off screen only.
         self.assertTrue(LIVE_RESIZED <= resized)
@@ -252,8 +257,8 @@ class SnapshotChecks(unittest.TestCase):
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
         # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100;
-        # 50 with `hud-finishing.png`, WO-115).
-        self.assertEqual(len(inventory("en", live=True)), 50)
+        # 50 with `hud-finishing.png`, WO-115; 51 with `hud-custom.png`, WO-125).
+        self.assertEqual(len(inventory("en", live=True)), 51)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -833,6 +838,25 @@ class SnapshotChecks(unittest.TestCase):
             self.assertIn('"hud-nosound"', text, path)
             self.assertGreater(text.index('"hud-nosound"'), text.index('"hud-top"'), path)
 
+    def test_custom_modes_are_pictured_by_both_apps(self):
+        # WO-125: the speaker's own modes in Keys & modes in every language, at the size the window opens at and the
+        # minimum, English with a fold open and six modes; the capsule's badge; History's chip and its list at the minimum
+        # in en-light-used. Both apps take them with the same sample modes.
+        for language in ("en", "zh", "de", "fr"):
+            names = inventory(language)
+            self.assertIn(f"keys-custom-modes-{language}.png", names)
+            self.assertIn(f"narrow-{language}-keys-custom-modes.png", names)
+            self.assertIn("hud-custom.png", names)
+            self.assertEqual("keys-custom-modes-full-en.png" in names, language == "en")
+        self.assertTrue({"history-custom-en.png", "narrow-en-history-list.png"} <= expected_files("en", used=True))
+        self.assertFalse({"history-custom-en.png", "narrow-en-history-list.png"} & expected_files("en"))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            for name in ('"hud-custom"', "keys-custom-modes-", "-keys-custom-modes.png", "keys-custom-mode-edit-",
+                         "keys-custom-modes-full-", "history-custom-", "-history-list.png", '"Email reply"',
+                         '"Notes de réunion"', '"Förmliche E-Mail-Antwort"'):
+                self.assertIn(name, text, path)
+
     def test_finishing_capsule_is_pictured_by_both_apps(self):
         # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every
         # language, en and de included; both apps take it after "No sound".
@@ -1286,7 +1310,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 50)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 51)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")

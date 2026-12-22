@@ -1,7 +1,7 @@
 {
-  "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\". \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code.",
+  "about": "What each key, click and system event does to a dictation (DictationSession), read by both apps' test suites. A case is a list of steps in order. \"do\" names what happened or what the app reports, with its arguments: \"at\" a time in seconds, \"key\" a key code, \"seconds\" the length recorded so far, \"sendKey\", \"action\", \"generation\", \"mode\", \"paste\", \"reason\", \"id\", \"slot\" (a custom mode's, 1 to 6). \"effects\" is what the session must answer, in order (every deciding step has it); \"returns\" what a query answers; \"then\" what must be true afterwards. \"chords\" registers second keys by key code.",
   "phases": ["idle", "recording", "processing"],
-  "modes": ["dictation", "translate", "command", "ask"],
+  "modes": ["dictation", "translate", "command", "ask", "custom"],
   "effects": ["startRecording", "finishRecording", "switchMode:translate", "switchMode:command", "cancel", "cancel:silently", "keepCancelled", "pasteLastDropped", "perform:pasteLastDictation", "perform:openScratchpad", "perform:undoLastInsertion"],
   "accidentalSeconds": 0.4,
   "accidental": [
@@ -342,6 +342,73 @@
         { "do": "ended" },
         { "do": "action", "action": "openScratchpad", "effects": ["perform:openScratchpad"] },
         { "do": "action", "action": "undoLastInsertion", "effects": ["perform:undoLastInsertion"] }
+      ]
+    },
+    {
+      "name": "WO-124: holding a custom mode's key records for that mode, and letting go of it sends it",
+      "steps": [
+        { "do": "modeDown", "slot": 1, "effects": ["startRecording"], "then": { "phase": "idle", "mode": "dictation", "customSlot": null } },
+        { "do": "began", "at": 100, "then": { "phase": "recording", "mode": "custom", "customSlot": 1, "handsFree": false } },
+        { "do": "hotkeyUp", "at": 101, "effects": [], "then": { "phase": "recording" } },
+        { "do": "otherKey", "key": 56, "at": 101.5, "effects": [] },
+        { "do": "modeUp", "slot": 2, "effects": [] },
+        { "do": "modeDown", "slot": 2, "effects": [], "then": { "customSlot": 1 } },
+        { "do": "askDown", "effects": [], "then": { "mode": "custom" } },
+        { "do": "modeUp", "slot": 1, "effects": ["finishRecording"], "then": { "phase": "recording", "mode": "custom" } },
+        { "do": "processing", "then": { "phase": "processing", "mode": "custom", "customSlot": 1 } },
+        { "do": "modeDown", "slot": 1, "effects": [] },
+        { "do": "ended", "then": { "phase": "idle", "mode": "dictation", "customSlot": null, "generation": 1 } },
+        { "do": "hotkeyDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 200, "then": { "mode": "dictation", "customSlot": null } }
+      ]
+    },
+    {
+      "name": "WO-124: a tap on a custom mode's key ends it (never hands-free), and a dropped paste-last gives way",
+      "steps": [
+        { "do": "beginPasteLast", "returns": 1 },
+        { "do": "modeDown", "slot": 3, "effects": ["pasteLastDropped", "startRecording"], "then": { "pasteLast": null } },
+        { "do": "began", "at": 100, "then": { "mode": "custom", "customSlot": 3 } },
+        { "do": "modeUp", "slot": 3, "effects": ["finishRecording"], "then": { "handsFree": false, "phase": "recording" } },
+        { "do": "ended", "then": { "phase": "idle" } },
+        { "do": "action", "action": "mode3", "effects": [] }
+      ]
+    },
+    {
+      "name": "WO-124: a custom mode's key does nothing to a dictation or a question under way, and Esc throws a mode's recording away",
+      "steps": [
+        { "do": "hotkeyDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 100 },
+        { "do": "modeDown", "slot": 1, "effects": [], "then": { "mode": "dictation", "customSlot": null } },
+        { "do": "modeUp", "slot": 1, "effects": [], "then": { "phase": "recording" } },
+        { "do": "escape", "seconds": 1, "effects": ["cancel"] },
+        { "do": "ended" },
+        { "do": "askDown", "effects": ["startRecording"] },
+        { "do": "began", "at": 200, "then": { "mode": "ask", "customSlot": null } },
+        { "do": "modeDown", "slot": 1, "effects": [] },
+        { "do": "modeUp", "slot": 1, "effects": [], "then": { "mode": "ask" } },
+        { "do": "ended" },
+        { "do": "modeDown", "slot": 4, "effects": ["startRecording"] },
+        { "do": "began", "at": 300, "then": { "mode": "custom", "customSlot": 4 } },
+        { "do": "hotkeyDown", "effects": [], "then": { "mode": "custom" } },
+        { "do": "escape", "seconds": 2, "effects": ["cancel"] },
+        { "do": "ended", "then": { "phase": "idle", "mode": "dictation", "customSlot": null } }
+      ]
+    },
+    {
+      "name": "WO-124: a custom mode held on a modifier of its own: another key soon after its press makes a combination",
+      "steps": [
+        { "do": "modeOtherKey", "slot": 1, "at": 99, "effects": [] },
+        { "do": "modeDown", "slot": 1, "effects": ["startRecording"] },
+        { "do": "began", "at": 100 },
+        { "do": "modeOtherKey", "slot": 2, "at": 100.2, "effects": [] },
+        { "do": "modeOtherKey", "slot": 1, "at": 100.3, "effects": ["cancel:silently"] },
+        { "do": "ended" },
+        { "do": "modeDown", "slot": 1, "effects": ["startRecording"] },
+        { "do": "began", "at": 200 },
+        { "do": "modeOtherKey", "slot": 1, "at": 201.5, "effects": [], "then": { "phase": "recording", "mode": "custom" } },
+        { "do": "modeUp", "slot": 1, "effects": ["finishRecording"] },
+        { "do": "processing" },
+        { "do": "modeOtherKey", "slot": 1, "at": 201.6, "effects": [] }
       ]
     },
     {

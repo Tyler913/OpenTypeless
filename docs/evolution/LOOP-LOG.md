@@ -292,7 +292,7 @@ length, VocabularyEntry.isPair, the Home heatmap's first-run caption (never set)
 Below slot, Brand.OnInkBrush, UndoFootModel.CurrentId and TranscriptionLatency's delay getters. A sweep by name over
 both apps found no more; design tokens that only one place reads stay, since both apps pin the same set.
 
-## 3.14.0: Judge 15b batch A
+## 3.15.0: Judge 15b batches A, B and C
 
 Tyler (Dec 22): keep the loop going, batch changes into fewer CI runs. Judge 15b scored 3.13.2 at macOS 8.79 / Windows 8.63
 (`reviews/round-15b-judge.md`, orders in `work-orders/round-17.md`, batches A–D).
@@ -309,4 +309,10 @@ Tyler (Dec 22): keep the loop going, batch changes into fewer CI runs. Judge 15b
 Batches A and B ship together in one CI run (Tyler asked for fewer, bigger runs). Race-billing tests were made
 independent of runner speed after the first CI run (macOS x64 freezes ~28 s; the tests now count requests, not seconds).
 
-Version: **3.14.0** (UI changes and fixes).
+| WO-100 | Sidebar regrouped: Home, History · Dictation (Keys & modes, Recording & text, Words, Style, Apps) · AI (AI providers = Providers + Models + Spending) · App (General); every setting keeps one home; old links, deep links, search titles, Fix buttons and notifications land on the new pages (`testdata/settings-page-cases.json`) | UI |
+| WO-101 | Two columns only where the halves are peers (Keys & modes, Recording & text, General); Words, Style, Apps and AI providers are one centred column; CI checks column balance from `layout.txt` | UI/CI |
+
+3.14.0 never merged on its own: its PR's macOS arm64 job got no GitHub runner twice, so batch C joined it and the
+three batches ship as one release.
+
+Version: **3.15.0** (UI regrouping, fixes).

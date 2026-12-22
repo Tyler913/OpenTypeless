@@ -33,43 +33,42 @@ struct HomePage: View {
 
         // One page frame with History (WO-39): the same centred column, the same width, the title at the same place. In a
         // window wider than History's `HistoryWidth.wideWindow` (WO-106) Home drops that column as History does: the hero,
-        // the figures and the rest stand in a centred column of at most `PageFrame.wideMaxWidth`, and the modes take the
-        // page's width, so their six tiles go across in one row once each gets its `minCell`. Measured as a flag that changes
-        // only across the threshold, not with a `GeometryReader`, so a live resize doesn't work out the figures again on
-        // every frame (WO-109's lesson).
+        // the figures, the modes and the rest stand in a centred column of at most `PageFrame.wideMaxWidth`: the modes'
+        // tiles share the cards' edges (3.16.0: across the page's width they stood outside them and, six across, cut
+        // German and French), as many across as each gets its `minCell`. Measured as a flag that changes only across the
+        // threshold, not with a `GeometryReader`, so a live resize doesn't work out the figures again on every frame
+        // (WO-109's lesson).
         PageScaffold(page: .home, maxWidth: wide ? nil : PageFrame.maxWidth, showsTitle: false) {
             VStack(alignment: .leading, spacing: Space.l) {
-                VStack(alignment: .leading, spacing: Space.l) {
-                    if ledger.isEmpty {
-                        StageBand {
-                            FirstRunStage(settings: settings, items: checklist(ledger: ledger))
-                        }
-                    } else {
-                        // What still stands in the way of a dictation, each with the page that fixes it (before the first
-                        // dictation the checklist says it).
-                        ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
-                            Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
-                                Button(L("设置", "Fix")) { fix(issue) }
-                                    .controlSize(.small)
-                            }
-                        }
+                if ledger.isEmpty {
+                    StageBand {
+                        FirstRunStage(settings: settings, items: checklist(ledger: ledger))
                     }
-                    // Before the first dictation: somewhere to try the key right here, and what it does.
-                    if ledger.isEmpty || openedEmpty == true {
-                        TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
-                    }
-                    if ledger.isEmpty {
-                        DictationTips(layout: .columns)
-                    } else {
-                        inUse(ledger: ledger, today: today, wpm: wpm)
+                } else {
+                    // What still stands in the way of a dictation, each with the page that fixes it (before the first
+                    // dictation the checklist says it).
+                    ForEach(SetupIssue.current(settings: settings, permissions: permissions)) { issue in
+                        Banner(symbol: "exclamationmark.triangle.fill", color: Brand.warning, text: issue.text) {
+                            Button(L("设置", "Fix")) { fix(issue) }
+                                .controlSize(.small)
+                        }
                     }
                 }
-                // Filling the column, its content on the leading edge as before; centred in a wide window.
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
-                .frame(maxWidth: .infinity)
+                // Before the first dictation: somewhere to try the key right here, and what it does.
+                if ledger.isEmpty || openedEmpty == true {
+                    TryItCard(hotkey: settings.hotkey.displayName, controller: controller)
+                }
+                if ledger.isEmpty {
+                    DictationTips(layout: .columns)
+                } else {
+                    inUse(ledger: ledger, today: today, wpm: wpm)
+                }
                 ModesRow(settings: settings, navigation: navigation, legend: !ledger.isEmpty)
             }
+            // Filling the column, its content on the leading edge as before; centred in a wide window.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: wide ? PageFrame.wideMaxWidth : .infinity)
+            .frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: Bool.self) { HistoryWidth.isWide(page: $0.size.width) } action: { self.wide = $0 }
         .onAppear { if openedEmpty == nil { openedEmpty = usage.ledger.isEmpty } }
@@ -161,7 +160,7 @@ struct HomePage: View {
 /// pages doesn't move it.
 enum PageFrame {
     static let maxWidth: CGFloat = 960
-    /// Home's column in a wide window (WO-106): the hero and the figures at most this wide, centred.
+    /// Home's column in a wide window (WO-106): the hero, the figures and the modes at most this wide, centred.
     static let wideMaxWidth: CGFloat = 1200
     /// Under this content width Home's tiles go two by two, and the 30-day bars move under the hero figure.
     static let narrow: CGFloat = 760
@@ -841,12 +840,15 @@ private struct ModesRow: View {
     var legend = false
 
     var body: some View {
+        // Every tile one width, the narrowest that keeps each title and caption whole on two lines (3.16.0).
+        let minCell = ModeTile.minWidth(titles: HomeMode.allCases.map(\.title),
+                                        captions: HomeMode.allCases.map { self.caption($0) })
         VStack(alignment: .leading, spacing: Space.s) {
             Text(HomeMode.sectionTitle)
                 .textStyle(.headline)
                 .foregroundStyle(.primary)
                 .accessibilityAddTraits(.isHeader)
-            TileGrid(minCell: ModeTile.minWidth(titles: HomeMode.allCases.map(\.title))) {
+            TileGrid(minCell: minCell) {
                 ForEach(HomeMode.allCases, id: \.self) { mode in
                     ModeTile(title: mode.title, caption: caption(mode), page: mode.page, symbol: symbol(mode),
                              isOn: binding(mode)) {

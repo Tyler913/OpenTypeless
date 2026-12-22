@@ -68,8 +68,6 @@ public sealed class HomePage : PageBase
     private bool _stale;
     /// <summary>The Recent card as drawn, to replace alone when only it changed; null when there's none.</summary>
     private Border? _recentCard;
-    /// <summary>The modes' row as drawn: the page's width in a wide window (WO-106), where the rest is held to its column.</summary>
-    private FrameworkElement? _modesRow;
     /// <summary>Whether the page is laid out for a wide window (WO-106); null before the first fit.</summary>
     private bool? _wide;
     /// <summary>The mode tiles as drawn, whose switches and captions follow the settings in place.</summary>
@@ -86,8 +84,8 @@ public sealed class HomePage : PageBase
     internal const double FrameWidth = 960 + 2 * 36;
     /// <summary>
     /// Home's column in a window wider than History's <see cref="HistoryPage.WideWindow"/> (WO-106): the frame goes, the
-    /// hero, the figures and the rest stand at most this wide, centred, and the modes take the page's width, so their six
-    /// tiles go across in one row once each gets its least width. As macOS' <c>PageFrame.wideMaxWidth</c>.
+    /// hero, the figures, the modes and the rest stand at most this wide, centred, the mode tiles as many across as each
+    /// gets its least width (3 × 2 here). As macOS' <c>PageFrame.wideMaxWidth</c>.
     /// </summary>
     internal const double WideMaxWidth = 1200;
     /// <summary>Under this page width the tiles go two by two and the 30-day bars move under the hero figure.</summary>
@@ -129,9 +127,9 @@ public sealed class HomePage : PageBase
 
     /// <summary>
     /// The page's frame for the window's width (WO-106): in a window wider than <see cref="HistoryPage.WideWindow"/>, no
-    /// frame; every part but the modes at most <see cref="WideMaxWidth"/>, centred (an element's own MaxWidth centres it in
-    /// the stack), the modes the whole width. Else the 960 frame, as before. <paramref name="force"/> after a redraw, whose
-    /// new parts have no width of their own yet.
+    /// frame; every part, the modes too, at most <see cref="WideMaxWidth"/>, centred (an element's own MaxWidth centres it
+    /// in the stack), so the mode tiles share the cards' edges (3.16.0: across the page's width they stood outside them).
+    /// Else the 960 frame, as before. <paramref name="force"/> after a redraw, whose new parts have no width of their own yet.
     /// </summary>
     private void FitWidth(bool force = false)
     {
@@ -141,7 +139,7 @@ public sealed class HomePage : PageBase
         if (Body.Parent is FrameworkElement frame) frame.MaxWidth = wide ? double.PositiveInfinity : FrameWidth;
         foreach (var child in Body.Children)
         {
-            if (child is FrameworkElement part) part.MaxWidth = wide && part != _modesRow ? WideMaxWidth : double.PositiveInfinity;
+            if (child is FrameworkElement part) part.MaxWidth = wide ? WideMaxWidth : double.PositiveInfinity;
         }
     }
 
@@ -376,9 +374,7 @@ public sealed class HomePage : PageBase
             }
         }
 
-        var modes = ModesRow(legend: !ledger.IsEmpty);
-        _modesRow = modes;
-        body.Add(modes);
+        body.Add(ModesRow(legend: !ledger.IsEmpty));
     }
 
     /// <summary>"7-day streak · Longest streak 31 days", or the longest alone while no streak runs: the activity card's caption.</summary>
@@ -1097,7 +1093,7 @@ public sealed class HomePage : PageBase
         var row = new StackPanel
         {
             Spacing = Space.S,
-            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()))) },
+            Children = { caption, TileGrid(tiles, Body.ActualWidth, ModeTile.MinWidth(HomeModes.All.Select(mode => mode.Title()), HomeModes.All.Select(ModeCaption))) },
         };
         if (legend) row.Children.Add(LegendLine());
         return row;

@@ -224,7 +224,8 @@ public sealed class ModeTile : UserControl
         var name = Ui.Text(title, TextRole.Headline);
         // Two lines (WO-63): even "Learn my style" was cut at 1180, and German and French titles at every size.
         name.MaxLines = 2;
-        name.TextWrapping = TextWrapping.Wrap;
+        // Between words only (3.16.0: "Übersetze / n"); MinWidth keeps every title whole on two lines.
+        name.TextWrapping = TextWrapping.WrapWholeWords;
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         _caption.MaxLines = 2;
         _caption.TextWrapping = TextWrapping.WrapWholeWords;
@@ -282,16 +283,38 @@ public sealed class ModeTile : UserControl
     private const double ChevronWidth = IconSize.Small + Space.M;
 
     /// <summary>
-    /// The narrowest a tile keeps each of <paramref name="titles"/> whole on at most two lines (WO-63), for Home's
-    /// columns: the card's insets and border, the glyph, the gaps, the "›" and the switch, and of the widest title its
-    /// widest word or a little over half of it. macOS: <c>ModeTile.minWidth(titles:)</c>.
+    /// The narrowest a tile keeps each of <paramref name="titles"/> and <paramref name="captions"/> whole on at most two
+    /// lines, never broken inside a word (WO-63; 3.16.0: German and French were cut at six across), for Home's columns:
+    /// the card's insets and border, the glyph, the gaps, the "›" and the switch, and the widest two-line width of a title
+    /// in <see cref="TextRole.Headline"/> or a caption in <see cref="TextRole.Caption"/> (<see cref="TwoLineWidth"/>). A
+    /// tile without a switch is measured as one with it, so the six stay one width. macOS: <c>ModeTile.minWidth(titles:captions:)</c>.
     /// </summary>
-    public static double MinWidth(IEnumerable<string> titles)
+    public static double MinWidth(IEnumerable<string> titles, IEnumerable<string> captions)
     {
-        var like = Ui.Text("", TextRole.Headline);
-        var text = titles.Select(title => Math.Max(TextFit.Width(like, TypelessCore.RowFit.WidestWord(title)), Math.Ceiling(TextFit.Width(like, title) * 0.55)))
-            .DefaultIfEmpty(0).Max();
-        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Ceiling(text);
+        var headline = Ui.Text("", TextRole.Headline);
+        var small = Ui.Text("", TextRole.Caption);
+        var title = titles.Select(text => TwoLineWidth(headline, text)).DefaultIfEmpty(0).Max();
+        var caption = captions.Select(text => TwoLineWidth(small, text)).DefaultIfEmpty(0).Max();
+        return Space.L * 2 + 2 + IconSize.Large + Space.M * 2 + ChevronWidth + SwitchWidth + Math.Max(title, caption);
+    }
+
+    /// <summary>
+    /// The narrowest width that holds <paramref name="text"/> on at most two lines without breaking a word: of every cut
+    /// at a space, the wider of its two lines, the least of them (a text with no space: all of it), with a pixel or two
+    /// for rounding. macOS: <c>ModeTile.twoLineWidth</c>.
+    /// </summary>
+    internal static double TwoLineWidth(TextBlock like, string text)
+    {
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length < 2) return Math.Ceiling(TextFit.Width(like, text)) + 2;
+        var best = double.MaxValue;
+        for (var cut = 1; cut < words.Length; cut++)
+        {
+            var first = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[..cut])));
+            var second = Math.Ceiling(TextFit.Width(like, string.Join(' ', words[cut..])));
+            best = Math.Min(best, Math.Max(first, second));
+        }
+        return best + 2;
     }
 
     /// <summary>

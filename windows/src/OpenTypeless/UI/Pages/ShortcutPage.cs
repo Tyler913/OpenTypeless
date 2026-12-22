@@ -259,6 +259,9 @@ public sealed class ShortcutPage : PageBase
         }
         var open = fold != null && _openFolds.Contains(mode);
         if (fold != null) end.Children.Add(FoldChevron(mode, fold, open));
+        // The line wraps whole (a sheet row's line has no line limit), and the keys, switch and chevron keep their own
+        // size: a horizontal StackPanel in the row's Auto column, measured at its own width; where the name can't have its
+        // room beside them they go under it (CardRow.MeasureOverride). As macOS' ModeRow (3.16.0: "F / n" and cut lines there).
         var row = new CardRow { Title = mode.Title(), Subtitle = line, Help = help, Trailing = end };
         var glyph = Ui.Icon(ModeGlyph(mode), IconSize.Medium, PageHue.Brush(mode.Page()));
         glyph.Width = IconSize.Large;

@@ -824,12 +824,16 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                     .foregroundStyle(PageHue.color(mode.page))
                     .frame(width: IconSize.large)
                     .accessibilityHidden(true)
-                CardRow(title: mode.title, subtitle: line, help: help) {
+                // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
+                // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
+                // they go under it (`RowLayout`).
+                CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
                     HStack(spacing: Sheet.controlGap) {
                         trailing
                         if let isOn { RowSwitch(title: mode.title, isOn: isOn) }
                         if foldRows != nil { chevron }
                     }
+                    .fixedSize()
                 }
             }
             if open, foldRows != nil {

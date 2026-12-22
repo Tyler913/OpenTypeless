@@ -9,6 +9,11 @@ public enum RowFit {
     /// The least a title that has to wrap keeps beside its control, in points (DIP on Windows).
     public static let titleFloor: Double = 120
 
+    /// The least a row's line (the text under its title) keeps beside the control when it would wrap (WO-110): a line
+    /// that needs more than this on one line and gets less stacks the control under the title and the line. In points
+    /// (DIP on Windows), the same number on both apps.
+    public static let lineMin: Double = 240
+
     /// The runs of `text` that a line never breaks inside: split at white space (not at a no-break space), after a
     /// hyphen or a slash, and around each Chinese, Japanese or Korean character, which a line may break before or after.
     public static func words(_ text: String) -> [String] {
@@ -63,6 +68,29 @@ public enum RowFit {
         return width - lead - trailing < need
     }
 
+    /// Whether the control goes under the title and its line (WO-110): as `stacks(width:lead:trailing:need:)`, or when
+    /// the room beside the control is under `min(lineNeed, lineMin)`, `lineNeed` being the line's width on one line. A
+    /// short line never forces a stack (it asks only for itself), and a row with no line (`lineNeed` 0) behaves as
+    /// without one.
+    public static func stacks(width: Double, lead: Double, trailing: Double, need: Double, lineNeed: Double) -> Bool {
+        if stacks(width: width, lead: lead, trailing: trailing, need: need) { return true }
+        guard width.isFinite, width > 0, trailing > 0, lineNeed > 0 else { return false }
+        return width - lead - trailing < min(lineNeed, lineMin)
+    }
+
+    /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
+    /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In points (DIP on
+    /// Windows), the same number on both apps.
+    public static let columnMin: Double = 160
+
+    /// Whether `count` texts fit side by side in `width`: each column, after the hairlines between them (`divider` each)
+    /// and its own `inset` on both sides, keeps at least `columnMin`. Where they don't, they stack. Not given a width, or
+    /// one text, they fit.
+    public static func columnsFit(width: Double, count: Int, inset: Double, divider: Double) -> Bool {
+        guard width.isFinite, width > 0, count > 1 else { return true }
+        return (width - Double(count - 1) * divider) / Double(count) - 2 * inset >= columnMin
+    }
+
     /// Whether a wrapped line `lineWidth` wide has broken a word `word` wide inside it (a point of rounding).
     public static func breaksWord(word: Double, lineWidth: Double) -> Bool {
         lineWidth > 0 && word > lineWidth + 1
@@ -80,7 +108,8 @@ public enum RowFit {
         value == 0x2D || value == 0x2F || value == 0x2010 || value == 0x2013
     }
 
-    private static func isIdeographic(_ value: UInt32) -> Bool {
+    /// A Chinese, Japanese or Korean character (or a full-width form), which a line may break before or after.
+    static func isIdeographic(_ value: UInt32) -> Bool {
         (0x2E80...0x9FFF).contains(value) || (0xAC00...0xD7AF).contains(value) || (0xF900...0xFAFF).contains(value)
             || (0xFF00...0xFFEF).contains(value) || (0x20000...0x3FFFF).contains(value)
     }

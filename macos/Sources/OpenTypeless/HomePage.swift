@@ -725,8 +725,7 @@ private struct StatColumn<Accessory: View>: View {
                 Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if opens { OpensChevron() }
             }
-            FigureText(value: value, style: .stat)
-                .minimumScaleFactor(0.6)
+            StatFigure(value: value)
             if let trend {
                 // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
                 // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
@@ -745,6 +744,40 @@ private struct StatColumn<Accessory: View>: View {
 extension StatColumn where Accessory == EmptyView {
     init(label: String, value: String, trend: String? = nil) {
         self.init(label: label, value: value, trend: trend) { EmptyView() }
+    }
+}
+
+/// A stat column's figure (WO-113): a number and its unit word on one line where they fit ("146 Wörter/Min."); where
+/// they don't, the unit goes under the number, whole, rather than being cut ("Wörter/M…" at the minimum in German). A
+/// figure that's all number, or numbers and units mixed ("0,41 $"), stays one line scaled down whole, as before. The same
+/// rule as Windows' `StatFigure` in HomePage.cs.
+private struct StatFigure: View {
+    let value: String
+
+    var body: some View {
+        let runs = FigureRuns.split(value)
+        let unit = runs.count == 2 && runs[0].isNumber && !runs[1].isNumber
+            ? runs[1].text.trimmingCharacters(in: .whitespaces) : ""
+        if unit.isEmpty {
+            FigureText(value: value, style: .stat)
+                .minimumScaleFactor(0.6)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                FigureText(value: value, style: .stat)
+                VStack(alignment: .leading, spacing: 0) {
+                    FigureText(value: runs[0].text, style: .stat)
+                        .minimumScaleFactor(0.6)
+                    // The font after the probe, so its hidden copies are measured in it too.
+                    Text(unit)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fitProbe(unit, nil)
+                        .font(TextStyle.stat.unitFont)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(value)
+            }
+        }
     }
 }
 
@@ -886,7 +919,7 @@ private struct ModesRow: View {
         mode == .translate ? "character.bubble" : mode.symbol
     }
 
-    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language once
+    /// "Hold Fn" for Dictate, Ask's keys (or "Set a key"), "Fn + ⇧ → English" for Translate (the language, localised, once
     /// translation is on), "Fn + ⌃" for Edit selection, the fixed line for the others.
     private func caption(_ mode: HomeMode) -> String {
         if let fixed = mode.fixedCaption { return fixed }
@@ -898,7 +931,8 @@ private struct ModesRow: View {
             return settings.shortcut(for: .ask)?.displayName ?? HomeMode.setAKey
         case .translate:
             let chord = key + " + " + settings.translationChord.keyCap
-            return settings.translationTarget.map { chord + " → " + $0.displayName } ?? chord
+            // The target named in the app's language and kept whole, as the panel and Keys & modes name it (WO-111).
+            return settings.translationTarget.map { TranslationTarget.chordCaption(keys: chord, into: $0.localizedName()) } ?? chord
         default:
             return key + " + " + settings.commandChord.keyCap
         }
@@ -1087,6 +1121,8 @@ struct DictationTips: View {
     /// The columns' titles as measured, by index: each title stands as tall as the tallest, so a title that wraps to two
     /// lines (a narrow window, a long language) doesn't drop its caption below the others' (WO-54).
     @State private var titleHeights: [Int: CGFloat] = [:]
+    /// The card's width as laid out, for `columnsFit`.
+    @State private var width: CGFloat = 0
 
     private struct Tip {
         let symbol: String
@@ -1119,41 +1155,86 @@ struct DictationTips: View {
             }
         case .columns:
             HomeCard {
-                HStack(alignment: .top, spacing: 0) {
-                    ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
-                        if index > 0 {
-                            Rectangle()
-                                .fill(Theme.hairline)
-                                .frame(width: 1)
-                                .frame(maxHeight: .infinity)
-                                .padding(.vertical, Space.l)
-                        }
-                        VStack(alignment: .leading, spacing: Space.s) {
-                            Image(systemName: tip.outline)
-                                .font(.icon(IconSize.large))
-                                .foregroundStyle(Brand.ink)
-                                .frame(height: IconSize.hero, alignment: .leading)
-                                .accessibilityHidden(true)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(tip.title)
-                                    .textStyle(.headline)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { titleHeights[index] = $0 }
-                                    .frame(minHeight: titleHeights.values.max() ?? 0, alignment: .topLeading)
-                                Text(tip.subtitle)
-                                    .textStyle(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-                        }
-                        .padding(Space.l)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .accessibilityElement(children: .combine)
+                Group {
+                    if self.columnsFit {
+                        self.columns
+                    } else {
+                        self.stacked
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { self.width = $0 }
             }
         }
+    }
+
+    /// Whether the three tips stand side by side: each column keeps `RowFit.columnMin` for its text after its padding
+    /// and the hairlines (3.17.0: at the minimum, a German line four lines deep in a 130-wide column). Where they don't,
+    /// they stack. The same rule as Windows' `TipsPanel`. Not yet measured, side by side.
+    private var columnsFit: Bool {
+        RowFit.columnsFit(width: Double(self.width), count: self.tips.count, inset: Double(Space.l), divider: 1)
+    }
+
+    /// Side by side, divided by hairlines; the titles as tall as the tallest, so the lines start level (WO-54).
+    private var columns: some View {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(width: 1)
+                        .frame(maxHeight: .infinity)
+                        .padding(.vertical, Space.l)
+                }
+                self.tipView(tip, index: index, level: true)
+                    .padding(Space.l)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One under another, the full width, between hairlines (as Windows' `TipsPanel` stacks them).
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(self.tips.enumerated()), id: \.offset) { index, tip in
+                if index > 0 {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(height: 1)
+                        .padding(.vertical, Space.m)
+                        .padding(.horizontal, Space.l)
+                }
+                self.tipView(tip, index: index, level: false)
+                    .padding(.horizontal, Space.l)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.vertical, Space.l)
+    }
+
+    /// A tip: the outline icon in ink, the title and the line under it. `level`: the title as tall as the tallest
+    /// (side by side).
+    private func tipView(_ tip: Tip, index: Int, level: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Image(systemName: tip.outline)
+                .font(.icon(IconSize.large))
+                .foregroundStyle(Brand.ink)
+                .frame(height: IconSize.hero, alignment: .leading)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tip.title)
+                    .textStyle(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { self.titleHeights[index] = $0 }
+                    .frame(minHeight: level ? (self.titleHeights.values.max() ?? 0) : 0, alignment: .topLeading)
+                Text(tip.subtitle)
+                    .textStyle(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

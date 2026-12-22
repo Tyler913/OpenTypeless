@@ -15,6 +15,13 @@ public static class RowFit
     public const double TitleFloor = 120;
 
     /// <summary>
+    /// The least a row's line (the text under its title) keeps beside the control when it would wrap (WO-110): a line that
+    /// needs more than this on one line and gets less stacks the control under the title and the line. In DIP (points on
+    /// macOS), the same number on both apps.
+    /// </summary>
+    public const double LineMin = 240;
+
+    /// <summary>
     /// The runs of <paramref name="text"/> that a line never breaks inside: split at white space (not at a no-break
     /// space), after a hyphen or a slash, and around each Chinese, Japanese or Korean character, which a line may break
     /// before or after.
@@ -83,6 +90,37 @@ public static class RowFit
         return width - lead - trailing < need;
     }
 
+    /// <summary>
+    /// Whether the control goes under the title and its line (WO-110): as <see cref="Stacks(double, double, double, double)"/>,
+    /// or when the room beside the control is under <c>min(lineNeed, LineMin)</c>, <paramref name="lineNeed"/> being the
+    /// line's width on one line. A short line never forces a stack (it asks only for itself), and a row with no line
+    /// (<paramref name="lineNeed"/> 0) behaves as without one.
+    /// </summary>
+    public static bool Stacks(double width, double lead, double trailing, double need, double lineNeed)
+    {
+        if (Stacks(width, lead, trailing, need)) return true;
+        if (!double.IsFinite(width) || width <= 0 || trailing <= 0 || lineNeed <= 0) return false;
+        return width - lead - trailing < Math.Min(lineNeed, LineMin);
+    }
+
+    /// <summary>
+    /// The least a column of text keeps when texts stand side by side (3.17.0: Home's three tips at the minimum, a German
+    /// line four lines deep in a 130-wide column): the squeezed audit's width (squeezed.txt). In DIP (points on macOS),
+    /// the same number on both apps.
+    /// </summary>
+    public const double ColumnMin = 160;
+
+    /// <summary>
+    /// Whether <paramref name="count"/> texts fit side by side in <paramref name="width"/>: each column, after the
+    /// hairlines between them (<paramref name="divider"/> each) and its own <paramref name="inset"/> on both sides, keeps
+    /// at least <see cref="ColumnMin"/>. Where they don't, they stack. Not given a width, or one text, they fit.
+    /// </summary>
+    public static bool ColumnsFit(double width, int count, double inset, double divider)
+    {
+        if (!double.IsFinite(width) || width <= 0 || count <= 1) return true;
+        return (width - (count - 1) * divider) / count - 2 * inset >= ColumnMin;
+    }
+
     /// <summary>Whether a wrapped line <paramref name="lineWidth"/> wide has broken a word <paramref name="word"/> wide inside it (a DIP of layout rounding).</summary>
     public static bool BreaksWord(double word, double lineWidth) => lineWidth > 0 && word > lineWidth + 1;
 
@@ -95,7 +133,8 @@ public static class RowFit
 
     private static bool BreaksAfter(int value) => value is 0x2D or 0x2F or 0x2010 or 0x2013;
 
-    private static bool IsIdeographic(int value) =>
+    /// <summary>A Chinese, Japanese or Korean character (or a full-width form), which a line may break before or after.</summary>
+    internal static bool IsIdeographic(int value) =>
         value is (>= 0x2E80 and <= 0x9FFF) or (>= 0xAC00 and <= 0xD7AF) or (>= 0xF900 and <= 0xFAFF)
             or (>= 0xFF00 and <= 0xFFEF) or (>= 0x20000 and <= 0x3FFFF);
 }

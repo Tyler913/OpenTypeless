@@ -234,8 +234,9 @@ class SnapshotChecks(unittest.TestCase):
         # with snippets' variables (`style-snippets-en.png`, WO-94), off screen only; 71 with a follow-up's answer card
         # (`hud-answer-followup.png`, WO-88); 72 with a follow-up being recorded over the answer
         # (`hud-answer-followup-listening.png`, WO-96); 76 with nine pages (WO-100: General split in two, Vocabulary &
-        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105).
-        self.assertEqual(len(expected_files("en")), 77)
+        # Style in two, Providers and Models in one); 77 with Translate's options open in Modes (WO-105); 78 with the
+        # capsule's last second of a hands-free pause (`hud-finishing.png`, WO-115).
+        self.assertEqual(len(expected_files("en")), 78)
         switched_on = {"shortcut-ask-set-en.png", "keys-modes-open-en.png", "history-question-en.png", "general-sync-on-en.png", "popover-en-ask.png",
                        "general-sync-kept-en.png", "words-snippets-en.png"}
         self.assertTrue(switched_on <= expected_files("en"))
@@ -250,8 +251,9 @@ class SnapshotChecks(unittest.TestCase):
                          | {"popover-live.png", "hud-glass.png", "hud-answer-live.png"})
         self.assertEqual(set(inventory("en", live=True)), expected_files("en", live=True))
         # No name twice (44 with `hud-answer-live.png`, WO-90; 45 with `hud-answer-followup.png`, WO-88; 46 with
-        # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100).
-        self.assertEqual(len(inventory("en", live=True)), 49)
+        # `hud-answer-followup-listening.png`, WO-96; 49 with nine pages and the README's `opening-en-models.png`, WO-100;
+        # 50 with `hud-finishing.png`, WO-115).
+        self.assertEqual(len(inventory("en", live=True)), 50)
         self.assertTrue({"search-en.png", "landed-en.png"} <= expected_files("en", live=True))
         # A live run without the real panel fails; with it, it passes; the panel in an off-screen run is unexpected.
         # (The live Settings windows are key: see test_live_settings_windows_must_be_key.)
@@ -735,7 +737,9 @@ class SnapshotChecks(unittest.TestCase):
         rows = re.findall(r'row\("recording", \("[^"]+", "([^"]+)"\), \("[^"]+", "([^"]+)"\), "[^"]*", \.(?:both|macOS)\)',
                           index)
         at = rows.index((mac[2], mac[4]))
-        self.assertGreaterEqual(at, len(rows) // 2, "the row is on the page's first screen or near it")
+        # At least as many rows before it as after it, near enough (WO-115's row in While recording, after it, made
+        # 14 rows: Input device is the 7th, with 6 before it and 7 after).
+        self.assertGreaterEqual(at, (len(rows) - 1) // 2, "the row is on the page's first screen or near it")
         self.assertGreaterEqual(len(rows) - at - 1, 6, "the row is so near the end that centring it is clamped")
 
     def test_the_column_rule_holds_at_the_size_the_app_opens_at(self):
@@ -828,6 +832,16 @@ class SnapshotChecks(unittest.TestCase):
             text = (ROOT / path).read_text()
             self.assertIn('"hud-nosound"', text, path)
             self.assertGreater(text.index('"hud-nosound"'), text.index('"hud-top"'), path)
+
+    def test_finishing_capsule_is_pictured_by_both_apps(self):
+        # WO-115: the capsule's last second of a hands-free pause (the ring round ↑ and "Finishing…"), in every
+        # language, en and de included; both apps take it after "No sound".
+        for language in ("en", "zh", "de"):
+            self.assertIn("hud-finishing.png", inventory(language))
+        for path in ("macos/Sources/OpenTypeless/UISnapshots.swift", "windows/src/OpenTypeless/UI/UISnapshots.cs"):
+            text = (ROOT / path).read_text()
+            self.assertIn('"hud-finishing"', text, path)
+            self.assertGreater(text.index('"hud-finishing"'), text.index('"hud-nosound"'), path)
 
     def test_answer_card_is_pictured_by_both_apps(self):
         # WO-75: a question's answer card, after the capsule's pictures, in every language, with made-up text.
@@ -1039,6 +1053,39 @@ class CutGateChecks(unittest.TestCase):
         (self.before / "trimmed.txt").write_text("scratchpad-en.png\tSend the weekly update\n", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
 
+    def test_a_new_squeezed_line_fails_and_a_baseline_without_the_file_counts_as_empty(self):
+        # WO-113: Translate's line, one word a line beside its controls (Windows' default-de-keys).
+        squeezed = ("default-de-keys.png", "Sprich in jeder Sprache; die Übersetzung wird eingefügt", "7", "70")
+        self.write(self.before)
+        (self.now / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-de-keys.png: new text squeezed"), errors)
+        self.assertIn("Sprich in jeder Sprache", errors[0])
+        # Allowed (WO-110's pictures until it merges), it passes; so does a baseline that has it.
+        allowed = [("*default-de-keys.png", "*", "WO-110 stacks the mode rows")]
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed), [])
+        (self.before / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        # A passing case: nothing squeezed.
+        (self.now / "squeezed.txt").write_text("", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+
+    def test_a_new_clipped_line_fails(self):
+        # WO-113: the onboarding's last line, wider than the window and clipped at both ends (Windows' fr-light).
+        clipped = ("onboarding-fr-4.png", "Plus :", "out of 0…624: -31…12")
+        self.write(self.before)
+        (self.before / "clipped.txt").write_text("", encoding="utf-8")
+        (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(errors, ["onboarding-fr-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with "
+                                  "a reason if meant): Plus :"])
+        (self.now / "clipped.txt").write_text("", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        # With no baseline at all, the first run passes, as for the other files.
+        (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, None, allowed=[]), [])
+
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()
         self.assertTrue(all(reason for _, _, reason in allowed))
@@ -1049,10 +1096,13 @@ class CutGateChecks(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_BASE_REF": "release", "TRIM_BASELINE_FOLDER": "pr-109"}):
             self.assertEqual(trim_baseline.folders(), ["pr-109", "release", "main"])
         paths = ["main/macos/en-light/trimmed.txt", "main/macos/en-light/wordbreaks.txt", "main/macos/en-light/a.png",
+                 "main/macos/en-light/squeezed.txt", "main/macos/en-light/clipped.txt",
                  "main/windows/en-light/trimmed.txt", "main/macos/en-light-data/x/trimmed.txt", "pr-1/macos/de/trimmed.txt"]
         self.assertEqual(trim_baseline.wanted(paths, "main", "macos"),
                          [("main/macos/en-light/trimmed.txt", "en-light", "trimmed.txt"),
-                          ("main/macos/en-light/wordbreaks.txt", "en-light", "wordbreaks.txt")])
+                          ("main/macos/en-light/wordbreaks.txt", "en-light", "wordbreaks.txt"),
+                          ("main/macos/en-light/squeezed.txt", "en-light", "squeezed.txt"),
+                          ("main/macos/en-light/clipped.txt", "en-light", "clipped.txt")])
 
     def test_run_snapshots_fails_a_scenario_with_a_new_cut(self):
         process = SnapshotProcessChecks()
@@ -1178,6 +1228,11 @@ class SnapshotProcessChecks(unittest.TestCase):
         if not live:
             write_layout(directory, language)
             write_sidebar(directory, language)
+            # WO-113: both apps write these in every off-screen scenario, empty when nothing is squeezed or clipped
+            # (a test that wrote its own keeps them).
+            for name in (run_snapshots.SQUEEZED, run_snapshots.CLIPPED):
+                if not (directory / name).exists():
+                    (directory / name).write_text("", encoding="utf-8")
         for name in inventory(language, live=live, used=used):
             # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
             # scenario of every run would make these tests ten times slower.
@@ -1201,7 +1256,7 @@ class SnapshotProcessChecks(unittest.TestCase):
                 self.assertEqual(len(live_runs), 3 * live)
                 for command in live_runs:
                     self.assertEqual(command[command.index("--lang") + 1], "en")
-                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 49)
+                    self.assertEqual(len(list(Path(command[2]).glob("*.png"))), 50)
                 self.assertEqual({Path(c[2]).name for c in live_runs},
                                  {"en-light-live", "en-dark-live", "en-light-used-live"} if live else set())
                 summary = (out / "summary.md").read_text(encoding="utf-8")
@@ -1583,6 +1638,44 @@ class SnapshotProcessChecks(unittest.TestCase):
                     self.assertIn("**de-dark**: 1 broken", summary)
                     self.assertIn("`popover-de.png`: Bereinigung (“Bereinigung”)", summary)
                     self.assertIn("**en-light**: 0 trimmed", summary)
+
+    def test_squeezed_and_clipped_texts_are_in_the_summary_and_required(self):
+        # WO-113: both apps write squeezed.txt and clipped.txt in every off-screen scenario; the summary lists them, and
+        # an off-screen scenario that ends cleanly without them fails.
+        for windows in (True, False):
+            for written, code in ((True, 0), (False, 1)):
+                with tempfile.TemporaryDirectory() as directory:
+                    out = Path(directory) / "snapshots"
+
+                    def run(command, **kwargs):
+                        folder = Path(command[2])
+                        (folder / run_snapshots.TRIMMED).write_text("", encoding="utf-8")
+                        if written:
+                            squeezed = (["default-de-keys.png\tSprich in jeder Sprache\t7\t70"]
+                                        if folder.name == "de-light" else [])
+                            (folder / run_snapshots.SQUEEZED).write_text("\n".join(squeezed), encoding="utf-8")
+                            clipped = (["onboarding-fr-4.png\tPlus :\tout of 0…624: -31…12"]
+                                       if folder.name == "fr-light" else [])
+                            (folder / run_snapshots.CLIPPED).write_text("\n".join(clipped), encoding="utf-8")
+                        result = self.render(command, **kwargs)
+                        if not written and "--live" not in command:
+                            (folder / run_snapshots.SQUEEZED).unlink()
+                            (folder / run_snapshots.CLIPPED).unlink()
+                        return result
+
+                    executable = Path(directory) / "app" / ("OpenTypeless.exe" if windows else "OpenTypeless")
+                    self.assertEqual(self.run_main(out, run, executable=executable), code, (windows, written))
+                    summary = (out / "summary.md").read_text(encoding="utf-8")
+                    platform = "Windows" if windows else "macOS"
+                    self.assertIn(f"#### Squeezed text ({platform})", summary)
+                    self.assertIn(f"#### Clipped text ({platform})", summary)
+                    if written:
+                        self.assertIn("**de-light**: 1", summary)
+                        self.assertIn("`default-de-keys.png`: Sprich in jeder Sprache (7 · 70)", summary)
+                        self.assertIn("`onboarding-fr-4.png`: Plus : (out of 0…624: -31…12)", summary)
+                    else:
+                        self.assertIn(f"en-light: missing {run_snapshots.SQUEEZED}", summary)
+                        self.assertIn(f"en-light: missing {run_snapshots.CLIPPED}", summary)
 
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -486,19 +486,24 @@ struct ShortcutPage: View {
                          "Speak in any language; what goes in is the translation. It takes one model request, as quick as a clean-up. When the translation can't be used, the cleaned-up original goes in instead."))
     }
 
-    /// The language chosen in Translate into's pop-up, by its own name; Other… for one typed in.
+    /// The language chosen in Translate into's pop-up, closed: its name in the app's language (WO-111, the chord's and
+    /// Links' name), with a capital as it stands alone ("Anglais"); Other… for one typed in. The list keeps each
+    /// language's own name.
     private var chosenLanguage: String {
         if settings.translationLanguage == AppSettings.otherTranslationLanguage { return L("其他…", "Other…") }
-        return TranslationLanguage(rawValue: settings.translationLanguage)?.nativeName ?? settings.translationLanguage
+        guard let language = TranslationLanguage(rawValue: settings.translationLanguage) else { return settings.translationLanguage }
+        let name = language.localizedName()
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
-    /// The language translations go into, by its own name; another language by the name typed for it.
+    /// The language translations go into, in the app's language (WO-111: "→ Englisch", as the panel says it); another
+    /// language by the name typed for it.
     private var translationTarget: String {
         if settings.translationLanguage == AppSettings.otherTranslationLanguage {
             let name = settings.translationOtherLanguage.trimmingCharacters(in: .whitespaces)
             return name.isEmpty ? L("其他…", "Other…") : name
         }
-        return TranslationLanguage(rawValue: settings.translationLanguage)?.nativeName ?? settings.translationLanguage
+        return TranslationLanguage(rawValue: settings.translationLanguage)?.localizedName() ?? settings.translationLanguage
     }
 
     /// An action and its shortcut (Raycast's and Superwhisper's recorders): the keys as a chip, or a dim "Not set"; a
@@ -778,7 +783,8 @@ struct LinksSection: View {
         case let .redoLast(.cleanUp(strength)):
             return L("用「\(strength.displayName)」重新整理上一条", "Clean up the last dictation again: \(strength.displayName)")
         case let .redoLast(.translate(target)):
-            return L("把上一条翻译成\(target.displayName)", "Translate the last dictation into \(target.displayName)")
+            // In the app's language, as the chord and the panel name it (WO-111: "… en anglais", not "en English").
+            return L("把上一条翻译成\(target.localizedName())", "Translate the last dictation into \(target.localizedName())")
         case .scratchpad: return L("打开草稿本", "Open the Scratchpad")
         case .settings: return L("打开设置", "Open Settings")
         case nil: return link
@@ -817,7 +823,9 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.m) {
+            // The glyph centres on the name and line (`rowText`), also when the keys, switch and chevron stack under the
+            // line (WO-110), not on the whole row.
+            HStack(alignment: .rowText, spacing: Space.m) {
                 Image(systemName: ModeRowMetrics.symbol(mode))
                     .symbolVariant(.none)
                     .font(.icon(IconSize.medium))
@@ -826,7 +834,8 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                     .accessibilityHidden(true)
                 // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
                 // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
-                // they go under it (`RowLayout`).
+                // or the line would get less than `RowFit.lineMin` (WO-110), they go under the line, at the text's
+                // leading edge, `Space.s` below (`RowLayout`).
                 CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
                     HStack(spacing: Sheet.controlGap) {
                         trailing
@@ -966,6 +975,8 @@ private struct ShortcutChip: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        // Its own size, always (WO-110): beside a long title the title wraps, never the chip ("Non…" for "Non défini").
+        .fixedSize()
         .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))
         .accessibilityLabel(L("录制快捷键", "Record shortcut"))
         .accessibilityValue(caps?.joined(separator: " ") ?? L("未设置", "Not set"))

@@ -109,7 +109,7 @@ enum UISnapshots {
                     // dark page is white text over it, and over a transparent image the smoke test (which lays
                     // images on white) sees nothing.
                     let view = HStack(spacing: 0) {
-                        SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                        SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
                         Divider()
                         SettingsDetailView(navigation: navigation, controller: controller)
                     }
@@ -145,7 +145,7 @@ enum UISnapshots {
                     // sidebar, which is the form that section is in.
                     if links && page == .general {
                         let section = HStack(spacing: 0) {
-                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+                            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
                             Divider()
                             PageScaffold(page: .general) { LinksSection(settings: AppSettings.shared) }
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -281,6 +281,12 @@ enum UISnapshots {
         model.growsDown = false
         model.showSilentDevice("MacBook Pro Microphone")
         try saveHUD("hud-nosound", height: 124)
+        // WO-115: the last second of a hands-free pause: the ring closing round ↑, and "Finishing…" in the preview's place.
+        // As tall as the "No sound" picture: the line has the notices' padding.
+        model.stopWatchingSound()
+        model.showFinishing(0.6)
+        try saveHUD("hud-finishing", height: 124)
+        model.showFinishing(nil)
         // WO-75: a question's answer in its card, with Insert, Copy and Open in Scratchpad (made-up text, no request).
         let ask = AskCardModel()
         ask.question = "What's the git command to undo the last commit?"
@@ -377,7 +383,7 @@ enum UISnapshots {
     /// The sidebar beside the page, as the settings pictures draw it off screen.
     private static func settingsView(_ navigation: SettingsNavigation, controller: SessionController) -> some View {
         HStack(spacing: 0) {
-            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: 220)
+            SettingsSidebar(navigation: navigation, settings: AppSettings.shared).frame(width: SidebarMetrics.width)
             Divider()
             SettingsDetailView(navigation: navigation, controller: controller)
         }
@@ -1296,7 +1302,7 @@ enum UISnapshots {
             throw failure("PNG encoding failed for \(url.lastPathComponent)")
         }
         try data.write(to: url)
-        FitProbe.audit(picture: url.lastPathComponent)
+        FitProbe.audit(picture: url.lastPathComponent, width: view.bounds.width)
         recordSidebar(in: view, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
     }
 

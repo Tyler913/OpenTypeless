@@ -2141,7 +2141,9 @@ public sealed class CardRow : UserControl
     /// it took all the row and the title broke letter by letter ("Sen / d / key"), or vanished. When the row's width less
     /// the control leaves the title less than it asks for (<c>RowFit.TitleNeed</c>: all of a short title; the
     /// widest word and 120 of a long one), the control goes on a line of its own under the title, at its leading edge.
-    /// The same on macOS (<c>RowLayout</c>).
+    /// A row with a line under its title beside the control stacks too when that line would get less than
+    /// <c>min(its width on one line, RowFit.LineMin)</c> (WO-110: Translate's line squeezed to a word a line beside its
+    /// chord); the control then goes under the line, <see cref="Space.S"/> below. The same on macOS (<c>RowLayout</c>).
     /// </summary>
     protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
     {
@@ -2153,7 +2155,7 @@ public sealed class CardRow : UserControl
             var trailing = _trailing.DesiredSize.Width - margin.Left - margin.Right;
             if (trailing > 0) trailing += TrailingGap;
             var lead = _grid.Padding.Left + _grid.Padding.Right + (_tile.Visibility == Visibility.Visible ? GlyphSide + GlyphGap : 0);
-            stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed());
+            stack = TypelessCore.RowFit.Stacks(availableSize.Width, lead, trailing, TitleNeed(), LineNeed());
         }
         if (stack != _stacked)
         {
@@ -2182,6 +2184,47 @@ public sealed class CardRow : UserControl
         }
         return _need == 0 ? 0 : _need + (_title.Help != null ? HelpRoom : 0);
     }
+
+    /// <summary>The line and font <see cref="_lineNeed"/> was measured for.</summary>
+    private (string Text, double Size, ushort Weight) _lineMeasured;
+    private double _lineNeed;
+
+    /// <summary>
+    /// The width the line under the title asks for on one line (WO-110), measured in its font once per line and style; 0
+    /// with no line, or with the line under the control too (<see cref="DetailBelow"/>).
+    /// </summary>
+    private double LineNeed()
+    {
+        if (_detailBelow || _subtitle.Visibility != Visibility.Visible || _subtitleText.Length == 0) return 0;
+        var key = (_subtitleText, _subtitle.FontSize, _subtitle.FontWeight.Weight);
+        if (key != _lineMeasured)
+        {
+            _lineMeasured = key;
+            _lineNeed = TextFit.Width(_subtitle, _subtitleText);
+        }
+        return _lineNeed;
+    }
+
+    /// <summary>
+    /// Where the middle of the title and its line is, from the row's top, while the control stands under them (WO-110);
+    /// null while it's beside them, or before the row is laid out. A glyph beside the row (a mode's) centres on it.
+    /// </summary>
+    public double? StackedTextCentre()
+    {
+        if (!_stacked || _textStack.ActualHeight <= 0) return null;
+        try
+        {
+            var top = _textStack.TransformToVisual(this).TransformPoint(new Windows.Foundation.Point(0, 0)).Y;
+            return top + _textStack.ActualHeight / 2;
+        }
+        catch (Exception)
+        {
+            return null; // not in one tree yet: the next layout asks again
+        }
+    }
+
+    /// <summary>Whether the control stands under the title (and its line) rather than beside them (WO-63, WO-110).</summary>
+    public bool IsStacked => _stacked;
 
     /// <summary>The control at the end of the row (its first, in a panel): what a landing gives the keyboard focus.</summary>
     public Control? TrailingControl => _trailing.Content as Control ?? (_trailing.Content as Panel)?.Children.OfType<Control>().FirstOrDefault();

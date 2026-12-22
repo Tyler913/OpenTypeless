@@ -1,0 +1,607 @@
+{
+  "_comment": "WO-115: a hands-free dictation ends itself after a pause (SilenceStop.shouldStop / ShouldStop, framesLeft / FramesLeft and finishing / Finishing; SilenceWatch), shared by the macOS and Windows core tests. Levels are the RMS of VoiceActivity's 30 ms frames; each case's frames are its runs in order, each run's 'levels' repeated 'repeat' times (default 1). 'after' is the pause chosen, in seconds (0: Off). 'stopsAt' is the first frame (counted from 0) at which the dictation stops, null for never; 'finishingAt' the first frame at which the capsule shows 'Finishing…' (the last second of the pause), null for never. Every frame up to 'stopsAt' (or the last) is checked: SilenceWatch fed the same levels one at a time says what the functions say. 'choices': the pause a stored value stands for (anything not offered is Off). 'stopFrames': the frames of silence each choice takes.",
+  "choices": [
+    {
+      "stored": 0,
+      "choice": 0
+    },
+    {
+      "stored": 2,
+      "choice": 2
+    },
+    {
+      "stored": 3,
+      "choice": 3
+    },
+    {
+      "stored": 5,
+      "choice": 5
+    },
+    {
+      "stored": 1,
+      "choice": 0
+    },
+    {
+      "stored": 4,
+      "choice": 0
+    },
+    {
+      "stored": 10,
+      "choice": 0
+    },
+    {
+      "stored": -2,
+      "choice": 0
+    }
+  ],
+  "stopFrames": [
+    {
+      "seconds": 2,
+      "frames": 67
+    },
+    {
+      "seconds": 3,
+      "frames": 100
+    },
+    {
+      "seconds": 5,
+      "frames": 167
+    }
+  ],
+  "cases": [
+    {
+      "name": "Off never stops, however long the pause",
+      "after": 0,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 400
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "silence only: nothing said, so it never stops",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 400
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "speech, then a 2 s pause",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 116,
+      "finishingAt": 83
+    },
+    {
+      "name": "speech, then a 3 s pause",
+      "after": 3,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 150
+        }
+      ],
+      "stopsAt": 149,
+      "finishingAt": 116
+    },
+    {
+      "name": "speech, then a 5 s pause",
+      "after": 5,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 200
+        }
+      ],
+      "stopsAt": 216,
+      "finishingAt": 183
+    },
+    {
+      "name": "a pause shorter than the choice doesn't stop",
+      "after": 3,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 60
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 60
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "a long silence before the first word doesn't count",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 300
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 406,
+      "finishingAt": 373
+    },
+    {
+      "name": "a long dictation, longer than the window, then a pause",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 400
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 466,
+      "finishingAt": 433
+    },
+    {
+      "name": "a breath under the threshold isn't speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 30
+        },
+        {
+          "levels": [
+            0.003
+          ],
+          "repeat": 15
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 60
+        }
+      ],
+      "stopsAt": 116,
+      "finishingAt": 83
+    },
+    {
+      "name": "music under the threshold all along: speech over it still stops",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.0035
+          ],
+          "repeat": 30
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.0035
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 136,
+      "finishingAt": 103
+    },
+    {
+      "name": "music under the threshold alone never stops",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.0035
+          ],
+          "repeat": 400
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "a cough is above the threshold but too short to be speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.08
+          ],
+          "repeat": 6
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 60
+        }
+      ],
+      "stopsAt": 116,
+      "finishingAt": 83
+    },
+    {
+      "name": "a cough in the last second holds the stop while it lasts",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 64
+        },
+        {
+          "levels": [
+            0.08
+          ],
+          "repeat": 5
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 30
+        }
+      ],
+      "stopsAt": 119,
+      "finishingAt": 83
+    },
+    {
+      "name": "a cough alone is not speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.08
+          ],
+          "repeat": 6
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 300
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "keyboard noise alone is not speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.03,
+            0.001,
+            0.001,
+            0.001,
+            0.001
+          ],
+          "repeat": 80
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "fast typing (a click every 120 ms) alone is not speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.03,
+            0.001,
+            0.001,
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    },
+    {
+      "name": "typing after speech doesn't hold off the stop",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001,
+            0.001,
+            0.001,
+            0.001,
+            0.03
+          ],
+          "repeat": 30
+        }
+      ],
+      "stopsAt": 116,
+      "finishingAt": 83
+    },
+    {
+      "name": "speaking again in the last second cancels it",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 40
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 50
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 30
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 196,
+      "finishingAt": 83
+    },
+    {
+      "name": "syllables with short dips are one run of speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05,
+            0.05,
+            0.05,
+            0.05,
+            0.001,
+            0.001
+          ],
+          "repeat": 3
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 100
+        }
+      ],
+      "stopsAt": 92,
+      "finishingAt": 59
+    },
+    {
+      "name": "a single 150 ms sound is not speech",
+      "after": 2,
+      "runs": [
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 10
+        },
+        {
+          "levels": [
+            0.05
+          ],
+          "repeat": 5
+        },
+        {
+          "levels": [
+            0.001
+          ],
+          "repeat": 300
+        }
+      ],
+      "stopsAt": null,
+      "finishingAt": null
+    }
+  ]
+}

@@ -32,6 +32,11 @@ unexpected cut (not tagged `expected`) or a word break that its baseline didn't 
 allows it; "New cut lines" in the summary lists them. A scenario with no baseline passes, as on a first run. Without
 the option, the two files stay report only.
 
+Both apps also write `squeezed.txt` and `clipped.txt` in every off-screen scenario (WO-113): every wrapped text of 3
+lines or more in a block under 160 px / pt wide, and every text clipped without an ellipsis (narrower than its text, or
+out past the picture's left or right edge). They're listed under "Squeezed text" and "Clipped text"; an off-screen
+scenario that draws its pictures without them fails, and with `--baseline` a new line in either fails as a new cut does.
+
 `--flicker` (the macOS Apple silicon run, WO-36) also opens the settings window from the real menu-bar panel in a few
 more runs of the app (`--flicker`: FlickerBurst.swift), with the fix and with 2.14.1's behaviour
 (`OPENTYPELESS_SETTINGS_OPEN=legacy`), records the sidebar in a burst of frames and reports what flicker_report.py
@@ -175,6 +180,10 @@ TRIMMED = "trimmed.txt"
 WINDOW_SIZES = "window-sizes.txt"
 # Every wrapped text a line broke inside a word (WO-63), one `<picture>\t<text>\t<word>` a line: report only.
 WORD_BREAKS = "wordbreaks.txt"
+# WO-113: every wrapped text squeezed into a narrow column, `<picture>\t<text>\t<lines>\t<width>`, and every text
+# clipped without an ellipsis, `<picture>\t<text>\t<why>`. Both apps write both in every off-screen scenario.
+SQUEEZED = "squeezed.txt"
+CLIPPED = "clipped.txt"
 # How many trimmed texts the summary lists per scenario; the rest are in the artifact's trimmed.txt.
 TRIMMED_SHOWN = 40
 # A trimmed.txt line's third column for a text meant to be cut (WO-72: a dictation's preview), listed apart, and how
@@ -439,6 +448,48 @@ def word_breaks_report(results, platform="Windows"):
     return "\n".join(lines) + "\n"
 
 
+def read_audit(directory, name):
+    """A scenario's `squeezed.txt` or `clipped.txt` (WO-113): (picture, text, detail) triples, the detail being the rest
+    of the line (the lines and width, or why it's clipped). None when the file isn't there."""
+    path = directory / name
+    if not path.is_file():
+        return None
+    entries = []
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        if not line.strip():
+            continue
+        picture, _, rest = line.partition("\t")
+        text, _, detail = rest.partition("\t")
+        entries.append((picture.strip(), text.strip(), detail.strip().replace("\t", " · ")))
+    return entries
+
+
+def audit_report(results, name, platform="Windows"):
+    """The summary's section on squeezed or clipped texts (WO-113), from [(scenario, entries or None)]."""
+    if name == SQUEEZED:
+        title = "Squeezed text"
+        what = ("Every wrapped text of 3 lines or more in a block under 160 px / pt wide: a line squeezed into a narrow "
+                "column beside its controls, one word a line")
+    else:
+        title = "Clipped text"
+        what = ("Every text clipped without an ellipsis: one that doesn't wrap and is narrower than its text, or one whose "
+                "frame runs out past the picture's left or right edge (button labels, sidebar rows and stat units "
+                "included)")
+    lines = [f"#### {title} ({platform})", "",
+             f"{what}, from the app's `{name}`. A new one fails the run (with `--baseline`) unless "
+             f"`scripts/ci/trim-allow.txt` allows it (at most {TRIMMED_SHOWN} are shown here per scenario).", ""]
+    for scenario, entries in results:
+        if entries is None:
+            lines.append(f"- **{scenario}**: no `{name}`")
+            continue
+        lines.append(f"- **{scenario}**: {len(entries)}")
+        for picture, text, detail in entries[:TRIMMED_SHOWN]:
+            lines.append(f"  - `{picture}`: {text} ({detail})")
+        if len(entries) > TRIMMED_SHOWN:
+            lines.append(f"  - … and {len(entries) - TRIMMED_SHOWN} more in `{scenario}/{name}`")
+    return "\n".join(lines) + "\n"
+
+
 def wide_size(directory):
     """The first `wide-*` line of a Windows scenario's `window-sizes.txt` (what the wide window really was), or None."""
     path = directory / WINDOW_SIZES
@@ -549,7 +600,8 @@ def gate_report(baseline, new_cuts):
     source = baseline / "SOURCE.txt"
     where = source.read_text(encoding="utf-8").strip() if source.is_file() else f"the folders in {baseline}"
     lines = ["#### New cut lines (WO-91)", "",
-             "Each off-screen scenario's unexpected `trimmed.txt` lines and its `wordbreaks.txt` lines, against the "
+             "Each off-screen scenario's unexpected `trimmed.txt` lines and its `wordbreaks.txt`, `squeezed.txt` and "
+             "`clipped.txt` lines (WO-113; a baseline without the last two counts as empty), against the "
              f"previous run's: {where}. A new one fails the run unless `scripts/ci/trim-allow.txt` allows it.", ""]
     if not new_cuts:
         lines.append("- none")
@@ -621,6 +673,8 @@ def main():
     mac_trimmed = []  # the same from the macOS off-screen scenarios (WO-66)
     mac_word_breaks = []
     new_cuts = []  # the cut-line gate's failures (WO-91), also in `errors`
+    squeezed = []  # (scenario, entries or None), every off-screen scenario, both platforms (WO-113)
+    clipped = []
     for scenario, language, theme, seeded, live in scenarios(args.live):
         found = live_errors if live else errors
         if hung or (live and live_hung):
@@ -696,6 +750,15 @@ def main():
             cuts = [f"{scenario}: {error}" for error in new_cut_errors(directory, args.baseline / scenario)]
             new_cuts.extend(cuts)
             found.extend(cuts)
+        if not live:
+            # WO-113: both apps write both files in every off-screen scenario, empty when nothing is squeezed or clipped.
+            for name, found_lines in ((SQUEEZED, squeezed), (CLIPPED, clipped)):
+                entries = read_audit(directory, name)
+                found_lines.append((scenario, entries))
+                # Required once the app has drawn the scenario's pictures (a run that drew none fails on its inventory).
+                if entries is None and not process_errors and any(directory.glob("*.png")):
+                    found.append(f"{scenario}: missing {name} (the app writes it, empty when nothing is "
+                                 f"{'squeezed' if name == SQUEEZED else 'clipped'})")
         if windows:
             entries = read_trimmed(directory)
             trimmed.append((scenario, entries, wide_size(directory)))
@@ -720,6 +783,10 @@ def main():
     elif any(entries is not None for _, entries, _ in mac_trimmed):
         text += "\n\n" + trimmed_report(mac_trimmed, platform="macOS")
         text += "\n\n" + word_breaks_report(mac_word_breaks, platform="macOS")
+    if squeezed:
+        platform = "Windows" if windows else "macOS"
+        text += "\n\n" + audit_report(squeezed, SQUEEZED, platform)
+        text += "\n\n" + audit_report(clipped, CLIPPED, platform)
     if args.flicker:
         try:
             text += "\n\n" + run_flicker(executable, output)

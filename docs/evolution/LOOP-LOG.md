@@ -327,7 +327,7 @@ orders in `work-orders/round-18.md`, batches A and B shipped together in one CI 
 | WO-103 | The sidebar fits at the minimum size: one quiet "Dictation" group label, shorter rows and footer, the footer on the sidebar's surface; CI checks `sidebar.txt` (last row over the status chip) | UI fix/CI |
 | WO-104 | Panel's Ask "Set a key" and Fix land on their row; search titles the permission rows ("Microphone permission"); the result path never breaks inside a page name; snapshots measure folds closed (Links open only for `links-*`); History's follow-up chip and "in all" foot | fix |
 | WO-105 | Keys & modes has one Modes section (Ask, Edit selection, Translate, Live preview, Learn my style, options folded under each row); Finish and send gathers the send keys; General gains Links and About & diagnostics; Ask may be a lone right-hand modifier | UI |
-| WO-106 | Home uses a wide window (centred 1200 column, modes 6 × 1 across); the menu-bar panel's tiles are Home's list in Home's order | UI |
+| WO-106 | Home uses a wide window (centred 1200 column, modes 3 × 2 in the column (six across withdrawn: it cut German and French)); the menu-bar panel's tiles are Home's list in Home's order | UI |
 | WO-107 | AI providers is shorter: a spend line under the title linking to Spending, "Add a provider" folded with its count | UI |
 | WO-108 | Onboarding's last step points to the other modes ("More: Ask · Translate · Edit selection", set up in Keys & modes) | UI |
 | WO-109 | History counts and filters once per change, not per redraw (`HistoryListMemo`, both apps) | performance |
@@ -336,3 +336,22 @@ Merged with the Links fold kept on General (WO-105) and closed by default in the
 "Report an issue" tooltip now points to About & diagnostics.
 
 Version: **3.16.0** (UI changes and fixes).
+
+## 3.17.0: Judge 16b fixes and auto-finish after a pause
+
+3.16.0 merged as PR 119 (Dec 22). Judge 16b scored 3.16.0 at macOS 9.05 / Windows 8.82 (`reviews/round-16b-judge.md`,
+orders in `work-orders/round-19.md`, batches A, B and C shipped together as one release).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-110 | Mode rows stack when the line beside their control would get under 240 (`RowFit.lineMin`); recorder chips keep their size | fix |
+| WO-111 | One name for a translation target: a shared 9 × 9 table names it in the app's language, kept whole after "→", on the panel, Keys & modes, Links and Home | fix |
+| WO-112 | Onboarding's last line wraps, centred, between whole pieces; its link is an accent link; side-after keycaps on two lines | fix |
+| WO-113 | Cuts the probes missed (measured sidebar width, French "80 %", stat figures); CI checks `squeezed.txt` and `clipped.txt` | fix/CI |
+| WO-114 | History reads at the minimum size: a compact list, then one pane at a time with "‹ History" | UI |
+| WO-115 | Hands-free ends itself after a pause (Off · 2 s · 3 s · 5 s, default Off): "Finishing…" and a closing ring in the last second, speaking again keeps recording | feature |
+
+Merged with Home's Translate tile naming its target as the panel does (`chordCaption` with the localised name), and
+WO-113's temporary `trim-allow.txt` lines for WO-110 removed now that WO-110 is in.
+
+Version: **3.17.0** (new feature: hands-free ends itself after a pause; UI fixes).

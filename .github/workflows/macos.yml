@@ -78,7 +78,9 @@ jobs:
       # release.
       - name: Performance
         if: matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/')
-        timeout-minutes: 5 # 1-1.5 minutes
+        # The release build of the tests it runs takes 4-5 minutes alone now (3.16.0: 265 s; 3.17.0: 304 s, past the old
+        # 5-minute limit before a measurement ran), then about a minute of measuring.
+        timeout-minutes: 10
         run: scripts/perf.sh
 
       # Releases are signed with a stable self-signed certificate (see scripts/create-release-cert.sh): an installed

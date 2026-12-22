@@ -83,8 +83,29 @@ public static class Onboarding
         foreach (var side in new[] { L("左 ", "Left "), L("右 ", "Right ") })
         {
             if (last.StartsWith(side, StringComparison.Ordinal) && last.Length > side.Length) return (last[side.Length..], side.Trim());
+            // Where the language puts the side after the key (WO-112: German "Alt rechts", French "Alt droite", which
+            // filled the cap edge to edge on one line): "Alt" over "rechts", as English's "Alt" over "Right".
+            var word = " " + side.Trim();
+            if (word.Length > 1 && last.Length > word.Length && last.EndsWith(word, StringComparison.OrdinalIgnoreCase))
+            {
+                return (last[..^word.Length], last[(last.Length - word.Length + 1)..]);
+            }
         }
         return (last, null);
+    }
+
+    /// <summary>
+    /// <see cref="LargeKey"/>, then, where the key's name is still wider than the cap less <see cref="Space.S"/> on each
+    /// side and has a space, the name on two lines: its first word over the rest (WO-112). <paramref name="width"/> says
+    /// how wide a text is in the cap's face.
+    /// </summary>
+    public static (string Text, string? Detail) LargeKey(IReadOnlyList<string> caps, Func<string, double> width)
+    {
+        var (text, detail) = LargeKey(caps);
+        if (detail != null) return (text, detail);
+        var space = text.IndexOf(' ');
+        if (space <= 0 || space == text.Length - 1 || width(text) <= KeyCapLarge.KeyWidth - 2 * Space.S) return (text, null);
+        return (text[..space], text[(space + 1)..]);
     }
 }
 
@@ -908,6 +929,9 @@ public sealed class OnboardingWindow : Window
     private FrameworkElement DoneStep()
     {
         var panel = StepPanel(Space.XXL);
+        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
+        // under a gesture isn't wrapped into four lines of a 146-wide column (squeezed.txt); the step's text width too.
+        panel.Padding = new Thickness(Space.L, 0, Space.L, 0);
         var header = Header(L("一切就绪", "You're all set"),
             L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
               $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate."));
@@ -918,7 +942,7 @@ public sealed class OnboardingWindow : Window
         // cursor above the cap read as a captured mouse pointer). Esc is the same component, so all three keys sit alike.
         var tap = new HeldKey(caps) { Tapped = true, HorizontalAlignment = HorizontalAlignment.Center };
         var escape = new HeldKey(["Esc"]) { HorizontalAlignment = HorizontalAlignment.Center };
-        var gestures = new Grid { ColumnSpacing = Space.M };
+        var gestures = new Grid { ColumnSpacing = Space.S };
         (FrameworkElement Key, string Title, string Detail)[] cards =
         [
             (new HeldKey(caps) { Held = true, HorizontalAlignment = HorizontalAlignment.Center }, L("按住说话", "Hold to talk"),
@@ -940,35 +964,53 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// "More: Ask · Translate · Edit selection — set them up in Keys &amp; modes ›" on one line; where a language makes it
-    /// too long for the step, the link goes under the modes (as macOS' <c>ViewThatFits</c>).
+    /// "More: Ask · Translate · Edit selection — set them up in Keys &amp; modes ›" (WO-112): one line where it fits; where a
+    /// language makes it longer than the step's text width, it wraps, centred, between whole pieces ("More: Ask",
+    /// "· Translate", "· Edit selection —", the link), so it's never wider than the step (French clipped at both ends).
+    /// The link is a link: the accent colour, underlined under the pointer, as macOS' <c>.link</c> button. It wraps inside
+    /// itself only if it alone is wider than the step, and its "›" stays with its last word.
     /// </summary>
     private FrameworkElement MoreModes()
     {
-        var names = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
-        names.Children.Add(Ui.Text(L("更多：", "More:"), TextRole.Caption, foreground: Ui.Secondary));
+        var line = new CenteredFlow { Spacing = Space.S, LineSpacing = Space.XS, HorizontalAlignment = HorizontalAlignment.Stretch };
         HomeMode[] modes = [HomeMode.Ask, HomeMode.Translate, HomeMode.EditSelection];
         for (var i = 0; i < modes.Length; i++)
         {
-            if (i > 0) names.Children.Add(Ui.Text("·", TextRole.Caption, foreground: Ui.Secondary));
+            var piece = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.S, VerticalAlignment = VerticalAlignment.Center };
+            var lead = Ui.Text(i == 0 ? L("更多：", "More:") : "·", TextRole.Caption, foreground: Ui.Secondary);
+            lead.VerticalAlignment = VerticalAlignment.Center;
+            piece.Children.Add(lead);
             var glyph = Ui.Icon(modes[i].Glyph(), IconSize.Small, PageHue.Brush(modes[i].Page()));
             glyph.VerticalAlignment = VerticalAlignment.Center;
-            names.Children.Add(new StackPanel
+            var name = Ui.Text(modes[i].Title(), TextRole.Caption);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            piece.Children.Add(new StackPanel
             {
                 Orientation = Orientation.Horizontal, Spacing = Space.XS,
-                Children = { glyph, Ui.Text(modes[i].Title(), TextRole.Caption) },
+                Children = { glyph, name },
             });
+            if (i == modes.Length - 1)
+            {
+                var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
+                dash.VerticalAlignment = VerticalAlignment.Center;
+                piece.Children.Add(dash);
+            }
+            line.Children.Add(piece);
         }
+        // A no-break space before "›", so it never starts a line on its own.
+        var label = Ui.Text(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").Replace(" ›", "\u00A0›"), TextRole.Caption, wrap: true);
+        label.TextAlignment = TextAlignment.Center;
         var link = new HyperlinkButton
         {
             Padding = new Thickness(0),
-            Content = Ui.Text(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›"), TextRole.Caption),
+            MinHeight = 0,
+            Content = label,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        foreach (var state in new[] { "", "PointerOver", "Pressed" })
-        {
-            link.Resources["HyperlinkButtonForeground" + state] = Brand.InkBrush;
-        }
+        // The template's own foregrounds are the accent text ramp (rest, pointer over, pressed); the label inherits them.
+        link.PointerEntered += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
+        link.PointerExited += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
+        link.PointerCaptureLost += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
         link.Click += (_, _) =>
         {
             // The guide closes, as Start dictating closes it, and Settings opens on Keys & modes' Modes: after the window
@@ -978,35 +1020,22 @@ public sealed class OnboardingWindow : Window
             queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
                              () => _controller.RequestSettingsLanding("keys", HomeModes.SectionTitle));
         };
-        var dash = Ui.Text("—", TextRole.Caption, foreground: Ui.Secondary);
-        dash.VerticalAlignment = VerticalAlignment.Center;
-        var line = new StackPanel
-        {
-            Orientation = Orientation.Horizontal, Spacing = Space.S, HorizontalAlignment = HorizontalAlignment.Center,
-            Children = { names, dash, link },
-        };
-        // One line where it fits; the link under the modes where it doesn't.
-        line.SizeChanged += (_, _) =>
-        {
-            if (line.Parent is not FrameworkElement holder || holder.ActualWidth <= 0) return;
-            names.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            link.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            dash.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            var oneLine = names.DesiredSize.Width + dash.DesiredSize.Width + link.DesiredSize.Width + 2 * Space.S;
-            var fits = oneLine <= holder.ActualWidth;
-            var orientation = fits ? Orientation.Horizontal : Orientation.Vertical;
-            if (line.Orientation == orientation) return;
-            line.Orientation = orientation;
-            line.Spacing = fits ? Space.S : Space.XS;
-            dash.Visibility = fits ? Visibility.Visible : Visibility.Collapsed;
-            names.HorizontalAlignment = link.HorizontalAlignment = HorizontalAlignment.Center;
-        };
+        line.Children.Add(link);
         return line;
     }
 
-    /// <summary>One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name, a line under it.</summary>
+    /// <summary>
+    /// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name, a line under it. The
+    /// name and the line are centred across the card's whole width, not shrunk to their widest line, so each block is
+    /// as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured 140, its widest line, and was
+    /// listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
+    /// </summary>
     private static Border GestureCard(FrameworkElement key, string title, string detail)
     {
+        var name = Centered(Ui.Text(title, TextRole.Headline, wrap: true));
+        name.HorizontalAlignment = HorizontalAlignment.Stretch;
+        var line = Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true));
+        line.HorizontalAlignment = HorizontalAlignment.Stretch;
         var picture = new Grid { Height = KeyCapLarge.KeyHeight + Space.M, Children = { key } };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(picture, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         var card = Card.Make(new StackPanel
@@ -1016,8 +1045,8 @@ public sealed class OnboardingWindow : Window
             Children =
             {
                 picture,
-                Centered(Ui.Text(title, TextRole.Headline, wrap: true)),
-                Centered(Ui.Text(detail, TextRole.Caption, foreground: Ui.Secondary, wrap: true)),
+                name,
+                line,
             },
         });
         card.MinHeight = 120;
@@ -1041,7 +1070,8 @@ internal sealed class HeldKey : UserControl
 
     public HeldKey(IReadOnlyList<string> caps)
     {
-        var (text, detail) = Onboarding.LargeKey(caps);
+        var face = Ui.Text("", TextRole.Title3);
+        var (text, detail) = Onboarding.LargeKey(caps, label => TextFit.Width(face, label));
         _key = new KeyCapLarge(text, detail);
         _ring = new Border
         {
@@ -1330,5 +1360,66 @@ internal sealed class BeforeAfter : UserControl
             _slide.Y = 0;
         };
         storyboard.Begin();
+    }
+}
+
+/// <summary>
+/// Pieces laid out in rows, each row centred, a new row starting where the next piece doesn't fit (the onboarding's last
+/// line, WO-112). A piece wider than the whole width is measured at that width, so a wrapping one wraps inside itself.
+/// As macOS' <c>CenteredFlow</c> in Onboarding.swift.
+/// </summary>
+internal sealed class CenteredFlow : Panel
+{
+    public double Spacing { get; set; } = Space.S;
+    public double LineSpacing { get; set; } = Space.XS;
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        foreach (var child in Children) child.Measure(new Windows.Foundation.Size(availableSize.Width, double.PositiveInfinity));
+        return Flow(availableSize.Width, place: false);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        Flow(finalSize.Width, place: true);
+        return finalSize;
+    }
+
+    /// <summary>The size of the rows in <paramref name="width"/>, placing each child when <paramref name="place"/>.</summary>
+    private Windows.Foundation.Size Flow(double width, bool place)
+    {
+        var rows = new List<List<UIElement>>();
+        double x = 0;
+        foreach (var child in Children)
+        {
+            if (child.Visibility == Visibility.Collapsed) continue;
+            var childWidth = Math.Min(child.DesiredSize.Width, width);
+            if (rows.Count == 0 || (x > 0 && x + childWidth > width))
+            {
+                rows.Add(new List<UIElement>());
+                x = 0;
+            }
+            rows[rows.Count - 1].Add(child);
+            x += childWidth + Spacing;
+        }
+        var rowWidths = rows.Select(row => row.Sum(child => Math.Min(child.DesiredSize.Width, width)) + Spacing * Math.Max(row.Count - 1, 0)).ToList();
+        var widest = rowWidths.Count == 0 ? 0 : rowWidths.Max();
+        var total = double.IsInfinity(width) ? widest : width;
+        double y = 0;
+        for (var r = 0; r < rows.Count; r++)
+        {
+            var height = rows[r].Max(child => child.DesiredSize.Height);
+            var left = Math.Max(0, (total - rowWidths[r]) / 2);
+            foreach (var child in rows[r])
+            {
+                var size = child.DesiredSize;
+                var childWidth = Math.Min(size.Width, width);
+                if (place) child.Arrange(new Windows.Foundation.Rect(left, y + (height - size.Height) / 2, childWidth, size.Height));
+                left += childWidth + Spacing;
+            }
+            y += height + LineSpacing;
+        }
+        var tall = rows.Count == 0 ? 0 : y - LineSpacing;
+        return new Windows.Foundation.Size(total, tall);
     }
 }

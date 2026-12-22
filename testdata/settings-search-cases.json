@@ -400,6 +400,27 @@
       "language": "zh",
       "first": "keys/Modes/Edit selection",
       "count": 1
+    },
+    {
+      "name": "WO-115: the hands-free pause by what it does",
+      "query": "auto stop",
+      "language": "en",
+      "first": "recording/While recording/End hands-free after a pause",
+      "count": 1
+    },
+    {
+      "name": "WO-115: the hands-free pause by its German title",
+      "query": "freihändig",
+      "language": "de",
+      "first": "recording/While recording/End hands-free after a pause",
+      "count": 1
+    },
+    {
+      "name": "WO-115: the hands-free pause in Chinese",
+      "query": "停顿",
+      "language": "zh",
+      "first": "recording/While recording/End hands-free after a pause",
+      "count": 1
     }
   ]
 }

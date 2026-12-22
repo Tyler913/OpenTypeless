@@ -804,7 +804,7 @@ private struct DoneStep: View {
                        subtitle: L("OpenTypeless 在菜单栏里待命。在任何应用里按住 \(settings.hotkey.displayName) 就能听写。",
                                    "OpenTypeless waits in the menu bar. Hold \(settings.hotkey.displayName) in any app to dictate."))
                 .padding(.top, Space.xxl)
-            HStack(alignment: .top, spacing: Space.m) {
+            HStack(alignment: .top, spacing: Space.s) {
                 GestureCard(title: L("按住说话", "Hold to talk"),
                             detail: L("按住快捷键说话，松开后自动整理并插入到光标处",
                                       "Hold the shortcut while you speak; release to clean up and insert")) {
@@ -827,55 +827,122 @@ private struct DoneStep: View {
             .fixedSize(horizontal: false, vertical: true)
             moreModes
         }
-        .padding(.horizontal, 44)
+        // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
+        // under a gesture isn't wrapped into four lines of a narrow column (squeezed.txt); the step's text width too.
+        .padding(.horizontal, Space.l)
     }
 
-    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" on one line; where a language makes it
-    /// too long, the link goes under the modes.
+    /// "More: Ask · Translate · Edit selection — set them up in Keys & modes ›" (WO-112): one line where it fits; where
+    /// a language makes it longer than the step's text width, it wraps, centred, between whole pieces ("More: Ask",
+    /// "· Translate", "· Edit selection —", the link), so it's never wider than the step. The link wraps inside itself
+    /// only if it alone is wider than the step, and its "›" stays with its last word.
     private var moreModes: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Space.s) {
-                modeNames
-                Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
-                link
+        CenteredFlow(spacing: Space.s, lineSpacing: Space.xs) {
+            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
+                HStack(spacing: Space.s) {
+                    if index == 0 {
+                        Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
+                            .fitProbe(L("更多：", "More:"), .caption)
+                    } else {
+                        Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: ModeRowMetrics.symbol(mode))
+                            .font(.icon(IconSize.small))
+                            .foregroundStyle(PageHue.color(mode.page))
+                            .accessibilityHidden(true)
+                        Text(mode.title).textStyle(.caption).lineLimit(1).fitProbe(mode.title, .caption)
+                    }
+                    if index == Self.modes.count - 1 {
+                        Text("—").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true)
+                    }
+                }
+                .fixedSize()
+                .accessibilityElement(children: .combine)
             }
-            VStack(spacing: Space.xs) {
-                modeNames
-                link
-            }
+            link
         }
         .frame(maxWidth: .infinity)
     }
 
-    private var modeNames: some View {
-        HStack(spacing: Space.s) {
-            Text(L("更多：", "More:")).textStyle(.caption).foregroundStyle(.secondary)
-            ForEach(Array(Self.modes.enumerated()), id: \.element) { index, mode in
-                if index > 0 { Text("·").textStyle(.caption).foregroundStyle(.secondary).accessibilityHidden(true) }
-                HStack(spacing: Space.xs) {
-                    Image(systemName: ModeRowMetrics.symbol(mode))
-                        .font(.icon(IconSize.small))
-                        .foregroundStyle(PageHue.color(mode.page))
-                        .accessibilityHidden(true)
-                    Text(mode.title).textStyle(.caption).lineLimit(1)
-                }
-                .fixedSize()
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
     private var link: some View {
-        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›"), action: openModes)
+        // A no-break space before "›", so it never starts a line on its own.
+        Button(L("在「按键与模式」中设置 ›", "Set them up in Keys & modes ›").replacingOccurrences(of: " ›", with: "\u{00A0}›"),
+               action: openModes)
             .buttonStyle(.link)
             .font(TextStyle.caption.font())
-            .lineLimit(1)
-            .fixedSize()
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
-/// One gesture of the dictation key, on a card about 160 × 120: the key as it's used, its name in headline, a line
-/// in caption. It fills the height it's offered, so the three in a row stand equally tall.
+/// Pieces laid out in rows, each row centred, a new row starting where the next piece doesn't fit (the onboarding's
+/// last line, WO-112). A piece wider than the whole width is offered that width, so it wraps inside itself.
+private struct CenteredFlow: Layout {
+    var spacing: CGFloat
+    var lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(width: proposal.width ?? .infinity, subviews: subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let laid = arrange(width: bounds.width, subviews: subviews)
+        for (subview, frame) in zip(subviews, laid.frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                          proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    /// Each piece's frame, and the size of them all.
+    private func arrange(width: CGFloat, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var sizes: [CGSize] = []
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if width.isFinite, size.width > width {
+                size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil))
+                size.width = min(size.width, width)
+            }
+            sizes.append(size)
+        }
+        var rows: [[Int]] = []
+        var x: CGFloat = 0
+        for (index, size) in sizes.enumerated() {
+            if rows.isEmpty || (x > 0 && x + size.width > width) {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append(index)
+            x += size.width + spacing
+        }
+        var rowWidths: [CGFloat] = []
+        for row in rows {
+            let pieces = row.map { sizes[$0].width }.reduce(0, +)
+            rowWidths.append(pieces + spacing * CGFloat(max(row.count - 1, 0)))
+        }
+        let widest = rowWidths.max() ?? 0
+        let total = width.isFinite ? width : widest
+        var frames = [CGRect](repeating: .zero, count: sizes.count)
+        var y: CGFloat = 0
+        for (rowIndex, row) in rows.enumerated() {
+            let height = row.map { sizes[$0].height }.max() ?? 0
+            var left = max(0, (total - rowWidths[rowIndex]) / 2)
+            for index in row {
+                let size = sizes[index]
+                frames[index] = CGRect(x: left, y: y + (height - size.height) / 2, width: size.width, height: size.height)
+                left += size.width + spacing
+            }
+            y += height + lineSpacing
+        }
+        let height = rows.isEmpty ? 0 : y - lineSpacing
+        return (frames, CGSize(width: total, height: height))
+    }
+}
+
+/// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name in headline, a line
+/// in caption. It fills the height it's offered, so the three in a row stand equally tall. The name and the line are
+/// centred across the card's whole width, not shrunk to their widest line, so each is as wide as the column it wraps in
+/// (3.17.0: the same as Windows' `GestureCard`, where a French line wrapped at 166 measured 140 in squeezed.txt).
 private struct GestureCard<Illustration: View>: View {
     let title: String
     let detail: String
@@ -891,11 +958,13 @@ private struct GestureCard<Illustration: View>: View {
                 .textStyle(.headline)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
             Text(detail)
                 .textStyle(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
         }
         .padding(Space.m)
         .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity, alignment: .top)

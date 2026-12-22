@@ -6141,7 +6141,7 @@ extension Translations {
     "pt": "Exportar ou importar configurações",
     "ru": "Экспорт и импорт настроек",
     "fr": "Exporter ou importer les réglages",
-    "de": "Einstellungen exportieren oder importieren"
+    "de": "Exportieren oder importieren"
   },
   "Exported.": {
     "ja": "書き出しました。",
@@ -7402,87 +7402,6 @@ extension Translations {
     "ru": "Выбрано",
     "fr": "Sélectionné",
     "de": "Ausgewählt"
-  },
-  "English": {
-    "ja": "英語",
-    "ko": "영어",
-    "es": "Inglés",
-    "pt": "Inglês",
-    "ru": "Английский",
-    "fr": "Anglais",
-    "de": "Englisch"
-  },
-  "Simplified Chinese": {
-    "ja": "簡体字中国語",
-    "ko": "중국어(간체)",
-    "es": "Chino simplificado",
-    "pt": "Chinês simplificado",
-    "ru": "Китайский (упрощённый)",
-    "fr": "Chinois simplifié",
-    "de": "Vereinfachtes Chinesisch"
-  },
-  "Japanese": {
-    "ja": "日本語",
-    "ko": "일본어",
-    "es": "Japonés",
-    "pt": "Japonês",
-    "ru": "Японский",
-    "fr": "Japonais",
-    "de": "Japanisch"
-  },
-  "Korean": {
-    "ja": "韓国語",
-    "ko": "한국어",
-    "es": "Coreano",
-    "pt": "Coreano",
-    "ru": "Корейский",
-    "fr": "Coréen",
-    "de": "Koreanisch"
-  },
-  "Spanish": {
-    "ja": "スペイン語",
-    "ko": "스페인어",
-    "es": "Español",
-    "pt": "Espanhol",
-    "ru": "Испанский",
-    "fr": "Espagnol",
-    "de": "Spanisch"
-  },
-  "French": {
-    "ja": "フランス語",
-    "ko": "프랑스어",
-    "es": "Francés",
-    "pt": "Francês",
-    "ru": "Французский",
-    "fr": "Français",
-    "de": "Französisch"
-  },
-  "German": {
-    "ja": "ドイツ語",
-    "ko": "독일어",
-    "es": "Alemán",
-    "pt": "Alemão",
-    "ru": "Немецкий",
-    "fr": "Allemand",
-    "de": "Deutsch"
-  },
-  "Portuguese": {
-    "ja": "ポルトガル語",
-    "ko": "포르투갈어",
-    "es": "Portugués",
-    "pt": "Português",
-    "ru": "Португальский",
-    "fr": "Portugais",
-    "de": "Portugiesisch"
-  },
-  "Russian": {
-    "ja": "ロシア語",
-    "ko": "러시아어",
-    "es": "Ruso",
-    "pt": "Russo",
-    "ru": "Русский",
-    "fr": "Russe",
-    "de": "Russisch"
   },
   "The microphone isn't responding. macOS audio is busy, try again in a moment": {
     "ja": "マイクが応答しません。macOS のオーディオが混み合っています。少し待ってからもう一度お試しください",
@@ -9517,6 +9436,42 @@ extension Translations {
     "ru": "Параметры: {0}",
     "fr": "Options de {0}",
     "de": "Optionen für {0}"
+  },
+  "End hands-free after a pause": {
+    "ja": "間が空いたらハンズフリーを終了",
+    "ko": "말을 멈추면 핸즈프리 종료",
+    "es": "Terminar manos libres tras una pausa",
+    "pt": "Encerrar mãos livres após uma pausa",
+    "ru": "Завершать режим без рук после паузы",
+    "fr": "Terminer les mains libres après une pause",
+    "de": "Freihändig nach einer Pause beenden"
+  },
+  "Stops and inserts when you stop talking": {
+    "ja": "話し終えると自動で終了して入力します",
+    "ko": "말을 멈추면 끝내고 텍스트를 입력합니다",
+    "es": "Termina e inserta cuando dejas de hablar",
+    "pt": "Termina e insere quando você para de falar",
+    "ru": "Завершает и вставляет текст, когда вы замолкаете",
+    "fr": "Termine et insère quand vous arrêtez de parler",
+    "de": "Beendet und fügt ein, wenn du aufhörst zu sprechen"
+  },
+  "Only for hands-free dictation (started with a tap on the shortcut), never for hold-to-talk, Ask or Edit selection. The pause counts from the first thing you say; in its last second the capsule shows “Finishing…”, and speaking again keeps recording. Esc still cancels the whole dictation.": {
+    "ja": "ハンズフリーの音声入力（ショートカットを1回タップして開始）だけに使われ、押したまま話す、質問する、選択範囲を編集には使われません。間は最初に話したときから数えます。最後の1秒はカプセルに「まもなく終了…」と表示され、そこでまた話すと録音が続きます。Esc では今までどおり音声入力全体がキャンセルされます。",
+    "ko": "핸즈프리 받아쓰기(단축키를 한 번 탭해 시작)에만 쓰이고, 누른 채 말하기, 질문하기, 선택 영역 편집에는 쓰이지 않습니다. 멈춘 시간은 처음 말한 뒤부터 셉니다. 마지막 1초 동안 캡슐에 ‘곧 끝납니다…’가 표시되고, 이때 다시 말하면 녹음이 이어집니다. Esc를 누르면 지금처럼 받아쓰기 전체가 취소됩니다.",
+    "es": "Solo para el dictado manos libres (el que empieza con un toque en el atajo), nunca para Mantén para hablar, Preguntar ni Editar selección. La pausa se cuenta desde lo primero que dices; en su último segundo la cápsula muestra «Terminando…», y si vuelves a hablar sigue grabando. Esc sigue cancelando todo el dictado.",
+    "pt": "Só para o ditado mãos livres (iniciado com um toque no atalho), nunca para Segure para falar, Perguntar ou Editar seleção. A pausa conta a partir da primeira coisa que você diz; no último segundo a cápsula mostra “Finalizando…”, e se você voltar a falar a gravação continua. Esc ainda cancela o ditado inteiro.",
+    "ru": "Только для диктовки без рук (начатой одним нажатием сочетания клавиш), не для режима «Удерживайте и говорите», «Спросить» и «Правка выделения». Пауза отсчитывается с первых сказанных вами слов; в её последнюю секунду капсула показывает «Завершение…», и если вы снова заговорите, запись продолжится. Esc по-прежнему отменяет всю диктовку.",
+    "fr": "Uniquement pour la dictée mains libres (lancée d’un appui sur le raccourci), jamais pour Maintenir pour parler, Demander ni Modifier la sélection. La pause se compte à partir de ce que vous dites en premier ; pendant sa dernière seconde, la capsule affiche « Finalisation… », et si vous reparlez, l’enregistrement continue. Échap annule toujours toute la dictée.",
+    "de": "Nur für freihändiges Diktieren (mit einmal Tippen auf das Tastenkürzel gestartet), nie für Halten zum Sprechen, Fragen oder Auswahl bearbeiten. Die Pause zählt ab dem Ersten, was du sagst; in ihrer letzten Sekunde zeigt die Kapsel „Wird beendet…“, und wenn du wieder sprichst, geht die Aufnahme weiter. Esc bricht weiterhin das ganze Diktat ab."
+  },
+  "Finishing…": {
+    "ja": "まもなく終了…",
+    "ko": "곧 끝납니다…",
+    "es": "Terminando…",
+    "pt": "Finalizando…",
+    "ru": "Завершение…",
+    "fr": "Finalisation…",
+    "de": "Wird beendet…"
   }
 }
 

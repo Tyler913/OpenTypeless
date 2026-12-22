@@ -62,6 +62,8 @@ public sealed class HudController
         }
         var starts = phase is HudPhase.Recording && Model.Phase is not HudPhase.Recording;
         if (phase is not HudPhase.Recording) Model.StopWatchingSound();
+        // A new recording, or none: no "Finishing…" left over from the last one (WO-115).
+        if (phase is not HudPhase.Recording || starts) Model.ShowFinishing(null);
         Model.Phase = phase;
         if (phase is HudPhase.Hidden)
         {
@@ -275,6 +277,8 @@ public sealed class HudWindow : Window
     private readonly LevelBars _bars;
     /// <summary>The ring round the ■ button while working (a new one each time it's drawn).</summary>
     private ProgressArc? _ring;
+    /// <summary>The ring closing round the ↑ in the last second of a hands-free pause (WO-115; a new one each time it's drawn).</summary>
+    private ProgressArc? _finishRing;
     /// <summary>The phase drawn last, to see a recording start (and let the glow bloom).</summary>
     private HudPhase? _rendered;
     /// <summary>Animations are off (Settings → Accessibility → Visual effects), read as the capsule is drawn.</summary>
@@ -330,6 +334,7 @@ public sealed class HudWindow : Window
         _model.PreviewChanged += OnPreviewChanged;
         _model.BadgeChanged += Render;
         _model.SilentDeviceChanged += OnSilentDeviceChanged;
+        _model.FinishingChanged += OnFinishingChanged;
         _preview.Foreground = Ui.Secondary;
         _frame.ActualThemeChanged += (_, _) => OnThemeChanged();
         Render();
@@ -410,6 +415,7 @@ public sealed class HudWindow : Window
         _reduced = Motion.Reduced;
         var working = phase is HudPhase.Working;
         _ring = null;
+        _finishRing = null;
         FrameworkElement row;
         if (HasButtons)
         {
@@ -422,8 +428,14 @@ public sealed class HudWindow : Window
             row = NoticeRow(phase);
         }
         _noSoundShown = ShowsNoSound;
+        _finishingShown = ShowsFinishing;
         FrameworkElement? line = null;
-        if (ShowsPreview)
+        if (_finishingShown)
+        {
+            // The last second of a hands-free pause (WO-115): in the preview's place for that second, in the notices' style.
+            line = FinishingRow();
+        }
+        else if (ShowsPreview)
         {
             _preview.Text = _model.Preview;
             line = _preview;
@@ -509,6 +521,17 @@ public sealed class HudWindow : Window
             });
             send = CircleButton(L("停止", "Stop"), Palette.Brush(Tint.Accent, 0.3), stop, _model.RequestCancel);
         }
+        else if (_model.Finishing is { } finishing)
+        {
+            // ↑, with a ring closing round it in the last second of a hands-free pause (WO-115).
+            _finishRing = new ProgressArc(ButtonDips, Palette.Of(Tint.Accent));
+            _finishRing.SetProgress(finishing);
+            var arrow = Ui.Icon(Glyphs.ArrowUp, 12, Ui.Primary);
+            arrow.HorizontalAlignment = HorizontalAlignment.Center;
+            arrow.VerticalAlignment = VerticalAlignment.Center;
+            var closing = new Grid { Width = ButtonDips, Height = ButtonDips, Children = { _finishRing.Element, arrow } };
+            send = CircleButton(L("完成", "Done"), Palette.Brush(Tint.Accent, 0.3), closing, _model.RequestFinish);
+        }
         else
         {
             send = CircleButton(L("完成", "Done"), Palette.Brush(Tint.Accent, 0.3), Ui.Icon(Glyphs.ArrowUp, 12, Ui.Primary), _model.RequestFinish);
@@ -589,6 +612,39 @@ public sealed class HudWindow : Window
     /// <summary>A recording that has heard nothing, with no preview to show: the "No sound" line instead (WO-59).</summary>
     private bool ShowsNoSound => _model.Phase is HudPhase.Recording && _model.Preview.Length == 0 && _model.SilentDevice != null;
     private bool _noSoundShown;
+
+    /// <summary>The last second of a hands-free pause, while recording: the ring round ↑ and "Finishing…" (WO-115).</summary>
+    private bool ShowsFinishing => _model.Phase is HudPhase.Recording && _model.Finishing != null;
+    private bool _finishingShown;
+
+    private void OnFinishingChanged()
+    {
+        // Showing or going needs a new layout (and Narrator hears it start); otherwise only the ring moves.
+        if (ShowsFinishing != _finishingShown)
+        {
+            Render();
+            if (_finishingShown) Announce(HudModel.FinishingText);
+        }
+        else if (_model.Finishing is { } finishing)
+        {
+            _finishRing?.SetProgress(finishing);
+        }
+    }
+
+    /// <summary>"Finishing…", in the last second of a hands-free pause (see <see cref="SilenceStop"/>): one line, in the notices' style, never cut.</summary>
+    private StackPanel FinishingRow()
+    {
+        var row = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(8, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        row.Children.Add(Ui.Icon(Glyphs.Pause, 14, Brand.VoiceBrush, filled: true));
+        var message = Label(HudModel.FinishingText);
+        message.TextWrapping = TextWrapping.NoWrap;
+        row.Children.Add(message);
+        return row;
+    }
 
     private void OnSilentDeviceChanged()
     {
@@ -795,7 +851,7 @@ public sealed class HudWindow : Window
     private void Resize()
     {
         _previewShown = ShowsPreview;
-        var heightDips = _previewShown || _noSoundShown ? HeightDips + PreviewDips : HeightDips;
+        var heightDips = _previewShown || _noSoundShown || _finishingShown ? HeightDips + PreviewDips : HeightDips;
         // Unbounded height, so a notice that wraps reports all of its lines.
         _root.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
         var contentWidth = _root.DesiredSize.Width;

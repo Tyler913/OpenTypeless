@@ -27,6 +27,25 @@ import Testing
         let stacks: Bool
     }
 
+    struct LineStackCase: Decodable {
+        let name: String
+        let width: Double
+        let lead: Double
+        let trailing: Double
+        let need: Double
+        let lineNeed: Double
+        let stacks: Bool
+    }
+
+    struct ColumnCase: Decodable {
+        let name: String
+        let width: Double
+        let count: Int
+        let inset: Double
+        let divider: Double
+        let fits: Bool
+    }
+
     struct BreakCase: Decodable {
         let name: String
         let word: Double
@@ -38,6 +57,8 @@ import Testing
         let words: [WordCase]
         let need: [NeedCase]
         let stacks: [StackCase]
+        let lineStacks: [LineStackCase]
+        let columns: [ColumnCase]
         let breaks: [BreakCase]
     }
 
@@ -67,6 +88,16 @@ import Testing
             #expect(RowFit.stacks(width: item.width, lead: item.lead, trailing: item.trailing, need: item.need) == item.stacks,
                     "\(item.name)")
         }
+        for item in file.lineStacks {
+            #expect(RowFit.stacks(width: item.width, lead: item.lead, trailing: item.trailing, need: item.need,
+                                  lineNeed: item.lineNeed) == item.stacks, "\(item.name)")
+        }
+        #expect(RowFit.lineMin == 240)
+        for item in file.columns {
+            #expect(RowFit.columnsFit(width: item.width, count: item.count, inset: item.inset, divider: item.divider) == item.fits,
+                    "\(item.name)")
+        }
+        #expect(RowFit.columnMin == 160)
         for item in file.breaks {
             #expect(RowFit.breaksWord(word: item.word, lineWidth: item.line) == item.breaks, "\(item.name)")
         }

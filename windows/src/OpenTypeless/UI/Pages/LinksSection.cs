@@ -129,7 +129,8 @@ internal sealed class LinksSection
         AppLink.RedoLast { Choice: RedoChoice.CleanUp cleanUp } =>
             L($"用「{cleanUp.Strength.DisplayName()}」重新整理上一条", $"Clean up the last dictation again: {cleanUp.Strength.DisplayName()}"),
         AppLink.RedoLast { Choice: RedoChoice.Translate translate } =>
-            L($"把上一条翻译成{translate.Target.DisplayName}", $"Translate the last dictation into {translate.Target.DisplayName}"),
+            // In the app's language, as the chord and the panel name it (WO-111: "… en anglais", not "en English").
+            L($"把上一条翻译成{translate.Target.LocalizedName()}", $"Translate the last dictation into {translate.Target.LocalizedName()}"),
         AppLink.Scratchpad => L("打开草稿本", "Open the Scratchpad"),
         AppLink.Settings => L("打开设置", "Open Settings"),
         _ => link,

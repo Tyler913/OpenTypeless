@@ -25,7 +25,8 @@ public enum SettingsTransfer {
     /// Settings both apps keep under the same name, in the same form.
     public static let shared: [String: Kind] = [
         "appLanguage": .text, "autoCheckUpdates": .bool, "commandChord": .text, "commandModeEnabled": .bool,
-        "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "historyRetention": .text,
+        "extraInstructions": .text, "fileCleanUp": .bool, "fitToSurroundingText": .bool, "handsFreePause": .integer,
+        "historyRetention": .text,
         "hudPosition": .text, "keepMicrophoneWarm": .bool, "language": .text, "learnFromEdits": .bool, "learnStyle": .bool,
         "livePreview": .bool, "maxRecordingMinutes": .integer, "muteWhileRecording": .bool, "onDeviceWhenOffline": .bool,
         "otherAudio": .text,

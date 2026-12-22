@@ -166,6 +166,24 @@ public class AppProfileTests
     }
 
     [Fact]
+    public void PanelShownFollowsSharedCases()
+    {
+        // WO-160: how many of the listed modes the panel shows by the screen's height, and how many "+ N more" counts.
+        var cases = Cases()["panelShown"]!["cases"]!.AsArray();
+        Assert.True(cases.Count >= 15);
+        foreach (var node in cases)
+        {
+            var count = (int)node!["count"]!;
+            var height = (double)node["screenHeight"]!;
+            var (rows, more) = PanelModeList.Shown(count, height);
+            var name = $"{count} at {height}";
+            Assert.True(rows == (int)node["rows"]!, name + ": " + rows);
+            Assert.True(more == (int)node["more"]!, name + ": " + more);
+            Assert.Equal(count, rows + more);
+        }
+    }
+
+    [Fact]
     public void StoredStrengthFollowsSharedCases()
     {
         foreach (var node in Cases()["stored"]!.AsArray())

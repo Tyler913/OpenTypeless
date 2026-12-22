@@ -325,5 +325,28 @@
         "expected": ["F", "E", "D", "C", "B", "A"]
       }
     ]
+  },
+  "panelShown": {
+    "_comment": "WO-160: how many of the panel's listed modes the Your modes tile shows on a screen whose visible height (points on macOS, DIPs on Windows) is screenHeight, and how many go to its \"+ N more\" row: all from 900, 4 from 800, 3 below, never more than count. 1080 is the snapshots' height.",
+    "cases": [
+      {"count": 0, "screenHeight": 700, "rows": 0, "more": 0},
+      {"count": 0, "screenHeight": 800, "rows": 0, "more": 0},
+      {"count": 0, "screenHeight": 899, "rows": 0, "more": 0},
+      {"count": 0, "screenHeight": 900, "rows": 0, "more": 0},
+      {"count": 0, "screenHeight": 1440, "rows": 0, "more": 0},
+      {"count": 3, "screenHeight": 700, "rows": 3, "more": 0},
+      {"count": 3, "screenHeight": 800, "rows": 3, "more": 0},
+      {"count": 3, "screenHeight": 899, "rows": 3, "more": 0},
+      {"count": 3, "screenHeight": 900, "rows": 3, "more": 0},
+      {"count": 3, "screenHeight": 1440, "rows": 3, "more": 0},
+      {"count": 6, "screenHeight": 700, "rows": 3, "more": 3},
+      {"count": 6, "screenHeight": 800, "rows": 4, "more": 2},
+      {"count": 6, "screenHeight": 899, "rows": 4, "more": 2},
+      {"count": 6, "screenHeight": 900, "rows": 6, "more": 0},
+      {"count": 6, "screenHeight": 1440, "rows": 6, "more": 0},
+      {"count": 5, "screenHeight": 800, "rows": 4, "more": 1},
+      {"count": 6, "screenHeight": 1080, "rows": 6, "more": 0},
+      {"count": 4, "screenHeight": 799.5, "rows": 3, "more": 1}
+    ]
   }
 }

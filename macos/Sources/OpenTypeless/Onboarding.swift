@@ -163,7 +163,7 @@ struct OnboardingView: View {
             .scrollBounceBehavior(.basedOnSize)
             // WO-138: the last step is centred in the room above its button (its title, cards and More line together);
             // the others stay at the top. A step taller than the room still starts at its top and scrolls.
-            .defaultScrollAnchor(step == .done ? .center : .top, for: .alignment)
+            .defaultScrollAnchor(step == .done ? UnitPoint.center : nil, for: .alignment)
             // WO-126: its probed texts are this step's, as `onboarding-<lang>-<n>.png` names it (`FitProbe.Scope`).
             .fitProbeScope("onboarding-\(step.rawValue + 1)")
             .id(step)

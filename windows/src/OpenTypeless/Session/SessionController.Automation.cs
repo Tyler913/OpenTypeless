@@ -242,6 +242,12 @@ public sealed partial class SessionController
             catch (Exception error)
             {
                 AppLog.Info("session", $"redo {saved.Id} failed: {AppLog.Kind(error)}");
+                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                if (redoMode != null && saved.IsFile && ApiException.From(error).IsTimeout)
+                {
+                    ShowRedoNotice(new HudPhase.Error(CustomModes.RedoFailure(redoMode.Name, true, null, timedOut: true)));
+                    return;
+                }
                 ShowRedoNotice(new HudPhase.Error(L($"未能重新整理：{error.Message}", $"Couldn't redo: {error.Message}")));
                 return;
             }
@@ -258,7 +264,8 @@ public sealed partial class SessionController
                 var modeName = redoMode?.Name ?? "";
                 // WO-149: a file's answer cut off says why, and what works better.
                 ShowRedoNotice(new HudPhase.Error(redoMode != null
-                    ? CustomModes.RedoFailure(modeName, saved.IsFile, result.Parts.Count > 0 ? result.Parts[0].Fallback : null)
+                    ? CustomModes.RedoFailure(modeName, saved.IsFile, result.Parts.Count > 0 ? result.Parts[0].Fallback : null,
+                                              timedOut: result.Parts.Count > 0 && result.Parts[0].Error?.IsTimeout == true)
                     : choice is RedoChoice.Translate
                         ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                         : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));

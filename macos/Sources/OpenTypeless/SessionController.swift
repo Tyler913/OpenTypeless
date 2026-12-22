@@ -2914,6 +2914,14 @@ final class SessionController: ObservableObject {
                 }
             } catch {
                 AppLog.info("session", "redo \(saved.id) failed: \(AppLog.kind(of: error))")
+                // WO-158: a mode on a file that took too long to start answering says so, and what to try.
+                var timedOut = false
+                if case .timeout = APIError.from(error) { timedOut = true }
+                if let redoMode, saved.isFile, timedOut {
+                    showRedoNotice(.error(CustomModes.redoFailure(modeName: redoMode.name, isFile: true, fallback: nil,
+                                                                  timedOut: true)))
+                    return
+                }
                 showRedoNotice(.error(L("未能重新整理：\(error.localizedDescription)", "Couldn't redo: \(error.localizedDescription)")))
                 return
             }
@@ -2925,9 +2933,12 @@ final class SessionController: ObservableObject {
             guard result.fallbacks.count < result.parts.count else {
                 history.update(record)
                 let modeName = redoMode?.name ?? ""
-                // WO-149: a file's answer cut off says why, and what works better.
+                var partTimedOut = false
+                if case .timeout? = result.parts.first?.error { partTimedOut = true }
+                // WO-149: a file's answer cut off says why, and what works better; WO-158: one that timed out, too.
                 showRedoNotice(.error(redoMode != nil
-                    ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback)
+                    ? CustomModes.redoFailure(modeName: modeName, isFile: saved.isFile, fallback: result.parts.first?.fallback,
+                                              timedOut: partTimedOut)
                     : choice.isTranslation ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
                                            : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")))
                 return

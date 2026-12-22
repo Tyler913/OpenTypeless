@@ -108,9 +108,21 @@ public enum CustomModes {
         min(300, 30 + Double(CustomModePrompt.maxTokens(transcript: transcript)) / 40)
     }
 
-    /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose answer was cut off,
-    /// that it was too long for one request and what works better; otherwise that it couldn't run.
-    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?) -> String {
+    /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole
+    /// 1,000 tokens of `transcript` (`tokenEstimate`, integer division), and at most 45. A long file's prompt can take a
+    /// queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps exactly 10.
+    public static func firstTokenTimeout(transcript: String) -> Double {
+        Double(min(45, 10 + tokenEstimate(transcript) / 1_000))
+    }
+
+    /// What a redo as the mode `modeName` says when its answer can't go in (WO-149): on a file whose request timed out
+    /// (`timedOut`, WO-158), that it took too long to start and what to try; on a file whose answer was cut off, that it
+    /// was too long for one request and what works better; otherwise that it couldn't run.
+    public static func redoFailure(modeName: String, isFile: Bool, fallback: PolishFallback?, timedOut: Bool = false) -> String {
+        if isFile, timedOut {
+            return L("“\(modeName)”迟迟没有开始回答——请重试，或换一个更快的整理模型",
+                     "“\(modeName)” took too long to start answering — try again, or choose a faster clean-up model")
+        }
         if isFile, fallback == .truncated {
             return L("“\(modeName)”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
                      "“\(modeName)”'s answer was too long for one request — a mode that summarises works best on a long file")
@@ -345,12 +357,13 @@ public enum CustomModes {
         let start = ProcessInfo.processInfo.systemUptime
         let policy = RetryPolicy(maxAttempts: 2, retriesTimeouts: false)
         let answer: HedgedPolishResult
-        // WO-149: its own cap, by the answer it may write.
+        // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
         let total = totalTimeout(transcript: transcript)
+        let firstToken = firstTokenTimeout(transcript: transcript)
         do {
             answer = try await policy.run { _ in
                 try await HedgedPolish.run(transcript: transcript, primary: primary, backup: backup, totalTimeout: total,
-                                           onPartial: onPartial)
+                                           firstTokenTimeout: firstToken, onPartial: onPartial)
             }
         } catch {
             throw APIError.from(error)

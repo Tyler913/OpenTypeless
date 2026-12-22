@@ -147,11 +147,23 @@ public static class CustomModes
     public static double TotalTimeout(string transcript) => Math.Min(300, 30 + CustomModePrompt.MaxTokens(transcript) / 40.0);
 
     /// <summary>
-    /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose answer
-    /// was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// A mode's request's first-token deadline, in seconds (WO-158): the clean-up's 10, plus a second for every whole 1,000
+    /// tokens of <paramref name="transcript"/> (<see cref="TokenEstimate"/>, integer division), and at most 45. A long
+    /// file's prompt can take a queued or reasoning model a while to start answering; a dictation under 1,000 tokens keeps
+    /// exactly 10.
     /// </summary>
-    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback) =>
-        isFile && fallback == PolishFallback.Truncated
+    public static double FirstTokenTimeout(string transcript) => Math.Min(45, 10 + TokenEstimate(transcript) / 1_000);
+
+    /// <summary>
+    /// What a redo as the mode <paramref name="modeName"/> says when its answer can't go in (WO-149): on a file whose
+    /// request timed out (<paramref name="timedOut"/>, WO-158), that it took too long to start and what to try; on a file
+    /// whose answer was cut off, that it was too long for one request and what works better; otherwise that it couldn't run.
+    /// </summary>
+    public static string RedoFailure(string modeName, bool isFile, PolishFallback? fallback, bool timedOut = false) =>
+        isFile && timedOut
+            ? L($"“{modeName}”迟迟没有开始回答——请重试，或换一个更快的整理模型",
+                $"“{modeName}” took too long to start answering — try again, or choose a faster clean-up model")
+        : isFile && fallback == PolishFallback.Truncated
             ? L($"“{modeName}”的结果太长，一次请求写不完——长文件最适合用做总结的模式",
                 $"“{modeName}”'s answer was too long for one request — a mode that summarises works best on a long file")
             : L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged");
@@ -428,10 +440,11 @@ public static class CustomModes
         HedgedPolishResult answer;
         try
         {
-            // WO-149: its own cap, by the answer it may write.
+            // WO-149: its own cap, by the answer it may write; WO-158: its own first-token deadline, by its prompt.
             var total = TotalTimeout(transcript);
+            var firstToken = FirstTokenTimeout(transcript);
             answer = await policy.Run((_, ct) => HedgedPolish.Run(transcript, primary, backup, cancellationToken: ct, onPartial: onPartial,
-                                                                  totalTimeout: total),
+                                                                  totalTimeout: total, firstTokenTimeout: firstToken),
                                       cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)

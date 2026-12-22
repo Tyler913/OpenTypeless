@@ -33,6 +33,11 @@ public class RowFitTests
         foreach (var item in root["stacks"]!.AsArray())
             Assert.True((bool)item!["stacks"]! == RowFit.Stacks((double)item["width"]!, (double)item["lead"]!, (double)item["trailing"]!, (double)item["need"]!),
                 (string)item["name"]!);
+        foreach (var item in root["lineStacks"]!.AsArray())
+            Assert.True((bool)item!["stacks"]! == RowFit.Stacks((double)item["width"]!, (double)item["lead"]!, (double)item["trailing"]!,
+                                                                (double)item["need"]!, (double)item["lineNeed"]!),
+                (string)item["name"]!);
+        Assert.Equal(240, RowFit.LineMin);
         foreach (var item in root["breaks"]!.AsArray())
             Assert.True((bool)item!["breaks"]! == RowFit.BreaksWord((double)item["word"]!, (double)item["line"]!), (string)item["name"]!);
         Assert.False(RowFit.Stacks(double.PositiveInfinity, 0, 400, 120));

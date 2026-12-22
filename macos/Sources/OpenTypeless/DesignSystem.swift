@@ -938,15 +938,22 @@ struct CardRow<Trailing: View>: View {
             .help(detailHelp ?? subtitle)
     }
 
+    /// The line under the title when it stands beside the control (not `detailBelow`): what `RowLayout` also measures
+    /// (WO-110). Nil for a row without one.
+    private var lineBeside: String? { detailBelow ? nil : subtitle }
+
     /// The title (with its line, unless it goes below) and the control.
     private var sheetLine: some View {
-        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
+        RowLayout(gap: Space.l, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing,
+                  hasLine: lineBeside != nil) {
             RowLayout.titleProbe(title, style: .rowTitle)
             RowLayout.wordProbe(title, style: .rowTitle)
+            RowLayout.lineProbe(lineBeside, style: .detail)
             VStack(alignment: .leading, spacing: 0) {
                 sheetTitle
-                if !detailBelow, let subtitle { sheetDetail(subtitle) }
+                if let lineBeside { sheetDetail(lineBeside) }
             }
+            .alignmentGuide(.rowText) { $0[VerticalAlignment.center] }
             HStack(spacing: 0) { trailing }
         }
     }
@@ -972,22 +979,25 @@ struct CardRow<Trailing: View>: View {
 
     /// The title (with its line, unless it goes below) and the control.
     private var cardLine: some View {
-        RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing) {
+        RowLayout(gap: Space.m, helpRoom: help == nil ? 0 : RowLayout.helpTipRoom, growsTrailing: growsTrailing,
+                  hasLine: lineBeside != nil) {
             RowLayout.titleProbe(title, style: .body)
             RowLayout.wordProbe(title, style: .body)
+            RowLayout.lineProbe(lineBeside, style: .caption)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(title).textStyle(.body).fitProbe(title, .body)
                     if let help { HelpTip(text: help, topic: title, revealed: hovering) }
                 }
-                if !detailBelow, let subtitle {
-                    Text(subtitle)
+                if let lineBeside {
+                    Text(lineBeside)
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .fitProbe(subtitle, .caption)
+                        .fitProbe(lineBeside, .caption)
                 }
             }
+            .alignmentGuide(.rowText) { $0[VerticalAlignment.center] }
             HStack(spacing: 0) { trailing }
         }
     }
@@ -1032,9 +1042,12 @@ struct CardRow<Trailing: View>: View {
 /// trailing, both centred; or, when beside the control the title would get less than it asks for
 /// (`RowFit.titleNeed`: all of a short title, the widest word and 120 of a long one), the control on a line of its own
 /// under the title, at its leading edge, so a title never breaks inside a word ("Nettoy / er avec / l'IA" beside four
-/// segments). Its subviews are the title's two hidden probes (`titleProbe`, `wordProbe`: the title on one line and its
-/// widest word, in the title's style), the text, and the control (one view: `CardRow` wraps its trailing in an `HStack`). The same on
-/// Windows (`CardRow.MeasureOverride`).
+/// segments). A row with a line under its title beside the control stacks too when that line would get less than
+/// `min(its width on one line, RowFit.lineMin)` (WO-110: Translate's line squeezed to a word a line beside its chord).
+/// Its subviews are the three hidden probes (`titleProbe`, `wordProbe`, `lineProbe`: the title on one line, its widest
+/// word, and the line on one line, each in its style), the text, and the control (one view: `CardRow` wraps its
+/// trailing in an `HStack`). The text carries `VerticalAlignment.rowText`, so a glyph beside the row (a mode's) can
+/// centre on the title and line rather than on the whole stacked row. The same on Windows (`CardRow.MeasureOverride`).
 struct RowLayout: Layout {
     /// Between the title and the control beside it.
     var gap: CGFloat
@@ -1042,6 +1055,8 @@ struct RowLayout: Layout {
     var helpRoom: CGFloat
     /// Whether the control is offered what the title leaves (up to its own maximum) rather than its ideal width.
     var growsTrailing = false
+    /// Whether the text holds a line under the title (measured by `lineProbe`); a row without one stacks only for its title.
+    var hasLine = false
     /// Between the title and the control under it.
     var stackedGap: CGFloat = Space.s
 
@@ -1058,6 +1073,11 @@ struct RowLayout: Layout {
         Text(RowFit.widestWord(title)).textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
     }
 
+    /// The third: the line under the title on one line, in its style ("" for none, which `hasLine` false ignores).
+    static func lineProbe(_ line: String?, style: TextStyle) -> some View {
+        Text(line ?? "").textStyle(style).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
+    }
+
     /// A finite width, or nil.
     private func finite(_ width: CGFloat?) -> CGFloat? {
         guard let width, width.isFinite else { return nil }
@@ -1066,8 +1086,13 @@ struct RowLayout: Layout {
 
     /// The control's own width with the gap before it; 0 for none.
     private func trailingRoom(_ subviews: Subviews) -> CGFloat {
-        let width = subviews[3].sizeThatFits(.unspecified).width
+        let width = subviews[4].sizeThatFits(.unspecified).width
         return width > 0 ? width + gap : 0
+    }
+
+    /// The line's width on one line; 0 for a row without a line.
+    private func lineNeed(_ subviews: Subviews) -> CGFloat {
+        hasLine ? subviews[2].sizeThatFits(.unspecified).width : 0
     }
 
     /// What the title asks for beside the control.
@@ -1079,22 +1104,23 @@ struct RowLayout: Layout {
 
     private func stacked(_ width: CGFloat?, _ subviews: Subviews) -> Bool {
         guard let width else { return false }
-        return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)))
+        return RowFit.stacks(width: Double(width), lead: 0, trailing: Double(trailingRoom(subviews)), need: Double(need(subviews)),
+                             lineNeed: Double(lineNeed(subviews)))
     }
 
     /// Side by side: the control's width (its ideal, or with `growsTrailing` as much as it takes of what the title
     /// leaves) and the text's.
     private func sideBySide(_ width: CGFloat, _ subviews: Subviews) -> (text: CGFloat, trailing: CGFloat) {
-        let ideal = subviews[3].sizeThatFits(.unspecified).width
+        let ideal = subviews[4].sizeThatFits(.unspecified).width
         guard ideal > 0 else { return (width, 0) }
         let offered = growsTrailing ? max(ideal, width - gap - need(subviews)) : ideal
-        let trailing = min(subviews[3].sizeThatFits(ProposedViewSize(width: offered, height: nil)).width, max(0, width - gap))
+        let trailing = min(subviews[4].sizeThatFits(ProposedViewSize(width: offered, height: nil)).width, max(0, width - gap))
         return (max(0, width - gap - trailing), trailing)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard subviews.count == 4 else { return .zero }
-        let text = subviews[2], trailing = subviews[3]
+        guard subviews.count == 5 else { return .zero }
+        let text = subviews[3], trailing = subviews[4]
         guard let width = finite(proposal.width) else {
             let title = text.sizeThatFits(.unspecified)
             let control = trailing.sizeThatFits(.unspecified)
@@ -1113,11 +1139,11 @@ struct RowLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 4 else { return }
-        for probe in subviews.prefix(2) {
+        guard subviews.count == 5 else { return }
+        for probe in subviews.prefix(3) {
             probe.place(at: bounds.origin, anchor: .topLeading, proposal: .zero)
         }
-        let text = subviews[2], trailing = subviews[3]
+        let text = subviews[3], trailing = subviews[4]
         if stacked(bounds.width, subviews) {
             let titleProposal = ProposedViewSize(width: bounds.width, height: nil)
             let title = text.sizeThatFits(titleProposal)
@@ -1133,6 +1159,16 @@ struct RowLayout: Layout {
         trailing.place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
                        proposal: ProposedViewSize(width: widths.trailing, height: nil))
     }
+}
+
+extension VerticalAlignment {
+    /// The middle of a settings row's title and line (WO-110), carried up from `RowLayout`'s text: a mode's glyph centres
+    /// on it, so when the row's controls stack under the line the glyph stays beside the text. Elsewhere, a view's centre.
+    private enum RowTextID: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+    }
+
+    static let rowText = VerticalAlignment(RowTextID.self)
 }
 
 extension CardRow where Trailing == RowSwitch {

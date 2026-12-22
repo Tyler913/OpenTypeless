@@ -817,7 +817,9 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Space.m) {
+            // The glyph centres on the name and line (`rowText`), also when the keys, switch and chevron stack under the
+            // line (WO-110), not on the whole row.
+            HStack(alignment: .rowText, spacing: Space.m) {
                 Image(systemName: ModeRowMetrics.symbol(mode))
                     .symbolVariant(.none)
                     .font(.icon(IconSize.medium))
@@ -826,7 +828,8 @@ private struct ModeRow<Trailing: View, Fold: View>: View {
                     .accessibilityHidden(true)
                 // The line wraps whole, and the keys, switch and chevron keep their own size (3.16.0: "Fn" stood as
                 // "F / n" and the lines were cut in German and French); where the name can't have its room beside them,
-                // they go under it (`RowLayout`).
+                // or the line would get less than `RowFit.lineMin` (WO-110), they go under the line, at the text's
+                // leading edge, `Space.s` below (`RowLayout`).
                 CardRow(title: mode.title, subtitle: line, help: help, wrapsDetail: true) {
                     HStack(spacing: Sheet.controlGap) {
                         trailing
@@ -966,6 +969,8 @@ private struct ShortcutChip: View {
             .contentShape(shape)
         }
         .buttonStyle(.plain)
+        // Its own size, always (WO-110): beside a long title the title wraps, never the chip ("Non…" for "Non défini").
+        .fixedSize()
         .help(recording ? L("Esc 取消", "Esc to cancel") : L("录制快捷键", "Record shortcut"))
         .accessibilityLabel(L("录制快捷键", "Record shortcut"))
         .accessibilityValue(caps?.joined(separator: " ") ?? L("未设置", "Not set"))

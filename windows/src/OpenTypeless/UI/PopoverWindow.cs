@@ -684,8 +684,8 @@ public sealed class PopoverWindow : Window
     /// <summary>
     /// The Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkle in Keys &amp;
     /// modes' hue (a click opens Keys &amp; modes › Modes, as the tile with none does), then "In Outlook: Email reply" when the
-    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name cut
-    /// whole-word as the capsule's badge is, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
+    /// app in front runs a mode (<see cref="FrontLine"/>), then one row a mode, in its key's slot order: its name
+    /// on up to two lines, and its keys (or "Not set"), a click landing on the mode's row in Keys &amp;
     /// modes. As tall as its rows, of which there are at most <see cref="CustomModes.Limit"/>. WO-160: the rows the
     /// screen has room for (<see cref="PanelModeList.Shown"/>), then "+ N more" landing on Keys &amp; modes › Modes, as the
     /// title does; the row of the mode the front line names has a small dot in Keys &amp; modes' hue in the glyph's column,
@@ -735,7 +735,9 @@ public sealed class PopoverWindow : Window
         {
             var keys = ModeKeys(mode);
             var isMarked = frontMode is not null && frontMode.Mode.Id == mode.Id;
-            var name = Ui.Text(CustomModes.Badge(mode.Name), TextRole.Body);
+            // Whole, on up to two lines: a name is at most 24 characters (CustomModes.NameLimit).
+            var name = Ui.Text(mode.Name, TextRole.Body, wrap: true);
+            name.MaxLines = 2;
             name.TextTrimming = TextTrimming.CharacterEllipsis;
             name.VerticalAlignment = VerticalAlignment.Center;
             FrameworkElement trailing = keys is not null

@@ -140,7 +140,7 @@ struct MenuPopoverView: View {
 
     /// The speaker's own modes across the panel. With none on, one tile (WO-125), "Your modes · 3", opening Keys & modes ›
     /// Modes. WO-154: with some on, a small list of them, in their keys' slot order and at most `CustomModes.limit`, so
-    /// it's bounded (`PanelModeList`): each row the mode's name, cut whole-word as the capsule's badge is, and its key as
+    /// it's bounded (`PanelModeList`): each row the mode's name, on up to two lines, and its key as
     /// Keys & modes shows it, a click landing on the mode's row there. Over the rows, "In Mail: Email reply" when the app
     /// in front has a profile whose mode runs (`AppProfile.frontMode`); nothing otherwise. WO-160: as many rows as the
     /// screen's height allows (`PanelModeList.shown`), then "+ N more" landing on Keys & modes › Modes; the row of the
@@ -600,7 +600,7 @@ private struct PanelModeRow: Identifiable {
 
 /// The panel's Your modes tile with modes on (WO-154), on the panel's module fill: "Your modes · 3" with the sparkles in
 /// Keys & modes' hue (a click opens Keys & modes › Modes, as the tile with none does), then "In Mail: Email reply" when
-/// the app in front runs a mode, then one row a mode: its badge name and its keys (or "Not set"). Each row is a click to
+/// the app in front runs a mode, then one row a mode: its name and its keys (or "Not set"). Each row is a click to
 /// that mode's row in Keys & modes. The tile is as tall as its rows, and there are at most `CustomModes.limit`.
 /// WO-160: the rows the screen has room for, then "+ N more" (a click opens Keys & modes › Modes, as the title does);
 /// the row of the mode the line names has a small dot in Keys & modes' hue in the glyph's column, so it adds no height.
@@ -689,7 +689,6 @@ private struct YourModesList: View {
     }
 
     private func rowButton(_ mode: CustomMode, keys: [String]?) -> some View {
-        let name = CustomModes.badge(mode.name)
         let keyText = keys.map { $0.joined(separator: " + ") } ?? L("未设置", "Not set")
         let isMarked = marked != nil && marked == mode.id
         let app = markedApp ?? ""
@@ -704,11 +703,13 @@ private struct YourModesList: View {
                 }
                 .frame(width: RowMetrics.iconSide)
                 .accessibilityHidden(true)
-                Text(name)
+                // Whole, on up to two lines: a name is at most 24 characters (`CustomModes.nameLimit`).
+                Text(mode.name)
                     .textStyle(.body)
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .fitProbe(name, .body)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .fitProbe(mode.name, .body)
                 Spacer(minLength: Space.s)
                 if let keys {
                     KeyCaps(caps: keys).fixedSize()

@@ -27,7 +27,8 @@ namespace OpenTypeless.UI;
 /// two panes: the list, newest first and grouped by day under quiet day labels, each entry its text over a line of its
 /// time and length, a hairline on top of each, under a search box, with how many dictations there are, how much room they
 /// take and how long recordings are kept at its foot; and, past a hairline, the selected dictation: its date and facts,
-/// its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a). As macOS.
+/// its text, and its actions on a bar floating over the text. The page keeps the sheets' column (round 11a) but in a wide
+/// window (WO-99), and filter chips under the search show one kind (WO-99). As macOS.
 /// </summary>
 public sealed class HistoryPage : PageBase
 {

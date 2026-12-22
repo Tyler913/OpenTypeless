@@ -1261,7 +1261,10 @@ public static class UISnapshots
         if (block.TextWrapping == TextWrapping.NoWrap && !block.IsTextTrimmed && block.MaxLines <= 1)
         {
             var ideal = IdealWidth(block) + block.Padding.Left + block.Padding.Right;
-            if (ideal > block.ActualWidth + ClipSlack) return $"ideal {ideal:0} > frame {block.ActualWidth:0}";
+            // Runs measured one by one each round up on their own (3.17.0: "146 wpm", ideal 82 > frame 81, drawn whole):
+            // a pixel of slack for each.
+            var slack = HasSizedRuns(block) ? ClipSlack * Math.Max(1, block.Inlines.Count) : ClipSlack;
+            if (ideal > block.ActualWidth + slack) return $"ideal {ideal:0} > frame {block.ActualWidth:0}";
         }
         if (scrollsSideways || width <= 0 || block.XamlRoot == null) return null;
         double left;

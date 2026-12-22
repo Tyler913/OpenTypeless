@@ -140,7 +140,7 @@ enum FitProbe {
         var seenBroken = Set<String>()
         var seenSqueezed = Set<String>()
         var seenClipped = Set<String>()
-        for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
+        for (_, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
             let entry = item.entry
             let text = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { continue }
@@ -155,7 +155,10 @@ enum FitProbe {
             if isSqueezed(entry), seenSqueezed.insert(text).inserted {
                 squeezed.append("\(picture)\t\(text)\t\(lines(entry))\t\(Int(entry.width.rounded()))")
             }
-            if let why = clip(entry, frame: frames[id], width: width), seenClipped.insert(text).inserted {
+            // Only the one-line check here, not the picture's sides: SwiftUI keeps pages and onboarding steps that aren't
+            // shown laid out, at the size they last had, so their frames reach past a picture they aren't in (3.17.0's
+            // first run: Words' rows in search-de, the next onboarding step in onboarding-en-1). Windows checks the sides.
+            if let why = clip(entry, frame: nil, width: width), seenClipped.insert(text).inserted {
                 clipped.append("\(picture)\t\(text)\t\(why)")
             }
         }

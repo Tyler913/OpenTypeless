@@ -6141,7 +6141,7 @@ extension Translations {
     "pt": "Exportar ou importar configurações",
     "ru": "Экспорт и импорт настроек",
     "fr": "Exporter ou importer les réglages",
-    "de": "Einstellungen exportieren oder importieren"
+    "de": "Exportieren oder importieren"
   },
   "Exported.": {
     "ja": "書き出しました。",

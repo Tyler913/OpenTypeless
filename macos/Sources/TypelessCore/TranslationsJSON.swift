@@ -5648,6 +5648,15 @@ extension Translations {
     "fr": "{0} au total, reconnu gratuitement sur ce PC. Les silences sont ignorés.",
     "de": "Insgesamt {0}, kostenlos auf diesem PC erkannt. Stille wird übersprungen."
   },
+  "{0} in all": {
+    "ja": "合計 {0}",
+    "ko": "전체 {0}",
+    "es": "{0} en total",
+    "pt": "{0} no total",
+    "ru": "всего {0}",
+    "fr": "{0} au total",
+    "de": "{0} insgesamt"
+  },
   "Used for speech to text and clean-up": {
     "ja": "音声認識と整形に使用中",
     "ko": "음성 인식 및 정리에 사용 중",

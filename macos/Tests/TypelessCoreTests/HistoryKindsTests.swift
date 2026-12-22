@@ -101,4 +101,46 @@ import Testing
         #expect(turns.count == 201)
         #expect(elapsed < 0.25)
     }
+    /// WO-109: History's list is worked out once per change. A live resize redraws the page on every frame; 60 redraws
+    /// with nothing changed count no kinds and filter nothing, over 10,000 records. A new chip filters again without
+    /// counting; a change to the records counts again; a search's new finds filter again.
+    @Test func aResizeDoesNoCounting() {
+        struct Item { let id: String; let kind: HistoryKind }
+        var records: [Item] = (0..<10_000).map { i in
+            Item(id: "r\(i)", kind: i % 7 == 0 ? .question : i % 11 == 0 ? .translation : .dictation)
+        }
+        let memo = HistoryListMemo<Item>(id: \.id, kind: \.kind)
+        var shown = memo.update(records, revision: 1, matches: nil, matchesRevision: 0, chosen: nil)
+        #expect(memo.countings == 1 && memo.filterings == 1)
+        #expect(shown.records.count == 10_000)
+        for _ in 0..<60 {
+            shown = memo.update(records, revision: 1, matches: nil, matchesRevision: 0, chosen: nil)
+        }
+        #expect(memo.countings == 1 && memo.filterings == 1)
+        #expect(shown.contains("r9999") && shown.position(of: "r42") == 42)
+
+        // A chip: filtered again, not counted again; then 60 redraws of it.
+        for _ in 0..<60 {
+            shown = memo.update(records, revision: 1, matches: nil, matchesRevision: 0, chosen: .question)
+        }
+        #expect(memo.countings == 1 && memo.filterings == 2)
+        #expect(shown.kind == .question && shown.records.count == shown.counts[.question])
+        #expect(shown.record("r7")?.id == "r7" && !shown.contains("r1"))
+
+        // A search's finds, under the chip.
+        shown = memo.update(records, revision: 1, matches: ["r7", "r1"], matchesRevision: 1, chosen: .question)
+        #expect(memo.countings == 1 && memo.filterings == 3)
+        #expect(shown.records.map(\.id) == ["r7"])
+
+        // A new record: counted and filtered again.
+        records.insert(Item(id: "new", kind: .question), at: 0)
+        shown = memo.update(records, revision: 2, matches: nil, matchesRevision: 2, chosen: .question)
+        #expect(memo.countings == 2 && memo.filterings == 4)
+        #expect(shown.records.first?.id == "new")
+
+        // The chip's last record gone: All, as `HistoryKinds.effective`.
+        let plain = records.filter { $0.kind != .question }
+        shown = memo.update(plain, revision: 3, matches: nil, matchesRevision: 2, chosen: .question)
+        #expect(shown.counts[.question] == nil && shown.kind == nil)
+    }
 }

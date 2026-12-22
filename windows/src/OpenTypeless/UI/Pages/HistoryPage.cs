@@ -146,7 +146,8 @@ public sealed class HistoryPage : PageBase
     /// <summary>The filter chip chosen under the search box (WO-99); null for All. A snapshot can open on one.</summary>
     private HistoryKind? _kindFilter = UISnapshots.HistoryKindFilter;
     /// <summary>How many records of each kind there are, counted at each change of the history (WO-99).</summary>
-    private Dictionary<HistoryKind, int> _kindCounts = [];
+    /// <summary>What the list shows, worked out once per change of the records, the search's finds or the chip (WO-109).</summary>
+    private readonly HistoryListMemo<DictationRecord> _memo = new(r => r.Id, r => r.Kind);
     /// <summary>The filter chips under the search box (WO-99), built again when the kinds or the chosen one change.</summary>
     private readonly ChipPanel _chips = new() { Spacing = Space.XS, LineSpacing = Space.XS, Margin = new Thickness(0, 0, 0, Space.S) };
     /// <summary>What the chips were built for, so they're only built again when that changes.</summary>
@@ -411,24 +412,28 @@ public sealed class HistoryPage : PageBase
     {
         var count = _history.Records.Count;
         // What the list shows (WO-99): the search's finds under the chip that's on.
-        _storage.Text = count > 0 ? $"{CountLine(Filtered, KindFilter)} · {_size}" : _size;
+        // The size is all of History's: under a chip or a search it says so ("3 edits · 111 KB in all", WO-104).
+        var shown = Shown;
+        var size = shown.IsFiltered ? L($"共 {_size}", $"{_size} in all") : _size;
+        _storage.Text = count > 0 ? $"{CountLine(shown)} · {size}" : _size;
         FitFooter();
     }
 
     /// <summary>
     /// The foot's count of what the list shows (WO-99): under a chip, that kind's own words ("3 edits", "2 files"); under
-    /// All, Dictations or Questions, <see cref="CountLine(IReadOnlyCollection{DictationRecord})"/>. As macOS.
+    /// All, Dictations or Questions, <see cref="CountLine(int, int)"/>. From the counts kept with the list (WO-109), not by
+    /// going over the records again. As macOS.
     /// </summary>
-    internal static string CountLine(IReadOnlyCollection<DictationRecord> records, HistoryKind? kind)
+    internal static string CountLine(HistoryListMemo<DictationRecord>.Shown shown)
     {
-        var count = records.Count;
+        var count = shown.Records.Count;
         var n = UsageFormat.Count(count);
-        return kind switch
+        return shown.Kind switch
         {
             HistoryKind.Edit => count == 1 ? L("1 次编辑", "1 edit") : L($"{n} 次编辑", $"{n} edits"),
             HistoryKind.Translation => count == 1 ? L("1 条翻译", "1 translation") : L($"{n} 条翻译", $"{n} translations"),
             HistoryKind.File => count == 1 ? L("1 个文件", "1 file") : L($"{n} 个文件", $"{n} files"),
-            _ => CountLine(records),
+            _ => CountLine(count, shown.ShownCounts.GetValueOrDefault(HistoryKind.Question)),
         };
     }
 
@@ -450,10 +455,9 @@ public sealed class HistoryPage : PageBase
     /// The foot's count, each kind apart (WO-97): "6 dictations · 1 question", or one kind alone ("7 dictations",
     /// "2 questions"). A question isn't counted as a dictation. As macOS.
     /// </summary>
-    internal static string CountLine(IReadOnlyCollection<DictationRecord> records)
+    internal static string CountLine(int count, int questions)
     {
-        var questions = records.Count(r => r.IsAsk);
-        var dictations = records.Count - questions;
+        var dictations = count - questions;
         if (questions == 0) return CountLine(dictations);
         if (dictations == 0) return QuestionCountLine(questions);
         return CountLine(dictations) + " · " + QuestionCountLine(questions);
@@ -688,19 +692,17 @@ public sealed class HistoryPage : PageBase
     /// What the list shows: every dictation, or what the search found (see <see cref="RunSearch"/>). While a new search runs
     /// the last one's finds stay; after a change to the history the search runs again at once.
     /// </summary>
-    private List<DictationRecord> Filtered
-    {
-        get
-        {
-            var matches = _matches;
-            var kind = KindFilter;
-            if (matches == null && kind == null) return _history.Records.ToList();
-            return _history.Records.Where(r => (kind == null || r.Kind == kind) && (matches == null || matches.Contains(r.Id))).ToList();
-        }
-    }
+    /// <remarks>
+    /// Kept, with the kinds' counts and an index by ID, and worked out again only when the history's revision, the search's
+    /// finds or the chip change (WO-109), however often a refresh asks. Not to be changed: the next ask may hand it out again.
+    /// </remarks>
+    private List<DictationRecord> Filtered => Shown.Records;
+
+    /// <summary>The list as shown, its counts and its index by ID (WO-109).</summary>
+    private HistoryListMemo<DictationRecord>.Shown Shown => _memo.Update(_history.Records, _history.Revision, _matches, _kindFilter);
 
     /// <summary>The chip in force (WO-99): the one chosen while its kind still has records, else null (All).</summary>
-    private HistoryKind? KindFilter => HistoryKinds.Effective(_kindFilter, _kindCounts);
+    private HistoryKind? KindFilter => Shown.Kind;
 
     /// <summary>
     /// The filter chips under the search box (WO-99): All, then each kind there is (Dictations, Questions, Edits,
@@ -711,10 +713,11 @@ public sealed class HistoryPage : PageBase
     /// </summary>
     private void RefreshChips()
     {
-        _kindCounts = _history.KindCounts();
-        var kinds = HistoryKinds.Chips(_kindCounts);
-        var selected = KindFilter;
-        var key = string.Join(",", kinds.Select(k => $"{k}:{_kindCounts.GetValueOrDefault(k)}")) + $"|{selected}|{_history.Records.Count}";
+        var shown = Shown;
+        var counts = shown.Counts;
+        var kinds = HistoryKinds.Chips(counts);
+        var selected = shown.Kind;
+        var key = string.Join(",", kinds.Select(k => $"{k}:{counts.GetValueOrDefault(k)}")) + $"|{selected}|{_history.Records.Count}";
         if (key == _chipsShown) return;
         _chipsShown = key;
         _chips.Children.Clear();
@@ -724,7 +727,7 @@ public sealed class HistoryPage : PageBase
         foreach (var kind in kinds)
         {
             var chosen = kind;
-            _chips.Children.Add(FilterChip(ChipTitle(kind), _kindCounts.GetValueOrDefault(kind), selected == kind,
+            _chips.Children.Add(FilterChip(ChipTitle(kind), counts.GetValueOrDefault(kind), selected == kind,
                                            () => ChooseKind(selected == chosen ? null : chosen)));
         }
     }
@@ -859,7 +862,7 @@ public sealed class HistoryPage : PageBase
         _list.ItemsSource = _entries;
         _syncing = false;
         _content.Content = _panes;
-        SelectAndShow(records);
+        SelectAndShow();
     }
 
     /// <summary>Brings the list up to date after a change to the history, changing only the entries that differ.</summary>
@@ -889,7 +892,7 @@ public sealed class HistoryPage : PageBase
             Sync(_entries, wanted);
         }
         _syncing = false;
-        SelectAndShow(records);
+        SelectAndShow();
     }
 
     /// <summary>More entries than this coming or going at once replace the list's collection rather than change it in place.</summary>
@@ -962,14 +965,16 @@ public sealed class HistoryPage : PageBase
     private const double EmptySymbol = 72;
 
     /// <summary>Selects the dictation the user picked, or the newest one when it's gone (or none was picked), and shows it.</summary>
-    private void SelectAndShow(List<DictationRecord> records)
+    private void SelectAndShow()
     {
+        // Looked up by ID in what the list shows (WO-109), not by going over it.
+        var shown = Shown;
         // A snapshot of a particular dictation (--history-long, WO-64) in place of the newest.
         var pinned = UISnapshots.Active ? UISnapshots.HistorySelection : null;
-        var selectedId = _selection != null && records.Any(r => r.Id == _selection) ? _selection
-            : pinned != null && records.Any(r => r.Id == pinned) ? pinned
-            : records.FirstOrDefault()?.Id;
-        var entry = selectedId == null ? null : _entries.FirstOrDefault(e => e.Record?.Id == selectedId);
+        var selectedId = _selection != null && shown.Contains(_selection) ? _selection
+            : pinned != null && shown.Contains(pinned) ? pinned
+            : shown.Records.FirstOrDefault()?.Id;
+        var entry = selectedId == null ? null : EntryFor(selectedId, shown.PositionOf(selectedId));
         if (!ReferenceEquals(_list.SelectedItem, entry))
         {
             _syncing = true;
@@ -977,6 +982,20 @@ public sealed class HistoryPage : PageBase
             _syncing = false;
         }
         ShowDetail(entry?.Record);
+    }
+
+    /// <summary>
+    /// The list's entry for the record <paramref name="id"/>, the <paramref name="position"/>th shown: the entries are the
+    /// records in order with a day's label before each day, so it's at that place plus the labels before it. Looked for
+    /// from there (WO-109), and over the whole list only if the entries aren't the list shown.
+    /// </summary>
+    private Entry? EntryFor(string id, int position)
+    {
+        for (var i = Math.Max(position, 0); i < _entries.Count; i++)
+        {
+            if (_entries[i].Record?.Id == id) return _entries[i];
+        }
+        return _entries.FirstOrDefault(e => e.Record?.Id == id);
     }
 
     // MARK: Keyboard and Undo (WO-69)
@@ -1152,7 +1171,7 @@ public sealed class HistoryPage : PageBase
         }
         else
         {
-            SelectAndShow(Filtered);
+            SelectAndShow();
         }
         if (_list.SelectedItem is { } item) _list.ScrollIntoView(item);
     }
@@ -2183,6 +2202,8 @@ public sealed class HistoryPage : PageBase
         var chips = new List<(string Text, string Glyph)> { (Formatting.DurationLabel(record.Duration), Glyphs.Timer) };
         // A follow-up's "Follow-up to: …" chip opens the conversation's first question (WO-97).
         string? followUpChip = null, followUpTarget = null;
+        // The conversation it's part of (WO-99), shown under the answer; found once.
+        var turns = _history.Conversation(record);
         var words = WordCount.Count(record.FinalText);
         if (words > 0) chips.Add((L($"{UsageFormat.Count(words)} 字", $"{UsageFormat.Count(words)} words"), Glyphs.Paragraph));
         if (record.Cost is { } cost) chips.Add((UsageFormat.Money(cost), Glyphs.Money));
@@ -2197,10 +2218,11 @@ public sealed class HistoryPage : PageBase
             chips.Add(record.SelectionLength is { } asked
                 ? (L($"关于选中文字的提问（{UsageFormat.Count(asked)} 字符）", $"Question about a selection ({UsageFormat.Count(asked)} characters)"), Glyphs.Help)
                 : (L("提问", "Question"), Glyphs.Help));
-            // A follow-up (WO-88): the conversation's first question, while History still has it.
-            if (record.AskThread is { } thread)
+            // A follow-up (WO-88): the conversation's first question, while History still has it. Not while the
+            // conversation is shown under the answer, which says it already (WO-104): only for a follow-up left alone.
+            if (record.AskThread is { } root && turns.Count == 0)
             {
-                if (_history.Records.FirstOrDefault(r => r.Id == thread) is { } first)
+                if (_history.Records.FirstOrDefault(r => r.Id == root) is { } first)
                 {
                     // Cut by text element, as macOS counts characters (WO-97): an emoji is never split.
                     var question = TextMetrics.CharacterCount(first.RawText) > 40
@@ -2400,7 +2422,7 @@ public sealed class HistoryPage : PageBase
                 body.Children.Add(answered);
             }
             // The conversation it's part of (WO-99): every turn, oldest first, this one marked.
-            if (_history.Conversation(record) is { Count: > 0 } turns) body.Children.Add(Conversation(record, turns));
+            if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
             if (ShowsCleanupChanges(record))

@@ -33,13 +33,18 @@ struct HistoryPage: View {
     @StateObject private var search = HistorySearch()
     /// ⌘Z anywhere on the page while a delete can be undone, not only with the list focused (WO-79).
     @StateObject private var undoKeys = PageUndoKeys()
+    /// What the list shows, worked out once per change (WO-109).
+    @StateObject private var listState = HistoryListState()
 
     var body: some View {
-        // Counted and filtered once per update: every row needs the selection, and searching compares every record's
-        // text. The kinds are counted in one pass (WO-99), and a chip whose last record has gone falls back to All.
-        let counts = history.kindCounts()
-        let kind = HistoryKinds.effective(kindFilter, counts)
-        let records = filtered(kind)
+        // Counted and filtered once per change, not once per redraw (WO-109): the page sits in a `GeometryReader`, so a
+        // live resize redraws it on every frame. The kinds are counted in one pass (WO-99), only when the records change,
+        // and a chip whose last record has gone falls back to All. The selection is looked up by ID in what's shown.
+        let shown = listState.memo.update(history.records, revision: history.revision, matches: search.matches,
+                                          matchesRevision: search.revision, chosen: kindFilter)
+        let counts = shown.counts
+        let kind = shown.kind
+        let records = shown.records
         // The sheets' frame (round 11a): `Sheet.columnMax` wide at most, centred, so History's title stands where every
         // settings page's does (`SheetPlacement`) at every width. The scaffold pads `Space.xxl`; the column below adds
         // the rest of `Sheet.padding`. In a window wider than `HistoryWidth.wideWindow` (WO-99) History drops that
@@ -61,24 +66,24 @@ struct HistoryPage: View {
                                 .animation(Motion.reduced ? nil : Motion.quick, value: history.undoable?.id)
                         }
                 } else {
-                    let selected = selectedID(in: records)
+                    let selected = selectedID(in: shown)
                     HistoryPanes(wide: wide) {
                         VStack(spacing: 0) {
                             searchField
                             kindChips(counts, selected: kind)
                             list(records, selected: selected)
-                            storageFooter(records, kind: kind)
+                            storageFooter(shown)
                         }
                         // One dictation's detail crossfades into the next's (WO-20); with Reduce Motion it swaps. No
                         // card round it (round 11): a hairline down its leading edge parts it from the list.
                         ZStack {
-                            if let record = records.first(where: { $0.id == selected }) {
+                            if let selected, let record = shown.record(selected) {
                                 HistoryDetail(record: record, controller: controller, history: history, files: files,
                                               comparisons: comparisons,
                                               delete: { deleteWithUndo(record, in: records) },
                                               select: { id in
                                                   // A record the search or the chip hides: they go, so it shows.
-                                                  if !records.contains(where: { $0.id == id }) {
+                                                  if !shown.contains(id) {
                                                       query = ""
                                                       kindFilter = nil
                                                   }
@@ -214,9 +219,8 @@ struct HistoryPage: View {
 
     /// The foot's count, each kind apart (WO-97): "6 dictations · 1 question", or one kind alone ("7 dictations",
     /// "2 questions"). A question isn't counted as a dictation.
-    static func countLine(_ records: [DictationRecord]) -> String {
-        let questions = records.reduce(0) { $0 + ($1.isAsk ? 1 : 0) }
-        let dictations = records.count - questions
+    static func countLine(_ count: Int, questions: Int) -> String {
+        let dictations = count - questions
         switch (dictations, questions) {
         case (_, 0): return countLine(dictations)
         case (0, _): return questionCountLine(questions)
@@ -225,9 +229,11 @@ struct HistoryPage: View {
     }
 
     /// The foot's count of what the list shows (WO-99): under a chip, that kind's own words ("3 edits", "2 files"); under
-    /// All or Dictations or Questions, `countLine(records)`.
-    static func countLine(_ records: [DictationRecord], kind: HistoryKind?) -> String {
-        let count = records.count
+    /// All or Dictations or Questions, `countLine(_:questions:)`. From the counts kept with the list (WO-109), not by
+    /// going over the records again on every redraw.
+    static func countLine(_ shown: HistoryListMemo<DictationRecord>.Shown) -> String {
+        let count = shown.records.count
+        let kind = shown.kind
         let n = UsageFormat.count(count)
         switch kind {
         case .edit?:
@@ -237,7 +243,7 @@ struct HistoryPage: View {
         case .file?:
             return count == 1 ? L("1 个文件", "1 file") : L("\(n) 个文件", "\(n) files")
         default:
-            return countLine(records)
+            return countLine(count, questions: shown.shownCounts[.question] ?? 0)
         }
     }
 
@@ -293,28 +299,29 @@ struct HistoryPage: View {
     /// ("128 dictations · 90 KB"), and at its end how long recordings are kept, a quiet menu that changes it. The count
     /// and the size are the facts and always show whole (round 11a): where "Recordings: 1 month" doesn't fit beside them,
     /// the menu says "1 month" after a waveform, which keeps the subject (WO-52), and its tooltip says it in full.
-    private func storageFooter(_ records: [DictationRecord], kind: HistoryKind?) -> some View {
+    private func storageFooter(_ shown: HistoryListMemo<DictationRecord>.Shown) -> some View {
         // What the list shows, counted once (WO-99).
-        let count = Self.countLine(records, kind: kind)
+        let count = Self.countLine(shown)
         return VStack(spacing: 0) {
             SheetHairline()
             ViewThatFits(in: .horizontal) {
-                footerRow(short: false, count: count)
-                footerRow(short: true, count: count)
+                footerRow(short: false, count: count, inAll: shown.isFiltered)
+                footerRow(short: true, count: count, inAll: shown.isFiltered)
             }
             .frame(height: Self.footerHeight - 1)
         }
     }
 
     /// The foot's line, its retention menu labelled in full or, `short`, with the period alone.
-    private func footerRow(short: Bool, count: String) -> some View {
+    /// The size is all of History's: under a chip or a search, `inAll`, it says so ("3 edits · 111 KB in all", WO-104).
+    private func footerRow(short: Bool, count: String, inAll: Bool) -> some View {
         HStack(spacing: Space.xs) {
             HStack(spacing: Space.xs) {
                 Text(count)
                     .textStyle(.detail, numeric: true)
                 if let sizeText {
                     Text(verbatim: "·").textStyle(.detail)
-                    Text(sizeText)
+                    Text(inAll ? L("共 \(sizeText)", "\(sizeText) in all") : sizeText)
                         .textStyle(.detail, numeric: true)
                         .help(L("录音和转写占用的空间。每分钟录音约 1.9 MB；转写失败的录音会一直保留，方便重试。",
                                 "Space used by recordings and transcripts. Recordings take about 1.9 MB per minute; failed dictations keep theirs so you can retry."))
@@ -465,16 +472,6 @@ struct HistoryPage: View {
 
     // MARK: List
 
-    /// What the list shows: every dictation, or what the search found (see `HistorySearch`). While a new search runs
-    /// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
-    private func filtered(_ kind: HistoryKind?) -> [DictationRecord] {
-        let matches = search.matches
-        guard matches != nil || kind != nil else { return history.records }
-        return history.records.filter { record in
-            (kind == nil || record.kind == kind) && (matches?.contains(record.id) ?? true)
-        }
-    }
-
     /// The filter chips under the search field (WO-99): All, then each kind there is (Dictations, Questions, Edits,
     /// Translations, Files), wrapping onto a second line rather than cut. None while History holds one kind only. How
     /// many there are of each is in the chip's name and its tooltip; the foot counts what's shown. They combine with the
@@ -499,16 +496,17 @@ struct HistoryPage: View {
         }
     }
 
-    private func selectedID(in records: [DictationRecord]) -> DictationRecord.ID? {
-        if let selection, records.contains(where: { $0.id == selection }) { return selection }
+    /// The dictation shown: the one picked while the list still shows it, else the newest. Looked up by ID (WO-109).
+    private func selectedID(in shown: HistoryListMemo<DictationRecord>.Shown) -> DictationRecord.ID? {
+        if let selection, shown.contains(selection) { return selection }
         // A snapshot of a particular dictation (`--history-long`, WO-64).
-        if UISnapshots.active, let pinned = UISnapshots.historySelection, records.contains(where: { $0.id == pinned }) {
+        if UISnapshots.active, let pinned = UISnapshots.historySelection, shown.contains(pinned) {
             return pinned
         }
-        return records.first?.id
+        return shown.records.first?.id
     }
 
-    private struct DaySection: Identifiable {
+    fileprivate struct DaySection: Identifiable {
         let title: String
         var records: [DictationRecord]
         var id: String { title }
@@ -516,7 +514,7 @@ struct HistoryPage: View {
 
     /// Records grouped by the day they were made, newest day first ("Today", "Yesterday", "Fri, Sep 26"). The calendar
     /// is asked once a day rather than once a record: with thousands of dictations that was most of a redraw (WO-56).
-    private static func sections(of records: [DictationRecord]) -> [DaySection] {
+    fileprivate static func sections(of records: [DictationRecord]) -> [DaySection] {
         let calendar = Calendar.current
         var result: [DaySection] = []
         var currentDay: DateInterval?
@@ -542,7 +540,8 @@ struct HistoryPage: View {
     }
 
     @ViewBuilder private func list(_ records: [DictationRecord], selected: DictationRecord.ID?) -> some View {
-        let sections = Self.sections(of: records)
+        // Grouped once per change too, not on every frame of a resize (WO-109).
+        let sections = listState.sections(of: records)
         if sections.isEmpty {
             Text(L("没有匹配的听写", "No matching dictations"))
                 .textStyle(.body)
@@ -1498,8 +1497,9 @@ private struct HistoryDetail: View {
             } else {
                 chips.append((L("提问", "Question"), "questionmark.bubble", nil))
             }
-            // A follow-up (WO-88): the conversation's first question, while History still has it.
-            if let thread = record.askThread {
+            // A follow-up (WO-88): the conversation's first question, while History still has it. Not while the
+            // conversation is shown under the answer, which says it already (WO-104): only for a follow-up left alone.
+            if let thread = record.askThread, history.conversation(of: record).isEmpty {
                 if let first = HistoryStore.shared.records.first(where: { $0.id == thread }) {
                     let question = first.rawText.count > 40 ? String(first.rawText.prefix(40)) + "…" : first.rawText
                     // A link to it (WO-97).
@@ -1922,12 +1922,34 @@ private enum CleanupView: Hashable {
     case changes, raw
 }
 
+/// History's list as shown (WO-109): kept with the page, so a redraw that changes nothing reuses it. The records shown
+/// are every dictation, or what the search found (see `HistorySearch`), under the chip in force. While a new search runs
+/// the last one's finds stay; after a change to the records the search runs again at once, without the pause.
+@MainActor private final class HistoryListState: ObservableObject {
+    let memo = HistoryListMemo<DictationRecord>(id: \.id, kind: \.kind)
+    /// The list's day sections, for the list as last filtered and the day it was grouped on ("Today" moves at midnight).
+    private var grouped: (filterings: Int, today: Date, sections: [HistoryPage.DaySection])?
+
+    /// `records` (what `memo` shows now) by day, grouped again only when the list or the day has changed.
+    func sections(of records: [DictationRecord]) -> [HistoryPage.DaySection] {
+        let today = Calendar.current.startOfDay(for: Date())
+        if let grouped, grouped.filterings == memo.filterings, grouped.today == today { return grouped.sections }
+        let sections = HistoryPage.sections(of: records)
+        grouped = (memo.filterings, today, sections)
+        return sections
+    }
+}
+
 /// History's search (WO-56): its index (`HistorySearchIndex`) is built and searched off the main thread, a search
 /// waits for typing to pause (`debounce`), and a newer one cancels the one before. The main thread only filters the
 /// records by the IDs found.
 @MainActor private final class HistorySearch: ObservableObject {
     /// The IDs of the dictations the search found; nil while the field is empty (or before the first search answers).
-    @Published private(set) var matches: Set<DictationRecord.ID>?
+    @Published private(set) var matches: Set<DictationRecord.ID>? {
+        didSet { revision &+= 1 }
+    }
+    /// Bumped with each new set of finds, so History's list is filtered again only then (WO-109).
+    private(set) var revision = 0
     /// The field holds a search.
     private(set) var isActive = false
     /// The latest index, or its build: each build starts from the one before it, so only what changed is folded again.

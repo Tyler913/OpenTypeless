@@ -22,7 +22,10 @@ public class ProfileModeRunTests
         public string Text { get; set; } = "ok";
         /// <summary>The answer's finish reason: "length" says it was cut off (WO-149).</summary>
         public string FinishReason { get; set; } = "stop";
+        /// <summary>How long it waits before it answers at all: a model slow to its first token (WO-158).</summary>
+        public TimeSpan Delay { get; set; } = TimeSpan.Zero;
         private readonly List<string> _system = new();
+        private readonly List<string> _models = new();
         private int _failures;
 
         /// <summary>How many requests from now on are refused (a 401, which isn't asked again) before it answers (WO-148).</summary>
@@ -36,21 +39,30 @@ public class ProfileModeRunTests
             get { lock (_system) return _system.ToList(); }
         }
 
+        /// <summary>Each request's "model" (WO-161).</summary>
+        public List<string> Models
+        {
+            get { lock (_system) return _models.ToList(); }
+        }
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var body = request.Content == null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
-            var messages = JsonNode.Parse(body)?["messages"]?.AsArray();
+            var json = JsonNode.Parse(body);
+            var messages = json?["messages"]?.AsArray();
             var system = messages?.FirstOrDefault(m => (string?)m?["role"] == "system");
             var refused = false;
             lock (_system)
             {
                 _system.Add((string?)system?["content"] ?? "");
+                _models.Add((string?)json?["model"] ?? "");
                 if (_failures > 0)
                 {
                     _failures--;
                     refused = true;
                 }
             }
+            if (Delay > TimeSpan.Zero) await Task.Delay(Delay, cancellationToken);
             if (refused)
             {
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized)
@@ -280,6 +292,83 @@ public class ProfileModeRunTests
         Assert.Contains(Email.Name, message);
         Assert.NotEqual(CustomModes.RedoFailure(Email.Name, false, part.Fallback), message);
         Assert.Equal(CustomModes.RedoFailure(Email.Name, false, part.Fallback), CustomModes.RedoFailure(Email.Name, true, PolishFallback.Failed));
+    }
+
+    /// <summary>
+    /// WO-157: a mode that takes the selection, in an app where it comes in only after the key is let go of (the Ctrl+C
+    /// fallback): the two pauses before it's in start no request ahead of time, and don't count toward the limit; the pause
+    /// after it's in starts one, with the selection, and release takes it over. The mode is sent once in all.
+    /// </summary>
+    [Fact]
+    public async Task ASelectionThatComesLateStartsNoRequestAhead()
+    {
+        const string selection = "Hi Sam, can we move the meeting to Friday at 10?";
+        var server = new Server { Text = "Yes, Friday at 10 works." };
+        var selecting = Email with { Context = ModeContext.Selection };
+        var started = 0;
+        (ModeSpeculation Key, SegmentedPolishResult Answer)? ahead = null;
+        // What the session has as each pause comes: the selection's read not done, not done, then done with the text.
+        var pauses = new (string Heard, string? Read, bool Done)[]
+        {
+            ("tell sam", null, false),
+            ("tell sam the meeting", null, false),
+            (Transcript, selection, true),
+        };
+        foreach (var pause in pauses)
+        {
+            if (!CustomModes.Speculates(null, started, pause.Done)) continue;
+            started++;
+            var context = CustomModes.ContextText(selecting, pause.Read, null);
+            var key = new ModeSpeculation(pause.Heard, selecting.Id, selecting.Instruction, Context: context);
+            var answer = await CustomModes.Run(pause.Heard, CustomModes.Route(server.Route(), selecting.Instruction, "", context), null);
+            ahead = (key, answer);
+        }
+        Assert.Equal(1, started);
+        // Release: the same transcript and the selection, so the one out is taken over and nothing more is sent.
+        var released = new ModeSpeculation(Transcript, selecting.Id, selecting.Instruction,
+                                           Context: CustomModes.ContextText(selecting, selection, null));
+        Assert.NotNull(ahead);
+        Assert.True(ModeSpeculation.Adopts(ahead!.Value.Key, released, SpeculationState.Answered));
+        Assert.Equal("Yes, Friday at 10 works.", ahead.Value.Answer.Text);
+        var system = Assert.Single(server.SystemMessages);
+        Assert.Equal(2, system.Split(selection).Length);
+    }
+
+    /// <summary>
+    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 12 s
+    /// by <see cref="CustomModes.FirstTokenTimeout"/>), while the same request with the clean-up's 10-s deadline times out.
+    /// Both run at once, so the test takes about 11 s.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Timing")]
+    public async Task ALongTranscriptsModeWaitsLongerForItsFirstToken()
+    {
+        var transcript = string.Join(" ", Enumerable.Repeat(Transcript, 250));
+        Assert.Equal(12, CustomModes.FirstTokenTimeout(transcript));
+        var server = new Server { Text = "Notes: the meeting moved to Thursday.", Delay = TimeSpan.FromSeconds(11) };
+        var route = CustomModes.Route(server.Route(), Email.Instruction);
+        var mode = CustomModes.Run(transcript, route, null);
+        var cleanUpDeadline = HedgedPolish.Run(transcript, route, null, totalTimeout: CustomModes.TotalTimeout(transcript));
+        var error = await Assert.ThrowsAnyAsync<Exception>(() => cleanUpDeadline);
+        Assert.True(ApiException.From(error).IsTimeout, error.Message);
+        var outcome = await mode;
+        Assert.Equal("Notes: the meeting moved to Thursday.", outcome.Text);
+    }
+
+    /// <summary>WO-161: a mode with its own model asks for it on its request; one without asks for the clean-up's model.</summary>
+    [Fact]
+    public async Task AModesOwnModelIsTheOneSent()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday." };
+        var big = Email with { Model = "big" };
+        var own = CustomModes.Routes(server.Route(), null, big);
+        await CustomModes.Run(Transcript, own.Primary, own.Backup);
+        var plain = CustomModes.Routes(server.Route(), null, Email);
+        await CustomModes.Run(Transcript, plain.Primary, plain.Backup);
+        Assert.Equal(["big", "m"], server.Models);
+        // The ahead-of-time key holds it: a request started with another model isn't taken over.
+        var at = new ModeSpeculation(Transcript, big.Id, big.Instruction, Model: "big");
+        Assert.False(ModeSpeculation.Reuses(at, at with { Model = "" }));
     }
 
     /// <summary>

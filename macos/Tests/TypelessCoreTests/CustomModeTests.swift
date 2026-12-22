@@ -87,7 +87,7 @@ import Testing
             let item = object as! [String: Any]
             return ModeSpeculation(transcript: item["transcript"] as! String, modeID: item["modeID"] as? String,
                                    instruction: item["instruction"] as! String, translation: item["translation"] as? String,
-                                   context: item["context"] as? String ?? "")
+                                   context: item["context"] as? String ?? "", model: item["model"] as? String ?? "")
         }
         let items = cases["speculation"] as! [[String: Any]]
         #expect(items.count >= 6)
@@ -109,7 +109,82 @@ import Testing
             let month = item["spend"] as? [String: Any]
             let spend = month.map { (spent: ($0["spent"] as! NSNumber).doubleValue, limit: ($0["limit"] as! NSNumber).doubleValue) }
             let started = item["started"] as? Int ?? 0
-            #expect(CustomModes.speculates(spend: spend, started: started) == item["speculates"] as! Bool, "\(item["name"] as! String)")
+            // WO-157: absent, the context is in (a mode with none).
+            let ready = item["contextReady"] as? Bool ?? true
+            #expect(CustomModes.speculates(spend: spend, started: started, contextReady: ready) == item["speculates"] as! Bool,
+                    "\(item["name"] as! String)")
+        }
+        let waiting = (cases["speculationSpend"] as! [[String: Any]]).filter { $0["contextReady"] as? Bool == false }
+        #expect(!waiting.isEmpty)
+    }
+
+    /// WO-158: a mode's request's first-token deadline follows its prompt (custom-mode-cases.json "modeFirstToken").
+    @Test func aModesFirstTokenDeadline() throws {
+        let cases = try Self.file("custom-mode-cases.json")["modeFirstToken"] as! [[String: Any]]
+        #expect(cases.count >= 4)
+        for item in cases {
+            let name = item["name"] as! String
+            let text = String(repeating: item["unit"] as! String, count: item["count"] as! Int)
+            #expect(CustomModes.tokenEstimate(text) == item["tokenEstimate"] as! Int, "\(name)")
+            #expect(CustomModes.firstTokenTimeout(transcript: text) == (item["seconds"] as! NSNumber).doubleValue, "\(name)")
+        }
+        // Never under the clean-up's own, never over 45.
+        for count in [0, 1, 3_999, 4_000, 200_000, 1_000_000] {
+            let seconds = CustomModes.firstTokenTimeout(transcript: String(repeating: "a", count: count))
+            #expect(seconds >= APIClient.polishFirstTokenTimeout && seconds <= 45, "\(count)")
+        }
+    }
+
+    /// WO-158: which message a redo as a mode gives (custom-mode-cases.json "redoFailure").
+    @Test func aRedosFailureSaysWhy() throws {
+        let name = "Meeting notes"
+        let says: [String: String] = [
+            "couldntRun": CustomModes.redoFailure(modeName: name, isFile: false, fallback: nil),
+            "tooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: .truncated),
+            "tookTooLong": CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true),
+        ]
+        #expect(Set(says.values).count == 3)
+        #expect(says.values.allSatisfy { $0.contains(name) })
+        for item in try Self.file("custom-mode-cases.json")["redoFailure"] as! [[String: Any]] {
+            let fallback = (item["fallback"] as? String).flatMap { PolishFallback(rawValue: $0) }
+            let message = CustomModes.redoFailure(modeName: name, isFile: item["isFile"] as! Bool, fallback: fallback,
+                                                  timedOut: item["timedOut"] as! Bool)
+            #expect(says[item["says"] as! String] == message, "\(item["name"] as! String)")
+        }
+        // In English, as the order words it.
+        let english = inLanguage(.en) { CustomModes.redoFailure(modeName: name, isFile: true, fallback: nil, timedOut: true) }
+        #expect(english == "“Meeting notes” took too long to start answering — try again, or choose a faster clean-up model")
+    }
+
+    /// WO-161: a mode's own model, saved and read back as Windows does, and the model each route asks for
+    /// (custom-mode-cases.json "modeModel").
+    @Test func aModesModel() throws {
+        let section = try Self.file("custom-mode-cases.json")["modeModel"] as! [String: Any]
+        let saved = try JSONSerialization.data(withJSONObject: section["saved"]!)
+        let read = CustomModes.decode(saved)
+        #expect(read.dropped == section["dropped"] as! Int)
+        let expected = (section["models"] as! [Any]).map { $0 as? String }
+        #expect(read.modes.map(\.model) == expected)
+        // Saved again: the same, and a mode without one has no "model" key.
+        let encoded = CustomModes.encode(read.modes)
+        #expect(CustomModes.decode(encoded).modes == read.modes)
+        let objects = try #require(try JSONSerialization.jsonObject(with: encoded) as? [[String: Any]])
+        let keys = section["encodedKeys"] as! [[String]]
+        #expect(objects.map { $0.keys.sorted() } == keys)
+        // Kept trimmed; a blank one is none.
+        #expect(CustomModes.kept([CustomMode(id: "x", name: "X", instruction: "x", model: " big ")]).modes.first?.model == "big")
+        #expect(CustomModes.kept([CustomMode(id: "x", name: "X", instruction: "x", model: " ")]).modes.first?.model == nil)
+        let client = APIClient(endpoint: .openRouter(apiKey: "k"))
+        for item in section["routes"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let mode = CustomMode(id: "x", name: "X", instruction: "Do it.", model: item["model"] as? String)
+            let primary = PolishRoute(client: client, options: PolishOptions(model: item["primaryModel"] as! String))
+            let backup = (item["backupModel"] as? String).map { PolishRoute(client: client, options: PolishOptions(model: $0)) }
+            let routes = CustomModes.routes(primary: primary, backup: backup, mode: mode)
+            #expect(routes.primary.options.model == item["sentPrimary"] as! String, "\(name)")
+            #expect(routes.backup?.options.model == item["sentBackup"] as? String, "\(name)")
+            #expect(routes.primary.options.customInstruction == "Do it.")
+            #expect(backup == nil || routes.backup?.options.customInstruction == "Do it.")
         }
     }
 

@@ -11,6 +11,10 @@ final class ProfileModeServer: URLProtocol {
     nonisolated(unsafe) static var failures = 0
     /// The answer's finish reason: "length" says it was cut off (WO-149).
     nonisolated(unsafe) static var finishReason = "stop"
+    /// Each request's "model" (WO-161).
+    nonisolated(unsafe) static var models: [String] = []
+    /// How long it waits before it answers at all: a model slow to its first token (WO-158).
+    nonisolated(unsafe) static var delay: Double = 0
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -31,12 +35,24 @@ final class ProfileModeServer: URLProtocol {
         }
         let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
         let system = (json["messages"] as? [[String: Any]])?.first { $0["role"] as? String == "system" }?["content"] as? String
-        let (answer, refused, finish) = Self.lock.withLock { () -> (String, Bool, String) in
+        let model = json["model"] as? String ?? ""
+        let (answer, refused, finish, wait) = Self.lock.withLock { () -> (String, Bool, String, Double) in
             Self.systems.append(system ?? "")
-            guard Self.failures > 0 else { return (Self.text, false, Self.finishReason) }
+            Self.models.append(model)
+            guard Self.failures > 0 else { return (Self.text, false, Self.finishReason, Self.delay) }
             Self.failures -= 1
-            return (Self.text, true, Self.finishReason)
+            return (Self.text, true, Self.finishReason, Self.delay)
         }
+        if wait > 0 {
+            DispatchQueue.global().asyncAfter(deadline: .now() + wait) { [self] in
+                self.respond(answer: answer, refused: refused, finish: finish)
+            }
+        } else {
+            respond(answer: answer, refused: refused, finish: finish)
+        }
+    }
+
+    private func respond(answer: String, refused: Bool, finish: String) {
         if refused {
             let response = HTTPURLResponse(url: request.url!, statusCode: 401, httpVersion: nil, headerFields: nil)!
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -52,16 +68,19 @@ final class ProfileModeServer: URLProtocol {
         client?.urlProtocolDidFinishLoading(self)
     }
 
-    static func reset(text: String, failures: Int = 0, finishReason: String = "stop") {
+    static func reset(text: String, failures: Int = 0, finishReason: String = "stop", delay: Double = 0) {
         lock.withLock {
             self.text = text
             self.failures = failures
             self.finishReason = finishReason
+            self.delay = delay
             systems = []
+            models = []
         }
     }
 
     static var systemMessages: [String] { lock.withLock { systems } }
+    static var sentModels: [String] { lock.withLock { models } }
 
     static func route(instruction: String? = nil) -> PolishRoute {
         let config = URLSessionConfiguration.ephemeral
@@ -294,6 +313,86 @@ final class ProfileModeServer: URLProtocol {
         #expect(message != CustomModes.redoFailure(modeName: Self.email.name, isFile: false, fallback: part.fallback))
         #expect(CustomModes.redoFailure(modeName: Self.email.name, isFile: false, fallback: part.fallback)
                 == CustomModes.redoFailure(modeName: Self.email.name, isFile: true, fallback: .failed))
+    }
+
+    /// WO-157: a mode that takes the selection, in an app where it comes in only after the key is let go of (the ⌘C
+    /// fallback): the two pauses before it's in start no request ahead of time, and don't count toward the limit; the
+    /// pause after it's in starts one, with the selection, and release takes it over. The mode is sent once in all.
+    @Test func aSelectionThatComesLateStartsNoRequestAhead() async throws {
+        let selection = "Hi Sam, can we move the meeting to Friday at 10?"
+        ProfileModeServer.reset(text: "Yes, Friday at 10 works.")
+        var selecting = Self.email
+        selecting.context = .selection
+        var started = 0
+        var ahead: (key: ModeSpeculation, answer: SegmentedPolishResult)?
+        // What the session has as each pause comes: the selection's read not done, not done, then done with the text.
+        let pauses: [(heard: String, read: String?, done: Bool)] = [
+            ("tell sam", nil, false),
+            ("tell sam the meeting", nil, false),
+            (Self.transcript, selection, true),
+        ]
+        for pause in pauses {
+            guard CustomModes.speculates(spend: nil, started: started, contextReady: pause.done) else { continue }
+            started += 1
+            let context = CustomModes.contextText(for: selecting, selection: pause.read, clipboard: nil)
+            let key = ModeSpeculation(transcript: pause.heard, modeID: selecting.id, instruction: selecting.instruction,
+                                      context: context)
+            let answer = try await CustomModes.run(transcript: pause.heard,
+                                                   primary: CustomModes.route(ProfileModeServer.route(),
+                                                                              instruction: selecting.instruction, context: context),
+                                                   backup: nil)
+            ahead = (key, answer)
+        }
+        #expect(started == 1)
+        // Release: the same transcript and the selection, so the one out is taken over and nothing more is sent.
+        let released = ModeSpeculation(transcript: Self.transcript, modeID: selecting.id, instruction: selecting.instruction,
+                                       context: CustomModes.contextText(for: selecting, selection: selection, clipboard: nil))
+        let taken = try #require(ahead)
+        #expect(ModeSpeculation.adopts(speculated: taken.key, released: released, state: .answered))
+        #expect(taken.answer.text == "Yes, Friday at 10 works.")
+        let messages = ProfileModeServer.systemMessages
+        #expect(messages.count == 1)
+        #expect(messages.first.map { $0.components(separatedBy: selection).count == 2 } == true)
+    }
+
+    /// WO-158: a mode on a long transcript is still answered after an 11-s wait for its first token (its deadline is 12 s
+    /// by `firstTokenTimeout`), while the same request with the clean-up's 10-s deadline times out. Both run at once, so
+    /// the test takes about 11 s.
+    @Test func aLongTranscriptsModeWaitsLongerForItsFirstToken() async throws {
+        let transcript = Array(repeating: Self.transcript, count: 250).joined(separator: " ")
+        #expect(CustomModes.firstTokenTimeout(transcript: transcript) == 12)
+        ProfileModeServer.reset(text: "Notes: the meeting moved to Thursday.", delay: 11)
+        let route = CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction)
+        async let mode = CustomModes.run(transcript: transcript, primary: route, backup: nil)
+        async let cleanUpDeadline = HedgedPolish.run(transcript: transcript, primary: route, backup: nil,
+                                                     totalTimeout: CustomModes.totalTimeout(transcript: transcript))
+        var timedOut = false
+        do {
+            _ = try await cleanUpDeadline
+        } catch {
+            if case .timeout = APIError.from(error) { timedOut = true }
+        }
+        #expect(timedOut)
+        let outcome = try await mode
+        #expect(outcome.text == "Notes: the meeting moved to Thursday.")
+        ProfileModeServer.reset(text: "ok")
+    }
+
+    /// WO-161: a mode with its own model asks for it on its request; one without asks for the clean-up's model.
+    @Test func aModesOwnModelIsTheOneSent() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.")
+        var big = Self.email
+        big.model = "big"
+        let base = ProfileModeServer.route()
+        let own = CustomModes.routes(primary: base, backup: nil, mode: big)
+        _ = try await CustomModes.run(transcript: Self.transcript, primary: own.primary, backup: own.backup)
+        let plain = CustomModes.routes(primary: base, backup: nil, mode: Self.email)
+        _ = try await CustomModes.run(transcript: Self.transcript, primary: plain.primary, backup: plain.backup)
+        #expect(ProfileModeServer.sentModels == ["big", "m"])
+        // The ahead-of-time key holds it: a request started with another model isn't taken over.
+        let at = ModeSpeculation(transcript: Self.transcript, modeID: big.id, instruction: big.instruction, model: "big")
+        #expect(!ModeSpeculation.reuses(speculated: at, released: ModeSpeculation(transcript: Self.transcript, modeID: big.id,
+                                                                                   instruction: big.instruction)))
     }
 
     /// WO-142: redone twice (a clean-up again, then as a mode), the dictation's original output is still the second

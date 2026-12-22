@@ -9472,6 +9472,15 @@ extension Translations {
     "ru": "Завершение…",
     "fr": "Finalisation…",
     "de": "Wird beendet…"
+  },
+  "Chinese": {
+    "ja": "中国語",
+    "ko": "중국어",
+    "es": "chino",
+    "pt": "chinês",
+    "ru": "китайский",
+    "fr": "chinois",
+    "de": "Chinesisch"
   }
 }
 

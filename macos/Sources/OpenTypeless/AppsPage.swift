@@ -414,8 +414,10 @@ private struct AppProfileFold: View {
                     Text(defaultLanguageName).tag(String?.none)
                     Divider()
                     Text(L("自动检测", "Auto-detect")).tag(String?.some(""))
+                    // The list keeps each language's own name; the closed pop-up's value and the summary name it in
+                    // the UI language (WO-120, WO-111's rule).
                     ForEach(AppLanguage.supported) { language in
-                        Text(Self.languageName(language.rawValue)).tag(String?.some(language.rawValue))
+                        Text(Self.nativeLanguageName(language.rawValue)).tag(String?.some(language.rawValue))
                     }
                     // A language this version doesn't list, kept as it was saved.
                     if let code = current.language, !code.isEmpty, !AppLanguage.supported.contains(where: { $0.rawValue == code }) {
@@ -577,8 +579,19 @@ private struct AppProfileFold: View {
           "How the cleaned-up text is laid out. Chat: one block, no lists, no full stop at the end. Natural: short text stays one paragraph, a list only for three or more items you enumerate. Light structure (prompts for an AI, documents): more paragraphs, and a list for two or more parallel items. Email: a greeting and sign-off you dictate go on lines of their own. Only the layout changes, never your words. Common chat, AI and mail apps use their layout by default.")
     }
 
-    /// A spoken-language code as the Models page names it; "" is auto-detect.
+    /// A spoken-language code as a sentence, a summary or a closed pop-up names it, in the UI language (WO-120, WO-111's
+    /// rule): "英语" in Chinese, "Englisch" in German, from WO-111's table (`TranslationLanguage.localizedName(in:)`).
+    /// Chinese is the spoken language, not the written "Simplified Chinese". "" is auto-detect. As Windows'
+    /// `AppProfileFold.LanguageName`.
     static func languageName(_ code: String) -> String {
+        if code.isEmpty { return L("自动检测", "Auto-detect") }
+        guard let language = AppLanguage(rawValue: code), language != .system else { return code }
+        if language == .zh { return L("中文", "Chinese") }
+        return TranslationLanguage(rawValue: code)?.localizedName() ?? language.nativeName
+    }
+
+    /// A spoken-language code as a pop-up's list names it: in its own name ("English", "中文"); "" is auto-detect.
+    static func nativeLanguageName(_ code: String) -> String {
         if code.isEmpty { return L("自动检测", "Auto-detect") }
         guard let language = AppLanguage(rawValue: code), language != .system else { return code }
         return language == .zh ? "中文" : language.nativeName

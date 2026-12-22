@@ -595,7 +595,12 @@ internal sealed class AppProfileFold : UserControl
         return box;
     }
 
-    /// <summary>The global language (named), auto-detect, or one of the languages the Models page offers.</summary>
+    /// <summary>
+    /// The global language (named), auto-detect, or one of the languages the Models page offers. Closed, the box names the
+    /// language in the UI language ("英语", "Englisch"), as the summary does; its open list keeps each language's own name
+    /// (WO-120, WO-111's rule). The items are ComboBoxItems whose text is swapped as the list opens and closes; the
+    /// selection is set again after the swap back, so the closed box shows the new text, without saving anything.
+    /// </summary>
     private ComboBox LanguageBox()
     {
         var box = Picker();
@@ -603,11 +608,29 @@ internal sealed class AppProfileFold : UserControl
         // A language this version doesn't list, kept as it was saved.
         if (_profile.Language is { Length: > 0 } saved && !codes.Contains(saved)) codes.Add(saved);
         var global = LanguageName(_settings.SttLanguage);
-        foreach (var code in codes) box.Items.Add(code is null ? L($"默认（{global}）", $"Default ({global})") : LanguageName(code));
+        string ClosedName(string? choice) => choice is null ? L($"默认（{global}）", $"Default ({global})") : LanguageName(choice);
+        string ListName(string? choice) => choice is null ? ClosedName(choice) : NativeLanguageName(choice);
+        var items = codes.Select(c => new ComboBoxItem { Content = ClosedName(c) }).ToList();
+        foreach (var item in items) box.Items.Add(item);
         box.SelectedIndex = Math.Max(0, codes.IndexOf(_profile.Language));
+        var relabelling = false;
+        box.DropDownOpened += (_, _) =>
+        {
+            for (var i = 0; i < items.Count; i++) items[i].Content = ListName(codes[i]);
+        };
+        box.DropDownClosed += (_, _) =>
+        {
+            for (var i = 0; i < items.Count; i++) items[i].Content = ClosedName(codes[i]);
+            var chosen = box.SelectedIndex;
+            relabelling = true;
+            box.SelectedIndex = -1;
+            box.SelectedIndex = chosen;
+            relabelling = false;
+        };
         box.SelectionChanged += (_, _) =>
         {
-            var code = codes[Math.Max(0, box.SelectedIndex)];
+            if (relabelling || box.SelectedIndex < 0) return;
+            var code = codes[box.SelectedIndex];
             Update(p => p with { Language = code });
         };
         return box;
@@ -654,8 +677,22 @@ internal sealed class AppProfileFold : UserControl
         return parts.Count == 0 ? L("全部跟随你平时的设置", "Uses your usual settings") : string.Join(" · ", parts);
     }
 
-    /// <summary>A spoken-language code as the Models page names it; "" is auto-detect.</summary>
-    private static string LanguageName(string code)
+    /// <summary>
+    /// A spoken-language code as a sentence or a summary names it, in the UI language (WO-120, WO-111's rule): "英语" in
+    /// Chinese, "Englisch" in German, from WO-111's table (<see cref="TranslationLanguages.LocalizedName(TranslationLanguage)"/>);
+    /// Chinese is the spoken language, not the written "Simplified Chinese". "" is auto-detect.
+    /// </summary>
+    internal static string LanguageName(string code)
+    {
+        if (code.Length == 0) return L("自动检测", "Auto-detect");
+        if (!Localization.Supported.Any(l => l.RawValue() == code)) return code;
+        if (code == AppLanguage.Zh.RawValue()) return L("中文", "Chinese");
+        var spoken = TranslationLanguages.All.Where(t => t.Code() == code).Select(t => (TranslationLanguage?)t).FirstOrDefault();
+        return spoken is { } listed ? listed.LocalizedName() : Localization.ParseLanguage(code).NativeName();
+    }
+
+    /// <summary>A spoken-language code as a picker's list names it: in its own name ("English", "中文"); "" is auto-detect.</summary>
+    internal static string NativeLanguageName(string code)
     {
         if (code.Length == 0) return L("自动检测", "Auto-detect");
         if (!Localization.Supported.Any(l => l.RawValue() == code)) return code;

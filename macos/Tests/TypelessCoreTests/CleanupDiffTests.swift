@@ -353,3 +353,35 @@ import Testing
         #expect(result != nil)
     }
 }
+
+/// The part of TypelessCorePerfTests' `Performance` (PerformanceTests.swift) that `comparingLongDictations` uses, copied
+/// when that file moved to its own target (WO-117): it runs, and is skipped, exactly as before.
+enum Performance {
+    static let isEnabled = ProcessInfo.processInfo.environment["OPENTYPELESS_PERF"] == "1"
+
+    /// Runs `work` a few times and checks the fastest run against `budget` (ms).
+    static func measure(_ name: String, budget: Double, runs: Int = 3, sourceLocation: SourceLocation = #_sourceLocation,
+                        _ work: () -> Void) {
+        let best = (0..<runs).map { _ in time(work) }.min()!
+        check(name, best, budget: budget, sourceLocation: sourceLocation)
+    }
+
+    /// Records a timing (ms) for the summary (`OPENTYPELESS_PERF_REPORT`) and fails the test when it's over budget.
+    static func check(_ name: String, _ milliseconds: Double, budget: Double, sourceLocation: SourceLocation = #_sourceLocation) {
+        if let path = ProcessInfo.processInfo.environment["OPENTYPELESS_PERF_REPORT"], !path.isEmpty,
+           let file = FileHandle(forWritingAtPath: path) {
+            file.seekToEndOfFile()
+            file.write(Data(String(format: "%@\t%.3f\t%.0f\n", name, milliseconds, budget).utf8))
+            try? file.close()
+        }
+        #expect(milliseconds <= budget, "\(name): \(String(format: "%.1f", milliseconds)) ms, budget \(Int(budget)) ms",
+                sourceLocation: sourceLocation)
+    }
+
+    /// Milliseconds `work` takes.
+    static func time(_ work: () -> Void) -> Double {
+        let start = DispatchTime.now().uptimeNanoseconds
+        work()
+        return Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+    }
+}

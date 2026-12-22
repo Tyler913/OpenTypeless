@@ -5,12 +5,20 @@ import Testing
 /// A fake clean-up provider for the early clean-up tests: each request answered after `latency` seconds, at most
 /// `capacity` at once, with the transcript minus its "主要是" (so the answer is a clean-up, and a stale one would show).
 /// Separate from the other mock servers so it can't race those tests.
+///
+/// Each request is recorded with the route that carried it (its host), so a test can count parts rather than requests:
+/// a hedge to the backup route and a retry carry a part that was already sent (WO-116).
 final class EarlyPolishServer: URLProtocol {
+    struct Received: Equatable {
+        let transcript: String
+        let host: String
+    }
+
     nonisolated(unsafe) static var latency = 0.0
     nonisolated(unsafe) static var capacity: Int?
     nonisolated(unsafe) static var active = 0
     nonisolated(unsafe) static var waiting: [(request: ObjectIdentifier, start: () -> Void)] = []
-    nonisolated(unsafe) static var received: [String] = []
+    nonisolated(unsafe) static var received: [Received] = []
     nonisolated(unsafe) static var answered: [String] = []
     nonisolated(unsafe) static var cancelledRequests: [String] = []
     static let lock = NSLock()
@@ -35,7 +43,12 @@ final class EarlyPolishServer: URLProtocol {
     static var receivedCount: Int { lock.withLock { received.count } }
     static var answeredCount: Int { lock.withLock { answered.count } }
     static var cancelledCount: Int { lock.withLock { cancelledRequests.count } }
-    static var allReceived: [String] { lock.withLock { received } }
+    static var allReceived: [String] { lock.withLock { received.map(\.transcript) } }
+    static var allReceivedRequests: [Received] { lock.withLock { received } }
+    /// Requests the server has taken that are neither answered nor cancelled yet.
+    static var inFlight: Int { lock.withLock { received.count - answered.count - cancelledRequests.count } }
+    /// The host of the primary route that `route()` builds by default.
+    static let primaryHost = ProviderEndpoint.openRouter(apiKey: "k").baseURL.host ?? ""
     static var allAnswered: [String] { lock.withLock { answered } }
 
     static func clean(_ transcript: String) -> String { transcript.replacingOccurrences(of: "主要是", with: "") }
@@ -81,6 +94,13 @@ final class EarlyPolishServer: URLProtocol {
     }
 
     override func startLoading() {
+        // URLSession starts loading a request even when it was cancelled first (the hedge's losing route, say), and on a
+        // busy runner that can happen after its test or case has ended: the next case then counted it. A server never
+        // sees such a request (as MockOpenRouter).
+        guard task?.state == .running else {
+            Self.lock.withLock { self.cancelled = true }
+            return
+        }
         var body = request.httpBody ?? Data()
         if body.isEmpty, let stream = request.httpBodyStream {
             stream.open()
@@ -97,13 +117,14 @@ final class EarlyPolishServer: URLProtocol {
         let start = user.range(of: "<transcript>\n")?.upperBound ?? user.startIndex
         let end = user.range(of: "\n</transcript>")?.lowerBound ?? user.endIndex
         let transcript = String(user[start..<end])
+        let host = request.url?.host ?? ""
         let begin: () -> Void = { [self] in
             let delay = Self.lock.withLock { Self.latency }
             DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in self.answer() }
         }
         let now = Self.lock.withLock { () -> Bool in
             self.transcript = transcript
-            Self.received.append(transcript)
+            Self.received.append(Received(transcript: transcript, host: host))
             self.holdsSlot = true
             if let capacity = Self.capacity, Self.active >= capacity {
                 Self.waiting.append((ObjectIdentifier(self), begin))
@@ -198,14 +219,37 @@ final class EarlyPolishServer: URLProtocol {
         }
     }
 
-    private static func waitFor(_ condition: () -> Bool) async throws {
+    private struct TimedOut: Error, CustomStringConvertible {
+        let what: String
+        var description: String { "timed out waiting for \(what)" }
+    }
+
+    /// Waits for `condition`, and fails the test on a timeout (throws) instead of letting the next check fail with a
+    /// misleading count.
+    private static func waitFor(_ what: String = "the condition", seconds: Double = 10, _ condition: () -> Bool) async throws {
         let start = ProcessInfo.processInfo.systemUptime
         while !condition() {
-            #expect(ProcessInfo.processInfo.systemUptime - start < 10, "timed out")
-            if ProcessInfo.processInfo.systemUptime - start >= 10 { return }
+            if ProcessInfo.processInfo.systemUptime - start >= seconds { throw TimedOut(what: what) }
             try await Task.sleep(nanoseconds: 10_000_000)
         }
     }
+
+    /// Waits until the fake server is quiet: nothing in flight (every request it took is answered or cancelled) and
+    /// nothing new, for two polls running. A hedge or a retry still on its way is then in, or never comes.
+    private static func waitUntilQuiet() async throws {
+        var calm = 0
+        var last = -1
+        try await waitFor("the server to be quiet") {
+            let received = EarlyPolishServer.receivedCount
+            calm = EarlyPolishServer.inFlight == 0 && received == last ? calm + 1 : 0
+            last = received
+            return calm >= 2
+        }
+    }
+
+    /// The latency `sharedReuseCases` runs at: 0 by default; `OPENTYPELESS_EARLY_POLISH_LATENCY=0.7` makes every
+    /// request slower than the hedge delay (WO-116's acceptance runs).
+    private static let reuseLatency = ProcessInfo.processInfo.environment["OPENTYPELESS_EARLY_POLISH_LATENCY"].flatMap(Double.init) ?? 0
 
     private static func replaced(_ whole: String, in part: String, first: Bool) -> String {
         guard let at = whole.range(of: part),
@@ -223,11 +267,14 @@ final class EarlyPolishServer: URLProtocol {
         let settled = sentences.prefix(90).joined()
         let whole = sentences.joined()
         for reuse in cases.reuse {
-            EarlyPolishServer.reset()
+            EarlyPolishServer.reset(latency: Self.reuseLatency)
             let early = EarlyPolish()
             #expect(early.update(settled: settled, primary: EarlyPolishServer.route(), backup: nil) > 2, "\(reuse.id)")
-            try await Self.waitFor { EarlyPolishServer.answeredCount == early.started }
-            let sentEarly = EarlyPolishServer.allReceived
+            // Parts, not requests: a part counts once whichever route or attempt carried it (WO-116).
+            try await Self.waitFor("\(reuse.id): the early answers") { Set(EarlyPolishServer.allAnswered).count >= early.started }
+            try await Self.waitUntilQuiet()
+            let sentEarly = Set(EarlyPolishServer.allReceivedRequests.filter { $0.host == EarlyPolishServer.primaryHost }.map(\.transcript))
+            #expect(sentEarly.count == early.started, "\(reuse.id): \(sentEarly.count) parts sent early, \(early.started) started")
             let index = 1
             let parts = SegmentedPolish.parts(of: whole)
             let transcript = switch reuse.change {
@@ -258,7 +305,10 @@ final class EarlyPolishServer: URLProtocol {
             // A thrown away answer is billed: every early one is either used or handed back.
             #expect(sentEarly.count == result.earlyParts + (discarded?.answers.count ?? 0), "\(reuse.id)")
             if reuse.change == "none" { #expect(result.earlyParts == sentEarly.count) }
+            // The hedges and retries of this case are in before the next one resets the server.
+            try await Self.waitUntilQuiet()
         }
+        EarlyPolishServer.reset()
     }
 
     private static func answer(_ request: PartRequest) -> HedgedPolishResult {

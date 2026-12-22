@@ -72,15 +72,17 @@ jobs:
           if-no-files-found: warn
 
       # Time budgets for the work that runs while you dictate and on the main thread, in a release build like the
-      # app's (Tests/TypelessCoreTests/PerformanceTests.swift). The timings are on the run's summary page.
+      # app's (Tests/TypelessCorePerfTests/PerformanceTests.swift). The timings and the build's time are on the run's
+      # summary page.
       # Once is enough, on the Apple silicon runner (the Intel one is slower hardware, not slower code). Not for a
       # release tag: the pull request that changed the code already met them, and a timing flake mustn't block a
       # release.
       - name: Performance
         if: matrix.arch == 'arm64' && !startsWith(github.ref, 'refs/tags/')
-        # The release build of the tests it runs takes 4-5 minutes alone now (3.16.0: 265 s; 3.17.0: 304 s, past the old
-        # 5-minute limit before a measurement ran), then about a minute of measuring.
-        timeout-minutes: 10
+        # WO-117: the budgets are their own test target, and only it and TypelessCore are optimised, so the release build
+        # ("release build: … s" in the log) is expected under 150 s (it was 265 s in 3.16.0 and 304 s in 3.17.0, when it
+        # optimised every test file), then about a minute of measuring.
+        timeout-minutes: 6
         run: scripts/perf.sh
 
       # Releases are signed with a stable self-signed certificate (see scripts/create-release-cert.sh): an installed
@@ -127,6 +129,9 @@ jobs:
         timeout-minutes: 15
         env:
           RELEASE_CERTIFICATE_LEAF: 6b3de3f8126020d96dc45a9db41b0b8e4128edec
+          # WO-118's deliberate test (FitProbe.swift's FitProbeSelfTest): a 900-wide line in onboarding-en-4.png, which
+          # clipped.txt must list. REMOVE BEFORE MERGING, with its trim-allow.txt line.
+          OPENTYPELESS_FITPROBE_SELFTEST: '1'
         run: |
           platform="macOS-${{ matrix.arch }}"
           expected="$([[ "${{ matrix.arch }}" == arm64 ]] && echo arm64 || echo x86_64)"

@@ -34,11 +34,24 @@ import Testing
         let turns: [String]
     }
 
+    struct PaneCase: Decodable {
+        let width: Double
+        let wide: Bool
+        let list: Double
+        let oneAtATime: Bool
+        let compact: Bool
+    }
+
+    struct PaneCases: Decodable {
+        let cases: [PaneCase]
+    }
+
     struct File: Decodable {
         let kinds: [KindCase]
         let chips: [ChipCase]
         let effective: [EffectiveCase]
         let conversations: [ConversationCase]
+        let panes: PaneCases
     }
 
     /// testdata/history-kind-cases.json, shared with the Windows tests.
@@ -50,6 +63,18 @@ import Testing
     }
 
     private static func kinds(_ names: [String]) -> [HistoryKind] { names.compactMap(HistoryKind.init(rawValue:)) }
+
+    /// WO-114: under 360 for the detail, the list narrows to 220; under that still, the two go one at a time.
+    @Test func theListGivesWayWhereTheDetailWouldBeTooNarrow() throws {
+        let cases = try Self.file().panes.cases
+        #expect(!cases.isEmpty)
+        for item in cases {
+            let panes = HistoryPaneLayout.panes(width: item.width, wide: item.wide)
+            #expect(panes.list == item.list, "\(item.width): list \(panes.list)")
+            #expect(panes.oneAtATime == item.oneAtATime, "\(item.width): one at a time")
+            #expect(panes.compact == item.compact, "\(item.width): compact")
+        }
+    }
 
     @Test func eachRecordIsOneKind() throws {
         let cases = try Self.file().kinds

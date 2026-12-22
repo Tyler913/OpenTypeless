@@ -1039,6 +1039,39 @@ class CutGateChecks(unittest.TestCase):
         (self.before / "trimmed.txt").write_text("scratchpad-en.png\tSend the weekly update\n", encoding="utf-8")
         self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
 
+    def test_a_new_squeezed_line_fails_and_a_baseline_without_the_file_counts_as_empty(self):
+        # WO-113: Translate's line, one word a line beside its controls (Windows' default-de-keys).
+        squeezed = ("default-de-keys.png", "Sprich in jeder Sprache; die Übersetzung wird eingefügt", "7", "70")
+        self.write(self.before)
+        (self.now / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("default-de-keys.png: new text squeezed"), errors)
+        self.assertIn("Sprich in jeder Sprache", errors[0])
+        # Allowed (WO-110's pictures until it merges), it passes; so does a baseline that has it.
+        allowed = [("*default-de-keys.png", "*", "WO-110 stacks the mode rows")]
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed), [])
+        (self.before / "squeezed.txt").write_text("\t".join(squeezed) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        # A passing case: nothing squeezed.
+        (self.now / "squeezed.txt").write_text("", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+
+    def test_a_new_clipped_line_fails(self):
+        # WO-113: the onboarding's last line, wider than the window and clipped at both ends (Windows' fr-light).
+        clipped = ("onboarding-fr-4.png", "Plus :", "out of 0…624: -31…12")
+        self.write(self.before)
+        (self.before / "clipped.txt").write_text("", encoding="utf-8")
+        (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
+        errors = check_snapshots.new_cut_errors(self.now, self.before, allowed=[])
+        self.assertEqual(errors, ["onboarding-fr-4.png: new text clipped (clipped.txt; allow it in trim-allow.txt with "
+                                  "a reason if meant): Plus :"])
+        (self.now / "clipped.txt").write_text("", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, self.before, allowed=[]), [])
+        # With no baseline at all, the first run passes, as for the other files.
+        (self.now / "clipped.txt").write_text("\t".join(clipped) + "\n", encoding="utf-8")
+        self.assertEqual(check_snapshots.new_cut_errors(self.now, None, allowed=[]), [])
+
     def test_the_repositorys_allow_list_parses_and_says_why(self):
         allowed = check_snapshots.read_allow()
         self.assertTrue(all(reason for _, _, reason in allowed))
@@ -1049,10 +1082,13 @@ class CutGateChecks(unittest.TestCase):
         with patch.dict("os.environ", {"GITHUB_BASE_REF": "release", "TRIM_BASELINE_FOLDER": "pr-109"}):
             self.assertEqual(trim_baseline.folders(), ["pr-109", "release", "main"])
         paths = ["main/macos/en-light/trimmed.txt", "main/macos/en-light/wordbreaks.txt", "main/macos/en-light/a.png",
+                 "main/macos/en-light/squeezed.txt", "main/macos/en-light/clipped.txt",
                  "main/windows/en-light/trimmed.txt", "main/macos/en-light-data/x/trimmed.txt", "pr-1/macos/de/trimmed.txt"]
         self.assertEqual(trim_baseline.wanted(paths, "main", "macos"),
                          [("main/macos/en-light/trimmed.txt", "en-light", "trimmed.txt"),
-                          ("main/macos/en-light/wordbreaks.txt", "en-light", "wordbreaks.txt")])
+                          ("main/macos/en-light/wordbreaks.txt", "en-light", "wordbreaks.txt"),
+                          ("main/macos/en-light/squeezed.txt", "en-light", "squeezed.txt"),
+                          ("main/macos/en-light/clipped.txt", "en-light", "clipped.txt")])
 
     def test_run_snapshots_fails_a_scenario_with_a_new_cut(self):
         process = SnapshotProcessChecks()
@@ -1178,6 +1214,11 @@ class SnapshotProcessChecks(unittest.TestCase):
         if not live:
             write_layout(directory, language)
             write_sidebar(directory, language)
+            # WO-113: both apps write these in every off-screen scenario, empty when nothing is squeezed or clipped
+            # (a test that wrote its own keeps them).
+            for name in (run_snapshots.SQUEEZED, run_snapshots.CLIPPED):
+                if not (directory / name).exists():
+                    (directory / name).write_text("", encoding="utf-8")
         for name in inventory(language, live=live, used=used):
             # At a quarter scale (the checks read the scale from the default-size picture): full-size pages in every
             # scenario of every run would make these tests ten times slower.
@@ -1583,6 +1624,44 @@ class SnapshotProcessChecks(unittest.TestCase):
                     self.assertIn("**de-dark**: 1 broken", summary)
                     self.assertIn("`popover-de.png`: Bereinigung (“Bereinigung”)", summary)
                     self.assertIn("**en-light**: 0 trimmed", summary)
+
+    def test_squeezed_and_clipped_texts_are_in_the_summary_and_required(self):
+        # WO-113: both apps write squeezed.txt and clipped.txt in every off-screen scenario; the summary lists them, and
+        # an off-screen scenario that ends cleanly without them fails.
+        for windows in (True, False):
+            for written, code in ((True, 0), (False, 1)):
+                with tempfile.TemporaryDirectory() as directory:
+                    out = Path(directory) / "snapshots"
+
+                    def run(command, **kwargs):
+                        folder = Path(command[2])
+                        (folder / run_snapshots.TRIMMED).write_text("", encoding="utf-8")
+                        if written:
+                            squeezed = (["default-de-keys.png\tSprich in jeder Sprache\t7\t70"]
+                                        if folder.name == "de-light" else [])
+                            (folder / run_snapshots.SQUEEZED).write_text("\n".join(squeezed), encoding="utf-8")
+                            clipped = (["onboarding-fr-4.png\tPlus :\tout of 0…624: -31…12"]
+                                       if folder.name == "fr-light" else [])
+                            (folder / run_snapshots.CLIPPED).write_text("\n".join(clipped), encoding="utf-8")
+                        result = self.render(command, **kwargs)
+                        if not written and "--live" not in command:
+                            (folder / run_snapshots.SQUEEZED).unlink()
+                            (folder / run_snapshots.CLIPPED).unlink()
+                        return result
+
+                    executable = Path(directory) / "app" / ("OpenTypeless.exe" if windows else "OpenTypeless")
+                    self.assertEqual(self.run_main(out, run, executable=executable), code, (windows, written))
+                    summary = (out / "summary.md").read_text(encoding="utf-8")
+                    platform = "Windows" if windows else "macOS"
+                    self.assertIn(f"#### Squeezed text ({platform})", summary)
+                    self.assertIn(f"#### Clipped text ({platform})", summary)
+                    if written:
+                        self.assertIn("**de-light**: 1", summary)
+                        self.assertIn("`default-de-keys.png`: Sprich in jeder Sprache (7 · 70)", summary)
+                        self.assertIn("`onboarding-fr-4.png`: Plus : (out of 0…624: -31…12)", summary)
+                    else:
+                        self.assertIn(f"en-light: missing {run_snapshots.SQUEEZED}", summary)
+                        self.assertIn(f"en-light: missing {run_snapshots.CLIPPED}", summary)
 
     def test_only_the_seeded_scenarios_get_the_placeholder_key(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -984,14 +984,7 @@ public sealed class HomePage : PageBase
         caption.VerticalAlignment = VerticalAlignment.Center;
         var head = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Space.XS, Children = { caption } };
         if (opens) head.Children.Add(OpensChevron());
-        var figure = new Viewbox
-        {
-            Child = FigureRuns.Text(value, TextRole.Stat),
-            Stretch = Stretch.Uniform,
-            StretchDirection = StretchDirection.DownOnly,
-            HorizontalAlignment = HorizontalAlignment.Left,
-        };
-        var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, figure } };
+        var column = new StackPanel { Spacing = Space.XS, Padding = new Thickness(Space.L), Children = { head, StatFigure.Make(value) } };
         if (!string.IsNullOrEmpty(trend))
         {
             // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the spend's
@@ -2251,5 +2244,73 @@ internal sealed class TrendChart : UserControl
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
 
         protected override string GetClassNameCore() => nameof(TrendChart);
+    }
+}
+
+/// <summary>
+/// A stat strip's figure (WO-113): a number and its unit word on one line where they fit ("146 Wörter/Min."); where they
+/// don't, the unit goes under the number, whole, rather than the figure being cut or shrunk to nothing ("Wörter/M…" on
+/// macOS at the minimum). A figure that's all number, or numbers and units mixed ("0,41 $", "8 Std. 43 Min."), stays one
+/// line scaled down whole, as before. The same rule as macOS' <c>StatFigure</c> in HomePage.swift.
+/// </summary>
+internal sealed class StatFigure : Panel
+{
+    private readonly UIElement _line;
+    private readonly UIElement _stacked;
+    private bool _stacks;
+
+    private StatFigure(UIElement line, UIElement stacked)
+    {
+        _line = line;
+        _stacked = stacked;
+        Children.Add(line);
+        Children.Add(stacked);
+    }
+
+    /// <summary>The figure for <paramref name="value"/>: a <see cref="StatFigure"/> where it's a number then a unit word.</summary>
+    public static FrameworkElement Make(string value)
+    {
+        var runs = FigureRuns.Split(value);
+        if (runs.Count != 2 || !runs[0].IsNumber || runs[1].IsNumber || runs[1].Text.Trim().Length == 0) return Scaled(value);
+        // The unit as FigureRuns draws it beside the number: the figure's face, the unit's size, regular, secondary.
+        var unit = Ui.Text(runs[1].Text.Trim(), TextRole.Stat, Ui.Secondary);
+        unit.FontSize = FigureRuns.UnitSize(TextRole.Stat);
+        unit.FontWeight = FontWeights.Normal;
+        unit.MaxLines = 1;
+        unit.TextTrimming = TextTrimming.CharacterEllipsis;
+        var stacked = new StackPanel { Spacing = 0, Children = { Scaled(runs[0].Text.Trim()), unit } };
+        AutomationProperties.SetAccessibilityView(stacked, AccessibilityView.Raw);
+        var figure = new StatFigure(FigureRuns.Text(value, TextRole.Stat), stacked) { HorizontalAlignment = HorizontalAlignment.Left };
+        AutomationProperties.SetName(figure, value);
+        return figure;
+    }
+
+    /// <summary>The figure on one line, scaled down whole where the column is narrower than it, never clipped.</summary>
+    private static Viewbox Scaled(string value) => new()
+    {
+        Child = FigureRuns.Text(value, TextRole.Stat),
+        Stretch = Stretch.Uniform,
+        StretchDirection = StretchDirection.DownOnly,
+        HorizontalAlignment = HorizontalAlignment.Left,
+    };
+
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        _line.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+        _stacked.Measure(new Windows.Foundation.Size(availableSize.Width, double.PositiveInfinity));
+        _stacks = _line.DesiredSize.Width > availableSize.Width + 0.5;
+        var shown = _stacks ? _stacked.DesiredSize : _line.DesiredSize;
+        return new Windows.Foundation.Size(Math.Min(shown.Width, availableSize.Width), shown.Height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size finalSize)
+    {
+        var shown = _stacks ? _stacked : _line;
+        var hidden = _stacks ? _line : _stacked;
+        shown.Opacity = 1;
+        hidden.Opacity = 0;
+        shown.Arrange(new Windows.Foundation.Rect(0, 0, finalSize.Width, shown.DesiredSize.Height));
+        hidden.Arrange(new Windows.Foundation.Rect(0, 0, 0, 0));
+        return finalSize;
     }
 }

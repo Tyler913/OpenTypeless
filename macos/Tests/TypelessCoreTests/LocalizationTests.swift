@@ -26,6 +26,17 @@ import Testing
         #expect(localized("x", "the download is version \("2"), not \("3")", in: .ko) == "다운로드한 버전이 3이 아니라 2입니다")
     }
 
+    /// WO-113: the capsule's "soit 80 / % de votre plafond" broke at the space.
+    @Test func frenchJoinsANumberToItsPercentSign() {
+        let text = localized("x", "This month's spend is \("8,12 $US"), \(80)% of your \("10,00 $US") limit", in: .fr)
+        #expect(text.contains("80\u{00A0}%"))
+        #expect(text.contains("8,12\u{00A0}$US"))
+        #expect(!text.contains("80 %"))
+        // Only French, and only between a number and its sign.
+        #expect(localized("x", "\(80)% up", in: .de) == "80 % verfügbar")
+        #expect(Translations.joiningFigures("a % b") == "a % b")
+    }
+
     @Test func missingTranslationsFallBackToEnglish() {
         #expect(localized("没有翻译", "Not translated \(7)", in: .fr) == "Not translated 7")
     }

@@ -40,13 +40,15 @@ enum FitProbe {
         var whole: CGFloat
         /// The widest word's width on one line.
         var wordWidth: CGFloat
+        /// The whole text on one line (WO-113): its width there and one line's height.
+        var oneLine: CGSize = .zero
     }
 
     /// One probed text's place in `entries`, for as long as the view lives. It is SwiftUI `@State`, so it goes away
     /// with the view, and its entry goes with it. A text that is no longer shown isn't reported.
     final class Token {
         deinit {
-            FitProbe.entries[ObjectIdentifier(self)] = nil
+            FitProbe.forget(ObjectIdentifier(self))
         }
     }
 
@@ -54,6 +56,17 @@ enum FitProbe {
     nonisolated(unsafe) private static var nextOrder = 0
     nonisolated(unsafe) private static var trimmed: [String] = []
     nonisolated(unsafe) private static var broken: [String] = []
+    nonisolated(unsafe) private static var squeezed: [String] = []
+    nonisolated(unsafe) private static var clipped: [String] = []
+    /// Where each probed text is in its hosting view, kept apart from its entry: a frame can come before the text's
+    /// first placement or after it, and either keeps the other.
+    nonisolated(unsafe) private static var frames: [ObjectIdentifier: CGRect] = [:]
+
+    /// A squeezed text (WO-113): this many lines or more, in a frame narrower than this (the same numbers as Windows).
+    static let squeezedLines = 3
+    static let squeezedWidth: CGFloat = 160
+    /// How far past its frame or the picture's edge a text may reach before it counts as clipped: rounding.
+    static let clipSlack: CGFloat = 1
 
     static func note(_ token: Token, _ entry: Entry) {
         let id = ObjectIdentifier(token)
@@ -65,10 +78,22 @@ enum FitProbe {
         }
     }
 
+    /// Where a probed text is in its hosting view, as it's laid out again.
+    static func place(_ token: Token, _ frame: CGRect) {
+        frames[ObjectIdentifier(token)] = frame
+    }
+
+    /// Forgets a probed text's frame along with its entry, once its view is gone.
+    static func forget(_ id: ObjectIdentifier) {
+        entries[id] = nil
+        frames[id] = nil
+    }
+
     /// Forgets what the last hosting view placed: called before a new one is laid out, so a view that was released
     /// late isn't reported in the next one's pictures.
     static func reset() {
         entries.removeAll()
+        frames.removeAll()
     }
 
     /// Whether `entry` needs more room than it got: more than half a line of 11 pt text past its frame (so rounding
@@ -81,13 +106,41 @@ enum FitProbe {
         entry.height > 0 && RowFit.breaksWord(word: Double(entry.wordWidth), lineWidth: Double(entry.width))
     }
 
-    /// Adds every probed text that `picture` shows cut off or broken inside a word, once per text, and writes both
-    /// lists again (a run that stops halfway still leaves what it found).
-    static func audit(picture: String) {
+    /// How many lines `entry` shows: the height it shows (its frame, or less where the text needs less) over one line's.
+    static func lines(_ entry: Entry) -> Int {
+        guard entry.oneLine.height > 0 else { return 1 }
+        return Int((min(entry.height, entry.whole) / entry.oneLine.height).rounded())
+    }
+
+    /// Whether `entry` is wrapped into a narrow column (WO-113: Translate's line, one word a line beside its controls).
+    static func isSqueezed(_ entry: Entry) -> Bool {
+        entry.width > 0 && entry.width < squeezedWidth && lines(entry) >= squeezedLines
+    }
+
+    /// Why `entry` is clipped without an ellipsis (WO-113), or nil: one line narrower than its text that isn't already
+    /// counted as trimmed, or a frame that runs past the left or right edge of a picture `width` wide. Not the top or
+    /// bottom: a page scrolls, so a text below the fold is only further down.
+    static func clip(_ entry: Entry, frame: CGRect?, width: CGFloat?) -> String? {
+        if entry.width > 0, lines(entry) <= 1, !isTrimmed(entry), entry.oneLine.width > entry.width + clipSlack {
+            return "ideal \(Int(entry.oneLine.width.rounded())) > frame \(Int(entry.width.rounded()))"
+        }
+        if let frame, let width, width > 0, frame.width > 0,
+           frame.minX < -clipSlack || frame.maxX > width + clipSlack {
+            return "out of 0…\(Int(width.rounded())): \(Int(frame.minX.rounded()))…\(Int(frame.maxX.rounded()))"
+        }
+        return nil
+    }
+
+    /// Adds every probed text that `picture` shows cut off or broken inside a word, squeezed or clipped (WO-113), once
+    /// per text, and writes the lists again (a run that stops halfway still leaves what it found). `width`: the
+    /// picture's width, for a text out past its sides; nil checks no sides.
+    static func audit(picture: String, width: CGFloat? = nil) {
         guard recording else { return }
         var seenTrimmed = Set<String>()
         var seenBroken = Set<String>()
-        for item in entries.values.sorted(by: { $0.order < $1.order }) {
+        var seenSqueezed = Set<String>()
+        var seenClipped = Set<String>()
+        for (id, item) in entries.sorted(by: { $0.value.order < $1.value.order }) {
             let entry = item.entry
             let text = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
             guard !text.isEmpty else { continue }
@@ -97,6 +150,13 @@ enum FitProbe {
                 }
             } else if !entry.expected, isBroken(entry) {
                 if seenBroken.insert(text).inserted { broken.append("\(picture)\t\(text)\t\(entry.word)") }
+            }
+            guard !entry.expected else { continue }
+            if isSqueezed(entry), seenSqueezed.insert(text).inserted {
+                squeezed.append("\(picture)\t\(text)\t\(lines(entry))\t\(Int(entry.width.rounded()))")
+            }
+            if let why = clip(entry, frame: frames[id], width: width), seenClipped.insert(text).inserted {
+                clipped.append("\(picture)\t\(text)\t\(why)")
             }
         }
         write()
@@ -111,6 +171,8 @@ enum FitProbe {
         }
         save(trimmed, "trimmed.txt")
         save(broken, "wordbreaks.txt")
+        save(squeezed, "squeezed.txt")
+        save(clipped, "clipped.txt")
     }
 }
 
@@ -129,16 +191,18 @@ struct FitProbeLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
-        guard subviews.count == 3 else { return }
+        guard subviews.count == 4 else { return }
         // The hidden copies are placed where the text is, at the sizes they are measured at; they draw nothing.
         let atWidth = ProposedViewSize(width: bounds.width, height: nil)
         subviews[1].place(at: bounds.origin, proposal: atWidth)
         subviews[2].place(at: bounds.origin, proposal: .unspecified)
+        subviews[3].place(at: bounds.origin, proposal: .unspecified)
         let whole = subviews[1].sizeThatFits(atWidth).height
         let wordWidth = subviews[2].sizeThatFits(.unspecified).width
+        let oneLine = subviews[3].sizeThatFits(.unspecified)
         FitProbe.note(self.token, FitProbe.Entry(text: self.text, word: self.word, expected: self.expected,
                                                  width: bounds.width, height: bounds.height, whole: whole,
-                                                 wordWidth: wordWidth))
+                                                 wordWidth: wordWidth, oneLine: oneLine))
     }
 
     func spacing(subviews: Subviews, cache: inout ()) -> ViewSpacing {
@@ -171,6 +235,15 @@ private struct FitProbeModifier: ViewModifier {
                 .hidden().accessibilityHidden(true)
             self.styled(Text(word)).lineLimit(1).fixedSize()
                 .hidden().accessibilityHidden(true)
+            // WO-113: the whole text on one line, for its ideal width and one line's height.
+            self.styled(Text(self.text)).lineLimit(1).fixedSize()
+                .hidden().accessibilityHidden(true)
+        }
+        // Where the text is in its hosting view, for a text out past the picture's sides (WO-113).
+        .onGeometryChange(for: CGRect.self) { proxy in
+            proxy.frame(in: .global)
+        } action: { frame in
+            FitProbe.place(self.token, frame)
         }
     }
 

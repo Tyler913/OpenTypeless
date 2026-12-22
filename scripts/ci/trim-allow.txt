@@ -4,3 +4,12 @@
 #   general-sync-*-en.png<TAB>iCloud Drive/OpenTypeless · Synced*<TAB>why this cut is meant, or which order removes it
 # Remove a line once its cut is gone. Empty: every cut in the base folder's pictures today (3.9.0) is already there, so
 # none needs allowing.
+# WO-113's squeezed check (squeezed.txt) sees Keys & modes' mode lines squeezed one word a line beside their controls
+# (Windows: Translate in every language, Ask and Edit selection in German and French), which WO-110 (batch A) fixes.
+# Allowed on the Keys pictures alone until it merges; WO-110's merge removes these six lines.
+default-*-keys.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)
+narrow-*-keys.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)
+wide-*-keys.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)
+settings-*-keys.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)
+bottom-*-keys.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)
+shortcut-ask-set-*.png	*	WO-110: mode rows stack when their line would be squeezed (remove when WO-110 merges)

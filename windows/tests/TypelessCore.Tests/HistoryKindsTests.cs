@@ -49,6 +49,22 @@ public class HistoryKindsTests
         }
     }
 
+    [Fact]
+    public void TheListGivesWayWhereTheDetailWouldBeTooNarrow()
+    {
+        // WO-114: under 360 for the detail, the list narrows to 220; under that still, the two go one at a time.
+        var cases = Cases()["panes"]!["cases"]!.AsArray();
+        Assert.NotEmpty(cases);
+        foreach (var item in cases)
+        {
+            var width = (double)item!["width"]!;
+            var panes = HistoryPaneLayout.For(width, (bool)item["wide"]!);
+            Assert.True((double)item["list"]! == panes.List, $"{width}: list {panes.List}");
+            Assert.True((bool)item["oneAtATime"]! == panes.OneAtATime, $"{width}: one at a time {panes.OneAtATime}");
+            Assert.True((bool)item["compact"]! == panes.Compact, $"{width}: compact {panes.Compact}");
+        }
+    }
+
     private sealed record Turn(string Id, double Date, string? Thread);
 
     [Fact]

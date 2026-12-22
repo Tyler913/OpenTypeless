@@ -725,8 +725,7 @@ private struct StatColumn<Accessory: View>: View {
                 Text(label).textStyle(.caption).foregroundStyle(.secondary).lineLimit(1)
                 if opens { OpensChevron() }
             }
-            FigureText(value: value, style: .stat)
-                .minimumScaleFactor(0.6)
+            StatFigure(value: value)
             if let trend {
                 // Up to two lines (WO-52: "1.5× your typing…" and "Speech $0.19 · Cl…" were cut two by two); the
                 // spend's split three (WO-63: "Voix 0,23 $US · Nettoyage 0,14 $US" needs them four across at 860).
@@ -745,6 +744,40 @@ private struct StatColumn<Accessory: View>: View {
 extension StatColumn where Accessory == EmptyView {
     init(label: String, value: String, trend: String? = nil) {
         self.init(label: label, value: value, trend: trend) { EmptyView() }
+    }
+}
+
+/// A stat column's figure (WO-113): a number and its unit word on one line where they fit ("146 Wörter/Min."); where
+/// they don't, the unit goes under the number, whole, rather than being cut ("Wörter/M…" at the minimum in German). A
+/// figure that's all number, or numbers and units mixed ("0,41 $"), stays one line scaled down whole, as before. The same
+/// rule as Windows' `StatFigure` in HomePage.cs.
+private struct StatFigure: View {
+    let value: String
+
+    var body: some View {
+        let runs = FigureRuns.split(value)
+        let unit = runs.count == 2 && runs[0].isNumber && !runs[1].isNumber
+            ? runs[1].text.trimmingCharacters(in: .whitespaces) : ""
+        if unit.isEmpty {
+            FigureText(value: value, style: .stat)
+                .minimumScaleFactor(0.6)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                FigureText(value: value, style: .stat)
+                VStack(alignment: .leading, spacing: 0) {
+                    FigureText(value: runs[0].text, style: .stat)
+                        .minimumScaleFactor(0.6)
+                    // The font after the probe, so its hidden copies are measured in it too.
+                    Text(unit)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fitProbe(unit, nil)
+                        .font(TextStyle.stat.unitFont)
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(value)
+            }
+        }
     }
 }
 

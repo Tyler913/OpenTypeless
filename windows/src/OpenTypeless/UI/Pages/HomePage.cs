@@ -1091,6 +1091,20 @@ public sealed class HomePage : PageBase
         return text;
     }
 
+    /// <summary>
+    /// Settings search's "Modes › Ask" (WO-98): the tile comes into view and takes the focus, as a landed row does.
+    /// </summary>
+    protected override bool LandOnOwn(string section, string? row)
+    {
+        if (section != HomeModes.SectionTitle) return false;
+        var tile = _modeTiles.FirstOrDefault(pair => pair.Key.Title() == row).Value;
+        if (tile == null) return false;
+        UpdateLayout();
+        if (!UISnapshots.Active) tile.FocusBody();
+        tile.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = !Motion.Reduced && !UISnapshots.Active });
+        return true;
+    }
+
     /// <summary>The mode switches and captions set from the settings, after a change here or on the mode's page.</summary>
     private void UpdateModes()
     {

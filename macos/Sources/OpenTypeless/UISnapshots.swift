@@ -718,7 +718,7 @@ enum UISnapshots {
     /// WO-84: what the Ask and sync features look like once switched on, which no other picture shows. Each is set
     /// through the app's own settings (and put back) or a snapshot flag; nothing is asked, recorded or synced.
     /// - `shortcut-ask-set-<lang>.png`: the Shortcut page with Ask on ⌃⌥Space, its line under the title.
-    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile, shown once the shortcut is set.
+    /// - `popover-<lang>-ask.png`: the menu-bar panel's Ask tile with its key (without one it says "Set a key ›", WO-98).
     /// - `history-question-<lang>.png`: History on a sample question (never saved), its badge and Answer section.
     /// - `general-sync-on-<lang>.png`: General with the sync row on a sample iCloud Drive folder, synced 2 min ago.
     private static func captureAskAndSync(language: AppLanguage, controller: SessionController, dir: URL) throws {

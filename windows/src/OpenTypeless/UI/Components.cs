@@ -258,6 +258,9 @@ public sealed class ModeTile : UserControl
         Content = card;
     }
 
+    /// <summary>Gives the tile's body (what opens its settings row) the keyboard focus: a landing on the tile.</summary>
+    public void FocusBody() => _body.Focus(FocusState.Programmatic);
+
     /// <summary>The chord or state under the title (also what Narrator reads as the tile's value).</summary>
     public string Caption
     {

@@ -30,7 +30,31 @@ import Testing
         guard let redo = (value as? [String: Any])?["redo"] as? [String: String] else { return nil }
         if let level = redo["cleanUp"], let strength = PolishStrength(rawValue: level) { return .redoLast(.cleanUp(strength)) }
         if let language = redo["translate"], let target = TranslationTarget(language) { return .redoLast(.translate(target)) }
+        if let mode = redo["mode"] { return .redoLast(.mode(mode)) }
         return nil
+    }
+
+    /// WO-136: the mode a redo's choice runs, by ID or by name, only while it's on.
+    @Test func redoModeLookupMatchesSharedCases() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: root.appendingPathComponent("testdata/app-link-cases.json"))
+        let file = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        let section = file["modeLookup"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["modes"] as! [Any]))
+        let cases = section["cases"] as! [[String: Any]]
+        #expect(cases.count >= 6)
+        for item in cases {
+            let choice = RedoChoice.mode(item["key"] as! String)
+            #expect(choice.customMode(in: modes)?.id == item["expected"] as? String, "\(item["name"] as! String)")
+            #expect(choice.usesCleanUpModel)
+            #expect(!choice.isTranslation)
+            #expect(choice.translationTarget == nil)
+        }
+        #expect(RedoChoice.cleanUp(.light).customMode(in: modes) == nil)
+        #expect(RedoChoice.mode("M1").modeKey == "M1")
+        #expect(RedoChoice.cleanUp(.light).modeKey == nil)
     }
 
     @Test func linksMatchSharedCases() throws {
@@ -110,6 +134,12 @@ import Testing
             if let keptModes = expected["keptModes"] as? [String] {
                 let taken = (plan.values["customModes"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
                 #expect(taken == keptModes, "\(name)")
+            }
+            // WO-135: what each imported profile's mode runs, given the modes the file brings.
+            if let profileModes = expected["profileModes"] as? [String] {
+                let modes = CustomModes.decode(try? JSONSerialization.data(withJSONObject: plan.values["customModes"] ?? [Any]())).modes
+                let profiles = try AppProfile.list(from: JSONSerialization.data(withJSONObject: plan.values["appProfiles"] ?? [Any]())) ?? []
+                #expect(profiles.map { $0.modeChoice(in: modes).caseName } == profileModes, "\(name)")
             }
         }
     }

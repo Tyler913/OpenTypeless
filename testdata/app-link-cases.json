@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read opentypeless:// links the same way (AppLink). expected is the action (start, toggle, stop, cancel, pasteLast, undoLast, scratchpad, settings), {\"redo\": {\"cleanUp\": strength}} or {\"redo\": {\"translate\": target}}, or null for a link that does nothing. opensMicrophone is whether it opens the microphone; needsPermission is whether it waits for the user's \"let links start dictation\" (start, toggle, pasteLast, undoLast, redo).",
+  "_comment": "Shared by the macOS (swift-testing) and Windows (xUnit) test suites, so both apps read opentypeless:// links the same way (AppLink). expected is the action (start, toggle, stop, cancel, pasteLast, undoLast, scratchpad, settings), {\"redo\": {\"cleanUp\": strength}} or {\"redo\": {\"translate\": target}}, {\"redo\": {\"mode\": the mode's ID or name}} (WO-136), or null for a link that does nothing. opensMicrophone is whether it opens the microphone; needsPermission is whether it waits for the user's \"let links start dictation\" (start, toggle, pasteLast, undoLast, redo).",
   "cases": [
     {
       "link": "opentypeless://start",
@@ -144,6 +144,44 @@
       "needsPermission": false
     },
     {
+      "link": "opentypeless://redo-last?mode=Email+reply",
+      "expected": {
+        "redo": {
+          "mode": "Email reply"
+        }
+      },
+      "opensMicrophone": false,
+      "needsPermission": true
+    },
+    {
+      "link": "opentypeless://redo-last?Mode=%20snapshot-mode-email%20",
+      "expected": {
+        "redo": {
+          "mode": "snapshot-mode-email"
+        }
+      },
+      "opensMicrophone": false,
+      "needsPermission": true
+    },
+    {
+      "link": "opentypeless://redo-last?mode=%20",
+      "expected": null,
+      "opensMicrophone": false,
+      "needsPermission": false
+    },
+    {
+      "link": "opentypeless://redo-last?mode=Email+reply&cleanup=light",
+      "expected": null,
+      "opensMicrophone": false,
+      "needsPermission": false
+    },
+    {
+      "link": "opentypeless://redo-last?translate=en&mode=Email+reply",
+      "expected": null,
+      "opensMicrophone": false,
+      "needsPermission": false
+    },
+    {
       "link": "opentypeless://record",
       "expected": null,
       "opensMicrophone": false,
@@ -167,5 +205,23 @@
       "opensMicrophone": false,
       "needsPermission": false
     }
-  ]
+  ],
+  "modeLookup": {
+    "_comment": "WO-136: which of the speaker's modes a redo's mode choice (History's menu passes the ID, a link the ID or the name) runs: the mode that's on with that ID, else the one that's on with that name, trimmed and whatever the case of its letters; null for none.",
+    "modes": [
+      { "id": "M1", "name": "Email reply", "instruction": "Turn what I said into a reply email.", "isOn": true },
+      { "id": "M2", "name": "Bullet notes", "instruction": "Turn what I said into bullet points.", "isOn": false },
+      { "id": "M3", "name": "M1", "instruction": "A mode named like another's ID.", "isOn": true }
+    ],
+    "cases": [
+      { "name": "by its ID", "key": "M1", "expected": "M1" },
+      { "name": "by its name, whatever the case", "key": "email REPLY", "expected": "M1" },
+      { "name": "by its name, trimmed", "key": "  Email reply ", "expected": "M1" },
+      { "name": "the ID wins over a name", "key": "M1", "expected": "M1" },
+      { "name": "a mode that's off runs nothing", "key": "M2", "expected": null },
+      { "name": "an off mode's name runs nothing", "key": "Bullet notes", "expected": null },
+      { "name": "a deleted mode runs nothing", "key": "M9", "expected": null },
+      { "name": "a name nobody has", "key": "Commit message", "expected": null }
+    ]
+  }
 }

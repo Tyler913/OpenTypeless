@@ -291,6 +291,99 @@
           "Notes"
         ]
       }
+    },
+    {
+      "name": "WO-135: an imported profile runs the mode the file also brings",
+      "platform": "macOS",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "macOS",
+        "settings": {
+          "customModes": [
+            {
+              "id": "mode-email",
+              "name": "Email reply",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true
+            }
+          ],
+          "customModeSlots": {
+            "1": "mode-email"
+          },
+          "appProfiles": [
+            {
+              "id": "P1",
+              "app": "com.apple.mail",
+              "name": "Mail",
+              "modeID": "mode-email"
+            },
+            {
+              "id": "P2",
+              "app": "com.tinyspeck.slackmacgap",
+              "name": "Slack",
+              "pressEnter": true
+            }
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          "appProfiles",
+          "customModeSlots",
+          "customModes"
+        ],
+        "skipped": [],
+        "otherPlatform": false,
+        "keptModes": [
+          "Email reply"
+        ],
+        "profileModes": [
+          "mode",
+          "cleanUp"
+        ]
+      }
+    },
+    {
+      "name": "WO-135: an imported profile naming a mode the file doesn't bring falls back to the clean-up",
+      "platform": "Windows",
+      "file": {
+        "format": "OpenTypeless settings",
+        "version": 1,
+        "platform": "Windows",
+        "settings": {
+          "customModes": [
+            {
+              "id": "mode-email",
+              "name": "Email reply",
+              "instruction": "Turn what I said into a reply email.",
+              "isOn": true
+            }
+          ],
+          "appProfiles": [
+            {
+              "id": "P1",
+              "app": "olk.exe",
+              "name": "Outlook",
+              "modeID": "mode-gone"
+            }
+          ]
+        }
+      },
+      "expected": {
+        "values": [
+          "appProfiles",
+          "customModes"
+        ],
+        "skipped": [],
+        "otherPlatform": false,
+        "keptModes": [
+          "Email reply"
+        ],
+        "profileModes": [
+          "deleted"
+        ]
+      }
     }
   ]
 }

@@ -135,14 +135,14 @@ public final class WriteQueue: @unchecked Sendable {
         return item
     }
 
-    /// Outside the lock: writes one item taken by `takeNext`, reports a failure, and ends the write.
+    /// Outside the lock: writes one item taken by `takeNext`, reports a failure, and ends the write. Nothing for no item
+    /// (`takeNext` then marked nothing in flight).
     private func writeOne(_ item: (url: URL, data: Data)?) {
-        if let item {
-            do {
-                try write(item.url, item.data)
-            } catch {
-                onFailure(item.url, error)
-            }
+        guard let item else { return }
+        do {
+            try write(item.url, item.data)
+        } catch {
+            onFailure(item.url, error)
         }
         condition.lock()
         inFlight = nil

@@ -931,7 +931,10 @@ public sealed class OnboardingWindow : Window
         var panel = StepPanel(Space.XXL);
         // WO-113: the three cards take more of the window than the other steps' 44 a side, so a German or French line
         // under a gesture isn't wrapped into four lines of a 146-wide column (squeezed.txt); the step's text width too.
-        panel.Padding = new Thickness(Space.L, 0, Space.L, 0);
+        // WO-119: Space.S a side. Windows' client area is 624 against macOS' 640, so at Space.L the cards were 192 and their
+        // text 166, where French's first line needs about 169 to take 3 lines; at Space.S they're 197 and the text 171, as
+        // on macOS (about 173).
+        panel.Padding = new Thickness(Space.S, 0, Space.S, 0);
         var header = Header(L("一切就绪", "You're all set"),
             L($"OpenTypeless 在系统托盘里待命。在任何应用里按住 {_settings.Hotkey.DisplayName} 就能听写。",
               $"OpenTypeless waits in the system tray. Hold {_settings.Hotkey.DisplayName} in any app to dictate."));
@@ -1007,7 +1010,9 @@ public sealed class OnboardingWindow : Window
             Content = label,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // The template's own foregrounds are the accent text ramp (rest, pointer over, pressed); the label inherits them.
+        // WO-119: the app's accent is ink, so the template's own accent text ramp drew the link in the body's ink (RGB
+        // 35,35,38, the same as "Ask" beside it). The link takes the system's link colour instead; the label inherits it.
+        LinkColours(link);
         link.PointerEntered += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.Underline;
         link.PointerExited += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
         link.PointerCaptureLost += (_, _) => label.TextDecorations = global::Windows.UI.Text.TextDecorations.None;
@@ -1025,10 +1030,71 @@ public sealed class OnboardingWindow : Window
     }
 
     /// <summary>
-    /// One gesture of the dictation key, on a card about 190 × 120: the key as it's used, its name, a line under it. The
-    /// name and the line are centred across the card's whole width, not shrunk to their widest line, so each block is
-    /// as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured 140, its widest line, and was
-    /// listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
+    /// Gives <paramref name="link"/> the system's link colour, as macOS' <c>.link</c> (WO-119): WinUI's
+    /// AccentTextFillColorPrimaryBrush ramp (rest, pointer over, pressed), worked out from the system's own accent, as
+    /// WinUI's default dictionaries do (Dark2, Dark3, Dark1 in light; Light3, Light3, Light2 in dark), because the app's
+    /// dictionaries set that ramp to ink. An accent with no colour in it (a grey one) would still read as body text, so
+    /// it falls back to Windows' default blue. Set per theme, so it follows a theme change; high contrast keeps the
+    /// template's system colours.
+    /// </summary>
+    private static void LinkColours(HyperlinkButton link)
+    {
+        if (Brand.HighContrast) return;
+        global::Windows.UI.Color[] ramp;
+        try
+        {
+            var system = new global::Windows.UI.ViewManagement.UISettings();
+            ramp =
+            [
+                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark1),
+                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark2),
+                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentDark3),
+                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight2),
+                system.GetColorValue(global::Windows.UI.ViewManagement.UIColorType.AccentLight3),
+            ];
+        }
+        catch (Exception)
+        {
+            ramp = [];
+        }
+        if (ramp.Length != 5 || !ramp.All(HasColour)) ramp = DefaultLinkRamp;
+        // [0] Dark1, [1] Dark2, [2] Dark3, [3] Light2, [4] Light3.
+        (string Theme, global::Windows.UI.Color Normal, global::Windows.UI.Color Over, global::Windows.UI.Color Pressed)[] themes =
+        [
+            ("Light", ramp[1], ramp[2], ramp[0]),
+            ("Dark", ramp[4], ramp[4], ramp[3]),
+        ];
+        foreach (var theme in themes)
+        {
+            var brushes = new ResourceDictionary
+            {
+                ["HyperlinkButtonForeground"] = new SolidColorBrush(theme.Normal),
+                ["HyperlinkButtonForegroundPointerOver"] = new SolidColorBrush(theme.Over),
+                ["HyperlinkButtonForegroundPressed"] = new SolidColorBrush(theme.Pressed),
+            };
+            link.Resources.ThemeDictionaries[theme.Theme] = brushes;
+        }
+    }
+
+    /// <summary>Windows' default accent ramp (#0078D4): Dark1, Dark2, Dark3, Light2, Light3.</summary>
+    private static readonly global::Windows.UI.Color[] DefaultLinkRamp =
+    [
+        global::Windows.UI.Color.FromArgb(255, 0x00, 0x5A, 0x9E),
+        global::Windows.UI.Color.FromArgb(255, 0x00, 0x42, 0x75),
+        global::Windows.UI.Color.FromArgb(255, 0x00, 0x26, 0x42),
+        global::Windows.UI.Color.FromArgb(255, 0x76, 0xB9, 0xED),
+        global::Windows.UI.Color.FromArgb(255, 0xA6, 0xD8, 0xFF),
+    ];
+
+    /// <summary>Whether <paramref name="colour"/> has some colour in it: its channels at least 24 apart.</summary>
+    private static bool HasColour(global::Windows.UI.Color colour) =>
+        Math.Max(colour.R, Math.Max(colour.G, colour.B)) - Math.Min(colour.R, Math.Min(colour.G, colour.B)) >= 24;
+
+    /// <summary>
+    /// One gesture of the dictation key, on a card about 197 × 120: the key as it's used, its name, a line under it. The
+    /// name and the line are centred across the card's whole width less Space.M a side (WO-119), not shrunk to their
+    /// widest line, so each block is as wide as the column it wraps in (3.17.0: a French line wrapped at 166 measured
+    /// 140, its widest line, and was listed in squeezed.txt). The same as macOS' <c>GestureCard</c>.
     /// </summary>
     private static Border GestureCard(FrameworkElement key, string title, string detail)
     {
@@ -1051,6 +1117,16 @@ public sealed class OnboardingWindow : Window
         });
         card.MinHeight = 120;
         card.VerticalAlignment = VerticalAlignment.Stretch;
+        // WO-119: a stretched TextBlock still measures, and is listed in squeezed.txt, as wide as its widest line. So the
+        // name and the line are given the card's width less its border and Space.M a side: they wrap there, and the
+        // centring is across that whole width. The card's width comes from its grid column, never from the text, so
+        // setting the text's width can't loop.
+        card.SizeChanged += (_, e) =>
+        {
+            var column = Math.Max(0, Math.Floor(e.NewSize.Width - card.BorderThickness.Left - card.BorderThickness.Right - 2 * Space.M));
+            if (Math.Abs(name.Width - column) > 0.5 || double.IsNaN(name.Width)) name.Width = column;
+            if (Math.Abs(line.Width - column) > 0.5 || double.IsNaN(line.Width)) line.Width = column;
+        };
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(card, $"{title}. {detail}");
         return card;
     }

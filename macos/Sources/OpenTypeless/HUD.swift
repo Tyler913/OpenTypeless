@@ -724,9 +724,10 @@ private struct SendButton: View {
                         .padding(1)
                         .opacity(bar.shown > 0 ? 1 : 0)
                 } else if let finishing {
+                    // In the level bars' colour (WO-122: the recording state's accent), 2 wide, in both themes.
                     Circle()
                         .trim(from: 0, to: finishing)
-                        .stroke(Brand.ink, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                        .stroke(Color.primary.opacity(0.9), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(1)
                 }

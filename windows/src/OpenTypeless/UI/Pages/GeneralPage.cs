@@ -189,7 +189,7 @@ public sealed class GeneralPage : PageBase
         {
             Glyph = Glyphs.Timer, Title = L("单次最长录音", "Maximum recording"),
             Help = L("到时间会自动结束并处理", "Stops and processes automatically at the limit"),
-            Trailing = Sheet.NumberField(minutes, L("分钟", "min"), NumberWidth),
+            Trailing = Sheet.NumberField(minutes, L("分钟", "min"), MinutesWidth()),
         });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(minutes, L("单次最长录音", "Maximum recording"));
 
@@ -569,10 +569,26 @@ public sealed class GeneralPage : PageBase
     private const double MicrophonePickerMaxWidth = 260;
 
     /// <summary>
-    /// The number fields' width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
-    /// and the stepper, so Maximum recording's and Typing speed's fields share their left edge in every language.
+    /// Typing speed's field width at least (<see cref="Sheet.NumberField"/>): three digits, the longest unit ("Wörter/Min.")
+    /// and the stepper, the same in every language. Maximum recording's is narrower (<see cref="MinutesWidth"/>).
     /// </summary>
     private const double NumberWidth = 140;
+
+    /// <summary>
+    /// Maximum recording's field (WO-121): as wide as "999" and the widest language's unit ("分钟", "Min.", "мин"…) with
+    /// the field's padding and its stepper, on the 4-px grid, so it's the same compact field in every language, as
+    /// macOS' (about 90, against the 140 it shared with Typing speed, whose unit "Wörter/Min." needs it). Measured in the
+    /// row title's font, the number's and the unit's. The units are strings.json's "min", which the app can't read.
+    /// </summary>
+    private static double MinutesWidth()
+    {
+        var face = Ui.Text("", TextRole.RowTitle);
+        string[] units = ["分钟", "min", "分", "분", "мин", "Min."];
+        var unit = units.Max(u => TextFit.Width(face, u));
+        // The text field's left padding, the number, the unit's margins, the unit, the stepper, the field's right padding.
+        var width = Space.S + TextFit.Width(face, "999") + 2 * Space.XS + unit + IconSize.Medium + Space.XS;
+        return Math.Ceiling(width / Space.XS) * Space.XS + Space.XS;
+    }
 
     /// <summary>The platform a settings file says it was written on.</summary>
     private const string SettingsFilePlatform = "Windows";

@@ -1059,7 +1059,7 @@ public sealed class OnboardingWindow : Window
         }
         if (ramp.Length != 5 || !ramp.All(HasColour)) ramp = DefaultLinkRamp;
         // [0] Dark1, [1] Dark2, [2] Dark3, [3] Light2, [4] Light3.
-        (string Theme, global::Windows.UI.Color Rest, global::Windows.UI.Color Over, global::Windows.UI.Color Pressed)[] themes =
+        (string Theme, global::Windows.UI.Color Normal, global::Windows.UI.Color Over, global::Windows.UI.Color Pressed)[] themes =
         [
             ("Light", ramp[1], ramp[2], ramp[0]),
             ("Dark", ramp[4], ramp[4], ramp[3]),
@@ -1068,7 +1068,7 @@ public sealed class OnboardingWindow : Window
         {
             var brushes = new ResourceDictionary
             {
-                ["HyperlinkButtonForeground"] = new SolidColorBrush(theme.Rest),
+                ["HyperlinkButtonForeground"] = new SolidColorBrush(theme.Normal),
                 ["HyperlinkButtonForegroundPointerOver"] = new SolidColorBrush(theme.Over),
                 ["HyperlinkButtonForegroundPressed"] = new SolidColorBrush(theme.Pressed),
             };

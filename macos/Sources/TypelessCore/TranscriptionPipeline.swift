@@ -161,6 +161,8 @@ public final class TranscriptionPipeline: @unchecked Sendable {
     private var tailIndex: Int?
     /// Which route answered each chunk that was transcribed (true: the backup).
     private var answeredByBackup: [Int: Bool] = [:]
+    /// Where each chunk cut so far is in the recording, in seconds, by its index (WO-153).
+    private var positions: [Int: (start: Double, end: Double)] = [:]
 
     /// How long the speaker has to be quiet before the audio so far is transcribed ahead of time.
     public static let pauseSeconds = 0.3
@@ -275,6 +277,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         lock.lock()
         guard !finished, !cancelled else { lock.unlock(); return }
         let ready = chunker.append(samples)
+        for chunk in ready { notePosition(chunk) }
         var speculationChanged = false
         if speculate {
             let before = speculation
@@ -299,6 +302,7 @@ public final class TranscriptionPipeline: @unchecked Sendable {
             finished = true
             let tail = chunker.finish()
             tailIndex = tail?.index
+            if let tail { notePosition(tail) }
             guard let speculation else { return (tail, false) }
             self.speculation = nil
             // Only silence since the pause (the key's click aside): the speculative answer is the tail's.
@@ -340,6 +344,19 @@ public final class TranscriptionPipeline: @unchecked Sendable {
         lock.unlock()
         running.forEach { $0.cancel() }
         speculative?.cancel()
+    }
+
+    /// Where each chunk cut so far is in the recording: its start and end in seconds, by its index, as the chunker cut it
+    /// (before any silence is trimmed off what's sent). A file's subtitles are timed by them (WO-153). Positions only:
+    /// nothing about the audio changes.
+    public func chunkTimes() -> [Int: (start: Double, end: Double)] {
+        lock.withLock { positions }
+    }
+
+    /// Notes where `chunk` is in the recording. Under the lock.
+    private func notePosition(_ chunk: AudioChunk) {
+        positions[chunk.index] = (start: chunk.startTime,
+                                  end: AudioFormat.seconds(forSampleCount: chunk.startSample + chunk.samples.count))
     }
 
     /// Per-chunk transcripts so far (for saving progress / history).

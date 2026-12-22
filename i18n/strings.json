@@ -10087,5 +10087,41 @@
     "ru": "Дождитесь окончания повторной обработки",
     "fr": "Attendez la fin de la reprise",
     "de": "Warte, bis die Neubearbeitung fertig ist"
+  },
+  "Export subtitles": {
+    "ja": "字幕を書き出す",
+    "ko": "자막 내보내기",
+    "es": "Exportar subtítulos",
+    "pt": "Exportar legendas",
+    "ru": "Экспорт субтитров",
+    "fr": "Exporter les sous-titres",
+    "de": "Untertitel exportieren"
+  },
+  "From the transcript": {
+    "ja": "文字起こしの原文から",
+    "ko": "원본 변환 텍스트에서",
+    "es": "De la transcripción",
+    "pt": "Da transcrição",
+    "ru": "Из расшифровки",
+    "fr": "À partir de la transcription",
+    "de": "Aus dem Transkript"
+  },
+  "Re-transcribe this file to export subtitles": {
+    "ja": "字幕を書き出すには、このファイルをもう一度文字起こししてください",
+    "ko": "자막을 내보내려면 이 파일을 다시 변환하세요",
+    "es": "Vuelve a transcribir este archivo para exportar subtítulos",
+    "pt": "Transcreva este arquivo de novo para exportar legendas",
+    "ru": "Распознайте этот файл заново, чтобы экспортировать субтитры",
+    "fr": "Retranscrivez ce fichier pour exporter les sous-titres",
+    "de": "Transkribiere diese Datei neu, um Untertitel zu exportieren"
+  },
+  "Couldn't export the subtitles": {
+    "ja": "字幕を書き出せませんでした",
+    "ko": "자막을 내보낼 수 없습니다",
+    "es": "No se pudieron exportar los subtítulos",
+    "pt": "Não foi possível exportar as legendas",
+    "ru": "Не удалось экспортировать субтитры",
+    "fr": "Impossible d’exporter les sous-titres",
+    "de": "Untertitel konnten nicht exportiert werden"
   }
 }

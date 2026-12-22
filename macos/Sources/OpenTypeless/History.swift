@@ -31,6 +31,9 @@ struct DictationRecord: Codable, Identifiable, Equatable {
     /// How the recording was cut into those chunks (`Chunker.layout`; nil before it was saved): a retry that cuts it
     /// differently can't reuse them by index.
     var chunkLayout: Int?
+    /// Where each chunk is in a transcribed file's recording (WO-153), so its transcript can be exported as subtitles; nil
+    /// for a dictation, and for a file transcribed before 3.21.0 (re-transcribing it gives it them).
+    var chunkTimes: [ChunkTime]?
     /// The language hint those chunks were transcribed with ("" auto-detect; nil before it was saved): a retry with
     /// another one sends them again (see `DictationSettings.reusesTranscripts`).
     var chunkLanguage: String?

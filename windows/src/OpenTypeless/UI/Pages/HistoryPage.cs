@@ -2755,7 +2755,9 @@ public sealed class HistoryPage : PageBase
         // A transcribed file: As a mode › only (WO-145), while one of the speaker's modes is on.
         var fileModes = !active && !redoes && RedoMenu.AppliesAsMode(record)
             ? RedoMenu.ModeItems(record, _controller).ToList() : [];
-        if (redoes || fileModes.Count > 0 || record.HasAudio)
+        // A transcribed file's subtitles (WO-153), from its transcript, timed by its chunks.
+        var subtitles = !active && RedoMenu.OffersSubtitles(record);
+        if (redoes || fileModes.Count > 0 || subtitles || record.HasAudio)
         {
             // More (⋯, round 9b): Clean up again › and Translate into › (they copy the result), then showing the recording
             // in File Explorer and saving a copy of it, as on macOS. An icon in both tiers; a check for a moment once the
@@ -2771,7 +2773,11 @@ public sealed class HistoryPage : PageBase
                 foreach (var item in RedoMenu.Items(record, _controller)) menu.Items.Add(item);
             }
             foreach (var item in fileModes) menu.Items.Add(item);
-            if ((redoes || fileModes.Count > 0) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
+            if (subtitles)
+            {
+                foreach (var item in RedoMenu.SubtitleItems(record, format => _ = ExportSubtitles(record, format))) menu.Items.Add(item);
+            }
+            if ((redoes || fileModes.Count > 0 || subtitles) && record.HasAudio) menu.Items.Add(new MenuFlyoutSeparator());
             if (record.HasAudio)
             {
                 var reveal = new MenuFlyoutItem { Text = L("在文件资源管理器中显示录音", "Show recording in File Explorer") };
@@ -3100,6 +3106,23 @@ public sealed class HistoryPage : PageBase
     }
 
     private static void RevealRecording(DictationRecord record) => Process.Start("explorer.exe", $"/select,\"{record.AudioPath}\"");
+
+    /// <summary>
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the UI thread. UTF-8 with no BOM.
+    /// </summary>
+    private async Task ExportSubtitles(DictationRecord record, Subtitles.Format format)
+    {
+        var times = record.ChunkTimes ?? new List<ChunkTime>();
+        var texts = new Dictionary<int, string>(record.ChunkTexts);
+        await Exports.Save(this, _window.Hwnd, Subtitles.FileStem(record.SourceName), format == Subtitles.Format.Srt ? "SRT" : "WebVTT",
+                           Subtitles.Extension(format), () =>
+                           {
+                               var cues = Subtitles.Cues(times, texts);
+                               return new System.Text.UTF8Encoding(false).GetBytes(format == Subtitles.Format.Srt ? Subtitles.Srt(cues) : Subtitles.Vtt(cues));
+                           },
+                           L("无法导出字幕", "Couldn't export the subtitles"));
+    }
 
     /// <summary>Copies the recording (16 kHz mono WAV) to where the user chooses; <paramref name="showSaved"/> shows a check for a moment.</summary>
     private async Task SaveRecording(DictationRecord record, Action<bool> showSaved)

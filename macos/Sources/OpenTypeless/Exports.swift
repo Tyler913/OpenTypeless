@@ -173,6 +173,14 @@ enum Exports {
     private static var gone: String { L("文件已经不在了。", "The file is no longer there.") }
 }
 
+extension Exports {
+    /// The type the save dialog offers for subtitles (WO-153): the system's for .srt or .vtt, or one it makes for the
+    /// extension, so the dialog keeps it.
+    static func subtitleType(_ format: Subtitles.Format) -> UTType {
+        UTType(filenameExtension: format.fileExtension) ?? .plainText
+    }
+}
+
 extension HistoryExport.Format {
     var contentType: UTType {
         switch self {

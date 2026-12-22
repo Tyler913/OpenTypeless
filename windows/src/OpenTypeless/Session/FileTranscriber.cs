@@ -289,6 +289,8 @@ public sealed class FileTranscriber
         var earlier = CurrentVersion(record);
         record.ChunkTexts = pipeline.CompletedTranscripts();
         record.RawText = raw;
+        // Where each chunk is in the recording, for its subtitles (WO-153): this transcript's, replacing an earlier run's.
+        record.ChunkTimes = Subtitles.Times(pipeline.ChunkTimes());
         // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
         // file's own again, its chip no longer the mode's. The text it had is its newest earlier version.
         record.PolishedText = null;

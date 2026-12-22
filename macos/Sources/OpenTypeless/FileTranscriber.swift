@@ -289,6 +289,8 @@ final class FileTranscriber: ObservableObject {
         let earlier = Self.currentVersion(of: record, settings: settings)
         record.chunkTexts = pipeline.completedTranscripts()
         record.rawText = raw
+        // Where each chunk is in the recording, for its subtitles (WO-153): this transcript's, replacing an earlier run's.
+        record.chunkTimes = Subtitles.times(pipeline.chunkTimes())
         // A new transcript supersedes the clean-up of an earlier run, and a mode's rewrite of it (WO-145): the entry is the
         // file's own again, its chip no longer the mode's. The text it had is its newest earlier version.
         record.polishedText = nil

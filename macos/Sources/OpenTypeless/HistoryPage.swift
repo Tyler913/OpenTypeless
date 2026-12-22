@@ -1082,6 +1082,8 @@ private struct HistoryDetail: View {
     @State private var savingRecording = false
     @State private var savedRecording = false
     @State private var saveFailure: String?
+    /// Why the subtitles couldn't be saved (WO-153), shown in an alert.
+    @State private var subtitleFailure: String?
     /// A long comparison's place, for the bar's "‹ 2 of 5 ›" (WO-93). Held, not observed: the bar's own view observes it.
     @State private var navigation = ChangeNavigation()
 
@@ -1294,6 +1296,11 @@ private struct HistoryDetail: View {
         } message: {
             Text(saveFailure ?? "")
         }
+        .alert(L("无法导出字幕", "Couldn't export the subtitles"), isPresented: Binding(get: { subtitleFailure != nil }, set: { if !$0 { subtitleFailure = nil } })) {
+            Button(L("好", "OK")) {}
+        } message: {
+            Text(subtitleFailure ?? "")
+        }
     }
 
     /// The action bar: "‹ 2 of 5 ›" while a long comparison shows, the actions, a divider and Delete, centred under the
@@ -1396,8 +1403,24 @@ private struct HistoryDetail: View {
                 // A transcribed file: As a mode › only (WO-145).
                 RedoModeChoices(record: record, controller: controller)
             }
+            if RedoMenu.offersSubtitles(record) {
+                // A transcribed file's subtitles (WO-153), from its transcript, timed by its chunks.
+                Menu(L("导出字幕", "Export subtitles")) {
+                    Section(L("来自转写原文", "From the transcript")) {
+                        Button("SRT…") { exportSubtitles(.srt) }
+                        Button("VTT…") { exportSubtitles(.vtt) }
+                    }
+                }
+                .disabled(!RedoMenu.exportsSubtitles(record))
+                // A file transcribed before 3.21.0 kept no times: this says how to get them.
+                if !RedoMenu.exportsSubtitles(record) {
+                    Button(L("重新转写这个文件后才能导出字幕", "Re-transcribe this file to export subtitles")) {}
+                        .disabled(true)
+                }
+            }
             if record.hasAudio && (RedoMenu.applies(to: record)
-                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))) {
+                || (RedoMenu.appliesAsMode(to: record) && AppSettings.shared.customModes.contains(where: \.isOn))
+                || RedoMenu.offersSubtitles(record)) {
                 Divider()
             }
             if record.hasAudio {
@@ -1442,6 +1465,23 @@ private struct HistoryDetail: View {
 
     private func revealRecording() {
         NSWorkspace.shared.activateFileViewerSelecting([record.audioURL])
+    }
+
+    /// Saves a transcribed file's subtitles where the user chooses (WO-153), under the file's own name: cues from its
+    /// transcript, never a mode's rewrite, timed by its chunks, made and written off the main thread.
+    private func exportSubtitles(_ format: Subtitles.Format) {
+        let times = record.chunkTimes ?? []
+        let texts = record.chunkTexts
+        let name = Exports.fileName(Subtitles.fileStem(record.sourceName), extension: format.fileExtension)
+        Exports.chooseDestination(name: name, type: Exports.subtitleType(format)) { url in
+            Task {
+                let failure = await Exports.write(to: url) {
+                    let cues = Subtitles.cues(chunks: times, texts: texts)
+                    return Data((format == .srt ? Subtitles.srt(cues) : Subtitles.vtt(cues)).utf8)
+                }
+                if let failure { subtitleFailure = failure }
+            }
+        }
     }
 
     /// Copies the recording (16 kHz mono WAV) to where the user chooses.
@@ -2522,7 +2562,19 @@ enum RedoMenu {
     /// As a mode › while one of the speaker's modes is on (`modesOn`), or the recording's items. Never an empty menu: a
     /// file with no saved audio while no mode is on has none. As Windows' (`fileModes.Count > 0 || HasAudio`).
     static func showsMore(_ record: DictationRecord, modesOn: Bool) -> Bool {
-        applies(to: record) || (appliesAsMode(to: record) && modesOn) || record.hasAudio
+        applies(to: record) || (appliesAsMode(to: record) && modesOn) || offersSubtitles(record) || record.hasAudio
+    }
+
+    /// Whether a transcribed file's More menu has Export subtitles › (WO-153): one that finished with a transcript and
+    /// kept where its chunks are (`chunkTimes`). The cues come from the transcript, never from a mode's rewrite.
+    static func exportsSubtitles(_ record: DictationRecord) -> Bool {
+        appliesAsMode(to: record) && !(record.chunkTimes ?? []).isEmpty
+    }
+
+    /// Whether the More menu shows Export subtitles ›: enabled when `exportsSubtitles`; dimmed, with "Re-transcribe this
+    /// file to export subtitles" under it, for a file transcribed before 3.21.0 whose recording is still there.
+    static func offersSubtitles(_ record: DictationRecord) -> Bool {
+        exportsSubtitles(record) || (appliesAsMode(to: record) && record.hasAudio)
     }
 
     /// A transcribed file that finished with a transcript (WO-145): its More menu has As a mode › only.

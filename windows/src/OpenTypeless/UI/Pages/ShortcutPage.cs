@@ -280,6 +280,9 @@ public sealed class ShortcutPage : PageBase
         if (fold != null)
         {
             fold.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            // Translate's fold is kept across renders (TranslationSection.Fold): it leaves the last render's row first, as
+            // a XAML element has one parent and adding it to a second throws (0x800F1000, a crash at the first re-render).
+            if (fold.Parent is Panel previous) previous.Children.Remove(fold);
             holder.Children.Add(fold);
             _foldPanels[mode] = fold;
         }

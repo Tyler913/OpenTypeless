@@ -20,13 +20,16 @@ enum UISnapshots {
     /// page doesn't look up running apps or icons, which can stall on a CI machine).
     nonisolated(unsafe) static var active = false
 
-    /// The profiles the Apps page shows in the snapshots, instead of the saved ones.
-    static let sampleAppProfiles = [
-        AppProfile(id: "sample-slack", app: "com.tinyspeck.slackmacgap", name: "Slack", pressEnter: true),
-        AppProfile(id: "sample-mail", app: "com.apple.mail", name: "Mail", instructions: "Use a more formal tone",
-                   strength: .standard, language: "en"),
-        AppProfile(id: "sample-terminal", app: "com.apple.Terminal", name: "Terminal", strength: .off),
-    ]
+    /// The profiles the Apps page shows in the snapshots, instead of the saved ones. WO-135: in the seeded scenarios, which
+    /// have the sample modes, Mail runs Email reply, so its summary names the mode.
+    static var sampleAppProfiles: [AppProfile] {
+        [
+            AppProfile(id: "sample-slack", app: "com.tinyspeck.slackmacgap", name: "Slack", pressEnter: true),
+            AppProfile(id: "sample-mail", app: "com.apple.mail", name: "Mail", instructions: "Use a more formal tone",
+                       strength: .standard, language: "en", modeID: seededRun && !live ? sampleModes[0].id : nil),
+            AppProfile(id: "sample-terminal", app: "com.apple.Terminal", name: "Terminal", strength: .off),
+        ]
+    }
 
     static func run(outputDirectory: String) throws {
         active = true

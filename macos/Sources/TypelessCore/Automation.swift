@@ -46,7 +46,8 @@ public enum AppLink: Equatable, Sendable {
     }
 
     /// The link read from `link` ("opentypeless://redo-last?cleanup=light"); nil for another scheme, an action this
-    /// version doesn't know, or a redo that says neither how to clean up nor what to translate into (or says both).
+    /// version doesn't know, or a redo that says none of how to clean up, what to translate into and which of the speaker's
+    /// modes to run (or says more than one).
     /// The action and the names of its parameters are read without regard to case.
     public init?(_ link: String) {
         guard let parts = Self.split(link) else { return nil }
@@ -61,14 +62,19 @@ public enum AppLink: Equatable, Sendable {
         case "scratchpad": self = .scratchpad
         case "settings": self = .settings
         case "redo-last":
-            switch (query["cleanup"], query["translate"]) {
-            case let (level?, nil):
+            switch (query["cleanup"], query["translate"], query["mode"]) {
+            case let (level?, nil, nil):
                 guard let strength = PolishStrength(rawValue: level.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
                 else { return nil }
                 self = .redoLast(.cleanUp(strength))
-            case let (nil, language?):
+            case let (nil, language?, nil):
                 guard let target = TranslationTarget(language) else { return nil }
                 self = .redoLast(.translate(target))
+            case let (nil, nil, mode?):
+                // One of the speaker's own modes (WO-136), by its ID or its name (see `RedoChoice.customMode`).
+                let key = mode.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !key.isEmpty else { return nil }
+                self = .redoLast(.mode(key))
             default:
                 return nil
             }
@@ -124,10 +130,31 @@ public enum AppLink: Equatable, Sendable {
 }
 
 /// How "Redo last dictation" makes the new text from the transcript it kept: cleaned up at another strength (`.off` is
-/// the transcript as it was heard), or translated.
+/// the transcript as it was heard), translated, or run through one of the speaker's own modes.
 public enum RedoChoice: Equatable, Sendable {
     case cleanUp(PolishStrength)
     case translate(TranslationTarget)
+    /// One of the speaker's own modes (WO-136): its `CustomMode.id` from History's menu, or its ID or name from a link
+    /// (`redo-last?mode=Email+reply`). The record's raw transcript goes through the mode's own request
+    /// (`CustomModePrompt`), billed as a clean-up.
+    case mode(String)
+
+    /// The mode a `.mode` choice names among `modes`: the one with that ID, else the one with that name (trimmed, whatever
+    /// the case of its letters), while it's on; nil for any other choice, or when no such mode is on.
+    public func customMode(in modes: [CustomMode]) -> CustomMode? {
+        guard case let .mode(key) = self else { return nil }
+        let on = modes.filter(\.isOn)
+        if let byID = on.first(where: { $0.id == key }) { return byID }
+        let name = CustomModes.trimmedName(key).lowercased()
+        guard !name.isEmpty else { return nil }
+        return on.first { CustomModes.trimmedName($0.name).lowercased() == name }
+    }
+
+    /// The ID of the mode a `.mode` choice names; nil for any other choice.
+    public var modeKey: String? {
+        if case let .mode(key) = self { return key }
+        return nil
+    }
 
     /// Whether it needs the clean-up model (a request, which costs): everything but the plain transcript.
     public var usesCleanUpModel: Bool { self != .cleanUp(.off) }

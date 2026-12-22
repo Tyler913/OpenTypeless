@@ -151,8 +151,9 @@ public sealed partial class SessionController
     }
 
     /// <summary>
-    /// Cleans up <paramref name="saved"/>'s transcript again at another strength (Off: the transcript as it was said), or
-    /// translates it, with the settings it was dictated with (its app profile's, while that still exists). The result
+    /// Cleans up <paramref name="saved"/>'s transcript again at another strength (Off: the transcript as it was said),
+    /// translates it, or runs it through one of the speaker's own modes (WO-136, the mode's own request as a dictation in it
+    /// sends), with the settings it was dictated with (its app profile's, while that still exists). The result
     /// replaces the entry's text in History and goes to the clipboard: never pasted, since the place it went may have
     /// moved on. Only the clean-up request is sent (and counted); the recording isn't transcribed again.
     /// </summary>
@@ -167,6 +168,11 @@ public sealed partial class SessionController
         if (choice.UsesCleanUpModel && (_settings.PolishEndpoint == null || !_settings.IsConfigured(_settings.PolishProvider)))
         {
             Hud.Show(new HudPhase.Error(L("先在设置里选一个整理模型", "Choose a clean-up model in Settings first")), 3);
+            return;
+        }
+        if (choice is RedoChoice.Mode && choice.CustomModeIn(_settings.CustomModes) is null)
+        {
+            Hud.Show(new HudPhase.Error(RedoModeGone), 3);
             return;
         }
         Redoing = true;
@@ -190,12 +196,22 @@ public sealed partial class SessionController
         }
     }
 
+    /// <summary>A redo as a mode that's been deleted or switched off since it was chosen.</summary>
+    private static string RedoModeGone => L("这个模式已删除或已关闭，记录没有改动", "That mode was deleted or is off — the entry is unchanged");
+
     private async Task RunRedo(DictationRecord saved, RedoChoice choice)
     {
         var layout = LaidOutTranscript(saved.RawText);
         var dictation = _settings.DictationSettingsForProfile(saved.ProfileId, saved.Recommendation);
         var text = layout.Body;
         SegmentedPolishResult? result = null;
+        // As a mode (WO-136): the one chosen, read again now. Its instruction is sent, never logged.
+        var redoMode = choice.CustomModeIn(_settings.CustomModes);
+        if (choice is RedoChoice.Mode && redoMode is null)
+        {
+            ShowRedoNotice(new HudPhase.Error(RedoModeGone));
+            return;
+        }
         if (choice.UsesCleanUpModel)
         {
             if (State == SessionPhase.Idle)
@@ -211,6 +227,7 @@ public sealed partial class SessionController
                                                                CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
                     RedoChoice.Translate translate => await Polish(layout.Body, dictation, translate.Target, null, null, null,
                                                                    CancellationToken.None, dictatedLineBreaks: layout.DictatedBreaks),
+                    RedoChoice.Mode when redoMode != null => await CustomAnswer(layout.Body, redoMode, dictation, null, CancellationToken.None),
                     _ => null,
                 };
             }
@@ -230,26 +247,42 @@ public sealed partial class SessionController
             if (result.Fallbacks.Count >= result.Parts.Count)
             {
                 _history.Update(record);
-                ShowRedoNotice(new HudPhase.Error(choice is RedoChoice.Translate
-                    ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
-                    : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));
+                var modeName = redoMode?.Name ?? "";
+                ShowRedoNotice(new HudPhase.Error(redoMode != null
+                    ? L($"未能运行“{modeName}”，记录没有改动", $"Couldn't run “{modeName}” — the entry is unchanged")
+                    : choice is RedoChoice.Translate
+                        ? L("未能翻译，记录没有改动", "Couldn't translate — the entry is unchanged")
+                        : L("未能整理，记录没有改动", "Couldn't clean up — the entry is unchanged")));
                 return;
             }
             text = result.Text;
         }
+        // The text it had, kept as its earlier version (WO-136), as every redo keeps it.
+        var earlier = record.OutputText;
         // The vocabulary's pairs, as a dictation puts them in (see PolishAndDeliver).
         var written = text;
         text = VocabularyEntry.Replace(text, _settings.VocabularyReplacements).Text;
         record.PolishedText = choice is RedoChoice.CleanUp { Strength: PolishStrength.Off } ? null : layout.Around(text);
         record.Translation = choice.TranslatesInto;
-        // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
-        record.CustomModeName = null;
-        record.CustomModeId = null;
+        if (redoMode != null)
+        {
+            // Redone as a mode (WO-136), it's that mode's now: its chip shows, and a retry runs it again.
+            record.Mode = CustomModes.RecordMode;
+            record.CustomModeName = redoMode.Name;
+            record.CustomModeId = redoMode.Id;
+        }
+        else
+        {
+            // Redone as a clean-up or a translation, it's no longer the custom mode's (WO-124).
+            record.CustomModeName = null;
+            record.CustomModeId = null;
+        }
         record.Status = DictationStatus.Done;
         record.Error = null;
         // Copied, so a {cursor} has nowhere to go; the clipboard is read before the copy replaces it.
         var expanded = SnippetExpander.Expand(text, _settings.Snippets, SnippetVariablesNow()).Text;
         record.InsertedText = expanded == (record.PolishedText == null ? written : text) ? null : layout.Around(expanded);
+        if (!string.Equals(earlier, record.OutputText, StringComparison.Ordinal)) record.RedoneFrom = earlier;
         _history.Update(record);
         TextInserter.CopyToClipboard(expanded);
         Note($"redo {saved.Id} → copied");

@@ -31,9 +31,32 @@ public class AutomationTests
         var redo = value["redo"]!;
         if (redo["cleanUp"]?.GetValue<string>() is { } level)
             return new AppLink.RedoLast(new RedoChoice.CleanUp(PolishStrengths.From(level) ?? throw new InvalidOperationException(level)));
+        if (redo["mode"]?.GetValue<string>() is { } mode) return new AppLink.RedoLast(new RedoChoice.Mode(mode));
         var language = redo["translate"]!.GetValue<string>();
         return new AppLink.RedoLast(new RedoChoice.Translate(TranslationTarget.From(language)!));
     }
+
+    /// <summary>WO-136: the mode a redo's choice runs, by ID or by name, only while it's on.</summary>
+    [Fact]
+    public void RedoModeLookupMatchesSharedCases()
+    {
+        var section = JsonNode.Parse(File.ReadAllText(Path.Combine(TestData(), "app-link-cases.json")))!["modeLookup"]!;
+        var modes = section["modes"]!.AsArray().Select(m => new CustomMode((string)m!["id"]!, (string)m["name"]!,
+            (string)m["instruction"]!, (bool)m["isOn"]!)).ToList();
+        var cases = section["cases"]!.AsArray();
+        Assert.True(cases.Count >= 6);
+        foreach (var item in cases)
+        {
+            RedoChoice choice = new RedoChoice.Mode((string)item!["key"]!);
+            Assert.True(choice.CustomModeIn(modes)?.Id == (string?)item["expected"], (string)item["name"]!);
+            Assert.True(choice.UsesCleanUpModel);
+            Assert.Null(choice.TranslatesInto);
+        }
+        Assert.Null(new RedoChoice.CleanUp(PolishStrength.Light).CustomModeIn(modes));
+    }
+
+    private static string TestData([CallerFilePath] string source = "") =>
+        Path.Combine(Path.GetDirectoryName(source)!, "..", "..", "..", "testdata");
 
     [Fact]
     public void LinksMatchSharedCases()
@@ -124,6 +147,13 @@ public class AutomationTests
             if (expected["keptModes"] is JsonArray keptModes)
             {
                 Assert.Equal(keptModes.Select(v => v!.GetValue<string>()), plan.Values["customModes"].AsArray().Select(m => m!["name"]!.GetValue<string>()));
+            }
+            // WO-135: what each imported profile's mode runs, given the modes the file brings.
+            if (expected["profileModes"] is JsonArray profileModes)
+            {
+                var modes = CustomModes.Decode(plan.Values.GetValueOrDefault("customModes")).Modes;
+                var profiles = AppProfile.ListFromJson(plan.Values.GetValueOrDefault("appProfiles"));
+                Assert.Equal(profileModes.Select(v => v!.GetValue<string>()), profiles.Select(p => p.ModeChoiceIn(modes).CaseName));
             }
         }
     }

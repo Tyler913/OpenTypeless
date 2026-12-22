@@ -967,6 +967,9 @@ struct LinksSection: View {
         case let .redoLast(.translate(target)):
             // In the app's language, as the chord and the panel name it (WO-111: "… en anglais", not "en English").
             return L("把上一条翻译成\(target.localizedName())", "Translate the last dictation into \(target.localizedName())")
+        case let .redoLast(.mode(name)):
+            // WO-136: one of your modes, by its name or ID.
+            return L("用“\(name)”重新整理上一条", "Redo the last dictation as “\(name)”")
         case .scratchpad: return L("打开草稿本", "Open the Scratchpad")
         case .settings: return L("打开设置", "Open Settings")
         case nil: return link

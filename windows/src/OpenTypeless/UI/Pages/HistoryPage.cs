@@ -1589,7 +1589,7 @@ public sealed class HistoryPage : PageBase
         var rawItem = new SelectorBarItem { Text = L("原始转写", "Raw transcript") };
         var selector = new SelectorBar { Items = { changesItem, rawItem }, Margin = new Thickness(-Space.XS, 0, 0, 0) };
         selector.SelectedItem = changesItem;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, L("整理改了什么", "What clean-up changed"));
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(selector, RedoMenu.ChangesTitle(record));
         var shown = new Border();
         var comparison = Comparison(record);
         // A long dictation's blocks (WO-85), cut once from the segments the first time they're shown.
@@ -2559,10 +2559,12 @@ public sealed class HistoryPage : PageBase
             if (turns.Count > 0) body.Children.Add(Conversation(record, turns));
             // What was said, before snippets replaced their triggers.
             if (record.InsertedText != null) body.Children.Add(Disclosure(L("快捷短语替换前", "Before snippets"), EarlierText(record.FinalText)));
+            // The version a Redo replaced (WO-136).
+            if (record.RedoneFrom is { Length: > 0 } earlier) body.Children.Add(Disclosure(L("重新整理前", "Before the redo"), EarlierText(earlier)));
             if (ShowsCleanupChanges(record))
             {
                 // Open from the start in the snapshots, so they show what clean-up changed.
-                body.Children.Add(Disclosure(L("整理改了什么", "What clean-up changed"), CleanupChanges(record, navigation), expanded: UISnapshots.Active));
+                body.Children.Add(Disclosure(RedoMenu.ChangesTitle(record), CleanupChanges(record, navigation), expanded: UISnapshots.Active));
             }
             else if (record.PolishedText != null && record.RawText.Length > 0)
             {

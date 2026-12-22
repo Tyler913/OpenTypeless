@@ -7,7 +7,8 @@ namespace OpenTypeless.UI;
 
 /// <summary>
 /// "Redo" for a finished dictation, in History's More menu and the tray panel: its transcript cleaned up again at another
-/// strength (or as transcribed), or translated (see <see cref="SessionController.Redo"/>). The result is copied, never pasted.
+/// strength (or as transcribed), translated, or run through one of the speaker's own modes (WO-136, see
+/// <see cref="SessionController.Redo"/>). The result is copied, never pasted.
 /// </summary>
 public static class RedoMenu
 {
@@ -16,7 +17,22 @@ public static class RedoMenu
         record.Status is DictationStatus.Done or DictationStatus.PolishFailed
         && !record.IsFile && !record.IsRequest && record.RawText.Trim().Length > 0;
 
-    /// <summary>The two submenus: clean up again, and translate into.</summary>
+    /// <summary>Whether the record has a raw transcript a mode can run on (WO-136).</summary>
+    public static bool HasTranscript(DictationRecord record) => record.RawText.Trim().Length > 0;
+
+    /// <summary>
+    /// The title of the comparison of what went in with the transcript: "What “Email reply” changed" for a custom mode's
+    /// record (WO-136, the name it was made with), "What clean-up changed" for any other. As macOS'.
+    /// </summary>
+    public static string ChangesTitle(DictationRecord record) =>
+        record.IsCustom && record.CustomModeName?.Trim() is { Length: > 0 } name
+            ? L($"“{name}”改了什么", $"What “{name}” changed")
+            : L("整理改了什么", "What clean-up changed");
+
+    /// <summary>
+    /// The submenus: clean up again, translate into, and, while one of the speaker's modes is on, "As a mode" with each of
+    /// them by name (WO-136; disabled for a record with no transcript).
+    /// </summary>
     public static IEnumerable<MenuFlyoutItemBase> Items(DictationRecord record, SessionController controller)
     {
         var cleanUp = new MenuFlyoutSubItem { Text = L("重新整理", "Clean up again") };
@@ -33,6 +49,16 @@ public static class RedoMenu
             item.Click += (_, _) => controller.Redo(record, new RedoChoice.Translate(new TranslationTarget(language)));
             translate.Items.Add(item);
         }
-        return [cleanUp, translate];
+        var modes = AppSettings.Shared.CustomModes.Where(m => m.IsOn).ToList();
+        if (modes.Count == 0) return [cleanUp, translate];
+        var asMode = new MenuFlyoutSubItem { Text = L("用模式", "As a mode"), IsEnabled = HasTranscript(record) };
+        foreach (var mode in modes)
+        {
+            var item = new MenuFlyoutItem { Text = mode.Name };
+            var id = mode.Id;
+            item.Click += (_, _) => controller.Redo(record, new RedoChoice.Mode(id));
+            asMode.Items.Add(item);
+        }
+        return [cleanUp, translate, asMode];
     }
 }

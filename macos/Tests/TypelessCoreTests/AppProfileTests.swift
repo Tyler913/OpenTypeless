@@ -75,6 +75,32 @@ import Testing
         #expect(objects[2]["strength"] as? String == "light")
     }
 
+    /// WO-135: a profile's mode, what runs with it, and how it's saved.
+    @Test func modesFollowSharedCases() throws {
+        let section = try Self.cases()["modes"] as! [String: Any]
+        let modes = try JSONDecoder().decode([CustomMode].self,
+                                             from: JSONSerialization.data(withJSONObject: section["available"] as! [Any]))
+        for item in section["cases"] as! [[String: Any]] {
+            let name = item["name"] as! String
+            let profile = try decode(item["profile"]!)
+            let choice = profile.modeChoice(in: modes)
+            #expect(choice.caseName == item["expected"] as? String, "\(name)")
+            #expect(choice.runs?.id == item["runs"] as? String, "\(name)")
+            #expect(profile.isEmpty == item["isEmpty"] as? Bool, "\(name)")
+            // The dictation key's settings carry the mode, and the same one runs.
+            let dictation = globalSettings("standard").applying(profile)
+            #expect(dictation.modeID == profile.modeID, "\(name)")
+            #expect(dictation.customMode(in: modes)?.id == item["runs"] as? String, "\(name)")
+            // Written only when set, and read back the same.
+            let data = try JSONEncoder().encode(profile)
+            let written = try JSONSerialization.jsonObject(with: data) as! [String: Any]
+            #expect((written["modeID"] != nil) == item["saved"] as? Bool, "\(name)")
+            #expect(try JSONDecoder().decode(AppProfile.self, from: data) == profile, "\(name)")
+        }
+        // No profile: the clean-up, whatever modes there are.
+        #expect(globalSettings("standard").applying(nil).customMode(in: modes) == nil)
+    }
+
     @Test func storedStrengthFollowsSharedCases() throws {
         for item in try Self.cases()["stored"] as! [[String: Any]] {
             let actual = PolishStrength.stored(enabled: item["enabled"] as? Bool, level: item["level"] as? String)

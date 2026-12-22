@@ -100,6 +100,24 @@ public sealed record AppProfile
         return mode.IsOn ? new ModeChoice.Runs(mode) : new ModeChoice.Off(mode);
     }
 
+    /// <summary>
+    /// What the menu-bar panel says the app in front runs (WO-154): "In Outlook: Email reply". The app's name as its
+    /// profile names it (its identifier when the name is blank), and the mode that runs there. As macOS'.
+    /// </summary>
+    public sealed record FrontModeLine(string AppName, CustomMode Mode);
+
+    /// <summary>
+    /// The line for <paramref name="app"/>, the app in front: its profile's mode while it's there and on
+    /// (<see cref="ModeChoiceIn"/>); null with no app, no profile for it, or a profile whose mode doesn't run (none, off or
+    /// deleted), so the panel shows no empty line.
+    /// </summary>
+    public static FrontModeLine? FrontMode(IEnumerable<AppProfile> profiles, IEnumerable<CustomMode> modes, string? app)
+    {
+        if (Matching(app, profiles) is not { } profile || profile.ModeChoiceIn(modes).Running is not { } mode) return null;
+        var name = profile.Name.Trim();
+        return new FrontModeLine(name.Length == 0 ? profile.App.Trim() : name, mode);
+    }
+
     /// <summary>A saved mode ID as it's kept: null when it's missing or blank.</summary>
     internal static string? StoredModeId(string? id) => id is null || id.Trim().Length == 0 ? null : id;
 
@@ -348,5 +366,31 @@ public static class AppProfileSummary
         if (profile.Layout is { } layout) parts.Add(new Part.Layout(layout));
         if (hasPreferences) parts.Add(new Part.CleanUpPreferences());
         return parts;
+    }
+}
+
+/// <summary>
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
+/// (1 to <see cref="CustomModes.Limit"/>), a mode without a slot after them in the order it was made, and at most
+/// <see cref="CustomModes.Limit"/>, so the tile is bounded however many modes there are. As macOS'.
+/// </summary>
+public static class PanelModeList
+{
+    public static List<CustomMode> Rows(IEnumerable<CustomMode> modes, IReadOnlyDictionary<int, string> slots)
+    {
+        var slotOf = new Dictionary<string, int>();
+        foreach (var (slot, id) in slots)
+        {
+            if (slot < 1 || slot > CustomModes.Limit) continue;
+            if (slotOf.TryGetValue(id, out var taken) && taken <= slot) continue;
+            slotOf[id] = slot;
+        }
+        return modes.Select((mode, index) => (mode, index))
+            .Where(entry => entry.mode.IsOn)
+            .OrderBy(entry => slotOf.TryGetValue(entry.mode.Id, out var slot) ? slot : int.MaxValue)
+            .ThenBy(entry => entry.index)
+            .Select(entry => entry.mode)
+            .Take(CustomModes.Limit)
+            .ToList();
     }
 }

@@ -154,6 +154,22 @@ public struct AppProfile: Codable, Equatable, Identifiable, Sendable {
         return mode.isOn ? .mode(mode) : .off(mode)
     }
 
+    /// What the menu-bar panel says the app in front runs (WO-154): "In Mail: Email reply". The app's name as its profile
+    /// names it (its identifier when the name is blank), and the mode that runs there.
+    public struct FrontModeLine: Equatable, Sendable {
+        public let appName: String
+        public let mode: CustomMode
+    }
+
+    /// The line for `app`, the app in front: its profile's mode while it's there and on (`modeChoice`); nil with no app,
+    /// no profile for it, or a profile whose mode doesn't run (none, off or deleted), so the panel shows no empty line.
+    public static func frontMode(profiles: [AppProfile], modes: [CustomMode], app: String?) -> FrontModeLine? {
+        guard let profile = matching(app, in: profiles), let mode = profile.modeChoice(in: modes).runs else { return nil }
+        let name = profile.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return FrontModeLine(appName: name.isEmpty ? profile.app.trimmingCharacters(in: .whitespacesAndNewlines) : name,
+                             mode: mode)
+    }
+
     /// A saved list. Whatever in it isn't a profile is skipped rather than losing the others (and having the next edit
     /// save over them); nil when it isn't a list at all.
     public static func list(from data: Data) -> [AppProfile]? {
@@ -338,5 +354,26 @@ public enum AppProfileSummary {
         if let layout = profile.layout { parts.append(.layout(layout)) }
         if hasPreferences { parts.append(.cleanUpPreferences) }
         return parts
+    }
+}
+
+
+/// The modes the menu-bar panel's Your modes tile lists (WO-154): those that are on, in the order of their keys' slots
+/// (1 to `CustomModes.limit`), a mode without a slot after them in the order it was made, and at most
+/// `CustomModes.limit`, so the tile is bounded however many modes there are.
+public enum PanelModeList {
+    public static func rows(modes: [CustomMode], slots: [Int: String]) -> [CustomMode] {
+        var slotOf: [String: Int] = [:]
+        for (slot, id) in slots where (1...CustomModes.limit).contains(slot) {
+            if let taken = slotOf[id], taken <= slot { continue }
+            slotOf[id] = slot
+        }
+        let on = modes.enumerated().filter { $0.element.isOn }
+        let sorted = on.sorted { first, second in
+            let a = slotOf[first.element.id] ?? Int.max
+            let b = slotOf[second.element.id] ?? Int.max
+            return a != b ? a < b : first.offset < second.offset
+        }
+        return Array(sorted.map(\.element).prefix(CustomModes.limit))
     }
 }

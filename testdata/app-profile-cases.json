@@ -247,5 +247,83 @@
       {"name": "blank preferences aren't named", "profile": {"id": "S7", "app": "com.apple.mail", "name": "Mail", "modeID": "M1", "instructions": " \n\t "}, "parts": ["mode"], "runs": "M1", "appPreferences": ""},
       {"name": "nothing set: no parts", "profile": {"id": "S8", "app": "slack.exe", "name": "Slack"}, "parts": [], "runs": null, "appPreferences": ""}
     ]
+  },
+  "frontMode": {
+    "_comment": "WO-154: the menu-bar panel's line on top of Your modes, \"In Mail: Email reply\": the profile of the app in front (matched as matching is) whose mode runs. appName is what the line names (the profile's name, trimmed; its app when the name is blank), mode the ID of the mode it names; both null when the panel shows no line.",
+    "available": [
+      {"id": "M1", "name": "Email reply", "instruction": "Turn what I said into a reply email.", "isOn": true},
+      {"id": "M2", "name": "Bullet notes", "instruction": "Turn what I said into bullet points.", "isOn": false}
+    ],
+    "profiles": [
+      {"id": "F1", "app": "com.apple.mail", "name": "Mail", "modeID": "M1"},
+      {"id": "F2", "app": "olk.exe", "name": " Outlook ", "modeID": "M1", "strength": "polished"},
+      {"id": "F3", "app": "notes.exe", "name": "Notes", "modeID": "M2"},
+      {"id": "F4", "app": "slack.exe", "name": "Slack", "modeID": "M9"},
+      {"id": "F5", "app": "wechat.exe", "name": "WeChat", "strength": "light"},
+      {"id": "F6", "app": "code.exe", "name": "  ", "modeID": "M1"}
+    ],
+    "cases": [
+      {"name": "a profile whose mode runs", "app": "com.apple.mail", "appName": "Mail", "mode": "M1"},
+      {"name": "the app spelled another way, the name trimmed", "app": "OLK.EXE", "appName": "Outlook", "mode": "M1"},
+      {"name": "a mode that's off: no line", "app": "notes.exe", "appName": null, "mode": null},
+      {"name": "a deleted mode: no line", "app": "slack.exe", "appName": null, "mode": null},
+      {"name": "a profile without a mode: no line", "app": "wechat.exe", "appName": null, "mode": null},
+      {"name": "no profile for the app: no line", "app": "chrome.exe", "appName": null, "mode": null},
+      {"name": "no app known: no line", "app": null, "appName": null, "mode": null},
+      {"name": "a blank name: the app's identifier", "app": "code.exe", "appName": "code.exe", "mode": "M1"}
+    ]
+  },
+  "panelModes": {
+    "_comment": "WO-154: the modes the panel's Your modes tile lists: the ones that are on, by their key's slot (1 to 6), a mode without a slot after them in the order it was made, at most 6. slots maps a slot to a mode's ID as Settings keeps them; expected is the IDs in the tile's order.",
+    "cases": [
+      {
+        "name": "in slot order, the ones that are off left out",
+        "modes": [
+          {"id": "A", "name": "Email reply", "instruction": "Reply.", "isOn": true},
+          {"id": "B", "name": "Bullet notes", "instruction": "Bullets.", "isOn": false},
+          {"id": "C", "name": "Commit message", "instruction": "Commit.", "isOn": true},
+          {"id": "D", "name": "Meeting notes", "instruction": "Notes.", "isOn": true}
+        ],
+        "slots": {"1": "D", "2": "A", "3": "B", "5": "C"},
+        "expected": ["D", "A", "C"]
+      },
+      {
+        "name": "a mode without a slot comes after, in the order it was made; a slot outside 1 to 6 counts as none",
+        "modes": [
+          {"id": "A", "name": "Email reply", "instruction": "Reply.", "isOn": true},
+          {"id": "B", "name": "Bullet notes", "instruction": "Bullets.", "isOn": true},
+          {"id": "C", "name": "Commit message", "instruction": "Commit.", "isOn": true}
+        ],
+        "slots": {"2": "C", "9": "A"},
+        "expected": ["C", "A", "B"]
+      },
+      {
+        "name": "none on: an empty list (the tile is the count alone)",
+        "modes": [
+          {"id": "A", "name": "Email reply", "instruction": "Reply.", "isOn": false}
+        ],
+        "slots": {"1": "A"},
+        "expected": []
+      },
+      {
+        "name": "no modes",
+        "modes": [],
+        "slots": {},
+        "expected": []
+      },
+      {
+        "name": "six on: all six, by slot",
+        "modes": [
+          {"id": "A", "name": "One", "instruction": "1.", "isOn": true},
+          {"id": "B", "name": "Two", "instruction": "2.", "isOn": true},
+          {"id": "C", "name": "Three", "instruction": "3.", "isOn": true},
+          {"id": "D", "name": "Four", "instruction": "4.", "isOn": true},
+          {"id": "E", "name": "Five", "instruction": "5.", "isOn": true},
+          {"id": "F", "name": "Six", "instruction": "6.", "isOn": true}
+        ],
+        "slots": {"1": "F", "2": "E", "3": "D", "4": "C", "5": "B", "6": "A"},
+        "expected": ["F", "E", "D", "C", "B", "A"]
+      }
+    ]
   }
 }

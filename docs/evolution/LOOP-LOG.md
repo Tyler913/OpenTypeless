@@ -401,6 +401,8 @@ Version: **3.18.0** (new feature: your own modes; UI fixes).
 | WO-136 | Redo a past dictation as one of your modes (History and panel menus, `redo-last?mode=`); every redo keeps the text it replaced | feature |
 
 Merged with `MultilineTextBoxTests`' AppsPage exception removed (WO-135 fixes it) and the ink gate on for Windows too.
-A's WO-126 self-test stays in for the first run to prove the side check, and is reverted before the merge.
+A's WO-126 self-test proved the side check on the first run (its line showed in macOS `clipped.txt`, scoped to
+onboarding-4) and is reverted; the `onboarding-fr-4.png` allowance, stale on both apps after WO-134, is deleted. The
+first run was green on every job; the perf build took 98 s (it was 253 s).
 
 Version: **3.19.0** (new features: a mode per app, redo as a mode; UI fixes).

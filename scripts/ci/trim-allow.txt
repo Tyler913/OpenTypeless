@@ -10,4 +10,3 @@
 # ("Allowances"); the file is both apps', so delete it once both list it.
 narrow-fr-home.png	Voix*Nettoyage*	The month's split under the spend figure in the narrowest stat column (WO-63: ListLine.WrappingBetweenItems wraps it between whole items, "Voix 0,26 $US ·" / "Nettoyage" / "0,15 $US"); it reads whole, and the stat strip keeps four columns at the minimum by design
 settings-fr-home.png	Pour les longues dictées*	Home's three tips at the settings size in French: the hands-free tip is 3 lines at 146, just under the 160 the tips stack at (RowFit.ColumnsFit counts the card's padding, the audit the text's own width); reads whole
-onboarding-fr-4.png	Pour les longues dictées*	Windows onboarding's middle gesture card wraps its line at 146 in a card about 196 wide (3 lines, squeezed.txt). WO-134 removes it: the text block gets the card's width less Space.M a side. Delete this line when merging batch B

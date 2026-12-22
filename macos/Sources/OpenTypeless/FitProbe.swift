@@ -325,9 +325,12 @@ struct FitProbeLayout: Layout {
         bounds.minY + subviews[0].dimensions(in: ProposedViewSize(bounds.size))[guide]
     }
 
+    /// Only a guide the text sets itself: a plain text sets none, and a stack then lines up its padded edge. Always giving
+    /// one lined up the text's own edge instead, so in the pictures alone the panel's padded "In Mail: Email reply" pushed
+    /// the rows under it 36 out past the panel (3.21.0).
     func explicitAlignment(of guide: HorizontalAlignment, in bounds: CGRect, proposal: ProposedViewSize,
                            subviews: Subviews, cache: inout ()) -> CGFloat? {
-        bounds.minX + subviews[0].dimensions(in: ProposedViewSize(bounds.size))[guide]
+        subviews[0].dimensions(in: ProposedViewSize(bounds.size))[explicit: guide].map { bounds.minX + $0 }
     }
 }
 

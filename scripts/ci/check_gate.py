@@ -36,7 +36,8 @@ def failures(needs):
 
 def only_macos_failed(needs):
     """Whether the macOS build, which had to run, is all that keeps the gate shut."""
-    if needs.get("macos", {}).get("result") not in ("failure", "cancelled"):
+    # "abandoned" is what `needs` says of a build whose job no runner took (run 51197357557).
+    if needs.get("macos", {}).get("result") not in ("abandoned", "cancelled", "failure"):
         return False
     if needs.get("changes", {}).get("outputs", {}).get("macos") != "true":
         return False

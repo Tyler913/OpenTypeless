@@ -1015,7 +1015,7 @@ class GateChecks(unittest.TestCase):
 
     def test_required_skipped_failed_cancelled_and_missing_jobs_fail(self):
         for job in self.needs:
-            for result in ("skipped", "failure", "cancelled", None):
+            for result in ("skipped", "failure", "cancelled", "abandoned", None):
                 needs = copy.deepcopy(self.needs)
                 needs[job]["result"] = result
                 self.assertTrue(failures(needs), (job, result))
@@ -1035,7 +1035,7 @@ class GateChecks(unittest.TestCase):
         self.assertTrue(failures(self.needs))
 
     def test_only_the_macos_build_may_be_looked_into(self):
-        for result in ("cancelled", "failure"):
+        for result in ("abandoned", "cancelled", "failure"):
             self.needs["macos"]["result"] = result
             self.assertTrue(only_macos_failed(self.needs))
         self.needs["macos"]["result"] = "skipped"

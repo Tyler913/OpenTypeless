@@ -42,6 +42,11 @@ The column rule (WO-101): each off-screen run writes `layout.txt`, a line per se
 two columns there, or when its taller column is over COLUMN_RATIO_MAX times its shorter; a single page fails when it was
 laid out in two columns.
 
+The sidebar fits (WO-103): each off-screen run writes `sidebar.txt`, a line per picture with the settings sidebar in it
+(`<picture>\t<lastRowBottom>\t<footerTop>`, from the picture's top: where its last row ends and where the status chip
+under it starts). A picture fails when its last row ends below the footer's top, or wasn't drawn (`none`), at any size and
+in any language; so does a run whose file is missing or lacks a page's `narrow-*` picture. Not in a live run.
+
 Every Settings page is also captured at the size the app really opens at, 1180 × 760 (`default-<lang>-<page>`, before
 its `settings-*` picture, not in a live run; WO-55): the two columns the owner sees first. Its width is checked as
 `narrow-*`'s is. On Windows the wide pictures must now be really wide (at least 1400 px at 1x): CI raises the runner's
@@ -674,7 +679,7 @@ def check(directory, language, live=False, platform=None, used=False):
             + bottom_errors(directory, language, live) + links_errors(directory, language, live)
             + landed_errors(directory, language, live) + warning_errors(directory, language, live)
             + crowded_errors(sizes, language, live) + history_long_errors(directory, language, live, used)
-            + layout_errors(directory, language, live))
+            + layout_errors(directory, language, live) + sidebar_errors(directory, language, live))
 
 
 def read_layout(directory):
@@ -724,6 +729,52 @@ def layout_errors(directory, language, live=False):
                               "make it single (WO-101) or balance its sections")
         elif right > 0:
             errors.append(f"{picture}: a single page laid out in two columns ({left:.0f} and {right:.0f})")
+    return errors
+
+
+SIDEBAR_FILE = "sidebar.txt"
+
+
+def read_sidebar(directory):
+    """`sidebar.txt` (WO-103) as {picture: (lastRowBottom or None, footerTop)}; None when the file isn't there. The last
+    row's bottom is None where the line says `none` (the row wasn't drawn). A line that doesn't parse is left out."""
+    path = Path(directory) / SIDEBAR_FILE
+    if not path.is_file():
+        return None
+    sidebar = {}
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+        columns = [column.strip() for column in line.split("\t")]
+        if len(columns) != 3:
+            continue
+        try:
+            bottom = None if columns[1] == "none" else float(columns[1])
+            sidebar[columns[0]] = (bottom, float(columns[2]))
+        except ValueError:
+            continue
+    return sidebar
+
+
+def sidebar_errors(directory, language, live=False):
+    """The sidebar fits (WO-103): a picture whose last row ends below the footer's top (the status chip), or wasn't
+    drawn; the file missing, or without a page's `narrow-*` picture (the minimum size, where it's tightest). Not in a
+    live run, which writes none."""
+    if live:
+        return []
+    sidebar = read_sidebar(directory)
+    if sidebar is None:
+        return [f"missing {SIDEBAR_FILE}: the snapshot run writes where the sidebar's last row and its footer are (WO-103)"]
+    errors = []
+    for page in PAGES:
+        picture = f"narrow-{language}-{page}.png"
+        if picture not in sidebar:
+            errors.append(f"{SIDEBAR_FILE}: no line for {picture}")
+    for picture, (bottom, footer) in sorted(sidebar.items()):
+        if bottom is None:
+            errors.append(f"{picture}: the sidebar's last row wasn't drawn ({SIDEBAR_FILE}): the pages don't fit over "
+                          "the status chip")
+        elif bottom > footer:
+            errors.append(f"{picture}: the sidebar's last row ends at {bottom:.0f}, under the status chip at "
+                          f"{footer:.0f} ({SIDEBAR_FILE}): the pages don't fit at this size")
     return errors
 
 

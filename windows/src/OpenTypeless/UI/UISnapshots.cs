@@ -294,6 +294,9 @@ public static class UISnapshots
             await File.WriteAllLinesAsync(Path.Combine(directory, "trimmed.txt"), Trimmed);
             // Each settings page's layout at the size the window opens at (WO-101), "<picture>\t<layout>\t<left>\t<right>".
             await File.WriteAllLinesAsync(Path.Combine(directory, "layout.txt"), Layout);
+            // Where the sidebar's last page ends and its footer starts in each settings picture (WO-103),
+            // "<picture>\t<lastRowBottom>\t<footerTop>": check_snapshots.py fails a picture whose pages run under the chip.
+            await File.WriteAllLinesAsync(Path.Combine(directory, "sidebar.txt"), Sidebar);
             Console.WriteLine($"{Trimmed.Count} trimmed text(s) in trimmed.txt");
             // Every wrapped text a line broke inside a word (WO-63), "<picture>\t<text>\t<word>"; empty when none is.
             await File.WriteAllLinesAsync(Path.Combine(directory, "wordbreaks.txt"), WordBreaks);
@@ -1048,6 +1051,27 @@ public static class UISnapshots
     /// <summary>layout.txt's lines (WO-101): each settings page at the size the window opens at, as <see cref="RecordLayout"/> found it.</summary>
     private static readonly List<string> Layout = [];
 
+    /// <summary>sidebar.txt's lines (WO-103), one per picture of the settings window, as <see cref="RecordSidebar"/> found it.</summary>
+    private static readonly List<string> Sidebar = [];
+
+    /// <summary>
+    /// The sidebar in <paramref name="root"/>, if it holds one: "<c>&lt;picture&gt;\t&lt;lastRowBottom&gt;\t&lt;footerTop&gt;</c>",
+    /// in DIPs from the picture's top, the last page's item (its whole row) and the pane footer (the status chip's row).
+    /// An item that isn't laid out (scrolled away, never realised) is "none", which check_snapshots.py fails too.
+    /// </summary>
+    private static void RecordSidebar(FrameworkElement root, string picture)
+    {
+        if (Descendants<NavigationView>(root).FirstOrDefault() is not { } nav || nav.PaneFooter is not FrameworkElement footer) return;
+        var last = nav.MenuItems.OfType<NavigationViewItem>().LastOrDefault();
+        double? Top(FrameworkElement element) => element.XamlRoot != null && element.ActualHeight > 0
+            ? element.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0, 0)).Y
+            : null;
+        var footerTop = Top(footer);
+        if (footerTop is null) return;
+        var bottom = last != null && Top(last) is { } top ? (top + last.ActualHeight).ToString("0") : "none";
+        Sidebar.Add($"{picture}\t{bottom}\t{footerTop:0}");
+    }
+
     /// <summary>
     /// The page's declared layout and its two columns' heights as laid out (<see cref="SheetColumns.ColumnHeights"/>),
     /// "<c>&lt;picture&gt;\t&lt;twoColumn|single&gt;\t&lt;left&gt;\t&lt;right&gt;</c>"; a page laid out in one column
@@ -1207,6 +1231,7 @@ public static class UISnapshots
         if (bitmap.PixelWidth == 0 || bitmap.PixelHeight == 0)
             throw new InvalidOperationException($"The UI rendered no pixels: {path}");
         AuditTrimmed(element, Path.GetFileName(path));
+        RecordSidebar(element, Path.GetFileName(path));
         var pixels = (await bitmap.GetPixelsAsync()).ToArray();
         if (popups && element.XamlRoot is { } xamlRoot)
         {

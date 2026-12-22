@@ -428,13 +428,13 @@ public sealed partial class SettingsWindow : Window
     private void BuildNavigation()
     {
         Nav.MenuItems.Clear();
-        // In groups (WO-100): Home and History, then Dictation, AI and App, each under its small label, as Windows
-        // Settings' own sidebar names its groups.
+        // In groups (WO-100, WO-103): Home and History; Dictation under its small label; then AI providers and General,
+        // apart by the group gap alone, as macOS separates its groups.
         var number = 0;
         for (var index = 0; index < SettingsPageInfo.Groups.Length; index++)
         {
             var group = SettingsPageInfo.Groups[index];
-            if (SettingsPageInfo.GroupTitle(index) is { } title) Nav.MenuItems.Add(new NavigationViewItemHeader { Content = title });
+            if (index > 0) Nav.MenuItems.Add(GroupHeader(SettingsPageInfo.GroupTitle(index)));
             foreach (var page in group)
             {
                 var item = new NavigationViewItem
@@ -509,13 +509,55 @@ public sealed partial class SettingsWindow : Window
             Height = StatusHeight,
             CornerRadius = new CornerRadius(StatusHeight / 2),
             Padding = new Thickness(Space.M, 0, Space.M, 0),
-            Margin = new Thickness(Space.M, Space.S, Space.M, Space.S),
+            // 4 above and below (WO-103), as macOS's 4 between the chip and the About line, so the pages fit over it.
+            Margin = new Thickness(Space.M, Space.XS, Space.M, Space.XS),
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
             BorderThickness = new Thickness(0),
             Background = Palette.Theme("SubtleFillColorSecondaryBrush"),
         };
     }
+
+    /// <summary>
+    /// A group's label in the sidebar (WO-103), or with no <paramref name="title"/> the gap alone before a group: as macOS's
+    /// <c>Section</c> header, small (the Caption role) and secondary, its text on the items' text edge, its row
+    /// <see cref="GroupLabelHeight"/> tall with the text at its foot. The header's own template drew the title in 14 px
+    /// semibold, in the items' colour, on a 40 px row, so it read as one more page; this one shows its content as given.
+    /// </summary>
+    private static NavigationViewItemHeader GroupHeader(string? title)
+    {
+        var header = new NavigationViewItemHeader
+        {
+            Template = GroupHeaderTemplate,
+            Height = title is null ? GroupGap : GroupLabelHeight,
+            MinHeight = 0,
+        };
+        if (title is null) return header;
+        var label = Ui.Text(title, TextRole.Caption, Ui.Secondary);
+        label.MaxLines = 1;
+        label.TextTrimming = TextTrimming.CharacterEllipsis;
+        label.VerticalAlignment = VerticalAlignment.Bottom;
+        label.Margin = new Thickness(ItemTextInset, 0, Space.M, Space.XS);
+        header.Content = label;
+        return header;
+    }
+
+    /// <summary>A header that shows its content as it is, filling its row (<see cref="GroupHeader"/>).</summary>
+    private static ControlTemplate GroupHeaderTemplate => (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='NavigationViewItemHeader'>" +
+        "<ContentPresenter Content='{TemplateBinding Content}' HorizontalAlignment='Stretch' VerticalAlignment='Stretch' />" +
+        "</ControlTemplate>");
+
+    /// <summary>A group label's row (WO-103): at most 28, as macOS's section header sits over its items.</summary>
+    private const double GroupLabelHeight = 28;
+    /// <summary>The gap before a group with no label (WO-103).</summary>
+    private const double GroupGap = Space.M;
+    /// <summary>
+    /// Where an item's text starts, from the pane's edge: the item's 4 px margin, its icon column (the compact pane's 48
+    /// less 8) and its content's 4 px margin (the NavigationViewItem template's NavigationViewItemButtonMargin,
+    /// SmallerIconWidth and NavigationViewItemContentPresenterMargin).
+    /// </summary>
+    private const double ItemTextInset = 48;
 
     /// <summary>
     /// The sidebar's last line (3.0, as on macOS): "OpenTypeless 3.0.0" (open source, MIT, in its tooltip) and three quiet
@@ -555,7 +597,8 @@ public sealed partial class SettingsWindow : Window
         var line = new Grid
         {
             Height = StatusHeight,
-            Margin = new Thickness(Space.M, 0, Space.M, Space.M),
+            // 8 from the sidebar's foot, as on macOS (WO-103).
+            Margin = new Thickness(Space.M, 0, Space.M, Space.S),
             ColumnDefinitions =
             {
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },

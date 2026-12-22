@@ -32,25 +32,19 @@ public static class SettingsPageInfo
          SettingsPage.Apps, SettingsPage.AI, SettingsPage.General];
 
     /// <summary>
-    /// The sidebar, top to bottom (WO-100): what you come back to look at; then Dictation, how it behaves; AI, the services
-    /// behind it; and App, the app itself. Each group but the first under its label (<see cref="GroupTitle"/>).
+    /// The sidebar, top to bottom (WO-100, WO-103): what you come back to look at; then Dictation, how it behaves; then the
+    /// services behind it and the app itself. Only Dictation has a label (<see cref="GroupTitle"/>): the last group stands
+    /// apart by the group gap alone, so the list fits at the minimum size.
     /// </summary>
     public static readonly SettingsPage[][] Groups =
     [
         [SettingsPage.Home, SettingsPage.History],
         [SettingsPage.Keys, SettingsPage.Recording, SettingsPage.Words, SettingsPage.Style, SettingsPage.Apps],
-        [SettingsPage.AI],
-        [SettingsPage.General],
+        [SettingsPage.AI, SettingsPage.General],
     ];
 
-    /// <summary>The label over the sidebar's group <paramref name="index"/> (<see cref="Groups"/>); null for the first.</summary>
-    public static string? GroupTitle(int index) => index switch
-    {
-        1 => L("听写", "Dictation"),
-        2 => L("AI", "AI"),
-        3 => L("本软件", "App"),
-        _ => null,
-    };
+    /// <summary>The label over the sidebar's group <paramref name="index"/> (<see cref="Groups"/>); null for the first and the last.</summary>
+    public static string? GroupTitle(int index) => index == 1 ? L("听写", "Dictation") : null;
 
     public static string RawValue(this SettingsPage page) => page.ToString().ToLowerInvariant();
 

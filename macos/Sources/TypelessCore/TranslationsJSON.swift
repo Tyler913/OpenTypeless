@@ -644,6 +644,15 @@ extension Translations {
     "fr": "Autorisation d’accessibilité requise",
     "de": "Bedienungshilfen-Berechtigung erforderlich"
   },
+  "Accessibility permission": {
+    "ja": "アクセシビリティの許可",
+    "ko": "손쉬운 사용 권한",
+    "es": "Permiso de accesibilidad",
+    "pt": "Permissão de acessibilidade",
+    "ru": "Разрешение «Универсальный доступ»",
+    "fr": "Autorisation d’accessibilité",
+    "de": "Bedienungshilfen-Berechtigung"
+  },
   "Microphone permission needed": {
     "ja": "マイクの許可が必要です",
     "ko": "마이크 권한 필요",
@@ -652,6 +661,15 @@ extension Translations {
     "ru": "Нужен доступ к микрофону",
     "fr": "Autorisation du micro requise",
     "de": "Mikrofonberechtigung erforderlich"
+  },
+  "Microphone permission": {
+    "ja": "マイクの許可",
+    "ko": "마이크 권한",
+    "es": "Permiso del micrófono",
+    "pt": "Permissão do microfone",
+    "ru": "Доступ к микрофону",
+    "fr": "Autorisation du micro",
+    "de": "Mikrofonberechtigung"
   },
   "Recording interrupted: ": {
     "ja": "録音が中断されました：",
@@ -2326,6 +2344,15 @@ extension Translations {
     "ru": "Клавиатура и вставка",
     "fr": "Clavier et collage",
     "de": "Tastatur & Einfügen"
+  },
+  "Keyboard & paste permission": {
+    "ja": "キーボードとペーストの許可",
+    "ko": "키보드 및 붙여넣기 권한",
+    "es": "Permiso de teclado y pegado",
+    "pt": "Permissão de teclado e colagem",
+    "ru": "Разрешение на клавиатуру и вставку",
+    "fr": "Autorisation clavier et collage",
+    "de": "Tastatur- & Einfügen-Berechtigung"
   },
   "To listen for the shortcut and paste text at the cursor. Windows needs no extra permission, but can’t paste into apps running as administrator (the text goes to the clipboard instead).": {
     "ja": "ショートカットを検知し、カーソル位置にテキストをペーストするため。Windows では追加の許可は不要ですが、管理者として実行中のアプリにはペーストできません（その場合はクリップボードにコピーされます）。",
@@ -9221,15 +9248,6 @@ extension Translations {
     "fr": "Pour poser une question sur n’importe quoi, avec ou sans sélection, utilisez Demander (sa propre touche).",
     "de": "Um nach etwas zu fragen, mit oder ohne Auswahl, nutze Fragen (mit eigener Taste)."
   },
-  "AI": {
-    "ja": "AI",
-    "ko": "AI",
-    "es": "IA",
-    "pt": "IA",
-    "ru": "ИИ",
-    "fr": "IA",
-    "de": "KI"
-  },
   "AI providers": {
     "ja": "AI プロバイダ",
     "ko": "AI 제공업체",
@@ -9238,15 +9256,6 @@ extension Translations {
     "ru": "ИИ-провайдеры",
     "fr": "Fournisseurs d’IA",
     "de": "KI-Anbieter"
-  },
-  "App": {
-    "ja": "アプリ",
-    "ko": "앱",
-    "es": "App",
-    "pt": "App",
-    "ru": "Приложение",
-    "fr": "App",
-    "de": "App"
   },
   "Dictation": {
     "ja": "音声入力",

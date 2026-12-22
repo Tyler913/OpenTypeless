@@ -42,6 +42,11 @@
             <NavigationView.Resources>
                 <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
                 <SolidColorBrush x:Key="NavigationViewContentGridBorderBrush" Color="Transparent" />
+                <!--
+                    WO-103: the pages' rows 36 tall with the item's 2 above and below, as in Windows 11 Settings, so the
+                    nine pages fit over the status chip at the minimum size.
+                -->
+                <x:Double x:Key="NavigationViewItemOnLeftMinHeight">32</x:Double>
             </NavigationView.Resources>
 
             <ContentControl x:Name="PageHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">

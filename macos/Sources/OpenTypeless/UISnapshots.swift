@@ -1268,6 +1268,34 @@ enum UISnapshots {
         }
         try data.write(to: url)
         FitProbe.audit(picture: url.lastPathComponent)
+        recordSidebar(in: view, picture: url.lastPathComponent, dir: url.deletingLastPathComponent())
+    }
+
+    /// sidebar.txt's lines (WO-103), "<picture>\t<lastRowBottom>\t<footerTop>", in points from the picture's top: the
+    /// sidebar's last row (`SidebarProbe`) and its footer, the status chip's top, in each picture with a sidebar. A last
+    /// row that isn't drawn (scrolled away, never laid out) is "none". check_snapshots.py fails a picture whose rows run
+    /// under the footer.
+    nonisolated(unsafe) private static var sidebarLines: [String] = []
+
+    private static func recordSidebar(in root: NSView, picture: String, dir: URL) {
+        var rows: [NSView] = [], footers: [NSView] = []
+        func visit(_ view: NSView) {
+            if let marker = view as? SidebarProbe.Marker, marker.window != nil {
+                if marker.part == .lastRow { rows.append(marker) } else { footers.append(marker) }
+            }
+            view.subviews.forEach(visit)
+        }
+        visit(root)
+        // From the picture's top, whichever way the root is drawn.
+        func top(_ view: NSView) -> CGFloat {
+            let frame = root.convert(view.bounds, from: view)
+            return root.isFlipped ? frame.minY : root.bounds.height - frame.maxY
+        }
+        guard let footer = footers.first else { return }
+        let bottom = rows.map { top($0) + $0.bounds.height }.max().map { String(Int($0.rounded())) } ?? "none"
+        sidebarLines.append("\(picture)\t\(bottom)\t\(Int(top(footer).rounded()))")
+        try? (sidebarLines.joined(separator: "\n") + "\n")
+            .write(to: dir.appendingPathComponent("sidebar.txt"), atomically: true, encoding: .utf8)
     }
 
     /// The Settings page's scroll view in a snapshot of the sidebar beside the page: of the scroll views right of

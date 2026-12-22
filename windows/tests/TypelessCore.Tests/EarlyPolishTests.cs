@@ -355,6 +355,7 @@ public class EarlyPolishTests(ITestOutputHelper output)
     [Theory]
     [InlineData("three at a time", 3)]
     [InlineData("any number at once", null)]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task LongDictationLandsSooner(string name, int? capacity)
     {
         var sentences = LongDictation();

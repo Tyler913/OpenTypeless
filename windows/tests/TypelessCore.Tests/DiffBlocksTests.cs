@@ -144,6 +144,7 @@ public class DiffBlocksTests
     /// and cut into blocks well inside the diff's own budget.
     /// </summary>
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public void LongDictationsAreCutQuickly()
     {
         var raw = new List<string>();

@@ -246,6 +246,7 @@ public class LatencyTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task SpeculativeTailAnswersWhenTheSpeakerPausedBeforeRelease()
     {
         // Every request takes 0.6 s; the speaker stops talking, waits, then lets go of the key.
@@ -462,6 +463,7 @@ public class LatencyTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task CancelStopsTheSpeculation()
     {
         AnswerWithSampleCounts(delay: 5);

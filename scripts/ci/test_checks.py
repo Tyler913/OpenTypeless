@@ -1353,6 +1353,21 @@ class CoverageChecks(unittest.TestCase):
               <line number="3" hits="1"/></lines></class></classes></package></packages></coverage>''')
             self.assertEqual(dotnet_rows(path), [("src/Core.cs", 2, 2)])
 
+    def test_cobertura_reports_merge_line_by_line(self):
+        # WO-129: the coverage leg runs its timing tests apart, and their report is merged with the others'.
+        with tempfile.TemporaryDirectory() as directory:
+            first, second = Path(directory) / "a.xml", Path(directory) / "b.xml"
+            first.write_text('''<coverage><packages><package name="TypelessCore"><classes>
+              <class filename="src/WriteQueue.cs"><lines><line number="1" hits="1"/><line number="2" hits="0"/>
+              <line number="3" hits="0"/></lines></class></classes></package></packages></coverage>''')
+            second.write_text('''<coverage><packages><package name="TypelessCore"><classes>
+              <class filename="src/WriteQueue.cs"><lines><line number="1" hits="0"/><line number="2" hits="4"/>
+              <line number="3" hits="0"/></lines></class>
+              <class filename="src/Other.cs"><lines><line number="9" hits="1"/></lines></class>
+              </classes></package></packages></coverage>''')
+            self.assertEqual(sorted(dotnet_rows(first, second)), [("src/Other.cs", 1, 1), ("src/WriteQueue.cs", 2, 3)])
+            self.assertEqual(dotnet_rows(first), [("src/WriteQueue.cs", 1, 3)])
+
     def test_swift_excludes_test_and_generated_sources(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "coverage.json"

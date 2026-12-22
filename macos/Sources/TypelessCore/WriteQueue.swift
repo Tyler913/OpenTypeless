@@ -9,6 +9,11 @@ import Foundation
 /// folder is removed, so a write can never bring a deleted dictation back. `flush` writes what's waiting and returns when
 /// it's done, or after at most two seconds (at quit). A write that fails is reported to `onFailure` and the queue goes on.
 ///
+/// WO-129: `flush` writes on its caller's thread whatever the worker hasn't taken yet, instead of waiting for `queue` to
+/// start the worker, so at quit a busy system can't make the two seconds lose a write. The worker and `flush` take writes
+/// from the same list under the lock, one at a time: each write happens once, in order, and the one in flight (whoever
+/// writes it) is what `cancel(under:)` waits for.
+///
 /// Every write is atomic, as before (a temporary file next to it, then a rename).
 public final class WriteQueue: @unchecked Sendable {
     /// Writes one file. Throws what the file system throws.
@@ -27,7 +32,7 @@ public final class WriteQueue: @unchecked Sendable {
     private var order: [String] = []
     /// The newest bytes waiting for each path in `order`.
     private var pending: [String: (url: URL, data: Data)] = [:]
-    /// The path being written now, if any.
+    /// The path being written now, by the worker or by `flush`, if any. Only one at a time.
     private var inFlight: String?
     /// A drain is scheduled on `queue` or running there.
     private var draining = false
@@ -66,16 +71,35 @@ public final class WriteQueue: @unchecked Sendable {
         }
     }
 
-    /// Writes everything waiting and returns once it's written (true), or after `timeout` (false).
+    /// Writes everything waiting and returns once it's written (true), or after `timeout` (false). What the worker hasn't
+    /// taken is written here, on the calling thread (WO-129); a write the worker has in flight is waited for. A write this
+    /// thread has started is finished, even past the timeout.
     @discardableResult
     public func flush(timeout: TimeInterval = WriteQueue.defaultWait) -> Bool {
         let deadline = Date(timeIntervalSinceNow: timeout)
-        condition.lock()
-        defer { condition.unlock() }
-        while !order.isEmpty || inFlight != nil {
-            if !condition.wait(until: deadline) { return order.isEmpty && inFlight == nil }
+        while true {
+            condition.lock()
+            while true {
+                if order.isEmpty && inFlight == nil {
+                    condition.unlock()
+                    return true
+                }
+                if Date() >= deadline {
+                    condition.unlock()
+                    return false
+                }
+                if inFlight == nil { break }
+                // The worker is writing one: wait for it to end, then take the next if it hasn't.
+                if !condition.wait(until: deadline) {
+                    let done = order.isEmpty && inFlight == nil
+                    condition.unlock()
+                    return done
+                }
+            }
+            let next = takeNext()
+            condition.unlock()
+            writeOne(next)
         }
-        return true
     }
 
     /// Writes waiting for the worker (for tests and diagnostics).
@@ -89,30 +113,41 @@ public final class WriteQueue: @unchecked Sendable {
     private func drain() {
         while true {
             condition.lock()
+            // `flush` is writing one on its caller's thread (WO-129): one write at a time, so wait for it to end.
+            while inFlight != nil { condition.wait() }
             guard !order.isEmpty else {
                 draining = false
                 condition.broadcast()
                 condition.unlock()
                 return
             }
-            let key = order.removeFirst()
-            let item = pending.removeValue(forKey: key)
-            inFlight = item == nil ? nil : key
+            let next = takeNext()
             condition.unlock()
-
-            if let item {
-                do {
-                    try write(item.url, item.data)
-                } catch {
-                    onFailure(item.url, error)
-                }
-            }
-
-            condition.lock()
-            inFlight = nil
-            condition.broadcast()
-            condition.unlock()
+            writeOne(next)
         }
+    }
+
+    /// Under the lock, with nothing in flight: takes the oldest waiting write and marks it in flight.
+    private func takeNext() -> (url: URL, data: Data)? {
+        let key = order.removeFirst()
+        let item = pending.removeValue(forKey: key)
+        inFlight = item == nil ? nil : key
+        return item
+    }
+
+    /// Outside the lock: writes one item taken by `takeNext`, reports a failure, and ends the write.
+    private func writeOne(_ item: (url: URL, data: Data)?) {
+        if let item {
+            do {
+                try write(item.url, item.data)
+            } catch {
+                onFailure(item.url, error)
+            }
+        }
+        condition.lock()
+        inFlight = nil
+        condition.broadcast()
+        condition.unlock()
     }
 
     private static func key(_ url: URL) -> String {

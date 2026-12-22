@@ -146,6 +146,7 @@ public class RaceBillingTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task TenPartsRaceAtMostFourAtOnce(bool leaning)
     {
         var run = Cases()["runs"]!.AsArray()[0]!;

@@ -439,6 +439,7 @@ public class PipelineTests
     }
 
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public async Task KeepAliveCommentsDontPostponeTheFirstTokenDeadline()
     {
         var client = new ApiClient(ProviderEndpoint.OpenRouter("k"), new HttpClient(new KeepAliveHandler()));

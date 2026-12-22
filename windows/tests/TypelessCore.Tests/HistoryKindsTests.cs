@@ -85,6 +85,7 @@ public class HistoryKindsTests
 
     /// <summary>10,000 records, counted and searched for a conversation on every change of the page: both stay far under a frame.</summary>
     [Fact]
+    [Trait("Category", "Timing")] // a wall-clock limit: run without coverage (WO-129)
     public void TenThousandRecordsStayFast()
     {
         var records = Enumerable.Range(0, 10_000).Select(i => new Turn($"r{i}", 10_000 - i, i % 50 == 1 ? "r9999" : null)).ToList();

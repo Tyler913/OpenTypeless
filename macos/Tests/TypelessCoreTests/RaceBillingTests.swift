@@ -146,7 +146,12 @@ import Testing
             }
             // 30 s: only how long a starved runner may take to schedule the request on its own (3.18.0's first Intel run:
             // none of the three went out within 10 s while the whole suite ran beside it); it returns as soon as it's in.
+            // WO-129: the wait it really took is in the test's output, so a run says how long that was.
+            let started = ProcessInfo.processInfo.systemUptime
             let came = await back.wait(for: part, seconds: 30)
+            let waited = ProcessInfo.processInfo.systemUptime - started
+            print(String(format: "unusedSecondAnswerIsBilledOnce: waited %.2f s for the request on its own (%@)", waited,
+                         came ? "came back" : "never came back"))
             #expect(came, "the request on its own never came back")
             try await Task.sleep(nanoseconds: 100_000_000)
             return Self.answer(part)

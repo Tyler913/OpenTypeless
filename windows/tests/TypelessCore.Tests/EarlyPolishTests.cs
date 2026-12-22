@@ -26,7 +26,14 @@ public class EarlyPolishTests(ITestOutputHelper output)
 
     private static string Joined(IEnumerable<string> sentences, string joiner) => string.Join(joiner, sentences);
 
-    /// <summary>A fake clean-up provider: each request answered after <c>latency</c>, at most <c>capacity</c> at once.</summary>
+    /// <summary>A request the fake provider took: its part (the transcript inside it) and the route that carried it (its host).</summary>
+    private sealed record Request(string Transcript, string Host);
+
+    /// <summary>
+    /// A fake clean-up provider: each request answered after <c>latency</c>, at most <c>capacity</c> at once. Each request
+    /// is recorded with its route, so a test can count parts rather than requests: a hedge to the backup route and a retry
+    /// carry a part that was already sent (WO-116).
+    /// </summary>
     private sealed class FakeProvider : HttpMessageHandler
     {
         public Func<string, double> Latency { get; set; } = _ => 0;
@@ -34,7 +41,9 @@ public class EarlyPolishTests(ITestOutputHelper output)
         /// <summary>The transcript of every request that was answered, and of every one cancelled before its answer.</summary>
         public ConcurrentQueue<string> Answered { get; } = new();
         public ConcurrentQueue<string> Cancelled { get; } = new();
-        public ConcurrentQueue<string> Received { get; } = new();
+        public ConcurrentQueue<Request> Received { get; } = new();
+        /// <summary>Requests taken that are neither answered nor cancelled yet.</summary>
+        public int InFlight => Received.Count - Answered.Count - Cancelled.Count;
 
         public FakeProvider(int? capacity = null) => _capacity = capacity is { } n ? new SemaphoreSlim(n) : null;
 
@@ -46,7 +55,7 @@ public class EarlyPolishTests(ITestOutputHelper output)
             var user = (string)body["messages"]![1]!["content"]!;
             var start = user.IndexOf("<transcript>\n", StringComparison.Ordinal) + "<transcript>\n".Length;
             var transcript = user[start..user.IndexOf("\n</transcript>", StringComparison.Ordinal)];
-            Received.Enqueue(transcript);
+            Received.Enqueue(new Request(transcript, request.RequestUri?.Host ?? ""));
             try
             {
                 if (_capacity != null) await _capacity.WaitAsync(cancellationToken);
@@ -75,8 +84,10 @@ public class EarlyPolishTests(ITestOutputHelper output)
         }
     }
 
+    private const string PrimaryUrl = "https://openrouter.ai/api/v1";
+
     private static PolishRoute Route(FakeProvider provider, string model = "m", IReadOnlyList<string>? vocabulary = null, string? context = null,
-                                     PolishStrength strength = PolishStrength.Standard, string url = "https://openrouter.ai/api/v1") =>
+                                     PolishStrength strength = PolishStrength.Standard, string url = PrimaryUrl) =>
         new(new ApiClient(new ProviderEndpoint(ProviderId.OpenRouter, new Uri(url), "k"),
                           new HttpClient(provider) { Timeout = Timeout.InfiniteTimeSpan }),
             new PolishOptions(model, vocabulary, Context: context, Strength: strength));
@@ -160,11 +171,15 @@ public class EarlyPolishTests(ITestOutputHelper output)
         {
             var id = (string)reuse!["id"]!;
             var change = (string)reuse["change"]!;
-            var provider = new FakeProvider();
+            var provider = new FakeProvider { Latency = _ => ReuseLatency };
             var early = new EarlyPolish();
             Assert.True(early.Update(settled, Route(provider), null) > 2, id);
-            await WaitFor(() => provider.Answered.Count == early.Started);
-            var sentEarly = provider.Received.ToList();
+            // Parts, not requests: a part counts once whichever route or attempt carried it (WO-116).
+            await WaitFor(() => provider.Answered.ToHashSet().Count >= early.Started, $"{id}: the early answers");
+            await WaitUntilQuiet(provider);
+            var primaryHost = new Uri(PrimaryUrl).Host;
+            var sentEarly = provider.Received.Where(r => r.Host == primaryHost).Select(r => r.Transcript).ToHashSet();
+            Assert.True(sentEarly.Count == early.Started, $"{id}: {sentEarly.Count} parts sent early, {early.Started} started");
             const int index = 1;
             var parts = SegmentedPolish.Parts(whole);
             var transcript = change switch
@@ -185,7 +200,7 @@ public class EarlyPolishTests(ITestOutputHelper output)
             var backup = change == "backup" ? Route(provider, model: "b", url: "https://api.groq.com/openai/v1") : null;
             var before = provider.Received.Count;
             var result = await SegmentedPolish.Run(transcript, primary, backup, early: early);
-            var sentAtRelease = provider.Received.Skip(before).ToList();
+            var sentAtRelease = provider.Received.Skip(before).Select(r => r.Transcript).ToList();
             var target = SegmentedPolish.Parts(transcript)[index];
             Assert.True((bool)reuse["reused"]! == !sentAtRelease.Contains(target), $"{id}: part {index} sent again at release");
             var discarded = early.Drop();
@@ -193,9 +208,37 @@ public class EarlyPolishTests(ITestOutputHelper output)
             var fresh = await SegmentedPolish.Run(transcript, primary, backup);
             Assert.True(fresh.Text == result.Text, $"{id}: text differs");
             // A thrown away answer is billed: every early one is either used or handed back.
-            Assert.Equal(sentEarly.Count, result.EarlyParts + (discarded?.Answers.Count ?? 0));
+            Assert.True(sentEarly.Count == result.EarlyParts + (discarded?.Answers.Count ?? 0),
+                        $"{id}: {sentEarly.Count} parts sent early, {result.EarlyParts} used, {discarded?.Answers.Count ?? 0} thrown away");
             if (change == "none") Assert.Equal(sentEarly.Count, result.EarlyParts);
+            // The hedges and retries of this case are in before the next one.
+            await WaitUntilQuiet(provider);
         }
+    }
+
+    /// <summary>
+    /// The latency <see cref="SharedReuseCases"/> runs at: 0 by default; <c>OPENTYPELESS_EARLY_POLISH_LATENCY=0.7</c> makes
+    /// every request slower than the hedge delay (WO-116's acceptance runs).
+    /// </summary>
+    private static readonly double ReuseLatency =
+        double.TryParse(Environment.GetEnvironmentVariable("OPENTYPELESS_EARLY_POLISH_LATENCY"), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var seconds) ? seconds : 0;
+
+    /// <summary>
+    /// Waits until the fake provider is quiet: nothing in flight (every request it took is answered or cancelled) and nothing
+    /// new, for two polls running. A hedge or a retry still on its way is then in, or never comes.
+    /// </summary>
+    private static async Task WaitUntilQuiet(FakeProvider provider)
+    {
+        var calm = 0;
+        var last = -1;
+        await WaitFor(() =>
+        {
+            var received = provider.Received.Count;
+            calm = provider.InFlight == 0 && received == last ? calm + 1 : 0;
+            last = received;
+            return calm >= 2;
+        }, "the provider to be quiet");
     }
 
     private static string Replaced(string whole, string part, bool first)
@@ -205,12 +248,13 @@ public class EarlyPolishTests(ITestOutputHelper output)
         return whole[..(at + offset)] + "换存" + whole[(at + offset + 2)..];
     }
 
-    private static async Task WaitFor(Func<bool> condition)
+    /// <summary>Waits for <paramref name="condition"/>, and fails the test on a timeout.</summary>
+    private static async Task WaitFor(Func<bool> condition, string what = "the condition")
     {
         var clock = Stopwatch.StartNew();
         while (!condition())
         {
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(10), "timed out");
+            if (clock.Elapsed >= TimeSpan.FromSeconds(10)) Assert.Fail($"timed out waiting for {what}");
             await Task.Delay(10);
         }
     }

@@ -504,9 +504,9 @@ public sealed class PopoverWindow : Window
     }
 
     /// <summary>
-    /// The four modes, two by two (round 9, as on macOS): Translate, Edit selection and Live preview switch on and off with
-    /// a click; Clean-up opens its strengths. A tile that's on stands on the soft selection with its glyph filled; the
-    /// glyph is in its page's hue, the only colour on it.
+    /// Ask across the panel (WO-98), then the four modes, two by two (round 9, as on macOS): Translate, Edit selection
+    /// and Live preview switch on and off with a click; Clean-up opens its strengths. A tile that's on stands on the soft
+    /// selection with its glyph filled; the glyph is in its page's hue, the only colour on it.
     /// </summary>
     private FrameworkElement Modes()
     {
@@ -515,6 +515,23 @@ public sealed class PopoverWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // Ask (WO-98: a mode, not a hidden shortcut): its keys, and a click asks hands-free, the recording ending with the
+        // Ask key or the capsule's ↑ and the answer in its card (see SessionController.AskRequested). With no key yet,
+        // "Set a key ›" opens the Shortcut page, where Ask's row is. Never "on": it's an action, so it keeps the off fill.
+        var askKeys = _settings.Shortcut(ShortcutAction.Ask);
+        var ask = ModeTile(HomeMode.Ask.Title(), askKeys?.DisplayName ?? HomeModes.SetAKey, HomeMode.Ask.Glyph(),
+                           HomeMode.Ask.Page(), false, toggles: false);
+        ask.IsEnabled = askKeys is null || State == SessionPhase.Idle;
+        ask.Click += (_, _) =>
+        {
+            Dismiss();
+            if (askKeys is not null) _controller.AskRequested();
+            else _openSettings(SettingsPage.Shortcut);
+        };
+        Grid.SetColumnSpan(ask, 2);
+        grid.Children.Add(ask);
 
         var languageId = _settings.TranslationLanguage == AppSettings.OtherTranslationLanguage
             ? _settings.TranslationOtherLanguage : _settings.TranslationLanguage;
@@ -570,7 +587,7 @@ public sealed class PopoverWindow : Window
         for (var i = 0; i < tiles.Length; i++)
         {
             Grid.SetColumn(tiles[i], i % 2);
-            Grid.SetRow(tiles[i], i / 2);
+            Grid.SetRow(tiles[i], 1 + i / 2);
             grid.Children.Add(tiles[i]);
         }
         return grid;
@@ -1065,9 +1082,8 @@ public sealed class PopoverWindow : Window
     private FrameworkElement Band()
     {
         var grid = new Grid { ColumnSpacing = Space.XS };
-        // Ask (WO-75): a tile only once its shortcut is set, so the band is as it was for everyone else.
-        var askKeys = _settings.Shortcut(ShortcutAction.Ask);
-        var leading = askKeys is null ? 4 : 5;
+        // Ask is a tile of the modes now (WO-98), above the switches.
+        const int leading = 4;
         for (var i = 0; i < leading; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -1114,19 +1130,6 @@ public sealed class PopoverWindow : Window
         quit.Click += (_, _) => _quit();
 
         Button[] start = [history, scratchpad, pasteLast, undoLast];
-        if (askKeys is not null)
-        {
-            // Asks a question by voice, hands-free: the recording ends with the Ask shortcut or the capsule's ↑, and the
-            // answer shows in its card (see SessionController.AskRequested).
-            var askAction = ShortcutAction.Ask;
-            var ask = BandCommand(Glyphs.Help, askAction.Title(), askKeys.DisplayName, enabled: State == SessionPhase.Idle);
-            ask.Click += (_, _) =>
-            {
-                Dismiss();
-                _controller.AskRequested();
-            };
-            start = [.. start, ask];
-        }
         for (var i = 0; i < start.Length; i++)
         {
             Grid.SetColumn(start[i], i);

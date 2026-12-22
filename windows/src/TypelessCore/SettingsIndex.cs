@@ -86,6 +86,8 @@ public static class SettingsIndex
     public static readonly IReadOnlyList<Entry> Entries =
     [
         Page("home", ("主页", "Home"), "dashboard, stats, overview, setup, 概览, 统计", Platform.Both),
+        Section("home", ("模式", "Modes"), "modes, dictate, translate, edit selection, live preview, 模式", Platform.Both),
+        Row("home", ("模式", "Modes"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", Platform.Both),
         Page("history", ("历史记录", "History"), "past dictations, transcripts, recordings, transcribe files, 记录, 转写文件, 录音", Platform.Both),
         Page("general", ("通用", "General"), "settings, preferences, 设置", Platform.Both),
         Section("general", ("权限", "Permissions"), "privacy, access, 隐私", Platform.Both),
@@ -123,6 +125,7 @@ public static class SettingsIndex
         Page("shortcut", ("快捷键", "Shortcut"), "keyboard, keys, 按键", Platform.Both),
         Section("shortcut", ("听写快捷键", "Dictation shortcut"), "hotkey, push to talk, hold, 热键, 按住", Platform.Both),
         Row("shortcut", ("听写快捷键", "Dictation shortcut"), ("开始听写", "Start dictating"), "record, key, preset, reset, 录制, 按键", Platform.Both),
+        Row("shortcut", ("听写快捷键", "Dictation shortcut"), ("提问", "Ask"), "question, answer, assistant, 问题, 回答", Platform.Both),
         Section("shortcut", ("用法", "How it works"), "hold, tap, hands-free, toggle, esc, 免手持, 轻点", Platform.Both),
         Section("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), "command, selection, rewrite, 编辑", Platform.Both),
         Row("shortcut", ("用语音编辑选中的文字", "Edit selected text by voice"), ("编辑模式", "Command mode"), "command, edit, 编辑", Platform.Both),

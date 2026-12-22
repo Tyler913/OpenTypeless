@@ -192,7 +192,7 @@ public static class UISnapshots
                     await Capture((FrameworkElement)busy.Content, Path.Combine(directory, $"popover-{language.RawValue()}-{name}.png"));
                     busy.Dismiss();
                 }
-                // WO-84: the panel's Ask tile, shown once the Ask shortcut is set (put back after).
+                // WO-84: the panel's Ask tile with its key, which says "Set a key ›" without one (WO-98; put back after).
                 var askBefore = settings.Shortcut(ShortcutAction.Ask);
                 settings.SetShortcut(ShortcutAction.Ask, SampleAskShortcut);
                 try

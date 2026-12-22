@@ -293,8 +293,15 @@ public abstract class PageBase : UserControl
     /// </summary>
     protected virtual bool RevealForLanding(string section, string? row) => false;
 
+    /// <summary>
+    /// A landing on something that isn't a titled section or row (Home's mode tiles, WO-98): the page brings it into view
+    /// and focuses it itself, and says it did; otherwise the section and row are looked for as usual.
+    /// </summary>
+    protected virtual bool LandOnOwn(string section, string? row) => false;
+
     private void LandNow(string section, string? row, bool hold)
     {
+        if (LandOnOwn(section, row)) return;
         if (RevealForLanding(section, row))
         {
             DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () => LandNow(section, row, hold));

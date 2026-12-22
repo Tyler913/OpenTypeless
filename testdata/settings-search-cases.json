@@ -230,6 +230,20 @@
       "count": 0
     },
     {
+      "name": "Ask is found on Home's Modes and beside Start dictating (WO-98)",
+      "query": "ask",
+      "language": "en",
+      "first": "home/Modes/Ask",
+      "minCount": 2
+    },
+    {
+      "name": "Ask in Chinese",
+      "query": "提问",
+      "language": "zh",
+      "first": "home/Modes/Ask",
+      "count": 2
+    },
+    {
       "name": "More than eight matches stop at eight",
       "query": "s",
       "language": "en",

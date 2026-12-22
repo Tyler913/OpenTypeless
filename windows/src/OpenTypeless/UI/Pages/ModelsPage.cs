@@ -449,8 +449,8 @@ public sealed class ModelsPage : PageBase
         var polish = new CardSection
         {
             Title = CleanUpTitle,
-            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由下面的整理强度决定（「词汇与风格」页也能改），某个应用还可以在「应用」页单独设置。",
-                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is the strength below (also on Vocabulary & Style); an app can have its own on the Apps page."),
+            Help = L("说完后，语言模型会先整理文字再插入：补好标点，去掉口头禅和改口，需要时分段、整理成列表，意思不变。改动多少由整理强度决定，在「词汇与风格」页设置；某个应用还可以在「应用」页单独设置。",
+                     "After speech to text, a language model tidies the text before it goes in: punctuation, fillers and false starts, and paragraphs or lists where they help, keeping your meaning. How much it changes is its strength, set on Vocabulary & Style; an app can have its own on the Apps page."),
         };
         // The model stays in view while clean-up is off (keeping its value), and says so under its name.
         var mark = ProviderMark.Make(_settings.PolishModel, _settings.PolishProvider, StepRow.MarkSide);
@@ -642,28 +642,15 @@ public sealed class ModelsPage : PageBase
     }
 
     /// <summary>
-    /// Clean up with AI (round 9 §4.9): the strength as four segments at the row's end, as macOS draws them, with a sample
-    /// of what each does under the row, which takes the place of the line that said it.
+    /// Clean up with AI: the strength's one home is Vocabulary &amp; Style (WO-98), so here it's a read-only summary,
+    /// "Strength: Standard ›", that lands there. As macOS.
     /// </summary>
-    private StackPanel StrengthRow()
+    private CardRow StrengthRow()
     {
-        var strengths = PolishStrengths.All;
-        var selector = new SegmentedChoice(strengths.Select(s => s.DisplayName()).ToList(),
-            Math.Max(0, Array.IndexOf(strengths, _settings.PolishStrength)), L("用 AI 整理文字", "Clean up with AI"));
-        var row = new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = selector };
-        var sample = StrengthText.Sample(_settings.PolishStrength);
-        var panel = new StackPanel { Children = { row, sample } };
-        sample.Margin = new Thickness(0, 0, 0, Space.S);
-        selector.SelectionChanged = index =>
-        {
-            if (index < 0 || index >= strengths.Length) return;
-            var strength = strengths[index];
-            var next = StrengthText.Sample(strength);
-            next.Margin = new Thickness(0, 0, 0, Space.S);
-            panel.Children[1] = next;
-            if (strength != _settings.PolishStrength) _settings.PolishStrength = strength;
-        };
-        return panel;
+        var link = Sheet.Link(UiLines.StrengthSummary(_settings.PolishStrength), () => _window.Land(UiLines.StrengthAnchor));
+        ToolTipService.SetToolTip(link, UiLines.StrengthHome);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(link, UiLines.StrengthHome);
+        return new CardRow { Glyph = Glyphs.Sparkle, Title = L("用 AI 整理文字", "Clean up with AI"), Help = StrengthText.Help, Trailing = link };
     }
 
     /// <summary>

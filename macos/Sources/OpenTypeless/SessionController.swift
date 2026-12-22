@@ -94,10 +94,11 @@ final class SessionController: ObservableObject {
     let askCard = AskCardController()
     /// The questions asked one after another while the card showed (WO-88): Ask pressed while an answer is on the card
     /// asks a follow-up, which carries them (see `AskCommand.earlierTurns`). The first question's History ID names the
-    /// conversation. Gone once a question starts with no answer on the card.
-    private var askConversation: (firstID: String, firstQuestion: String, turns: [AskTurn])?
+    /// conversation. It lives until the card goes for good or a dictation that isn't a question starts; a follow-up that
+    /// ends with no answer leaves it as it was (WO-96, see `AskConversation.after`).
+    private var askConversation: AskConversation?
     /// The conversation the question being recorded goes on, taken as it started (nil for a question of its own).
-    private var askFollowsUp: (firstID: String, firstQuestion: String, turns: [AskTurn])?
+    private var askFollowsUp: AskConversation?
     private let editWatcher = EditWatcher()
     private let settings = AppSettings.shared
     private let history = HistoryStore.shared
@@ -217,6 +218,12 @@ final class SessionController: ObservableObject {
         hud.model.onCancel = { [weak self] in self?.escapePressed() }
         hud.model.onFinish = { [weak self] in self?.finishPressed() }
         hud.model.onChangeMicrophone = { [weak self] in self?.changeMicrophone() }
+        // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
+        // conversation ends with it (WO-96).
+        askCard.onClosed = { [weak self] in
+            guard let self else { return }
+            self.askConversation = AskConversation.after(.cardClosed, conversation: self.askConversation)
+        }
         recorder.onFailure = { [weak self] error in
             Task { @MainActor in
                 self?.abort(message: L("录音中断：", "Recording interrupted: ") + error.localizedDescription)
@@ -625,10 +632,9 @@ final class SessionController: ObservableObject {
             return
         }
 
-        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88, see below).
-        let answerShown = askCard.model.stage == .answered
-        // A question's card from before goes: its Insert would now race the new dictation.
-        askCard.close()
+        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88), and the card stays
+        // while it's asked (WO-96, see below).
+        let answerShown = askCard.model.stage == .answered && !askCard.isHeld
         // Whatever the user did to the previous dictation is final now.
         editWatcher.finish(quiet: true, reason: "next dictation")
         if settings.learnFromEdits || settings.learnStyle { editWatcher.prepare() }
@@ -677,9 +683,14 @@ final class SessionController: ObservableObject {
         var livePreview: LivePreview?
         if settings.livePreview {
             let hudModel = hud.model
+            let card = askCard
             livePreview = LivePreview { text in
                 let line = LivePreviewText.tail(text)
-                DispatchQueue.main.async { hudModel.preview = line }
+                DispatchQueue.main.async {
+                    hudModel.preview = line
+                    // A follow-up's words, also where its question will go on the card it keeps (WO-96).
+                    MainActor.assumeIsolated { card.hear(line) }
+                }
             }
             livePreview?.start(language: dictation.language)
         }
@@ -719,9 +730,17 @@ final class SessionController: ObservableObject {
         if let kind = dictation.recommendation { note("recommended settings: \(kind.rawValue)") }
         session.began(pressedAt: pressedAt)
         let asks = mode == .ask
-        // A question asked while an answer was on the card goes on that conversation (WO-88); anything else starts afresh.
-        askFollowsUp = asks && answerShown ? askConversation : nil
-        if askFollowsUp == nil { askConversation = nil }
+        // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
+        // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
+        // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
+        if asks, answerShown, let conversation = askConversation {
+            askFollowsUp = conversation
+            askCard.holdForFollowUp(number: conversation.nextQuestionNumber, firstQuestion: conversation.firstQuestion)
+        } else {
+            askFollowsUp = nil
+            askCard.close()
+            askConversation = AskConversation.after(asks ? .cardClosed : .otherDictation, conversation: askConversation)
+        }
         if asks {
             // Kept in History as a question, with its answer (see `AskCommand.recordMode`), and the conversation it goes on.
             self.record?.mode = AskCommand.recordMode
@@ -1414,9 +1433,9 @@ final class SessionController: ObservableObject {
         note("ask: " + (selection.map { "about a selection of \($0.count) characters" } ?? "no selection"))
 
         let followsUp = askFollowsUp
-        if let followsUp { note("ask: a follow-up, after \(followsUp.turns.count) earlier") }
+        if let followsUp { note("ask: a follow-up, question \(followsUp.nextQuestionNumber), carrying \(followsUp.turns.count) earlier") }
         askCard.begin(question: record.rawText, selectionLength: selection?.count, followUpTo: followsUp?.firstQuestion,
-                      anchor: hud.cardAnchor)
+                      followUpNumber: followsUp?.nextQuestionNumber ?? 2, anchor: hud.cardAnchor)
         let card = askCard
         let streamed = selection
         let bar = hud.model.bar
@@ -1435,11 +1454,12 @@ final class SessionController: ObservableObject {
                                      instructions: dictation.extraInstructions, onPartial: partial)
             ledger.add(polished)
         } catch {
+            // The answer it followed up on comes back (WO-96), or a question of its own's card goes.
             if APIError.from(error) == .cancelled || !isCurrent(generation) {
-                askCard.close()
+                askCard.endWithoutAnswer()
                 return
             }
-            askCard.close()
+            askCard.endWithoutAnswer()
             record.status = .polishFailed
             record.error = L("未能回答：", "Couldn't answer: ") + error.localizedDescription
             account(&record, pipeline: pipeline, polished: nil, discarded: takeDiscardedPolishes())
@@ -1452,7 +1472,7 @@ final class SessionController: ObservableObject {
             let transcription = record.timing?.transcription ?? 0
             record.timing?.delivered = transcription + ProcessInfo.processInfo.systemUptime - begun
             if polished.text.isEmpty {
-                askCard.close()
+                askCard.endWithoutAnswer()
                 record.status = .polishFailed
                 record.error = L("模型没有给出答案", "The model gave no answer")
                 finish(showing: .error(L("模型没有给出答案", "The model gave no answer")), hideAfter: 3)
@@ -1460,9 +1480,9 @@ final class SessionController: ObservableObject {
                 record.status = .done
                 record.answer = polished.text
                 // The next Ask while this answer shows goes on from here (WO-88).
-                let turn = AskTurn(question: record.rawText, answer: polished.text)
-                askConversation = (followsUp?.firstID ?? record.id, followsUp?.firstQuestion ?? record.rawText,
-                                   AskCommand.earlierTurns((followsUp?.turns ?? []) + [turn]))
+                askConversation = AskConversation.after(.answered, conversation: followsUp,
+                                                        answered: (id: record.id, question: record.rawText,
+                                                                   answer: polished.text))
                 // Nothing went in: the card's buttons say what happens to it (see `showAnswer`).
                 record.timing?.delivery = "answered"
                 showAnswer(polished.text, recordID: record.id)
@@ -1470,7 +1490,7 @@ final class SessionController: ObservableObject {
                 hud.finishWorking()
             }
         } else {
-            askCard.close()
+            askCard.endWithoutAnswer()
         }
         if Task.isCancelled { record.status = .cancelled }
         account(&record, pipeline: pipeline, polished: polished, discarded: takeDiscardedPolishes())
@@ -2607,8 +2627,8 @@ final class SessionController: ObservableObject {
 
     func cancel(silently: Bool) {
         let wasRecording = state == .recording
-        // A question's card waiting for its answer goes with it.
-        askCard.close()
+        // A question's card waiting for its answer goes with it; a follow-up's puts back the answer it followed (WO-96).
+        askCard.endWithoutAnswer()
         AppLog.info("session", "cancel \(record?.id ?? "-") while \(wasRecording ? "recording" : "processing")")
         processingTask?.cancel()
         pipeline?.cancel()
@@ -2681,6 +2701,10 @@ final class SessionController: ObservableObject {
     }
 
     private func reset() {
+        // A follow-up that ended with no answer, however it ended (too short, nothing heard, a selection too long, a
+        // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
+        // there's nothing held, and this does nothing.
+        if askCard.restore() { note("ask: follow-up ended with no answer — the earlier answer is back") }
         dropSpeculativePolish()
         dropEarlyPolish()
         session.ended()

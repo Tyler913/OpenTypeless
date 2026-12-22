@@ -9097,5 +9097,14 @@
     "ru": "Продолжение: {0}",
     "fr": "Suite : {0}",
     "de": "Weiter zu: {0}"
+  },
+  "Following up · question {0}": {
+    "ja": "続けて質問 · {0} 問目",
+    "ko": "이어서 질문 · {0}번째 질문",
+    "es": "Continuando · pregunta {0}",
+    "pt": "Continuando · pergunta {0}",
+    "ru": "Продолжение · вопрос {0}",
+    "fr": "Suite · question {0}",
+    "de": "Nachfrage · Frage {0}"
   }
 }

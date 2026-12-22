@@ -23,6 +23,12 @@ final class AskCardModel: ObservableObject {
     @Published var selectionLength: Int?
     /// A follow-up's first question (WO-88), for the line above the question; nil for a question of its own.
     @Published var followUpTo: String?
+    /// Which question of its conversation a follow-up is (WO-96): "Following up · question 2". The first is 1.
+    @Published var followUpNumber = 2
+    /// While a follow-up is recorded and transcribed over the answer on the card (WO-96): "" says "Listening…", then the
+    /// words heard so far take the question's place. The earlier answer stays, dimmed, and its buttons are off. nil
+    /// otherwise.
+    @Published var listening: String?
     /// The card hangs below the capsule (at the top of the screen, or under the text cursor) rather than above it.
     @Published var growsDown = false
     /// A long answer shows its end rather than its start: for the UI snapshot of one scrolled to the end only.
@@ -65,14 +71,33 @@ final class AskCardController {
     /// The card's own panel while it shows: for the live UI snapshot (`hud-answer-live.png`, WO-90).
     var snapshotPanel: NSPanel? { isShown ? panel : nil }
 
+    /// The card as it was when a follow-up started over it (WO-96): put back if the follow-up ends with no answer.
+    private struct Held {
+        var question: String
+        var answer: String
+        var selectionLength: Int?
+        var followUpTo: String?
+        var followUpNumber: Int
+        var showsEnd: Bool
+    }
+    private var held: Held?
+    /// Called when the card goes for good (not when a follow-up replaces its question): the conversation ends then.
+    var onClosed: @MainActor () -> Void = {}
+
+    /// Whether a follow-up is under way over the answer the card showed, which comes back if it ends with no answer.
+    var isHeld: Bool { held != nil }
+
     /// Shows the card for `question` (about a selection of `selectionLength` characters, if any), waiting for its answer,
-    /// over the capsule whose panel is at `anchor`.
-    func begin(question: String, selectionLength: Int?, followUpTo: String? = nil,
+    /// over the capsule whose panel is at `anchor`. A follow-up (`followUpTo`, its number in the conversation
+    /// `followUpNumber`) keeps the answer it replaces until its own comes (see `holdForFollowUp`).
+    func begin(question: String, selectionLength: Int?, followUpTo: String? = nil, followUpNumber: Int = 2,
                anchor: (frame: NSRect, growsDown: Bool)?) {
+        model.listening = nil
         model.question = question
         model.answer = ""
         model.selectionLength = selectionLength
         model.followUpTo = followUpTo
+        model.followUpNumber = followUpNumber
         model.followsEnd = true
         model.growsDown = anchor?.growsDown ?? false
         self.anchor = anchor
@@ -89,9 +114,11 @@ final class AskCardController {
         layout()
     }
 
-    /// The whole answer: its buttons show, and VoiceOver reads it.
+    /// The whole answer: its buttons show, and VoiceOver reads it. The answer it followed up on is gone for good.
     func finish(_ answer: String) {
         guard model.stage != .hidden else { return }
+        held = nil
+        model.listening = nil
         model.answer = answer
         model.stage = .answered
         layout()
@@ -105,10 +132,63 @@ final class AskCardController {
     func close() {
         stopWatching()
         dismissal.closed()
+        held = nil
+        model.listening = nil
         guard model.stage != .hidden else { return }
         model.stage = .hidden
         model.answer = ""
         panel?.orderOut(nil)
+        onClosed()
+    }
+
+    // MARK: A follow-up over the answer (WO-96)
+
+    /// Ask was pressed while the whole answer showed: the card stays while the follow-up is recorded and transcribed. The
+    /// answer is dimmed under a "Listening…" line in the question's place (the follow-up line says which question it
+    /// is), its buttons are off, and the idle clock and the keys and clicks that close it are paused.
+    func holdForFollowUp(number: Int, firstQuestion: String) {
+        guard model.stage == .answered, held == nil else { return }
+        held = Held(question: model.question, answer: model.answer, selectionLength: model.selectionLength,
+                    followUpTo: model.followUpTo, followUpNumber: model.followUpNumber, showsEnd: model.showsEnd)
+        stopWatching()
+        dismissal.begin()
+        model.followUpTo = firstQuestion
+        model.followUpNumber = number
+        model.selectionLength = nil
+        model.listening = ""
+        layout()
+    }
+
+    /// The words of the follow-up heard so far (the live preview), in the question's place while it's recorded.
+    func hear(_ words: String) {
+        guard held != nil, model.listening != nil, model.listening != words else { return }
+        model.listening = words
+        layout()
+    }
+
+    /// The follow-up ended with no answer (too short, nothing heard, Esc, a selection too long, a failure): the card is
+    /// back as it was, its buttons on and its idle clock started again. False when there was nothing to put back.
+    @discardableResult func restore() -> Bool {
+        guard let held else { return false }
+        self.held = nil
+        model.listening = nil
+        model.question = held.question
+        model.answer = held.answer
+        model.selectionLength = held.selectionLength
+        model.followUpTo = held.followUpTo
+        model.followUpNumber = held.followUpNumber
+        model.showsEnd = held.showsEnd
+        model.stage = .answered
+        show()
+        dismissal.begin()
+        dismissal.answerComplete(at: Self.now)
+        startWatching()
+        return true
+    }
+
+    /// A question ended with no answer: the answer it followed up on comes back, or, for one of its own, the card goes.
+    func endWithoutAnswer() {
+        if !restore() { close() }
     }
 
     /// Esc, between dictations: the card goes (the hotkey's tap keeps that one Esc from the app in front).
@@ -287,23 +367,37 @@ struct AskCardView: View {
                 .foregroundStyle(Brand.ink)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                // A follow-up (WO-88): which conversation it goes on, in a line of its own above the question.
+                // A follow-up (WO-88): which question of the conversation it is, in a short line of its own above
+                // the question, never cut (WO-96). The first question is its tooltip and its VoiceOver name.
                 if let first = model.followUpTo {
-                    Text(L("追问：\(first)", "Following up: \(first)"))
+                    let number = model.followUpNumber
+                    Text(L("追问 · 第 \(number) 个问题", "Following up · question \(number)"))
                         .textStyle(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .truncationMode(.tail)
-                        .fitProbe(L("追问：\(first)", "Following up: \(first)"), .caption, expected: true)
+                        .fitProbe(L("追问 · 第 \(number) 个问题", "Following up · question \(number)"), .caption)
+                        .help(L("追问：\(first)", "Following up: \(first)"))
+                        .accessibilityLabel(L("追问：\(first)", "Following up: \(first)"))
                 }
-                // Up to 2 lines (WO-90): the question is what tells the user which answer this is. Only a question
-                // longer than that is cut.
-                Text(model.question)
-                    .textStyle(.headline)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .fitProbe(model.question, .headline)
+                if let heard = model.listening {
+                    // A follow-up being recorded (WO-96): "Listening…", then the words heard so far, where its question
+                    // will go.
+                    Text(heard.isEmpty ? L("正在听…", "Listening…") : heard)
+                        .textStyle(.headline)
+                        .foregroundStyle(heard.isEmpty ? Color.secondary : Color.primary)
+                        .lineLimit(2)
+                        .truncationMode(.head)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    // Up to 2 lines (WO-90): the question is what tells the user which answer this is. Only a question
+                    // longer than that is cut.
+                    Text(model.question)
+                        .textStyle(.headline)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .fitProbe(model.question, .headline)
+                }
                 if let length = model.selectionLength {
                     Text(L("关于选中的文字（\(length) 字符）", "About the selected text (\(length) characters)"))
                         .textStyle(.caption)
@@ -393,6 +487,8 @@ struct AskCardView: View {
         let shown = AskCommand.displayText(model.answer)
         return Text(Self.styled(model.answer))
             .textStyle(.body)
+            // The answer a follow-up is being recorded over (WO-96): still there, dimmed.
+            .foregroundStyle(model.listening == nil ? Color.primary : Color.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .textSelection(.disabled)
@@ -427,6 +523,8 @@ struct AskCardView: View {
                 Spacer(minLength: 0)
             }
             .controlSize(.small)
+            // Off while a follow-up is recorded over the answer (WO-96): they'd act on an answer about to be replaced.
+            .disabled(model.listening != nil)
         }
     }
 }

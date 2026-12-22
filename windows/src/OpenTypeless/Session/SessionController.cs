@@ -110,12 +110,13 @@ public sealed partial class SessionController
     /// <summary>
     /// The questions asked one after another while the card showed (WO-88): Ask pressed while an answer is on the card
     /// asks a follow-up, which carries them (see <see cref="AskCommand.EarlierTurns"/>). The first question's History ID
-    /// names the conversation. Gone once a question starts with no answer on the card. As macOS.
+    /// names the conversation. It lives until the card goes for good or a dictation that isn't a question starts; a
+    /// follow-up that ends with no answer leaves it as it was (WO-96, see <see cref="AskConversation.After"/>). As macOS.
     /// </summary>
-    private (string FirstId, string FirstQuestion, IReadOnlyList<AskTurn> Turns)? _askConversation;
+    private AskConversation? _askConversation;
 
     /// <summary>The conversation the question being recorded goes on, taken as it started (null for a question of its own).</summary>
-    private (string FirstId, string FirstQuestion, IReadOnlyList<AskTurn> Turns)? _askFollowsUp;
+    private AskConversation? _askFollowsUp;
     private readonly EditWatcher _editWatcher = new();
     private readonly AppSettings _settings = AppSettings.Shared;
     private readonly HistoryStore _history = HistoryStore.Shared;
@@ -252,6 +253,9 @@ public sealed partial class SessionController
         hudModel.CancelRequested += EscapePressed;
         hudModel.FinishRequested += FinishPressed;
         hudModel.ChangeMicrophoneRequested += ChangeMicrophone;
+        // The Ask card gone for good (✕, Esc, Insert, Copy, Scratchpad, the idle clock, a key or a click elsewhere): its
+        // conversation ends with it (WO-96).
+        AskCard.Closed += () => _askConversation = AskConversation.After(AskConversation.Outcome.CardClosed, _askConversation);
     }
 
     private string? ChosenDeviceId => _settings.MicrophoneId.Length == 0 ? null : _settings.MicrophoneId;
@@ -701,10 +705,9 @@ public sealed partial class SessionController
             return;
         }
 
-        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88, see below).
-        var answerShown = AskCard.Current == AskCardController.Stage.Answered;
-        // A question's card from before goes: its Insert would now race the new dictation.
-        AskCard.Close();
+        // Whether an answer was on the card: a question asked now goes on its conversation (WO-88), and the card stays
+        // while it's asked (WO-96, see below).
+        var answerShown = AskCard.Current == AskCardController.Stage.Answered && !AskCard.IsHeld;
         // Whatever the user did to the previous dictation is final now.
         _editWatcher.Finish(quiet: true, "next dictation");
 
@@ -747,10 +750,17 @@ public sealed partial class SessionController
         if (_settings.LivePreview)
         {
             var hudModel = Hud.Model;
+            var card = AskCard;
             _preview = new LivePreview(text =>
             {
                 var line = LivePreviewText.Tail(text);
-                _dispatcher.TryEnqueue(() => { if (_preview != null) hudModel.Preview = line; });
+                _dispatcher.TryEnqueue(() =>
+                {
+                    if (_preview == null) return;
+                    hudModel.Preview = line;
+                    // A follow-up's words, also where its question will go on the card it keeps (WO-96).
+                    card.Hear(line);
+                });
             });
             _preview.Start(dictation.Language);
         }
@@ -792,9 +802,21 @@ public sealed partial class SessionController
         if (dictation.Recommendation is { } recommendation) Note($"recommended settings: {recommendation.Id()}");
         _session.Began(pressedAt);
         var asks = Mode == RecordingMode.Ask;
-        // A question asked while an answer was on the card goes on that conversation (WO-88); anything else starts afresh.
-        _askFollowsUp = asks && answerShown ? _askConversation : null;
-        if (_askFollowsUp is null) _askConversation = null;
+        // A question asked while an answer was on the card goes on that conversation (WO-88). The card stays, its answer
+        // dimmed under "Listening…", until the follow-up's own answer comes, and comes back as it was if none does
+        // (WO-96). Anything else closes it, its Insert would race the new dictation, and starts afresh.
+        if (asks && answerShown && _askConversation is { } conversation)
+        {
+            _askFollowsUp = conversation;
+            AskCard.HoldForFollowUp(conversation.NextQuestionNumber, conversation.FirstQuestion);
+        }
+        else
+        {
+            _askFollowsUp = null;
+            AskCard.Close();
+            _askConversation = AskConversation.After(asks ? AskConversation.Outcome.CardClosed : AskConversation.Outcome.OtherDictation,
+                                                     _askConversation);
+        }
         if (asks)
         {
             // Kept in History as a question, with its answer (see AskCommand.RecordMode), and the conversation it goes on.
@@ -1573,8 +1595,8 @@ public sealed partial class SessionController
         Note(selection is null ? "ask: no selection" : $"ask: about a selection of {record.SelectionLength} characters");
 
         var followsUp = _askFollowsUp;
-        if (followsUp is { } earlier) Note($"ask: a follow-up, after {earlier.Turns.Count} earlier");
-        AskCard.Begin(record.RawText, record.SelectionLength, Hud.CardAnchor, followsUp?.FirstQuestion);
+        if (followsUp is { } earlier) Note($"ask: a follow-up, question {earlier.NextQuestionNumber}, carrying {earlier.Turns.Count} earlier");
+        AskCard.Begin(record.RawText, record.SelectionLength, Hud.CardAnchor, followsUp?.FirstQuestion, followsUp?.NextQuestionNumber ?? 2);
         var progress = Hud.Model.Progress;
         var card = AskCard;
         Action<string> partial = text =>
@@ -1595,7 +1617,8 @@ public sealed partial class SessionController
         }
         catch (Exception error)
         {
-            AskCard.Close();
+            // The answer it followed up on comes back (WO-96), or a question of its own's card goes.
+            AskCard.EndWithoutAnswer();
             if (ApiException.From(error).IsCancelled || !IsCurrent(generation, token)) return;
             record.Status = DictationStatus.PolishFailed;
             record.Error = L("未能回答：", "Couldn't answer: ") + error.Message;
@@ -1610,7 +1633,7 @@ public sealed partial class SessionController
             if (record.Timing is { } timing) timing.Delivered = (timing.Transcription ?? 0) + begun.Elapsed.TotalSeconds;
             if (polished.Text.Length == 0)
             {
-                AskCard.Close();
+                AskCard.EndWithoutAnswer();
                 record.Status = DictationStatus.PolishFailed;
                 record.Error = L("模型没有给出答案", "The model gave no answer");
                 Finish(new HudPhase.Error(L("模型没有给出答案", "The model gave no answer")), 3);
@@ -1620,9 +1643,8 @@ public sealed partial class SessionController
                 record.Status = DictationStatus.Done;
                 record.Answer = polished.Text;
                 // The next Ask while this answer shows goes on from here (WO-88).
-                var turn = new AskTurn(record.RawText, polished.Text);
-                _askConversation = (followsUp?.FirstId ?? record.Id, followsUp?.FirstQuestion ?? record.RawText,
-                                    AskCommand.EarlierTurns([.. followsUp?.Turns ?? [], turn]));
+                _askConversation = AskConversation.After(AskConversation.Outcome.Answered, followsUp,
+                                                         (record.Id, record.RawText, polished.Text));
                 // Nothing went in: the card's buttons say what happens to it (see ShowAnswer).
                 if (record.Timing != null) record.Timing.Delivery = "answered";
                 ShowAnswer(polished.Text, record.Id);
@@ -1632,7 +1654,7 @@ public sealed partial class SessionController
         }
         else
         {
-            AskCard.Close();
+            AskCard.EndWithoutAnswer();
         }
         if (token.IsCancellationRequested) record.Status = DictationStatus.Cancelled;
         Account(record, pipeline, polished, TakeDiscardedPolishes());
@@ -2580,8 +2602,8 @@ public sealed partial class SessionController
     public void Cancel(bool silently)
     {
         var wasRecording = State == SessionPhase.Recording;
-        // A question's card waiting for its answer goes with it.
-        AskCard.Close();
+        // A question's card waiting for its answer goes with it; a follow-up's puts back the answer it followed (WO-96).
+        AskCard.EndWithoutAnswer();
         AppLog.Info("session", $"cancel {_record?.Id ?? "-"} while {(wasRecording ? "recording" : "processing")}");
         _processing?.Cancel();
         _pipeline?.Cancel();
@@ -2671,6 +2693,10 @@ public sealed partial class SessionController
 
     private void Reset()
     {
+        // A follow-up that ended with no answer, however it ended (too short, nothing heard, a selection too long, a
+        // failure): the card it was asked over comes back as it was, with the same conversation (WO-96). After an answer
+        // there's nothing held, and this does nothing.
+        if (AskCard.Restore()) Note("ask: follow-up ended with no answer — the earlier answer is back");
         DropSpeculativePolish();
         DropEarlyPolish();
         _session.Ended();

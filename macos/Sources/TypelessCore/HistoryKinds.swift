@@ -116,7 +116,7 @@ public final class HistoryListMemo<Record> {
             counts = counted.counts
         } else {
             counts = HistoryKinds.counts(records.lazy.map(recordKind))
-            counted = (revision, counts)
+            counted = (revision: revision, counts: counts)
             countings += 1
         }
         let kind = HistoryKinds.effective(chosen, counts)
@@ -136,7 +136,7 @@ public final class HistoryListMemo<Record> {
         let shownCounts = unfiltered ? counts : HistoryKinds.counts(list.lazy.map(recordKind))
         let shown = Shown(counts: counts, kind: kind, records: list, shownCounts: shownCounts, searching: matches != nil,
                           positions: positions)
-        filtered = (revision, matchesRevision, matches != nil, kind, shown)
+        filtered = (revision: revision, matches: matchesRevision, searching: matches != nil, kind: kind, shown: shown)
         filterings += 1
         return shown
     }

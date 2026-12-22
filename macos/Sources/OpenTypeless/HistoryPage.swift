@@ -1935,7 +1935,7 @@ private enum CleanupView: Hashable {
         let today = Calendar.current.startOfDay(for: Date())
         if let grouped, grouped.filterings == memo.filterings, grouped.today == today { return grouped.sections }
         let sections = HistoryPage.sections(of: records)
-        grouped = (memo.filterings, today, sections)
+        grouped = (filterings: memo.filterings, today: today, sections: sections)
         return sections
     }
 }

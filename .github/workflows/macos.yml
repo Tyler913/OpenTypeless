@@ -129,9 +129,6 @@ jobs:
         timeout-minutes: 15
         env:
           RELEASE_CERTIFICATE_LEAF: 6b3de3f8126020d96dc45a9db41b0b8e4128edec
-          # WO-118's deliberate test (FitProbe.swift's FitProbeSelfTest): a 900-wide line in onboarding-en-4.png, which
-          # clipped.txt must list. REMOVE BEFORE MERGING, with its trim-allow.txt line.
-          OPENTYPELESS_FITPROBE_SELFTEST: '1'
         run: |
           platform="macOS-${{ matrix.arch }}"
           expected="$([[ "${{ matrix.arch }}" == arm64 ]] && echo arm64 || echo x86_64)"

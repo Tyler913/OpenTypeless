@@ -291,3 +291,16 @@ cost about twice as much at release (a cancelled request isn't in Spend). Both a
 length, VocabularyEntry.isPair, the Home heatmap's first-run caption (never set), and on Windows a settings row's
 Below slot, Brand.OnInkBrush, UndoFootModel.CurrentId and TranscriptionLatency's delay getters. A sweep by name over
 both apps found no more; design tokens that only one place reads stay, since both apps pin the same set.
+
+## 3.14.0: Judge 15b batch A
+
+Tyler (Dec 22): keep the loop going, batch changes into fewer CI runs. Judge 15b scored 3.13.2 at macOS 8.79 / Windows 8.63
+(`reviews/round-15b-judge.md`, orders in `work-orders/round-17.md`, batches A–D).
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-95 | A long dictation's extra (race) requests are billed, cancelled or unused alike, so Spend, Home's month and the limit count them; at most 4 extra requests at once; early clean-up's request keys built off the main/UI thread; History timing shows "extra requests: N". Shared `testdata/race-billing-cases.json` | fix |
+| WO-96 | Pressing Ask for a follow-up keeps the card ("Listening…", earlier answer dimmed); a follow-up that ends without an answer brings the card back as it was; "Following up · question N"; `hud-answer-followup-listening.png` | UI fix |
+| WO-97 | History Copy / ⌘C on a question copies the answer; footer "6 dictations · 1 question"; the follow-up chip selects the first question; Windows chip cut emoji-safe; Windows Get started ring has a track; snippet previews never cut inside a `{token}`; Variables list inserts at the caret | UI fix |
+
+Version: **3.14.0** (UI fixes; WO-95 alone would have been a patch).

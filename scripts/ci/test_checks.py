@@ -18,7 +18,7 @@ import wave
 
 from PIL import Image
 
-from check_gate import failures
+from check_gate import arm64_got_no_runner, failures, only_macos_failed
 from check_snapshots import (BOTTOM_DIFFERENCE, BOTTOM_LANGUAGES, BOTTOM_PAGES, CLOSE_BUTTON, CROWDED_PAGES,
                              LINKS_LANGUAGES, NOT_KEY, bottom_errors, check, expected_files, find_pictures, inventory, is_red, landed_errors,
                              LAYOUT_FILE, layout_errors, links_errors, PAGES, SIDEBAR_FILE, sidebar_errors,
@@ -1033,6 +1033,46 @@ class GateChecks(unittest.TestCase):
     def test_absent_filter_output_fails(self):
         self.needs["changes"]["outputs"] = {}
         self.assertTrue(failures(self.needs))
+
+    def test_only_the_macos_build_may_be_looked_into(self):
+        for result in ("cancelled", "failure"):
+            self.needs["macos"]["result"] = result
+            self.assertTrue(only_macos_failed(self.needs))
+        self.needs["macos"]["result"] = "skipped"
+        self.assertFalse(only_macos_failed(self.needs))
+        for other in ("changes", "quality", "pipeline", "windows"):
+            needs = copy.deepcopy(self.needs)
+            needs["macos"]["result"] = "cancelled"
+            needs[other]["result"] = "failure"
+            self.assertFalse(only_macos_failed(needs), other)
+
+    def test_an_arm64_mac_that_never_came_is_the_only_exception(self):
+        # The jobs and the message are GitHub's own, from run 51192196589.
+        unclaimed = "The job was not acquired by Runner of type hosted even after multiple attempts"
+        arm64 = {"id": 1, "name": "macOS / Build (arm64)", "status": "completed", "conclusion": "cancelled",
+                 "steps": [], "runner_name": ""}
+        intel = {"id": 2, "name": "macOS / Build (x64)", "status": "completed", "conclusion": "success",
+                 "steps": [{"name": "Test with coverage"}], "runner_name": "GitHub Actions 1"}
+        windows = {"id": 3, "name": "Windows / Build (arm64)", "status": "completed", "conclusion": "success"}
+
+        def passes(jobs, message=unclaimed):
+            return arm64_got_no_runner(jobs, lambda job: [message, "longer queue times"] if job["id"] == 1 else [])
+
+        self.assertTrue(passes([arm64, intel, windows]))
+        # Cancelled by hand or by a newer push: no such message.
+        self.assertFalse(passes([arm64, intel, windows], "The run was canceled by @someone."))
+        # It ran, and failed or was cut off.
+        self.assertFalse(passes([{**arm64, "conclusion": "failure", "runner_name": "GitHub Actions 2",
+                                  "steps": [{"name": "Test with coverage"}]}, intel]))
+        self.assertFalse(passes([{**arm64, "status": "queued", "conclusion": None}, intel]))
+        # The Intel Mac has to have passed, and both have to be there under the names the gate knows.
+        self.assertFalse(passes([arm64, {**intel, "conclusion": "failure"}]))
+        self.assertFalse(passes([arm64]))
+        self.assertFalse(passes([{**arm64, "name": "macOS / Build (arm64e)"}, intel]))
+        workflow = (ROOT / ".github/workflows/macos.yml").read_text()
+        self.assertIn("name: Build (${{ matrix.arch }})", workflow)
+        for arch in ("arm64", "x64"):
+            self.assertIn(f"- arch: {arch}\n", workflow)
 
 
 class CutGateChecks(unittest.TestCase):

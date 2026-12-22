@@ -17,7 +17,8 @@
 # the app it belongs to; a change to this file builds both.
 #
 # "CI passed" is the one check to require in branch protection. It fails if any build that ran failed, and
-# passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build.
+# passes when no build needed to run, so a macOS-only pull request isn't left waiting for a Windows build. It also
+# passes, with a warning, when all that's missing is an arm64 Mac that GitHub had no runner for (check_gate.py).
 name: CI
 
 on:
@@ -279,9 +280,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: # to see whether the arm64 Mac never came (scripts/ci/check_gate.py), nothing else
+      contents: read
+      actions: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
       - name: Require all selected builds and shared checks to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 scripts/ci/check_gate.py

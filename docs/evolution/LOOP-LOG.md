@@ -460,6 +460,9 @@ Rounds 22, 23 and 24 share one CI run.
 | WO-163 | History's ⋯ menu has one Export submenu | UI |
 | WO-164 | Long kept versions draw from a short preview while folded | performance |
 
-At the merge, the screenshots job also learned to take the Intel job's macOS pictures when arm64 made none.
+At the merge, the screenshots job also learned to take the Intel job's macOS pictures when arm64 made none. After the
+first run: the macOS suites that time a fake server run by themselves (`scripts/test.sh`), the panel shows whole mode
+names, and "CI passed" no longer waits for an arm64 Mac GitHub has no runner for, when everything else passed (Tyler's
+choice; a release tag still needs both Macs).
 
 Version: **3.21.0** (new features and UI fixes; includes 3.20.0).

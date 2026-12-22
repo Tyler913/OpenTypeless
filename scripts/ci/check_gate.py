@@ -1,7 +1,19 @@
 #!/usr/bin/env python3
-"""Fail closed: required jobs must succeed; only path-filtered jobs may be skipped."""
+"""Fail closed: required jobs must succeed; only path-filtered jobs may be skipped.
+
+One exception, the owner's choice (Dec 22, 2026): the macOS arm64 build may be missing when GitHub never gave it a
+runner ("The job was not acquired by Runner…", the job cancelled after 15 minutes with no step run) and it's the only
+thing missing. The Intel job builds and tests the same code. An arm64 job that ran and failed, or was cancelled by hand
+or by a newer push, still fails the gate, and so does anything GitHub's API doesn't answer. Release tags don't come
+through here: release.yml needs both Macs.
+"""
 import json
 import os
+import subprocess
+
+ARM64 = "macOS / Build (arm64)"
+INTEL = "macOS / Build (x64)"
+NO_RUNNER = "The job was not acquired by Runner"
 
 
 def failures(needs):
@@ -22,8 +34,54 @@ def failures(needs):
     return errors
 
 
-if __name__ == "__main__":
-    errors = failures(json.loads(os.environ["CI_NEEDS"]))
+def only_macos_failed(needs):
+    """Whether the macOS build, which had to run, is all that keeps the gate shut."""
+    if needs.get("macos", {}).get("result") not in ("failure", "cancelled"):
+        return False
+    if needs.get("changes", {}).get("outputs", {}).get("macos") != "true":
+        return False
+    return not failures({**needs, "macos": {**needs["macos"], "result": "success"}})
+
+
+def arm64_got_no_runner(jobs, annotations):
+    """Whether the run's `jobs` (GitHub's API) lack only the arm64 Mac, and only because no runner took it.
+    `annotations(job)` gives the messages GitHub left on a job."""
+    macs = {job["name"]: job for job in jobs if job["name"].startswith("macOS / ")}
+    if set(macs) != {ARM64, INTEL} or macs[INTEL]["conclusion"] != "success":
+        return False
+    arm64 = macs[ARM64]
+    if arm64["status"] != "completed" or arm64["conclusion"] not in ("cancelled", "failure"):
+        return False
+    if arm64.get("steps") or arm64.get("runner_name"):
+        return False
+    return any(NO_RUNNER in message for message in annotations(arm64))
+
+
+def api(path):
+    done = subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True, timeout=60)
+    return json.loads(done.stdout)
+
+
+def main():
+    needs = json.loads(os.environ["CI_NEEDS"])
+    errors = failures(needs)
+    if errors and only_macos_failed(needs):
+        repo, run = os.environ["GITHUB_REPOSITORY"], os.environ["GITHUB_RUN_ID"]
+        try:
+            jobs = api(f"repos/{repo}/actions/runs/{run}/jobs?filter=latest&per_page=100")["jobs"]
+            missing = arm64_got_no_runner(jobs, lambda job: [
+                note.get("message") or "" for note in api(f"repos/{repo}/check-runs/{job['id']}/annotations")])
+        except (subprocess.SubprocessError, OSError, ValueError, KeyError, TypeError) as error:
+            print(f"Couldn't ask GitHub why macOS didn't finish: {error}")
+            missing = False
+        if missing:
+            print("::warning title=No macOS arm64 runner::GitHub had no arm64 Mac for this run, so its build, live "
+                  "pictures and performance budgets were not checked. Everything else passed, the Intel Mac included.")
+            return
     if errors:
         raise SystemExit("CI gate failed:\n" + "\n".join(errors))
     print("All required checks succeeded; only unneeded platform builds were skipped.")
+
+
+if __name__ == "__main__":
+    main()

@@ -109,6 +109,11 @@ struct DictationRecord: Codable, Identifiable, Equatable {
         var polishPartsEarly: Int?
         /// How many parts the clean-up was in, when some were sent while recording.
         var polishParts: Int?
+        /// A long dictation's parts also asked on their own whose answer wasn't used, billed all the same (see
+        /// RaceBilling).
+        var polishExtraRequests: Int?
+        /// How many of `polishExtraRequests` were cancelled once sent, and so billed at an estimate.
+        var polishExtraEstimated: Int?
         /// The clean-up was sent the text around the cursor to spell names by (see CursorContext); the text isn't kept.
         var usedContext: Bool?
         /// Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).
@@ -132,6 +137,12 @@ struct DictationRecord: Codable, Identifiable, Equatable {
                 if usedContext == true { detail.append(L("参考了光标附近的文字", "with text around the cursor")) }
                 if let polishPartsEarly, let polishParts {
                     detail.append(L("\(polishPartsEarly)/\(polishParts) 段提前开始", "\(polishPartsEarly) of \(polishParts) parts started early"))
+                }
+                if let polishExtraRequests, polishExtraRequests > 0 {
+                    // "≈": some were cancelled once sent, and billed at an estimate of their prompt.
+                    detail.append((polishExtraEstimated ?? 0) > 0
+                                  ? L("额外请求 \(polishExtraRequests) 个（费用≈）", "extra requests: \(polishExtraRequests) (cost ≈)")
+                                  : L("额外请求 \(polishExtraRequests) 个", "extra requests: \(polishExtraRequests)"))
                 }
                 parts.append(L("整理 ", "Clean-up ") + secs(polish)
                              + (detail.isEmpty ? "" : L("（", " (") + detail.joined(separator: L("，", ", ")) + L("）", ")")))

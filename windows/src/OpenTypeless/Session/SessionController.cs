@@ -181,6 +181,13 @@ public sealed partial class SessionController
     private SpeculativePolish? _speculativePolish;
     /// <summary>A long dictation's settled parts, cleaned up while the speaker is still talking (see <see cref="EarlyPolish"/>).</summary>
     private EarlyPolish? _earlyPolish;
+    /// <summary>
+    /// Where the early clean-up's requests are built and sent (see <see cref="SettledChanged"/>), one after the other: a
+    /// long dictation's request keys take a while to build, and the UI thread draws the capsule meanwhile.
+    /// </summary>
+    private Task _earlyPolishQueue = Task.CompletedTask;
+    /// <summary>How many settled transcripts were passed on to the early clean-up, numbering them (see <see cref="EarlyPolish.Update(string, PolishRoute, PolishRoute?, int?)"/>).</summary>
+    private int _settledCount;
     /// <summary>Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.</summary>
     private readonly List<SegmentedPolishResult> _discardedPolishes = new();
     /// <summary>
@@ -1818,6 +1825,14 @@ public sealed partial class SessionController
             timing.PolishModel = outcome.Model;
             timing.UsedBackup = outcome.UsedBackup;
         }
+        // A long dictation's parts asked on their own as well, billed though their answer wasn't used (see RaceBilling).
+        var (extra, estimated) = RaceBilling.Tally(outcome.Parts);
+        if (record.Timing is { } race)
+        {
+            race.PolishExtraRequests = extra > 0 ? extra : null;
+            race.PolishExtraEstimated = estimated > 0 ? estimated : null;
+        }
+        if (extra > 0) Note($"clean-up: {extra} extra request(s) billed, {estimated} of them at an estimate");
         var fallbacks = outcome.Fallbacks;
         Note($"{what}: {outcome.Model}{(outcome.UsedBackup ? " (backup)" : "")}, {outcome.Parts.Count} part(s), first token {firstToken:0.00}s, total {total:0.00}s"
              + (fallbacks.Count == 0 ? "" : "; unusable: " + string.Join(", ", fallbacks.Select(p => p.Fallback.ToString().ToLowerInvariant()))));
@@ -1910,7 +1925,13 @@ public sealed partial class SessionController
         // As the clean-up would be given it once the key is released (see Process).
         var layout = LaidOutTranscript(settled);
         var (primary, backup) = PolishRoutes(dictation, null, _cursorContext, _contextSent, false, layout.DictatedBreaks);
-        (_earlyPolish ??= new EarlyPolish(log: Note)).Update(layout.Body, primary, backup);
+        var early = _earlyPolish ??= new EarlyPolish(log: Note);
+        var number = ++_settledCount;
+        var body = layout.Body;
+        // Off the UI thread: the requests' keys are each part's whole body. The number keeps an older transcript from
+        // overtaking a newer one.
+        _earlyPolishQueue = _earlyPolishQueue.ContinueWith(_ => early.Update(body, primary, backup, number), CancellationToken.None,
+                                                           TaskContinuationOptions.None, TaskScheduler.Default);
     }
 
     /// <summary>Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see <see cref="EarlyPolish.Drop"/>).</summary>
@@ -2277,11 +2298,8 @@ public sealed partial class SessionController
             if (cost is { } c) cleanup += c; else unpriced++;
         }
         var outcomes = polished is null ? discarded : discarded.Append(polished);
-        foreach (var answer in outcomes.SelectMany(o => o.Answers))
-        {
-            Add(answer.Result.Usage, answer.Provider, answer.Model);
-            foreach (var request in answer.Cancelled ?? []) Add(request.Usage, request.Provider, request.Model);
-        }
+        // Every request, used or not: a long dictation's parts asked on their own too, cancelled ones at an estimate.
+        foreach (var request in outcomes.SelectMany(o => o.Billed)) Add(request.Usage, request.Provider, request.Model);
         if (transcription + cleanup > 0) record.Cost = (record.Cost ?? 0) + transcription + cleanup;
         Note($"cost: transcription ${transcription:0.######}, clean-up ${cleanup:0.######}, unpriced requests {unpriced}");
         // This month's spend reached part of the monthly limit, or all of it: a reminder once the capsule is free, after

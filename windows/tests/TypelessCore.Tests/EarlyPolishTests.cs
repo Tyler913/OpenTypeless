@@ -246,6 +246,28 @@ public class EarlyPolishTests(ITestOutputHelper output)
         Assert.Equal(parts, churned.Discarded);
     }
 
+    /// <summary>
+    /// WO-95: the requests are built off the UI thread, numbered in the order the pipeline passed the settled transcripts
+    /// on; one older than a transcript already applied changes nothing.
+    /// </summary>
+    [Fact]
+    public void OlderTranscriptDoesNotOvertakeANewerOne()
+    {
+        var route = Route(new FakeProvider());
+        static Task<HedgedPolishResult> Answer(PartRequest request, CancellationToken _) =>
+            Task.FromResult(new HedgedPolishResult(new PolishResult(request.Text, false, new RequestUsage(10, 5)), "m", false, 0.1, 0.2));
+        static List<PartRequest> Requests(PolishRoute route, params string[] keys) =>
+            keys.Select(key => new PartRequest(key, route, null, key)).ToList();
+        var early = new EarlyPolish(send: Answer);
+        Assert.Equal(2, early.Update(Requests(route, "a", "b"), number: 2));
+        // Number 1 came in late: it would have thrown "b" away.
+        Assert.Equal(0, early.Update(Requests(route, "a"), number: 1));
+        Assert.Equal(0, early.Discarded);
+        Assert.Equal(0, early.Update(Requests(route, "a", "b"), number: 2));
+        Assert.Equal(1, early.Update(Requests(route, "a", "b", "c"), number: 3));
+        Assert.Equal(3, early.Started);
+    }
+
     /// <summary>Esc throws the early answers away: the requests still out are cancelled, and nothing more is sent.</summary>
     [Fact]
     public async Task DropCancelsWhatIsStillOut()

@@ -1,0 +1,29 @@
+{
+  "comment": "WO-95: a long dictation's part race is billed and capped (RaceBilling, SegmentedPolish.RunParts), shared by both apps' tests. 'billed': how a part's second request (the part on its own, sent alongside its request with the parts around it) is billed, from what became of it ('not-sent', 'in-flight' when the part was done with it, 'answered', 'failed') and whether its answer is the part's ('usedAlone'): 'none', 'used' (billed as the part's answer), 'answer' (came back unused: billed as reported) or 'estimate' (cancelled once sent: billed at its prompt's input tokens). 'slots': at most 'limit' second requests out at once; 'take' answers whether a slot was free, 'release' gives one back. 'estimates': the input tokens a cancelled request is billed at, from its prompt's messages (one token per CJK character, one per four other characters rounded up, plus 4 per message). 'tally': parts as [raced answer, cancelled estimate] flags; 'extra' requests billed but unused, 'estimated' of them at an estimate (the timing summary's '≈'). 'runs': a dictation of 'parts' parts against a fake provider answering every request after 'latency' seconds: at most 'limit' second requests out at once, every part done under 'under' seconds.",
+  "billed": [
+    { "id": "first answer used before the second went out", "second": "not-sent", "usedAlone": false, "expect": "none" },
+    { "id": "first answer used, second still out", "second": "in-flight", "usedAlone": false, "expect": "estimate" },
+    { "id": "first answer used, second came back too", "second": "answered", "usedAlone": false, "expect": "answer" },
+    { "id": "first answer leaned on its neighbours, second used", "second": "answered", "usedAlone": true, "expect": "used" },
+    { "id": "second failed", "second": "failed", "usedAlone": false, "expect": "none" },
+    { "id": "no slot was free", "second": "not-sent", "usedAlone": false, "expect": "none" }
+  ],
+  "slots": [
+    { "id": "four at once, the fifth waits", "limit": 4, "events": ["take", "take", "take", "take", "take", "release", "take", "take"], "expect": [true, true, true, true, false, null, true, false] },
+    { "id": "released ones come back", "limit": 2, "events": ["take", "release", "take", "take", "release", "release", "take"], "expect": [true, null, true, true, null, null, true] },
+    { "id": "none allowed", "limit": 0, "events": ["take"], "expect": [false] }
+  ],
+  "estimates": [
+    { "id": "English", "messages": ["abcd", "abcde"], "inputTokens": 11 },
+    { "id": "Chinese counts each character", "messages": ["我们把登录模块重写了一遍。"], "inputTokens": 17 },
+    { "id": "empty message still counts its overhead", "messages": [""], "inputTokens": 4 }
+  ],
+  "tally": [
+    { "id": "nothing extra", "parts": [[false, false], [false, false]], "extra": 0, "estimated": 0 },
+    { "id": "an unused answer and a cancelled request", "parts": [[true, false], [false, true], [false, false]], "extra": 2, "estimated": 1 },
+    { "id": "all cancelled", "parts": [[false, true], [false, true]], "extra": 2, "estimated": 2 }
+  ],
+  "runs": [
+    { "id": "ten parts at a 1 s provider", "parts": 10, "latency": 1.0, "limit": 4, "under": 2.2 }
+  ]
+}

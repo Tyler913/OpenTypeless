@@ -217,6 +217,10 @@ public sealed class DictationTiming
     [JsonPropertyName("polishPartsEarly")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PolishPartsEarly { get; set; }
     /// <summary>How many parts the clean-up was in, when some were sent while recording.</summary>
     [JsonPropertyName("polishParts")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PolishParts { get; set; }
+    /// <summary>A long dictation's parts also asked on their own whose answer wasn't used, billed all the same (see <see cref="TypelessCore.RaceBilling"/>).</summary>
+    [JsonPropertyName("polishExtraRequests")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PolishExtraRequests { get; set; }
+    /// <summary>How many of <see cref="PolishExtraRequests"/> were cancelled once sent, and so billed at an estimate.</summary>
+    [JsonPropertyName("polishExtraEstimated")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? PolishExtraEstimated { get; set; }
     /// <summary>The clean-up was sent the text around the cursor to spell names by (see <see cref="TypelessCore.CursorContext"/>); the text isn't kept.</summary>
     [JsonPropertyName("usedContext")][JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? UsedContext { get; set; }
     /// <summary>Release → the text ready and handed over for delivery (focus is checked, then it's pasted or copied at once).</summary>
@@ -251,6 +255,13 @@ public sealed class DictationTiming
                 if (PolishModel is { } model) detail.Add((UsedBackup == true ? L("备用 ", "backup ") : "") + model);
                 if (UsedContext == true) detail.Add(L("参考了光标附近的文字", "with text around the cursor"));
                 if (PolishPartsEarly is { } early && PolishParts is { } count) detail.Add(L($"{early}/{count} 段提前开始", $"{early} of {count} parts started early"));
+                // "≈": some were cancelled once sent, and billed at an estimate of their prompt.
+                if (PolishExtraRequests is { } extra and > 0)
+                {
+                    detail.Add((PolishExtraEstimated ?? 0) > 0
+                        ? L($"额外请求 {extra} 个（费用≈）", $"extra requests: {extra} (cost ≈)")
+                        : L($"额外请求 {extra} 个", $"extra requests: {extra}"));
+                }
                 parts.Add(L("整理 ", "Clean-up ") + Secs(polish)
                           + (detail.Count == 0 ? "" : L("（", " (") + string.Join(L("，", ", "), detail) + L("）", ")")));
             }

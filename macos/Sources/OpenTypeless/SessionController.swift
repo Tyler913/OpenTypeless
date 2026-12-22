@@ -167,6 +167,11 @@ final class SessionController: ObservableObject {
     private var speculativePolish: SpeculativePolish?
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
+    /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
+    /// a while to build, and the main thread draws the capsule meanwhile. Serial, so they're applied in order.
+    private let earlyPolishQueue = DispatchQueue(label: "OpenTypeless.earlyPolish", qos: .userInitiated)
+    /// How many settled transcripts were passed on to the early clean-up, numbering them (see `EarlyPolish.update`).
+    private var settledCount = 0
     /// Clean-ups started ahead of time that finished but were then dropped because the speaker went on: they were billed too.
     private var discardedPolishes: [SegmentedPolishResult] = []
     /// The clean-up, translation or edit answers of the run being processed, kept as they come in (see `PolishLedger`), so
@@ -1636,6 +1641,11 @@ final class SessionController: ObservableObject {
         record.timing?.polish = total
         record.timing?.polishModel = outcome.model
         record.timing?.usedBackup = outcome.usedBackup
+        // A long dictation's parts asked on their own as well, billed though their answer wasn't used (see RaceBilling).
+        let race = RaceBilling.tally(outcome.parts)
+        record.timing?.polishExtraRequests = race.extra > 0 ? race.extra : nil
+        record.timing?.polishExtraEstimated = race.estimated > 0 ? race.estimated : nil
+        if race.extra > 0 { note("clean-up: \(race.extra) extra request(s) billed, \(race.estimated) of them at an estimate") }
         let fallbacks = outcome.fallbacks
         note(String(format: "%@: %@%@, %d part(s), first token %.2fs, total %.2fs", what, outcome.model,
                     outcome.usedBackup ? " (backup)" : "", outcome.parts.count, firstToken, total)
@@ -1751,7 +1761,14 @@ final class SessionController: ObservableObject {
         // As the clean-up would be given it once the key is released (see `process`).
         let early = earlyPolish ?? EarlyPolish(log: { [log] text in log.debug("\(text, privacy: .public)") })
         earlyPolish = early
-        early.update(settled: laidOutTranscript(settled).body, primary: routes.primary, backup: routes.backup)
+        settledCount += 1
+        let number = settledCount, body = laidOutTranscript(settled).body
+        let primary = routes.primary, backup = routes.backup
+        // Off the main thread: the requests' keys are each part's whole body. The number keeps an older transcript from
+        // overtaking a newer one.
+        earlyPolishQueue.async {
+            early.update(settled: body, primary: primary, backup: backup, number: number)
+        }
     }
 
     /// Ends the early clean-up: what is still out is cancelled, and the answers no one took are billed (see
@@ -2070,9 +2087,9 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for answer in (discarded + [polished].compactMap { $0 }).flatMap(\.answers) {
-            add(answer.result.usage, provider: answer.provider, model: answer.model)
-            for request in answer.cancelled { add(request.usage, provider: request.provider, model: request.model) }
+        // Every request, used or not: a long dictation's parts asked on their own too, cancelled ones at an estimate.
+        for request in (discarded + [polished].compactMap { $0 }).flatMap(\.billed) {
+            add(request.usage, provider: request.provider, model: request.model)
         }
         if transcriptionCost + cleanup > 0 { record.cost = (record.cost ?? 0) + transcriptionCost + cleanup }
         note(String(format: "cost: transcription $%.6f, clean-up $%.6f, unpriced requests %d", transcriptionCost, cleanup, unpriced))
@@ -2432,10 +2449,7 @@ final class SessionController: ObservableObject {
                 unpriced += 1
             }
         }
-        for answer in result.answers {
-            add(answer.result.usage, provider: answer.provider, model: answer.model)
-            for request in answer.cancelled { add(request.usage, provider: request.provider, model: request.model) }
-        }
+        for request in result.billed { add(request.usage, provider: request.provider, model: request.model) }
         if cost > 0 { record.cost = (record.cost ?? 0) + cost }
         if let reminder = UsageStore.shared.recordCleanUp(cost: cost, unpriced: unpriced) {
             hud.showWhenFree(.spending(reminder), autoHideAfter: 4)

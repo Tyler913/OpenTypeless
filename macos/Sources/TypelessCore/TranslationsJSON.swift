@@ -8996,6 +8996,24 @@ extension Translations {
     "fr": "{0} parties sur {1} commencées en avance",
     "de": "{0} von {1} Teilen vorab begonnen"
   },
+  "extra requests: {0}": {
+    "ja": "追加リクエスト: {0} 件",
+    "ko": "추가 요청: {0}건",
+    "es": "solicitudes extra: {0}",
+    "pt": "pedidos extra: {0}",
+    "ru": "доп. запросы: {0}",
+    "fr": "requêtes en plus : {0}",
+    "de": "zusätzliche Anfragen: {0}"
+  },
+  "extra requests: {0} (cost ≈)": {
+    "ja": "追加リクエスト: {0} 件（費用≈）",
+    "ko": "추가 요청: {0}건 (비용≈)",
+    "es": "solicitudes extra: {0} (coste ≈)",
+    "pt": "pedidos extra: {0} (custo ≈)",
+    "ru": "доп. запросы: {0} (стоимость ≈)",
+    "fr": "requêtes en plus : {0} (coût ≈)",
+    "de": "zusätzliche Anfragen: {0} (Kosten ≈)"
+  },
   "Variables": {
     "ja": "変数",
     "ko": "변수",

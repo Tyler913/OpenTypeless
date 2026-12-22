@@ -279,11 +279,7 @@ public sealed partial class SessionController
             if (CostEstimator.Chat(usage, prices.Price(provider, model), provider == ProviderId.OpenRouter) is { } price) cost += price;
             else unpriced++;
         }
-        foreach (var answer in result.Answers)
-        {
-            Add(answer.Result.Usage, answer.Provider, answer.Model);
-            foreach (var request in answer.Cancelled ?? []) Add(request.Usage, request.Provider, request.Model);
-        }
+        foreach (var request in result.Billed) Add(request.Usage, request.Provider, request.Model);
         if (cost > 0) record.Cost = (record.Cost ?? 0) + cost;
         if (UsageStore.Shared.RecordCleanUp(cost, unpriced) is { } reminder) Hud.ShowWhenFree(new HudPhase.Spending(reminder), 4);
     }

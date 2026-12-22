@@ -1,16 +1,19 @@
 import Foundation
 
 /// A dictation on one line for a list of them (WO-39, WO-52): Home's Recent, the menu-bar panel's Recent and History's
-/// entries all read it the same way. Its lines are joined by " · " and a list's bullets dropped, so a dictated list reads
+/// entries all read it the same way. Its lines are joined by " · " (a space after a comma or a colon, WO-143) and a list's bullets dropped, so a dictated list reads
 /// as its items rather than "… - Update the changelog - Tag the build". The same on Windows (`ListLine`); both test
 /// suites read `testdata/list-line-cases.json`.
 public enum ListLine {
     /// The separator between a dictation's lines, and between a caption's items.
     public static let separator = " · "
 
-    /// `text` on one line: each line trimmed, a leading "- ", "• " or "* " dropped, empty lines left out.
+    /// `text` on one line: each line trimmed, a leading "- ", "• " or "* " dropped, empty lines left out. A line that
+    /// ends in a comma, a colon or a semicolon runs on into the next one, so a greeting reads "Hi Dana, Thanks for the
+    /// draft." and a list's lead-in "for the release: Update the changelog" rather than "Hi Dana, · Thanks" (WO-143):
+    /// one space after `,` `:` `;`, none after `，` `：` `；`. Every other join is " · ".
     public static func of(_ text: String) -> String {
-        text.split(whereSeparator: \.isNewline)
+        let items = text.split(whereSeparator: \.isNewline)
             .map { line -> String in
                 var item = line.trimmingCharacters(in: .whitespaces)
                 for bullet in ["- ", "• ", "* "] where item.hasPrefix(bullet) {
@@ -19,7 +22,24 @@ public enum ListLine {
                 return item
             }
             .filter { !$0.isEmpty }
-            .joined(separator: separator)
+        var result = ""
+        for item in items {
+            if let last = result.last {
+                result += join(after: last)
+            }
+            result += item
+        }
+        return result
+    }
+
+    /// The join after a line that ends in `last`: a space after a Latin comma, colon or semicolon, nothing after a
+    /// full-width one, otherwise the separator.
+    static func join(after last: Character) -> String {
+        switch last {
+        case ",", ":", ";": return " "
+        case "\u{FF0C}", "\u{FF1A}", "\u{FF1B}": return ""
+        default: return separator
+        }
     }
 
     /// A caption of items joined by " · " ("Speech $0.19 · Clean-up $0.10") that wraps after a separator or between an

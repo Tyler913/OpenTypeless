@@ -37,7 +37,7 @@ public class ListLineTests
     {
         var line = ListLine.Of("A few things for the release:\n- Update the changelog\n- Tag the build");
         Assert.DoesNotContain("- ", line);
-        Assert.Equal("A few things for the release: · Update the changelog · Tag the build", line);
+        Assert.Equal("A few things for the release: Update the changelog · Tag the build", line);
     }
 
     [Fact]

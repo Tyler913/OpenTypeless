@@ -165,6 +165,28 @@ public class ProfileModeRunTests
     }
 
     /// <summary>
+    /// WO-155: four pauses on four transcripts start three requests ahead of time, as the session counts them for a
+    /// dictation; the request at release is sent as usual.
+    /// </summary>
+    [Fact]
+    public async Task FourPausesOnFourTranscriptsStartThreeRequests()
+    {
+        var server = new Server { Text = "Hi Sam, the meeting has moved to Thursday." };
+        var route = CustomModes.Route(server.Route(), Email.Instruction);
+        var started = 0;
+        foreach (var heard in new[] { "tell sam", "tell sam the meeting", "tell sam the meeting moved", Transcript })
+        {
+            if (!CustomModes.Speculates(null, started)) continue;
+            started++;
+            await CustomModes.Run(heard, route, null);
+        }
+        Assert.Equal(CustomModes.SpeculationLimit, started);
+        Assert.Equal(3, server.SystemMessages.Count);
+        await CustomModes.Run(Transcript, route, null);
+        Assert.Equal(4, server.SystemMessages.Count);
+    }
+
+    /// <summary>
     /// WO-141 at the merge: the app's own preferences ride on <see cref="CustomModes.Route"/>, after the instruction, and
     /// a profile with none sends the system message it sent before.
     /// </summary>

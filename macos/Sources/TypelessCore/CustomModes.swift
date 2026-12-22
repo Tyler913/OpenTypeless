@@ -206,9 +206,15 @@ public enum CustomModes {
 
     // MARK: Ahead of time
 
+    /// At most this many of a mode's requests start ahead of time in one dictation (WO-155): a mode's answer is long, and
+    /// a provider bills what it streamed before a cancel, which the ledger never sees.
+    public static let speculationLimit = 3
+
     /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
-    /// monthly limit or past it (`spend`: the month's spend and the limit, nil without one), as `EarlyPolish.allowed`.
-    public static func speculates(spend: (spent: Double, limit: Double)?) -> Bool {
+    /// monthly limit or past it (`spend`: the month's spend and the limit, nil without one), as `EarlyPolish.allowed`, nor
+    /// once `started` (this dictation's requests started ahead of time so far, WO-155) has reached `speculationLimit`.
+    public static func speculates(spend: (spent: Double, limit: Double)?, started: Int = 0) -> Bool {
+        guard started < speculationLimit else { return false }
         guard let spend else { return true }
         return SpendLimit.level(spent: spend.spent, limit: spend.limit) == .none
     }

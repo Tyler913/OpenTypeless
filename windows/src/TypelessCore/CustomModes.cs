@@ -75,12 +75,20 @@ public static class CustomModes
     public static string FileTooLong => L("这段转写太长，模式最多处理约 60,000 个字", "This transcript is too long for a mode (about 60,000 characters at most)");
 
     /// <summary>
+    /// At most this many of a mode's requests start ahead of time in one dictation (WO-155): a mode's answer is long, and a
+    /// provider bills what it streamed before a cancel, which the ledger never sees.
+    /// </summary>
+    public const int SpeculationLimit = 3;
+
+    /// <summary>
     /// Whether a mode's request may start while the speaker pauses (WO-144): not while this month's spend is near the
     /// monthly limit or past it (<paramref name="spend"/>: the month's spend and the limit, null without one), as
-    /// <see cref="EarlyPolish.Allowed"/>.
+    /// <see cref="EarlyPolish.Allowed"/>, nor once <paramref name="started"/> (this dictation's requests started ahead of
+    /// time so far, WO-155) has reached <see cref="SpeculationLimit"/>.
     /// </summary>
-    public static bool Speculates((double Spent, double Limit)? spend) =>
-        spend is not { } month || SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.None;
+    public static bool Speculates((double Spent, double Limit)? spend, int started = 0) =>
+        started < SpeculationLimit
+        && (spend is not { } month || SpendLimit.LevelOf(month.Spent, month.Limit) == SpendLimit.Level.None);
 
     /// <summary>Whether a History entry's mode is a custom mode's.</summary>
     public static bool IsCustom(string? mode) => mode == RecordMode;

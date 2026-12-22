@@ -176,6 +176,23 @@ final class ProfileModeServer: URLProtocol {
         #expect(!ModeSpeculation.adopts(speculated: at, released: at, state: .cancelled))
     }
 
+    /// WO-155: four pauses on four transcripts start three requests ahead of time, as the session counts them for a
+    /// dictation; the request at release is sent as usual.
+    @Test func fourPausesOnFourTranscriptsStartThreeRequests() async throws {
+        ProfileModeServer.reset(text: "Hi Sam, the meeting has moved to Thursday.")
+        let route = CustomModes.route(ProfileModeServer.route(), instruction: Self.email.instruction)
+        var started = 0
+        for heard in ["tell sam", "tell sam the meeting", "tell sam the meeting moved", Self.transcript] {
+            guard CustomModes.speculates(spend: nil, started: started) else { continue }
+            started += 1
+            _ = try await CustomModes.run(transcript: heard, primary: route, backup: nil)
+        }
+        #expect(started == CustomModes.speculationLimit)
+        #expect(ProfileModeServer.systemMessages.count == 3)
+        _ = try await CustomModes.run(transcript: Self.transcript, primary: route, backup: nil)
+        #expect(ProfileModeServer.systemMessages.count == 4)
+    }
+
     /// WO-141 at the merge: the app's own preferences ride on `CustomModes.route`, after the instruction, and a profile
     /// with none sends the system message it sent before.
     @Test func theAppsPreferencesGoWithItsMode() async throws {

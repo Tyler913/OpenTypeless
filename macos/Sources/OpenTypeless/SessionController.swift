@@ -174,6 +174,11 @@ final class SessionController: ObservableObject {
     private var speculativeMode: SpeculativeMode?
     /// Numbers the modes' requests started ahead of time, so a late failure is told from the one out now.
     private var modeSpeculations = 0
+    /// WO-155: how many of the mode's requests this dictation started ahead of time (at most
+    /// `CustomModes.speculationLimit`); reset as a recording starts, not by a mode switch.
+    private var modeRequestsAhead = 0
+    /// Whether this dictation's log says already that no more start ahead of time (WO-155).
+    private var modeRequestsAheadCapped = false
     /// A long dictation's settled parts, cleaned up while the speaker is still talking (see EarlyPolish).
     private var earlyPolish: EarlyPolish?
     /// Where the early clean-up's requests are built and sent (see `settledChanged`): a long dictation's request keys take
@@ -761,6 +766,9 @@ final class SessionController: ObservableObject {
         }
         // Safe to drop: a run that ended with Esc counted them first (see `cancel`).
         discardedPolishes = []
+        // WO-155: this dictation's own count of the mode's requests started ahead of time.
+        modeRequestsAhead = 0
+        modeRequestsAheadCapped = false
         let counter = SampleCounter()
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if recorder.isRecording, openDeviceUID != chosenDeviceUID { recorder.stop() }
@@ -2070,9 +2078,18 @@ final class SessionController: ObservableObject {
         // A clean-up started when an earlier one failed (`modeSpeculationFailed`) is of a transcript the speaker went on from.
         if let stale = speculativePolish, stale.layout != next { dropSpeculativePolish() }
         guard let transcript, let upcoming = next, let key, !upcoming.body.allSatisfy(\.isWhitespace),
-              !SegmentedPolish.needsParts(upcoming.body),
-              CustomModes.speculates(spend: UsageStore.shared.monthlySpend),
+              !SegmentedPolish.needsParts(upcoming.body) else { return }
+        // WO-155: a mode's answer is long, and a cancelled one is still billed by the provider: at most a few per dictation.
+        if modeRequestsAhead >= CustomModes.speculationLimit {
+            if !modeRequestsAheadCapped {
+                note("mode request ahead of time skipped (\(CustomModes.speculationLimit) already this dictation)")
+            }
+            modeRequestsAheadCapped = true
+            return
+        }
+        guard CustomModes.speculates(spend: UsageStore.shared.monthlySpend, started: modeRequestsAhead),
               settings.polishEndpoint != nil, settings.isConfigured(settings.polishProvider) else { return }
+        modeRequestsAhead += 1
         modeSpeculations += 1
         let number = modeSpeculations
         let outcome = PolishOutcome()

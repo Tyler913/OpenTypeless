@@ -115,10 +115,12 @@ public class CustomModeTests
             }
         }
         Assert.Equal(4, speculation.Count(item => item!["state"] != null && (bool)item["reuses"]!));
+        Assert.Equal(CustomModes.SpeculationLimit, (int)cases["speculationLimit"]!);
         foreach (var item in cases["speculationSpend"]!.AsArray())
         {
             var spend = item!["spend"] is { } month ? ((double)month["spent"]!, (double)month["limit"]!) : ((double, double)?)null;
-            Assert.True((bool)item["speculates"]! == CustomModes.Speculates(spend), (string)item["name"]!);
+            var started = item["started"] is { } count ? (int)count : 0;
+            Assert.True((bool)item["speculates"]! == CustomModes.Speculates(spend, started), (string)item["name"]!);
         }
     }
 

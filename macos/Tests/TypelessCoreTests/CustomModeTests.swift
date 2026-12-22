@@ -87,10 +87,12 @@ import Testing
             }
         }
         #expect(items.filter { $0["state"] is String && $0["reuses"] as! Bool }.count == 4)
+        #expect(cases["speculationLimit"] as! Int == CustomModes.speculationLimit)
         for item in cases["speculationSpend"] as! [[String: Any]] {
             let month = item["spend"] as? [String: Any]
             let spend = month.map { (spent: ($0["spent"] as! NSNumber).doubleValue, limit: ($0["limit"] as! NSNumber).doubleValue) }
-            #expect(CustomModes.speculates(spend: spend) == item["speculates"] as! Bool, "\(item["name"] as! String)")
+            let started = item["started"] as? Int ?? 0
+            #expect(CustomModes.speculates(spend: spend, started: started) == item["speculates"] as! Bool, "\(item["name"] as! String)")
         }
     }
 

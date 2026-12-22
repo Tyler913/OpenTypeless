@@ -196,6 +196,13 @@ public sealed partial class SessionController
     private SpeculativeMode? _speculativeMode;
     /// <summary>Numbers the modes' requests started ahead of time, so a late failure is told from the one out now.</summary>
     private int _modeSpeculations;
+    /// <summary>
+    /// WO-155: how many of the mode's requests this dictation started ahead of time (at most
+    /// <see cref="CustomModes.SpeculationLimit"/>); reset as a recording starts, not by a mode switch.
+    /// </summary>
+    private int _modeRequestsAhead;
+    /// <summary>Whether this dictation's log says already that no more start ahead of time (WO-155).</summary>
+    private bool _modeRequestsAheadCapped;
     /// <summary>A long dictation's settled parts, cleaned up while the speaker is still talking (see <see cref="EarlyPolish"/>).</summary>
     private EarlyPolish? _earlyPolish;
     /// <summary>
@@ -870,6 +877,9 @@ public sealed partial class SessionController
         });
         // Safe to drop: a run that ended with Esc counted them first (see Cancel).
         _discardedPolishes.Clear();
+        // WO-155: this dictation's own count of the mode's requests started ahead of time.
+        _modeRequestsAhead = 0;
+        _modeRequestsAheadCapped = false;
         var counter = new SampleCounter();
         // A warm recorder on another input (the choice changed) is reopened on the right one.
         if (_recorder.IsRecording && _openDeviceId != ChosenDeviceId) _recorder.Stop();
@@ -1492,6 +1502,8 @@ public sealed partial class SessionController
             finally
             {
                 takenOverCancel.Dispose();
+                // Nothing cancels it from now on (WO-155).
+                if (takenOver != null) DisposeWhenDone(takenOver.Task, takenOver.Cancel);
             }
         }
         if (customFailed) record.Error = L($"未能运行“{customName}”", $"Couldn't run “{customName}”");
@@ -1504,6 +1516,8 @@ public sealed partial class SessionController
             Task<SegmentedPolishResult> polishing;
             var ahead = 0.0;
             CancellationTokenRegistration adopted = default;
+            // The request taken over, whose token source is disposed once it's done (WO-155).
+            SpeculativePolish? adoptedPolish = null;
             // What came in by now is what goes: a read still out is dropped, so no later request differs from this one.
             StopCursorContextRead();
             var context = _cursorContext;
@@ -1514,6 +1528,7 @@ public sealed partial class SessionController
                 && !speculative.Task.IsFaulted && !speculative.Task.IsCanceled)
             {
                 _speculativePolish = null;
+                adoptedPolish = speculative;
                 polishing = speculative.Task;
                 // What it streams from now on moves this dictation's bar.
                 speculative.Partials.Target = OnPolishPartial(body);
@@ -1634,6 +1649,7 @@ public sealed partial class SessionController
             finally
             {
                 adopted.Dispose();
+                if (adoptedPolish != null) DisposeWhenDone(adoptedPolish.Task, adoptedPolish.Cancel);
             }
         }
         else
@@ -2226,7 +2242,16 @@ public sealed partial class SessionController
         _speculativePolish = null;
         if (speculative.Task.IsCompletedSuccessfully) _discardedPolishes.Add(speculative.Task.Result);
         else speculative.Cancel.Cancel();
+        DisposeWhenDone(speculative.Task, speculative.Cancel);
     }
+
+    /// <summary>
+    /// WO-155: disposes the token source of a request started ahead of time once its task is done (at once when it is).
+    /// Called only once nothing cancels it any more: it was dropped, or the registration that passed Esc on to it, when
+    /// taken over, is disposed.
+    /// </summary>
+    private static void DisposeWhenDone(Task task, CancellationTokenSource cancel) =>
+        task.ContinueWith(_ => cancel.Dispose(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     // MARK: - A mode ahead of time (WO-144)
 
@@ -2259,9 +2284,17 @@ public sealed partial class SessionController
         // A clean-up started when an earlier one failed (ModeSpeculationFailed) is of a transcript the speaker went on from.
         if (_speculativePolish is { } stale && stale.Layout != upcoming) DropSpeculativePolish();
         if (transcript is null || upcoming is null || key is null || string.IsNullOrWhiteSpace(upcoming.Body)
-            || SegmentedPolish.NeedsParts(upcoming.Body)
-            || !CustomModes.Speculates(UsageStore.Shared.MonthlySpend)
+            || SegmentedPolish.NeedsParts(upcoming.Body)) return;
+        // WO-155: a mode's answer is long, and a cancelled one is still billed by the provider: at most a few per dictation.
+        if (_modeRequestsAhead >= CustomModes.SpeculationLimit)
+        {
+            if (!_modeRequestsAheadCapped) Note($"mode request ahead of time skipped ({CustomModes.SpeculationLimit} already this dictation)");
+            _modeRequestsAheadCapped = true;
+            return;
+        }
+        if (!CustomModes.Speculates(UsageStore.Shared.MonthlySpend, _modeRequestsAhead)
             || _settings.PolishEndpoint is null || !_settings.IsConfigured(_settings.PolishProvider)) return;
+        _modeRequestsAhead++;
         var number = ++_modeSpeculations;
         var cancel = new CancellationTokenSource();
         var partials = new PartialRelay();
@@ -2297,6 +2330,7 @@ public sealed partial class SessionController
         _speculativeMode = null;
         if (speculative.Task.IsCompletedSuccessfully) _discardedPolishes.Add(speculative.Task.Result);
         else speculative.Cancel.Cancel();
+        DisposeWhenDone(speculative.Task, speculative.Cancel);
     }
 
     /// <summary>

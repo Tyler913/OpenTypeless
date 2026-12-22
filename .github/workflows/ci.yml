@@ -186,9 +186,17 @@ jobs:
       cancel-in-progress: false
     steps:
       - uses: actions/download-artifact@v8
+        id: macos-arm64
         continue-on-error: true
         with:
           name: snapshots-macos-arm64
+          path: shots/macos
+      # An arm64 job that got no runner made no pictures (PR 123): the Intel job's are the same pages, without the live ones.
+      - uses: actions/download-artifact@v8
+        if: steps.macos-arm64.outcome == 'failure'
+        continue-on-error: true
+        with:
+          name: snapshots-macos-x64
           path: shots/macos
       - uses: actions/download-artifact@v8
         continue-on-error: true

@@ -433,3 +433,33 @@ appPreferences:)`, from `customRoutes`' `dressed`), with a test on both apps tha
 a profile with none sends the same message as before.
 
 Version: **3.20.0** (new features: kept versions, modes on files; UI fixes; performance).
+
+3.20.0 was not released on its own: PR 123's run was green except macOS arm64, which got no runner (three tries), and
+Tyler asked for several rounds per CI run. It ships inside 3.21.0.
+
+## 3.21.0: Context and a model per mode, subtitles, timed exports, and two code-review rounds
+
+Two rounds judged from the code, without pictures or scores (`reviews/round-18b-judge.md` → `work-orders/round-23.md`,
+`reviews/round-19a-judge.md` → `work-orders/round-24.md`; batch reports `reports/round-23{a,b,c}.md`, `round-24{a,b,c}.md`).
+Rounds 22, 23 and 24 share one CI run.
+
+| Order | What changed | Kind |
+|---|---|---|
+| WO-147 | Transcribing a file again keeps the text it had as an earlier version | fix |
+| WO-148 | A mode request that failed during a pause is sent again at release | fix |
+| WO-149, WO-158 | A mode on a file is limited by estimated tokens (24,000), gets time that fits its length, and says why when it's cut off or too slow | fix |
+| WO-150 | History: no empty ⋯ menu, "Use this version" waits for a running redo, long versions scroll in a box | fix |
+| WO-151 | Each platform's pictures keep their own time in the CI baseline | fix (CI) |
+| WO-152 | A mode can take the selected text or the clipboard as context | feature |
+| WO-153, WO-159 | SRT and VTT subtitles from a transcribed file; short cues join and no cue drifts more than 1 s past its part | feature |
+| WO-154, WO-160 | The panel lists your modes with their keys, says what the app in front runs, and fits the screen | UI |
+| WO-155, WO-157 | At most 3 mode requests ahead of time per dictation, none before the mode's context is in; the context is read once | performance, cost |
+| WO-156 | New picture `keys-custom-mode-context-en.png` | CI |
+| WO-161 | Each mode can use its own model | feature |
+| WO-162 | Export a transcribed file as text or Markdown with timestamps | feature |
+| WO-163 | History's ⋯ menu has one Export submenu | UI |
+| WO-164 | Long kept versions draw from a short preview while folded | performance |
+
+At the merge, the screenshots job also learned to take the Intel job's macOS pictures when arm64 made none.
+
+Version: **3.21.0** (new features and UI fixes; includes 3.20.0).
